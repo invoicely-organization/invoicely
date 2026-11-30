@@ -8,7 +8,7 @@ export const owners = {
   workspaces: ['users', 'workspaces', 'workspace_members', 'invitations', 'company_access'],
   audit: ['audit_log'],
   files: ['files'],
-  accounts: ['accounts', 'account_templates', 'categories', 'posting_rules', 'company_posting_rules', 'vat_treatments', 'parameters'],
+  chart: ['chart_accounts', 'chart_templates', 'categories', 'posting_rules', 'company_posting_rules', 'vat_treatments', 'parameters'],
   periods: ['periods', 'submissions', 'fiscal_years', 'holidays', 'deadline_rules'],
   companies: ['companies', 'vehicles', 'company_vat_regimes', 'company_transfers'],
   // L1
