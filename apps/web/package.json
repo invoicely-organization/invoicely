@@ -10,8 +10,13 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@hookform/resolvers": "^5.9.2",
+    "@supabase/supabase-js": "^2.120.0",
+    "@tanstack/react-router": "^1.170.46",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "react-hook-form": "^7.92.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",

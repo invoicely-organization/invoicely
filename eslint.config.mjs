@@ -2,6 +2,12 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
+const drizzleOnlyInData = {
+  group: ['drizzle-orm', 'drizzle-orm/*'],
+  message:
+    'drizzle-orm is allowed only in *.repository.ts, *.queries.ts and apps/api/src/common/db (ADR-011 Модули и собственост на данните).',
+};
+
 export default tseslint.config(
   { ignores: ['**/dist/**', '**/node_modules/**', 'fixtures/**', '.claude/**'] },
   js.configs.recommended,
@@ -16,15 +22,21 @@ export default tseslint.config(
   // ADR-011 "Как се проверява": drizzle-orm (and with it raw SQL) only in *.repository.ts, *.queries.ts and common/db.
   {
     files: ['apps/**/*.{ts,tsx,mts,cts,js,mjs,cjs}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [drizzleOnlyInData] }] },
+  },
+  // ADR-001 "2. Слоеве": Supabase only in apps/web/src/shared/auth, for the login.
+  {
+    files: ['apps/web/**/*.{ts,tsx,mts,cts,js,mjs,cjs}'],
+    ignores: ['apps/web/src/shared/auth/**'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
+            drizzleOnlyInData,
             {
-              group: ['drizzle-orm', 'drizzle-orm/*'],
-              message:
-                'drizzle-orm is allowed only in *.repository.ts, *.queries.ts and apps/api/src/common/db (ADR-011 Модули и собственост на данните).',
+              group: ['@supabase/*'],
+              message: 'Supabase is allowed only in apps/web/src/shared/auth, for the login (ADR-001 Frontend архитектура, 2.).',
             },
           ],
         },
