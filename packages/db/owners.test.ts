@@ -130,9 +130,12 @@ describe('check 5: every table packages/db exports has exactly one owner module'
     expect(ownershipErrors(tables, ownerPairs(owners))).toEqual([]); // check 5: "има точно един модул собственик"
   });
 
-  test('check 5: today packages/db exports no tables', async () => {
-    // Какво: "Бизнес логика и таблици още няма." The first task that adds a table replaces this test.
-    expect(await exportedTables()).toEqual([]);
+  test('INV-76 К1: packages/db exports the first tables users, workspaces, workspace_members and audit_log', async () => {
+    // Replaces INV-65 "today packages/db exports no tables" (it said the first task that adds a table replaces it).
+    // INV-76 К1 names the four tables; Agent notes: "всяка таблица има собственик в packages/db/owners.ts (users,
+    // workspaces, workspace_members на workspaces; audit_log на audit)" — checked by the tests above and below.
+    const tables = await exportedTables();
+    for (const t of ['users', 'workspaces', 'workspace_members', 'audit_log']) expect(tables, `packages/db does not export ${t}`).toContain(t);
   });
 
   test('check 5: a probe table app.notes without an owner makes the ownership check red', () => {

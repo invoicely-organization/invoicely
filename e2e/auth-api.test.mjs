@@ -13,14 +13,13 @@
 // other e2e files that build apps/api/dist) and starts it with node, as the image does (ADR-013).
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -62,6 +61,47 @@ function claims(issuer, { iat, exp }) {
   };
 }
 
+// INV-76 К13: the api stops without MIGRATIONS_DATABASE_URL and DATABASE_URL and migrates the database at start (К11),
+// so a test that starts the api gives it a real Postgres in Docker with the roles as on staging (app_owner, app_api,
+// and Supabase's anon and authenticated).
+function inv76Docker(args, timeout = 600_000) {
+  return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout }).trim();
+}
+
+async function inv76StartPostgres() {
+  const name = `invoicely-db-${randomUUID().slice(0, 8)}`;
+  inv76Docker(['run', '-d', '--rm', '--name', name, '-e', `POSTGRES_PASSWORD=${randomBytes(12).toString('hex')}`, '-p', '127.0.0.1::5432', 'postgres:17-alpine']);
+  const mapped = inv76Docker(['port', name, '5432/tcp']).split('\n')[0];
+  const port = Number(mapped.slice(mapped.lastIndexOf(':') + 1));
+  const ownerPw = randomBytes(12).toString('hex');
+  const apiPw = randomBytes(12).toString('hex');
+  const deadline = Date.now() + 90_000;
+  while (spawnSync('docker', ['exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']).status !== 0) {
+    if (Date.now() > deadline) throw new Error(`Postgres in ${name} did not become ready`);
+    await sleep(500);
+  }
+  const roles = [
+    'create role anon nologin noinherit;',
+    'create role authenticated nologin noinherit;',
+    `create role app_owner login createrole bypassrls password '${ownerPw}';`,
+    'grant create on database postgres to app_owner;',
+    `create role app_api login nobypassrls password '${apiPw}';`,
+  ].join('\n');
+  const r = spawnSync('docker', ['exec', '-i', name, 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'], { input: roles, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`could not create the roles: ${r.stderr}`);
+  const url = (user, password) => {
+    const u = new URL('postgresql://127.0.0.1/postgres');
+    u.port = String(port);
+    u.username = user;
+    u.password = password;
+    return u.href;
+  };
+  return {
+    env: { MIGRATIONS_DATABASE_URL: url('app_owner', ownerPw), DATABASE_URL: url('app_api', apiPw) },
+    stop: () => spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' }),
+  };
+}
+
 async function freePort() {
   return new Promise((res, rej) => {
     const srv = createNetServer();
@@ -84,9 +124,12 @@ describe('К10: the protected API route GET /api/v1/me and the Supabase JWT', ()
   let out = '';
   let buildDir;
   let jwksRequests = 0;
+  let db;
 
   before(async () => {
-    buildDir = mkdtempSync(join(tmpdir(), 'invoicely-inv68-api-'));
+    db = await inv76StartPostgres(); // INV-76 К13
+    // Inside apps/api, at the depth of dist, so paths relative to the build (the migrations, INV-76) resolve as from dist.
+    buildDir = mkdtempSync(join(apiDir, '.e2e-inv68-'));
     execFileSync('pnpm', ['exec', 'tsc', '-p', 'tsconfig.build.json', '--outDir', buildDir], {
       cwd: apiDir,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -118,13 +161,12 @@ describe('К10: the protected API route GET /api/v1/me and the Supabase JWT', ()
     api = spawn('node', [join(buildDir, 'main.js')], {
       cwd: apiDir,
       detached: true,
-      // NODE_PATH: the build is outside apps/api, so its packages resolve from apps/api/node_modules.
-      env: { ...process.env, NODE_PATH: join(apiDir, 'node_modules'), PORT: String(port), SUPABASE_URL: supabaseUrl, NO_COLOR: '1' },
+      env: { ...process.env, PORT: String(port), SUPABASE_URL: supabaseUrl, NO_COLOR: '1', ...db.env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     api.stdout.on('data', (d) => (out += d));
     api.stderr.on('data', (d) => (out += d));
-    const deadline = Date.now() + 60_000;
+    const deadline = Date.now() + 180_000; // INV-76 К11: the migrations run before the api listens
     while (Date.now() < deadline && api.exitCode === null) {
       try {
         await fetch(`${apiUrl}/health`);
@@ -145,6 +187,7 @@ describe('К10: the protected API route GET /api/v1/me and the Supabase JWT', ()
       }
     }
     jwks?.close();
+    db?.stop();
     if (buildDir) rmSync(buildDir, { recursive: true, force: true });
   });
 
