@@ -48,3 +48,13 @@ services:
       # apps/api/src/common/auth). Without it every protected route answers 401. Yoan sets it in Render.
       - key: SUPABASE_URL
         sync: false
+      # The database (ADR-013 "Връзката към базата"): Render reaches Supabase only over IPv4, so both addresses go
+      # through the session pooler of Supabase, aws-0-eu-central-1.pooler.supabase.com, port 5432 (never the transaction
+      # pooler on 6543), database postgres, user `<role>.<project ref>`. The api stops at start without either one.
+      # The role app_owner: the migrations, run at the start of the api before it takes requests (no pre-deploy on the
+      # free plan). Yoan sets it in Render.
+      - key: MIGRATIONS_DATABASE_URL
+        sync: false
+      # The role app_api: the requests of the api, under RLS. Yoan sets it in Render.
+      - key: DATABASE_URL
+        sync: false
