@@ -26,7 +26,7 @@ const MODULES = {
   workspaces: { level: 'L0', tables: ['users', 'workspaces', 'workspace_members', 'invitations', 'company_access'], queues: [] },
   audit: { level: 'L0', tables: ['audit_log'], queues: ['audit.partitions'] },
   files: { level: 'L0', tables: ['files'], queues: [] },
-  accounts: { level: 'L0', tables: ['accounts', 'account_templates', 'categories', 'posting_rules', 'company_posting_rules', 'vat_treatments', 'parameters'], queues: [] },
+  chart: { level: 'L0', tables: ['chart_accounts', 'chart_templates', 'categories', 'posting_rules', 'company_posting_rules', 'vat_treatments', 'parameters'], queues: [] },
   periods: { level: 'L0', tables: ['periods', 'submissions', 'fiscal_years', 'holidays', 'deadline_rules'], queues: [] },
   companies: { level: 'L0', tables: ['companies', 'vehicles', 'company_vat_regimes', 'company_transfers'], queues: [] },
   counterparties: { level: 'L1', tables: ['counterparties', 'counterparty_ibans', 'vies_checks'], queues: [] },
@@ -356,8 +356,8 @@ const PROBES = [
     why: 'bank imports vat, same level L2, not in bank\'s "Ползва още" (posting)' },
   { id: 'r4', red: true, file: `${MOD}/tasks/tasks.probe-r4.ts`, imports: '../checks/index',
     why: 'tasks imports checks: ADR-011 "checks ползва tasks, а не обратно"' },
-  { id: 'r5', red: true, file: `${MOD}/accounts/accounts.probe-r5.ts`, imports: '../companies/index',
-    why: 'accounts imports companies, same level L0; only companies may use accounts' },
+  { id: 'r5', red: true, file: `${MOD}/chart/chart.probe-r5.ts`, imports: '../companies/index',
+    why: 'chart imports companies, same level L0; only companies may use chart' },
   { id: 'r6', red: true, file: `${MOD}/workspaces/workspaces.probe-r6.ts`, imports: '../files/index',
     why: 'workspaces imports files: ADR-011 "workspaces ползва само audit"' },
   { id: 'r7', red: true, file: `${MOD}/audit/audit.probe-r7.ts`, imports: '../workspaces/index',
@@ -381,8 +381,8 @@ const PROBES = [
     why: 'checks uses tasks: listed in "Ползва още"' },
   { id: 'g5', red: false, file: `${MOD}/dashboard/dashboard.probe-g5.ts`, imports: '../tasks/index',
     why: 'dashboard uses tasks: listed in "Ползва още"' },
-  { id: 'g6', red: false, file: `${MOD}/companies/companies.probe-g6.ts`, imports: '../accounts/index',
-    why: 'companies uses accounts: listed in "Ползва още"' },
+  { id: 'g6', red: false, file: `${MOD}/companies/companies.probe-g6.ts`, imports: '../chart/index',
+    why: 'companies uses chart: listed in "Ползва още"' },
   { id: 'g7', red: false, file: `${MOD}/workspaces/workspaces.probe-g7.ts`, imports: '../audit/index',
     why: 'workspaces uses audit: "workspaces ползва само audit"' },
   { id: 'g8', red: false, file: `${MOD}/files/files.probe-g8.ts`, imports: '../workspaces/index',
@@ -403,7 +403,7 @@ const PROBES = [
 
 // Targets the probes import. Written only when missing, so an existing file is never touched.
 const TARGETS = [
-  ...['posting', 'documents', 'vat', 'checks', 'companies', 'files', 'workspaces', 'audit', 'tasks', 'bank', 'counterparties', 'accounts'].map(
+  ...['posting', 'documents', 'vat', 'checks', 'companies', 'files', 'workspaces', 'audit', 'tasks', 'bank', 'counterparties', 'chart'].map(
     (m) => `${MOD}/${m}/index.ts`,
   ),
   `${MOD}/documents/documents.service.ts`,
