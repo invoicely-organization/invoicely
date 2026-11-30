@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INV-78 sample: one deed in the shape of the Commercial Register open data (data.egov.bg, daily XML of entries).
+     Every value is invented for the test: the company, the EIK (valid check digit), the people and the address.
+     No real company and no real registry answer is stored in the repo (К11). -->
+<Message>
+  <Header>
+    <MessageType>OpenData</MessageType>
+  </Header>
+  <Body>
+    <Deeds>
+      <Deed DeedStatus="N" CompanyName="Бяла Вода Консулт" LegalForm="ЕООД" UIC="204567893">
+        <SubDeed SubUICType="MainCircumstances">
+          <UIC FieldIdent="00010" FieldOperation="Add" FieldEntryNumber="20190314103512">
+            <Text>204567893</Text>
+          </UIC>
+          <Company FieldIdent="00020" FieldOperation="Add" FieldEntryNumber="20190314103512">
+            <Text>Бяла Вода Консулт</Text>
+          </Company>
+          <LegalForm FieldIdent="00030" FieldOperation="Add" FieldEntryNumber="20190314103512">
+            <Text>Еднолично дружество с ограничена отговорност</Text>
+            <LegalFormAbbr>ЕООД</LegalFormAbbr>
+          </LegalForm>
+          <Seat FieldIdent="00050" FieldOperation="Add" FieldEntryNumber="20190314103512">
+            <Address>
+              <Country>БЪЛГАРИЯ</Country>
+              <IsForeign>false</IsForeign>
+              <District>София (столица)</District>
+              <Municipality>Столична</Municipality>
+              <Settlement>гр. София</Settlement>
+              <Area>р-н Оборище</Area>
+              <PostCode>1504</PostCode>
+              <HousingEstate />
+              <Street>ул. Шипка</Street>
+              <StreetNumber>34</StreetNumber>
+              <Block />
+              <Entrance />
+              <Floor />
+              <Apartment />
+            </Address>
+          </Seat>
+          <Managers FieldIdent="00070" FieldOperation="Add" FieldEntryNumber="20190314103512">
+            <Manager>
+              <Person>
+                <Name>Иван Петров Георгиев</Name>
+                <CountryName>БЪЛГАРИЯ</CountryName>
+              </Person>
+            </Manager>
+            <Manager>
+              <Person>
+                <Name>Мария Стоянова Димитрова</Name>
+                <CountryName>БЪЛГАРИЯ</CountryName>
+              </Person>
+            </Manager>
+          </Managers>
+        </SubDeed>
+      </Deed>
+    </Deeds>
+  </Body>
+</Message>
