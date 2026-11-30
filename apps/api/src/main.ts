@@ -1,9 +1,12 @@
 import 'reflect-metadata';
+import type { Server } from 'node:http';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { type AppConfig, ConfigError, readConfig } from './common/config/index.js';
 import { runMigrations } from './common/db/index.js';
+
+const KEEP_ALIVE_MS = 120_000;
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
@@ -28,6 +31,11 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix('api/v1', { exclude: ['health', 'health/ready'] });
   // CORS allows only the web origin; on staging render.yaml gives it in WEB_ORIGIN, locally it is Vite of `pnpm dev`.
   app.enableCors({ origin: [process.env['WEB_ORIGIN'] ?? 'http://localhost:5173'] });
+  // Node closes an idle keep-alive connection after 5 s; a proxy (Render) or client that reuses it just then gets a
+  // reset ("fetch failed", a 502 at the proxy). Idle connections stay open longer than the proxy keeps them.
+  const server: Server = app.getHttpServer();
+  server.keepAliveTimeout = KEEP_ALIVE_MS;
+  server.headersTimeout = KEEP_ALIVE_MS + 5_000;
   const port = Number(process.env['PORT'] ?? 3000);
   await app.listen(port);
 }
