@@ -77,7 +77,9 @@ function parseCsv(text: string, delimiter: string): string[][] {
 }
 
 function load(): { header: string[]; records: string[][]; rows: Row[] } {
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(readBytes()).replace(/^﻿/, '');
+  // Drop a leading BOM (U+FEFF) if the decoder kept it; К2 checks the BOM bytes separately.
+  const decoded = new TextDecoder('utf-8', { fatal: true }).decode(readBytes());
+  const text = decoded.charCodeAt(0) === 0xfeff ? decoded.slice(1) : decoded;
   const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   const delimiter = firstLine.includes(',') || !firstLine.includes(';') ? ',' : ';';
   const [header = [], ...records] = parseCsv(text, delimiter);
