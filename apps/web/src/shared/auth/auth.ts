@@ -1,0 +1,48 @@
+import { isAuthApiError } from '@supabase/supabase-js';
+import { supabase } from './supabase-client';
+
+export type SignInResult = { kind: 'ok' } | { kind: 'invalid-credentials' } | { kind: 'unavailable' };
+
+// The session survives a reload (К6): supabase-js keeps it in localStorage and refreshes the token.
+export async function hasSession(): Promise<boolean> {
+  const sb = supabase();
+  if (sb === null) return false;
+  const { data, error } = await sb.auth.getSession();
+  return error === null && data.session !== null;
+}
+
+// К3: a wrong password and an unknown email give the same answer. К9: no answer, a network error or a 5xx from
+// Supabase Auth is "unavailable", never "wrong credentials".
+export async function signIn(email: string, password: string): Promise<SignInResult> {
+  const sb = supabase();
+  if (sb === null) return { kind: 'unavailable' };
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error === null) return { kind: 'ok' };
+    if (error.code === 'invalid_credentials' || (isAuthApiError(error) && error.status === 400)) {
+      return { kind: 'invalid-credentials' };
+    }
+    return { kind: 'unavailable' };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+// К7: scope "local" removes the session from this browser before the request to Supabase, so "Изход" never depends on
+// the network.
+export async function signOut(): Promise<void> {
+  const sb = supabase();
+  if (sb === null) return;
+  try {
+    await sb.auth.signOut({ scope: 'local' });
+  } catch {
+    // The local session is already gone; the server revokes the refresh token when it can.
+  }
+}
+
+// ADR-001 "11.": back to the same address after login, but only to an address of this app (no open redirect).
+export function safeReturnPath(path: string | undefined): string {
+  if (path === undefined || !path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) return '/';
+  if (path === '/login' || path.startsWith('/login?') || path.startsWith('/login#')) return '/';
+  return path;
+}

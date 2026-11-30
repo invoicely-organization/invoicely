@@ -22,6 +22,12 @@ services:
       # Read by Vite at build time (apps/web/src/config.ts).
       - key: VITE_API_URL
         value: https://invoicely-api-maco.onrender.com
+      # The staging Supabase project and its publishable key, for the login (apps/web/src/shared/auth). Yoan sets them
+      # in Render.
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
 
   # The api: the Docker image of the Dockerfile at the root; the worker will run the same image with another command.
   - type: web
@@ -38,3 +44,7 @@ services:
       # The only origin CORS allows (apps/api/src/main.ts).
       - key: WEB_ORIGIN
         value: https://invoicely-web.onrender.com
+      # The staging Supabase project: the api checks login tokens with its public keys (JWKS,
+      # apps/api/src/common/auth). Without it every protected route answers 401. Yoan sets it in Render.
+      - key: SUPABASE_URL
+        sync: false

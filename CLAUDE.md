@@ -12,8 +12,9 @@ comes from, it names the ADR by its title.
   (ADR-002 Backend и API)
   - `apps/api/src/modules/<module>/`: one folder per module of ADR-011; another module imports it only through its
     `index.ts`, which starts with a comment of what the module owns.
-  - `apps/api/src/common/`: infrastructure (`db`, `jobs`, `idempotency`, `mail`, `registry`, `health`, ...). It never
-    imports a module.
+  - `apps/api/src/common/`: infrastructure (`auth`, `db`, `jobs`, `idempotency`, `mail`, `registry`, `health`, ...). It
+    never imports a module. `common/auth` checks the Supabase JWT (JWKS of `SUPABASE_URL`) on every route; a route
+    without login is marked `@Public()`.
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O.
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. (ADR-003 Модел на данните)
