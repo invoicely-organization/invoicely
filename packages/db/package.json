@@ -4,16 +4,25 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./workspaces": "./src/workspaces/schema.ts",
+    "./audit": "./src/audit/schema.ts",
+    "./package.json": "./package.json"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "generate": "drizzle-kit generate",
+    "check:roles": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/check-roles.ts"
   },
   "dependencies": {
-    "drizzle-orm": "^0.44.0"
+    "@invoicely/shared": "workspace:*",
+    "drizzle-orm": "^0.44.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "typescript": "^5.9.0"
   }
 }

@@ -7,7 +7,8 @@
 // Tests in one file run one after another, so the builds never overlap the api started for check 2 and check 3.
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join, posix, resolve } from 'node:path';
@@ -96,6 +97,47 @@ function filesUnder(dir) {
     else out.push(p);
   }
   return out;
+}
+
+// INV-76 К13: the api stops without MIGRATIONS_DATABASE_URL and DATABASE_URL and migrates the database at start (К11),
+// so a test that starts the api gives it a real Postgres in Docker with the roles as on staging (app_owner, app_api,
+// and Supabase's anon and authenticated).
+function inv76Docker(args, timeout = 600_000) {
+  return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout }).trim();
+}
+
+async function inv76StartPostgres() {
+  const name = `invoicely-db-${randomUUID().slice(0, 8)}`;
+  inv76Docker(['run', '-d', '--rm', '--name', name, '-e', `POSTGRES_PASSWORD=${randomBytes(12).toString('hex')}`, '-p', '127.0.0.1::5432', 'postgres:17-alpine']);
+  const mapped = inv76Docker(['port', name, '5432/tcp']).split('\n')[0];
+  const port = Number(mapped.slice(mapped.lastIndexOf(':') + 1));
+  const ownerPw = randomBytes(12).toString('hex');
+  const apiPw = randomBytes(12).toString('hex');
+  const deadline = Date.now() + 90_000;
+  while (spawnSync('docker', ['exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']).status !== 0) {
+    if (Date.now() > deadline) throw new Error(`Postgres in ${name} did not become ready`);
+    await sleep(500);
+  }
+  const roles = [
+    'create role anon nologin noinherit;',
+    'create role authenticated nologin noinherit;',
+    `create role app_owner login createrole bypassrls password '${ownerPw}';`,
+    'grant create on database postgres to app_owner;',
+    `create role app_api login nobypassrls password '${apiPw}';`,
+  ].join('\n');
+  const r = spawnSync('docker', ['exec', '-i', name, 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'], { input: roles, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`could not create the roles: ${r.stderr}`);
+  const url = (user, password) => {
+    const u = new URL('postgresql://127.0.0.1/postgres');
+    u.port = String(port);
+    u.username = user;
+    u.password = password;
+    return u.href;
+  };
+  return {
+    env: { MIGRATIONS_DATABASE_URL: url('app_owner', ownerPw), DATABASE_URL: url('app_api', apiPw) },
+    stop: () => spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' }),
+  };
 }
 
 async function freePort() {
@@ -275,6 +317,7 @@ describe('the api started as in the image: node dist/main.js with PORT and the w
   let port;
   let out = '';
   let corsKey;
+  let db;
 
   async function startApi() {
     if (child) return;
@@ -284,15 +327,16 @@ describe('the api started as in the image: node dist/main.js with PORT and the w
     assert.ok(existsSync(join(root, 'apps/api/dist/main.js')), 'apps/api/dist/main.js is missing; pnpm build did not build the api');
     port = await freePort();
     assert.notEqual(port, 3000);
+    db = await inv76StartPostgres(); // INV-76 К13
     child = spawn('node', ['dist/main.js'], {
       cwd: join(root, 'apps/api'),
       detached: true,
-      env: { ...process.env, PORT: String(port), [corsKey]: PROBE_WEB_ORIGIN, NO_COLOR: '1' },
+      env: { ...process.env, PORT: String(port), [corsKey]: PROBE_WEB_ORIGIN, NO_COLOR: '1', ...db.env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
-    const deadline = Date.now() + 60_000;
+    const deadline = Date.now() + 180_000; // INV-76 К11: the migrations run before the api listens
     while (Date.now() < deadline && child.exitCode === null) {
       try {
         await fetch(`http://127.0.0.1:${port}/health`);
@@ -305,6 +349,7 @@ describe('the api started as in the image: node dist/main.js with PORT and the w
   }
 
   after(() => {
+    db?.stop();
     if (!child) return;
     try {
       process.kill(-child.pid, 'SIGTERM');

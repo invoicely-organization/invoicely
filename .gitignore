@@ -3,5 +3,7 @@
 node_modules/
 .pnpm-store/
 dist/
+# The temporary api builds of the e2e tests (apps/api/.e2e-*).
+.e2e-*/
 .env
 .env.*

@@ -38,7 +38,11 @@ export class SupabaseJwtVerifier {
       });
       const email = payload['email'];
       if (typeof payload.sub !== 'string' || payload.sub === '' || typeof email !== 'string') return { kind: 'invalid' };
-      return { kind: 'user', user: { id: payload.sub, email } };
+      const sessionId = payload['session_id'];
+      return {
+        kind: 'user',
+        user: { id: payload.sub, email, sessionId: typeof sessionId === 'string' && sessionId !== '' ? sessionId : null },
+      };
     } catch (error) {
       // The JWKS endpoint did not answer: the token may be fine, so this is not a 401.
       if (error instanceof errors.JWKSTimeout || !(error instanceof errors.JOSEError)) {

@@ -14,10 +14,17 @@ comes from, it names the ADR by its title.
     `index.ts`, which starts with a comment of what the module owns.
   - `apps/api/src/common/`: infrastructure (`auth`, `db`, `jobs`, `idempotency`, `mail`, `registry`, `health`, ...). It
     never imports a module. `common/auth` checks the Supabase JWT (JWKS of `SUPABASE_URL`) on every route; a route
-    without login is marked `@Public()`.
+    without login is marked `@Public()`; the first request of a new session writes the login into the audit through
+    `common/db`. `common/config` checks the env with zod at start (`MIGRATIONS_DATABASE_URL`, `DATABASE_URL`).
+    `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
+    `app_api`; `GET /health/ready` is 200 while the database answers, else 503.
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O.
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
-  table. (ADR-003 Модел на данните)
+  table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`); SQL migrations in `migrations/`
+  (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
+  `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
+  setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на
+  данните)
 - `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes.
 - `e2e/`: repo-level tests, run by `pnpm test`.
 - `fixtures/etalons/`: the accountant's reference outputs. Locked.

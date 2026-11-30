@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
+import { randomBytes, randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -147,13 +148,54 @@ test('check 2a: README tells how to run it locally with the one command pnpm dev
   assert.equal(typeof rootScripts().dev, 'string', 'root package.json has no "dev" script');
 });
 
-test('check 2b: pnpm dev from the root starts api with GET /health 200 and web with a page', { timeout: 150_000 }, async () => {
+// INV-76 К13: the api stops without MIGRATIONS_DATABASE_URL and DATABASE_URL and migrates the database at start (К11),
+// so `pnpm dev` gets a real Postgres in Docker with the roles as on staging (app_owner, app_api, anon, authenticated).
+function inv76Docker(args, timeout = 600_000) {
+  return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout }).trim();
+}
+
+async function inv76StartPostgres() {
+  const name = `invoicely-db-${randomUUID().slice(0, 8)}`;
+  inv76Docker(['run', '-d', '--rm', '--name', name, '-e', `POSTGRES_PASSWORD=${randomBytes(12).toString('hex')}`, '-p', '127.0.0.1::5432', 'postgres:17-alpine']);
+  const mapped = inv76Docker(['port', name, '5432/tcp']).split('\n')[0];
+  const port = Number(mapped.slice(mapped.lastIndexOf(':') + 1));
+  const ownerPw = randomBytes(12).toString('hex');
+  const apiPw = randomBytes(12).toString('hex');
+  const deadline = Date.now() + 90_000;
+  while (spawnSync('docker', ['exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']).status !== 0) {
+    if (Date.now() > deadline) throw new Error(`Postgres in ${name} did not become ready`);
+    await sleep(500);
+  }
+  const roles = [
+    'create role anon nologin noinherit;',
+    'create role authenticated nologin noinherit;',
+    `create role app_owner login createrole bypassrls password '${ownerPw}';`,
+    'grant create on database postgres to app_owner;',
+    `create role app_api login nobypassrls password '${apiPw}';`,
+  ].join('\n');
+  const r = spawnSync('docker', ['exec', '-i', name, 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'], { input: roles, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`could not create the roles: ${r.stderr}`);
+  const url = (user, password) => {
+    const u = new URL('postgresql://127.0.0.1/postgres');
+    u.port = String(port);
+    u.username = user;
+    u.password = password;
+    return u.href;
+  };
+  return {
+    env: { MIGRATIONS_DATABASE_URL: url('app_owner', ownerPw), DATABASE_URL: url('app_api', apiPw) },
+    stop: () => spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' }),
+  };
+}
+
+test('check 2b: pnpm dev from the root starts api with GET /health 200 and web with a page', { timeout: 400_000 }, async () => {
   // Port 3000 for the api: the NestJS default and the port in the repo's CLAUDE.md ("api (NestJS, port 3000)").
   // The web address is read from what Vite prints ("Local: http://localhost:5173/").
+  const db = await inv76StartPostgres(); // INV-76 К13
   const child = spawn('pnpm', ['dev'], {
     cwd: root,
     detached: true,
-    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', BROWSER: 'none', CI: '1' },
+    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', BROWSER: 'none', CI: '1', ...db.env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
@@ -162,7 +204,7 @@ test('check 2b: pnpm dev from the root starts api with GET /health 200 and web w
   let exited = false;
   child.on('exit', () => (exited = true));
   try {
-    const deadline = Date.now() + 120_000;
+    const deadline = Date.now() + 300_000; // INV-76 К11: the migrations run before the api listens
     let health;
     while (Date.now() < deadline && !exited) {
       try {
@@ -191,6 +233,7 @@ test('check 2b: pnpm dev from the root starts api with GET /health 200 and web w
     } catch {
       // already gone
     }
+    db.stop();
   }
 });
 

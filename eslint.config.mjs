@@ -9,7 +9,8 @@ const drizzleOnlyInData = {
 };
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'fixtures/**', '.claude/**'] },
+  // `.e2e-*`: the temporary api builds of the e2e tests (inside apps/api, at the depth of dist).
+  { ignores: ['**/dist/**', '**/.e2e-*/**', '**/node_modules/**', 'fixtures/**', '.claude/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
