@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DOCUMENT_FIELD_ERROR_MESSAGES } from './documents.ts';
 
 // The error codes of the API (ADR-002 §8 "Грешки": "кодовете са изброими стойности в shared"). A "Договор" task adds
 // the codes of its routes here; there is no second list.
@@ -116,14 +117,16 @@ export const fieldErrorSchema = z.object({
 export type FieldError = z.infer<typeof fieldErrorSchema>;
 
 // The field errors of a failed parse, for `details.fields`: the code of the contract that a check gives in
-// `params.code` (UNSUPPORTED_FILE_TYPE, ...), else the code of zod.
+// `params.code` (UNSUPPORTED_FILE_TYPE, ...); REQUIRED for a missing or empty required field (its message is
+// „Задължително поле“, as in the document of INV-116); else the code of zod.
 export function fieldErrorsOf(error: z.ZodError): FieldError[] {
   return error.issues.map((issue) => {
     const params: unknown = 'params' in issue ? issue.params : undefined;
     const own = params !== null && typeof params === 'object' && 'code' in params ? params.code : undefined;
+    const required = issue.message === DOCUMENT_FIELD_ERROR_MESSAGES.REQUIRED;
     return {
       path: issue.path.map(String).join('.'),
-      code: typeof own === 'string' ? own : issue.code,
+      code: typeof own === 'string' ? own : required ? 'REQUIRED' : issue.code,
       message: issue.message,
     };
   });
