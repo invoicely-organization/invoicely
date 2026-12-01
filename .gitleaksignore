@@ -1,0 +1,6 @@
+# Findings of the secret scan (gitleaks, "secret scan" in CI) that are not secrets, one exact fingerprint each:
+# <commit>:<file>:<rule>:<line>. Never a path or a rule as a whole.
+#
+# INV-106: a made-up Idempotency-Key (a UUID) of the e2e test of the contract; gitleaks' generic-api-key rule reads the
+# name INTENT_KEY and the 36-character value as an API key.
+4be65bcc7e6618cadf8bcb921691d64d8948ccec:e2e/contract-foundation.test.mjs:generic-api-key:46
