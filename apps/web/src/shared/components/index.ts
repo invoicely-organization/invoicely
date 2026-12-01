@@ -31,5 +31,5 @@ export type { FileZoomLimits } from './file-viewer-zoom';
 export { FileDropzone } from './file-dropzone';
 export type { FileDropzoneProps } from './file-dropzone';
 export type { FileDropzoneResult } from './file-dropzone-check';
-export { companyNavItems, companyNavPath } from './company-nav-items';
+export { companyNavItems } from './company-nav-items';
 export type { CompanyNavItem } from './company-nav-items';

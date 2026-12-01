@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlertIcon } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { type Company, companyKeys } from '../../entities/company';
 import { ApiError, apiFetch, useIntent } from '../../shared/api';
-import { applyApiErrors, companyNavItems, companyNavPath, DateInput, FormErrorSummary, FormField } from '../../shared/components';
+import { applyApiErrors, companyNavItems, DateInput, FormErrorSummary, FormField } from '../../shared/components';
 import { todaySofia } from '../../shared/date';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
@@ -56,17 +56,9 @@ function bodyOf(eik: string, v: CompanyData) {
   };
 }
 
-// Where the user lands after the save (INV-210 К7): "Документи" of the company when that point of its menu is on
-// (company-nav-items.ts), else the card of the company, as before.
-function afterSavePath(companyId: string): string {
-  const documents = companyNavItems.find((item) => item.id === 'documents');
-  return documents?.enabled === true ? companyNavPath(documents, companyId) : `/c/${encodeURIComponent(companyId)}`;
-}
-
-/** A save refused without a field: the ЕИК already in the workspace (with a link to that company) or no answer. */
-interface SaveError {
-  readonly message: string;
-  readonly duplicateId: string | null;
+/** The save refused because the ЕИК is already in the workspace: the company that has it (INV-82 К7, INV-210 К8). */
+interface Duplicate {
+  readonly companyId: string;
 }
 
 interface CompanyDataStepProps {
@@ -78,12 +70,12 @@ interface CompanyDataStepProps {
 // The step "Данни" of "Добави фирма" (INV-210 К3–К8): what VIES gave for the ЕИК with the link "Друг ЕИК", the other
 // fields of INV-82 and "Запиши". The name and the VAT number come filled from VIES; the address of VIES is shown, and
 // the address by parts is typed by hand. The form organisms of INV-111 (ADR-001 §11): each error under its field, the
-// first wrong field focused, the summary at the top, and an error without a field at the top too. The save is the POST
-// of INV-82 with one Idempotency-Key per intent; after it comes the toast "{име} е добавена." over the next screen (К6,
-// К14).
+// first wrong field focused, the summary at the top with the errors without a field; the duplicate, which needs a link
+// to the company, is at the top too. The save is the POST of INV-82 with one Idempotency-Key per intent; after it come
+// the toast "{име} е добавена." and the screen of К7 (К6, К14).
 export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataStepProps) {
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const navigate = useNavigate();
   const viesName = found.vies.status === 'found' ? found.vies.name : null;
   const form = useForm<CompanyData>({
     defaultValues: {
@@ -97,11 +89,11 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
   const { control, formState, handleSubmit, register, watch } = form;
   const values = watch();
   const intent = useIntent(bodyOf(found.eik, values));
-  const [saveError, setSaveError] = useState<SaveError | null>(null);
+  const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
   const formElement = useRef<HTMLFormElement>(null);
-  const saveErrorBox = useRef<HTMLDivElement>(null);
+  const duplicateBox = useRef<HTMLDivElement>(null);
 
   // After "Намери" the focus is on the first empty field (К11).
   useEffect(() => {
@@ -109,16 +101,16 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
     [...fields].find((field) => field.value === '')?.focus();
   }, []);
 
-  // The error without a field is at the top of the form; it takes the focus, so the page goes up to it from "Запиши".
+  // The duplicate is at the top of the form; it takes the focus, so the page goes up to it from "Запиши".
   useEffect(() => {
-    if (saveError !== null) saveErrorBox.current?.focus();
-  }, [saveError]);
+    if (duplicate !== null) duplicateBox.current?.focus();
+  }, [duplicate]);
 
   const save = handleSubmit(async (data) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
-    setSaveError(null);
+    setDuplicate(null);
     try {
       const created = await apiFetch<Company>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/companies`, {
         method: 'POST',
@@ -129,16 +121,22 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       queryClient.setQueryData(companyKeys.company(created.id), created);
       void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(workspaceId) });
       toast(t.added(created.name));
-      router.history.push(afterSavePath(created.id));
+      // К7: "Документи" of the company when that point of its menu is on (company-nav-items.ts), else the card, as before.
+      const documents = companyNavItems.find((item) => item.id === 'documents');
+      if (documents?.enabled === true) {
+        await navigate({ href: documents.to.replace('$companyId', encodeURIComponent(created.id)) });
+      } else {
+        await navigate({ to: '/c/$companyId', params: { companyId: created.id } });
+      }
     } catch (error) {
       // 409 with the company already in the workspace (details.companyId); the code is not in the contract yet.
       const existing = error instanceof ApiError && error.status === 409 ? error.details['companyId'] : undefined;
       if (typeof existing === 'string') {
-        setSaveError({ message: t.duplicate, duplicateId: existing });
+        setDuplicate({ companyId: existing });
       } else if (error instanceof ApiError && error.fields.length > 0) {
         applyApiErrors(form, error.fields);
       } else {
-        setSaveError({ message: error instanceof Error ? error.message : t.saveFailed, duplicateId: null });
+        form.setError('root.save', { type: 'api', message: error instanceof Error ? error.message : t.saveFailed });
       }
     } finally {
       inFlight.current = false;
@@ -175,20 +173,18 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
   return (
     <form ref={formElement} className="flex flex-col gap-4" noValidate onSubmit={(event) => void save(event)}>
       <FormErrorSummary errors={formState.errors} />
-      {saveError !== null && (
-        <Alert ref={saveErrorBox} tabIndex={-1} variant="destructive" className="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {duplicate !== null && (
+        <Alert ref={duplicateBox} tabIndex={-1} variant="destructive" className="outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <CircleAlertIcon aria-hidden="true" />
           <AlertDescription>
-            <p>{saveError.message}</p>
-            {saveError.duplicateId !== null && (
-              <Link
-                to="/c/$companyId"
-                params={{ companyId: saveError.duplicateId }}
-                className="font-medium underline underline-offset-4 hover:no-underline"
-              >
-                {t.openExisting}
-              </Link>
-            )}
+            <p>{t.duplicate}</p>
+            <Link
+              to="/c/$companyId"
+              params={{ companyId: duplicate.companyId }}
+              className="font-medium underline underline-offset-4 hover:no-underline"
+            >
+              {t.openExisting}
+            </Link>
           </AlertDescription>
         </Alert>
       )}

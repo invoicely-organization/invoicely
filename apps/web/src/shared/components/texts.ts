@@ -5,11 +5,6 @@ export const sharedComponentsTexts = {
   requestId: (id: string): string => `Номер на заявката: ${id}`,
 } as const;
 
-// The labels of the points of the menu of a company (company-nav-items.ts; INV-109).
-export const companyNavTexts = {
-  documents: 'Документи',
-} as const;
-
 // INV-111: the texts of the common parts of the forms.
 export const formTexts = {
   moneyInvalid: 'Въведи сума с до 2 знака след запетаята',
