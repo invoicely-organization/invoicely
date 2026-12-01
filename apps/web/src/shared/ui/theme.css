@@ -83,6 +83,22 @@
   --container-content: 72rem;
 }
 
+/*
+ * INV-105: the size of the file in FileViewer. The zoom and the rotation give a size in pixels that no step of the scale
+ * has, so FileViewer sets these variables through a ref and the classes read them: file-view-box is the box the file
+ * takes on the screen (after the rotation), file-view-item the file itself (before the rotation).
+ */
+@utility file-view-box {
+  width: var(--file-view-width, auto);
+  height: var(--file-view-height, auto);
+}
+
+@utility file-view-item {
+  width: var(--file-item-width, auto);
+  height: var(--file-item-height, auto);
+  max-width: none;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
