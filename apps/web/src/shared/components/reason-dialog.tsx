@@ -1,17 +1,9 @@
-import { type FormEvent, type ReactElement, useRef, useState } from 'react';
+import { type FormEvent, type ReactElement, useState } from 'react';
 import { z } from 'zod';
 import { ApiError } from '../api';
-import { Button } from '../ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '../ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { DialogActions, useRunOnce } from './dialog-actions';
 import { FormField } from './form-field';
 import { formTexts } from './texts';
 
@@ -41,8 +33,7 @@ export function ReasonDialog({ trigger, title, description, actionLabel, maxLeng
   const [reason, setReason] = useState('');
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const running = useRef(false);
+  const once = useRunOnce();
 
   function onOpenChange(next: boolean): void {
     setOpen(next);
@@ -63,22 +54,18 @@ export function ReasonDialog({ trigger, title, description, actionLabel, maxLeng
       setFieldError(parsed.error.issues[0]?.message ?? formTexts.reasonRequired);
       return;
     }
-    if (running.current) return;
-    running.current = true;
-    setPending(true);
-    setFieldError(undefined);
-    setFormError(null);
-    try {
-      await onConfirm(parsed.data);
-      onOpenChange(false);
-    } catch (error) {
-      const onField = error instanceof ApiError ? error.fields.find((f) => f.path === 'reason') : undefined;
-      if (onField !== undefined) setFieldError(onField.message);
-      else setFormError(error instanceof Error ? error.message : formTexts.actionFailed);
-    } finally {
-      running.current = false;
-      setPending(false);
-    }
+    await once.run(async () => {
+      setFieldError(undefined);
+      setFormError(null);
+      try {
+        await onConfirm(parsed.data);
+        onOpenChange(false);
+      } catch (error) {
+        const onField = error instanceof ApiError ? error.fields.find((f) => f.path === 'reason') : undefined;
+        if (onField !== undefined) setFieldError(onField.message);
+        else setFormError(error instanceof Error ? error.message : formTexts.actionFailed);
+      }
+    });
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -103,14 +90,7 @@ export function ReasonDialog({ trigger, title, description, actionLabel, maxLeng
               {formError}
             </p>
           )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {formTexts.confirmCancel}
-            </Button>
-            <Button type="submit" aria-disabled={pending} aria-busy={pending}>
-              {actionLabel}
-            </Button>
-          </DialogFooter>
+          <DialogActions actionLabel={actionLabel} pending={once.pending} onCancel={() => onOpenChange(false)} />
         </form>
       </DialogContent>
     </Dialog>

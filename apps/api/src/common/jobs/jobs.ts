@@ -1,6 +1,8 @@
+import { periodSchema, uuidSchema } from '@invoicely/shared';
 import { Injectable } from '@nestjs/common';
 import { PgBoss } from 'pg-boss';
 import type { QueryResultRow } from 'pg';
+import { z } from 'zod';
 import { jobLog, safeErrorText } from './job-log.js';
 import {
   CHECKS_DEBOUNCE_SECONDS,
@@ -41,25 +43,20 @@ export interface ChecksRunData {
   readonly period: string | null;
 }
 
-const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
+// A job carries identifiers only (ADR-002 §6); they are read with the schemas of the contract (packages/shared).
+const jobCompanySchema = z.object({ companyId: uuidSchema });
+const checksRunDataSchema = z.object({ companyId: uuidSchema, period: periodSchema.nullable().default(null) });
 
 // The company of a job, when its data names one.
 export function companyIdOf(data: unknown): string | null {
-  const id = isRecord(data) ? data['companyId'] : undefined;
-  return typeof id === 'string' && UUID_RE.test(id) ? id : null;
+  const parsed = jobCompanySchema.safeParse(data);
+  return parsed.success ? parsed.data.companyId : null;
 }
 
 // The data of a checks.run job as its handler reads it; null when it is not one (the handler then fails the job).
 export function checksRunDataOf(data: unknown): ChecksRunData | null {
-  const companyId = companyIdOf(data);
-  const period = isRecord(data) ? (data['period'] ?? null) : undefined;
-  if (companyId === null || (period !== null && (typeof period !== 'string' || !PERIOD_RE.test(period)))) return null;
-  return { companyId, period };
+  const parsed = checksRunDataSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
 }
 
 // pg-boss in the process of the api (ADR-002 §3 `common/jobs`, §6; ADR-013 "В разработката"). Every process sends
