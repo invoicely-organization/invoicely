@@ -78,7 +78,10 @@ export class DashboardService {
         throw noWorkspaceAccess();
       }
       const roles = await workspacesQueries.companyRoles(tx);
-      const companies = (await companiesQueries.listInWorkspace(tx, workspaceId)).filter((c) => roles.has(c.id));
+      const companies = (await companiesQueries.listInWorkspace(tx, workspaceId)).flatMap((c) => {
+        const role = roles.get(c.id);
+        return role === undefined ? [] : [{ ...c, role }];
+      });
       const ids = companies.map((c) => c.id);
       const states = await tasksQueries.companyStates(tx, ids);
       const rows: Row[] = companies
@@ -88,7 +91,7 @@ export class DashboardService {
             companyId: c.id,
             companyName: c.name,
             eik: c.eik,
-            role: roles.get(c.id) ?? '',
+            role: c.role,
             state: s.state,
             nextAction: nextActionOf(s, today),
           };
@@ -106,13 +109,18 @@ export class DashboardService {
       const offset = Number(query.cursor ?? '0');
       const end = offset + PAGE_SIZE;
 
+      // „Днес“ and the days are of the first page; a next page of the list carries only its firms (the screen takes the
+      // rest from the first one).
+      const first = offset === 0;
       const names = new Map(companies.map((c) => [c.id, c.name]));
-      const days = (await tasksQueries.upcoming(tx, workspaceId, ids, today, LATER_DAYS)).map((g) => this.upcomingOf(g, names, today));
+      const days = first
+        ? (await tasksQueries.upcoming(tx, workspaceId, ids, today, LATER_DAYS)).map((g) => this.upcomingOf(g, names, today))
+        : [];
 
       return {
         asOf: now.toISOString(),
         counts: { red: count('red'), yellow: count('yellow'), green: count('green'), total: all.length },
-        today: all.filter((c) => c.state !== 'green').slice(0, TODAY_SIZE),
+        today: first ? all.filter((c) => c.state !== 'green').slice(0, TODAY_SIZE) : [],
         week: days.filter((d) => d.daysLeft < WEEK_DAYS),
         later: days.filter((d) => d.daysLeft >= WEEK_DAYS),
         companies: { items: filtered.slice(offset, end), nextCursor: end < filtered.length ? String(end) : null },

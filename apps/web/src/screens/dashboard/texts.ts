@@ -1,4 +1,4 @@
-import type { DeadlineShiftReason, UpcomingRuleCode } from '@invoicely/shared';
+import type { UpcomingRuleCode } from '@invoicely/shared';
 
 // Texts of „Табло“ at "/" (ADR-001 "14. Текстове и език"; ADR-001 §8: "Текстът се прави в screens/dashboard/texts.ts");
 // INV-88 К1–К26, exactly as in the task. The server gives kinds and numbers; here they become words.
@@ -34,16 +34,15 @@ export const dashboardTexts = {
   later: 'По-късно',
   todayLabel: 'днес',
   tomorrowLabel: 'утре',
-  // Monday first, as weekdayMondayFirst of shared/date.
-  weekdays: ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'],
   dayLabel: (relative: string | null, weekday: string, dayMonth: string) =>
     relative === null ? `${weekday} ${dayMonth}` : `${relative} · ${weekday} ${dayMonth}`,
   laterTitle: (dayMonth: string, title: string) => `${dayMonth} · ${title}`,
   firmsCount: (n: number) => `${String(n)} фирми: `,
   andMore: ' и др.',
   separator: ', ',
-  moved: (dayMonth: string, reason: DeadlineShiftReason) =>
-    `${dayMonth} е ${{ saturday: 'събота', sunday: 'неделя', holiday: 'почивен ден' }[reason]}`,
+  // К20: „14.11 е събота“, „25.10 е неделя“ (the names of the days are of shared/components), „25.12 е почивен ден“.
+  moved: (dayMonth: string, what: string) => `${dayMonth} е ${what}`,
+  holiday: 'почивен ден',
   dot: ' · ',
   reminder: 'напомняне',
   // К25: the institution of a deadline, from its kind. ГФО has none here: it is published in the Търговски регистър,

@@ -96,7 +96,8 @@ export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
 // - `later`: „По-късно“, the ones after the seventh day, up to 30 days ahead;
 // - `companies`: "Всички фирми" by the filters, a page of 100: the red and yellow ones in the order of „Днес“, then the
 //   green ones by name.
-// `asOf` is when the server answered.
+// `today`, `week` and `later` are of the first page only: a next page (a `cursor`) has them empty. `asOf` is when the
+// server answered.
 export const dashboardSchema = z.object({
   asOf: momentSchema,
   counts: z.object({ red: z.int().min(0), yellow: z.int().min(0), green: z.int().min(0), total: z.int().min(0) }),

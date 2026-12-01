@@ -1,6 +1,7 @@
 import { DEADLINE_RULE_CODES, type DeadlineRuleCode, REMINDER_RULE_CODES, type ReminderRuleCode } from '@invoicely/shared';
 import type { NextAction, UpcomingDeadline } from '../../entities/company';
 import { daysText, deadlineTitle, reminderTitle } from '../../entities/task';
+import { weekdayName, weekdayShort } from '../../shared/components';
 import { dateParts, formatDayMonth, weekdayMondayFirst } from '../../shared/date';
 import { dashboardTexts as t } from './texts';
 
@@ -46,12 +47,16 @@ export function upcomingTitle(d: Pick<UpcomingDeadline, 'ruleCode' | 'period' | 
 // The label of a day of „Следващите 7 дни“ (К19): „днес · пн 30.11“, „утре · вт 01.12“, „ср 02.12“.
 export function dayLabel(date: string, daysLeft: number): string {
   const parts = dateParts(date);
-  const weekday = parts === null ? '' : (t.weekdays[weekdayMondayFirst(parts)] ?? '');
+  const weekday = parts === null ? '' : weekdayShort(weekdayMondayFirst(parts));
   const relative = daysLeft === 0 ? t.todayLabel : daysLeft === 1 ? t.tomorrowLabel : null;
   return t.dayLabel(relative, weekday, formatDayMonth(date));
 }
 
-// К20: „14.11 е събота“, „25.10 е неделя“, „25.12 е почивен ден“; nothing for a deadline on the day of its rule.
+// К20: „14.11 е събота“, „25.10 е неделя“ (the name of the day of the rule), „25.12 е почивен ден“; nothing for a
+// deadline on the day of its rule.
 export function movedText(d: Pick<UpcomingDeadline, 'movedFrom' | 'movedBecause'>): string | null {
-  return d.movedFrom === null || d.movedBecause === null ? null : t.moved(formatDayMonth(d.movedFrom), d.movedBecause);
+  if (d.movedFrom === null || d.movedBecause === null) return null;
+  const parts = dateParts(d.movedFrom);
+  const what = d.movedBecause === 'holiday' || parts === null ? t.holiday : weekdayName(weekdayMondayFirst(parts));
+  return t.moved(formatDayMonth(d.movedFrom), what);
 }

@@ -61,6 +61,14 @@ export const Sizes: Story = {
       <Button {...args} size="icon" variant="outline" aria-label="Затвори">
         <X />
       </Button>
+      {/* `inline`: a link inside a line of text (INV-88, the names of the firms in „Следващите 7 дни“). */}
+      <p className="text-sm text-muted-foreground">
+        12 фирми:{' '}
+        <Button {...args} variant="link" size="inline">
+          Фирма А ЕООД
+        </Button>{' '}
+        и др.
+      </p>
     </div>
   ),
 };

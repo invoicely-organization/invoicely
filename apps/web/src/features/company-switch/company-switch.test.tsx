@@ -482,6 +482,33 @@ test('INV-88 К27: under the name of each firm, after its ЕИК, is „ · {sta
   for (const f of [FIRMA_V, FIRMA_G, FIRMA_D, FIRMA_E]) expect(row(box, f).textContent).toContain(`${T.eik(f.eik)} · наред`);
 });
 
+test('INV-88 К13, INV-90 К2: with more than 100 firms (pages of 100) the menu has every one of them, the 101st too', async () => {
+  const many = Array.from({ length: 105 }, (_, i) => ({
+    companyId: `0193e5a2-7b3c-7d4e-8f50-6a7b8c9e${String(i).padStart(4, '0')}`,
+    companyName: `Фирма ${String(i + 1).padStart(3, '0')} ЕООД`,
+    eik: String(999100000 + i),
+    role: 'workspace_owner',
+  }));
+  server.use(
+    http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, ({ request }) => {
+      const cursor = Number(new URL(request.url).searchParams.get('cursor') ?? '0');
+      const page = dashboardOf(many);
+      return HttpResponse.json({
+        ...page,
+        companies: { items: many.slice(cursor, cursor + 100).map((c) => ({ ...c, state: 'green', nextAction: null })), nextCursor: cursor === 0 ? '100' : null },
+      });
+    }),
+  );
+  try {
+    await openApp('/');
+    await switcherReads(T.allFirms);
+    const box = await openMenu();
+    await waitFor(() => expect(within(box).getByRole('button', { name: /Фирма 105 ЕООД/ })).toBeTruthy(), WAIT);
+  } finally {
+    server.resetHandlers(); // the tests after this one answer with the firms of `state`
+  }
+});
+
 test('К14, К15: on every screen after the login the top starts with the logo (the mark and „Invoicely“, a link to /) and right after it the pill of the switcher', async () => {
   for (const path of ['/', '/workspace', '/workspace/team', '/companies/new', card(FIRMA_A), `${card(FIRMA_A)}/periods`]) {
     await openApp(path);

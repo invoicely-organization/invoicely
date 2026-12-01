@@ -86,12 +86,22 @@ export function useCompany(companyId: string) {
   });
 }
 
-// The first page of the dashboard with a search (the list of the companies; ADR-002 §9: "от него търси и превключвателят
-// на фирмата").
+// The dashboard with every firm of the search, all its pages of 100 read one after another into one list (ADR-002 §9:
+// "от него търси и превключвателят на фирмата"; INV-90 needs every firm, also past the hundredth).
 export function useDashboard(workspaceId: string | undefined, q: string) {
   return useQuery({
     queryKey: companyKeys.dashboard(workspaceId ?? '', q),
-    queryFn: ({ signal }) => getDashboard(workspaceId ?? '', { q }, { signal }),
+    queryFn: async ({ signal }): Promise<Dashboard> => {
+      const first = await getDashboard(workspaceId ?? '', { q }, { signal });
+      const items = [...first.companies.items];
+      let cursor = first.companies.nextCursor;
+      while (cursor !== null) {
+        const page = await getDashboard(workspaceId ?? '', { q, cursor }, { signal });
+        items.push(...page.companies.items);
+        cursor = page.companies.nextCursor;
+      }
+      return { ...first, companies: { items, nextCursor: null } };
+    },
     enabled: workspaceId !== undefined,
     placeholderData: keepPreviousData,
   });

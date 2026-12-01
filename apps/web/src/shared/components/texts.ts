@@ -89,6 +89,16 @@ export const fileDropzoneTexts = {
   tooMany: (max: number): string => `Най-много ${String(max)} файла наведнъж`,
 } as const;
 
+// The short and the full name of a day of the week, 0 for Monday (weekdayMondayFirst of shared/date): „пн“, „събота“
+// (INV-88: the days of „Следващите 7 дни“ and „14.11 е събота“).
+export function weekdayShort(weekday: number): string {
+  return formTexts.weekdaysShort[weekday] ?? '';
+}
+
+export function weekdayName(weekday: number): string {
+  return formTexts.weekdays[weekday] ?? '';
+}
+
 /** "октомври 2026" for the header of the calendar; with `capital`, "Октомври 2026" for the label of a group of rows
  * (INV-86 К22). */
 export function monthTitle(year: number, month: number, capital = false): string {
