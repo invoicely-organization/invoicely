@@ -213,6 +213,15 @@ const apiHandlers = [
       workspaces: [{ id: state.workspace.id, name: state.workspace.name, role: 'workspace_owner' }],
     });
   }),
+  // INV-82 К14 (ADR-001 §8): the list on "/" comes from the dashboard of the workspace; a new workspace has no companies
+  // (`companies.items` of ADR-001 §8), which is what INV-80 К4 shows as "Още нямаш фирми".
+  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, ({ request, params }) => {
+    if (!userOf(request) || !state.workspace) return unauthenticated();
+    if (params['workspaceId'] !== state.workspace.id) {
+      return HttpResponse.json({ error: { code: 'FORBIDDEN', message: 'Нямаш достъп' } }, { status: 403 });
+    }
+    return HttpResponse.json({ companies: { items: [], nextCursor: null } });
+  }),
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId`, ({ request, params }) => {
     if (!userOf(request) || !state.workspace) return unauthenticated();
     if (params['workspaceId'] !== state.workspace.id) {
