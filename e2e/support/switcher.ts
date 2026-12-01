@@ -20,7 +20,7 @@ export const S = {
   discard: 'Откажи промените', // К6
   product: 'Invoicely', // К15: the logo
   data: 'Данни на фирмата', // the section of the card (INV-83)
-  periods: 'Периоди', // the section of the card (INV-83)
+  deadlines: 'Срокове', // the section of a firm (INV-86)
 } as const;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

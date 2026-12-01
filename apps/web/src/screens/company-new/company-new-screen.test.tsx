@@ -56,6 +56,10 @@ const T = {
 const DATA_FIELDS = ['Име', 'ДДС номер', 'ДДС регистрация от', 'Улица', 'Номер', 'Град', 'Пощенски код', 'Област', 'Държава', 'Телефон', 'Имейл', 'Дата на старт'];
 
 const WAIT = { timeout: 5_000 };
+// The whole app is rendered and imported anew for every test, as in the other tests of the whole app
+// (first-company-screen.test.tsx, the describe blocks of numbering and registration): 30 s per test, not vitest's 5 s,
+// which a busy machine runs past while it imports the app (INV-90: the top bar holds the switcher of the firm now).
+vi.setConfig({ testTimeout: 30_000 });
 
 const state = { lookups: [] as string[], posts: [] as Record<string, unknown>[], duplicate: false };
 

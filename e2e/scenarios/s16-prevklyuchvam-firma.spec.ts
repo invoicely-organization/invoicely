@@ -1,8 +1,7 @@
 // S-16 Превключвам фирма от менюто горе (doc "Регресионни сценарии (E2E)"; INV-90 К1–К6, К8). @smoke: locally the seed
 // "Тестова кантора" gets Фирма А ЕООД and Фирма Б ООД through the api; on staging they are the seed of the test
-// account. Read-only on staging: step 6 types into a field and discards it, nothing is saved.
-// „Срокове“ of steps 2 and 4 is not built yet (INV-86 makes /c/{id}/deadlines); until then the section of the steps is
-// „Периоди“ (INV-83, /c/{id}/periods), with the same rule of К3: the first part after /c/{id}/ stays.
+// account. Read-only on staging: step 6 types into a field and discards it, nothing is saved. „Срокове“ is the section
+// of INV-86 at /c/{id}/deadlines.
 import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
@@ -39,12 +38,12 @@ test('S-16 Превключвам фирма от менюто горе', { tag:
     }
   });
 
-  await test.step('2. Отварям Фирма А ЕООД и „Периоди“: горе е „Фирма А ЕООД“', async () => {
+  await test.step('2. Отварям Фирма А ЕООД и „Срокове“: горе е „Фирма А ЕООД“', async () => {
     await page.getByRole('main').getByText(A, { exact: true }).first().click();
     await expect(page).toHaveURL(new RegExp(`/c/${UUID}$`));
     idA = companyIdFromUrl(page.url());
-    await openSection(page, S.periods);
-    await expect(page).toHaveURL(new RegExp(`/c/${idA}/periods$`));
+    await openSection(page, S.deadlines);
+    await expect(page).toHaveURL(new RegExp(`/c/${idA}/deadlines$`));
     await expect(switcher(page)).toHaveText(A); // К1
   });
 
@@ -56,13 +55,13 @@ test('S-16 Превключвам фирма от менюто горе', { tag:
     await expect(firmRow(page, B)).toBeVisible();
   });
 
-  await test.step('4. Избирам я: „Периоди“ на Фирма Б ООД, на /c/{id на Фирма Б}/periods', async () => {
+  await test.step('4. Избирам я: „Срокове“ на Фирма Б ООД, на /c/{id на Фирма Б}/deadlines', async () => {
     await firmRow(page, B).click();
-    await expect(page).toHaveURL(new RegExp(`/c/${UUID}/periods$`)); // К3
+    await expect(page).toHaveURL(new RegExp(`/c/${UUID}/deadlines$`)); // К3
     idB = companyIdFromUrl(page.url());
     expect(idB).not.toBe(idA);
     await expect(switcher(page)).toHaveText(B);
-    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: S.periods })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: S.deadlines })).toBeVisible();
     await expect(menu(page)).toHaveCount(0); // К17: the panel is closed
   });
 
