@@ -62,8 +62,10 @@ async function colourOf(page: Page, cls: string, property: 'backgroundColor' | '
   );
 }
 
-// The names of the buttons and links in <main> painted in the main (orange) colour of the theme.
+// The names of the buttons and links in <main> painted in the main (orange) colour of the theme. The pointer is moved
+// off the page first: a button under it (where "Вход" was clicked) shows its hover colour.
 async function orangeInMain(page: Page): Promise<string[]> {
+  await page.mouse.move(0, 0);
   const primary = await colourOf(page, 'bg-primary', 'backgroundColor');
   return page.locator('main').locator('button, a').evaluateAll(
     (els, colour) => els.filter((el) => getComputedStyle(el).backgroundColor === colour).map((el) => (el.textContent ?? '').trim()),

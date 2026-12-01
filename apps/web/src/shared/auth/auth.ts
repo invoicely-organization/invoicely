@@ -1,4 +1,5 @@
 import { isAuthApiError } from '@supabase/supabase-js';
+import { forgetSessionChoices } from './session-choice';
 import { supabase } from './supabase-client';
 
 export type SignInResult =
@@ -63,7 +64,11 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   if (sb === null) return { kind: 'unavailable' };
   try {
     const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error === null) return { kind: 'ok' };
+    if (error === null) {
+      // A new session remembers nothing of the one before it (INV-211 К5).
+      forgetSessionChoices();
+      return { kind: 'ok' };
+    }
     // INV-80 К3: the email of the registration is not confirmed yet.
     if (error.code === 'email_not_confirmed') return { kind: 'email-not-confirmed' };
     if (error.code === 'invalid_credentials' || (isAuthApiError(error) && error.status === 400)) {
@@ -78,6 +83,8 @@ export async function signIn(email: string, password: string): Promise<SignInRes
 // К7: scope "local" removes the session from this browser before the request to Supabase, so "Изход" never depends on
 // the network.
 export async function signOut(): Promise<void> {
+  // INV-211 К5: what the session chose ends with it.
+  forgetSessionChoices();
   const sb = supabase();
   if (sb === null) return;
   try {

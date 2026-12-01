@@ -1,6 +1,6 @@
 import { createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { hasSession } from '../shared/auth';
-import { rootRoute } from './root';
+import { guestRoute } from './guest';
 
 // "/register?redirect=<path>" (INV-80; INV-85: from the link of an invitation, back to it after the confirmation).
 // Checked by hand, not with zod: this file is in the initial load, and zod is not (ADR-001 §15: 200 KB).
@@ -14,7 +14,7 @@ const RegistrationScreen = lazyRouteComponent(() => import('../screens/registrat
 
 // Already logged in: the workspace, not the form.
 export const registerRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => guestRoute,
   path: 'register',
   validateSearch: registerSearch,
   beforeLoad: async () => {

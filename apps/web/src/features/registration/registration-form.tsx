@@ -10,8 +10,9 @@ import { registrationTexts } from './texts';
 
 type State = { kind: 'form' } | { kind: 'unavailable' } | { kind: 'sent'; email: string };
 
-// INV-80 К1, К2, К8: "Име", "Имейл", "Парола" and "Регистрирай се". A form with a wrong field sends nothing; after the
-// registration (also with an email that already has an account) the same "Пратихме ти писмо на {имейл}…".
+// INV-80 К1, К2, К8: "Име", "Имейл", "Парола" and "Създай профил" (INV-211 К1). A form with a wrong field sends
+// nothing; after the registration (also with an email that already has an account) the same "Пратихме ти писмо на
+// {имейл}…".
 // `returnTo`: the path the login after the confirmation leads to (INV-85: the link of an invitation, so the
 // registration through the link makes no workspace of its own).
 export function RegistrationForm({ returnTo }: { readonly returnTo?: string | undefined }) {
@@ -60,7 +61,7 @@ export function RegistrationForm({ returnTo }: { readonly returnTo?: string | un
           {registrationTexts.unavailable}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={pending} aria-busy={pending}>
+      <Button type="submit" size="lg" className="w-full" disabled={pending} aria-busy={pending}>
         {registrationTexts.submit}
       </Button>
     </form>

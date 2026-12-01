@@ -3,9 +3,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { apiFetch } from '../../shared/api';
 import { signIn } from '../../shared/auth';
+import { FormField } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
-import { Label } from '../../shared/ui/label';
 import { loginSchema } from './login-schema';
 import { loginTexts } from './texts';
 
@@ -25,7 +25,9 @@ interface LoginFormProps {
   readonly askMe?: boolean;
 }
 
-// The login form: "Имейл", "Парола" and "Вход". No role choice: v1 has only the accountant.
+// The login form: "Имейл", "Парола" and "Вход". No role choice: v1 has only the accountant. INV-211: the fields are
+// FormField (the label, the field and its error tied to it), as in every form; "Вход" is the one orange button, of the
+// full width (К10).
 export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
   const {
     register,
@@ -57,49 +59,20 @@ export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
     setFormError(result.kind);
   });
 
-  const emailError = errors.email?.message;
-  const passwordError = errors.password?.message;
-
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="login-email">{loginTexts.email}</Label>
-        <Input
-          id="login-email"
-          type="email"
-          autoComplete="username"
-          aria-invalid={emailError !== undefined}
-          aria-describedby={emailError === undefined ? undefined : 'login-email-error'}
-          {...register('email')}
-        />
-        {emailError !== undefined && (
-          <p id="login-email-error" className="text-sm text-destructive">
-            {emailError}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="login-password">{loginTexts.password}</Label>
-        <Input
-          id="login-password"
-          type="password"
-          autoComplete="current-password"
-          aria-invalid={passwordError !== undefined}
-          aria-describedby={passwordError === undefined ? undefined : 'login-password-error'}
-          {...register('password')}
-        />
-        {passwordError !== undefined && (
-          <p id="login-password-error" className="text-sm text-destructive">
-            {passwordError}
-          </p>
-        )}
-      </div>
+      <FormField name="email" label={loginTexts.email} error={errors.email?.message}>
+        <Input type="email" autoComplete="username" {...register('email')} />
+      </FormField>
+      <FormField name="password" label={loginTexts.password} error={errors.password?.message}>
+        <Input type="password" autoComplete="current-password" {...register('password')} />
+      </FormField>
       {formError !== null && (
         <p role="alert" className="text-sm text-destructive">
           {formErrorText[formError]}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={pending} aria-busy={pending}>
+      <Button type="submit" size="lg" className="w-full" disabled={pending} aria-busy={pending}>
         {loginTexts.submit}
       </Button>
     </form>

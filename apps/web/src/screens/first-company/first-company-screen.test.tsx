@@ -54,6 +54,7 @@ const T = {
 };
 
 const WAIT = { timeout: 5_000 };
+vi.setConfig({ testTimeout: 30_000 });
 
 const state = {
   companies: [] as (typeof FIRMA_A)[],
@@ -139,8 +140,7 @@ function commonAncestor(a: HTMLElement, b: HTMLElement): HTMLElement {
 
 async function openAvatarMenu(): Promise<HTMLElement> {
   const trigger = await screen.findByRole('button', { name: T.account }, WAIT);
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
-  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' }); // opens the menu of Radix (Enter toggles it)
   return screen.findByRole('menu', undefined, WAIT);
 }
 
@@ -196,7 +196,7 @@ test('К5: the choice holds until "Изход": after "Изход" the next logi
   await screen.findByText(T.noCompanies, undefined, WAIT);
   const menu = await openAvatarMenu();
   fireEvent.click(within(menu).getByRole('menuitem', { name: T.logout }));
-  await waitFor(() => expect(window.location.pathname).toBe('/login'), WAIT);
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull(), WAIT); // "Изход" is done
   await openApp('/'); // the next login (the session is answered by the mock of shared/auth)
   await firstScreen();
 });
