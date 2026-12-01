@@ -23,8 +23,15 @@ comes from, it names the ADR by its title.
     the ids; `isUniqueViolation` names the constraint a unique violation of Postgres met;
     `withCompanyTx` (`CompanyTx`, with `app.company_id` and, for the audit, the company's `app.workspace_id`)
     is the transaction of one company and `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
-    (`requireIdempotencyKey`, `withIdempotency`; table `idempotency_keys`) and `common/registry` (`ViesClient`, `VIES_URL`,
-    5 s timeout). `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
+    (`requireIdempotencyKey`, `withIdempotency`, and `storedAnswer` for an action whose work is outside the transaction;
+    table `idempotency_keys`) and `common/registry` (`ViesClient`: `lookupBg(eik)` and, INV-143, `lookup(vatNumber)` for
+    any member state; `VIES_URL`, 5 s timeout; the log has no number or name). `modules/counterparties` (INV-143, L1):
+    the five routes of the registry under `/companies/{companyId}/counterparties` (the list by name with the collation
+    `app.bg` of migration 0024, Cyrillic then Latin, 100 a page, the cursor is the id of the last one; `q` through
+    `counterpartySearchTerms`; one ЕИК and one VAT number once in a company, 409 `COUNTERPARTY_EXISTS`; a PATCH is
+    checked on the record after the change; `ibans` is the whole list), `vies-check` (VIES outside the transaction,
+    503 `VIES_UNAVAILABLE` keeps nothing, the answer is a row of `vies_checks`, which app_api may only add), and
+    `counterpartiesQueries.getForSnapshot`, `exists`. `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
     `GET /registry/eik/{eik}` (in the registry of `packages/shared` since INV-132, `registry.ts`, unchanged); the
     creation of a company makes in its transaction the chart of accounts (`modules/chart`, from `chart_templates`), the
@@ -47,7 +54,7 @@ comes from, it names the ADR by its title.
     `app.open_workspace_ids_of_email`); every action is an audit event `company_transfer.*`; `modules/dashboard` (INV-88):
     `getDashboard`, `GET /workspaces/{workspaceId}/dashboard?q=&state=&cursor=` (the counts, „Днес“, the deadlines and
     reminders of the next 30 days, and the companies with name, ЕИК, role, state and next action, pages of 100), from
-    `tasksQueries` only (migration 0024: `company_states` and `deadlines` read through `withWorkspaceReadTx`).
+    `tasksQueries` only (migration 0026: `company_states` and `deadlines` read through `withWorkspaceReadTx`).
     `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
     and the owner membership in one transaction; a user left with no workspace and no access gets a new one),
     `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
@@ -90,7 +97,8 @@ comes from, it names the ADR by its title.
   so are the check of the ЕИК and the Bulgarian VAT number (`eik.ts`, `isValidEik`, `vatNumberOf`; `domain/vat` gives
   them on, INV-132).
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
-  table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`, and
+  table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`,
+  `@invoicely/db/counterparties` (its foreign keys between its tables are by `(company_id, id)`, ADR-003 §1), and
   `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
@@ -110,8 +118,11 @@ comes from, it names the ADR by its title.
   in "Договор" tasks (README, "Договор"). The counterparties (INV-132, `counterparties.ts`): the schemas, the rules the
   api and the mock share (`counterpartyAfterChanges` for a PATCH, `counterpartyIdTypeOf`, `counterpartyTypeOf`,
   `counterpartySearchTerms` with the transliteration of `transliteration.ts`), the countries of the EU (`countries.ts`).
-- `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, through
-  nestjs-zod), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`, `M1_ROUTES`).
+- `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, a thin pipe
+  over the zod schema; its 400 is `validationFailedOf`, whose `details.fields` are `fieldErrorsOf` of the contract, as
+  the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a
+  service that checks a value itself uses it too), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`,
+  `M1_ROUTES`).
 - `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client; `mocks/` holds
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
 - `apps/web/src/screens/app-layout`: the frame after login: the logo (a link to `/`), the switcher of the firm

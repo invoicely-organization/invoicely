@@ -1,6 +1,6 @@
 {
-  "id": "20d960e6-a56e-48f8-9d18-2c67bd0fd1ba",
-  "prevId": "574d7228-a5a5-47d2-816e-f6acdfbca2a5",
+  "id": "86a50020-b424-4fbe-adaa-0c4601e09672",
+  "prevId": "7ddadc6c-1921-42fe-8562-f8fe599bed11",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1837,6 +1837,431 @@
       },
       "isRLSEnabled": false
     },
+    "app.counterparties": {
+      "name": "counterparties",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_latin": {
+          "name": "name_latin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eik": {
+          "name": "eik",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vat_number": {
+          "name": "vat_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_type": {
+          "name": "id_type",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "registration_number": {
+          "name": "registration_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "street": {
+          "name": "street",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "street_no": {
+          "name": "street_no",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "postal_code": {
+          "name": "postal_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "region": {
+          "name": "region",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_person": {
+          "name": "is_person",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "related_party_from": {
+          "name": "related_party_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "related_party_to": {
+          "name": "related_party_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "counterparties_company_id_eik_key": {
+          "name": "counterparties_company_id_eik_key",
+          "columns": [
+            "company_id",
+            "eik"
+          ],
+          "nullsNotDistinct": false
+        },
+        "counterparties_company_id_vat_number_key": {
+          "name": "counterparties_company_id_vat_number_key",
+          "columns": [
+            "company_id",
+            "vat_number"
+          ],
+          "nullsNotDistinct": false
+        },
+        "counterparties_company_id_id_key": {
+          "name": "counterparties_company_id_id_key",
+          "columns": [
+            "company_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "counterparties_id_type_check": {
+          "name": "counterparties_id_type_check",
+          "value": "\"id_type\" in (10, 11, 12, 14, 15)"
+        },
+        "counterparties_name_check": {
+          "name": "counterparties_name_check",
+          "value": "length(\"name\") between 1 and 200"
+        },
+        "counterparties_eik_check": {
+          "name": "counterparties_eik_check",
+          "value": "\"eik\" ~ '^[0-9]{9}([0-9]{4})?$'"
+        },
+        "counterparties_vat_number_check": {
+          "name": "counterparties_vat_number_check",
+          "value": "\"vat_number\" ~ '^[A-Z]{2}[A-Z0-9]{2,12}$'"
+        },
+        "counterparties_country_check": {
+          "name": "counterparties_country_check",
+          "value": "\"country\" ~ '^[A-Z]{2}$'"
+        },
+        "counterparties_person_check": {
+          "name": "counterparties_person_check",
+          "value": "not \"is_person\" or (\"eik\" is null and \"vat_number\" is null and \"registration_number\" is null)"
+        },
+        "counterparties_related_party_check": {
+          "name": "counterparties_related_party_check",
+          "value": "\"related_party_to\" >= \"related_party_from\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.counterparty_ibans": {
+      "name": "counterparty_ibans",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counterparty_id": {
+          "name": "counterparty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "iban": {
+          "name": "iban",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "counterparty_ibans_company_id_iban_idx": {
+          "name": "counterparty_ibans_company_id_iban_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "iban",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "counterparty_ibans_counterparty_fk": {
+          "name": "counterparty_ibans_counterparty_fk",
+          "tableFrom": "counterparty_ibans",
+          "columnsFrom": [
+            "company_id",
+            "counterparty_id"
+          ],
+          "tableTo": "counterparties",
+          "schemaTo": "app",
+          "columnsTo": [
+            "company_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "counterparty_ibans_company_id_counterparty_id_iban_key": {
+          "name": "counterparty_ibans_company_id_counterparty_id_iban_key",
+          "columns": [
+            "company_id",
+            "counterparty_id",
+            "iban"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "counterparty_ibans_iban_check": {
+          "name": "counterparty_ibans_iban_check",
+          "value": "\"iban\" ~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.vies_checks": {
+      "name": "vies_checks",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counterparty_id": {
+          "name": "counterparty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat_number": {
+          "name": "vat_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid": {
+          "name": "valid",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "returned_name": {
+          "name": "returned_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "vies_checks_company_id_counterparty_id_checked_at_idx": {
+          "name": "vies_checks_company_id_counterparty_id_checked_at_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "counterparty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "checked_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "vies_checks_counterparty_fk": {
+          "name": "vies_checks_counterparty_fk",
+          "tableFrom": "vies_checks",
+          "columnsFrom": [
+            "company_id",
+            "counterparty_id"
+          ],
+          "tableTo": "counterparties",
+          "schemaTo": "app",
+          "columnsTo": [
+            "company_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "vies_checks_vat_number_check": {
+          "name": "vies_checks_vat_number_check",
+          "value": "\"vat_number\" ~ '^[A-Z]{2}[A-Z0-9]{2,12}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "app.idempotency_keys": {
       "name": "idempotency_keys",
       "schema": "app",
@@ -2149,59 +2574,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'green'"
-        },
-        "next_action_kind": {
-          "name": "next_action_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "next_action_period": {
-          "name": "next_action_period",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "next_due_date": {
-          "name": "next_due_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "blocking_findings": {
-          "name": "blocking_findings",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "critical_findings": {
-          "name": "critical_findings",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "warning_findings": {
-          "name": "warning_findings",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "documents_to_review": {
-          "name": "documents_to_review",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         }
       },
       "indexes": {},
@@ -2209,24 +2581,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "company_states_state_check": {
-          "name": "company_states_state_check",
-          "value": "\"state\" in ('red', 'yellow', 'green')"
-        },
-        "company_states_next_action_kind_check": {
-          "name": "company_states_next_action_kind_check",
-          "value": "\"next_action_kind\" in ('vat_return', 'nra_forms_1_6', 'findings', 'documents_review')"
-        },
-        "company_states_next_action_period_check": {
-          "name": "company_states_next_action_period_check",
-          "value": "\"next_action_period\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
-        },
-        "company_states_counts_check": {
-          "name": "company_states_counts_check",
-          "value": "\"blocking_findings\" >= 0 and \"critical_findings\" >= 0 and \"warning_findings\" >= 0 and \"documents_to_review\" >= 0"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "app.deadlines": {

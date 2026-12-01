@@ -10,6 +10,7 @@
     "./periods": "./src/periods/schema.ts",
     "./chart": "./src/chart/schema.ts",
     "./companies": "./src/companies/schema.ts",
+    "./counterparties": "./src/counterparties/schema.ts",
     "./idempotency": "./src/idempotency/schema.ts",
     "./checks": "./src/checks/schema.ts",
     "./tasks": "./src/tasks/schema.ts",

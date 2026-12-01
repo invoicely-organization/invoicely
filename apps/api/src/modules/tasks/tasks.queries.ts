@@ -13,7 +13,7 @@ import { periodsQueries } from '../periods/index.js';
 
 // The read-only queries of module tasks for other modules (ADR-011): ready objects, not rows of its tables. Only the
 // dashboard reads them (INV-88; ADR-002 §5 "той чете само готовите обобщения на tasks"), across the companies of a
-// workspace in its read-only transaction; RLS shows only the companies with an access of the user (migration 0024).
+// workspace in its read-only transaction; RLS shows only the companies with an access of the user (migration 0026).
 
 // The state of a company as tasks counted it (company_states, ADR-003 §17; INV-88).
 export interface CompanyStateView {

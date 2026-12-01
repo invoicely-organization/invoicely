@@ -5,7 +5,7 @@ import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
   dialect: 'postgresql',
-  schema: ['./src/workspaces/schema.ts', './src/periods/schema.ts', './src/chart/schema.ts', './src/companies/schema.ts', './src/idempotency/schema.ts', './src/checks/schema.ts', './src/tasks/schema.ts', './src/jobs/schema.ts'],
+  schema: ['./src/workspaces/schema.ts', './src/periods/schema.ts', './src/chart/schema.ts', './src/companies/schema.ts', './src/counterparties/schema.ts', './src/idempotency/schema.ts', './src/checks/schema.ts', './src/tasks/schema.ts', './src/jobs/schema.ts'],
   out: './migrations',
   schemaFilter: ['app'],
 });
