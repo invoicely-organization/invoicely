@@ -38,6 +38,11 @@ export const formTexts = {
   weekdays: ['понеделник', 'вторник', 'сряда', 'четвъртък', 'петък', 'събота', 'неделя'],
   errorCount: (n: number): string => (n === 1 ? 'Има 1 грешка във формата' : `Има ${n} грешки във формата`),
   confirmCancel: 'Откажи',
+  // INV-84: ReasonDialog, an action that asks why (ADR-010 "Отхвърлянето иска причина"; ADR-001 §12 "Отключи").
+  reason: 'Причина',
+  reasonRequired: 'Въведи причина',
+  reasonMax: (max: number): string => `До ${String(max)} знака`,
+  actionFailed: 'Не е записано. Опитай пак.',
   noResults: 'Няма резултати',
   addNew: 'Добави нов',
   searchFailed: 'Търсенето не успя. Опитай пак.',

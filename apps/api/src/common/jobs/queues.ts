@@ -1,0 +1,71 @@
+// The queues of the api with their explicit settings (ADR-002 §6: "Опашките са с изрични настройки; никоя не ползва
+// стойностите по подразбиране на pg-boss"). A new queue first goes into the table of ADR-002 §6, then here; its name
+// starts with the name of its owner (ADR-011).
+//
+// The names of the options are pg-boss's. "Опити" of the table is the number of attempts; pg-boss's retryLimit counts
+// the retries after the first attempt (https://github.com/timgit/pg-boss/blob/master/docs/api/queues.md, read
+// 01.12.2026), so retryLimit = attempts − 1. "Пауза" is retryDelay in seconds, "нарастваща" is retryBackoff, "Лимит на
+// опит" is expireInSeconds.
+
+export const DEAD_LETTER_QUEUE = 'checks.dead-letter';
+
+export interface QueueSettings {
+  readonly policy: 'standard' | 'stately';
+  readonly retryLimit: number;
+  readonly retryDelay: number;
+  readonly retryBackoff: boolean;
+  readonly expireInSeconds: number;
+  // ADR-002 §6 правило 3: every queue sends a job that failed its last attempt to checks.dead-letter.
+  readonly deadLetter?: typeof DEAD_LETTER_QUEUE;
+}
+
+// The dead letter queue is first: pg-boss wants it to exist before a queue points to it.
+export const QUEUES = {
+  // The jobs after their last failed attempt; its handler makes a finding. 5 attempts, 1 min pause, 1 min per attempt.
+  'checks.dead-letter': { policy: 'standard', retryLimit: 4, retryDelay: 60, retryBackoff: false, expireInSeconds: 60 },
+  // The checks of a company and a period. 3 attempts, 10 s growing pause, 2 min per attempt. `stately`: at most one
+  // waiting and one running job per key (ADR-002 §6 правило 5).
+  'checks.run': {
+    policy: 'stately',
+    retryLimit: 2,
+    retryDelay: 10,
+    retryBackoff: true,
+    expireInSeconds: 120,
+    deadLetter: DEAD_LETTER_QUEUE,
+  },
+  // Every month: the parts of the audit log 3 months ahead. 3 attempts, 1 h pause, 5 min per attempt.
+  'audit.partitions': {
+    policy: 'standard',
+    retryLimit: 2,
+    retryDelay: 3600,
+    retryBackoff: false,
+    expireInSeconds: 300,
+    deadLetter: DEAD_LETTER_QUEUE,
+  },
+  // Every night: deletes the idempotency keys older than 7 days. 2 attempts, 10 min pause, 5 min per attempt.
+  'jobs.cleanup': {
+    policy: 'standard',
+    retryLimit: 1,
+    retryDelay: 600,
+    retryBackoff: false,
+    expireInSeconds: 300,
+    deadLetter: DEAD_LETTER_QUEUE,
+  },
+} as const satisfies Readonly<Record<string, QueueSettings>>;
+
+export type QueueName = keyof typeof QUEUES;
+
+// The queues that run by the clock, Sofia time. While the api sleeps (the free plan, ADR-013) a run is missed; the
+// schedule then sends one job for the gap when the api wakes, and Jobs.start sends one at every start too.
+export const SCHEDULES: readonly { readonly queue: QueueName; readonly cron: string }[] = [
+  { queue: 'audit.partitions', cron: '0 3 1 * *' },
+  { queue: 'jobs.cleanup', cron: '30 3 * * *' },
+];
+export const SCHEDULE_TIME_ZONE = 'Europe/Sofia';
+
+// ADR-002 §6 правило 5: checks.run starts 30 s after the first change, so many changes give one run. The default of
+// CHECKS_DEBOUNCE_SECONDS of common/config.
+export const CHECKS_DEBOUNCE_SECONDS = 30;
+
+// ADR-013 "Спиране без загуба": on SIGTERM the running jobs are waited for at most this long.
+export const STOP_TIMEOUT_MS = 180_000;
