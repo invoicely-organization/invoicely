@@ -116,7 +116,7 @@ export async function insertCompanyAccess(
 }
 
 // An accountant access for a member of the workspace a company moves into, granted by the user who accepted the move
-// (ADR-004 S12 т. 3; the policy company_access_insert_transfer of migration 0018).
+// (ADR-004 S12 т. 3; the policy company_access_insert_transfer of migration 0020).
 export async function insertTransferAccess(
   tx: WorkspaceTx,
   access: { id: string; companyId: string; userId: string; at: Date },

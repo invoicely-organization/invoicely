@@ -18,4 +18,6 @@ export const companyTransferTexts = {
   accepted: (company: string) => `${company} е в твоята кантора.`,
   declined: 'Заявката е отказана.',
   failed: 'Не е записано. Опитай пак.',
+  loadError: 'Заявката за преместване не се зареди',
+  requestsLoadError: 'Заявките за преместване не се заредиха',
 } as const;

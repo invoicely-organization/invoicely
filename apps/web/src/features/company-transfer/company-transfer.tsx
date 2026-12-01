@@ -3,7 +3,7 @@ import type { Company } from '../../entities/company';
 import { type CompanyTransfer as Transfer, transferKeys, usePendingTransferOf } from '../../entities/company-transfer';
 import { ApiError, useIntent } from '../../shared/api';
 import { cancelCompanyTransfer } from '../../shared/api/generated';
-import { useRunOnce } from '../../shared/components';
+import { PageState, useRunOnce } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
 import { companyTransferTexts } from './texts';
@@ -15,10 +15,14 @@ interface CompanyTransferProps {
 
 // The bottom of "Данни на фирмата" (INV-87 К15, К16): "Премести в друга кантора", or, while a request is pending,
 // "Чака приемане от …" with "Откажи заявката" in its place. Only for an accountant of the company: the owner of a
-// company only views it (ADR-004 "Роли"). Nothing while the request is read.
+// company only views it (ADR-004 "Роли"). Nothing while the request is read; a failed read says so with "Опитай пак"
+// (ADR-001 §13), not the link, which could ask a second time.
 export function CompanyTransfer({ company }: CompanyTransferProps) {
   const requests = usePendingTransferOf(company.id);
   if (company.role !== 'accountant' || requests.isPending) return null;
+  if (requests.isError) {
+    return <PageState kind="error" title={companyTransferTexts.loadError} onRetry={() => void requests.refetch()} />;
+  }
   if (requests.transfer !== undefined) return <PendingTransfer companyId={company.id} transfer={requests.transfer} />;
   return <TransferRequestDialog companyId={company.id} companyName={company.name} />;
 }

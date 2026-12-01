@@ -3,7 +3,7 @@ import { companyKeys } from '../../entities/company';
 import { type CompanyTransfer as Transfer, transferKeys, usePendingTransfersInto } from '../../entities/company-transfer';
 import { ApiError, useIntent } from '../../shared/api';
 import { acceptCompanyTransfer, declineCompanyTransfer } from '../../shared/api/generated';
-import { useRunOnce } from '../../shared/components';
+import { PageState, useRunOnce } from '../../shared/components';
 import { formatDateSofia, formatTimeSofia } from '../../shared/date';
 import { Badge } from '../../shared/ui/badge';
 import { Button } from '../../shared/ui/button';
@@ -16,9 +16,13 @@ interface IncomingTransfersProps {
 }
 
 // The requests to move a company into the workspace, above the list of "Табло" (INV-87 К4, К17, К18): one outlined card
-// each. Without a pending request there is nothing here, not even an empty place.
+// each. Without a pending request there is nothing here, not even an empty place; a failed read says so with "Опитай
+// пак" (ADR-001 §13).
 export function IncomingTransfers({ workspaceId }: IncomingTransfersProps) {
   const list = usePendingTransfersInto(workspaceId);
+  if (list.isError) {
+    return <PageState kind="error" title={companyTransferTexts.requestsLoadError} onRetry={() => void list.refetch()} />;
+  }
   const items = list.data?.items ?? [];
   if (workspaceId === undefined || items.length === 0) return null;
   return (

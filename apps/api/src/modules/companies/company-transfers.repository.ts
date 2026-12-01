@@ -2,7 +2,7 @@ import type { CompanyTransferStatus } from '@invoicely/shared';
 import type { CompanyTx, WorkspaceTx } from '../../common/db/index.js';
 
 // The queries of module companies on its table company_transfers and on the workspace of a company (INV-87; ADR-011),
-// private to the module. The policies of migration 0018 show a request to the members of both workspaces; the names of
+// private to the module. The policies of migration 0020 show a request to the members of both workspaces; the names of
 // the company and of the old workspace come through app.company_transfer_views(), because the other workspace has no
 // access to the company yet.
 
@@ -128,7 +128,7 @@ export async function cancel(
 }
 
 // The company moves into the workspace (ADR-004 S12 т. 3): its id and its data stay (т. 4). The trigger of migration
-// 0018 lets workspace_id change only by an accepted request of the user of the transaction.
+// 0020 lets workspace_id change only by an accepted request of the user of the transaction.
 export async function moveCompany(tx: CompanyTx, workspaceId: string, at: Date): Promise<void> {
   await tx.query(
     `update app.companies
