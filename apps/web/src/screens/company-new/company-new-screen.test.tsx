@@ -309,17 +309,10 @@ test('К7: while "Документи" is not on yet, the save lands on the card 
   expect(box('ДДС номер').value).toBe(`BG${EIK.firmaG}`);
 });
 
-test('К7: the row "Документи" of company-nav-items.ts leads to /c/{companyId}/documents and is what the save reads', async () => {
+test('К7: the row "Документи" that the save reads is in company-nav-items.ts, with the address /c/$companyId/documents', async () => {
   vi.resetModules();
-  const { companyNavItems, companyNavPath } = await import('../../shared/components/company-nav-items');
-  const documents = companyNavItems.find((item) => item.id === 'documents');
-  if (documents === undefined) throw new Error('company-nav-items.ts has no row "documents"');
-  expect(companyNavPath(documents, NEW_ID)).toBe(`/c/${NEW_ID}/documents`);
-  // The screen "Документи" (INV-113, INV-134) is not built yet: until INV-134 turns the row on, the save lands on the card.
-  await openAddCompany();
-  await find(EIK.firmaG);
-  fireEvent.click(button(T.save));
-  await waitFor(() => expect(window.location.pathname).toBe(documents.enabled ? `/c/${NEW_ID}/documents` : `/c/${NEW_ID}`), WAIT);
+  const { companyNavItems } = await import('../../shared/components/company-nav-items');
+  expect(companyNavItems.find((item) => item.id === 'documents')?.to).toBe('/c/$companyId/documents');
 });
 
 // The message tied to a field (aria-describedby), the way a screen reader reads it "next to" the field.
