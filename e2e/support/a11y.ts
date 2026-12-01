@@ -12,7 +12,8 @@ export async function seriousOrCritical(page: Page): Promise<string[]> {
 }
 
 // ADR-001 §16 "Фокусът се вижда": the element with the focus matches :focus-visible and looks different from itself
-// without the focus (its outline, ring or edge).
+// without the focus (its outline, ring or edge). The browser tests over the stories have the same check, over the same
+// properties, in e2e/support/storybook.mjs (focusIsVisible).
 export async function focusIsVisible(page: Page): Promise<{ ok: boolean; what: string }> {
   return page.evaluate(() => {
     const el = document.activeElement;
