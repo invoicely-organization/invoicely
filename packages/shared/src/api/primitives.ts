@@ -20,8 +20,9 @@ export const momentSchema = z.iso.datetime({ offset: true });
 // An identifier: a UUID (v7 for the records the api creates).
 export const uuidSchema = z.uuid();
 
-// An exchange rate: text with a decimal point, units of the currency for 1 euro ("1.083000").
-export const fxRateSchema = z.string().regex(/^\d+\.\d{1,6}$/);
+// An exchange rate: text with a decimal point and exactly 6 decimals, units of the currency for 1 euro ("1.083000";
+// ADR-003 §20 numeric(18,6)). A number is refused.
+export const fxRateSchema = z.string().regex(/^\d+\.\d{6}$/);
 
 // A VAT rate in basis points: 2000 is 20%.
 export const vatRateBpSchema = z.int().min(0).max(10000);

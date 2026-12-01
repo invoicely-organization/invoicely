@@ -1,6 +1,12 @@
+import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
 
 // The registry of the routes ("Договор", INV-106). Every route of the API under /api/v1 is one record here: a "Договор"
 // task adds its routes, then runs `pnpm contract:build`. The M1 routes (GET /me) move here in a later task; until then
 // apps/api/src/common/contract lists them as exceptions.
-export const routes: readonly ApiRoute[] = [];
+export const routes: readonly ApiRoute[] = [
+  // INV-115: the read-only reference routes of a company.
+  listVatTreatments,
+  getFxRate,
+  getFileDownloadUrl,
+];

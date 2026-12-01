@@ -11,6 +11,9 @@ export const ERROR_CODES = [
   'FORBIDDEN',
   'NOT_FOUND',
   'INTERNAL_ERROR',
+  // INV-115: no rate of the source up to the date; the file storage has no key on this server.
+  'FX_RATE_NOT_FOUND',
+  'STORAGE_NOT_CONFIGURED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -20,10 +23,12 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   IDEMPOTENCY_KEY_REQUIRED: 400,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
+  FX_RATE_NOT_FOUND: 404,
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
   PERIOD_LOCKED: 422,
   INTERNAL_ERROR: 500,
+  STORAGE_NOT_CONFIGURED: 503,
 };
 
 // The message of VALIDATION_FAILED (К5) and of an unknown error (К6: no details out).

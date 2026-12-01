@@ -58,3 +58,7 @@ services:
       # The role app_api: the requests of the api, under RLS. Yoan sets it in Render.
       - key: DATABASE_URL
         sync: false
+      # The secret key of the staging Supabase project, for Storage: the api signs the addresses of the private files
+      # with it (ADR-002 §13). Never given to the web. Yoan sets it in Render.
+      - key: SUPABASE_SECRET_KEY
+        sync: false
