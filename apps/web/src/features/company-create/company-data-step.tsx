@@ -188,7 +188,13 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
         name={field}
         rules={rules}
         render={({ field: props, fieldState }) => (
-          <FormField name={field} label={t[field]} error={live ?? fieldState.error?.message}>
+          <FormField
+            name={field}
+            label={t[field]}
+            hint={field === 'registeredOn' ? t.registeredOnHint : undefined}
+            // While DateInput says "Невалидна дата" under the field, it is the one message there.
+            error={field !== 'vatRegisteredFrom' && wrongText[field] === true ? undefined : (live ?? fieldState.error?.message)}
+          >
             <DateInput {...props} onTextValidity={onTextValidity} />
           </FormField>
         )}
