@@ -528,13 +528,18 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
   });
 
   // К9 / staging step 4 --------------------------------------------------------------------------------------------
-  // Remember how every focusable element looks without focus, then Tab through the page and compare.
+  // Remember how every focusable element looks without focus, then Tab through the page and compare. A field whose
+  // frame is its wrapper (the search field of shared/ui, INV-215: the pill with the magnifier turns its outline dark
+  // with `focus-within`) shows the focus on that wrapper, so the look of the parent is remembered too.
   async function snapshotFocusables(page) {
     await page.evaluate(() => {
       const map = new WeakMap();
+      const look = (node) => {
+        const cs = getComputedStyle(node);
+        return { shadow: cs.boxShadow, outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`, border: cs.borderTopColor };
+      };
       for (const el of document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')) {
-        const cs = getComputedStyle(el);
-        map.set(el, { shadow: cs.boxShadow, outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`, border: cs.borderTopColor });
+        map.set(el, { ...look(el), parent: el.parentElement ? look(el.parentElement) : null });
       }
       globalThis.__inv100Unfocused = map;
     });
@@ -549,13 +554,18 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
       const outline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
       const shadow = cs.boxShadow !== 'none' && (!was || cs.boxShadow !== was.shadow);
       const border = Boolean(was) && cs.borderTopColor !== was.border;
+      // The frame of the field is its wrapper: its shadow or outline changes with the focus inside it.
+      const p = el.parentElement ? getComputedStyle(el.parentElement) : null;
+      const frame =
+        el.tagName.toLowerCase() === 'input' && Boolean(p) && Boolean(was?.parent) &&
+        (p.boxShadow !== was.parent.shadow || `${p.outlineStyle} ${p.outlineWidth} ${p.outlineColor}` !== was.parent.outline);
       return {
         tag: el.tagName.toLowerCase(),
         control: ['button', 'input', 'select', 'textarea'].includes(el.tagName.toLowerCase()) || el.getAttribute('role') === 'button',
         name: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? el.getAttribute('name') ?? '',
         label: el.labels?.[0]?.textContent?.trim() ?? '',
         menu: el.getAttribute('aria-haspopup') === 'menu',
-        visible: outline || shadow || border,
+        visible: outline || shadow || border || frame,
       };
     });
 
