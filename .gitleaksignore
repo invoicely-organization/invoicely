@@ -11,3 +11,7 @@
 # - 116588a…: the squash commit of INV-106 on main; the full-history scan of every PR finds the value there.
 4be65bcc7e6618cadf8bcb921691d64d8948ccec:e2e/contract-foundation.test.mjs:generic-api-key:46
 116588a5456cce185a426cb313ec3125bb93ca9a:e2e/contract-foundation.test.mjs:generic-api-key:46
+# INV-203: made-up UUIDs in early test commits of the open branches of INV-160 (COMPANY_KEY) and INV-150 (REQUEST_KEY);
+# the scan reads every branch CI fetches, so they fail every PR and main. Needed only until those branches are merged.
+2813e4a530e19d217959020e678e9136c7894360:apps/web/src/shared/api/mocks/sequences.test.ts:generic-api-key:27
+2ff5fcdade0c5605bb29fff8556324c2332bdd35:apps/web/src/shared/api/mocks/products.test.ts:generic-api-key:23
