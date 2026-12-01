@@ -459,8 +459,10 @@ test('К13: README has a section "Договор" with the registry, adding a ro
   const start = readme.search(/^#{2,3} Договор\s*$/m);
   assert.notEqual(start, -1, 'README has no heading "Договор"'); // К13
   const rest = readme.slice(start);
-  const next = rest.slice(1).search(/^#{1,2} /m);
-  const section = next === -1 ? rest : rest.slice(0, next + 1);
+  // The section ends at the next heading of level 1 or 2 after its own heading line.
+  const firstLine = rest.indexOf('\n') + 1;
+  const next = firstLine === 0 ? -1 : rest.slice(firstLine).search(/^#{1,2} /m);
+  const section = next === -1 ? rest : rest.slice(0, firstLine + next);
   assert.match(section, /packages\/shared\/src\/api/, 'the section does not say where the registry is'); // К13
   assert.match(section, /маршрут/i, 'the section does not say how to add a route'); // К13
   assert.match(section, /pnpm contract:build/, 'the section does not name pnpm contract:build'); // К13

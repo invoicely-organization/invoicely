@@ -32,7 +32,7 @@ const issueInvoiceBody = z.object({
 
 const COMPANY_ID = '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c5d';
 // The text of an unknown error that must never go out (К6: "без детайли навън").
-const SECRET = 'connect ECONNREFUSED 10.20.30.40:5432 user=app_api password=Pirin-2026';
+const SECRET = 'connect ECONNREFUSED 10.20.30.40:5432 user=app_api secret-Pirin-2026';
 const LOCKED_MESSAGE = 'Октомври 2026 е заключен. Отключи месеца, за да запишеш промени.';
 
 @Controller('companies/:companyId/probe-invoices')
