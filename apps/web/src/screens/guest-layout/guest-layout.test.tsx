@@ -49,13 +49,16 @@ function expectTheLogo(): void {
   expect(logo?.textContent).toBe(T.product); // a screen reader reads only the name
 }
 
-test('К8, К9: „Вход“ shows on top the logo with the two squares and „Invoicely“, not a link; one h1, „Вход“', async () => {
+// The first test of the file loads the whole app: more time than the default 5 s on a busy machine.
+const SLOW = { timeout: 30_000 };
+
+test('К8, К9: „Вход“ shows on top the logo with the two squares and „Invoicely“, not a link; one h1, „Вход“', SLOW, async () => {
   await openApp('/login', T.login);
   expectTheLogo();
   expect([...document.querySelectorAll('h1')].map((h) => h.textContent)).toEqual([T.login]); // К9
 });
 
-test('К8, К9: „Създай профил“ shows the same logo, not a link; one h1, „Създай профил“', async () => {
+test('К8, К9: „Създай профил“ shows the same logo, not a link; one h1, „Създай профил“', SLOW, async () => {
   await openApp('/register', T.createProfile);
   expectTheLogo();
   expect([...document.querySelectorAll('h1')].map((h) => h.textContent)).toEqual([T.createProfile]); // К9

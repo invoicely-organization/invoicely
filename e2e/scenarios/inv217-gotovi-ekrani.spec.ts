@@ -45,7 +45,7 @@ const T = {
 // The workspace of the table (К4: „Мария Тестова“) and Фирма А ЕООД of К1: ЕИК 175074752, „Води се от 01.12.2026“.
 const MARIA = { name: 'Мария Тестова', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-test.test' };
 const IVAN = { name: 'Кантора Б', fullName: 'Иван Тестов', emailLocal: 'ivan', emailDomain: 'kantora-b.test' };
-const FIRMA_A_OF_THE_TABLE = { ...FIRMA_A, eik: '175074752', startDate: '2026-12-01' };
+const FIRMA_A_OF_THE_TABLE = { ...FIRMA_A, eik: '175074752', vatNumber: 'BG175074752', startDate: '2026-12-01' };
 
 type KantoraFixture = (o: typeof MARIA) => Promise<LoginCredentials & { workspaceId: string }>;
 
@@ -119,6 +119,13 @@ async function expectHeader(page: Page, name: string, line: string, back: boolea
   }
 }
 
+// К10: axe finds nothing "serious" or "critical". The pointer is moved off the page first: a button under it (where the
+// last click was) shows its hover colour, which is not the look of the screen.
+async function axe(page: Page): Promise<string[]> {
+  await page.mouse.move(0, 0);
+  return seriousOrCritical(page);
+}
+
 // К10: from the last stop of the top bar, Tab goes to the link back, before the content of the screen, and its focus is
 // seen; axe finds nothing "serious" or "critical".
 async function expectKeyboardAndAxe(page: Page, back: boolean): Promise<void> {
@@ -133,7 +140,7 @@ async function expectKeyboardAndAxe(page: Page, back: boolean): Promise<void> {
     const seen = await focusIsVisible(page);
     expect(seen.ok, `no visible focus on ${seen.what}`).toBe(true); // К10: "фокусът се вижда"
   }
-  expect(await seriousOrCritical(page)).toEqual([]); // К10: axe
+  expect(await axe(page)).toEqual([]); // К10: axe
 }
 
 // К9: at 375 px the page does not scroll sideways, and what stands next to the title goes under it.
@@ -186,7 +193,7 @@ test('К3: without an access the card shows "Нямаш достъп до таз
   await expect(main(page).getByText(T.noAccess, { exact: true })).toBeVisible(); // К3
   await expect(main(page).getByText(/Фирма А ЕООД|175074752|Води се от/)).toHaveCount(0); // "без заглавната част с данни на фирмата"
   await expect(title(page, T.cardTitle)).toHaveCount(0);
-  expect(await seriousOrCritical(page)).toEqual([]);
+  expect(await axe(page)).toEqual([]);
   await main(page).getByRole('link', { name: T.toDashboard, exact: true }).click(); // К3
   await expect(page).toHaveURL(web('/'));
 });
@@ -237,7 +244,7 @@ test('К6, К9, К10: „Добави фирма“: "Табло", the title, th
   for (const b of boxes) expect(Math.abs(b.width - (boxes[0]?.width ?? 0))).toBeLessThan(1); // К6: "в колона с еднаква ширина"
   for (const v of values) expect(Math.abs(v.x - (values[0]?.x ?? 0))).toBeLessThan(1); // the values in one column next to them
   expect(values[0]?.x ?? 0).toBeGreaterThan((boxes[0]?.x ?? 0) + (boxes[0]?.width ?? 0) - 1);
-  expect(await seriousOrCritical(page)).toEqual([]); // К10: the step "Данни"
+  expect(await axe(page)).toEqual([]); // К10: the step "Данни"
   await expectNarrow(page, T.addCompanyTitle); // К9
 });
 
@@ -245,7 +252,7 @@ test('К6, К9: „Добави първата си фирма“: the title and
   const m = await kantora(MARIA);
   await logInto(page, m);
   await expectHeader(page, T.firstTitle, T.addCompanyLead, false); // К6
-  expect(await seriousOrCritical(page)).toEqual([]); // К10
+  expect(await axe(page)).toEqual([]); // К10
   await expectNarrow(page, T.firstTitle); // К9
   const t = await boxOf(title(page, T.firstTitle));
   const link = await boxOf(main(page).getByRole('link', { name: T.toDashboard, exact: true }));
@@ -281,7 +288,7 @@ test('К8, К9, К10: „Вход“ and „Създай профил“ show th
   await expect(page.getByRole('banner').locator('a, button')).toHaveCount(0); // К8: "не е връзка"
   await expect(guestLogo.locator('[aria-hidden="true"] > *')).toHaveCount(2); // К8: the two squares
   const before = await logoLook(guestLogo);
-  expect(await seriousOrCritical(page)).toEqual([]); // К10
+  expect(await axe(page)).toEqual([]); // К10
   expect(await scrollsSideways(page)).toBe(false);
 
   await page.getByRole('link', { name: T.createProfile, exact: true }).click();
@@ -290,7 +297,7 @@ test('К8, К9, К10: „Вход“ and „Създай профил“ show th
   await expect(guestLogo).toHaveText(T.product); // К8
   await expect(page.getByRole('banner').locator('a, button')).toHaveCount(0);
   expect(await logoLook(guestLogo)).toEqual(before); // the same logo on both
-  expect(await seriousOrCritical(page)).toEqual([]); // К10
+  expect(await axe(page)).toEqual([]); // К10
 
   // К8: "същото хапче ... като след вход": the white pill of the same height, radius and type as after the login.
   await page.goto(web('/login'));
