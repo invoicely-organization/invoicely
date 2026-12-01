@@ -303,10 +303,19 @@ function git(args: string[]): string | null {
 }
 
 const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//]; // К10
+// К10 as Yoan changed it: .gitleaksignore is allowed for the fingerprint of a commit of this branch (the made-up
+// Idempotency-Key of the first commit of the tests, 2ff5fcd, that the secret scan of the PR still reads). Only that:
+// every line the branch adds there is a comment, empty, or a fingerprint of a file of the contract.
+const GITLEAKS_IGNORE = '.gitleaksignore';
+const FINGERPRINT_OF_CONTRACT = /^[0-9a-f]{40}:(packages\/shared\/|apps\/web\/src\/shared\/api\/)[^:]+:[\w-]+:\d+$/;
+
+function mergeBase(): string | undefined {
+  return ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b) ?? undefined;
+}
 
 describe('К10: the branch changes only the contract', () => {
-  test('К10: every file changed against main is in packages/shared/** or apps/web/src/shared/api/**', (ctx) => {
-    const base = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
+  test('К10: every file changed against main is in packages/shared/**, apps/web/src/shared/api/** or .gitleaksignore', (ctx) => {
+    const base = mergeBase();
     if (!base) {
       ctx.skip(); // no main in this checkout (a shallow clone) to compare with
       return;
@@ -314,6 +323,21 @@ describe('К10: the branch changes only the contract', () => {
     const tracked = (git(['diff', '--name-only', base]) ?? '').split('\n');
     const untracked = (git(['ls-files', '--others', '--exclude-standard']) ?? '').split('\n');
     const changed = [...tracked, ...untracked].filter((f) => f !== '');
-    expect(changed.filter((f) => !ALLOWED.some((re) => re.test(f)))).toEqual([]); // К10
+    const outside = changed.filter((f) => f !== GITLEAKS_IGNORE && !ALLOWED.some((re) => re.test(f)));
+    expect(outside).toEqual([]); // К10
+  });
+
+  test('К10: .gitleaksignore only gains comments and fingerprints of files of the contract', (ctx) => {
+    const base = mergeBase();
+    if (!base) {
+      ctx.skip(); // no main in this checkout (a shallow clone) to compare with
+      return;
+    }
+    const diff = (git(['diff', '--unified=0', base, '--', GITLEAKS_IGNORE]) ?? '').split('\n');
+    const removed = diff.filter((l) => l.startsWith('-') && !l.startsWith('---'));
+    const added = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1).trim());
+    expect(removed).toEqual([]); // К10: a line of main is not taken away
+    const other = added.filter((l) => l !== '' && !l.startsWith('#') && !FINGERPRINT_OF_CONTRACT.test(l));
+    expect(other).toEqual([]); // К10: "позволява .gitleaksignore за такъв ред", nothing else
   });
 });
