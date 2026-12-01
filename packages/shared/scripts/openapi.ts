@@ -61,11 +61,13 @@ function parameters(route: ApiRoute): Json[] {
 }
 
 function responses(route: ApiRoute): JsonObject {
+  const status = successStatus(route);
+  // A 204 has no body (INV-135 DELETE /company-memory/{memoryId}), so it has no content.
   const out: JsonObject = {
-    [String(successStatus(route))]: {
-      description: 'Успех',
-      content: { 'application/json': { schema: jsonSchema(route.response, 'output') } },
-    },
+    [String(status)]:
+      status === 204
+        ? { description: 'Успех, без тяло' }
+        : { description: 'Успех', content: { 'application/json': { schema: jsonSchema(route.response, 'output') } } },
   };
   // The codes of the route and those of every route (login, database, unknown error; INV-188 К5), each once. A code
   // that answers with any 4xx goes under the OpenAPI 3.1 range key "4XX" (INV-193 К2).

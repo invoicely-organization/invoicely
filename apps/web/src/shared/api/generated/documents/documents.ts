@@ -26,15 +26,28 @@ import type {
 
 import type {
   ApiError,
+  ConfirmDocument200,
+  ConfirmDocumentBody,
+  ConfirmDocumentHeaders,
   CreateProduct201,
   CreateProductBody,
   CreateProductHeaders,
+  GetDocument200,
+  GetNextDocument200,
+  GetNextDocumentParams,
   GetNextProductCode200,
   GetProduct200,
+  ListCompanyMemory200,
+  ListCompanyMemoryParams,
   ListProducts200,
   ListProductsParams,
+  UpdateDocument200,
+  UpdateDocumentBody,
   UpdateProduct200,
-  UpdateProductBody
+  UpdateProductBody,
+  VoidDocument200,
+  VoidDocumentBody,
+  VoidDocumentHeaders
 } from '../model';
 
 import { apiFetch } from '../../api-fetch.ts';
@@ -81,7 +94,604 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListProductsUrl = (companyId: string,
+export const getListCompanyMemoryUrl = (companyId: string,
+    params?: ListCompanyMemoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/companies/${companyId}/company-memory?${stringifiedParams}` : `/api/v1/companies/${companyId}/company-memory`
+}
+
+export const listCompanyMemory = async (companyId: string,
+    params?: ListCompanyMemoryParams, options?: Parameters<typeof apiFetch>[1]): Promise<ListCompanyMemory200> => {
+
+  return apiFetch<ListCompanyMemory200>(getListCompanyMemoryUrl(companyId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCompanyMemoryQueryKey = (companyId: string,
+    params?: ListCompanyMemoryParams,) =>
+    buildQueryKey({ companyId,params }, { url: `/api/v1/companies/${companyId}/company-memory` });
+
+
+export const useListCompanyMemoryQueryOptions = <TData = Awaited<ReturnType<typeof listCompanyMemory>>, TError = ErrorType<ApiError>>(companyId: string,
+    params?: ListCompanyMemoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanyMemory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId,params }, { url: `/api/v1/companies/${companyId}/company-memory`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCompanyMemory>>> = ({ signal }) => listCompanyMemory(companyId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCompanyMemory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCompanyMemoryQueryResult = NonNullable<Awaited<ReturnType<typeof listCompanyMemory>>>
+export type ListCompanyMemoryQueryError = ErrorType<ApiError>
+
+
+export function useListCompanyMemory<TData = Awaited<ReturnType<typeof listCompanyMemory>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    params: undefined |  ListCompanyMemoryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanyMemory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCompanyMemory>>,
+          TError,
+          Awaited<ReturnType<typeof listCompanyMemory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCompanyMemory<TData = Awaited<ReturnType<typeof listCompanyMemory>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    params?: ListCompanyMemoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanyMemory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCompanyMemory>>,
+          TError,
+          Awaited<ReturnType<typeof listCompanyMemory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCompanyMemory<TData = Awaited<ReturnType<typeof listCompanyMemory>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    params?: ListCompanyMemoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanyMemory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCompanyMemory<TData = Awaited<ReturnType<typeof listCompanyMemory>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    params?: ListCompanyMemoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanyMemory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useListCompanyMemoryQueryOptions(companyId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getForgetCompanyMemoryUrl = (companyId: string,
+    memoryId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/company-memory/${memoryId}`
+}
+
+export const forgetCompanyMemory = async (companyId: string,
+    memoryId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getForgetCompanyMemoryUrl(companyId,memoryId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getForgetCompanyMemoryMutationKey = () => ['forgetCompanyMemory'] as const;
+
+export const getForgetCompanyMemoryMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forgetCompanyMemory>>, TError,ForgetCompanyMemoryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof forgetCompanyMemory>>, TError,ForgetCompanyMemoryMutationVariables, TContext> => {
+
+const mutationKey = getForgetCompanyMemoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof forgetCompanyMemory>>, ForgetCompanyMemoryMutationVariables> = (props) => {
+          const {companyId,memoryId} = props ?? {};
+
+          return  forgetCompanyMemory(companyId,memoryId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ForgetCompanyMemoryMutationResult = NonNullable<Awaited<ReturnType<typeof forgetCompanyMemory>>>
+
+    export type ForgetCompanyMemoryMutationError = ErrorType<ApiError>
+    export type ForgetCompanyMemoryMutationVariables = {companyId: string;memoryId: string}
+
+    export const useForgetCompanyMemory = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forgetCompanyMemory>>, TError,ForgetCompanyMemoryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof forgetCompanyMemory>>,
+        TError,
+        ForgetCompanyMemoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getForgetCompanyMemoryMutationOptions(options), queryClient);
+    }
+    export const getGetDocumentUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/documents/${documentId}`
+}
+
+export const getDocument = async (companyId: string,
+    documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<GetDocument200> => {
+
+  return apiFetch<GetDocument200>(getGetDocumentUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDocumentQueryKey = (companyId: string,
+    documentId: string,) =>
+    buildQueryKey({ companyId,documentId }, { url: `/api/v1/companies/${companyId}/documents/${documentId}` });
+
+
+export const useGetDocumentQueryOptions = <TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorType<ApiError>>(companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId,documentId }, { url: `/api/v1/companies/${companyId}/documents/${documentId}`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocument>>> = ({ signal }) => getDocument(companyId,documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined && documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof getDocument>>>
+export type GetDocumentQueryError = ErrorType<ApiError>
+
+
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetDocumentQueryOptions(companyId,documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUpdateDocumentUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/documents/${documentId}`
+}
+
+export const updateDocument = async (companyId: string,
+    documentId: string,
+    updateDocumentBody: UpdateDocumentBody, options?: Parameters<typeof apiFetch>[1]): Promise<UpdateDocument200> => {
+
+  return apiFetch<UpdateDocument200>(getUpdateDocumentUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateDocumentBody)
+  }
+);}
+
+
+
+
+
+export const getUpdateDocumentMutationKey = () => ['updateDocument'] as const;
+
+export const getUpdateDocumentMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocument>>, TError,UpdateDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDocument>>, TError,UpdateDocumentMutationVariables, TContext> => {
+
+const mutationKey = getUpdateDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDocument>>, UpdateDocumentMutationVariables> = (props) => {
+          const {companyId,documentId,data} = props ?? {};
+
+          return  updateDocument(companyId,documentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof updateDocument>>>
+    export type UpdateDocumentMutationBody = UpdateDocumentBody
+    export type UpdateDocumentMutationError = ErrorType<ApiError>
+    export type UpdateDocumentMutationVariables = {companyId: string;documentId: string;data: UpdateDocumentBody}
+
+    export const useUpdateDocument = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocument>>, TError,UpdateDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateDocument>>,
+        TError,
+        UpdateDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateDocumentMutationOptions(options), queryClient);
+    }
+    export const getConfirmDocumentUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/documents/${documentId}/confirm`
+}
+
+export const confirmDocument = async (companyId: string,
+    documentId: string,
+    confirmDocumentBody: ConfirmDocumentBody,
+    headers: ConfirmDocumentHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<ConfirmDocument200> => {
+
+  return apiFetch<ConfirmDocument200>(getConfirmDocumentUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(confirmDocumentBody)
+  }
+);}
+
+
+
+
+
+export const getConfirmDocumentMutationKey = () => ['confirmDocument'] as const;
+
+export const getConfirmDocumentMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmDocument>>, TError,ConfirmDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmDocument>>, TError,ConfirmDocumentMutationVariables, TContext> => {
+
+const mutationKey = getConfirmDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmDocument>>, ConfirmDocumentMutationVariables> = (props) => {
+          const {companyId,documentId,data,headers} = props ?? {};
+
+          return  confirmDocument(companyId,documentId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof confirmDocument>>>
+    export type ConfirmDocumentMutationBody = ConfirmDocumentBody
+    export type ConfirmDocumentMutationError = ErrorType<ApiError>
+    export type ConfirmDocumentMutationVariables = {companyId: string;documentId: string;data: ConfirmDocumentBody;headers: ConfirmDocumentHeaders}
+
+    export const useConfirmDocument = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmDocument>>, TError,ConfirmDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmDocument>>,
+        TError,
+        ConfirmDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmDocumentMutationOptions(options), queryClient);
+    }
+    export const getGetNextDocumentUrl = (companyId: string,
+    documentId: string,
+    params?: GetNextDocumentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/companies/${companyId}/documents/${documentId}/next?${stringifiedParams}` : `/api/v1/companies/${companyId}/documents/${documentId}/next`
+}
+
+export const getNextDocument = async (companyId: string,
+    documentId: string,
+    params?: GetNextDocumentParams, options?: Parameters<typeof apiFetch>[1]): Promise<GetNextDocument200> => {
+
+  return apiFetch<GetNextDocument200>(getGetNextDocumentUrl(companyId,documentId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNextDocumentQueryKey = (companyId: string,
+    documentId: string,
+    params?: GetNextDocumentParams,) =>
+    buildQueryKey({ companyId,documentId,params }, { url: `/api/v1/companies/${companyId}/documents/${documentId}/next` });
+
+
+export const useGetNextDocumentQueryOptions = <TData = Awaited<ReturnType<typeof getNextDocument>>, TError = ErrorType<ApiError>>(companyId: string,
+    documentId: string,
+    params?: GetNextDocumentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId,documentId,params }, { url: `/api/v1/companies/${companyId}/documents/${documentId}/next`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNextDocument>>> = ({ signal }) => getNextDocument(companyId,documentId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined && documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNextDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNextDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof getNextDocument>>>
+export type GetNextDocumentQueryError = ErrorType<ApiError>
+
+
+export function useGetNextDocument<TData = Awaited<ReturnType<typeof getNextDocument>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string,
+    params: undefined |  GetNextDocumentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextDocument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNextDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getNextDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNextDocument<TData = Awaited<ReturnType<typeof getNextDocument>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string,
+    params?: GetNextDocumentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextDocument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNextDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getNextDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNextDocument<TData = Awaited<ReturnType<typeof getNextDocument>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string,
+    params?: GetNextDocumentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNextDocument<TData = Awaited<ReturnType<typeof getNextDocument>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string,
+    params?: GetNextDocumentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetNextDocumentQueryOptions(companyId,documentId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getVoidDocumentUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/documents/${documentId}/void`
+}
+
+export const voidDocument = async (companyId: string,
+    documentId: string,
+    voidDocumentBody: VoidDocumentBody,
+    headers: VoidDocumentHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<VoidDocument200> => {
+
+  return apiFetch<VoidDocument200>(getVoidDocumentUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(voidDocumentBody)
+  }
+);}
+
+
+
+
+
+export const getVoidDocumentMutationKey = () => ['voidDocument'] as const;
+
+export const getVoidDocumentMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidDocument>>, TError,VoidDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof voidDocument>>, TError,VoidDocumentMutationVariables, TContext> => {
+
+const mutationKey = getVoidDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof voidDocument>>, VoidDocumentMutationVariables> = (props) => {
+          const {companyId,documentId,data,headers} = props ?? {};
+
+          return  voidDocument(companyId,documentId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VoidDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof voidDocument>>>
+    export type VoidDocumentMutationBody = VoidDocumentBody
+    export type VoidDocumentMutationError = ErrorType<ApiError>
+    export type VoidDocumentMutationVariables = {companyId: string;documentId: string;data: VoidDocumentBody;headers: VoidDocumentHeaders}
+
+    export const useVoidDocument = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidDocument>>, TError,VoidDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof voidDocument>>,
+        TError,
+        VoidDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVoidDocumentMutationOptions(options), queryClient);
+    }
+    export const getListProductsUrl = (companyId: string,
     params?: ListProductsParams,) => {
   const normalizedParams = new URLSearchParams();
 

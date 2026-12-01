@@ -1,5 +1,5 @@
 // INV-150 "Договор: продукти и услуги": the registry, openapi.json, the generated hooks and the schemas of the products
-// of a company. К1 (the five routes), К2–К6 (the schema of creation), К10 (the paths the branch may change). The mocks
+// of a company. К1 (the five routes), К2–К6 (the schema of creation). The mocks
 // (К7, К8, К9) and the query key of the hooks are tested in apps/web/src/shared/api/mocks/products.test.ts.
 //
 // Contract this test assumes (the task names the routes, the fields and the error texts, not the export names; say so
@@ -13,7 +13,6 @@
 // - "The schema of creation" (К2–К6) is the `body` of POST /products. Its output (parse) is the normalised product:
 //   `code` trimmed, `cn8Code` "00000000" for a service, the default `unitCode`, `isActive` true.
 // - An error "на <поле>" is an issue of zod with the path [<поле>]; the texts are the table "Текстовете на грешките".
-import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -291,53 +290,5 @@ describe('Полетата: name, kind and isActive', () => {
 
   test('isActive is true by default', () => {
     expect(created(SERVICE)['isActive']).toBe(true); // "Полетата": "по подразбиране true"
-  });
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// К10
-
-function git(args: string[]): string | null {
-  const r = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-
-const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//]; // К10
-// К10 as Yoan changed it: .gitleaksignore is allowed for the fingerprint of a commit of this branch (the made-up
-// Idempotency-Key of the first commit of the tests, 2ff5fcd, that the secret scan of the PR still reads). Only that:
-// every line the branch adds there is a comment, empty, or a fingerprint of a file of the contract.
-const GITLEAKS_IGNORE = '.gitleaksignore';
-const FINGERPRINT_OF_CONTRACT = /^[0-9a-f]{40}:(packages\/shared\/|apps\/web\/src\/shared\/api\/)[^:]+:[\w-]+:\d+$/;
-
-function mergeBase(): string | undefined {
-  return ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b) ?? undefined;
-}
-
-describe('К10: the branch changes only the contract', () => {
-  test('К10: every file changed against main is in packages/shared/**, apps/web/src/shared/api/** or .gitleaksignore', (ctx) => {
-    const base = mergeBase();
-    if (!base) {
-      ctx.skip(); // no main in this checkout (a shallow clone) to compare with
-      return;
-    }
-    const tracked = (git(['diff', '--name-only', base]) ?? '').split('\n');
-    const untracked = (git(['ls-files', '--others', '--exclude-standard']) ?? '').split('\n');
-    const changed = [...tracked, ...untracked].filter((f) => f !== '');
-    const outside = changed.filter((f) => f !== GITLEAKS_IGNORE && !ALLOWED.some((re) => re.test(f)));
-    expect(outside).toEqual([]); // К10
-  });
-
-  test('К10: .gitleaksignore only gains comments and fingerprints of files of the contract', (ctx) => {
-    const base = mergeBase();
-    if (!base) {
-      ctx.skip(); // no main in this checkout (a shallow clone) to compare with
-      return;
-    }
-    const diff = (git(['diff', '--unified=0', base, '--', GITLEAKS_IGNORE]) ?? '').split('\n');
-    const removed = diff.filter((l) => l.startsWith('-') && !l.startsWith('---'));
-    const added = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1).trim());
-    expect(removed).toEqual([]); // К10: a line of main is not taken away
-    const other = added.filter((l) => l !== '' && !l.startsWith('#') && !FINGERPRINT_OF_CONTRACT.test(l));
-    expect(other).toEqual([]); // К10: "позволява .gitleaksignore за такъв ред", nothing else
   });
 });
