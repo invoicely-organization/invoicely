@@ -21,8 +21,12 @@ comes from, it names the ADR by its title.
     `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `Database.withWorkspaceTx` is the
     transaction on the level of a workspace (`WorkspaceTx`, with `app.user_id` and `app.workspace_id`); `uuidV7` makes
     the ids. `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
-    and the owner membership in one transaction), `GET, PATCH /workspaces/{workspaceId}`; these are M1 routes, listed in
-    `M1_ROUTES` of `common/contract` until they move to the registry. `common/clock` is the one source of
+    and the owner membership in one transaction; a user left with no workspace and no access gets a new one),
+    `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
+    `DELETE .../members/{userId}`, `GET, POST /workspaces/{workspaceId}/invitations`, `DELETE .../invitations/{id}`,
+    `POST /invitations/{token}/accept` (only the hash of the token is kept; the link is `WEB_ORIGIN/invitations/<token>`),
+    `company_access` and `WorkspacesService.grantNewCompanyAccess(tx, companyId)` for module companies; these are M1
+    routes, listed in `M1_ROUTES` of `common/contract` until they move to the registry. `common/clock` is the one source of
     "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
     test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O. Each area is imported

@@ -11,6 +11,13 @@ export const M1_ROUTES: readonly string[] = [
   'GET /api/v1/me',
   'GET /api/v1/workspaces/{workspaceId}',
   'PATCH /api/v1/workspaces/{workspaceId}',
+  // INV-85: the team of the workspace (ADR-002 §9, Кантора).
+  'GET /api/v1/workspaces/{workspaceId}/members',
+  'DELETE /api/v1/workspaces/{workspaceId}/members/{userId}',
+  'GET /api/v1/workspaces/{workspaceId}/invitations',
+  'POST /api/v1/workspaces/{workspaceId}/invitations',
+  'DELETE /api/v1/workspaces/{workspaceId}/invitations/{id}',
+  'POST /api/v1/invitations/{token}/accept',
 ];
 
 // К7: throws an Error that names the route and every field, when the body has a field the response schema does not

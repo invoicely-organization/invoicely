@@ -23,7 +23,16 @@ const schema = z.object({
   // INV-94 К11: the setting of the local E2E stack (tools/e2e). Only "true" turns it on; staging and production never
   // set it, and no request can change it.
   INVOICELY_TEST_STACK: z.enum(['true', 'false'], { error: 'must be "true" or "false"' }).optional(),
+  // The address of the web (render.yaml on staging; the E2E stack sets it; locally Vite of `pnpm dev`): CORS and the
+  // links of the invitations (INV-85).
+  WEB_ORIGIN: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_WEB_ORIGIN : v.trim().replace(/\/+$/, ''))),
 });
+
+// The web of `pnpm dev`.
+export const DEFAULT_WEB_ORIGIN = 'http://localhost:5173';
 
 export interface AppConfig {
   readonly migrationsDatabaseUrl: string;
@@ -32,6 +41,8 @@ export interface AppConfig {
   readonly commit: string;
   // The api runs in the local E2E stack: the test clock and its test-only routes (common/clock).
   readonly testStack: boolean;
+  // The address of the web, without a trailing slash.
+  readonly webOrigin: string;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -48,5 +59,6 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     databaseUrl: result.data.DATABASE_URL,
     commit: result.data.RENDER_GIT_COMMIT,
     testStack: result.data.INVOICELY_TEST_STACK === 'true',
+    webOrigin: result.data.WEB_ORIGIN,
   };
 }

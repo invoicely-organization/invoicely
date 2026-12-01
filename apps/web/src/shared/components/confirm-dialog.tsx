@@ -11,11 +11,21 @@ export interface ConfirmDialogProps {
   readonly actionLabel: string;
   /** Runs once per opening: while its promise is pending, another click does nothing. The dialog closes on success. */
   readonly onConfirm: () => void | Promise<unknown>;
+  /** false: no X in the corner; the question is answered only with the action or "Откажи". */
+  readonly showCloseButton?: boolean;
 }
 
 // A question, the action and "Откажи". The dialog of shared/ui keeps the focus inside, closes on Esc and gives the
 // focus back to the button that opened it (ADR-001 §16).
-export function ConfirmDialog({ open, onOpenChange, title, description, actionLabel, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  actionLabel,
+  onConfirm,
+  showCloseButton = true,
+}: ConfirmDialogProps) {
   const running = useRef(false);
   const [pending, setPending] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
@@ -44,6 +54,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, actionLa
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        showCloseButton={showCloseButton}
         {...(description === undefined ? { 'aria-describedby': undefined } : {})}
         onCloseAutoFocus={(event) => {
           const el = opener.current;

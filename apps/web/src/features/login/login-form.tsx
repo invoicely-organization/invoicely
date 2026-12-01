@@ -20,10 +20,13 @@ const formErrorText: Readonly<Record<Exclude<FormError, null>, string>> = {
 
 interface LoginFormProps {
   readonly onLoggedIn: () => void;
+  // false: no GET /me right after the login. The page of an invitation (INV-85) makes the first request itself (the
+  // acceptance), because GET /me would give a user without a workspace a new one of his own.
+  readonly askMe?: boolean;
 }
 
 // The login form: "Имейл", "Парола" and "Вход". No role choice: v1 has only the accountant.
-export function LoginForm({ onLoggedIn }: LoginFormProps) {
+export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
   const {
     register,
     handleSubmit,
@@ -45,7 +48,7 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
       // The first request of a new session to the api writes the login into the audit (INV-76 К16), so right after
       // the login the web asks GET /api/v1/me once, through shared/api (ADR-001 §2). It does not wait for the answer:
       // the login never depends on the api.
-      apiFetch('/api/v1/me').catch(() => undefined);
+      if (askMe) apiFetch('/api/v1/me').catch(() => undefined);
       onLoggedIn();
       return;
     }

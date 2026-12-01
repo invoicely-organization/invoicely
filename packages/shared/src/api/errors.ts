@@ -21,6 +21,13 @@ export const ERROR_CODES = [
   // INV-115: no rate of the source up to the date; the file storage has no key on this server.
   'FX_RATE_NOT_FOUND',
   'STORAGE_NOT_CONFIGURED',
+  // INV-85, the team of a workspace (ADR-004 "Регистрация и фирми" т. 5, "Роли", "Покани"): the invitee works in
+  // another workspace; the email is already in the team; the invitation is used, expired or cancelled; the last member
+  // cannot leave, nor can the creator while there are others.
+  'ALREADY_IN_WORKSPACE',
+  'ALREADY_MEMBER',
+  'INVITATION_UNAVAILABLE',
+  'CANNOT_LEAVE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -36,6 +43,10 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   FX_RATE_NOT_FOUND: 404,
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
+  ALREADY_IN_WORKSPACE: 409,
+  ALREADY_MEMBER: 409,
+  INVITATION_UNAVAILABLE: 409,
+  CANNOT_LEAVE: 409,
   PERIOD_LOCKED: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,

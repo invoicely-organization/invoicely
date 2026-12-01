@@ -31,7 +31,13 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
 }
 
 // ADR-001 §16: the dialog keeps the focus inside and gives it back when it closes (Radix does both); Esc closes it.
-function DialogContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+// `showCloseButton={false}`: a question that is answered only with its own buttons (an alert dialog), without the X.
+function DialogContent({
+  className,
+  children,
+  showCloseButton = true,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -44,10 +50,12 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
         {...props}
       >
         {children}
+        {showCloseButton && (
         <DialogPrimitive.Close className="absolute top-4 right-4 rounded-sm opacity-70 transition-opacity outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none [&_svg]:size-4">
           <XIcon aria-hidden="true" />
           <span className="sr-only">{uiTexts.close}</span>
         </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Content>
     </DialogPortal>
   );
