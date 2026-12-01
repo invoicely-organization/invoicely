@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Headers, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
+import { workspaceParamsSchema } from '@invoicely/shared';
 import { parseLocalDate } from '@invoicely/domain/calendar';
 import { isValidEik } from '@invoicely/domain/vat';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
@@ -73,7 +74,6 @@ const editableFields = {
   email: optionalEmail,
 };
 
-const workspaceParams = z.object({ workspaceId: z.uuid({ error: 'Невалидна кантора' }) });
 const companyParams = z.object({ companyId: z.uuid({ error: 'Невалидна фирма' }) });
 const eikParams = z.object({ eik: z.string().trim() });
 
@@ -136,7 +136,7 @@ export class CompaniesController {
   @Post('workspaces/:workspaceId/companies')
   create(
     @CurrentUser() user: AuthUser,
-    @Param(new ZodValidationPipe(workspaceParams)) params: z.infer<typeof workspaceParams>,
+    @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
     @Body(new ZodValidationPipe(createCompanyBody)) body: z.infer<typeof createCompanyBody>,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<unknown> {

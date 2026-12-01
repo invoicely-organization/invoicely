@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { transferEmailSchema } from '@invoicely/shared';
+import { emailSchema } from '@invoicely/shared';
 import { transferKeys } from '../../entities/company-transfer';
 import { ApiError, useIntent } from '../../shared/api';
 import { createCompanyTransfer } from '../../shared/api/generated';
@@ -37,7 +37,7 @@ export function TransferRequestDialog({ companyId, companyName }: TransferReques
   }
 
   async function send(): Promise<void> {
-    const parsed = transferEmailSchema.safeParse(email);
+    const parsed = emailSchema.safeParse(email);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message);
       return;

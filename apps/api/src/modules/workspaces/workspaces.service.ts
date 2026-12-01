@@ -200,12 +200,12 @@ export class WorkspacesService {
   // policies show him none of the company, so his own comes first.
   async grantAccessOnTransfer(tx: WorkspaceTx, companyId: string, workspaceId: string, at: Date): Promise<void> {
     if ((await queries.companyRole(tx, companyId)) === null) {
-      await repository.insertTransferAccess(tx, { id: uuidV7(at.getTime()), companyId, userId: tx.userId, at });
+      await repository.insertCompanyAccess(tx, { id: uuidV7(at.getTime()), companyId, userId: tx.userId, role: 'accountant', at });
     }
     const active = new Set(await repository.activeAccessUserIds(tx, companyId));
     for (const userId of await repository.membersForNewCompany(tx, workspaceId)) {
       if (active.has(userId)) continue;
-      await repository.insertTransferAccess(tx, { id: uuidV7(at.getTime()), companyId, userId, at });
+      await repository.insertCompanyAccess(tx, { id: uuidV7(at.getTime()), companyId, userId, role: 'accountant', at });
     }
   }
 

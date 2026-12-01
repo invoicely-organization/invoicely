@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { COMPANY_TRANSFER_STATUSES } from '../enums.ts';
-import { companyParamsSchema, listOf, momentSchema, REQUIRED_FIELD_MESSAGE, uuidSchema, versionSchema } from './primitives.ts';
+import {
+  companyParamsSchema,
+  emailSchema,
+  listOf,
+  momentSchema,
+  uuidSchema,
+  versionSchema,
+  workspaceParamsSchema,
+} from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
 // The move of a company into another workspace (INV-87; ADR-004 S12; ADR-003 §3 `company_transfers`). A member of the
@@ -8,10 +16,9 @@ import type { ApiRoute } from './route.ts';
 // declines; a member of the first one may cancel while it is pending. ADR-002 §9 has the request and the acceptance;
 // the decline, the cancel and the two lists are the routes the Agent notes of INV-87 propose, as no ADR names others.
 
-// The messages of the move: the field `email` (400 VALIDATION_FAILED, the codes of `TRANSFER_EMAIL_CODES`) and the
-// codes of the routes. The screen shows them as they come (ADR-001 §14).
+// The messages of the move: the field `email` (400 VALIDATION_FAILED, the codes of `TRANSFER_EMAIL_CODES`; an empty or
+// malformed email has the messages of `emailSchema`) and the codes of the routes. The screen shows them as they come (ADR-001 §14).
 export const TRANSFER_MESSAGES = {
-  invalidEmail: 'Невалиден имейл',
   noWorkspace: 'Няма кантора с член с този имейл',
   sameWorkspace: 'Фирмата вече е в тази кантора',
   alreadyPending: 'Фирмата вече има чакаща заявка за преместване',
@@ -29,17 +36,6 @@ export const TRANSFER_EMAIL_CODES = {
   sameWorkspace: 'SAME_WORKSPACE',
 } as const;
 
-// The longest email (RFC 5321: 254 characters in a path).
-const EMAIL_MAX = 254;
-
-// The email of a member of the other workspace: required, an email. The api and the dialog check the same.
-export const transferEmailSchema = z
-  .string({ error: REQUIRED_FIELD_MESSAGE })
-  .trim()
-  .min(1, { error: REQUIRED_FIELD_MESSAGE, abort: true })
-  .max(EMAIL_MAX, { error: TRANSFER_MESSAGES.invalidEmail, abort: true })
-  .refine((v) => z.email().safeParse(v).success, { error: TRANSFER_MESSAGES.invalidEmail });
-
 // A request to move a company: the company and the two workspaces by name, the email it was sent to and its state.
 export const companyTransferSchema = z.object({
   id: uuidSchema,
@@ -55,7 +51,8 @@ export const companyTransferSchema = z.object({
 });
 export type CompanyTransfer = z.infer<typeof companyTransferSchema>;
 
-export const createCompanyTransferSchema = z.object({ email: transferEmailSchema });
+// The email of a member of the other workspace; the api and the dialog check it with the same schema.
+export const createCompanyTransferSchema = z.object({ email: emailSchema });
 export type CreateCompanyTransfer = z.infer<typeof createCompanyTransferSchema>;
 
 // The body of accept, decline and cancel: the version the user saw (ADR-002 §8 "Версия").
@@ -65,7 +62,6 @@ export type CompanyTransferAction = z.infer<typeof companyTransferActionSchema>;
 // The filter of the lists: one status, or every status without it.
 export const companyTransferListQuerySchema = z.object({ status: z.enum(COMPANY_TRANSFER_STATUSES).optional() });
 
-export const workspaceParamsSchema = z.object({ workspaceId: uuidSchema });
 export const companyTransferParamsSchema = companyParamsSchema.extend({ transferId: uuidSchema });
 export const workspaceTransferParamsSchema = workspaceParamsSchema.extend({ transferId: uuidSchema });
 

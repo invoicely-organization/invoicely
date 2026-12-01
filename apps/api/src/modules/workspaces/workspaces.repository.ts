@@ -115,19 +115,6 @@ export async function insertCompanyAccess(
   );
 }
 
-// An accountant access for a member of the workspace a company moves into, granted by the user who accepted the move
-// (ADR-004 S12 т. 3; the policy company_access_insert_transfer of migration 0020).
-export async function insertTransferAccess(
-  tx: WorkspaceTx,
-  access: { id: string; companyId: string; userId: string; at: Date },
-): Promise<void> {
-  await tx.query(
-    `insert into app.company_access (id, company_id, user_id, role, granted_by, created_at, created_by, updated_at)
-     values ($1, $2, $3, 'accountant', $4, $5, $4, $5)`,
-    [access.id, access.companyId, access.userId, tx.userId, access.at],
-  );
-}
-
 // The users with an active access to a company; RLS shows them only to a user with an access to it.
 export async function activeAccessUserIds(tx: WorkspaceTx, companyId: string): Promise<string[]> {
   const rows = await tx.query<{ userId: string }>(
