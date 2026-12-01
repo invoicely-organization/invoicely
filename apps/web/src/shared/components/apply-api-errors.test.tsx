@@ -15,7 +15,7 @@
 // - DecimalInput takes the spread `field` of <Controller>, including `ref`, and the props FormField gives it.
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
-import { Controller, useForm, type UseFormReturn } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, type UseFormReturn } from 'react-hook-form';
 import { afterEach, describe, expect, test } from 'vitest';
 import { Input } from '../ui/input';
 import { applyApiErrors, DecimalInput, FormErrorSummary, FormField } from './index';
@@ -143,5 +143,120 @@ describe('К12: the summary of the errors is read by a screen reader', () => {
     const summary = screen.getByText('Има 1 грешка във формата');
     const live = summary.closest('[role="alert"], [role="status"], [aria-live="assertive"], [aria-live="polite"]');
     expect(live).not.toBeNull(); // "Какво правим": FormErrorSummary ... чете се от екранен четец; ADR-001 §16
+  });
+});
+
+// INV-192 К1 (review warning on INV-111, apply-api-errors.ts:20): a field that is registered in the form but has no
+// value yet (a new line added without `quantity`, no defaultValue) is still a field of the form. The API error for it
+// goes under that field and the focus goes there (INV-111 К9; ADR-001 §11 "`path` е името на полето във формата"),
+// not to the top as an error without a field.
+interface NewLineForm {
+  number: string;
+  lines: { productName: string; quantity?: string | null }[];
+}
+
+function NewLineHarness(props: {
+  readonly onForm: (form: UseFormReturn<NewLineForm>) => void;
+  readonly lines?: NewLineForm['lines'];
+}) {
+  const form = useForm<NewLineForm>({
+    defaultValues: { number: '0000000418', lines: props.lines ?? [{ productName: 'Монтаж на климатик', quantity: '1' }] },
+  });
+  const lines = useFieldArray({ control: form.control, name: 'lines' });
+  const { onForm } = props;
+  useEffect(() => {
+    onForm(form);
+  }, [form, onForm]);
+  return (
+    <form noValidate>
+      <FormErrorSummary errors={form.formState.errors} />
+      <Controller
+        control={form.control}
+        name="number"
+        render={({ field, fieldState }) => (
+          <FormField name="number" label="Номер на фактурата" {...(fieldState.error?.message === undefined ? {} : { error: fieldState.error.message })}>
+            <Input {...field} />
+          </FormField>
+        )}
+      />
+      {lines.fields.map((line, i) => (
+        <Controller
+          key={line.id}
+          control={form.control}
+          name={`lines.${i}.quantity`}
+          render={({ field, fieldState }) => (
+            <FormField
+              name={`lines.${i}.quantity`}
+              label={`Количество, ред ${i + 1}`}
+              {...(fieldState.error?.message === undefined ? {} : { error: fieldState.error.message })}
+            >
+              <DecimalInput {...field} value={field.value ?? null} />
+            </FormField>
+          )}
+        />
+      ))}
+      <button type="button" onClick={() => lines.append({ productName: 'Сервизна проверка' })}>
+        Добави ред
+      </button>
+    </form>
+  );
+}
+
+describe('К1 (INV-192): an API error for a registered field without a value goes under that field', () => {
+  test('К1: a new line added without quantity gets the error of "lines.1.quantity" under its field, and the focus', async () => {
+    let current: UseFormReturn<NewLineForm> | undefined;
+    render(<NewLineHarness onForm={(f) => (current = f)} />);
+    await act(async () => {
+      screen.getByRole('button', { name: 'Добави ред' }).click(); // К1: нов ред, добавен без quantity
+    });
+    const quantity = screen.getByLabelText('Количество, ред 2');
+    if (current === undefined) throw new Error('the harness gave no form');
+    const form = current;
+    await act(async () => {
+      applyApiErrors(form, [{ path: 'lines.1.quantity', message: 'Количеството е задължително' }]);
+    });
+
+    const errors = screen.getAllByText('Количеството е задължително');
+    const underField = errors.find((e) => e.id !== '' && describedBy(quantity).includes(e.id));
+    expect(underField).toBeDefined(); // К1 (INV-111 К9): грешката е под полето
+    if (underField !== undefined) expect(before(quantity, underField)).toBe(true);
+    expect(quantity.getAttribute('aria-invalid')).toBe('true'); // К1: полето е грешно, не „грешка без поле“
+    expect(form.getFieldState('lines.1.quantity').error?.message).toBe('Количеството е задължително'); // К1
+    await waitFor(() => expect(document.activeElement).toBe(quantity)); // К1 (INV-111 К9): фокусът е там
+  });
+
+  // The line object is replaced without `quantity` (for example a product is chosen for the second line), so the key
+  // `quantity` is not in form.getValues() while the field `lines.1.quantity` stays registered and on the screen.
+  test('К1: a registered "lines.1.quantity" whose key is not in getValues() still gets its API error under the field, and the focus', async () => {
+    let current: UseFormReturn<NewLineForm> | undefined;
+    render(
+      <NewLineHarness
+        onForm={(f) => (current = f)}
+        lines={[
+          { productName: 'Монтаж на климатик', quantity: '1' },
+          { productName: 'Сервизна проверка', quantity: '2' },
+        ]}
+      />,
+    );
+    if (current === undefined) throw new Error('the harness gave no form');
+    const form = current;
+    await act(async () => {
+      form.setValue('lines.1', { productName: 'Профилактика на климатик' }); // К1: ред без quantity
+    });
+    const second = form.getValues().lines[1];
+    expect(second === undefined ? [] : Object.keys(second)).not.toContain('quantity'); // precondition: no value, no key
+    const quantity = screen.getByLabelText('Количество, ред 2'); // precondition: the field is still on the screen
+
+    await act(async () => {
+      applyApiErrors(form, [{ path: 'lines.1.quantity', message: 'Количеството е задължително' }]);
+    });
+
+    const errors = screen.getAllByText('Количеството е задължително');
+    const underField = errors.find((e) => e.id !== '' && describedBy(quantity).includes(e.id));
+    expect(underField).toBeDefined(); // К1 (INV-111 К9): грешката е под полето, не горе като „грешка без поле“
+    if (underField !== undefined) expect(before(quantity, underField)).toBe(true);
+    expect(quantity.getAttribute('aria-invalid')).toBe('true'); // К1
+    expect(form.getFieldState('lines.1.quantity').error?.message).toBe('Количеството е задължително'); // К1
+    await waitFor(() => expect(document.activeElement).toBe(quantity)); // К1 (INV-111 К9): фокусът е там
   });
 });
