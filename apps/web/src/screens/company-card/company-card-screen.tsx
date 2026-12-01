@@ -4,6 +4,7 @@ import { ApiError } from '../../shared/api';
 import { PageState } from '../../shared/components';
 import { formatDate } from '../../shared/date';
 import { Card, CardContent } from '../../shared/ui/card';
+import { BankAccountsSection } from './bank-accounts-section';
 import { CompanyFindings } from './company-findings';
 import { companyCardTexts } from './texts';
 
@@ -47,6 +48,7 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
           <CompanyEditForm company={c} />
         </CardContent>
       </Card>
+      <BankAccountsSection companyId={c.id} />
     </section>
   );
 }

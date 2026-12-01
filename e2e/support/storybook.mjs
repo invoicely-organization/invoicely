@@ -1,7 +1,8 @@
 // The built Storybook of apps/web in a real browser, for the node:test files that check the stories (INV-212
-// e2e/storybook.test.mjs, INV-213 e2e/shell-components-browser.test.mjs, INV-214 e2e/data-components-browser.test.mjs).
-// The files of one run of `node --test` share one build (buildStorybook); each file serves it on a free port of its own
-// and opens its own Chromium, so two files never race over one port.
+// e2e/storybook.test.mjs, INV-213 e2e/shell-components-browser.test.mjs, INV-214 e2e/data-components-browser.test.mjs,
+// INV-215 e2e/filter-components-browser.test.mjs). The files of one run of `node --test` share one build
+// (buildStorybook); each file serves it on a free port of its own and opens its own Chromium, so two files never race
+// over one port.
 // The functions passed to page.evaluate run in the browser, where these globals exist:
 /* global document, getComputedStyle, window */
 import assert from 'node:assert/strict';

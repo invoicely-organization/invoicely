@@ -7,4 +7,8 @@ export const companyCardTexts = {
   noAccess: 'Нямаш достъп до тази фирма',
   loadError: 'Фирмата не се зареди',
   findingsLoadError: 'Предупрежденията не се заредиха',
+  // INV-92 К1, К18: the section „Банкови сметки“ of the card.
+  bankAccounts: 'Банкови сметки',
+  noBankAccounts: 'Още няма банкови сметки',
+  bankAccountsLoadError: 'Банковите сметки не се заредиха',
 } as const;

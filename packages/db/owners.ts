@@ -10,14 +10,14 @@ export const owners = {
   files: ['files'],
   chart: ['chart_accounts', 'chart_templates', 'categories', 'posting_rules', 'company_posting_rules', 'vat_treatments', 'parameters'],
   periods: ['periods', 'submissions', 'fiscal_years', 'holidays', 'deadline_rules'],
-  companies: ['companies', 'vehicles', 'company_vat_regimes', 'company_transfers'],
+  companies: ['companies', 'vehicles', 'bank_accounts', 'company_vat_regimes', 'company_transfers'],
   // L1
   counterparties: ['counterparties', 'counterparty_ibans', 'vies_checks'],
   documents: ['documents', 'document_lines', 'document_kinds', 'products', 'ai_extractions', 'company_memory'],
   invoicing: ['number_sequences', 'issued_numbers'],
   // L2
   posting: ['journal_entries', 'journal_lines', 'manual_entries', 'manual_entry_lines'],
-  bank: ['bank_accounts', 'import_mappings', 'bank_statements', 'bank_transactions', 'payments', 'settlements'],
+  bank: ['import_mappings', 'bank_statements', 'bank_transactions', 'payments', 'settlements'],
   vat: ['vat_returns', 'vat_refund_balances', 'vat_refund_uses', 'vat_credit_coefficients'],
   payroll: ['employees', 'employment_contracts', 'payroll_items'],
   // L3
