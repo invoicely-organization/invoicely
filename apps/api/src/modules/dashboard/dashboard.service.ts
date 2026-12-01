@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Database } from '../../common/db/index.js';
-import { AppError } from '../../common/errors/index.js';
 import { companiesQueries } from '../companies/index.js';
-import { type CompanyAccessRole, workspacesQueries } from '../workspaces/index.js';
+import { type CompanyAccessRole, noWorkspaceAccess, workspacesQueries } from '../workspaces/index.js';
 
 // One row of the list on "/" (INV-82: the name, the ЕИК and the role, without the state; ADR-001 §8).
 export interface DashboardCompany {
@@ -33,7 +32,7 @@ export class DashboardService {
   async get(user: AuthUser, workspaceId: string, q: string): Promise<Dashboard> {
     return this.db.withWorkspaceReadTx({ userId: user.id, workspaceId }, async (tx) => {
       if (!(await workspacesQueries.isMember(tx, workspaceId))) {
-        throw new AppError({ code: 'FORBIDDEN', status: 403, message: 'Нямаш достъп до тази кантора' });
+        throw noWorkspaceAccess();
       }
       const roles = await workspacesQueries.companyRoles(tx);
       const items = (await companiesQueries.listInWorkspace(tx, workspaceId)).flatMap((c) => {

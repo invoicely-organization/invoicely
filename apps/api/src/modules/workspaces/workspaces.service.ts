@@ -4,6 +4,7 @@ import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { Database, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
+import { noWorkspaceAccess } from './access-errors.js';
 import * as queries from './workspaces.queries.js';
 import type { CompanyAccessRole } from './workspaces.queries.js';
 import * as repository from './workspaces.repository.js';
@@ -24,12 +25,6 @@ export interface WorkspaceView {
   readonly version: number;
   readonly updatedAt: string;
   readonly updatedBy: { readonly id: string; readonly fullName: string };
-}
-
-// The access answer of a workspace the user is not a member of: the same for a foreign and for a missing one, so the
-// answer does not tell whether it exists (ADR-002 §8: 403 "няма достъп").
-function forbidden(): AppError {
-  return new AppError({ code: 'FORBIDDEN', status: 403, message: 'Нямаш достъп до тази кантора' });
 }
 
 function view(row: repository.WorkspaceRow): WorkspaceView {
@@ -88,7 +83,7 @@ export class WorkspacesService {
   async get(user: AuthUser, workspaceId: string): Promise<WorkspaceView> {
     return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
       const row = await repository.findWorkspace(tx, workspaceId);
-      if (row === null) throw forbidden();
+      if (row === null) throw noWorkspaceAccess();
       return view(row);
     });
   }
@@ -101,7 +96,7 @@ export class WorkspacesService {
   // 403 when the user of the transaction is not a member of the open workspace (ADR-004: an action on the workspace
   // needs the membership).
   async assertMember(tx: WorkspaceTx, workspaceId: string): Promise<void> {
-    if (!(await queries.isMember(tx, workspaceId))) throw forbidden();
+    if (!(await queries.isMember(tx, workspaceId))) throw noWorkspaceAccess();
   }
 
   // The accesses to a company just created, in the transaction of its creation (ADR-004 "Регистрация и фирми" т. 3):
@@ -128,7 +123,7 @@ export class WorkspacesService {
     return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
       const renamed = await repository.renameWorkspace(tx, { workspaceId, ...change, at: this.clock.now() });
       const row = await repository.findWorkspace(tx, workspaceId);
-      if (row === null) throw forbidden();
+      if (row === null) throw noWorkspaceAccess();
       if (!renamed) {
         throw new AppError({
           code: 'VERSION_CONFLICT',

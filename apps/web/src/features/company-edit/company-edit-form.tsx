@@ -2,10 +2,9 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Company, type CompanyFieldsValues, companyKeys } from '../../entities/company';
 import { ApiError, apiFetch } from '../../shared/api';
-import { DateInput, FormField } from '../../shared/components';
+import { DateInput, FormField, type VersionConflict, VersionConflictDialog, versionConflictOf } from '../../shared/components';
 import { formatTimeSofia } from '../../shared/date';
 import { Button } from '../../shared/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../shared/ui/dialog';
 import { Input } from '../../shared/ui/input';
 import { companyEditTexts as t } from './texts';
 
@@ -41,19 +40,11 @@ function changes(base: Values, mine: Values): Partial<Record<Field, string | nul
   return out;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-// details.current of 409 VERSION_CONFLICT: the company as it is now, with who changed it and when (ADR-002 §8). The
-// api checks every answer by its schema, so the shape is the one of Company when the fields are there.
-function currentOf(error: ApiError): Company | null {
-  const c = error.details['current'];
-  if (!isRecord(c) || !isRecord(c['updatedBy']) || typeof c['version'] !== 'number' || typeof c['updatedAt'] !== 'string') {
-    return null;
-  }
+// The company in details.current of a 409 VERSION_CONFLICT. The api checks every answer by its schema, so the shape is
+// the one of Company when the fields are there.
+function currentOf(conflict: VersionConflict): Company {
+  const c = conflict.current;
   const text = (k: string): string | null => (typeof c[k] === 'string' ? c[k] : null);
-  const by = c['updatedBy'];
   return {
     id: text('id') ?? '',
     workspaceId: text('workspaceId') ?? '',
@@ -70,10 +61,10 @@ function currentOf(error: ApiError): Company | null {
     phone: text('phone'),
     email: text('email'),
     startDate: text('startDate') ?? '',
-    version: c['version'],
+    version: conflict.version,
     role: text('role'),
-    updatedAt: c['updatedAt'],
-    updatedBy: { id: typeof by['id'] === 'string' ? by['id'] : '', fullName: typeof by['fullName'] === 'string' ? by['fullName'] : '' },
+    updatedAt: conflict.updatedAt,
+    updatedBy: conflict.updatedBy,
   };
 }
 
@@ -146,14 +137,13 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       queryClient.setQueryData(companyKeys.company(next.id), next);
       void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(next.workspaceId) });
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
-        const current = currentOf(error);
-        if (current === null) setFormError(error.message);
-        setConflict(current);
+      const theirs = versionConflictOf(error);
+      if (theirs !== null) {
+        setConflict(currentOf(theirs));
       } else if (error instanceof ApiError && error.fields.length > 0) {
         setErrors(Object.fromEntries(error.fields.map((f) => [f.path, f.message])));
       } else {
-        setFormError(error instanceof Error ? error.message : t.save);
+        setFormError(error instanceof Error ? error.message : t.saveFailed);
       }
     } finally {
       inFlight.current = false;
@@ -211,28 +201,21 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
           {t.save}
         </Button>
       </div>
-      <Dialog open={conflict !== null} onOpenChange={(open) => (open ? undefined : dropMine())}>
-        <DialogContent>
-          <DialogTitle>{t.conflictTitle}</DialogTitle>
-          <DialogDescription>
-            {conflict === null ? '' : t.conflict(conflict.updatedBy.fullName, formatTimeSofia(conflict.updatedAt))}
-          </DialogDescription>
-          {conflict !== null &&
-            mineAgainstTheirs.map((f) => (
-              <p key={f} className="text-sm">
-                {t.conflictField(t[f], valuesOf(conflict)[f], values[f])}
-              </p>
-            ))}
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={keepMine} disabled={pending}>
-              {t.keepMine}
-            </Button>
-            <Button type="button" variant="outline" onClick={dropMine} disabled={pending}>
-              {t.dropMine}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <VersionConflictDialog
+        open={conflict !== null}
+        title={t.conflictTitle}
+        description={conflict === null ? '' : t.conflict(conflict.updatedBy.fullName, formatTimeSofia(conflict.updatedAt))}
+        pending={pending}
+        onKeepMine={keepMine}
+        onDropMine={dropMine}
+      >
+        {conflict !== null &&
+          mineAgainstTheirs.map((f) => (
+            <p key={f} className="text-sm">
+              {t.conflictField(t[f], valuesOf(conflict)[f], values[f])}
+            </p>
+          ))}
+      </VersionConflictDialog>
     </form>
   );
 }

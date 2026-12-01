@@ -1,7 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { AuthModule } from './common/auth/index.js';
 import { ClockModule } from './common/clock/index.js';
-import type { AppConfig } from './common/config/index.js';
+import { type AppConfig, DEFAULT_VIES_URL } from './common/config/index.js';
 import { DbModule } from './common/db/index.js';
 import { HealthModule } from './common/health/health.module.js';
 import { RegistryModule } from './common/registry/index.js';
@@ -17,8 +17,6 @@ import { WorkspacesModule } from './modules/workspaces/index.js';
 type AppModuleConfig = Omit<AppConfig, 'commit' | 'testStack' | 'viesUrl'> &
   Partial<Pick<AppConfig, 'commit' | 'testStack' | 'viesUrl'>>;
 
-const REAL_VIES_URL = 'https://ec.europa.eu/taxation_customs/vies';
-
 @Module({})
 export class AppModule {
   static forRoot(config: AppModuleConfig): DynamicModule {
@@ -29,7 +27,7 @@ export class AppModule {
         ClockModule.forRoot(config.testStack ?? false),
         AuthModule,
         HealthModule.forRoot(config.commit ?? 'unknown'),
-        RegistryModule.forRoot(config.viesUrl ?? REAL_VIES_URL),
+        RegistryModule.forRoot(config.viesUrl ?? DEFAULT_VIES_URL),
         WorkspacesModule,
         CompaniesModule,
         DashboardModule,

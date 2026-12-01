@@ -163,7 +163,7 @@ export function CompanyCreateForm({ workspaceId }: CompanyCreateFormProps) {
       } else if (error instanceof ApiError && error.fields.length > 0) {
         setErrors(Object.fromEntries(error.fields.map((f) => [f.path, f.message])));
       } else {
-        setFormError(error instanceof Error ? error.message : t.required);
+        setFormError(error instanceof Error ? error.message : t.saveFailed);
       }
     } finally {
       inFlight.current = false;

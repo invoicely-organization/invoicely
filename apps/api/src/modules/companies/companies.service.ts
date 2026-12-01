@@ -8,7 +8,7 @@ import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { ViesClient } from '../../common/registry/index.js';
-import { type CompanyAccessRole, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
+import { type CompanyAccessRole, noCompanyAccess, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
 import * as repository from './companies.repository.js';
 
 export type CompanyFields = repository.CompanyFields;
@@ -51,10 +51,6 @@ function alreadyInWorkspace(companyId: string): ConflictException {
   return new ConflictException({
     error: { code: 'COMPANY_ALREADY_IN_WORKSPACE', message: 'Фирмата вече е в кантората', details: { companyId } },
   });
-}
-
-function noAccess(): AppError {
-  return new AppError({ code: 'FORBIDDEN', status: 403, message: 'Нямаш достъп до тази фирма' });
 }
 
 function view(row: repository.CompanyRow, role: CompanyAccessRole | null): CompanyView {
@@ -126,7 +122,7 @@ export class CompaniesService {
         await repository.insertCompany(tx, { ...input, id, workspaceId, at });
         await this.workspaces.grantAccessToNewCompany(tx, { id, workspaceId }, at);
         const row = await repository.findCompany(tx, id);
-        if (row === null) throw noAccess();
+        if (row === null) throw noCompanyAccess();
         return view(row, 'accountant');
       });
     });
@@ -136,7 +132,7 @@ export class CompaniesService {
   async get(user: AuthUser, companyId: string): Promise<CompanyView> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const row = await repository.findCompany(tx, companyId);
-      if (row === null) throw noAccess();
+      if (row === null) throw noCompanyAccess();
       return view(row, await workspacesQueries.companyRole(tx, companyId));
     });
   }
@@ -150,11 +146,11 @@ export class CompaniesService {
   ): Promise<CompanyView> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const before = await repository.findCompany(tx, companyId);
-      if (before === null) throw noAccess();
+      if (before === null) throw noCompanyAccess();
       checkFields(before.eik, { ...before, ...change.fields });
       const updated = await repository.updateCompany(tx, { ...change, at: this.clock.now() });
       const row = await repository.findCompany(tx, companyId);
-      if (row === null) throw noAccess();
+      if (row === null) throw noCompanyAccess();
       const role = await workspacesQueries.companyRole(tx, companyId);
       if (!updated) {
         throw new AppError({

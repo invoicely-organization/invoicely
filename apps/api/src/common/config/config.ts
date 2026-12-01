@@ -17,7 +17,7 @@ const commit = z
   .transform((v) => (v === undefined || v.trim() === '' ? 'unknown' : v.trim()));
 
 // The REST service of VIES of the European Commission.
-const DEFAULT_VIES_URL = 'https://ec.europa.eu/taxation_customs/vies';
+export const DEFAULT_VIES_URL = 'https://ec.europa.eu/taxation_customs/vies';
 
 const schema = z.object({
   MIGRATIONS_DATABASE_URL: databaseUrl,

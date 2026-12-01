@@ -13,9 +13,8 @@ export const companyEditTexts = {
   email: 'Имейл',
   save: 'Запиши',
   saved: 'Записано',
+  saveFailed: 'Фирмата не се записа',
   conflictTitle: 'Фирмата е променена',
   conflict: (who: string, time: string) => `Фирмата е променена от ${who} в ${time}. Твоите промени не са записани.`,
   conflictField: (label: string, theirs: string, mine: string) => `${label}: сега „${theirs}“, твоето „${mine}“.`,
-  keepMine: 'Запиши моите промени върху новата версия',
-  dropMine: 'Отхвърли моите промени',
 } as const;

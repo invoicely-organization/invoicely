@@ -15,6 +15,7 @@ export const companyCreateTexts = {
   startDate: 'Дата на старт',
   save: 'Запиши',
   required: 'Задължително поле',
+  saveFailed: 'Фирмата не се записа',
   invalidEik: 'Невалиден ЕИК',
   checking: 'Търся във VIES…',
   fromVies: 'от VIES',
