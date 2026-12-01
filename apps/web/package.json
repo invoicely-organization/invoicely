@@ -8,6 +8,8 @@
     "dev:mock": "vite --mode mock",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
+    "storybook": "storybook dev --port 6006",
+    "build-storybook": "storybook build",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
@@ -20,6 +22,7 @@
     "@radix-ui/react-dialog": "^1.3.1",
     "@radix-ui/react-dropdown-menu": "^2.2.1",
     "@radix-ui/react-label": "^2.1.17",
+    "@radix-ui/react-popover": "^1.3.1",
     "@radix-ui/react-select": "^2.4.1",
     "@radix-ui/react-slot": "^1.5.0",
     "@supabase/supabase-js": "^2.120.0",
@@ -41,13 +44,16 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@storybook/react-vite": "^10.6.10",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "axe-core": "^4.14.1",
     "jsdom": "^27.4.0",
     "msw": "^3.0.8",
     "orval": "^8.51.0",
+    "storybook": "^10.6.10",
     "typescript": "^5.9.0",
     "vite": "^7.0.0"
   }
