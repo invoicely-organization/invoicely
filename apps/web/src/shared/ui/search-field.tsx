@@ -3,8 +3,8 @@ import { Search, X } from 'lucide-react';
 import { Button } from './button';
 import { cn } from './utils';
 
-// How long the field waits after the last letter before it searches (INV-215 К8; the same number INV-109 asked of its
-// SearchInput, which this field replaces).
+// How long the field waits after the last letter before it searches (INV-215 К8; the same delay as the suggestions of
+// Combobox in shared/components).
 const SEARCH_DELAY_MS = 300;
 
 // The search field of the prototype (the HTML prototype `.search`; А1 „Търси фирма или ЕИК“, Д1 „Търси документ“): a

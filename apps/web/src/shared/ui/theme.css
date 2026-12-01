@@ -253,8 +253,11 @@
     text-wrap: balance;
   }
 
-  /* INV-215: SearchField draws its own clear button, so the browser does not add a second one to type="search". */
-  input[type='search']::-webkit-search-cancel-button {
+  /*
+   * INV-215: SearchField draws its own clear button, so the browser does not add a second one to its type="search".
+   * Only in SearchField: another search field keeps the browser's button until it moves to SearchField.
+   */
+  [data-slot='search-field'] input[type='search']::-webkit-search-cancel-button {
     appearance: none;
   }
 }

@@ -1,6 +1,6 @@
-// The built Storybook of apps/web in a real browser, for the tests of the shared components (INV-215 and later):
-// `pnpm --filter @invoicely/web build-storybook` into a temp folder of its own (so no other run is in the way), served by
-// `vite preview` on a free port, opened in Chromium. A story is found by its title and its name in index.json.
+// The built Storybook of apps/web in a real browser, for the tests of the shared components (e2e/storybook.test.mjs of
+// INV-212, e2e/filter-components-browser.test.mjs of INV-215): `pnpm --filter @invoicely/web build-storybook` into a
+// temp folder of its own (so no other run is in the way), served by `vite preview` on a free port, opened in Chromium.
 // The functions passed to page.evaluate run in the browser, where these globals exist:
 /* global document */
 import assert from 'node:assert/strict';
@@ -17,9 +17,9 @@ import { chromium } from 'playwright';
 const { fetch } = globalThis;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const webDir = join(root, 'apps/web');
-const QUIET = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', CI: 'true' };
+export const QUIET = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', CI: 'true' };
 
-async function freePort() {
+export async function freePort() {
   return new Promise((res, rej) => {
     const srv = createNetServer();
     srv.once('error', rej);
@@ -30,7 +30,7 @@ async function freePort() {
   });
 }
 
-function stopProcess(child) {
+export function stop(child) {
   try {
     process.kill(-child.pid, 'SIGTERM');
   } catch {
@@ -38,7 +38,28 @@ function stopProcess(child) {
   }
 }
 
-// Builds Storybook, serves it and starts Chromium. `stop()` closes all three and removes the folder.
+// Starts a long-running pnpm command and waits until `url` answers. Returns the process.
+export async function serve(args, cwd, url) {
+  const log = { text: '' };
+  const child = spawn('pnpm', args, { cwd, detached: true, env: QUIET, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.on('data', (d) => (log.text += d));
+  child.stderr.on('data', (d) => (log.text += d));
+  const deadline = Date.now() + 120_000;
+  let up = false;
+  while (Date.now() < deadline && child.exitCode === null && !up) {
+    try {
+      up = (await fetch(url)).ok;
+    } catch {
+      await sleep(300);
+    }
+  }
+  if (!up) stop(child);
+  assert.ok(up, `\`pnpm ${args.join(' ')}\` did not answer on ${url}; it printed:\n${log.text.slice(-3000)}`);
+  return child;
+}
+
+// Builds Storybook with the command CI runs (a failed build fails the caller's `before`), serves it and starts
+// Chromium. `stop()` closes all three and removes the folder.
 export async function startStorybook(prefix) {
   const outDir = mkdtempSync(join(tmpdir(), `invoicely-${prefix}-storybook-`));
   const build = spawnSync('pnpm', ['--filter', '@invoicely/web', 'build-storybook', '--output-dir', outDir], {
@@ -46,28 +67,17 @@ export async function startStorybook(prefix) {
   });
   assert.equal(build.status, 0, `build-storybook failed:\n${`${build.stdout}\n${build.stderr}`.slice(-4000)}`);
   const index = JSON.parse(readFileSync(join(outDir, 'index.json'), 'utf8'));
-
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const args = ['exec', 'vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', String(port), '--strictPort'];
-  const log = { text: '' };
-  const server = spawn('pnpm', args, { cwd: webDir, detached: true, env: QUIET, stdio: ['ignore', 'pipe', 'pipe'] });
-  server.stdout.on('data', (d) => (log.text += d));
-  server.stderr.on('data', (d) => (log.text += d));
-  const deadline = Date.now() + 120_000;
-  let up = false;
-  while (Date.now() < deadline && server.exitCode === null && !up) {
-    try {
-      up = (await fetch(`${base}/iframe.html`)).ok;
-    } catch {
-      await sleep(300);
-    }
-  }
-  if (!up) stopProcess(server);
-  assert.ok(up, `vite preview of Storybook did not answer on ${base}; it printed:\n${log.text.slice(-3000)}`);
-
+  const preview = await serve(
+    ['exec', 'vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+    webDir,
+    `${base}/iframe.html`,
+  );
   const browser = await chromium.launch();
   return {
+    build,
+    outDir,
     index,
     base,
     browser,
@@ -75,20 +85,26 @@ export async function startStorybook(prefix) {
     storiesOf: (title) => Object.values(index.entries).filter((e) => e.type === 'story' && e.title === title),
     async stop() {
       await browser.close();
-      stopProcess(server);
+      stop(preview);
       rmSync(outDir, { recursive: true, force: true });
     },
   };
 }
 
-// Opens one story alone (the page Storybook shows in its canvas), in a new context of `viewport`, and waits until the
-// story and the fonts are drawn. The caller closes the page's context (`page.context().close()`).
-export async function openStory(storybook, title, name, viewport = { width: 1280, height: 800 }) {
+// The entry of the story `name` (as Storybook shows it) of `title`.
+export function findStory(storybook, title, name) {
   const story = storybook.storiesOf(title).find((e) => e.name === name);
   assert.ok(story, `Storybook has no story "${name}" with the title "${title}"`);
-  const context = await storybook.browser.newContext({ viewport });
+  return story;
+}
+
+// Opens one story alone (the page Storybook shows in its canvas), in a browser context of its own (of `viewport`, when
+// given), and waits until the story and the fonts are drawn. The caller closes it with `page.context().close()`.
+export async function openStory(storybook, story, viewport) {
+  const context = await storybook.browser.newContext(viewport ? { viewport } : {});
   const page = await context.newPage();
   await page.goto(`${storybook.base}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story`);
+  // Storybook marks the page with a class when the story is shown or has failed; the story itself comes a moment later.
   await page.waitForFunction(
     () =>
       document.body.classList.contains('sb-show-errordisplay') ||

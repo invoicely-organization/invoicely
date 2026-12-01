@@ -1,7 +1,9 @@
 // INV-215: FilterChip, Segmented, SearchField and Popover in a real browser, over the built Storybook (Playwright,
-// ADR-001 §16, §17): what jsdom cannot see. К1, К2, К3, К4, К5, К6, К7, К9, К11 (the look and the geometry), К12
-// (every story with the keyboard only, and axe with the contrast) and К13 (the stories). The behaviour is tested next
-// to the components (apps/web/src/shared/ui/*.test.tsx); К14 statically in e2e/filter-components-rules.test.mjs.
+// ADR-001 §16, §17): what jsdom cannot see. К1–К11 (the look, the geometry, the real keys and mouse), К12 (every story
+// with the keyboard only) and К13 (the stories). The behaviour is tested next to the components
+// (apps/web/src/shared/ui/*.test.tsx); К14 statically in e2e/filter-components-rules.test.mjs. К12 "axe няма нарушения
+// „serious“ или „critical“ в нито една история" is the common test of every story: К4 of e2e/storybook.test.mjs (in
+// Chromium, with the contrast) and of apps/web/src/stories.test.tsx (jsdom); a new file of stories is in both by itself.
 //
 // Contract this test assumes:
 // - the stories have the titles "shared/ui/FilterChip", "shared/ui/Segmented", "shared/ui/SearchField",
@@ -13,8 +15,7 @@
 /* global document, getComputedStyle, window */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AxeBuilder } from '@axe-core/playwright';
-import { openStory, startStorybook } from './support/storybook.mjs';
+import { findStory, openStory, startStorybook } from './support/storybook.mjs';
 
 // К13: a story for every variant, with the words of the criterion next to each name.
 const STORIES = {
@@ -53,6 +54,7 @@ const SURFACE_2 = [0xf4, 0xf5, 0xf8];
 const INK = [0x16, 0x17, 0x1b];
 const PANEL_RADIUS = 20;
 const PHONE = { width: 375, height: 812 }; // ADR-001 §17
+const DESKTOP = { width: 1280, height: 800 };
 
 const rgbOf = (css) => (/rgba?\(([^)]+)\)/.exec(css)?.[1] ?? '').split(',').slice(0, 3).map((v) => Number.parseFloat(v));
 // HSL tokens round to a channel ±1 of the hex of the prototype.
@@ -72,7 +74,7 @@ const settle = (page) => page.evaluate(() => new Promise((res) => window.setTime
 
 describe('INV-215: the filter components in the built Storybook', () => {
   let sb;
-  const open = (title, name, viewport) => openStory(sb, title, name, viewport);
+  const open = (title, name, viewport = DESKTOP) => openStory(sb, findStory(sb, title, name), viewport);
   const close = (page) => page.context().close();
 
   before(async () => {
@@ -403,22 +405,6 @@ describe('INV-215: the filter components in the built Storybook', () => {
           if (focused.blur === undefined || focused.blur === focused.focus) lines.push(`${title} › ${name}: no visible focus on ${focused.what}`);
         }
         if (seen.size === 0) lines.push(`${title} › ${name}: Tab reaches nothing`);
-        await close(page);
-      }
-    }
-    assert.deepEqual(lines, []); // К12
-  });
-
-  test('К12: axe finds nothing serious or critical in any of these stories (with the contrast)', async () => {
-    const lines = [];
-    for (const [title, names] of Object.entries(STORIES)) {
-      for (const name of names) {
-        const page = await open(title, name);
-        const { violations } = await new AxeBuilder({ page }).analyze();
-        for (const v of violations) {
-          if (v.impact !== 'serious' && v.impact !== 'critical') continue;
-          lines.push(`${title} › ${name}: ${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
-        }
         await close(page);
       }
     }
