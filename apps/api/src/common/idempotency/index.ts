@@ -52,6 +52,27 @@ export interface IdempotentRequest {
   readonly at: Date;
 }
 
+function hashOf(request: IdempotentRequest): string {
+  return createHash('sha256').update(`${request.action}\n${stableText(request.body)}`).digest('hex');
+}
+
+// The answer already written for the key of this request, or null when the key is new; another request with the same
+// key is 409 IDEMPOTENCY_KEY_REUSED. `withIdempotency` asks it under the lock of the key; an action whose work is
+// outside the transaction, a call to VIES (INV-143), asks it first too, so a repeat gets the first answer without the
+// call, and `withIdempotency` after the call still decides which of two requests at once writes.
+export async function storedAnswer(tx: IdempotencyTx, request: IdempotentRequest, status: number): Promise<{ body: unknown } | null> {
+  const stored = await findAnswer(tx, request.key);
+  if (stored === null) return null;
+  if (stored.requestHash !== hashOf(request) || stored.responseStatus !== status) {
+    throw new AppError({
+      code: 'IDEMPOTENCY_KEY_REUSED',
+      status: 409,
+      message: 'Този ключ за повторение вече е ползван за друга заявка',
+    });
+  }
+  return { body: stored.responseBody };
+}
+
 // Runs `work` once for one key of the user, in the transaction `tx` (ADR-002 §8): the same key with the same body
 // returns the answer written the first time; the same key with another body is 409 IDEMPOTENCY_KEY_REUSED. An error of
 // `work` writes nothing, so a repeat runs it again.
@@ -61,26 +82,16 @@ export async function withIdempotency(
   status: number,
   work: () => Promise<unknown>,
 ): Promise<unknown> {
-  const requestHash = createHash('sha256').update(`${request.action}\n${stableText(request.body)}`).digest('hex');
   await lockKey(tx, request.key);
-  const stored = await findAnswer(tx, request.key);
-  if (stored !== null) {
-    if (stored.requestHash !== requestHash || stored.responseStatus !== status) {
-      throw new AppError({
-        code: 'IDEMPOTENCY_KEY_REUSED',
-        status: 409,
-        message: 'Този ключ за повторение вече е ползван за друга заявка',
-      });
-    }
-    return stored.responseBody;
-  }
+  const stored = await storedAnswer(tx, request, status);
+  if (stored !== null) return stored.body;
   // The answer as JSON, the same the repeat gets from the table.
   const body: unknown = JSON.parse(JSON.stringify(await work()));
   await insertAnswer(tx, {
     id: uuidV7(request.at.getTime()),
     key: request.key,
     companyId: request.companyId ?? null,
-    requestHash,
+    requestHash: hashOf(request),
     status,
     body,
     at: request.at,

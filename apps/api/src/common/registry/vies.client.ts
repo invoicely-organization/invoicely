@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 
-// The answer of VIES for a Bulgarian VAT number (ADR-002 "Решени въпроси" т. 5: manual entry plus VIES).
+// The answer of VIES for a VAT number (ADR-002 "Решени въпроси" т. 5: manual entry plus VIES): the Bulgarian one of a
+// company (INV-82) or the number of a counterparty of any member state (INV-143).
 // - found: VIES knows the number; the name and the address (one line, INV-82 "Какво правим") when it gives them;
 // - not_found: VIES answered that the number is not registered for VAT;
 // - unavailable: an error, an answer VIES does not stand behind, or no answer within the time (INV-82 К4).
@@ -28,7 +29,8 @@ function text(value: unknown): string | null {
 }
 
 // The client of VIES (ADR-011: the registry clients are in common/registry). It asks the REST service of VIES,
-// GET {baseUrl}/rest-api/ms/BG/vat/{ЕИК}; in the E2E stack the base address is the fake VIES (tools/e2e).
+// GET {baseUrl}/rest-api/ms/{prefix}/vat/{number}; in the E2E stack the base address is the fake VIES (tools/e2e). The
+// log never has the number or the name (INV-143 К13): only the HTTP status or the kind of the failure.
 export class ViesClient {
   private readonly logger = new Logger(ViesClient.name);
 
@@ -37,8 +39,19 @@ export class ViesClient {
     private readonly timeoutMs: number = VIES_TIMEOUT_MS,
   ) {}
 
-  async lookupBg(eik: string): Promise<ViesAnswer> {
-    const url = `${this.baseUrl.replace(/\/$/, '')}/rest-api/ms/BG/vat/${encodeURIComponent(eik)}`;
+  // The Bulgarian VAT number of the ЕИК (INV-82).
+  lookupBg(eik: string): Promise<ViesAnswer> {
+    return this.ask('BG', eik);
+  }
+
+  // A VAT number of a member state as the contract keeps it: the prefix of the state (EL for Greece, as VIES has it)
+  // and the number, "DE999000138" (INV-143).
+  lookup(vatNumber: string): Promise<ViesAnswer> {
+    return this.ask(vatNumber.slice(0, 2), vatNumber.slice(2));
+  }
+
+  private async ask(prefix: string, number: string): Promise<ViesAnswer> {
+    const url = `${this.baseUrl.replace(/\/$/, '')}/rest-api/ms/${encodeURIComponent(prefix)}/vat/${encodeURIComponent(number)}`;
     try {
       const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(this.timeoutMs) });
       if (!res.ok) {

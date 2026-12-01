@@ -9,6 +9,7 @@ import { RegistryModule } from './common/registry/index.js';
 import { AuditModule } from './modules/audit/index.js';
 import { ChecksModule } from './modules/checks/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
+import { CounterpartiesModule } from './modules/counterparties/index.js';
 import { DashboardModule } from './modules/dashboard/index.js';
 import { TasksModule } from './modules/tasks/index.js';
 import { WorkspacesModule } from './modules/workspaces/index.js';
@@ -53,6 +54,7 @@ export class AppModule {
         WorkspacesModule,
         AuditModule,
         CompaniesModule,
+        CounterpartiesModule,
         TasksModule,
         ChecksModule,
         DashboardModule,
