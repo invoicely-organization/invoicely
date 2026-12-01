@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useDashboard } from '../../entities/company';
+import { companyTexts, useDashboard } from '../../entities/company';
 import { currentWorkspace, useMe } from '../../entities/workspace';
 import { IncomingTransfers } from '../../features/company-transfer';
 import { PageState } from '../../shared/components';
@@ -26,11 +26,11 @@ export function DashboardScreen() {
   const items = noWorkspace ? [] : dashboard.data?.companies.items;
   let body;
   if (me.isError || dashboard.isError) {
-    body = <PageState kind="error" title={dashboardTexts.loadError} onRetry={retry} />;
+    body = <PageState kind="error" title={companyTexts.list.loadError} onRetry={retry} />;
   } else if (items === undefined) {
     body = <PageState kind="loading" />;
   } else if (items.length === 0) {
-    body = <PageState kind="empty" title={q.trim() === '' ? dashboardTexts.empty : dashboardTexts.noMatch} />;
+    body = <PageState kind="empty" title={q.trim() === '' ? companyTexts.list.empty : companyTexts.list.noMatch} />;
   } else {
     body = (
       <ul className="flex flex-col divide-y overflow-hidden rounded-3xl bg-card">

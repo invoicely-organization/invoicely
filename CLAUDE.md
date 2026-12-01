@@ -105,6 +105,11 @@ comes from, it names the ADR by its title.
   nestjs-zod), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`, `M1_ROUTES`).
 - `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client; `mocks/` holds
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
+- `apps/web/src/screens/app-layout`: the frame after login: the logo (a link to `/`), the switcher of the firm
+  (`features/company-switch`, INV-90: the pill of the firm of the address, its menu with the search through the
+  dashboard, „Всички фирми“ and the last opened firms, kept in the browser per user), „Кантора: {име}“ and the avatar.
+  The firm of the address is `useCompanyId()` of `entities/company`. A form with changes not saved asks before its page
+  is left: `UnsavedChangesGuard` of `shared/components` (the card of a firm uses it).
 - `apps/web/.storybook` (INV-212): Storybook of the shared components, drawn by the theme and the fonts of the app
   (`shared/ui/theme.css`, `shared/ui/fonts.ts`). A component of `shared/ui` is one file with its stories next to it
   (`<name>.stories.tsx`, title `shared/ui/<Name>`; the pattern is `button.stories.tsx`); `shared/ui` has no common
