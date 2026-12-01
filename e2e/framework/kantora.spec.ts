@@ -1,7 +1,7 @@
 // INV-94 К8: a fresh workspace for a scenario: a user in Auth with a confirmed email, the workspace and the membership
 // with role workspace_owner, made-up data and an email on `.test`, different for every scenario and run; two
 // scenarios at the same time do not see each other's data.
-import { expect, loginForm, logIn, test } from '../support/test';
+import { expect, loggedIn, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { asUser, query } from '../support/db';
 import { getAuthUser } from '../support/kantora';
@@ -24,7 +24,7 @@ test('К8: a fresh workspace has a confirmed Auth user, the workspace and a work
   // The account really logs in (a confirmed email lets it in).
   await page.goto(web('/'));
   await logIn(page, k);
-  await expect(loginForm(page).logout).toBeVisible();
+  await expect(loggedIn(page)).toBeVisible(); // INV-100 К2: "Изход" is in the avatar menu
 });
 
 test('К8: two workspaces made at the same time differ and do not see each other', async ({ kantora }) => {

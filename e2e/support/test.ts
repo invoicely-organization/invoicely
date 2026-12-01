@@ -126,6 +126,27 @@ export function loginForm(page: Page) {
   };
 }
 
+// INV-100 К2: "Изход" is an item of the avatar menu in the top bar (a menu trigger, aria-haspopup="menu"), as in
+// e2e/login.test.mjs on main. Logged in: "Изход" or the avatar menu that holds it is on the page.
+export function avatarMenu(page: Page) {
+  return page.getByRole('banner').locator('[aria-haspopup="menu"]');
+}
+
+export function loggedIn(page: Page) {
+  return loginForm(page).logout.or(avatarMenu(page)).first();
+}
+
+// "Изход": open the avatar menu, then choose "Изход" (or click it directly if it is on the page).
+export async function logOut(page: Page): Promise<void> {
+  const direct = loginForm(page).logout;
+  if (await direct.first().isVisible()) {
+    await direct.first().click();
+    return;
+  }
+  await avatarMenu(page).first().click();
+  await page.getByRole('menuitem', { name: T.logout, exact: true }).click();
+}
+
 export async function logIn(page: Page, account: LoginCredentials): Promise<void> {
   const f = loginForm(page);
   await f.email.fill(account.email);

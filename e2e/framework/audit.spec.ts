@@ -1,6 +1,6 @@
 // INV-94 К12: the audit rows of a scenario's own workspace, from the database of the local stack, without the rows of
 // other workspaces. Example of К12: after a login there is one `login` row with the user (INV-76 К16).
-import { expect, loginForm, logIn, test } from '../support/test';
+import { expect, loggedIn, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 
 test.skip(!isLocal, 'local stack only');
@@ -15,7 +15,7 @@ test('К12: after a login the workspace has one login row with its user, and non
       const page = await context.newPage();
       await page.goto(web('/'));
       await logIn(page, k);
-      await expect(loginForm(page).logout).toBeVisible();
+      await expect(loggedIn(page)).toBeVisible(); // INV-100 К2: "Изход" is in the avatar menu
     } finally {
       await context.close();
     }
