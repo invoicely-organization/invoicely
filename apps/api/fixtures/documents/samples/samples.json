@@ -1,0 +1,342 @@
+[
+  {
+    "file": "faktura-telekom.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "incoming",
+    "number": "0000004512",
+    "issueDate": "2026-11-24",
+    "supplier": {
+      "name": "Телеком Тест ЕАД",
+      "eik": "999000214",
+      "vatNumber": "BG999000214",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Интернет, ноември 2026",
+        "quantity": 1,
+        "unitPriceCents": 5000,
+        "netCents": 5000,
+        "vatRateBp": 2000,
+        "vatCents": 1000
+      }
+    ],
+    "netCents": 5000,
+    "vatCents": 1000,
+    "grossCents": 6000,
+    "expectedFindings": []
+  },
+  {
+    "file": "faktura-telekom-kopie.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "incoming",
+    "number": "0000004512",
+    "issueDate": "2026-11-24",
+    "supplier": {
+      "name": "Телеком Тест ЕАД",
+      "eik": "999000214",
+      "vatNumber": "BG999000214",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Интернет, ноември 2026",
+        "quantity": 1,
+        "unitPriceCents": 5000,
+        "netCents": 5000,
+        "vatRateBp": 2000,
+        "vatCents": 1000
+      }
+    ],
+    "netCents": 5000,
+    "vatCents": 1000,
+    "grossCents": 6000,
+    "expectedFindings": []
+  },
+  {
+    "file": "faktura-gorivo.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "incoming",
+    "number": "0000078901",
+    "issueDate": "2026-11-20",
+    "supplier": {
+      "name": "Гориво Тест ООД",
+      "eik": "999000227",
+      "vatNumber": "BG999000227",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Дизел",
+        "quantity": 50,
+        "unitPriceCents": 160,
+        "netCents": 8000,
+        "vatRateBp": 2000,
+        "vatCents": 1600
+      },
+      {
+        "description": "Бензин",
+        "quantity": 40,
+        "unitPriceCents": 150,
+        "netCents": 6000,
+        "vatRateBp": 2000,
+        "vatCents": 1200
+      }
+    ],
+    "netCents": 14000,
+    "vatCents": 2800,
+    "grossCents": 16800,
+    "expectedFindings": []
+  },
+  {
+    "file": "faktura-greshen-sbor.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "incoming",
+    "number": "0000000321",
+    "issueDate": "2026-11-18",
+    "supplier": {
+      "name": "Офис Тест ООД",
+      "eik": "999000234",
+      "vatNumber": "BG999000234",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Хартия за принтер А4",
+        "quantity": 10,
+        "unitPriceCents": 1000,
+        "netCents": 10000,
+        "vatRateBp": 2000,
+        "vatCents": 2000
+      },
+      {
+        "description": "Тонер касета",
+        "quantity": 2,
+        "unitPriceCents": 10000,
+        "netCents": 20000,
+        "vatRateBp": 2000,
+        "vatCents": 4000
+      }
+    ],
+    "netCents": 31000,
+    "vatCents": 6200,
+    "grossCents": 37200,
+    "expectedFindings": [
+      "doc.arithmetic"
+    ]
+  },
+  {
+    "file": "faktura-drug-kupuvach.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "incoming",
+    "number": "0000078955",
+    "issueDate": "2026-11-21",
+    "supplier": {
+      "name": "Гориво Тест ООД",
+      "eik": "999000227",
+      "vatNumber": "BG999000227",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Втора Фирма ООД",
+      "eik": "999000120",
+      "vatNumber": ""
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Дизел",
+        "quantity": 50,
+        "unitPriceCents": 200,
+        "netCents": 10000,
+        "vatRateBp": 2000,
+        "vatCents": 2000
+      }
+    ],
+    "netCents": 10000,
+    "vatCents": 2000,
+    "grossCents": 12000,
+    "expectedFindings": [
+      "doc.wrong-buyer"
+    ]
+  },
+  {
+    "file": "faktura-eu.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "incoming",
+    "number": "INV-2026-1187",
+    "issueDate": "2026-11-15",
+    "supplier": {
+      "name": "Software Test GmbH",
+      "eik": "",
+      "vatNumber": "DE999000111",
+      "country": "DE"
+    },
+    "buyer": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Software subscription, November 2026",
+        "quantity": 1,
+        "unitPriceCents": 18000,
+        "netCents": 18000,
+        "vatRateBp": 0,
+        "vatCents": 0
+      }
+    ],
+    "netCents": 18000,
+    "vatCents": 0,
+    "grossCents": 18000,
+    "expectedFindings": []
+  },
+  {
+    "file": "faktura-bez-dds-nomer.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "incoming",
+    "number": "0000000077",
+    "issueDate": "2026-11-25",
+    "supplier": {
+      "name": "Услуги Тест ЕООД",
+      "eik": "999000316",
+      "vatNumber": "",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Консултантски услуги, ноември 2026",
+        "quantity": 1,
+        "unitPriceCents": 20000,
+        "netCents": 20000,
+        "vatRateBp": 2000,
+        "vatCents": 4000
+      }
+    ],
+    "netCents": 20000,
+    "vatCents": 4000,
+    "grossCents": 24000,
+    "expectedFindings": [
+      "doc.missing-vat-number"
+    ]
+  },
+  {
+    "file": "kasov-bon.png",
+    "readable": true,
+    "kind": "receipt",
+    "direction": "incoming",
+    "number": "0000815",
+    "issueDate": "2026-11-28",
+    "supplier": {
+      "name": "Магазин Тест ЕООД",
+      "eik": "999000241",
+      "vatNumber": "BG999000241",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "",
+      "eik": "",
+      "vatNumber": ""
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Химикалки, комплект",
+        "quantity": 1,
+        "unitPriceCents": 1082,
+        "netCents": 1082,
+        "vatRateBp": 2000,
+        "vatCents": 217
+      },
+      {
+        "description": "Почистващ препарат",
+        "quantity": 3,
+        "unitPriceCents": 415,
+        "netCents": 1245,
+        "vatRateBp": 2000,
+        "vatCents": 249
+      }
+    ],
+    "netCents": 2327,
+    "vatCents": 466,
+    "grossCents": 2793,
+    "expectedFindings": []
+  },
+  {
+    "file": "izhodyashta-stara.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "outgoing",
+    "number": "0000000160",
+    "issueDate": "2026-11-27",
+    "supplier": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Клиент Тест ООД",
+      "eik": "999000323",
+      "vatNumber": "BG999000323"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Счетоводни услуги, ноември 2026",
+        "quantity": 1,
+        "unitPriceCents": 100000,
+        "netCents": 100000,
+        "vatRateBp": 2000,
+        "vatCents": 20000
+      }
+    ],
+    "netCents": 100000,
+    "vatCents": 20000,
+    "grossCents": 120000,
+    "expectedFindings": []
+  },
+  {
+    "file": "nechetim.pdf",
+    "readable": false
+  }
+]
