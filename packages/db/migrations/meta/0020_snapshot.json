@@ -1,6 +1,6 @@
 {
-  "id": "3d9f10b8-6670-4e1e-94d8-94bf3b4557f0",
-  "prevId": "1e860fcd-6198-43c2-b234-67cd535d45a3",
+  "id": "712118a7-eb54-4c23-b50d-f27191e7c943",
+  "prevId": "24eaa6c0-3f28-4024-a7a9-c687489e4e02",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1501,19 +1501,6 @@
           "type": "date",
           "primaryKey": false,
           "notNull": false
-        },
-        "vat_deregistered_at": {
-          "name": "vat_deregistered_at",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "settings": {
-          "name": "settings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"hasEmployees\":true}'::jsonb"
         }
       },
       "indexes": {
@@ -1577,14 +1564,254 @@
         "companies_name_check": {
           "name": "companies_name_check",
           "value": "length(\"name\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.company_transfers": {
+      "name": "company_transfers",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
         },
-        "companies_settings_check": {
-          "name": "companies_settings_check",
-          "value": "jsonb_typeof(\"settings\" -> 'hasEmployees') = 'boolean'"
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
-        "companies_vat_deregistered_at_check": {
-          "name": "companies_vat_deregistered_at_check",
-          "value": "\"vat_deregistered_at\" is null or \"vat_deregistered_at\" >= \"vat_registered_from\""
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_workspace_id": {
+          "name": "from_workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_workspace_id": {
+          "name": "to_workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_email": {
+          "name": "to_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_by": {
+          "name": "accepted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        }
+      },
+      "indexes": {
+        "company_transfers_company_id_pending_key": {
+          "name": "company_transfers_company_id_pending_key",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "status = 'pending'",
+          "concurrently": false
+        },
+        "company_transfers_company_id_idx": {
+          "name": "company_transfers_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "company_transfers_to_workspace_id_status_idx": {
+          "name": "company_transfers_to_workspace_id_status_idx",
+          "columns": [
+            {
+              "expression": "to_workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "company_transfers_company_id_companies_id_fk": {
+          "name": "company_transfers_company_id_companies_id_fk",
+          "tableFrom": "company_transfers",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "tableTo": "companies",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "company_transfers_from_workspace_id_workspaces_id_fk": {
+          "name": "company_transfers_from_workspace_id_workspaces_id_fk",
+          "tableFrom": "company_transfers",
+          "columnsFrom": [
+            "from_workspace_id"
+          ],
+          "tableTo": "workspaces",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "company_transfers_to_workspace_id_workspaces_id_fk": {
+          "name": "company_transfers_to_workspace_id_workspaces_id_fk",
+          "tableFrom": "company_transfers",
+          "columnsFrom": [
+            "to_workspace_id"
+          ],
+          "tableTo": "workspaces",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "company_transfers_requested_by_users_id_fk": {
+          "name": "company_transfers_requested_by_users_id_fk",
+          "tableFrom": "company_transfers",
+          "columnsFrom": [
+            "requested_by"
+          ],
+          "tableTo": "users",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "company_transfers_accepted_by_users_id_fk": {
+          "name": "company_transfers_accepted_by_users_id_fk",
+          "tableFrom": "company_transfers",
+          "columnsFrom": [
+            "accepted_by"
+          ],
+          "tableTo": "users",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "company_transfers_status_check": {
+          "name": "company_transfers_status_check",
+          "value": "\"status\" in ('pending', 'accepted', 'declined', 'cancelled')"
+        },
+        "company_transfers_other_workspace_check": {
+          "name": "company_transfers_other_workspace_check",
+          "value": "\"from_workspace_id\" <> \"to_workspace_id\""
+        },
+        "company_transfers_to_email_check": {
+          "name": "company_transfers_to_email_check",
+          "value": "length(\"to_email\") between 3 and 254"
+        },
+        "company_transfers_accepted_check": {
+          "name": "company_transfers_accepted_check",
+          "value": "(\"status\" = 'accepted') = (\"accepted_by\" is not null and \"accepted_at\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -1879,355 +2106,6 @@
       },
       "isRLSEnabled": false
     },
-    "app.company_states": {
-      "name": "company_states",
-      "schema": "app",
-      "columns": {
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "refreshed_at": {
-          "name": "refreshed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "app.deadlines": {
-      "name": "deadlines",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rule_code": {
-          "name": "rule_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deadline_rule_id": {
-          "name": "deadline_rule_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period": {
-          "name": "period",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "due_date": {
-          "name": "due_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        }
-      },
-      "indexes": {
-        "deadlines_company_id_due_date_idx": {
-          "name": "deadlines_company_id_due_date_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "due_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "deadlines_company_id_rule_code_period_key": {
-          "name": "deadlines_company_id_rule_code_period_key",
-          "columns": [
-            "company_id",
-            "rule_code",
-            "period"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "deadlines_status_check": {
-          "name": "deadlines_status_check",
-          "value": "\"status\" in ('open', 'submitted', 'dropped')"
-        },
-        "deadlines_period_check": {
-          "name": "deadlines_period_check",
-          "value": "\"period\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.tasks": {
-      "name": "tasks",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period": {
-          "name": "period",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "due_date": {
-          "name": "due_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "priority": {
-          "name": "priority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "severity": {
-          "name": "severity",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "check_code": {
-          "name": "check_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "finding_id": {
-          "name": "finding_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deadline_id": {
-          "name": "deadline_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_reason": {
-          "name": "closed_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "tasks_deadline_id_open_key": {
-          "name": "tasks_deadline_id_open_key",
-          "columns": [
-            {
-              "expression": "deadline_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "status = 'open'",
-          "concurrently": false
-        },
-        "tasks_finding_id_open_key": {
-          "name": "tasks_finding_id_open_key",
-          "columns": [
-            {
-              "expression": "finding_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "status = 'open'",
-          "concurrently": false
-        },
-        "tasks_company_id_status_idx": {
-          "name": "tasks_company_id_status_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "tasks_kind_check": {
-          "name": "tasks_kind_check",
-          "value": "\"kind\" in ('deadline', 'finding')"
-        },
-        "tasks_priority_check": {
-          "name": "tasks_priority_check",
-          "value": "\"priority\" in ('high', 'medium', 'low')"
-        },
-        "tasks_status_check": {
-          "name": "tasks_status_check",
-          "value": "\"status\" in ('open', 'closed')"
-        },
-        "tasks_severity_check": {
-          "name": "tasks_severity_check",
-          "value": "\"severity\" in ('blocking', 'critical', 'warning', 'info')"
-        },
-        "tasks_closed_reason_check": {
-          "name": "tasks_closed_reason_check",
-          "value": "\"closed_reason\" in ('cause_gone', 'submitted')"
-        },
-        "tasks_period_check": {
-          "name": "tasks_period_check",
-          "value": "\"period\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
-        },
-        "tasks_one_cause_check": {
-          "name": "tasks_one_cause_check",
-          "value": "(\"kind\" = 'deadline' and \"deadline_id\" is not null and \"finding_id\" is null) or (\"kind\" = 'finding' and \"finding_id\" is not null and \"deadline_id\" is null)"
-        },
-        "tasks_closed_check": {
-          "name": "tasks_closed_check",
-          "value": "(\"status\" = 'open') = (\"closed_reason\" is null and \"closed_at\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "app.operations": {
       "name": "operations",
       "schema": "app",
@@ -2245,12 +2123,25 @@
           "notNull": true,
           "default": "now()"
         },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "company_id": {
           "name": "company_id",
@@ -2289,12 +2180,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "requested_by": {
-          "name": "requested_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "finished_at": {
           "name": "finished_at",
           "type": "timestamp with time zone",
@@ -2303,8 +2188,8 @@
         }
       },
       "indexes": {
-        "operations_company_id_created_at_idx": {
-          "name": "operations_company_id_created_at_idx",
+        "operations_company_id_status_idx": {
+          "name": "operations_company_id_status_idx",
           "columns": [
             {
               "expression": "company_id",
@@ -2313,7 +2198,7 @@
               "nulls": "last"
             },
             {
-              "expression": "created_at",
+              "expression": "status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2322,22 +2207,6 @@
           "isUnique": false,
           "with": {},
           "method": "btree",
-          "concurrently": false
-        },
-        "operations_one_refresh_key": {
-          "name": "operations_one_refresh_key",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "kind = 'tasks.refresh' and status in ('queued', 'running')",
           "concurrently": false
         }
       },

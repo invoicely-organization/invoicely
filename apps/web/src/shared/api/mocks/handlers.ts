@@ -12,6 +12,7 @@ import { fxRatesHandlers } from './fx-rates.mocks';
 import { productsHandlers } from './products';
 import { sequencesHandlers } from './sequences.mocks';
 import { tasksHandlers } from './tasks.mocks';
+import { transfersHandlers } from './transfers.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
 
 // The MSW handlers (ADR-001 §13, §18): one file per resource of the registry (`<resource>.mocks.ts`, hand-written,
@@ -38,6 +39,8 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   'bank-accounts': bankAccountsHandlers,
   // INV-86: the deadlines, the tasks and the state of a company, and „Провери сега“.
   tasks: tasksHandlers,
+  // INV-87: the move of a company into another workspace.
+  transfers: transfersHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.

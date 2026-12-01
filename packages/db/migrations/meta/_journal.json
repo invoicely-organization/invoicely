@@ -138,15 +138,29 @@
     {
       "idx": 19,
       "version": "7",
-      "when": 1796150254950,
-      "tag": "0019_tasks_deadlines",
+      "when": 1796150016018,
+      "tag": "0019_company_transfers_operations",
       "breakpoints": true
     },
     {
       "idx": 20,
       "version": "7",
-      "when": 1796150258529,
-      "tag": "0020_tasks_operations_rls",
+      "when": 1796150019492,
+      "tag": "0020_company_transfers_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796154830501,
+      "tag": "0021_tasks_deadlines",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796154837741,
+      "tag": "0022_tasks_operations_rls",
       "breakpoints": true
     }
   ]

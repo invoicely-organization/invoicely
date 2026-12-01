@@ -17,6 +17,14 @@ import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
 import { getCompanyState, listDeadlines, listTasks, refreshCompany } from './tasks.ts';
+import {
+  acceptCompanyTransfer,
+  cancelCompanyTransfer,
+  createCompanyTransfer,
+  declineCompanyTransfer,
+  listCompanyTransfers,
+  listWorkspaceTransfers,
+} from './transfers.ts';
 
 // The registry of the routes ("Договор", INV-106). Every route of the API under /api/v1 is one record here: a "Договор"
 // task adds its routes, then runs `pnpm contract:build`. The M1 routes (GET /me) move here in a later task; until then
@@ -64,4 +72,11 @@ export const routes: readonly ApiRoute[] = [
   listTasks,
   getCompanyState,
   refreshCompany,
+  // INV-87: the move of a company into another workspace: the request, its cancel, the lists, the accept and decline.
+  createCompanyTransfer,
+  listCompanyTransfers,
+  cancelCompanyTransfer,
+  listWorkspaceTransfers,
+  acceptCompanyTransfer,
+  declineCompanyTransfer,
 ];

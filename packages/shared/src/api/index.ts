@@ -17,4 +17,5 @@ export * from './reference.ts';
 export * from './route.ts';
 export * from './sequences.ts';
 export * from './tasks.ts';
+export * from './transfers.ts';
 export { routes } from './routes.ts';

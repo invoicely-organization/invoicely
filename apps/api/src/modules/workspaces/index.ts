@@ -3,8 +3,9 @@
 // after the registration creates the user, the workspace and the owner membership in one transaction, INV-80; a user
 // left with no workspace and no access gets a new one), GET, PATCH /workspaces/{workspaceId} (the name of the
 // workspace), the access to a company (company_access: granted when a company is created, INV-82, and when an
-// invitation is accepted; revoked when a member is removed), the access guard of the routes under
-// /companies/{companyId}, and the team (INV-85): the members and their removal, the invitations (made, listed,
+// invitation is accepted, and to the members of the workspace a company moves into, INV-87; revoked when a member is
+// removed and from the old workspace of a moved company), the access guard of the routes under /companies/{companyId},
+// and the team (INV-85): the members and their removal, the invitations (made, listed,
 // cancelled, accepted). Import it only through this file.
 export { WorkspacesModule } from './workspaces.module.js';
 export { WorkspacesService } from './workspaces.service.js';

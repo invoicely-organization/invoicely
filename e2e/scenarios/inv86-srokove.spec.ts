@@ -31,6 +31,7 @@ import {
   waitTasks,
   insertTxOf,
 } from '../support/deadlines';
+import { acceptTransfer, requested, seedThree, workspaceOfCompany } from '../support/transfers';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -243,4 +244,23 @@ test('К15: tasks.nightly sends one tasks.refresh per company and the checks of 
   expect((await deadlineItems(token, id)).length).toBeGreaterThan(0);
   expect((await taskItems(token, id)).length).toBeGreaterThan(0);
   await clock.set(new Date(DEFAULT_NOW));
+});
+
+test('К10 and INV-87 К10: the refresh of the deadlines (tasks.refresh) queued or running does not hold „Приеми“ of a move: it is no import, batch or export (ADR-004 S12 т. 5)', async ({ kantora }) => {
+  const s = await seedThree(kantora);
+  // The refresh that the creation sent (К10) ended, so the one of this test is the only one of the company.
+  await expect.poll(async () => field<string | null>(await getState(s.maria.token, s.firmaA), 'refreshJobId'), { timeout: 30_000 }).toBeNull();
+  const transferId = await requested(s.maria.token, s.firmaA, s.ivan.email);
+  const [op] = await query<{ id: string }>(
+    `insert into app.operations (id, company_id, kind, status, requested_by)
+     values (app.uuid_v7(), $1, 'tasks.refresh', 'running', $2) returning id::text as id`,
+    [s.firmaA, s.maria.userId],
+  );
+  try {
+    const r = await acceptTransfer(s.ivan.token, s.ivan.workspaceId, transferId);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(await workspaceOfCompany(s.firmaA)).toBe(s.ivan.workspaceId);
+  } finally {
+    await query("update app.operations set status = 'succeeded', finished_at = now() where id = $1", [op?.id]);
+  }
 });

@@ -33,6 +33,9 @@ export const versionSchema = z.int().min(1);
 // The path parameter of every route under /companies/{companyId}.
 export const companyParamsSchema = z.object({ companyId: uuidSchema });
 
+// The path parameter of every route under /workspaces/{workspaceId} (the text of INV-80 К11).
+export const workspaceParamsSchema = z.object({ workspaceId: z.uuid({ error: 'Невалидна кантора' }) });
+
 // The cursor of the next page; null on the last page.
 export const nextCursorSchema = z.string().nullable();
 
@@ -51,6 +54,16 @@ export function listWithTotalsOf<Item extends z.ZodType, Totals extends z.ZodTyp
 
 // The text of the error of a required field that is empty; one text for every module of the contract.
 export const REQUIRED_FIELD_MESSAGE = 'Задължително поле';
+
+// An email a person types (an invitation to the team, INV-85; the member of another workspace, INV-87): required, an
+// email, at most 254 characters (RFC 5321); spaces around it are dropped.
+export const INVALID_EMAIL_MESSAGE = 'Невалиден имейл';
+export const emailSchema = z
+  .string({ error: REQUIRED_FIELD_MESSAGE })
+  .trim()
+  .min(1, { error: REQUIRED_FIELD_MESSAGE, abort: true })
+  .max(254, { error: INVALID_EMAIL_MESSAGE, abort: true })
+  .refine((v) => z.email().safeParse(v).success, { error: INVALID_EMAIL_MESSAGE });
 
 // The usual totals of a list with amounts, in euro cents.
 export const amountTotalsSchema = z.object({

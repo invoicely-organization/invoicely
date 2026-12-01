@@ -47,7 +47,7 @@ export async function insertOperation(
 // The job of the operation started an attempt.
 export async function markRunning(tx: OperationTx, id: string, at: Date): Promise<void> {
   await tx.query(
-    `update app.operations set status = 'running', updated_at = $3
+    `update app.operations set status = 'running', updated_at = $3, version = version + 1
       where company_id = $1 and id = $2 and status in ('queued', 'running')`,
     [tx.companyId, id, at],
   );
@@ -62,7 +62,7 @@ export async function finish(
 ): Promise<void> {
   await tx.query(
     `update app.operations
-        set status = $3, result = $4::jsonb, error = $5::jsonb, finished_at = $6, updated_at = $6
+        set status = $3, result = $4::jsonb, error = $5::jsonb, finished_at = $6, updated_at = $6, version = version + 1
       where company_id = $1 and id = $2 and status in ('queued', 'running')`,
     [
       tx.companyId,

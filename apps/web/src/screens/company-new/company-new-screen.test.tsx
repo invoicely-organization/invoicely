@@ -72,6 +72,8 @@ let created: ReturnType<typeof company> | null = null;
 const server = setupServer(
   http.get(`${API_URL}/api/v1/me`, () => HttpResponse.json(ME)),
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, () => HttpResponse.json({ companies: { items: [], nextCursor: null } })),
+  // INV-87: "/" also reads the requests to move a company into the workspace; there are none here.
+  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/transfers`, () => HttpResponse.json({ items: [], nextCursor: null })),
   http.get(`${API_URL}/api/v1/registry/eik/:eik`, ({ params }) => {
     const eik = String(params['eik']);
     state.lookups.push(eik);

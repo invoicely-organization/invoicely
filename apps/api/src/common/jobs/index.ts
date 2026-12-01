@@ -1,12 +1,14 @@
 // common/jobs: the background jobs (ADR-002 §3, §6; ADR-010 "Една точка пуска проверките"; ADR-013). pg-boss runs in
 // the process of the api until the worker is a process of its own; `JOBS_ENABLED` says whether this process takes
-// jobs. It owns the queue jobs.cleanup and the table operations (the long operations, ADR-002 §8; the first is the
-// refresh of a company, INV-86) with its route GET /companies/{companyId}/jobs/{jobId}. `Jobs.enqueueChecks` is the only
-// place that sends checks.run, `Jobs.enqueueCompanyRefresh` the only one that sends tasks.refresh (with its operation).
-// Infrastructure: it never imports a module; a module registers the handlers of its queues with `Jobs.register`.
+// jobs. It owns the queue jobs.cleanup and the table operations (the long operations, ADR-002 §8; INV-87 reads it
+// through `operationsQueries`; the first that writes it is the refresh of a company, INV-86) with its route
+// GET /companies/{companyId}/jobs/{jobId}. `Jobs.enqueueChecks` is the only place that sends checks.run,
+// `Jobs.enqueueCompanyRefresh` the only one that sends tasks.refresh (with its operation). Infrastructure: it never
+// imports a module; a module registers the handlers of its queues with `Jobs.register`.
 export { JobsModule } from './jobs.module.js';
 export { checksRunDataOf, COMPANY_REFRESH, companyIdOf, Jobs, operationOf } from './jobs.js';
 export type { ChecksRunData, JobHandler, JobsOptions, JobTx, TakenJob } from './jobs.js';
 export { jobLog, safeErrorText } from './job-log.js';
 export { CHECKS_DEBOUNCE_SECONDS, DEAD_LETTER_QUEUE, JOBS_POLLING_SECONDS, QUEUES } from './queues.js';
 export type { QueueName } from './queues.js';
+export * as operationsQueries from './operations.queries.js';

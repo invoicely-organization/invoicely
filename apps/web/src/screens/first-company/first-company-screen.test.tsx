@@ -66,6 +66,8 @@ const server = setupServer(
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, () =>
     HttpResponse.json({ companies: { items: state.companies, nextCursor: null } }),
   ),
+  // INV-87: "/" also reads the requests to move a company into the workspace; there are none here.
+  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/transfers`, () => HttpResponse.json({ items: [], nextCursor: null })),
   http.get(`${API_URL}/api/v1/registry/eik/:eik`, ({ params }) => {
     const eik = String(params['eik']);
     return HttpResponse.json({ eik, valid: true, vatNumber: `BG${eik}`, vies: { status: 'found', name: 'Фирма Г ЕООД', address: 'ул. Тестова 1, 1000 София' } });
