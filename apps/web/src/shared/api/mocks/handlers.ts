@@ -5,11 +5,13 @@ import { bankAccountsHandlers } from './bank-accounts.mocks';
 import { categoriesHandlers } from './categories';
 import { chartAccountsHandlers } from './chart-accounts.mocks';
 import { companyMemoryHandlers } from './company-memory';
+import { counterpartiesHandlers } from './counterparties';
 import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
 import { periodsHandlers } from './periods.mocks';
 import { fxRatesHandlers } from './fx-rates.mocks';
 import { productsHandlers } from './products';
+import { registryHandlers } from './registry.mocks';
 import { sequencesHandlers } from './sequences.mocks';
 import { transfersHandlers } from './transfers.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
@@ -38,6 +40,10 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   'bank-accounts': bankAccountsHandlers,
   // INV-87: the move of a company into another workspace.
   transfers: transfersHandlers,
+  // INV-132: the counterparties of a company (mocks/counterparties.ts, the name the task gives) and GET
+  // /registry/eik/{eik} of INV-82.
+  counterparties: counterpartiesHandlers,
+  registry: registryHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.

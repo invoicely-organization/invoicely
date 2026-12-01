@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { FieldError } from '@invoicely/shared';
+import type { EikLookup, FieldError } from '@invoicely/shared';
 import { checkStartDate, START_DATE_ISSUES, VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
 import { firstFiscalYear, sofiaDate } from '@invoicely/domain/calendar';
 import { isValidEik, vatNumberOf } from '@invoicely/domain/vat';
@@ -41,16 +41,9 @@ export interface CompanyView extends CompanyFields {
 }
 
 // GET /registry/eik/{eik} (ADR-002 §9): the check digit and the data of VIES. `vies` is null for an invalid ЕИК (VIES is
-// not asked); `vatNumber` is BG + ЕИК when VIES knows the company (INV-82 К2).
-export interface EikLookup {
-  readonly eik: string;
-  readonly valid: boolean;
-  readonly vatNumber: string | null;
-  readonly vies:
-    | { readonly status: 'found'; readonly name: string | null; readonly address: string | null }
-    | { readonly status: 'not_found' | 'unavailable' }
-    | null;
-}
+// not asked); `vatNumber` is BG + ЕИК when VIES knows the company (INV-82 К2). The form of the answer is the schema of
+// the route in the registry of packages/shared (INV-132).
+export type { EikLookup };
 
 const POSTAL_CODE_BG = /^\d{4}$/;
 

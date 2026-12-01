@@ -1,6 +1,13 @@
 import { createBankAccount, listBankAccounts, removeBankAccount, updateBankAccount } from './bank-accounts.ts';
 import { listChartAccounts } from './chart.ts';
 import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
+import {
+  checkCounterpartyVies,
+  createCounterparty,
+  getCounterparty,
+  listCounterparties,
+  updateCounterparty,
+} from './counterparties.ts';
 import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
 import { getJob } from './jobs.ts';
 import {
@@ -14,6 +21,7 @@ import {
 import { listPeriods } from './periods.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
+import { lookupEik } from './registry.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
 import {
@@ -73,4 +81,12 @@ export const routes: readonly ApiRoute[] = [
   listWorkspaceTransfers,
   acceptCompanyTransfer,
   declineCompanyTransfer,
+  // INV-132: the counterparties of a company and the check of a VAT number in VIES; GET /registry/eik/{eik} of INV-82
+  // (outside the company), described here unchanged.
+  listCounterparties,
+  createCounterparty,
+  getCounterparty,
+  updateCounterparty,
+  checkCounterpartyVies,
+  lookupEik,
 ];

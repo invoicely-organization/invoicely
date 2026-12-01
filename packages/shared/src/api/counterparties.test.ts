@@ -22,9 +22,23 @@ import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
 import { describe, expect, test } from 'vitest';
 import { schemaIssues } from './check.ts';
+import {
+  type Counterparty,
+  type CounterpartyChanges,
+  type CounterpartyType,
+  type NewCounterparty,
+  counterpartyAfterChanges,
+  counterpartyIdTypeOf,
+  counterpartySchema,
+  counterpartySearchTerms,
+  counterpartyTypeOf,
+  createCounterpartySchema,
+  updateCounterpartySchema,
+} from './counterparties.ts';
 import { ERROR_CODES, ERROR_STATUS } from './errors.ts';
 import type { ApiRoute } from './route.ts';
 import { routes } from './routes.ts';
+import { latinOf } from './transliteration.ts';
 
 const LIST = '/companies/{companyId}/counterparties'; // "Маршрути"
 const ONE = /^\/companies\/\{companyId\}\/counterparties\/\{\w+\}$/; // "Маршрути": /counterparties/{id}
@@ -519,3 +533,67 @@ describe('Полетата: the address', () => {
     expect(passes({ ...KUNDE, postalCode: '10115', city: 'Berlin', street: 'Teststraße', streetNumber: '1' })).toBe(true); // Kunde GmbH
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// The rules the api (INV-143) and the mock share.
+
+describe('the rules the api and the mock share', () => {
+  test('counterpartyIdTypeOf: 10, 11 or 14, 12 or 15, 15 (INV-143 "id_type се извежда на сървъра")', () => {
+    const of = (type: CounterpartyType, vatNumber: string | null, registrationNumber: string | null) =>
+      counterpartyIdTypeOf({ type, vatNumber, registrationNumber });
+    expect(of('bg_company', null, null)).toBe(10);
+    expect(of('bg_company', 'BG999000113', null)).toBe(10);
+    expect(of('eu_company', 'DE999000138', null)).toBe(11);
+    expect(of('eu_company', null, null)).toBe(14);
+    expect(of('non_eu_company', null, '99-0001450')).toBe(12);
+    expect(of('non_eu_company', null, null)).toBe(15);
+    expect(of('person', null, null)).toBe(15);
+  });
+
+  test('counterpartyTypeOf: is_person and country give the type back (ADR-003 §5)', () => {
+    expect(counterpartyTypeOf({ isPerson: true, country: 'BG' })).toBe('person');
+    expect(counterpartyTypeOf({ isPerson: false, country: 'BG' })).toBe('bg_company');
+    expect(counterpartyTypeOf({ isPerson: false, country: 'GR' })).toBe('eu_company');
+    expect(counterpartyTypeOf({ isPerson: false, country: 'US' })).toBe('non_eu_company');
+  });
+
+  test('counterpartySearchTerms: the text in small letters and its transliteration', () => {
+    expect(counterpartySearchTerms(' Клиент ')).toEqual(['клиент', 'klient']);
+    expect(counterpartySearchTerms('DE999')).toEqual(['de999']);
+    expect(counterpartySearchTerms('  ')).toEqual([]);
+  });
+
+  test('latinOf: Закон за транслитерацията чл. 4 and чл. 5', () => {
+    expect(latinOf('Кунде')).toBe('Kunde');
+    expect(latinOf('Щастливец Жоро Цонев')).toBe('Shtastlivets Zhoro Tsonev'); // чл. 4
+    expect(latinOf('Джулия')).toBe('Dzhulia'); // чл. 5, ал. 1, т. 1 and ал. 2: "ия" at the end of a word
+    expect(latinOf('Ямбол ия')).toBe('Yambol ia');
+    expect(latinOf('Мариян')).toBe('Mariyan'); // "ия" not at the end
+    expect(latinOf('Kunde GmbH 999')).toBe('Kunde GmbH 999');
+  });
+
+  test('counterpartyAfterChanges: the stored fields and the changed ones; the type drops the old identifiers', () => {
+    const stored = { ...newCounterparty(KLIENT_EDNO), id: '0193d132-0001-7a00-8000-000000000001', idType: 10, lastViesCheck: null, version: 1 } as const;
+    const current = counterpartyFromSchema(stored);
+    const city = created({ ...counterpartyAfterChanges(current, changes({ version: 1, city: 'Пловдив' })) });
+    expect(city).toMatchObject({ eik: '999000113', city: 'Пловдив', name: 'Клиент Едно ООД' });
+    const person = counterpartyAfterChanges(current, changes({ version: 1, type: 'person' }));
+    expect(person).toMatchObject({ type: 'person', eik: null, vatNumber: null, country: null });
+    expect(created({ ...person })['country']).toBe('BG');
+    expect(created({ ...counterpartyAfterChanges(current, changes({ version: 1, nameLatin: '' })) })['nameLatin']).toBeNull(); // empty clears
+  });
+});
+
+function newCounterparty(input: Record<string, unknown>): NewCounterparty {
+  return createCounterpartySchema.parse(
+    Object.fromEntries(Object.entries(input).filter(([, v]) => v !== null)),
+  );
+}
+
+function counterpartyFromSchema(value: unknown): Counterparty {
+  return counterpartySchema.parse(value);
+}
+
+function changes(input: Record<string, unknown>): CounterpartyChanges {
+  return updateCounterpartySchema.parse(input);
+}
