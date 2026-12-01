@@ -19,7 +19,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } 
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
-import { QUIET, WEB, buildStorybook, freePort, removeStorybookBuild, root, serve, serveStorybook, stop, webDir } from './support/storybook.mjs';
+import { QUIET, freePort, root, serve, stop, webDir } from './support/serve.mjs';
+import { WEB, buildStorybook, removeStorybookBuild, serveStorybook } from './support/storybook.mjs';
 
 const { fetch } = globalThis;
 const webSrc = join(webDir, 'src');

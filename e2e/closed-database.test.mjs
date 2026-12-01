@@ -26,12 +26,12 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createServer as createNetServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { freePort } from './support/serve.mjs';
 
 const { fetch, AbortSignal } = globalThis;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -137,17 +137,6 @@ function dbUrl(user, password, port) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // The api, built once and started as the image starts it (ADR-013: `node dist/main.js`).
-
-async function freePort() {
-  return new Promise((res, rej) => {
-    const srv = createNetServer();
-    srv.once('error', rej);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => res(port));
-    });
-  });
-}
 
 function buildApi() {
   const buildDir = mkdtempSync(join(apiDir, '.e2e-inv76-'));
