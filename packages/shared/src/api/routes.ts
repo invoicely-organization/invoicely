@@ -1,3 +1,5 @@
+import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
+import { getJob } from './jobs.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
@@ -13,4 +15,9 @@ export const routes: readonly ApiRoute[] = [
   // INV-160: the number sequences and their start number.
   listSequences,
   setSequenceStartNumber,
+  // INV-133: the upload of a document, the expense without a document and the status of a long operation.
+  createFileUploadUrl,
+  createDocument,
+  createManualDocument,
+  getJob,
 ];

@@ -32,6 +32,15 @@ export const ERROR_CODES = [
   'START_NUMBER_ALREADY_SET',
   'START_NUMBER_TOO_LOW',
   'START_NUMBER_REQUIRED',
+  // INV-133: the upload of a document. The first five are field codes, in `details.fields` of VALIDATION_FAILED; the
+  // file is not in Storage yet; the file already has a document (with `details.documentId`).
+  'UNSUPPORTED_FILE_TYPE',
+  'FILE_TOO_LARGE',
+  'FILE_EMPTY',
+  'DATE_IN_FUTURE',
+  'DESCRIPTION_TOO_SHORT',
+  'FILE_NOT_UPLOADED',
+  'FILE_ALREADY_HAS_DOCUMENT',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -39,6 +48,11 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 // here is only the status it has when nothing else gives one.
 export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   VALIDATION_FAILED: 400,
+  UNSUPPORTED_FILE_TYPE: 400,
+  FILE_TOO_LARGE: 400,
+  FILE_EMPTY: 400,
+  DATE_IN_FUTURE: 400,
+  DESCRIPTION_TOO_SHORT: 400,
   IDEMPOTENCY_KEY_REQUIRED: 400,
   REQUEST_REJECTED: 400,
   UNAUTHENTICATED: 401,
@@ -49,6 +63,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   IDEMPOTENCY_KEY_REUSED: 409,
   EXTRACTION_IN_PROGRESS: 409,
   START_NUMBER_ALREADY_SET: 409,
+  FILE_ALREADY_HAS_DOCUMENT: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,
@@ -56,6 +71,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   AI_OFF: 422,
   START_NUMBER_TOO_LOW: 422,
   START_NUMBER_REQUIRED: 422,
+  FILE_NOT_UPLOADED: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,
@@ -95,6 +111,20 @@ export const fieldErrorSchema = z.object({
   message: z.string(),
 });
 export type FieldError = z.infer<typeof fieldErrorSchema>;
+
+// The field errors of a failed parse, for `details.fields`: the code of the contract that a check gives in
+// `params.code` (UNSUPPORTED_FILE_TYPE, ...), else the code of zod.
+export function fieldErrorsOf(error: z.ZodError): FieldError[] {
+  return error.issues.map((issue) => {
+    const params: unknown = 'params' in issue ? issue.params : undefined;
+    const own = params !== null && typeof params === 'object' && 'code' in params ? params.code : undefined;
+    return {
+      path: issue.path.map(String).join('.'),
+      code: typeof own === 'string' ? own : issue.code,
+      message: issue.message,
+    };
+  });
+}
 
 // The body of every error answer (ADR-002 §8): { "error": { "code", "message", "details"? } }. `code` is a string, not
 // the enum: a client shows the message of a code it does not know yet as it is.

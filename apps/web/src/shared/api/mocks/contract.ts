@@ -35,6 +35,9 @@ async function problemsOf(handler: HttpHandler, routes: readonly ApiRoute[]): Pr
   const { method, path } = handler.info;
   const name = `${String(method)} ${String(path)}`;
   const at = typeof path === 'string' ? registryPath(path) : null;
+  // An absolute address outside the api (the signed address of Storage the browser PUTs a file to, INV-133) is not a
+  // route of the registry; a mock under /api/v1 always is.
+  if (at === null && typeof path === 'string' && /^https?:\/\//.test(path)) return null;
   const route = routes.find((r) => r.method === String(method).toUpperCase() && r.path === at);
   if (route === undefined) return `Mock ${name}: няма такъв маршрут в регистъра`;
 

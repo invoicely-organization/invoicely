@@ -1,4 +1,6 @@
 import type { HttpHandler } from 'msw';
+import { documentManualHandlers } from './document-manual.mocks';
+import { documentUploadHandlers } from './document-upload.mocks';
 import { filesHandlers } from './files.mocks';
 import { fxRatesHandlers } from './fx-rates.mocks';
 import { sequencesHandlers } from './sequences.mocks';
@@ -12,6 +14,8 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   'fx-rates': fxRatesHandlers,
   files: filesHandlers,
   sequences: sequencesHandlers,
+  'document-upload': documentUploadHandlers,
+  'document-manual': documentManualHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.
