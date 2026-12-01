@@ -7,6 +7,7 @@
 // The api of INV-82 is not changed: GET /registry/eik/{eik} and POST /workspaces/{workspaceId}/companies.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { dashboardOf } from '../../shared/api/mocks/dashboard.mocks';
 import { setupServer } from 'msw/node';
 import { toast as sonnerToast } from 'sonner';
 import type { ReactElement } from 'react';
@@ -71,7 +72,7 @@ let created: ReturnType<typeof company> | null = null;
 
 const server = setupServer(
   http.get(`${API_URL}/api/v1/me`, () => HttpResponse.json(ME)),
-  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, () => HttpResponse.json({ companies: { items: [], nextCursor: null } })),
+  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, () => HttpResponse.json(dashboardOf([]))),
   // INV-87: "/" also reads the requests to move a company into the workspace; there are none here.
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/transfers`, () => HttpResponse.json({ items: [], nextCursor: null })),
   http.get(`${API_URL}/api/v1/registry/eik/:eik`, ({ params }) => {

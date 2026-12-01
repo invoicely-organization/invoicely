@@ -329,8 +329,10 @@ test('К7, К8, К17: with 12 red companies „Днес“ shows 10, the passed 
   // "обр. 1 и обр. 6 за 11.2026" (29.12.2026), a deadline of one company.
   const m = await addCompany(token, ws, { name: 'Фирма М ЕООД', eik: testEik(8807, 20), startDate: '2026-09-01', vat: true, employees: false });
   const n = await addCompany(token, ws, { name: 'Фирма Н ЕООД', eik: testEik(8807, 21), startDate: '2026-11-01' });
+  // A company not refreshed yet counts as green, so Фирма Н is waited for by its own deadline.
   const d = await waitDashboard(token, ws, (x) => x.counts.red === 12 && stateOf(x, 'Фирма Н ЕООД') === 'green' &&
-    upcomingOf(x.later, 'vat_return', '2026-11')[0]?.companyCount === 12, {}, 90_000);
+    upcomingOf(x.later, 'vat_return', '2026-11')[0]?.companyCount === 12 &&
+    upcomingOf(x.later, 'nra_forms_1_6', '2026-11').length === 1, {}, 90_000);
 
   const expectedToday = ['Фирма М ЕООД', ...letters.slice(0, 9).map((l) => `Фирма ${l}`)];
   expect(d.counts).toEqual({ red: 12, yellow: 0, green: 1, total: 13 });
@@ -580,7 +582,14 @@ test('К15: on a phone (375 × 812) the dashboard is read only and the page does
   await expect(tile(page, B.red, 1)).toBeVisible();
   await expect(weekRegion(page)).toBeVisible();
   expect(await scrollsSideways(page)).toBe(false); // К15 "не се превърта настрани"
-  await expect(addCompanyLink(page)).toBeHidden(); // К15 "само за четене"
+  // К15 "само за четене": nothing on the dashboard changes data. Its buttons only filter the list (the tiles,
+  // „Виж всички (N)“); everything else is a link to another screen (the adding of a firm works on a phone too, INV-210
+  // К11) or the search.
+  const buttons = await main(page).getByRole('button').allInnerTexts();
+  for (const b of buttons) {
+    expect(/^(Спешно|Има работа|Наред)\s*\d/.test(b) || /^Виж всички \(\d+\)$/.test(b.trim()), b).toBe(true);
+  }
+  expect(await main(page).locator('form, input:not([type="search"]), textarea, select').count()).toBe(0);
 });
 
 // The clock --------------------------------------------------------------------------------------------------------

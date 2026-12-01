@@ -5,6 +5,7 @@ import { bankAccountsHandlers } from './bank-accounts.mocks';
 import { categoriesHandlers } from './categories';
 import { chartAccountsHandlers } from './chart-accounts.mocks';
 import { companyMemoryHandlers } from './company-memory';
+import { dashboardHandlers } from './dashboard.mocks';
 import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
 import { periodsHandlers } from './periods.mocks';
@@ -41,6 +42,8 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   tasks: tasksHandlers,
   // INV-87: the move of a company into another workspace.
   transfers: transfersHandlers,
+  // INV-88: the dashboard „Табло“.
+  dashboard: dashboardHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.

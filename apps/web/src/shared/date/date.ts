@@ -65,6 +65,13 @@ export function formatDate(iso: string): string {
   return p === null ? iso : `${pad2(p.day)}.${pad2(p.month)}.${String(p.year).padStart(4, '0')}`;
 }
 
+/** "2026-11-30" as "30.11": the day and the month, without the year (INV-88: the days of „Следващите 7 дни“, "14.11 е
+ * събота"). A text that is not a date is returned as it is. */
+export function formatDayMonth(iso: string): string {
+  const p = dateParts(iso);
+  return p === null ? iso : `${pad2(p.day)}.${pad2(p.month)}`;
+}
+
 /** "2026-10" as "10.2026", the period in a table (ADR-001 §7). A text that is not a period is returned as it is. */
 export function formatPeriod(period: string): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);

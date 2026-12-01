@@ -5,7 +5,7 @@
 // moves to the next working day (ДОПК чл. 22, ал. 7). The weekdays: 14.11.2026 is a Saturday, 25.10.2026 a Sunday,
 // 14.12.2026 a Monday; 25.12.2026 is an official holiday (holidays.json, КТ чл. 154).
 import { describe, expect, test } from 'vitest';
-import { type DeadlineRuleVersion, deadlineShift, dueDate } from './index.js';
+import { type DeadlineRuleVersion, deadlineMove, dueDate } from './index.js';
 
 interface TestFs {
   readFileSync(path: string, encoding: 'utf8'): string;
@@ -44,24 +44,24 @@ function rule(code: string): DeadlineRuleVersion {
 describe('К20: the day of the rule and why the deadline moved', () => {
   test('К20: ДДС за 10.2026 is on 16.11.2026 because 14.11 is a Saturday', () => {
     expect(dueDate(rule('vat_return'), '2026-10', HOLIDAYS)).toBe('2026-11-16');
-    expect(deadlineShift(rule('vat_return'), '2026-10', HOLIDAYS)).toEqual({ from: '2026-11-14', reason: 'saturday' });
+    expect(deadlineMove(rule('vat_return'), '2026-10', HOLIDAYS)).toEqual({ from: '2026-11-14', reason: 'saturday' });
   });
 
   test('К20: обр. 1 и обр. 6 за 09.2026 is on 26.10.2026 because 25.10 is a Sunday', () => {
     expect(dueDate(rule('nra_forms_1_6'), '2026-09', HOLIDAYS)).toBe('2026-10-26');
-    expect(deadlineShift(rule('nra_forms_1_6'), '2026-09', HOLIDAYS)).toEqual({ from: '2026-10-25', reason: 'sunday' });
+    expect(deadlineMove(rule('nra_forms_1_6'), '2026-09', HOLIDAYS)).toEqual({ from: '2026-10-25', reason: 'sunday' });
   });
 
   test('К20: обр. 1 и обр. 6 за 11.2026 moves off 25.12.2026, an official holiday', () => {
-    expect(deadlineShift(rule('nra_forms_1_6'), '2026-11', HOLIDAYS)).toEqual({ from: '2026-12-25', reason: 'holiday' });
+    expect(deadlineMove(rule('nra_forms_1_6'), '2026-11', HOLIDAYS)).toEqual({ from: '2026-12-25', reason: 'holiday' });
   });
 
   test('К20: a deadline on a working day did not move: ДДС за 11.2026 on Monday 14.12.2026', () => {
-    expect(deadlineShift(rule('vat_return'), '2026-11', HOLIDAYS)).toBeNull();
+    expect(deadlineMove(rule('vat_return'), '2026-11', HOLIDAYS)).toBeNull();
   });
 
   test('К20: a reminder that never moves (ГДД, shift "none") has no reason, even on a weekend', () => {
     // 30.06.2029 is a Saturday; ГДД stays on it (ЗКПО чл. 92, ал. 1; Етапите на v1, M1: "само напомняне, не се мести").
-    expect(deadlineShift(rule('cit_annual_return'), '2028-12', HOLIDAYS)).toBeNull();
+    expect(deadlineMove(rule('cit_annual_return'), '2028-12', HOLIDAYS)).toBeNull();
   });
 });

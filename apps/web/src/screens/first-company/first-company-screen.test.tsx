@@ -9,6 +9,7 @@
 // ЕИК and the POST of INV-82.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { dashboardOf } from '../../shared/api/mocks/dashboard.mocks';
 import { setupServer } from 'msw/node';
 import { toast as sonnerToast } from 'sonner';
 import type { ReactElement } from 'react';
@@ -46,7 +47,7 @@ const T = {
   found: 'Намерихме фирмата във VIES.', // INV-210 К3, the step "Данни" of К4
   save: 'Запиши', // К4
   added: 'Фирма Г ЕООД е добавена.', // К4 (INV-210 К6)
-  dashboardTitle: 'Фирми', // К6: the dashboard "както досега"
+  dashboardTitle: 'Табло', // К6: the dashboard "както досега" (its title is „Табло“ since INV-88 К18)
   name: 'Мария Тестова', // К7
   email: 'maria@kantora-test.test', // К7
   logout: 'Изход', // К7
@@ -64,7 +65,7 @@ const state = {
 const server = setupServer(
   http.get(`${API_URL}/api/v1/me`, () => HttpResponse.json(ME)),
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, () =>
-    HttpResponse.json({ companies: { items: state.companies, nextCursor: null } }),
+    HttpResponse.json(dashboardOf(state.companies)),
   ),
   // INV-87: "/" also reads the requests to move a company into the workspace; there are none here.
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/transfers`, () => HttpResponse.json({ items: [], nextCursor: null })),

@@ -162,6 +162,20 @@
       "when": 1796154837741,
       "tag": "0022_tasks_operations_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796158837092,
+      "tag": "0023_company_states_dashboard",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796158846630,
+      "tag": "0024_dashboard_rls",
+      "breakpoints": true
     }
   ]
 }

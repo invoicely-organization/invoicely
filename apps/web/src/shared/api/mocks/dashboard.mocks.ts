@@ -79,4 +79,21 @@ export const MOCK_DASHBOARD: Dashboard = {
   companies: { items: [MOCK_DASHBOARD_RED, MOCK_DASHBOARD_YELLOW, MOCK_DASHBOARD_GREEN], nextCursor: null },
 };
 
+// The dashboard of a workspace with these firms, each green without a next action unless it says otherwise: for the
+// tests of other screens that only need the list of the firms (INV-211, INV-80, INV-210).
+export function dashboardOf(
+  companies: readonly (Pick<DashboardCompany, 'companyId' | 'companyName' | 'eik' | 'role'> & Partial<DashboardCompany>)[],
+): Dashboard {
+  const items: DashboardCompany[] = companies.map((c) => ({ state: 'green', nextAction: null, ...c }));
+  const count = (state: DashboardCompany['state']) => items.filter((c) => c.state === state).length;
+  return {
+    asOf: '2026-11-30T08:00:00Z',
+    counts: { red: count('red'), yellow: count('yellow'), green: count('green'), total: items.length },
+    today: items.filter((c) => c.state !== 'green').slice(0, 10),
+    week: [],
+    later: [],
+    companies: { items, nextCursor: null },
+  };
+}
+
 export const dashboardHandlers = [http.get('*/api/v1/workspaces/:workspaceId/dashboard', () => HttpResponse.json(MOCK_DASHBOARD))];

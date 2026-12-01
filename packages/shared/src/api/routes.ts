@@ -1,5 +1,6 @@
 import { createBankAccount, listBankAccounts, removeBankAccount, updateBankAccount } from './bank-accounts.ts';
 import { listChartAccounts } from './chart.ts';
+import { getDashboard } from './dashboard.ts';
 import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
 import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
 import { getJob } from './jobs.ts';
@@ -79,4 +80,6 @@ export const routes: readonly ApiRoute[] = [
   listWorkspaceTransfers,
   acceptCompanyTransfer,
   declineCompanyTransfer,
+  // INV-88: the dashboard "Всички фирми", the only read across the companies of a workspace (ADR-002 §5).
+  getDashboard,
 ];

@@ -1,0 +1,72 @@
+import { Link, useNavigate } from '@tanstack/react-router';
+import { CompanyStateBadge, type DashboardCompany } from '../../entities/company';
+import { Button } from '../../shared/ui/button';
+import { Card } from '../../shared/ui/card';
+import { Table, TableCell, TableHead, TableHeader, TableRow } from '../../shared/ui/table';
+import { VirtualTableBody } from '../../shared/ui/virtual-table-body';
+import { nextActionText } from './labels';
+import { dashboardTexts as t } from './texts';
+
+interface CompanyTableProps {
+  readonly companies: readonly DashboardCompany[];
+  // Near the end of the loaded rows: the next page of 100 (ADR-001 §15).
+  readonly onNearEnd: () => void;
+}
+
+// „Всички фирми“ (К26; A1-tablo.png, the table of the firms): a table in a white card with the columns „Фирма“ and
+// „Какво остава“; under the name „ЕИК 999000113“; in „Какво остава“ the chip of the state and the next action; at the
+// end the dark „Отвори“ to „Задачи“ of the firm (INV-86 К17: in v1 the screen of a firm with its one next step). A click
+// anywhere on the row does the same. The list is virtual (К13): only the rows near the window are in the page.
+export function CompanyTable({ companies, onNearEnd }: CompanyTableProps) {
+  const navigate = useNavigate();
+  return (
+    <Card className="px-card">
+      <Table aria-label={t.listLabel}>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>{t.firm}</TableHead>
+            <TableHead>{t.left}</TableHead>
+            <TableHead>
+              <span className="sr-only">{t.open}</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <VirtualTableBody
+          items={companies}
+          rowKey={(c) => c.companyId}
+          columns={3}
+          onNearEnd={onNearEnd}
+          renderRow={(c, row) => (
+            <TableRow
+              {...row}
+              className="cursor-pointer"
+              onClick={() => void navigate({ to: '/c/$companyId/tasks', params: { companyId: c.companyId } })}
+            >
+              <TableCell className="whitespace-normal">
+                <div className="font-semibold wrap-break-word">{c.companyName}</div>
+                <div className="font-mono text-xs text-muted-foreground">{t.eik(c.eik)}</div>
+              </TableCell>
+              <TableCell className="whitespace-normal">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <CompanyStateBadge state={c.state} />
+                  {c.nextAction !== null && <span className="text-sm">{nextActionText(c.nextAction)}</span>}
+                </div>
+              </TableCell>
+              <TableCell className="text-right">
+                <Button asChild variant="inverse" size="sm">
+                  <Link
+                    to="/c/$companyId/tasks"
+                    params={{ companyId: c.companyId }}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {t.open}
+                  </Link>
+                </Button>
+              </TableCell>
+            </TableRow>
+          )}
+        />
+      </Table>
+    </Card>
+  );
+}

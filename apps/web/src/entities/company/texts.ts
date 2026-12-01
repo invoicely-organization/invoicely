@@ -1,5 +1,5 @@
-// Texts of a company shared by its screens (ADR-001 "14. Текстове и език"): the sections of the card (INV-83) and the
-// answer of a company the user has no access to (ADR-001 §11).
+// Texts of a company shared by its screens (ADR-001 "14. Текстове и език"): the sections of the card (INV-83), the
+// answer of a company the user has no access to (ADR-001 §11) and the words of the state of a company (INV-88).
 export const companyTexts = {
   sectionsLabel: 'Раздели на фирмата',
   sections: {
@@ -14,4 +14,6 @@ export const companyTexts = {
   subtitle: (company: string, description: string) => `${company} · ${description}`,
   noAccess: 'Нямаш достъп до тази фирма',
   toDashboard: 'Към всички фирми',
+  // INV-88 К2–К5: the state of a company, always with its word (ADR-001 §8).
+  states: { red: 'спешно', yellow: 'има работа', green: 'наред' },
 } as const;

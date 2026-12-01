@@ -72,6 +72,8 @@ const T = {
 };
 
 const WAIT = { timeout: 10_000 };
+// The first test imports the whole app; on a busy machine that alone can take more than the default 5 s.
+vi.setConfig({ testTimeout: 30_000 });
 const DASHBOARD_URL = `${API_URL}/api/v1/workspaces/:workspaceId/dashboard`;
 
 // What the test answers and what the app asked.
@@ -160,6 +162,8 @@ async function openDashboard(): Promise<void> {
   const app: ReactElement = <App />;
   render(app);
   await screen.findByRole('heading', { level: 1, name: T.title }, WAIT);
+  // The data has come: the tiles are drawn.
+  await screen.findByRole('region', { name: 'Състояние на фирмите' }, WAIT);
 }
 
 const ID = (n: number) => `0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d1${String(n).padStart(3, '0')}`;
@@ -325,7 +329,7 @@ describe('К2, К3, К4, К26: the list „Всички фирми“', () => {
 
   test('К6: the work behind a deadline is added to its text: „ДДС за 11.2026, срок след 14 дни, 1 блокираща находка“', async () => {
     const blocked = company(1, {
-      nextAction: { ...MOCK_DASHBOARD_GREEN.nextAction!, blockingFindings: 1 },
+      nextAction: { kind: 'vat_return', period: '2026-11', dueDate: '2026-12-14', daysLeft: 14, blockingFindings: 1, criticalFindings: 0, warningFindings: 0, documentsToReview: 0 },
     });
     state.dashboard = { ...MOCK_DASHBOARD, companies: { items: [blocked], nextCursor: null } };
     await openDashboard();
@@ -507,7 +511,8 @@ describe('К9, К17, К19, К20, К22, К25: „Следващите 7 дни“
     state.dashboard = { ...MOCK_DASHBOARD, week, later };
     await openDashboard();
     const title = within(region(T.week)).getByRole('heading', { level: 2, name: T.week });
-    expect(title.parentElement?.textContent).toContain('3 срока');
+    // Next to the title: in the head of the card, with it.
+    expect(title.closest('[data-slot="card-header"]')?.textContent).toBe(`${T.week}3 срока`);
     cleanup();
     state.dashboard = { ...MOCK_DASHBOARD, week: week.slice(0, 1), later };
     await openDashboard();

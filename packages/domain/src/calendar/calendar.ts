@@ -2,6 +2,8 @@
 // database and no network; the rule and the non-working days come in as arguments. Dates are text 'YYYY-MM-DD' and
 // months text 'YYYY-MM', never a JavaScript Date, so the time zone of the process changes nothing (ADR-002 §11).
 
+import type { DeadlineShiftReason } from '@invoicely/shared';
+
 // A calendar date as text, 'YYYY-MM-DD'.
 export type LocalDate = string;
 // A month as text, 'YYYY-MM'.
@@ -143,12 +145,12 @@ export function parseDeadlineFormula(code: string, formula: unknown): DeadlineFo
   return { frequency, quarters: qs, months_after: monthsAfter, day, shift };
 }
 
-// The due date of `rule` for the obligation of `period`, as text 'YYYY-MM-DD'.
+// The day of the rule for the obligation of `period`, before a move off a non-working day: `day` of the month
+// `months_after` months after the period, the last day of that month when it has no such day.
 // period: the month of the obligation, 'YYYY-MM'. For a yearly rule it is December of the year ('2026-12' is ГФО for
 // 2026); for a quarterly one the last month of the quarter ('2028-03' is Q1 2028); for Приложение 9 the month the sick
-// leave was presented. holidays: the official non-working days, 'YYYY-MM-DD' (the `date` of holidays).
-// An invalid month, a period that does not fit the frequency or a bad formula is an error, not a date.
-export function dueDate(rule: DeadlineRuleInput, period: YearMonth, holidays: Iterable<LocalDate>): LocalDate {
+// leave was presented. An invalid month, a period that does not fit the frequency or a bad formula is an error.
+function ruleDate(rule: DeadlineRuleInput, period: YearMonth): { readonly date: LocalDate; readonly formula: DeadlineFormula } {
   const formula = parseDeadlineFormula(rule.code, rule.formula);
   const { year, month } = parseYearMonth(period);
   if (formula.frequency === 'yearly' && month !== 12) {
@@ -163,8 +165,30 @@ export function dueDate(rule: DeadlineRuleInput, period: YearMonth, holidays: It
   const monthIndex = year * 12 + (month - 1) + formula.months_after;
   const dueYear = Math.floor(monthIndex / 12);
   const dueMonth = (monthIndex % 12) + 1;
-  const due = formatDate({ year: dueYear, month: dueMonth, day: Math.min(formula.day, daysInMonth(dueYear, dueMonth)) });
-  return formula.shift === 'next_working_day' ? nextWorkingDay(due, holidays) : due;
+  return { date: formatDate({ year: dueYear, month: dueMonth, day: Math.min(formula.day, daysInMonth(dueYear, dueMonth)) }), formula };
+}
+
+// The due date of `rule` for the obligation of `period`, as text 'YYYY-MM-DD': the day of the rule, moved to the next
+// working day when the rule says so (ДОПК чл. 22, ал. 7). holidays: the official non-working days, 'YYYY-MM-DD' (the
+// `date` of holidays).
+export function dueDate(rule: DeadlineRuleInput, period: YearMonth, holidays: Iterable<LocalDate>): LocalDate {
+  const { date, formula } = ruleDate(rule, period);
+  return formula.shift === 'next_working_day' ? nextWorkingDay(date, holidays) : date;
+}
+
+// INV-88 К20: why the due date of `rule` for `period` is not the day of the rule: that day (`from`) is a Saturday, a
+// Sunday or an official non-working day (КТ чл. 154). null when the deadline is on the day of the rule (a working day,
+// or a rule that never moves).
+export interface DeadlineMove {
+  readonly from: LocalDate;
+  readonly reason: DeadlineShiftReason;
+}
+
+export function deadlineMove(rule: DeadlineRuleInput, period: YearMonth, holidays: Iterable<LocalDate>): DeadlineMove | null {
+  const { date, formula } = ruleDate(rule, period);
+  if (formula.shift !== 'next_working_day' || nextWorkingDay(date, holidays) === date) return null;
+  const dow = dayOfWeek(parseLocalDate(date));
+  return { from: date, reason: dow === 6 ? 'saturday' : dow === 0 ? 'sunday' : 'holiday' };
 }
 
 // The start of a company (INV-83; ADR-005 §1; ADR-003 §3) ------------------------------------------------------------
