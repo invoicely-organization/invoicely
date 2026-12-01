@@ -94,8 +94,10 @@ export function CompanySwitch() {
   const userId = me.data?.id;
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const all = useDashboard(workspaceId, '');
-  const found = useDashboard(workspaceId, q.trim());
+  // Every firm is read when the menu opens, or on a page of a firm (its name is on the pill, also past the hundredth).
+  // On „Табло“ with the menu closed nothing is read, so the list there takes its pages only near its end (INV-88 К13).
+  const all = useDashboard(workspaceId, '', { enabled: open || companyId !== undefined });
+  const found = useDashboard(workspaceId, q.trim(), { enabled: open });
 
   // A user without a workspace yet has no firms.
   const firms = noWorkspace ? [] : all.data?.companies.items;

@@ -87,8 +87,9 @@ export function useCompany(companyId: string) {
 }
 
 // The dashboard with every firm of the search, all its pages of 100 read one after another into one list (ADR-002 §9:
-// "от него търси и превключвателят на фирмата"; INV-90 needs every firm, also past the hundredth).
-export function useDashboard(workspaceId: string | undefined, q: string) {
+// "от него търси и превключвателят на фирмата"; INV-90 needs every firm, also past the hundredth). `enabled: false`
+// waits until the caller needs the firms, so a closed switcher on „Табло“ does not read every page (К13).
+export function useDashboard(workspaceId: string | undefined, q: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: companyKeys.dashboard(workspaceId ?? '', q),
     queryFn: async ({ signal }): Promise<Dashboard> => {
@@ -102,7 +103,7 @@ export function useDashboard(workspaceId: string | undefined, q: string) {
       }
       return { ...first, companies: { items, nextCursor: null } };
     },
-    enabled: workspaceId !== undefined,
+    enabled: workspaceId !== undefined && enabled,
     placeholderData: keepPreviousData,
   });
 }
