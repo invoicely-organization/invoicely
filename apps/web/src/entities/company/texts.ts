@@ -14,7 +14,11 @@ export const companyTexts = {
   // The muted line under the title of a section: „Фирма А ЕООД · месеците от датата на старт …“.
   subtitle: (company: string, description: string) => `${company} · ${description}`,
   noAccess: 'Нямаш достъп до тази фирма',
-  toDashboard: 'Към всички фирми',
+  // ADR-001 §11 „с линк към таблото“; INV-217 К3.
+  toDashboard: 'Към таблото',
+  // INV-217: the link back at the start of every screen of a company (PageHeader); its screens are reached from the
+  // dashboard and from „Още“, so back is the dashboard.
+  back: 'Табло',
   list: {
     empty: 'Още нямаш фирми',
     noMatch: 'Няма фирми по търсенето',
