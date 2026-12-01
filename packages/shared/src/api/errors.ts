@@ -28,6 +28,10 @@ export const ERROR_CODES = [
   'DOCUMENT_VOID',
   'AI_LIMIT_REACHED',
   'AI_OFF',
+  // INV-160: the start number of a sequence is set once, above every known number, and before the first issue.
+  'START_NUMBER_ALREADY_SET',
+  'START_NUMBER_TOO_LOW',
+  'START_NUMBER_REQUIRED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -44,11 +48,14 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
   EXTRACTION_IN_PROGRESS: 409,
+  START_NUMBER_ALREADY_SET: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,
   AI_LIMIT_REACHED: 422,
   AI_OFF: 422,
+  START_NUMBER_TOO_LOW: 422,
+  START_NUMBER_REQUIRED: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,
