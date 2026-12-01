@@ -44,8 +44,10 @@ comes from, it names the ADR by its title.
     transaction (the accesses through `WorkspacesService`, 409 while `operations` has one queued or running other than
     the refresh `tasks.refresh`, 409 for an ЕИК already in the workspace); migration 0020 holds its policies, the trigger that lets `companies.workspace_id`
     change only by an accepted request, and the reads across the two workspaces (`app.company_transfer_views`,
-    `app.open_workspace_ids_of_email`); every action is an audit event `company_transfer.*`; `modules/dashboard`: `GET
-    /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
+    `app.open_workspace_ids_of_email`); every action is an audit event `company_transfer.*`; `modules/dashboard` (INV-88):
+    `getDashboard`, `GET /workspaces/{workspaceId}/dashboard?q=&state=&cursor=` (the counts, „Днес“, the deadlines and
+    reminders of the next 30 days, and the companies with name, ЕИК, role, state and next action, pages of 100), from
+    `tasksQueries` only (migration 0024: `company_states` and `deadlines` read through `withWorkspaceReadTx`).
     `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
     and the owner membership in one transaction; a user left with no workspace and no access gets a new one),
     `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
@@ -59,7 +61,8 @@ comes from, it names the ADR by its title.
     findings to `tasks`, and a run ends with the refresh of the company) and `checks.dead-letter` (the finding `job.failed`
     and the error line in the log); `modules/tasks` (INV-86): the legal deadlines of a company (`deadlines`, ДДС and обр. 1
     и обр. 6 from the start month to 3 months ahead, by `companyDeadlines` of `@invoicely/domain/calendar`), one task per
-    open deadline and per open finding (`tasks`, ADR-010), `company_states.refreshed_at`, the handlers of `tasks.refresh`
+    open deadline and per open finding (`tasks`, ADR-010), `company_states` (`refreshed_at`; INV-88: the state for the
+    dashboard, written at the end of every refresh and of every `applyFindings`), the handlers of `tasks.refresh`
     and `tasks.nightly`, and `GET /companies/{companyId}/deadlines` (with the reminders), `/tasks`, `/state` and `POST
     .../refresh` („Провери сега“, 202 with the jobId); `modules/audit`: the handler of `audit.partitions`. `common/jobs` is pg-boss in the
     process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
@@ -81,7 +84,8 @@ comes from, it names the ADR by its title.
   and the first fiscal year of a company (`companyPeriods`, `firstFiscalYear`) and the day in Bulgaria (`sofiaDate`),
   and the deadlines and reminders of one company (`companyDeadlines`, `companyReminders`, `daysUntil`; INV-86);
   `checks` holds the checks as pure functions that return findings (`companyMissingInvoiceData`, ЗДДС чл. 114); `tasks`
-  the priority and the order of the tasks (ADR-010).
+  the priority and the order of the tasks (ADR-010), and the state of a company for the dashboard and the order of
+  „Днес“ (`companySummary`, `compareDashboardCompanies`; INV-88); `calendar.deadlineMove` says why a deadline moved.
   The rules of a start date (`checkStartDate`, `companyStartSchema`) are in `packages/shared`, for the api and the web;
   so are the check of the ЕИК and the Bulgarian VAT number (`eik.ts`, `isValidEik`, `vatNumberOf`; `domain/vat` gives
   them on, INV-132).
@@ -128,6 +132,7 @@ comes from, it names the ADR by its title.
   `PageHeader`, `link` of `ListRow`). The parts for data (INV-214): `kpi-tile` (`KpiTile`, the row `KpiTiles`),
   `list-row`, `key-value-list` (`KeyValueList`, `KeyValue`), `section-label`. The parts that show what the AI did
   (INV-216): `ai-line` (`AiLine`), `ai-box` (`AiBox`; the level of its heading and its buttons come from the screen).
+  The virtual body of a long table (INV-88; ADR-001 §15): `virtual-table-body` (`VirtualTableBody`, the page scrolls).
 - `e2e/`: repo-level tests, run by `pnpm test`: `*.test.mjs` on `node --test`; the Playwright scenarios in
   `e2e/scenarios/` (one `*.spec.ts` per scenario, `@smoke` for staging), the framework checks in `e2e/framework/`, the
   helpers in `e2e/support/`, the fake answers in `e2e/fixtures/`.
