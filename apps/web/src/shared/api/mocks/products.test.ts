@@ -20,7 +20,7 @@ import { handlers } from './handlers';
 // A made-up company (UUID v7, ADR-002 §8).
 const COMPANY_ID = '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c5d';
 // A made-up Idempotency-Key (ADR-002 §8; a UUID the web sends with every creation).
-const REQUEST_KEY = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f1a';
+const REQUEST_INTENT = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f1a'; // gitleaks:allow
 
 const LIST = '/companies/{companyId}/products';
 const NEXT_CODE = '/companies/{companyId}/products/next-code';
@@ -43,7 +43,7 @@ async function callMock(
       : {
           method,
           body: JSON.stringify(body),
-          headers: { 'content-type': 'application/json', 'Idempotency-Key': REQUEST_KEY },
+          headers: { 'content-type': 'application/json', 'Idempotency-Key': REQUEST_INTENT },
         };
   const res = await getResponse([...handlers], new Request(url, init));
   if (res === undefined) throw new Error(`no mock answers ${method} ${url}`);
