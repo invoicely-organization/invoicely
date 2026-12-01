@@ -20,7 +20,13 @@ comes from, it names the ADR by its title.
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
     `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `Database.withWorkspaceTx` is the
     transaction on the level of a workspace (`WorkspaceTx`, with `app.user_id` and `app.workspace_id`); `uuidV7` makes
-    the ids. `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
+    the ids; `withCompanyTx` (`CompanyTx`, with `app.company_id`) is the transaction of one company and
+    `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
+    (`requireIdempotencyKey`, `withIdempotency`; table `idempotency_keys`) and `common/registry` (`ViesClient`, `VIES_URL`,
+    5 s timeout). `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
+    /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
+    `GET /registry/eik/{eik}`; `modules/dashboard`: `GET /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
+    `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
     and the owner membership in one transaction), `GET, PATCH /workspaces/{workspaceId}`; these are M1 routes, listed in
     `M1_ROUTES` of `common/contract` until they move to the registry. `common/clock` is the one source of
     "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
@@ -69,7 +75,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 - `pnpm test`: `vitest run` over `packages/**` and `apps/**`, then Chromium (`pnpm e2e:chromium`), the `e2e/` suite
   on `node --test`, then `pnpm e2e` (needs Docker; outside CI without Docker the scenarios are skipped).
 - `pnpm e2e`: the Playwright scenarios against the local stack; `pnpm e2e:staging`: the `@smoke` ones against staging.
-- `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" through the api
+- `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" with the companies "Фирма А
+  ЕООД" and "Фирма Б ООД" (made-up ЕИК) through the api
   (`tools/staging/seed.mjs`; idempotent; without the account in the environment or `~/.invoicely/staging-test.env` it
   skips).
 - CI runs `pnpm typecheck`, `pnpm lint` and `pnpm test`; all three must pass on every PR.
@@ -130,10 +137,12 @@ its queues and its table exports. Routes use the words of the Речник. A se
 - Strict TypeScript: no `any`, no `@ts-ignore`, no non-null assertions.
 - `.github/` belongs to Yoan; agents do not change it.
 - Add a dependency only when a task or ADR needs it.
-- Secret scan (gitleaks): when it flags a made-up value in a test, put the comment `gitleaks:allow` on the same line;
-  it survives the squash merge. Do not add a fingerprint of a branch commit to `.gitleaksignore`: after the squash
-  the commit on main is another one and the fingerprint no longer matches. Do not name made-up values in tests
-  `*_KEY`, `*_TOKEN` or `*_SECRET` when another name works.
+- Secret scan (gitleaks): three cases. (1) Before you write a made-up value in a test: do not name it `*_KEY`,
+  `*_TOKEN` or `*_SECRET` and do not make it look like a key (a long random string) when another value works. (2) The
+  value is only in the working copy: put the comment `gitleaks:allow` on the same line; it survives the squash merge.
+  (3) The value is already in an earlier commit of this branch: besides (2), add to `.gitleaksignore` the fingerprint
+  the check's log gives, `<commit>:<file>:<rule>:<line>`, with a comment that it is needed only until the branch is
+  merged. That line is allowed in every task, whatever its scope criterion says. Never force push or rewrite history.
 
 ADRs referred to: ADR-001 Frontend архитектура, ADR-002 Backend и API, ADR-003 Модел на данните, ADR-011 Модули и
 собственост на данните.

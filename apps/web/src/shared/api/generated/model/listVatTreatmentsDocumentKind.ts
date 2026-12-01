@@ -17,4 +17,5 @@ export const ListVatTreatmentsDocumentKind = {
   sales_report: 'sales_report',
   customs_declaration: 'customs_declaration',
   other: 'other',
+  receipt: 'receipt',
 } as const;

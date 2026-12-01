@@ -1,12 +1,14 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
+import { CompanyTx, type CompanyTxContext, WorkspaceReadTx } from './company-tx.js';
 import { WorkspaceTx, type WorkspaceTxContext } from './workspace-tx.js';
 
 const PING_TIMEOUT_MS = 5000;
 
 // The client of the api to the database, as the role app_api (DATABASE_URL), through the session pooler of Supabase
 // (ADR-013 "Връзката към базата"): the readiness check, the login in the audit and the transaction of a workspace
-// (withWorkspaceTx, INV-80). The transaction of a company (withCompanyTx) comes with the task that needs it.
+// (withWorkspaceTx, INV-80), the transaction of a company (withCompanyTx) and the read of the dashboard
+// (withWorkspaceReadTx, INV-82).
 export class Database implements OnModuleDestroy {
   private readonly logger = new Logger(Database.name);
   private readonly pool: Pool;
@@ -63,6 +65,33 @@ export class Database implements OnModuleDestroy {
         [context.userId, workspaceId ?? '', context.requestId ?? ''],
       );
       return work(new WorkspaceTx(client, context.userId, workspaceId));
+    });
+  }
+
+  // ADR-002 §5: the transaction of one company. RLS shows only this company, and only with an access of the user.
+  async withCompanyTx<T>(context: CompanyTxContext, work: (tx: CompanyTx) => Promise<T>): Promise<T> {
+    return this.inTransaction(async (client) => {
+      await client.query(
+        `select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true),
+                set_config('app.actor_kind', 'user', true), set_config('app.request_id', $3, true)`,
+        [context.userId, context.companyId, context.requestId ?? ''],
+      );
+      return work(new CompanyTx(client, context.userId, context.companyId));
+    });
+  }
+
+  // ADR-002 §5: the read across the companies of a workspace, for the dashboard only; read only, without app.company_id.
+  async withWorkspaceReadTx<T>(
+    context: { readonly userId: string; readonly workspaceId: string },
+    work: (tx: WorkspaceReadTx) => Promise<T>,
+  ): Promise<T> {
+    return this.inTransaction(async (client) => {
+      await client.query('set transaction read only');
+      await client.query(
+        "select set_config('app.user_id', $1, true), set_config('app.workspace_id', $2, true), set_config('app.actor_kind', 'user', true)",
+        [context.userId, context.workspaceId],
+      );
+      return work(new WorkspaceReadTx(client, context.userId, context.workspaceId));
     });
   }
 

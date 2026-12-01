@@ -110,6 +110,20 @@ function ensureCommitWithParent(sha: string): boolean {
 }
 
 describe('К10: the INV-115 change touches only the contract, render.yaml, README and apps/web/orval.config.ts', () => {
+  // INV-202 К1: the review of PR #31 asked to prove that INV_115_COMMIT is the squash commit of INV-115 (PR #23):
+  // "test-author добавя в теста проверка, че `git log -1 --format=%s e216e0e…` завършва на `(#23)`". Without it, a
+  // wrong SHA that happens to touch only the allowed paths would pass К10 without checking INV-115.
+  test(
+    'К1 (INV-202): INV_115_COMMIT is the squash commit of INV-115, its subject starts with "INV-115:" and ends with "(#23)"',
+    () => {
+      expect(ensureCommitWithParent(INV_115_COMMIT), `cannot read commit ${INV_115_COMMIT}, even after git fetch from origin`).toBe(true);
+      const subject = git(['log', '-1', '--format=%s', INV_115_COMMIT]) ?? '';
+      expect(subject.startsWith('INV-115: '), `subject of ${INV_115_COMMIT}: "${subject}"`).toBe(true); // INV-202 К1: "INV-115: …"
+      expect(subject.endsWith('(#23)'), `subject of ${INV_115_COMMIT}: "${subject}"`).toBe(true); // INV-202 К1: "завършва на (#23)"
+    },
+    120_000,
+  );
+
   test(
     'К10: every file changed by INV-115 is in packages/shared/**, apps/web/src/shared/api/**, render.yaml, README.md or apps/web/orval.config.ts',
     () => {

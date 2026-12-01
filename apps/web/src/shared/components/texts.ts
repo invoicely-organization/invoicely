@@ -44,6 +44,39 @@ export const formTexts = {
   suggestions: 'Предложения',
 } as const;
 
+// The window of a conflict of versions (ADR-001 §11).
+export const conflictTexts = {
+  keepMine: 'Запиши моите промени върху новата версия',
+  dropMine: 'Отхвърли моите промени',
+} as const;
+
+// INV-105: the texts of FileViewer.
+export const fileViewerTexts = {
+  toolbar: 'Файл',
+  fitWidth: 'По ширина',
+  actualSize: '100%',
+  zoomIn: 'По-голямо',
+  zoomOut: 'По-малко',
+  rotate: 'Завърти',
+  previousPage: 'Предишна',
+  nextPage: 'Следваща',
+  page: (n: number, of: number): string => `Страница ${String(n)} от ${String(of)}`,
+  download: 'Свали оригинала',
+  noFile: 'Няма файл',
+  loadFailed: 'Файлът не се зареди',
+} as const;
+
+// INV-105: the texts of FileDropzone.
+export const fileDropzoneTexts = {
+  prompt: 'Пусни файлове тук или избери от компютъра',
+  choose: 'Избери файлове',
+  camera: 'Снимай документ',
+  unsupportedFormat: 'Форматът не се поддържа. Качи PDF, JPG или PNG.',
+  emptyFile: 'Файлът е празен.',
+  tooLarge: (megabytes: number): string => `Файлът е над ${String(megabytes)} MB.`,
+  tooMany: (max: number): string => `Най-много ${String(max)} файла наведнъж`,
+} as const;
+
 /** "октомври 2026" for the header of the calendar. */
 export function monthTitle(year: number, month: number): string {
   return `${formTexts.months[month - 1] ?? ''} ${String(year)}`;

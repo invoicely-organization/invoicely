@@ -1,0 +1,20 @@
+// Texts of the card of a company (ADR-001 "14. Текстове и език"); INV-82 К6, К9, К10.
+export const companyEditTexts = {
+  name: 'Име',
+  vatNumber: 'ДДС номер',
+  vatRegisteredFrom: 'ДДС регистрация от',
+  street: 'Улица',
+  streetNo: 'Номер',
+  city: 'Град',
+  postalCode: 'Пощенски код',
+  region: 'Област',
+  country: 'Държава',
+  phone: 'Телефон',
+  email: 'Имейл',
+  save: 'Запиши',
+  saved: 'Записано',
+  saveFailed: 'Фирмата не се записа',
+  conflictTitle: 'Фирмата е променена',
+  conflict: (who: string, time: string) => `Фирмата е променена от ${who} в ${time}. Твоите промени не са записани.`,
+  conflictField: (label: string, theirs: string, mine: string) => `${label}: сега „${theirs}“, твоето „${mine}“.`,
+} as const;

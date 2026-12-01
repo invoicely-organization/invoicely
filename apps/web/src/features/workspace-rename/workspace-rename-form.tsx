@@ -3,9 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { type Workspace, workspaceKeys } from '../../entities/workspace';
 import { ApiError, apiFetch } from '../../shared/api';
-import { FormField } from '../../shared/components';
+import { FormField, type VersionConflict, VersionConflictDialog, versionConflictOf } from '../../shared/components';
 import { formatTimeSofia } from '../../shared/date';
-import { Alert, AlertDescription } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
 import { workspaceRenameTexts } from './texts';
@@ -17,21 +16,11 @@ const nameSchema = z
   .min(1, { error: workspaceRenameTexts.required })
   .max(200, { error: workspaceRenameTexts.max200 });
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-// details.current of 409 VERSION_CONFLICT: the workspace as it is now, with who changed it and when (ADR-002 §8).
-function currentOf(error: ApiError): Workspace | null {
-  const c = error.details['current'];
-  if (!isRecord(c) || !isRecord(c['updatedBy'])) return null;
-  const { id, name, version, updatedAt } = c;
-  const by = c['updatedBy'];
-  if (typeof id !== 'string' || typeof name !== 'string' || typeof version !== 'number' || typeof updatedAt !== 'string') {
-    return null;
-  }
-  if (typeof by['id'] !== 'string' || typeof by['fullName'] !== 'string') return null;
-  return { id, name, version, updatedAt, updatedBy: { id: by['id'], fullName: by['fullName'] } };
+// The workspace in details.current of a 409 VERSION_CONFLICT.
+function currentOf(conflict: VersionConflict): Workspace | null {
+  const { id, name } = conflict.current;
+  if (typeof id !== 'string' || typeof name !== 'string') return null;
+  return { id, name, version: conflict.version, updatedAt: conflict.updatedAt, updatedBy: conflict.updatedBy };
 }
 
 interface WorkspaceRenameFormProps {
@@ -77,15 +66,15 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
       setVersion(saved.version);
       show(saved);
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
-        const current = currentOf(error);
+      const theirs = versionConflictOf(error);
+      const current = theirs === null ? null : currentOf(theirs);
+      if (current !== null) {
         setConflict(current);
-        if (current === null) setFormError(error.message);
-        else show(current);
+        show(current);
       } else if (error instanceof ApiError && error.fields.length > 0) {
         setFieldError(error.fields.find((f) => f.path === 'name')?.message ?? error.message);
       } else {
-        setFormError(error instanceof Error ? error.message : workspaceRenameTexts.required);
+        setFormError(error instanceof Error ? error.message : workspaceRenameTexts.saveFailed);
       }
     } finally {
       inFlight.current = false;
@@ -116,22 +105,18 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
       <FormField name="name" label={workspaceRenameTexts.name} error={fieldError}>
         <Input type="text" value={name} onChange={(e) => setName(e.target.value)} />
       </FormField>
-      {conflict !== null && (
-        <Alert role="alert">
-          <AlertDescription className="flex flex-col gap-3">
-            <p>{workspaceRenameTexts.conflict(conflict.updatedBy.fullName, formatTimeSofia(conflict.updatedAt))}</p>
-            <p>{workspaceRenameTexts.conflictNames(conflict.name, name)}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={keepMine} disabled={pending}>
-                {workspaceRenameTexts.keepMine}
-              </Button>
-              <Button type="button" variant="outline" onClick={dropMine} disabled={pending}>
-                {workspaceRenameTexts.dropMine}
-              </Button>
-            </div>
-          </AlertDescription>
-        </Alert>
-      )}
+      <VersionConflictDialog
+        open={conflict !== null}
+        title={workspaceRenameTexts.conflictTitle}
+        description={
+          conflict === null ? '' : workspaceRenameTexts.conflict(conflict.updatedBy.fullName, formatTimeSofia(conflict.updatedAt))
+        }
+        pending={pending}
+        onKeepMine={keepMine}
+        onDropMine={dropMine}
+      >
+        {conflict !== null && <p className="text-sm">{workspaceRenameTexts.conflictNames(conflict.name, name)}</p>}
+      </VersionConflictDialog>
       {formError !== null && (
         <p role="alert" className="text-sm text-destructive">
           {formError}

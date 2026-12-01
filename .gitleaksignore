@@ -1,9 +1,9 @@
 # Findings of the secret scan (gitleaks, "secret scan" in CI) that are not secrets, one exact fingerprint each:
 # <commit>:<file>:<rule>:<line>. Never a path or a rule as a whole.
 #
-# For a new made-up value in a test, do not add a line here: put the comment `gitleaks:allow` on the same line of the
-# test (it survives the squash merge), and do not name made-up values *_KEY, *_TOKEN or *_SECRET when you can avoid it.
-# A fingerprint of a branch commit stops matching after the squash merge, because the commit on main is another one.
+# Add a line only when a made-up value is already in an earlier commit of the branch (besides `gitleaks:allow` on the
+# same line of the test), with the fingerprint the check's log gives and a comment for the task. The line is needed
+# only until the branch is merged: the squash makes another commit on main, and the branch commit is gone.
 #
 # INV-106: a made-up Idempotency-Key (a UUID) of the e2e test of the contract; gitleaks' generic-api-key rule reads the
 # name INTENT_KEY and the 36-character value as an API key. Two lines for the same finding (INV-189):
@@ -11,3 +11,8 @@
 # - 116588a…: the squash commit of INV-106 on main; the full-history scan of every PR finds the value there.
 4be65bcc7e6618cadf8bcb921691d64d8948ccec:e2e/contract-foundation.test.mjs:generic-api-key:46
 116588a5456cce185a426cb313ec3125bb93ca9a:e2e/contract-foundation.test.mjs:generic-api-key:46
+# INV-203: made-up UUIDs in early test commits of the open branches of INV-160 (COMPANY_KEY) and INV-150 (REQUEST_KEY);
+# the scan reads every branch CI fetches, so they fail every PR and main. Needed only until those branches are merged.
+2813e4a530e19d217959020e678e9136c7894360:apps/web/src/shared/api/mocks/sequences.test.ts:generic-api-key:27
+# INV-150: измислена стойност в по-ранен commit на клона; редът е нужен само докато клонът се слее със squash.
+2ff5fcdade0c5605bb29fff8556324c2332bdd35:apps/web/src/shared/api/mocks/products.test.ts:generic-api-key:23

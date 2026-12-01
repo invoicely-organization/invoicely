@@ -1,45 +1,64 @@
 /*
  * The theme of apps/web: every token of the look in one place (INV-100). The only file under apps/web/src that may
- * hold a literal colour. Screens use the token classes (bg-primary, text-muted-foreground, rounded-lg, shadow-sm,
+ * hold a literal colour. Screens use the token classes (bg-primary, text-muted-foreground, rounded-lg, shadow-lg,
  * max-w-content), never a value: a new size or colour is a new token here.
  *
- * The values come from futurex-coder/invoice-starter (shadcn "new-york", baseColor zinc, the first :root block), with
- * two changes for ADR-001 §16 (contrast at least 4.5:1 for text): --primary is orange-700 instead of orange-500 (white on
- * orange-500 is about 2.8:1) and --destructive is red-600 instead of red-500. success and warning are green-600 and
- * amber-500 from the Tailwind palette.
+ * The values are those of the approved prototype (its Storybook tokens): a cool grey canvas, white cards without a
+ * border or a shadow, pills for everything that is clicked, orange only for the one main action. Where the prototype
+ * does not reach the contrast of ADR-001 §16 (4.5:1 for text, 3:1 for the edge of a control) the nearest value that
+ * does is taken, and the token says so.
  */
 @import 'tailwindcss';
 
 /* Shadcn keeps the colours as "H S% L%" so that one variable changes every class that uses it. */
 :root {
+  /* Surfaces: the page is --canvas; --background is the white surface of cards, fields, menus and dialogs. */
+  --canvas: 220 18.7% 93.7%;
   --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
+  --foreground: 228 10.2% 9.6%;
   --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
+  --card-foreground: 228 10.2% 9.6%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --primary: 17 88% 40%;
+  --popover-foreground: 228 10.2% 9.6%;
+  /* The main action: white text on it is 4.63:1. --primary-soft with --primary-text is the soft orange (the avatar). */
+  --primary: 19.4 76.6% 43.5%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222.2 47.4% 11.2%;
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --accent: 210 40% 96.1%;
-  --accent-foreground: 222.2 47.4% 11.2%;
-  --destructive: 0 72.2% 50.6%;
+  --primary-soft: 21.8 89.2% 92.7%;
+  --primary-text: 18.4 76.9% 39%;
+  /* The brand orange: icons and outlines only, never text (3.33:1 on white). */
+  --brand: 19.6 77.3% 53.3%;
+  /* The second surface (rows inside a card, hover) and the neutral chip. */
+  --secondary: 225 22.2% 96.5%;
+  --secondary-foreground: 228 10.2% 9.6%;
+  --muted: 225 22.2% 96.5%;
+  --muted-foreground: 222.4 7.7% 43.3%;
+  --accent: 225 22.2% 96.5%;
+  --accent-foreground: 228 10.2% 9.6%;
+  --chip: 220 18.7% 93.7%;
+  /* The inverse surface: the dark button, the toast. */
+  --inverse: 228 10.2% 9.6%;
+  --inverse-foreground: 0 0% 100%;
+  /* The statuses: the strong colour is the text, the soft one its background. Only statuses use them. */
+  --destructive: 6.2 63.3% 44.9%;
   --destructive-foreground: 0 0% 100%;
-  --success: 142.1 76.2% 36.3%;
+  --destructive-soft: 8.6 77.8% 92.9%;
+  --success: 152.6 66% 31.2%;
   --success-foreground: 0 0% 100%;
-  --warning: 37.7 92.1% 50.2%;
-  --warning-foreground: 222.2 84% 4.9%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  /* The focus ring follows the brand colour: changing --primary changes it too. */
+  /* Green text on --success-soft is 3.97:1, so the success chip is green on white with an outline (4.69:1). */
+  --success-soft: 145.7 42.9% 90.4%;
+  --warning: 36.6 83.1% 30.2%;
+  --warning-foreground: 0 0% 100%;
+  --warning-soft: 42.6 79.2% 90.6%;
+  /* --border is the hairline between rows and the outline of pills. */
+  --border: 225 15.4% 89.8%;
+  /* The edge of a field: darker than the prototype's line (1.28:1), to reach 3:1 on white. */
+  --input: 222.4 7.8% 57.5%;
+  /* The focus ring follows the main colour (3.98:1 on the canvas, 4.63:1 on white): changing --primary changes it too. */
   --ring: var(--primary);
-  --radius: 0.5rem;
 }
 
 @theme inline {
+  --color-canvas: hsl(var(--canvas));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));
@@ -48,39 +67,124 @@
   --color-popover-foreground: hsl(var(--popover-foreground));
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-soft: hsl(var(--primary-soft));
+  --color-primary-text: hsl(var(--primary-text));
+  --color-brand: hsl(var(--brand));
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
   --color-accent: hsl(var(--accent));
   --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-chip: hsl(var(--chip));
+  --color-inverse: hsl(var(--inverse));
+  --color-inverse-foreground: hsl(var(--inverse-foreground));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-destructive-soft: hsl(var(--destructive-soft));
   --color-success: hsl(var(--success));
   --color-success-foreground: hsl(var(--success-foreground));
+  --color-success-soft: hsl(var(--success-soft));
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-warning-soft: hsl(var(--warning-soft));
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
 
-  /* The font: Manrope (the variable font from @fontsource-variable/manrope, imported in app/app.tsx). */
-  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  /*
+   * The fonts (imported in app/app.tsx): Onest for the text, Manrope for headings and big numbers (font-display),
+   * JetBrains Mono for identifiers such as ЕИК, document numbers and IBAN (font-mono).
+   */
+  --font-sans: 'Onest', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
+  /* Manrope has its own Bulgarian letter shapes (lang="bg"); Onest has not. Off, so both fonts show the same letters. */
+  --font-display--font-feature-settings: 'locl' 0;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
 
-  /* The radius: rounded-sm, rounded-md, rounded-lg, rounded-xl all follow --radius. */
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /*
+   * The sizes of the text. The prototype has 21 steps, many half a pixel apart; here they are 11 on Tailwind's names,
+   * at most 1px from the prototype. text-base (14.5px) is the text of the page; a field is text-lg (16px) on a phone,
+   * so that iOS does not zoom on focus.
+   */
+  --text-2xs: 0.71875rem;
+  --text-2xs--line-height: calc(1 / 0.71875);
+  --text-xs: 0.78125rem;
+  --text-sm: 0.84375rem;
+  --text-base: 0.90625rem;
+  --text-lg: 1rem;
+  --text-xl: 1.0625rem;
+  --text-2xl: 1.3125rem;
+  --text-3xl: 1.625rem;
+  --text-4xl: 1.875rem;
+  /* The title of a page and the number of a KPI tile. */
+  --text-display: clamp(1.875rem, 4.2vw, 2.875rem);
+  --text-display--line-height: 1.05;
+  --text-kpi: clamp(1.875rem, 3.4vw, 2.625rem);
+  --text-kpi--line-height: 1.05;
 
-  /* The shadows. */
-  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --leading-display: 1.05;
+  --leading-tight: 1.2;
+  --leading-normal: 1.45;
+  --tracking-num: -0.03em;
+  --tracking-label: 0.06em;
 
-  /* The width of the content: max-w-content. */
-  --container-content: 72rem;
+  /*
+   * The radius. Pills and circles are rounded-full. sm: small marks; md: fields, rows of a menu; lg: rows of a list,
+   * notes; xl: status blocks, small tiles; 2xl: floating panels; 3xl: cards; 4xl: dialogs.
+   */
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.375rem;
+  --radius-4xl: 1.5rem;
+
+  /*
+   * The shadows: only two. Cards have none (white on the canvas is enough); shadow-lg is for what floats (menus,
+   * panels, the toast), shadow-xs for a selected tab.
+   */
+  --shadow-*: initial;
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-lg: 0 18px 40px rgb(20 22 30 / 0.14);
+
+  /*
+   * The outline of a pill, drawn inside it instead of a border (inset-shadow-line, -line-strong on hover,
+   * -line-pressed for the chosen one, -line-brand for the suggestion of the AI). The one place with 1.5px.
+   */
+  --inset-shadow-*: initial;
+  --inset-shadow-line: inset 0 0 0 1.5px var(--color-border);
+  --inset-shadow-line-strong: inset 0 0 0 1.5px var(--color-foreground);
+  --inset-shadow-line-pressed: inset 0 0 0 2px var(--color-foreground);
+  --inset-shadow-line-brand: inset 0 0 0 1.5px var(--color-brand);
+
+  /* The widths: the content (max-w-content), the narrow column of a form, a dialog and a floating panel. */
+  --container-content: 77.5rem;
+  --container-narrow: 42.5rem;
+  --container-dialog: 33.75rem;
+  --container-popover: 22.5rem;
+
+  /* The padding of a card (p-card) and the space between cards (gap-stack). */
+  --spacing-card: 1.375rem;
+  --spacing-stack: 0.875rem;
+}
+
+/*
+ * INV-105: the size of the file in FileViewer. The zoom and the rotation give a size in pixels that no step of the scale
+ * has, so FileViewer sets these variables through a ref and the classes read them: file-view-box is the box the file
+ * takes on the screen (after the rotation), file-view-item the file itself (before the rotation).
+ */
+@utility file-view-box {
+  width: var(--file-view-width, auto);
+  height: var(--file-view-height, auto);
+}
+
+@utility file-view-item {
+  width: var(--file-item-width, auto);
+  height: var(--file-item-height, auto);
+  max-width: none;
 }
 
 @layer base {
@@ -90,9 +194,19 @@
 
   body {
     margin: 0;
-    background-color: var(--color-background);
+    background-color: var(--color-canvas);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
     -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-feature-settings: var(--font-display--font-feature-settings);
+    text-wrap: balance;
   }
 }

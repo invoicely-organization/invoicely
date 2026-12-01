@@ -1,6 +1,7 @@
 import { currentWorkspace, useMe, useWorkspace } from '../../entities/workspace';
 import { WorkspaceRenameForm } from '../../features/workspace-rename';
 import { PageState } from '../../shared/components';
+import { Card, CardContent } from '../../shared/ui/card';
 import { workspaceScreenTexts } from './texts';
 
 // The screen "Кантора" (INV-80): the name of the workspace of the user. The workspace is the one of GET /me (ADR-001
@@ -21,12 +22,19 @@ export function WorkspaceScreen() {
   } else if (workspace.data === undefined) {
     body = <PageState kind="loading" />;
   } else {
-    body = <WorkspaceRenameForm key={workspace.data.id} workspace={workspace.data} />;
+    // The form stands in a card, as everything on the grey canvas does.
+    body = (
+      <Card>
+        <CardContent>
+          <WorkspaceRenameForm key={workspace.data.id} workspace={workspace.data} />
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{workspaceScreenTexts.title}</h1>
+      <h1 className="text-display font-bold tracking-tight">{workspaceScreenTexts.title}</h1>
       {body}
     </section>
   );
