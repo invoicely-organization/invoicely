@@ -1,51 +1,62 @@
-// S-03 Добавям фирма по ЕИК с данните от VIES (doc "Регресионни сценарии (E2E)"; INV-82 К15). Data: seed "Кантора А"
+// S-03 Добавям фирма по ЕИК с данните от VIES (doc "Регресионни сценарии (E2E)"; INV-82 К15; the steps 1 to 5 are the
+// ones of INV-210 К9: first the ЕИК and "Намери", then the data). Data: seed "Кантора А"
 // without companies; the fake VIES gives Фирма Г (e2e/fixtures/vies.json "BG204567893"). Today in the stack is
 // 30.11.2026, so the start date of the form is 01.11.2026 (task table: "по подразбиране 1-во число на текущия месец").
 import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
-import { box, C, CARD_URL, companiesOf, EIK, expectShown, openAddCompany, saveButton, typeEik } from '../support/companies';
+import {
+  box, C, CARD_URL, companiesOf, EIK, expectShown, findButton, findEik, foundValue, openAddCompany, saveButton, typeEik,
+} from '../support/companies';
 
 test.skip(!isLocal, 'local stack only');
 
 test('S-03 Добавям фирма по ЕИК с данните от VIES', async ({ page, kantora }) => {
   const maria = await kantora({ name: 'Кантора А', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-a.test' });
 
-  await test.step('1. Влизам като Мария: на / „Още нямаш фирми“; натискам „Добави фирма“', async () => {
+  await test.step('1. Влизам като Мария: на / „Още нямаш фирми“; натискам „Добави фирма“ и виждам само „ЕИК“ и „Намери“', async () => {
     await page.goto(web('/'));
     await logIn(page, maria);
     await expect(page.getByText(C.noCompanies, { exact: true })).toBeVisible(); // INV-82 К14
     await openAddCompany(page);
+    await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(1); // INV-210 К1: only "ЕИК"
+    await expect(findButton(page)).toBeVisible(); // INV-210 К1
+    await expect(saveButton(page)).toHaveCount(0);
   });
 
-  await test.step('2. ЕИК 175074753: „Невалиден ЕИК“; „Запиши“ не е активен', async () => {
+  await test.step('2. ЕИК 175074753: „Невалиден ЕИК“; „Намери“ не е активен', async () => {
     await typeEik(page, EIK.invalid);
-    await expect(page.getByText(C.invalidEik, { exact: true })).toBeVisible(); // К1
-    await expect(saveButton(page)).toBeDisabled(); // К1
+    await expect(page.getByText(C.invalidEik, { exact: true })).toBeVisible(); // INV-210 К2
+    await expect(findButton(page)).toBeDisabled(); // INV-210 К2
   });
 
-  await test.step('3. ЕИК-ът на Фирма Г: името „Фирма Г ЕООД“ „от VIES“, ДДС номерът BG и ЕИК-ът, адресът като подсказка', async () => {
-    await typeEik(page, EIK.firmaG);
-    await expect(box(page, C.name)).toHaveValue('Фирма Г ЕООД'); // К2
-    await expect(page.getByText(C.fromVies, { exact: true })).toBeVisible(); // К2
-    await expect(box(page, C.vatNumber)).toHaveValue(`BG${EIK.firmaG}`); // К2
-    await expect(page.getByText('ул. Тестова 1, 1000 София', { exact: true })).toBeVisible(); // К2
+  await test.step('3. ЕИК-ът на Фирма Г и „Намери“: „Намерихме фирмата във VIES.“, „Фирма: Фирма Г ЕООД“ и „ДДС: регистрирана по ЗДДС“', async () => {
+    await findEik(page, EIK.firmaG);
+    await expect(page.getByText(C.found, { exact: true })).toBeVisible(); // INV-210 К3
+    await expect(foundValue(page, 'Фирма')).toHaveText('Фирма Г ЕООД'); // INV-210 К3
+    await expect(foundValue(page, 'Адрес')).toHaveText('ул. Тестова 1, 1000 София'); // INV-210 К3
+    await expect(foundValue(page, 'ДДС')).toHaveText(C.vatRegistered); // INV-210 К3
+    await expect(box(page, C.name)).toHaveValue('Фирма Г ЕООД'); // INV-82 К2
+    await expect(page.getByText(C.fromVies, { exact: true })).toBeVisible(); // INV-82 К2
+    await expect(box(page, C.vatNumber)).toHaveValue(`BG${EIK.firmaG}`); // INV-82 К2
   });
 
   await test.step('4. Изтривам името и натискам „Запиши“: до името „Задължително поле“; фирма не се създава', async () => {
     await box(page, C.name).fill('');
     await saveButton(page).click();
-    await expect(page.getByText(C.required, { exact: true })).toHaveCount(1); // К5: only the name is empty
+    await expect(box(page, C.name)).toHaveAccessibleDescription(new RegExp(C.required)); // К5: next to the name
+    await expect(page.getByText(C.errorCount(1), { exact: true })).toBeVisible(); // only the name is empty (ADR-001 §11)
     expect(await companiesOf(maria.workspaceId)).toHaveLength(0); // К5
   });
 
-  await test.step('5. Името, адресът и „Запиши“ два пъти бързо: картата с данните и „Води се от 01.11.2026“', async () => {
+  await test.step('5. Името, адресът и „Запиши“ два пъти бързо: „Фирма Г ЕООД е добавена.“, картата с данните и „Води се от 01.11.2026“, една фирма', async () => {
     await box(page, C.name).fill('Фирма Г ЕООД');
     await box(page, C.street).fill('ул. Тестова');
     await box(page, C.streetNo).fill('1');
     await box(page, C.city).fill('София');
     await box(page, C.postalCode).fill('1000');
     await saveButton(page).dblclick();
-    await expect(page).toHaveURL(CARD_URL); // К6
+    await expect(page.getByText(C.added('Фирма Г ЕООД'), { exact: true })).toBeVisible(); // INV-210 К6
+    await expect(page).toHaveURL(CARD_URL); // К6; INV-210 К7: the card, until "Документи" is in the menu of the company
     await expect(page.getByText(C.keptSince('01.11.2026'), { exact: true })).toBeVisible(); // S-03 step 5 (К6)
     for (const [label, value] of [
       [C.name, 'Фирма Г ЕООД'], [C.eik, EIK.firmaG], [C.vatNumber, `BG${EIK.firmaG}`], [C.street, 'ул. Тестова'],

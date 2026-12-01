@@ -1,7 +1,8 @@
 // shared/components: the components built on shared/ui that every screen uses (ADR-001 "2. Слоеве"): PageState; the
 // common parts of the forms (INV-111): MoneyInput, DecimalInput, DateInput, FormField, FormErrorSummary,
 // applyApiErrors, ConfirmDialog, VersionConflictDialog and Combobox; the file organisms (INV-105): FileViewer (shows one file; pdf.js is loaded
-// only when it shows a PDF) and FileDropzone (takes files and says which are accepted; it uploads nothing).
+// only when it shows a PDF) and FileDropzone (takes files and says which are accepted; it uploads nothing); the points of
+// the menu of a company (company-nav-items.ts: INV-109 builds the menu from them, INV-210 reads "Документи").
 export { PageState } from './page-state';
 export type { PageStateProps } from './page-state';
 export { MoneyInput } from './money-input';
@@ -30,3 +31,5 @@ export type { FileZoomLimits } from './file-viewer-zoom';
 export { FileDropzone } from './file-dropzone';
 export type { FileDropzoneProps } from './file-dropzone';
 export type { FileDropzoneResult } from './file-dropzone-check';
+export { companyNavItems } from './company-nav-items';
+export type { CompanyNavItem } from './company-nav-items';
