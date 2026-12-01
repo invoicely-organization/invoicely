@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router';
 import { companyTexts, type DashboardCompany, useCompanyId, useDashboard } from '../../entities/company';
 import { currentWorkspace, useMe } from '../../entities/workspace';
 import { PageState } from '../../shared/components';
+import { Button } from '../../shared/ui/button';
 import { FirmDot } from '../../shared/ui/firm-dot';
 import { FirmPill } from '../../shared/ui/firm-pill';
 import { Popover, PopoverContent, PopoverTrigger } from '../../shared/ui/popover';
@@ -12,10 +13,10 @@ import { recentCompanyIds, rememberCompany } from './recent-companies';
 import { switchPath } from './switch-path';
 import { companySwitchTexts as t } from './texts';
 
-// A row of the menu (the prototype's `.fp-row`, A1-tablo--menyu-za-firma.png): the name over a muted line, grey under
-// the pointer and on the current firm (К16), the dark inner edge of the app's rows on the focus (К8).
-const ROW =
-  'flex w-full min-w-0 items-center gap-2.5 rounded-md px-2.5 py-2 text-left outline-none hover:bg-muted focus-visible:inset-shadow-line-strong aria-[current=true]:bg-muted';
+// A row of the menu (the prototype's `.fp-row`, A1-tablo--menyu-za-firma.png): the ghost button of shared/ui as a row of
+// the panel, the name over a muted line, grey under the pointer and on the current firm (К16), the ring of the
+// buttons on the focus (К8).
+const ROW = 'h-auto w-full min-w-0 justify-start gap-2.5 rounded-md px-2.5 py-2 text-left font-normal whitespace-normal aria-[current=true]:bg-muted';
 // The label over a group (К16): the classes of SectionLabel, which INV-214 adds to shared/ui.
 const GROUP_LABEL = 'px-2.5 pt-2 pb-0.5 font-sans text-xs font-semibold uppercase tracking-label text-muted-foreground';
 // The stops of the arrows (К8): the search field, then the rows from the top.
@@ -48,8 +49,9 @@ function FirmGroup({ label, firms, currentId, onChoose }: FirmGroupProps) {
       <ul aria-labelledby={labelId} className="grid gap-0.5">
         {firms.map((firm) => (
           <li key={firm.companyId}>
-            <button
+            <Button
               type="button"
+              variant="ghost"
               data-switch-stop
               aria-current={firm.companyId === currentId ? 'true' : undefined}
               className={ROW}
@@ -57,7 +59,7 @@ function FirmGroup({ label, firms, currentId, onChoose }: FirmGroupProps) {
             >
               <FirmDot name={firm.companyName} />
               <RowText name={firm.companyName} line={t.eik(firm.eik)} />
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -173,15 +175,16 @@ export function CompanySwitch() {
         }}
       >
         <SearchField label={t.search} clearLabel={t.clearSearch} onSearch={setQ} className="mb-1 bg-muted md:w-full" />
-        <button
+        <Button
           type="button"
+          variant="ghost"
           data-switch-stop
           aria-current={pathname === '/' ? 'true' : undefined}
           className={ROW}
           onClick={() => choose('/')}
         >
           <RowText name={t.allFirms} line={t.allFirmsHint} />
-        </button>
+        </Button>
         {body}
       </PopoverContent>
     </Popover>
