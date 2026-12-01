@@ -14,7 +14,8 @@
 // - The module of both routes is `invoicing` (ADR-011: invoicing owns `number_sequences`); PATCH asks for no
 //   Idempotency-Key (ADR-002 §8: the key is for POST; a PATCH sends `version`).
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -272,8 +273,8 @@ describe('К8: the params schema of PATCH /sequences/{kind}', () => {
 // К9: "Когато сравня клона с main, тогава промени има само в packages/shared/** и apps/web/src/shared/api/**."
 // The check compares the INV-160 branch with main and is skipped on other branches (after the merge, main is HEAD).
 
-function git(args: string[]): string | null {
-  const r = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+function git(args: string[], cwd: string = repoRoot): string | null {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
@@ -290,11 +291,53 @@ const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//]; // К
 const GITLEAKS_IGNORE = '.gitleaksignore';
 const INV_160_FINGERPRINT = /^[0-9a-f]{40}:(packages\/shared\/|apps\/web\/src\/shared\/api\/)[^:]+:[a-z0-9-]+:\d+$/;
 
-function mainBase(): string | null {
-  const base = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
+// INV-205 К1 (the review warning on INV-160 at this line): the test reads only the refs the checkout already has and
+// never runs `git fetch`; when neither origin/main nor main is there, К9 fails with this error instead of being skipped,
+// so a К9 that was not checked cannot pass unnoticed.
+function mainBase(cwd: string = repoRoot): string {
+  const base = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref], cwd)).find((b) => b);
   if (base) return base;
-  return git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']) !== null ? 'FETCH_HEAD' : null;
+  throw new Error('К9: no origin/main or main in the checkout to compare the branch with; fetch main before the tests');
 }
+
+describe('INV-205 К1: a missing main makes К9 fail, never skip, and the test does not fetch', () => {
+  function tempRepo(withMain: boolean): string {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-205-'));
+    const run = (args: string[]): void => {
+      const r = spawnSync('git', ['-c', 'user.name=Тест', '-c', 'user.email=test@invoicely.invalid', ...args], {
+        cwd: dir,
+        encoding: 'utf8',
+      });
+      if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
+    };
+    run(['init', '--quiet', '--initial-branch', withMain ? 'main' : 'inv-160-other']);
+    // a remote that does not exist: a `git fetch` would fail, but the test must not even try
+    run(['remote', 'add', 'origin', join(dir, 'no-such-remote')]);
+    run(['commit', '--quiet', '--allow-empty', '-m', 'first']);
+    if (withMain) run(['checkout', '--quiet', '-b', 'inv-160-other']);
+    return dir;
+  }
+
+  test('INV-205 К1: without origin/main and main, mainBase throws instead of returning a value that skips К9', () => {
+    const dir = tempRepo(false);
+    try {
+      expect(() => mainBase(dir)).toThrow(/К9/); // INV-205 К1: "правя липсващия main грешка вместо пропуснат тест"
+      expect(existsSync(join(dir, '.git', 'FETCH_HEAD'))).toBe(false); // INV-205 К1: "маха fetch"
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('INV-205 К1: with a local main, mainBase gives the merge base and does not fetch', () => {
+    const dir = tempRepo(true);
+    try {
+      expect(mainBase(dir)).toBe(git(['rev-parse', 'main'], dir)); // the branch starts at main's only commit
+      expect(existsSync(join(dir, '.git', 'FETCH_HEAD'))).toBe(false); // INV-205 К1: "маха fetch"
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('К9: the branch changes only the contract and the client of the web', () => {
   test('К9: every file changed against main is in packages/shared/** or apps/web/src/shared/api/** (or .gitleaksignore)', (ctx) => {
@@ -302,11 +345,7 @@ describe('К9: the branch changes only the contract and the client of the web', 
       ctx.skip(); // compares the INV-160 branch with main
       return;
     }
-    const base = mainBase();
-    if (base === null) {
-      ctx.skip(); // no main to compare with
-      return;
-    }
+    const base = mainBase(); // INV-205 К1: throws when main is missing, so К9 fails instead of being skipped
     const tracked = (git(['diff', '--name-only', '--no-renames', base]) ?? '').split('\n');
     const untracked = (git(['ls-files', '-o', '--exclude-standard']) ?? '').split('\n');
     const changed = [...tracked, ...untracked].filter((f) => f !== '');
@@ -319,11 +358,7 @@ describe('К9: the branch changes only the contract and the client of the web', 
       ctx.skip(); // compares the INV-160 branch with main
       return;
     }
-    const base = mainBase();
-    if (base === null) {
-      ctx.skip(); // no main to compare with
-      return;
-    }
+    const base = mainBase(); // INV-205 К1: throws when main is missing, so К9 fails instead of being skipped
     const diff = (git(['diff', '--unified=0', base, '--', GITLEAKS_IGNORE]) ?? '').split('\n');
     const removed = diff.filter((l) => l.startsWith('-') && !l.startsWith('---'));
     const added = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1).trim());
