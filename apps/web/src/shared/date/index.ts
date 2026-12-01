@@ -7,6 +7,7 @@ export {
   daysInMonth,
   formatDate,
   formatDateSofia,
+  formatDayMonth,
   formatPeriod,
   formatTimeSofia,
   isLeapYear,

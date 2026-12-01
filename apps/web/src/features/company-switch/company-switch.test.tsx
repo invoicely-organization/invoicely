@@ -14,6 +14,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { dashboardOf } from '../../shared/api/mocks/dashboard.mocks';
 import { handlers } from '../../shared/api/mocks/handlers';
 import { rememberCompany } from './recent-companies';
 
@@ -38,7 +39,7 @@ interface Firm {
   readonly companyId: string;
   readonly companyName: string;
   readonly eik: string;
-  readonly role: string;
+  readonly role: 'accountant';
   readonly phone: string;
 }
 
@@ -47,7 +48,7 @@ const firm = (n: number, companyName: string, eik: string, phone: string): Firm 
   companyId: `0193e5a2-7b3c-7d4e-8f50-6a7b8c9d91${String(n).padStart(2, '0')}`,
   companyName,
   eik,
-  role: 'workspace_owner',
+  role: 'accountant',
   phone,
 });
 const FIRMA_A = firm(1, 'Фирма А ЕООД', '203456783', '+359 2 000 0000');
@@ -57,6 +58,11 @@ const FIRMA_G = firm(4, 'Фирма Г ЕООД', '204567893', '+359 56 000 000'
 const FIRMA_D = firm(5, 'Фирма Д ЕООД', '207345613', '+359 62 000 000');
 const FIRMA_E = firm(6, 'Фирма Е ЕООД', '208456125', '+359 64 000 000');
 const ALL = [FIRMA_A, FIRMA_B, FIRMA_V, FIRMA_G, FIRMA_D, FIRMA_E];
+// The state of each firm on the dashboard (INV-88): Фирма А is red, Фирма Б yellow, the others green.
+const STATES = new Map<string, 'red' | 'yellow' | 'green'>([
+  [FIRMA_A.companyId, 'red'],
+  [FIRMA_B.companyId, 'yellow'],
+]);
 // A firm of another workspace (К9): the api never gives it to this user.
 const FOREIGN = firm(9, 'Фирма Ж ЕООД', '175074752', '+359 2 999 9999');
 
@@ -108,8 +114,9 @@ const server = setupServer(
     const needle = q.trim().toLocaleLowerCase('bg');
     const items = state.companies
       .filter((c) => needle === '' || c.companyName.toLocaleLowerCase('bg').includes(needle) || c.eik.includes(needle))
-      .map(({ companyId, companyName, eik, role }) => ({ companyId, companyName, eik, role }));
-    return HttpResponse.json({ companies: { items, nextCursor: null } });
+      .map(({ companyId, companyName, eik, role }) => ({ companyId, companyName, eik, role, state: STATES.get(companyId) ?? 'green' }));
+    // The answer of the contract (INV-88): the firms with their state.
+    return HttpResponse.json(dashboardOf(items));
   }),
   http.get(`${API_URL}/api/v1/companies/:companyId`, ({ params }) => {
     const f = state.companies.find((c) => c.companyId === params['companyId']);
@@ -171,9 +178,14 @@ async function switcherReads(text: string): Promise<HTMLElement> {
   return switcher();
 }
 
+// The search field of the menu: the one in the floating panel (role "dialog"); on "/" the dashboard has a search field
+// of the same name (INV-88 К18).
+const menuSearchFields = () =>
+  screen.queryAllByRole('searchbox', { name: T.search }).filter((f) => f.closest('[role="dialog"]') !== null);
+
 // The open menu: the floating panel (role "dialog") with the search field.
 function menu(): HTMLElement {
-  const box = screen.getByRole('searchbox', { name: T.search }).closest<HTMLElement>('[role="dialog"]');
+  const box = menuSearchFields()[0]?.closest<HTMLElement>('[role="dialog"]') ?? null;
   if (box === null) throw new Error('the search field is not in a panel');
   return box;
 }
@@ -182,7 +194,7 @@ async function openMenu(): Promise<HTMLElement> {
   await act(async () => {
     fireEvent.click(switcher());
   });
-  await screen.findByRole('searchbox', { name: T.search }, WAIT);
+  await waitFor(() => expect(menuSearchFields()).toHaveLength(1), WAIT);
   return menu();
 }
 
@@ -196,7 +208,7 @@ const namesIn = (list: HTMLElement) =>
     .map((b) => ALL.concat(FOREIGN).find((f) => b.textContent?.includes(f.companyName))?.companyName ?? b.textContent);
 
 async function search(text: string): Promise<void> {
-  fireEvent.change(screen.getByRole('searchbox', { name: T.search }), { target: { value: text } });
+  fireEvent.change(within(menu()).getByRole('searchbox', { name: T.search }), { target: { value: text } });
   await waitFor(() => expect(state.queries).toContain(text), WAIT);
 }
 
@@ -377,7 +389,7 @@ test('К8: in the menu the arrows move between the search field and the rows, an
   await act(async () => {
     fireEvent.keyDown(field, { key: 'Escape' });
   });
-  await waitFor(() => expect(screen.queryByRole('searchbox', { name: T.search })).toBeNull(), WAIT);
+  await waitFor(() => expect(menuSearchFields()).toHaveLength(0), WAIT);
   expect(document.activeElement).toBe(switcher());
   expect(switcher().getAttribute('aria-expanded')).toBe('false');
 });
@@ -392,11 +404,11 @@ test('К8: Esc in the search field with a text first empties it and keeps the me
     fireEvent.keyDown(field, { key: 'Escape' });
   });
   expect(field).toHaveProperty('value', '');
-  expect(screen.getByRole('searchbox', { name: T.search })).toBe(field);
+  expect(menuSearchFields()[0]).toBe(field);
   await act(async () => {
     fireEvent.keyDown(field, { key: 'Escape' });
   });
-  await waitFor(() => expect(screen.queryByRole('searchbox', { name: T.search })).toBeNull(), WAIT);
+  await waitFor(() => expect(menuSearchFields()).toHaveLength(0), WAIT);
   expect(document.activeElement).toBe(switcher());
 });
 
@@ -459,6 +471,42 @@ test('К13: under the name of a firm is its ЕИК: „ЕИК 203456783“', asy
   await switcherReads(T.allFirms);
   const box = await openMenu();
   for (const f of ALL) expect(row(box, f).textContent).toContain(T.eik(f.eik));
+});
+
+test('INV-88 К27: under the name of each firm, after its ЕИК, is „ · {state}“ in the words of the dashboard', async () => {
+  await openApp('/');
+  await switcherReads(T.allFirms);
+  const box = await openMenu();
+  expect(row(box, FIRMA_A).textContent).toContain(`${T.eik(FIRMA_A.eik)} · спешно`);
+  expect(row(box, FIRMA_B).textContent).toContain(`${T.eik(FIRMA_B.eik)} · има работа`);
+  for (const f of [FIRMA_V, FIRMA_G, FIRMA_D, FIRMA_E]) expect(row(box, f).textContent).toContain(`${T.eik(f.eik)} · наред`);
+});
+
+test('INV-88 К13, INV-90 К2: with more than 100 firms (pages of 100) the menu has every one of them, the 101st too', async () => {
+  const many = Array.from({ length: 105 }, (_, i) => ({
+    companyId: `0193e5a2-7b3c-7d4e-8f50-6a7b8c9e${String(i).padStart(4, '0')}`,
+    companyName: `Фирма ${String(i + 1).padStart(3, '0')} ЕООД`,
+    eik: String(999100000 + i),
+    role: 'accountant' as const,
+  }));
+  server.use(
+    http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, ({ request }) => {
+      const cursor = Number(new URL(request.url).searchParams.get('cursor') ?? '0');
+      const page = dashboardOf(many);
+      return HttpResponse.json({
+        ...page,
+        companies: { items: many.slice(cursor, cursor + 100).map((c) => ({ ...c, state: 'green', nextAction: null })), nextCursor: cursor === 0 ? '100' : null },
+      });
+    }),
+  );
+  try {
+    await openApp('/');
+    await switcherReads(T.allFirms);
+    const box = await openMenu();
+    await waitFor(() => expect(within(box).getByRole('button', { name: /Фирма 105 ЕООД/ })).toBeTruthy(), WAIT);
+  } finally {
+    server.resetHandlers(); // the tests after this one answer with the firms of `state`
+  }
 });
 
 test('К14, К15: on every screen after the login the top starts with the logo (the mark and „Invoicely“, a link to /) and right after it the pill of the switcher', async () => {
@@ -526,11 +574,11 @@ test('К17: the choice of a firm or of „Всички фирми“ closes the 
   await openApp(card(FIRMA_A));
   await onCard(FIRMA_A);
   await choose(row(await openMenu(), FIRMA_B));
-  await waitFor(() => expect(screen.queryByRole('searchbox', { name: T.search })).toBeNull(), WAIT);
+  await waitFor(() => expect(menuSearchFields()).toHaveLength(0), WAIT);
   expect(switcher().getAttribute('aria-expanded')).toBe('false');
 
   await choose(allFirmsRow(await openMenu()));
-  await waitFor(() => expect(screen.queryByRole('searchbox', { name: T.search })).toBeNull(), WAIT);
+  await waitFor(() => expect(menuSearchFields()).toHaveLength(0), WAIT);
   expect(switcher().getAttribute('aria-expanded')).toBe('false');
 });
 

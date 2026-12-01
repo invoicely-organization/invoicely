@@ -40,7 +40,7 @@ const T = {
   logout: 'Изход', // К2, К10
   noCompanies: 'Още нямаш фирми', // К3, К10
   brand: 'Invoicely', // К2: "„Invoicely“ вляво"
-  companies: 'Фирми', // К3: "„Фирми“ показва заглавие"
+  companies: 'Табло', // К3: "„Фирми“ показва заглавие"; the screen is „Табло“ since INV-88 К18
 };
 
 const WAIT = 15_000;
@@ -410,7 +410,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
   });
 
   // К3 / staging step 3 --------------------------------------------------------------------------------------------
-  test('К3: with no companies "Фирми" shows a heading and "Още нямаш фирми" in a card, not bare text', { timeout: 60_000 }, async () => {
+  test('К3: with no companies "Табло" (was "Фирми", INV-88 К18) shows a heading and "Още нямаш фирми" in a card, not bare text', { timeout: 60_000 }, async () => {
     const { context, page } = await open('/');
     try {
       await logIn(page);
@@ -436,7 +436,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
         return null;
       });
       assert.ok(card, `"${T.noCompanies}" is not inside a card (a rounded box on its own surface) (К3)`);
-      assertNoBrowserDefault(await looks(page.locator('button, input, select, textarea')), 'К3: "Фирми"');
+      assertNoBrowserDefault(await looks(page.locator('button, input, select, textarea')), 'К3: "Табло"');
     } finally {
       await context.close();
     }
@@ -495,13 +495,18 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
   });
 
   // К9 / staging step 4 --------------------------------------------------------------------------------------------
-  // Remember how every focusable element looks without focus, then Tab through the page and compare.
+  // Remember how every focusable element looks without focus, then Tab through the page and compare. A field whose
+  // frame is its wrapper (the search field of shared/ui, INV-215: the pill with the magnifier turns its outline dark
+  // with `focus-within`) shows the focus on that wrapper, so the look of the parent is remembered too.
   async function snapshotFocusables(page) {
     await page.evaluate(() => {
       const map = new WeakMap();
+      const look = (node) => {
+        const cs = getComputedStyle(node);
+        return { shadow: cs.boxShadow, outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`, border: cs.borderTopColor };
+      };
       for (const el of document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')) {
-        const cs = getComputedStyle(el);
-        map.set(el, { shadow: cs.boxShadow, outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`, border: cs.borderTopColor });
+        map.set(el, { ...look(el), parent: el.parentElement ? look(el.parentElement) : null });
       }
       globalThis.__inv100Unfocused = map;
     });
@@ -516,13 +521,18 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
       const outline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
       const shadow = cs.boxShadow !== 'none' && (!was || cs.boxShadow !== was.shadow);
       const border = Boolean(was) && cs.borderTopColor !== was.border;
+      // The frame of the field is its wrapper: its shadow or outline changes with the focus inside it.
+      const p = el.parentElement ? getComputedStyle(el.parentElement) : null;
+      const frame =
+        el.tagName.toLowerCase() === 'input' && Boolean(p) && Boolean(was?.parent) &&
+        (p.boxShadow !== was.parent.shadow || `${p.outlineStyle} ${p.outlineWidth} ${p.outlineColor}` !== was.parent.outline);
       return {
         tag: el.tagName.toLowerCase(),
         control: ['button', 'input', 'select', 'textarea'].includes(el.tagName.toLowerCase()) || el.getAttribute('role') === 'button',
         name: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? el.getAttribute('name') ?? '',
         label: el.labels?.[0]?.textContent?.trim() ?? '',
         menu: el.getAttribute('aria-haspopup') === 'menu',
-        visible: outline || shadow || border,
+        visible: outline || shadow || border || frame,
       };
     });
 
@@ -554,7 +564,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
     }
   });
 
-  test('К9: login with Tab and Enter only, then on "Фирми" the avatar gets visible focus and opens with Enter', { timeout: 60_000 }, async () => {
+  test('К9: login with Tab and Enter only, then on "Табло" the avatar gets visible focus and opens with Enter', { timeout: 60_000 }, async () => {
     const { context, page } = await open('/');
     try {
       const l = loc(page);
@@ -568,7 +578,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
       await page.keyboard.press('Enter');
       await seen(l.noCompanies, `"${T.noCompanies}" after a keyboard-only login`);
       await snapshotFocusables(page);
-      const controls = await tabThrough(page, 8, '"Фирми"');
+      const controls = await tabThrough(page, 8, '"Табло"');
       assert.ok(controls.some((c) => c.menu), 'Tab never reached the avatar menu in the top bar (К9, К2)');
       // Back to the avatar and open it with Enter.
       for (let i = 0; i < 10 && !(await focused(page))?.menu; i += 1) await page.keyboard.press('Shift+Tab');
@@ -590,7 +600,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
     }
   });
 
-  test('К9: axe finds no serious or critical violation on "Фирми", with the avatar menu closed and open', { timeout: 60_000 }, async () => {
+  test('К9: axe finds no serious or critical violation on "Табло", with the avatar menu closed and open', { timeout: 60_000 }, async () => {
     const { context, page } = await open('/');
     try {
       await logIn(page);

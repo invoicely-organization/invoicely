@@ -43,6 +43,11 @@ export const VERIFIED_BY = [
 ] as const;
 export type VerifiedBy = (typeof VERIFIED_BY)[number];
 
+// The role of a user in one company (ADR-004 "Роли"): `accountant` works with the company, `company_owner` only views his
+// own (after v1). In the contract since INV-88 (the role of a firm on the dashboard); the table company_access keeps it.
+export const COMPANY_ACCESS_ROLES = ['accountant', 'company_owner'] as const;
+export type CompanyAccessRole = (typeof COMPANY_ACCESS_ROLES)[number];
+
 // The severity of a finding (ADR-003 §17). An AI finding is never `blocking` or `critical` (ADR-010).
 export const FINDING_SEVERITIES = ['blocking', 'critical', 'warning', 'info'] as const;
 export type FindingSeverity = (typeof FINDING_SEVERITIES)[number];

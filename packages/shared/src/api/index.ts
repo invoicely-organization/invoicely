@@ -6,6 +6,7 @@ export * from './company-start.ts';
 export * from './company-memory.ts';
 export * from './counterparties.ts';
 export * from './countries.ts';
+export * from './dashboard.ts';
 export * from './document-bricks.ts';
 export * from './document-upload.ts';
 export * from './documents.ts';

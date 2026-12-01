@@ -1,7 +1,7 @@
 // The tables of module tasks (ADR-011): deadlines, tasks and company_states (ADR-003 §17; the rules are ADR-010 "Задачи"
 // and "Приоритет по законовия срок"; INV-86). RLS, the grants, the foreign keys to the tables of other modules and the
 // audit triggers are in the SQL migrations, so this schema does not import the tables of another module.
-import { FINDING_SEVERITIES } from '@invoicely/shared';
+import { DASHBOARD_STATES, FINDING_SEVERITIES, NEXT_ACTION_KINDS } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { check, date, index, integer, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, oneOf } from '../app-schema.js';
@@ -93,10 +93,33 @@ export const tasks = app.table(
   ],
 );
 
-// The state of a company for the dashboard, one row per company (ADR-003 §17). INV-86 keeps only refreshed_at, the
-// "Последна проверка" of the screens; the state, the next action and the counts come with INV-88.
-export const companyStates = app.table('company_states', {
-  companyId: uuid('company_id').primaryKey(),
-  refreshedAt: timestamp('refreshed_at', { withTimezone: true }),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+// The state of a company for the dashboard, one row per company (ADR-003 §17): refreshed_at, the "Последна проверка" of
+// the screens (INV-86), and what tasks.refresh and the end of every handover of findings count (INV-88; ADR-001 §8): the
+// state (red, yellow, green), the one next action (a rule of a legal deadline with its period, `findings` or
+// `documents_review`), the nearest legal deadline without a submission and the counts of the open blocking, critical
+// and warning findings and of the documents to review (0 until M3). The dashboard only reads them.
+export const companyStates = app.table(
+  'company_states',
+  {
+    companyId: uuid('company_id').primaryKey(),
+    refreshedAt: timestamp('refreshed_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    state: text('state', { enum: DASHBOARD_STATES }).notNull().default('green'),
+    nextActionKind: text('next_action_kind', { enum: NEXT_ACTION_KINDS }),
+    nextActionPeriod: text('next_action_period'),
+    nextDueDate: date('next_due_date', { mode: 'string' }),
+    blockingFindings: integer('blocking_findings').notNull().default(0),
+    criticalFindings: integer('critical_findings').notNull().default(0),
+    warningFindings: integer('warning_findings').notNull().default(0),
+    documentsToReview: integer('documents_to_review').notNull().default(0),
+  },
+  (t) => [
+    check('company_states_state_check', oneOf(t.state, DASHBOARD_STATES)),
+    check('company_states_next_action_kind_check', oneOf(t.nextActionKind, NEXT_ACTION_KINDS)),
+    check('company_states_next_action_period_check', sql`${sql.identifier(t.nextActionPeriod.name)} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check(
+      'company_states_counts_check',
+      sql`${sql.identifier(t.blockingFindings.name)} >= 0 and ${sql.identifier(t.criticalFindings.name)} >= 0 and ${sql.identifier(t.warningFindings.name)} >= 0 and ${sql.identifier(t.documentsToReview.name)} >= 0`,
+    ),
+  ],
+);

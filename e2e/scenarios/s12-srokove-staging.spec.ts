@@ -5,7 +5,8 @@ import { expect, logIn, test } from '../support/test';
 import { apiUrl, isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
 import { CARD_URL, companyIdFromUrl, createCompany, FIRMA_A, workspaceIdOf } from '../support/companies';
-import { D, lastCheckTime, whileRefreshHeld } from '../support/deadlines';
+import { D, deadlinesPath, lastCheckTime, whileRefreshHeld } from '../support/deadlines';
+import { firmRow } from '../support/dashboard';
 
 // The time of the api: the clock of the test stack where it exists (locally, and when e2e/framework/staging.spec.ts runs
 // this scenario against the local stack); on staging that route is 404 and the api keeps the real time.
@@ -29,10 +30,13 @@ test('S-12 Сроковете и „Провери сега“ на staging', { 
   await test.step('1. Влизам и отварям „Срокове“ на Фирма А ЕООД: поне един срок „… за ММ.ГГГГ, до ДД.ММ.ГГГГ“', async () => {
     await page.goto(web('/'));
     await logIn(page, account);
-    await page.getByText('Фирма А ЕООД').first().click();
+    // INV-88 К26: the row of the firm in the list „Всички фирми“ opens its „Задачи“; „Срокове“ is opened by its address
+    // until the menu of the firm (INV-109) is on the screens of a firm. The name is looked for in the list only: „Днес“
+    // and „Следващите 7 дни“ above it name the firms too.
+    await firmRow(page, 'Фирма А ЕООД').getByText('Фирма А ЕООД', { exact: true }).click();
     await expect(page).toHaveURL(CARD_URL);
     companyId = companyIdFromUrl(page.url());
-    await page.getByRole('link', { name: D.deadlines, exact: true }).click();
+    await page.goto(web(deadlinesPath(companyId)));
     await expect(page.getByRole('heading', { level: 1, name: D.deadlines, exact: true })).toBeVisible();
     await expect(page.getByText(/ за \d{2}\.\d{4}$/).first()).toBeVisible({ timeout: 60_000 }); // INV-86 К1
     await expect(page.getByText(/^до \d{2}\.\d{2}\.\d{4}/).first()).toBeVisible(); // К1

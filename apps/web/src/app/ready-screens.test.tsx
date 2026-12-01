@@ -9,6 +9,7 @@
 // „Мария Тестова“.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { dashboardOf } from '../shared/api/mocks/dashboard.mocks';
 import { setupServer } from 'msw/node';
 import { toast as sonnerToast } from 'sonner';
 import type { ReactElement } from 'react';
@@ -105,7 +106,7 @@ const server = setupServer(
   }),
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/members`, () => HttpResponse.json({ items: [], nextCursor: null })),
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/invitations`, () => HttpResponse.json({ items: [], nextCursor: null })),
-  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, () => HttpResponse.json({ companies: { items: [], nextCursor: null } })),
+  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, () => HttpResponse.json(dashboardOf([]))),
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/transfers`, () => HttpResponse.json({ items: [], nextCursor: null })),
   http.get(`${API_URL}/api/v1/companies/:companyId`, () => {
     state.companyGets += 1;

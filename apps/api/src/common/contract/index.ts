@@ -18,12 +18,11 @@ export const M1_ROUTES: readonly string[] = [
   'POST /api/v1/workspaces/{workspaceId}/invitations',
   'DELETE /api/v1/workspaces/{workspaceId}/invitations/{id}',
   'POST /api/v1/invitations/{token}/accept',
-  // INV-82 adds the routes of companies and the list of the dashboard of ADR-002 §9 (M1, Фирми); the registry by ЕИК
-  // moved to the registry of packages/shared with INV-132.
+  // INV-82 adds the routes of companies of ADR-002 §9 (M1, Фирми); the registry by ЕИК moved to the registry of
+  // packages/shared with INV-132, the dashboard with INV-88 (getDashboard).
   'POST /api/v1/workspaces/{workspaceId}/companies',
   'GET /api/v1/companies/{companyId}',
   'PATCH /api/v1/companies/{companyId}',
-  'GET /api/v1/workspaces/{workspaceId}/dashboard',
   // INV-84: the findings of a company (ADR-002 §9, Находки; M1).
   'GET /api/v1/companies/{companyId}/findings',
   'POST /api/v1/companies/{companyId}/findings/{findingId}/dismiss',

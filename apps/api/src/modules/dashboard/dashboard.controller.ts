@@ -1,24 +1,22 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { z } from 'zod';
-import { workspaceParamsSchema } from '@invoicely/shared';
+import { type Dashboard, type DashboardQuery, dashboardQuerySchema, workspaceParamsSchema } from '@invoicely/shared';
+import type { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
 import { ZodValidationPipe } from '../../common/validation/index.js';
-import { type Dashboard, DashboardService } from './dashboard.service.js';
+import { DashboardService } from './dashboard.service.js';
 
-const dashboardQuery = z.object({ q: z.string().max(200).optional() });
-
-// Thin handler (ADR-002 §3). An M1 route, in M1_ROUTES of common/contract until it moves to the registry.
+// Thin handler (ADR-002 §3): the route getDashboard of the registry (packages/shared, dashboard.ts; INV-88).
 @Controller()
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
 
-  // GET /api/v1/workspaces/{workspaceId}/dashboard?q= (ADR-002 §9; ADR-001 §8).
+  // GET /api/v1/workspaces/{workspaceId}/dashboard?q=&state=&cursor= (ADR-002 §9; ADR-001 §8).
   @Get('workspaces/:workspaceId/dashboard')
   get(
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
-    @Query(new ZodValidationPipe(dashboardQuery)) query: z.infer<typeof dashboardQuery>,
+    @Query(new ZodValidationPipe(dashboardQuerySchema)) query: DashboardQuery,
   ): Promise<Dashboard> {
-    return this.dashboard.get(user, params.workspaceId, query.q ?? '');
+    return this.dashboard.get(user, params.workspaceId, query);
   }
 }

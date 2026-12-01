@@ -5,6 +5,7 @@ import { expect, loggedIn, logIn, logOut, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
 import { C, createCompany, EIK, FIRMA_A, FIRMA_V, searchBox } from '../support/companies';
+import { firmRow } from '../support/dashboard';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -20,7 +21,8 @@ test('S-06 Чужда кантора вижда „Нямаш достъп до 
     await expect(page.getByText('Фирма В ЕООД').first()).toBeVisible(); // his own list is there
     await expect(page.getByText('Фирма А ЕООД')).toHaveCount(0); // INV-82 К12
     await searchBox(page).fill(EIK.firmaA);
-    await expect(page.getByText('Фирма В ЕООД')).toHaveCount(0);
+    // INV-88: „Днес“ and „Следващите 7 дни“ keep naming his companies whatever the search; the search empties the list.
+    await expect(firmRow(page, 'Фирма В ЕООД')).toHaveCount(0);
     await expect(page.getByText('Фирма А ЕООД')).toHaveCount(0); // К12: "и при търсене с ЕИК-а ѝ"
   });
 

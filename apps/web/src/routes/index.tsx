@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
-import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
-import { DashboardScreen } from '../screens/dashboard';
+import { createRoute, lazyRouteComponent, useNavigate } from '@tanstack/react-router';
+import { type DashboardSearch, DashboardScreen } from '../screens/dashboard';
+import { GetDashboardState } from '../shared/api/generated/model';
 import { useHomeScreen } from '../screens/home';
 import { PageState } from '../shared/components';
 import { appRoute } from './app';
@@ -14,8 +15,12 @@ const FirstCompanyScreen = lazyRouteComponent(() => import('../screens/first-com
 // (INV-88 rewrites the dashboard).
 function IndexRouteComponent() {
   const home = useHomeScreen();
+  const search = indexRoute.useSearch();
+  const navigate = useNavigate();
   if (home.kind === 'loading') return <PageState kind="loading" />;
-  if (home.kind === 'dashboard') return <DashboardScreen />;
+  if (home.kind === 'dashboard') {
+    return <DashboardScreen search={search} onSearchChange={(next) => void navigate({ to: '/', search: next, replace: true })} />;
+  }
   return (
     <Suspense fallback={<PageState kind="loading" />}>
       <FirstCompanyScreen workspaceId={home.workspaceId} onToDashboard={home.toDashboard} />
@@ -23,8 +28,23 @@ function IndexRouteComponent() {
   );
 }
 
+// The filters of the list of „Табло“ are in the address (ADR-001 §2: the screen "държи филтрите в адреса"; INV-88 К1,
+// К7, К10): "/?state=red&q=фирма". Checked by hand, not with zod: this file is in the initial load (ADR-001 §15).
+const FILTERS: readonly unknown[] = Object.values(GetDashboardState);
+
+function isFilter(value: unknown): value is NonNullable<DashboardSearch['state']> {
+  return FILTERS.includes(value);
+}
+
+function dashboardSearch(search: Record<string, unknown>): DashboardSearch {
+  const state = search['state'];
+  const q = search['q'];
+  return { ...(isFilter(state) ? { state } : {}), ...(typeof q === 'string' && q !== '' ? { q } : {}) };
+}
+
 export const indexRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
+  validateSearch: dashboardSearch,
   component: IndexRouteComponent,
 });

@@ -6,7 +6,8 @@ import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
 import { C, companyIdFromUrl, createCompany, FIRMA_A, FIRMA_B, workspaceIdOf } from '../support/companies';
-import { openSection } from '../support/periods';
+import { firmRow as dashboardRow } from '../support/dashboard';
+import { deadlinesPath } from '../support/deadlines';
 import { allFirmsRow, firmRow, group, logo, menu, menuSearch, namesIn, openMenu, S, switcher, unsavedQuestion } from '../support/switcher';
 
 const A = 'Фирма А ЕООД';
@@ -39,10 +40,13 @@ test('S-16 Превключвам фирма от менюто горе', { tag:
   });
 
   await test.step('2. Отварям Фирма А ЕООД и „Срокове“: горе е „Фирма А ЕООД“', async () => {
-    await page.getByRole('main').getByText(A, { exact: true }).first().click();
-    await expect(page).toHaveURL(new RegExp(`/c/${UUID}$`));
+    // INV-88 К26: the row of the firm in the list „Всички фирми“ opens its „Задачи“ („Днес“ and „Следващите 7 дни“
+    // above the list name the firms too); „Срокове“ is opened by its address until the menu of the firm (INV-109) is on
+    // the screens of a firm.
+    await dashboardRow(page, A).getByText(A, { exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/c/${UUID}/tasks$`));
     idA = companyIdFromUrl(page.url());
-    await openSection(page, S.deadlines);
+    await page.goto(web(deadlinesPath(idA)));
     await expect(page).toHaveURL(new RegExp(`/c/${idA}/deadlines$`));
     await expect(switcher(page)).toHaveText(A); // К1
   });

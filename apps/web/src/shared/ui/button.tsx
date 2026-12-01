@@ -5,7 +5,8 @@ import { cn } from './utils';
 
 // The look of the prototype: every button is a pill. `default` is the one main action of a screen (orange), `outline` the
 // ordinary button (white with an outline that turns dark on hover), `inverse` the dark one, `link` dark text underlined
-// in the colour of the lines. Buttons are never green; red is only for a destructive confirmation.
+// in the colour of the lines (size `inline` inside a line of text). Buttons are never green; red is only for a
+// destructive confirmation.
 // К8: every colour of the button is a token (bg-primary, text-primary-foreground, ring-ring), so a change of --primary
 // in the theme changes every primary button and its focus ring. No colour transition: a change of the token shows at
 // once, not after an animation.
@@ -27,6 +28,10 @@ const buttonVariants = cva(
         sm: 'h-8 px-3.5 text-xs',
         lg: 'h-12 px-5.5 text-lg',
         icon: 'size-10',
+        // A link inside a line of text (with `link`): no height and no padding of its own, and it wraps with the line (a
+        // long name on a phone), e.g. the names of the firms in
+        // „12 фирми: Фирма А ЕООД, Фирма Б ООД и др.“ on „Табло“ (INV-88; the prototype's `.link`).
+        inline: 'h-auto whitespace-normal px-0 align-baseline',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

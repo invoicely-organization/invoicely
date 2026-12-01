@@ -10,7 +10,7 @@ import {
   LEGAL_DEADLINE_CODES,
   sofiaDate,
 } from '@invoicely/domain/calendar';
-import { compareTasks, findingMakesTask, taskPriority } from '@invoicely/domain/tasks';
+import { type CompanySummary, compareTasks, companySummary, findingMakesTask, taskPriority } from '@invoicely/domain/tasks';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { type CompanyTx, Database, type SystemCompanyTx, type SystemTx, uuidV7 } from '../../common/db/index.js';
@@ -34,8 +34,8 @@ export interface OpenFinding {
   readonly period: string | null;
 }
 
-// The scenarios of module tasks (ADR-010 "Задачи"; ADR-002 §6, §9; INV-86); the only writer of deadlines, tasks and
-// company_states (ADR-011).
+// The scenarios of module tasks (ADR-010 "Задачи"; ADR-002 §6, §9; INV-86, INV-88); the only writer of deadlines, tasks
+// and company_states (ADR-011).
 @Injectable()
 export class TasksService {
   constructor(
@@ -55,8 +55,9 @@ export class TasksService {
   // The deadlines, their tasks and the time of the company (ADR-002 §6 `tasks.refresh`): the month after the current
   // one (ADR-005 §1, ensureNextMonth); the legal deadlines from the month of the start date to 3 months ahead, by the
   // rules and the non-working days (INV-81), each with the version of its rule; the ones that no longer apply dropped;
-  // one open task per open deadline; then company_states.refreshed_at. Idempotent: a second run with the same data
-  // changes nothing but the time (К15). Also called at the end of checks.run, in its transaction.
+  // one open task per open deadline; then company_states: refreshed_at and the state of the company for the dashboard
+  // (INV-88). Idempotent: a second run with the same data changes nothing but the time (К15). Also called at the end of
+  // checks.run, in its transaction.
   async refreshInTx(tx: Tx): Promise<Date> {
     await repository.lockRefresh(tx);
     const at = this.clock.now();
@@ -72,7 +73,7 @@ export class TasksService {
       await repository.dropOtherDeadlines(tx, rows.map((r) => r.id), at);
       await this.syncDeadlineTasks(tx, rows, at);
     }
-    await repository.touchRefreshed(tx, at);
+    await repository.touchRefreshed(tx, at, await this.summary(tx, at));
     return at;
   }
 
@@ -108,6 +109,8 @@ export class TasksService {
         await repository.syncFindingTask(tx, f.id, { title: f.message, severity: f.severity, priority }, at);
       }
     }
+    // INV-88: a finding changes the state of the company on the dashboard at once, not only at the next refresh.
+    await repository.writeState(tx, at, await this.summary(tx, at));
   }
 
   // The handler of tasks.nightly (ADR-002 §6): for every company, one tasks.refresh and the checks of its open periods,
@@ -239,6 +242,17 @@ export class TasksService {
       );
     }
     await repository.syncDeadlineTaskDates(tx, at);
+  }
+
+  // The state of the company for the dashboard, its next action and the counts (INV-88; ADR-001 §8), from its open
+  // deadlines and finding tasks of this transaction. The documents to review come with M3 (0 in M1).
+  private async summary(tx: Tx, at: Date): Promise<CompanySummary> {
+    return companySummary({
+      today: sofiaDate(at),
+      deadlines: await repository.openDeadlines(tx),
+      findings: await repository.openFindingCounts(tx),
+      documentsToReview: 0,
+    });
   }
 
   private async reference(tx: Tx): Promise<{ rules: DeadlineRuleVersion[]; holidays: string[] }> {
