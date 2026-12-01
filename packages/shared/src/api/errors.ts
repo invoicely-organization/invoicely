@@ -39,6 +39,8 @@ export const ERROR_CODES = [
   'START_NUMBER_ALREADY_SET',
   'START_NUMBER_TOO_LOW',
   'START_NUMBER_REQUIRED',
+  // INV-116: no such document in the company.
+  'DOCUMENT_NOT_FOUND',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -52,6 +54,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   FX_RATE_NOT_FOUND: 404,
+  DOCUMENT_NOT_FOUND: 404,
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
   ALREADY_IN_WORKSPACE: 409,
