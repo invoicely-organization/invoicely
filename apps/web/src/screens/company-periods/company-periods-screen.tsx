@@ -23,6 +23,8 @@ export function CompanyPeriodsScreen({ companyId }: CompanyPeriodsScreenProps) {
       description={t.description}
       query={periods}
       loadError={t.loadError}
+      empty={t.empty}
+      isEmpty={(data) => data.items.length === 0}
     >
       {(data) => (
         <>

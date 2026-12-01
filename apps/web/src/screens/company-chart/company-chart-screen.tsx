@@ -21,6 +21,8 @@ export function CompanyChartScreen({ companyId }: CompanyChartScreenProps) {
       description={t.description}
       query={accounts}
       loadError={t.loadError}
+      empty={t.empty}
+      isEmpty={(data) => data.items.length === 0}
     >
       {(data) => (
         <Card>

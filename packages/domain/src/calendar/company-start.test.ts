@@ -18,7 +18,7 @@
 //       task's Agent notes).
 // - Dates are text 'YYYY-MM-DD' (LocalDate), months 'YYYY-MM' (YearMonth), as the rest of calendar.
 import { describe, expect, test } from 'vitest';
-import { checkStartDate, companyPeriods, firstFiscalYear } from './index.js';
+import { checkStartDate, companyPeriods, firstFiscalYear, sofiaDate } from './index.js';
 
 // "днес" of the task's examples: 30.11.2026 (Sofia).
 const TODAY = '2026-11-30';
@@ -41,6 +41,19 @@ describe('companyPeriods', () => {
 
   test('К1: on 01.12.2026 (Sofia) the default start 01.12.2026 gives 12.2026 and 01.2027', () => {
     expect(companyPeriods('2026-12-01', '2026-12-01')).toEqual(['2026-12', '2027-01']); // К1 date; "до месеца след текущия"
+  });
+});
+
+// Added to the tests of the task: "днес" of the api is the day in Bulgaria of the moment of its clock (ADR-001 §6).
+describe('sofiaDate', () => {
+  test('К1: 30.11.2026, 22:30 UTC is 01.12.2026 in Bulgaria; 21:59 UTC is still 30.11.2026', () => {
+    expect(sofiaDate(new Date('2026-11-30T22:30:00.000Z'))).toBe('2026-12-01'); // К1: "30.11.2026, 22:30 UTC"
+    expect(sofiaDate(new Date('2026-11-30T21:59:00.000Z'))).toBe('2026-11-30'); // EET, UTC+2
+  });
+
+  test('К1: in summer time (EEST, UTC+3) the day turns at 21:00 UTC', () => {
+    expect(sofiaDate(new Date('2026-06-30T21:00:00.000Z'))).toBe('2026-07-01');
+    expect(sofiaDate(new Date('2026-06-30T20:59:00.000Z'))).toBe('2026-06-30');
   });
 });
 

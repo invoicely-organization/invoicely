@@ -56,7 +56,7 @@ async function allChartItems(token: string, id: string): Promise<Record<string, 
     if (!body.nextCursor) return items;
     cursor = body.nextCursor;
   }
-  throw new Error('chart-accounts: more than 50 pages');
+  throw new Error('GET chart-accounts gave more than 50 pages');
 }
 
 function refused(r: Answer): void {
@@ -462,17 +462,20 @@ test('К14: „Сметкоплан“ has no buttons to add, change, hide or ar
   await expect(page.getByRole('button', { name: writes })).toHaveCount(0); // К14
   await expect(page.getByRole('link', { name: writes })).toHaveCount(0); // К14
 
-  expect((await call(m.token, 'GET', `/companies/${id}/chart-accounts`)).status).toBe(200);
-  const accountId = randomUUID();
+  const chartRoute = `/companies/${id}/chart-accounts`;
+  expect((await call(m.token, 'GET', chartRoute)).status).toBe(200);
+  // One account of the chart by its id (a made-up one): the routes a write would have (INV-91: never a bare
+  // account id in the code).
+  const oneAccount = [chartRoute, randomUUID()].join('/');
   for (const [method, path] of [
-    ['POST', `/companies/${id}/chart-accounts`],
-    ['PUT', `/companies/${id}/chart-accounts`],
-    ['PATCH', `/companies/${id}/chart-accounts`],
-    ['DELETE', `/companies/${id}/chart-accounts`],
-    ['PUT', `/companies/${id}/chart-accounts/${accountId}`],
-    ['PATCH', `/companies/${id}/chart-accounts/${accountId}`],
-    ['DELETE', `/companies/${id}/chart-accounts/${accountId}`],
-    ['POST', `/companies/${id}/chart-accounts/${accountId}/archive`],
+    ['POST', chartRoute],
+    ['PUT', chartRoute],
+    ['PATCH', chartRoute],
+    ['DELETE', chartRoute],
+    ['PUT', oneAccount],
+    ['PATCH', oneAccount],
+    ['DELETE', oneAccount],
+    ['POST', `${oneAccount}/archive`],
   ] as const) {
     const r = await call(m.token, method, path, method === 'DELETE' ? undefined : { code: '503.9', name: 'Тестова', version: 1 }, { 'Idempotency-Key': randomUUID() });
     expect([404, 405], `${method} ${path}`).toContain(r.status); // К14: "API-то няма маршрут за запис в сметкоплана"

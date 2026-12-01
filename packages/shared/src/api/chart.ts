@@ -3,8 +3,8 @@ import { CHART_ACCOUNT_TYPES, CHART_ANALYTICS } from '../enums.ts';
 import { companyParamsSchema, listOf, uuidSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
-// The chart of accounts of a company (INV-83; ADR-003 §9; ADR-012 §1 т. 1; ADR-002 §9). Read only in M1: sub-accounts,
-// hiding and archiving come with M4, so the registry has no route that writes it.
+// The chart of accounts of a company (INV-83; ADR-003 §9; ADR-012 §1 т. 1; ADR-002 §9). Read only in M1: the
+// sub-accounts come with M4, as do hiding and archiving, so the registry has no route that writes it.
 
 // The code of an account by the chart of НАП: 3 to 5 digits (ADR-003 §9).
 export const napAccountCodeSchema = z.string().regex(/^\d{3,5}$/);

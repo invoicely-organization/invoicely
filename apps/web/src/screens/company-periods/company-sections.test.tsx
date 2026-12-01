@@ -73,7 +73,8 @@ const T = {
   tooEarly: 'Датата на старт може да е най-рано 01.01.2026', // К9
 };
 
-const WAIT = { timeout: 5_000 };
+// The first render of the whole app imports the lazy screens; under the full parallel run it takes seconds.
+const WAIT = { timeout: 10_000 };
 const COMPANY_URL = `${API_URL}/api/v1/companies/:companyId`;
 
 const patches: unknown[] = [];
@@ -129,7 +130,8 @@ async function open(path: string): Promise<void> {
 }
 
 function rowOf(...texts: string[]): HTMLElement {
-  const found = screen.getAllByRole('row').find((r) => texts.every((t) => within(r).queryByText(t) !== null));
+  // A text may be in two cells of a row: 503 is the code and the code by НАП.
+  const found = screen.getAllByRole('row').find((r) => texts.every((t) => within(r).queryAllByText(t).length > 0));
   if (!found) throw new Error(`no row with ${texts.join(', ')}`);
   return found;
 }
@@ -146,7 +148,7 @@ function typeStartDate(text: string): void {
   fireEvent.blur(field);
 }
 
-describe('„Периоди“', () => {
+describe('„Периоди“', { timeout: 30_000 }, () => {
   test('К2, К3: the months 09.2026 to 12.2026, each with „Счетоводство“ and „ДДС“, all „отворен“, and the year 2026 from 01.01.2026 to 31.12.2026', async () => {
     await open(`/c/${COMPANY_ID}/periods`);
     await waitFor(() => rowOf('09.2026', T.accounting), WAIT);
@@ -171,7 +173,7 @@ describe('„Периоди“', () => {
   });
 });
 
-describe('„Сметкоплан“', () => {
+describe('„Сметкоплан“', { timeout: 30_000 }, () => {
   test('К5, К14: 503 „Разплащателна сметка в основна валута“, активна, with its code by НАП; no control writes the chart', async () => {
     await open(`/c/${COMPANY_ID}/chart-accounts`);
     await waitFor(() => rowOf('503'), WAIT);
@@ -196,7 +198,7 @@ describe('„Сметкоплан“', () => {
   });
 });
 
-describe('"Дата на старт" on the card', () => {
+describe('"Дата на старт" on the card', { timeout: 30_000 }, () => {
   test('К7: the card has the sections and the start date; a new date goes to the api with „Запиши“', async () => {
     await open(`/c/${COMPANY_ID}`);
     await waitFor(() => startDateField(), WAIT);

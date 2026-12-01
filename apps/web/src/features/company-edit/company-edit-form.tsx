@@ -1,11 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { checkStartDate } from '@invoicely/shared';
 import { type Company, companyKeys } from '../../entities/company';
 import { periodKeys } from '../../entities/period';
 import { ApiError, apiFetch } from '../../shared/api';
 import { DateInput, FormField, type VersionConflict, VersionConflictDialog, versionConflictOf } from '../../shared/components';
-import { formatDate, formatTimeSofia, todaySofia } from '../../shared/date';
+import { formatDate, formatTimeSofia } from '../../shared/date';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
 import { StartDateField, startDateError } from './start-date-field';
@@ -178,15 +177,12 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
     setConflict(null);
   }
 
-  // The limits of a start date the user changed, the same check as the api's (INV-83 К9; packages/shared). A text that
-  // is not a date is said by the field itself (DateInput) and reaches the form as an empty value.
+  // The limits of a start date the user changed (INV-83 К9). A text that is not a date is said by the field itself
+  // (DateInput) and reaches the form as an empty value.
   const startIssue =
     values.startDate === base.startDate || values.startDate === ''
       ? undefined
-      : startDateError(
-          checkStartDate({ startDate: values.startDate, registeredOn: base.registeredOn, today: todaySofia() }),
-          base.registeredOn === null ? null : formatDate(base.registeredOn),
-        );
+      : startDateError(values.startDate, base.registeredOn);
   const startBlocked = values.startDate === '' || startIssue !== undefined;
 
   const mineAgainstTheirs =

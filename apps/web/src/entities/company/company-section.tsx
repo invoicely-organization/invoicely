@@ -22,6 +22,9 @@ interface CompanySectionProps<T> {
   readonly description: string;
   readonly query: SectionQuery<T>;
   readonly loadError: string;
+  // The text of the empty state (ADR-001 §13), shown when `isEmpty` says the data has nothing to show.
+  readonly empty: string;
+  readonly isEmpty: (data: T) => boolean;
   readonly children: (data: T) => ReactNode;
 }
 
@@ -30,9 +33,10 @@ function isForbidden(error: unknown): boolean {
 }
 
 // A read-only section of the card of a company (INV-83: „Периоди“, „Сметкоплан“): the name of the company, the
-// sections, the title and the data, with the states of ADR-001 §13. Without an access the api answers 403 and nothing
+// sections, the title and the data, with the four states of ADR-001 §13. Without an access the api answers 403 and nothing
 // of the company is shown, only „Нямаш достъп до тази фирма“ and the way back (ADR-001 §11).
-export function CompanySection<T>({ companyId, section, title, description, query, loadError, children }: CompanySectionProps<T>) {
+export function CompanySection<T>(props: CompanySectionProps<T>) {
+  const { companyId, section, title, description, query, loadError, empty, isEmpty, children } = props;
   const company = useCompany(companyId);
 
   if (isForbidden(company.error) || isForbidden(query.error)) {
@@ -54,6 +58,8 @@ export function CompanySection<T>({ companyId, section, title, description, quer
     body = <PageState kind="error" title={loadError} onRetry={() => void query.refetch()} />;
   } else if (query.data === undefined) {
     body = <PageState kind="loading" />;
+  } else if (isEmpty(query.data)) {
+    body = <PageState kind="empty" title={empty} />;
   } else {
     body = children(query.data);
   }

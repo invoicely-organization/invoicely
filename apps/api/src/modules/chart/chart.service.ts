@@ -22,15 +22,15 @@ export class ChartService {
     const template = await repository.templateOn(tx, sofiaDate(at));
     if (template.length === 0) throw new Error('chart: chart_templates has no account in force today');
     const idOf = new Map(template.map((t) => [t.code, uuidV7(at.getTime())]));
-    const accounts = template.map((t) => ({
+    const rows = template.map((t) => ({
       ...t,
       id: idOf.get(t.code) ?? uuidV7(at.getTime()),
       parentId: t.parentCode === null ? null : (idOf.get(t.parentCode) ?? null),
     }));
-    await repository.insertAccounts(tx, accounts, at);
+    await repository.insertAccounts(tx, rows, at);
   }
 
-  // GET /companies/{companyId}/chart-accounts: the accounts of the company by code; the guard checked the access.
+  // GET /companies/{companyId}/chart-accounts, the chart of the company by code; the guard checked the access.
   async list(user: AuthUser, companyId: string): Promise<{ items: ChartAccount[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => ({
       items: await repository.listAccounts(tx),

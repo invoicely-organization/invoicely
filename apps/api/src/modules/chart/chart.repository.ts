@@ -30,7 +30,7 @@ export interface NewAccount extends TemplateAccount {
   readonly parentId: string | null;
 }
 
-export async function insertAccounts(tx: CompanyTx, accounts: readonly NewAccount[], at: Date): Promise<void> {
+export async function insertAccounts(tx: CompanyTx, rows: readonly NewAccount[], at: Date): Promise<void> {
   await tx.query(
     `insert into app.chart_accounts (id, created_at, created_by, updated_at, company_id, code, name, parent_id,
        account_type, nap_account_code, analytics)
@@ -38,13 +38,13 @@ export async function insertAccounts(tx: CompanyTx, accounts: readonly NewAccoun
        from unnest($1::uuid[], $2::text[], $3::text[], $4::uuid[], $5::text[], $6::text[], $7::text[])
          as a (id, code, name, parent_id, account_type, nap_account_code, analytics)`,
     [
-      accounts.map((a) => a.id),
-      accounts.map((a) => a.code),
-      accounts.map((a) => a.name),
-      accounts.map((a) => a.parentId),
-      accounts.map((a) => a.accountType),
-      accounts.map((a) => a.napAccountCode),
-      accounts.map((a) => a.analytics),
+      rows.map((a) => a.id),
+      rows.map((a) => a.code),
+      rows.map((a) => a.name),
+      rows.map((a) => a.parentId),
+      rows.map((a) => a.accountType),
+      rows.map((a) => a.napAccountCode),
+      rows.map((a) => a.analytics),
       at,
       tx.userId,
       tx.companyId,
