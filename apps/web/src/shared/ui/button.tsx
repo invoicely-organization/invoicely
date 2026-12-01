@@ -4,9 +4,10 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './utils';
 
 // К8: every colour of the button is a token (bg-primary, text-primary-foreground, ring-ring), so a change of --primary
-// in the theme changes every primary button and its focus ring.
+// in the theme changes every primary button and its focus ring. No colour transition: a change of the token shows at
+// once, not after an animation.
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
