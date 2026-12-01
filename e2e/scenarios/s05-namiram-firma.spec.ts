@@ -1,21 +1,21 @@
 // S-05 Намирам фирма и отварям картата ѝ (doc "Регресионни сценарии (E2E)"; INV-82 К15), steps 1–4; INV-83 adds step 5
-// in s05-namiram-firma.inv-83.spec.ts. @smoke: locally the seed "Тестова кантора" gets Фирма А ЕООД and Фирма Б ООД
-// through the api; on staging they are the seed of the test account (`pnpm seed:staging`, task Agent notes). Read-only
-// on staging and no dates checked; the ЕИК of Фирма Б is read from its row, because on staging it is the seed's.
+// in s05-namiram-firma.inv-83.spec.ts. INV-88 К16 changes step 4: the row of the list opens „Задачи“ of the company
+// (К26), and the card is „Данни на фирмата“ from „Още“ (INV-109); until „Още“ is there, the card is opened by its
+// address. Since INV-88 the dashboard also names companies in „Днес“ and „Следващите 7 дни“, which the search does not
+// filter (prototype A1-tablo--tarsene.png), so steps 1–4 look at the list „Всички фирми“. @smoke: locally the seed
+// "Тестова кантора" gets Фирма А ЕООД and Фирма Б ООД through the api; on staging they are the seed of the test account
+// (`pnpm seed:staging`, task Agent notes). Read-only on staging and no dates checked; the ЕИК of Фирма Б is read from its
+// row, because on staging it is the seed's.
 import type { Page } from '@playwright/test';
 import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
-import { C, CARD_URL, createCompany, expectShown, FIRMA_A, FIRMA_B, searchBox, workspaceIdOf } from '../support/companies';
+import { C, companyIdFromUrl, createCompany, expectShown, FIRMA_A, FIRMA_B, searchBox, workspaceIdOf } from '../support/companies';
+import { firmRow, openCardData } from '../support/dashboard';
 
-// The innermost element on "/" that holds the name of a company and a 9- or 13-digit ЕИК: its row in the list
-// (its ancestors come before it in the document, so it is the last match).
+// The row of a company in the list „Всички фирми“ that holds its name and a 9- or 13-digit ЕИК.
 function rowOf(page: Page, name: string) {
-  return page
-    .locator('body *')
-    .filter({ hasText: name })
-    .filter({ hasText: /\b\d{9}(?:\d{4})?\b/ })
-    .last();
+  return firmRow(page, name).filter({ hasText: /\b\d{9}(?:\d{4})?\b/ });
 }
 
 test('S-05 Намирам фирма и отварям картата ѝ', { tag: '@smoke' }, async ({ page, account }) => {
@@ -38,22 +38,27 @@ test('S-05 Намирам фирма и отварям картата ѝ', { tag
 
   await test.step('2. Търся „фирма а“: само Фирма А ЕООД', async () => {
     await searchBox(page).fill('фирма а');
-    await expect(page.getByText('Фирма А ЕООД').first()).toBeVisible(); // К14
-    await expect(page.getByText('Фирма Б ООД')).toHaveCount(0); // К14: "само"
+    await expect(firmRow(page, 'Фирма А ЕООД')).toBeVisible(); // К14
+    await expect(firmRow(page, 'Фирма Б ООД')).toHaveCount(0); // К14: "само"
   });
 
   await test.step('3. Търся по ЕИК-а от реда на Фирма Б ООД: само Фирма Б ООД', async () => {
     await searchBox(page).fill(eikB);
-    await expect(page.getByText('Фирма Б ООД').first()).toBeVisible(); // К14
-    await expect(page.getByText('Фирма А ЕООД')).toHaveCount(0); // К14: "само"
+    await expect(firmRow(page, 'Фирма Б ООД')).toBeVisible(); // К14
+    await expect(firmRow(page, 'Фирма А ЕООД')).toHaveCount(0); // К14: "само"
   });
 
-  await test.step('4. Отварям Фирма А ЕООД: картата ѝ с името и ЕИК-а, на адрес /c/{companyId}', async () => {
+  await test.step('4. Отварям Фирма А ЕООД: „Задачи“ на Фирма А ЕООД, на /c/{companyId}/tasks; от „Още“ „Данни на фирмата“: картата ѝ с името и ЕИК-а, на /c/{companyId}', async () => {
     await searchBox(page).fill('фирма а');
     const row = rowOf(page, 'Фирма А ЕООД');
     const eikA = /\b(\d{9}(?:\d{4})?)\b/.exec((await row.textContent()) ?? '')?.[1] ?? '';
-    await page.getByText('Фирма А ЕООД').first().click();
-    await expect(page).toHaveURL(CARD_URL); // S-05 step 4 (ADR-001 §3)
+    await row.getByText('Фирма А ЕООД', { exact: true }).click();
+    await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}\/tasks$/); // INV-88 К26
+    const id = companyIdFromUrl(page.url());
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Задачи', exact: true })).toBeVisible(); // "„Задачи“"
+    await expect(page.getByRole('main').getByText('Фирма А ЕООД', { exact: true })).toBeVisible(); // "на Фирма А ЕООД"
+    await openCardData(page, id); // "От „Още“ избирам „Данни на фирмата“"
+    await expect(page).toHaveURL(new RegExp(`/c/${id}$`)); // S-05 step 4 (ADR-001 §3)
     await page.waitForLoadState('networkidle');
     await expectShown(page, C.name, 'Фирма А ЕООД'); // "картата ѝ с името"
     await expectShown(page, C.eik, eikA); // "и ЕИК-а"

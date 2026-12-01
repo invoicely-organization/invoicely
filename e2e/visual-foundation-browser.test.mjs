@@ -42,7 +42,7 @@ const T = {
   logout: 'Изход', // К2, К10
   noCompanies: 'Още нямаш фирми', // К3, К10
   brand: 'Invoicely', // К2: "„Invoicely“ вляво"
-  companies: 'Фирми', // К3: "„Фирми“ показва заглавие"
+  companies: 'Табло', // К3: "„Фирми“ показва заглавие"; the screen is „Табло“ since INV-88 К18
 };
 
 const WAIT = 15_000;
@@ -436,7 +436,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
   });
 
   // К3 / staging step 3 --------------------------------------------------------------------------------------------
-  test('К3: with no companies "Фирми" shows a heading and "Още нямаш фирми" in a card, not bare text', { timeout: 60_000 }, async () => {
+  test('К3: with no companies "Табло" (was "Фирми", INV-88 К18) shows a heading and "Още нямаш фирми" in a card, not bare text', { timeout: 60_000 }, async () => {
     const { context, page } = await open('/');
     try {
       await logIn(page);
@@ -462,7 +462,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
         return null;
       });
       assert.ok(card, `"${T.noCompanies}" is not inside a card (a rounded box on its own surface) (К3)`);
-      assertNoBrowserDefault(await looks(page.locator('button, input, select, textarea')), 'К3: "Фирми"');
+      assertNoBrowserDefault(await looks(page.locator('button, input, select, textarea')), 'К3: "Табло"');
     } finally {
       await context.close();
     }
@@ -580,7 +580,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
     }
   });
 
-  test('К9: login with Tab and Enter only, then on "Фирми" the avatar gets visible focus and opens with Enter', { timeout: 60_000 }, async () => {
+  test('К9: login with Tab and Enter only, then on "Табло" the avatar gets visible focus and opens with Enter', { timeout: 60_000 }, async () => {
     const { context, page } = await open('/');
     try {
       const l = loc(page);
@@ -594,7 +594,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
       await page.keyboard.press('Enter');
       await seen(l.noCompanies, `"${T.noCompanies}" after a keyboard-only login`);
       await snapshotFocusables(page);
-      const controls = await tabThrough(page, 8, '"Фирми"');
+      const controls = await tabThrough(page, 8, '"Табло"');
       assert.ok(controls.some((c) => c.menu), 'Tab never reached the avatar menu in the top bar (К9, К2)');
       // Back to the avatar and open it with Enter.
       for (let i = 0; i < 10 && !(await focused(page))?.menu; i += 1) await page.keyboard.press('Shift+Tab');
@@ -616,7 +616,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
     }
   });
 
-  test('К9: axe finds no serious or critical violation on "Фирми", with the avatar menu closed and open', { timeout: 60_000 }, async () => {
+  test('К9: axe finds no serious or critical violation on "Табло", with the avatar menu closed and open', { timeout: 60_000 }, async () => {
     const { context, page } = await open('/');
     try {
       await logIn(page);

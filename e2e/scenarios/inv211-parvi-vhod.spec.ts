@@ -25,7 +25,7 @@ const T = {
   firstTitle: 'Добави първата си фирма', // К3, К11
   lead: 'Въведи ЕИК. Името и адресът идват от VIES.', // К11
   toDashboard: 'Към таблото', // К3, К5, К11
-  dashboardTitle: 'Фирми', // К5, К6: the dashboard
+  dashboardTitle: 'Табло', // К5, К6: the dashboard (its title since INV-88 К18; was „Фирми“)
   logout: 'Изход', // К7
   oldLink: 'Регистрация', // К1
   oldSubmit: 'Регистрирай се', // К1

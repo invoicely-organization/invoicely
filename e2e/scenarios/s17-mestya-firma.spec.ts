@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, loggedIn, logIn, logOut, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { C, createCompany, EIK, FIRMA_A, FIRMA_B } from '../support/companies';
+import { firmRow, openCardData } from '../support/dashboard';
 import { accessToken } from '../support/registration';
 import { moveDialog, PEOPLE, requestRow, sendRequest, T, toast, transfersOf } from '../support/transfers';
 
@@ -55,7 +56,10 @@ test('S-17 Местя фирма в друга кантора', async ({ page, k
   await test.step('4. Иван натиска „Приеми“: Фирма А ЕООД е в списъка му; картата е със същите име, ЕИК, адрес и телефон, на същия адрес', async () => {
     await requestRow(page, 'Фирма А ЕООД', 'Кантора А').getByRole('button', { name: T.accept, exact: true }).click();
     await expect(toast(page, T.accepted('Фирма А ЕООД'))).toBeVisible(); // К18
-    await page.getByRole('main').getByRole('link', { name: /Фирма А ЕООД/ }).click();
+    // INV-88 К26: the row of the list „Всички фирми“ opens „Задачи“; the card is „Данни на фирмата“ (S-05 step 4, К16).
+    await firmRow(page, 'Фирма А ЕООД').getByText('Фирма А ЕООД', { exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/c/${firmaA}/tasks$`));
+    await openCardData(page, firmaA);
     await expect(page).toHaveURL(new RegExp(`/c/${firmaA}$`)); // К5: "на същия адрес"
     await expect(page.getByRole('heading', { level: 1, name: 'Фирма А ЕООД' })).toBeVisible();
     await expect(page.getByText(`ЕИК ${EIK.firmaA}`)).toBeVisible();

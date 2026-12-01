@@ -9,6 +9,7 @@ import {
   box, C, CARD_URL, companiesOf, EIK, expectShown, findButton, findEik, foundValue, openAddCompany, saveButton, toDashboard,
   typeEik,
 } from '../support/companies';
+import { firmRow } from '../support/dashboard';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -80,7 +81,8 @@ test('S-03 Добавям фирма по ЕИК с данните от VIES', a
 
   await test.step('7. Отварям /: един ред „Фирма Г ЕООД“ с ЕИК-а ѝ', async () => {
     await page.goto(web('/'));
-    await expect(page.getByText('Фирма Г ЕООД', { exact: true })).toHaveCount(1); // К11, К14
-    await expect(page.getByText(EIK.firmaG).first()).toBeVisible(); // К14
+    // INV-88: „Следващите 7 дни“ also names the company (its deadlines), so the one row is counted in the list.
+    await expect(firmRow(page, 'Фирма Г ЕООД')).toHaveCount(1); // К11, К14
+    await expect(firmRow(page, 'Фирма Г ЕООД')).toContainText(EIK.firmaG); // К14
   });
 });

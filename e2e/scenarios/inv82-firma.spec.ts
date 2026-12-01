@@ -17,6 +17,7 @@ import {
   FIRMA_A, FIRMA_B, findButton, findEik, foundValue, openAddCompany, postCompany, saveButton, searchBox, toDashboard, typeDate,
   typeEik,
 } from '../support/companies';
+import { firmRow } from '../support/dashboard';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -374,13 +375,15 @@ test('К14: "/" lists the companies with name and ЕИК, finds them by a part o
     await expect(p.getByText(EIK.firmaB).first()).toBeVisible();
     await expect(p.getByText(C.noCompanies)).toHaveCount(0);
 
+    // Since INV-88 the dashboard names companies also in „Днес“ and „Следващите 7 дни“, which the search does not filter
+    // (prototype A1-tablo--tarsene.png): the search is checked on the list „Всички фирми“.
     await searchBox(p).fill('фирма а'); // К14: "без значение главни или малки букви („фирма а“)"
-    await expect(p.getByText('Фирма А ЕООД').first()).toBeVisible();
-    await expect(p.getByText('Фирма Б ООД')).toHaveCount(0);
+    await expect(firmRow(p, 'Фирма А ЕООД')).toBeVisible();
+    await expect(firmRow(p, 'Фирма Б ООД')).toHaveCount(0);
 
     await searchBox(p).fill(EIK.firmaB); // К14: "или по ЕИК"
-    await expect(p.getByText('Фирма Б ООД').first()).toBeVisible();
-    await expect(p.getByText('Фирма А ЕООД')).toHaveCount(0);
+    await expect(firmRow(p, 'Фирма Б ООД')).toBeVisible();
+    await expect(firmRow(p, 'Фирма А ЕООД')).toHaveCount(0);
   } finally {
     await second.close();
   }
