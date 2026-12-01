@@ -1,14 +1,12 @@
 // INV-203: the gitleaks rule in CLAUDE.md covers a made-up value that is already in an earlier commit of the branch.
-// This file: К1, К2, К3 (runs the INV-189 test e2e/gitleaks-ignore.test.mjs, which the task names as К3), К4.
+// This file: К1, К2, К3 (runs the INV-189 test e2e/gitleaks-ignore.test.mjs, which the task names as К3). К4 (what the
+// task's branch changed) has no test.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - CLAUDE.md: the rule is the bullet that starts with "- Secret scan (gitleaks):" and runs until the next line that
 //   starts with "- " or "#" or a blank line (Agent notes). It is in English, like the rest of the file.
 // - .gitleaksignore: a comment line starts with '#'; the header comment is every comment line before the first
 //   fingerprint line.
-// - К4 compares this branch with main. It is a property of this PR only, so it runs only on the branch of INV-203
-//   (local branch name or GITHUB_HEAD_REF in CI starting with "inv-203-") and is skipped elsewhere. The same holds for
-//   the part of К2 that compares the fingerprint lines with main.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -18,30 +16,6 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-
-function git(args) {
-  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  return { ok: r.status === 0, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
-}
-
-function branchName() {
-  if (process.env.GITHUB_HEAD_REF) return process.env.GITHUB_HEAD_REF;
-  return git(['rev-parse', '--abbrev-ref', 'HEAD']).out;
-}
-
-// The merge base with main when the history is there (a local worktree), else the tip of main fetched now (the shallow
-// checkout of a PR in CI).
-function baseOfMain() {
-  for (const ref of ['origin/main', 'main']) {
-    const mb = git(['merge-base', ref, 'HEAD']);
-    if (mb.ok && mb.out) return mb.out;
-  }
-  const fetched = git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
-  assert.ok(fetched.ok, `cannot fetch main to compare with: ${fetched.err}`);
-  return git(['rev-parse', 'FETCH_HEAD']).out;
-}
-
-const onThisBranch = /^inv-203-/.test(branchName());
 
 function claudeMd() {
   return readFileSync(join(root, 'CLAUDE.md'), 'utf8');
@@ -135,27 +109,10 @@ test('К2: .gitleaksignore header says when a fingerprint is added and that it h
   // allows a fingerprint line in every task, whatever its scope criterion says.
   const lines = fingerprintsOf(text);
   for (const fp of FINGERPRINTS_ON_MAIN) assert.ok(lines.includes(fp), `К2: the line ${fp} must stay`);
-  if (onThisBranch) {
-    const onMain = git(['show', `${baseOfMain()}:.gitleaksignore`]);
-    assert.ok(onMain.ok, `К2: cannot read .gitleaksignore on main: ${onMain.err}`);
-    for (const fp of fingerprintsOf(onMain.out)) {
-      assert.ok(lines.includes(fp), `К2: the line ${fp} on main must stay unchanged`);
-    }
-  }
 });
 
 // К3: "Когато пусна теста от INV-189 за формата на .gitleaksignore, тогава минава" (the task: "К3 е сегашният тест").
 test('К3: the INV-189 test of .gitleaksignore (e2e/gitleaks-ignore.test.mjs) passes', () => {
   const r = spawnSync(process.execPath, ['--test', join(root, 'e2e', 'gitleaks-ignore.test.mjs')], { cwd: root, encoding: 'utf8' });
   assert.equal(r.status, 0, `К3: e2e/gitleaks-ignore.test.mjs failed:\n${r.stdout}\n${r.stderr}`);
-});
-
-// К4: only CLAUDE.md, .gitleaksignore and one test file (this one) differ from main.
-test('К4: the branch differs from main only in CLAUDE.md, .gitleaksignore and the one test file', { skip: onThisBranch ? false : 'К4 is checked only on the branch of INV-203' }, () => {
-  const base = baseOfMain();
-  const tracked = git(['diff', '--name-only', base]);
-  assert.ok(tracked.ok, `К4: git diff failed: ${tracked.err}`);
-  const untracked = git(['ls-files', '--others', '--exclude-standard']);
-  const changed = [...new Set([...tracked.out.split('\n'), ...untracked.out.split('\n')].filter(Boolean))].sort();
-  assert.deepEqual(changed, ['.gitleaksignore', 'CLAUDE.md', 'e2e/gitleaks-rule.test.mjs']); // К4
 });

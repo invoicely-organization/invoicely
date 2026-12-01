@@ -1,7 +1,7 @@
 // INV-105: FileViewer and FileDropzone in a real browser (Playwright, ADR-001 §9, §13, §15, §16, §17): К1–К7 (pdf.js, the
 // size on the screen, zoom, rotation, download, the expired address, the skeleton, the separate chunk of pdf.js), К10
 // (the phone at 375 px) and К11 (the keyboard, the visible focus, axe). К8 and К9 are unit tests next to the component
-// (apps/web/src/shared/components/file-dropzone.test.tsx); К12 and К13 are in e2e/file-components-rules.test.mjs.
+// (apps/web/src/shared/components/file-dropzone.test.tsx); К12 is in e2e/file-components-rules.test.mjs.
 //
 // The components are not on a screen yet (INV-123 and INV-137 put them there), so the test writes a small page that uses
 // them, builds it with the Vite config of apps/web and serves it with `vite preview`. The page lives in
