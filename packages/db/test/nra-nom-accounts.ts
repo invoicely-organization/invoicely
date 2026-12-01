@@ -1,7 +1,10 @@
 // The chart of accounts of НАП: SAF-T V1.0.3, sheet NRA_Nom_Accounts, 360 accounts.
 // Source: INV-77, section "Сметкопланът на НАП (360 сметки, лист NRA_Nom_Accounts, SAF-T V1.0.3)", copied as given
 // (Agent notes: "Сметкопланът на НАП е публична номенклатура ... сложи го като константа в TypeScript в тестовете").
-// Test data only: used by packages/db/chart-templates.test.ts for INV-77 К4.
+// Published by НАП on 13.10.2026: SAF-T_BG_Structure_Definition V1.0.3 (Приложение 2), sheet NRA_Nom_Accounts
+// (INV-79, the table of sources). Copied from the task text, not read from the attachment.
+// Test data only: used by packages/db/chart-templates.test.ts (INV-77 К4) and
+// packages/db/chart-templates.check.test.ts (INV-79 К1-К9).
 
 export type NraAccount = { readonly code: string; readonly name: string };
 
