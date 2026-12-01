@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Dashboard, DashboardCompany, DashboardQuery, NextAction, UpcomingDeadline } from '@invoicely/shared';
 import { daysUntil, sofiaDate } from '@invoicely/domain/calendar';
-import { compareDashboardCompanies } from '@invoicely/domain/tasks';
+import { compareDashboardCompanies, compareNames } from '@invoicely/domain/tasks';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { Database } from '../../common/db/index.js';
@@ -30,8 +30,6 @@ const NOT_COUNTED: CompanyStateView = {
   warningFindings: 0,
   documentsToReview: 0,
 };
-
-const byName = new Intl.Collator('bg', { sensitivity: 'base' });
 
 // К10 (INV-82 К14): a part of the name in any case ("фирма а" finds "Фирма А ЕООД") or a part of the ЕИК.
 function matches(company: { readonly companyName: string; readonly eik: string }, q: string): boolean {
@@ -126,7 +124,7 @@ export class DashboardService {
   private upcomingOf(g: UpcomingGroup, names: ReadonlyMap<string, string>, today: string): UpcomingDeadline {
     const companies = g.companyIds
       .map((companyId) => ({ companyId, companyName: names.get(companyId) ?? '' }))
-      .sort((a, b) => byName.compare(a.companyName, b.companyName) || (a.companyId < b.companyId ? -1 : 1));
+      .sort((a, b) => compareNames(a.companyName, b.companyName) || (a.companyId < b.companyId ? -1 : 1));
     return {
       ruleCode: g.ruleCode,
       reminder: g.reminder,

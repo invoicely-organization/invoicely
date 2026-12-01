@@ -110,7 +110,12 @@ export interface DashboardOrderItem {
   readonly documentsToReview: number;
 }
 
-const byName = new Intl.Collator('bg', { sensitivity: 'base' });
+const collator = new Intl.Collator('bg', { sensitivity: 'base' });
+
+// Two names of firms in the order of the Bulgarian alphabet, whatever the case („Фирма А ЕООД“ before „фирма б ООД“).
+export function compareNames(a: string, b: string): number {
+  return collator.compare(a, b);
+}
 
 // ADR-001 §8, "Днес": "(1) най-близкия законов срок без подаване, изтеклите първи; (2) броя блокиращи и критични
 // находки, повече първо; (3) броя документи за преглед, повече първо; (4) името". The list "Всички фирми": "същият
@@ -129,5 +134,5 @@ export function compareDashboardCompanies(a: DashboardOrderItem, b: DashboardOrd
     if (serious !== 0) return serious;
     if (a.documentsToReview !== b.documentsToReview) return b.documentsToReview - a.documentsToReview;
   }
-  return byName.compare(a.name, b.name);
+  return compareNames(a.name, b.name);
 }
