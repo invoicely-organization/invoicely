@@ -12,10 +12,12 @@ export const FORM_ERROR_PREFIX = 'api';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-// The path is a field of this form when the values of the form have it ("lines.0.quantity").
-function isFieldOf<T extends FieldValues>(values: T, path: string): path is Path<T> {
+// The path is a field of this form when a field with this name is registered in the form, with or without a value (a
+// new line added without "lines.1.quantity"), or when the values of the form have it ("lines.0.quantity").
+function isFieldOf<T extends FieldValues>(form: UseFormReturn<T>, path: string): path is Path<T> {
   if (path === '') return false;
-  let node: unknown = values;
+  if (form.control._names.mount.has(path)) return true;
+  let node: unknown = form.getValues();
   for (const key of path.split('.')) {
     if (!isRecord(node) || !(key in node)) return false;
     node = node[key];
@@ -25,15 +27,15 @@ function isFieldOf<T extends FieldValues>(values: T, path: string): path is Path
 
 /**
  * Puts the field errors of the API under their fields and focuses the first wrong field. An error without a field (an
- * empty `path`, or a path the form does not have) goes to the top of the form, in FormErrorSummary.
+ * empty `path`, or a path that is neither a registered field nor a value of the form) goes to the top of the form, in
+ * FormErrorSummary.
  */
 export function applyApiErrors<T extends FieldValues>(form: UseFormReturn<T>, fields: readonly ApiFieldError[]): void {
   form.clearErrors();
-  const values = form.getValues();
   let focused = false;
   fields.forEach((error, index) => {
     const type = error.code ?? 'api';
-    if (isFieldOf(values, error.path)) {
+    if (isFieldOf(form, error.path)) {
       form.setError(error.path, { type, message: error.message }, { shouldFocus: !focused });
       focused = true;
     } else {
