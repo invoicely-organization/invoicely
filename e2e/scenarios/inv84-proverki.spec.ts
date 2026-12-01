@@ -216,10 +216,11 @@ test('К10: when the save of the company is refused (409 VERSION_CONFLICT), no c
   test.setTimeout(180_000);
   const { token, id } = await setup(kantora);
   const old = field<number>(await call(token, 'GET', `/companies/${id}`), 'version');
-  const afterChange = await dbNow();
   const changed = await patch(token, id, { phone: '+359 32 000 031' });
   expect(field<number>(changed, 'version')).not.toBe(old);
-  await waitChecksRan(id, afterChange, 90_000); // the run of the accepted change is over
+  // The run that covers the accepted change is over. The change comes within the 30 s of the job of the creation, so
+  // that one job covers both (ADR-002 §6 правило 5, `stately`; К8): no job of its own is made for the change.
+  await waitChecksRan(id, '-infinity', 90_000);
   const since = await dbNow();
   const r = await call(token, 'PATCH', `/companies/${id}`, { city: 'Пловдив', version: old }); // the version seen before
   expect(r.status).toBe(409); // К10
