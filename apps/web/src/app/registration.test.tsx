@@ -28,7 +28,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 // Addresses nobody really reaches: MSW answers them.
 const SUPABASE_URL = 'https://invoicelyprobe80.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_invoicely_probe80_not_a_real_value'; // gitleaks:allow
-const API_URL = 'https://invoicely-api-probe80.example.bg';
+// Not a Render-like address of the api: e2e/staging.test.mjs check 2c forbids one in apps/web/src.
+const API_URL = 'https://api-probe80.invoicely-test.example.bg';
 
 // Made-up people and workspaces (emails on .test, as in the doc "Регресионни сценарии (E2E)", "Данните").
 const MARIA = {
