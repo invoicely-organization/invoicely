@@ -1,7 +1,31 @@
 import { isAuthApiError } from '@supabase/supabase-js';
 import { supabase } from './supabase-client';
 
-export type SignInResult = { kind: 'ok' } | { kind: 'invalid-credentials' } | { kind: 'unavailable' };
+export type SignInResult =
+  | { kind: 'ok' }
+  | { kind: 'invalid-credentials' }
+  | { kind: 'email-not-confirmed' }
+  | { kind: 'unavailable' };
+
+export type SignUpResult = { kind: 'sent' } | { kind: 'unavailable' };
+
+// INV-80: the registration through Supabase Auth, which sends the letter for the confirmation. The name goes into the
+// user's metadata (`full_name`); the api makes it the name of the new workspace. An email that already has an account
+// gets the same answer as a new one (К8): Supabase Auth does not tell, and neither do we.
+export async function signUp(fullName: string, email: string, password: string): Promise<SignUpResult> {
+  const sb = supabase();
+  if (sb === null) return { kind: 'unavailable' };
+  try {
+    const { error } = await sb.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: fullName }, emailRedirectTo: `${window.location.origin}/login` },
+    });
+    return error === null ? { kind: 'sent' } : { kind: 'unavailable' };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
 
 // The session survives a reload (К6): supabase-js keeps it in localStorage and refreshes the token.
 export async function hasSession(): Promise<boolean> {
@@ -37,6 +61,8 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   try {
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error === null) return { kind: 'ok' };
+    // INV-80 К3: the email of the registration is not confirmed yet.
+    if (error.code === 'email_not_confirmed') return { kind: 'email-not-confirmed' };
     if (error.code === 'invalid_credentials' || (isAuthApiError(error) && error.status === 400)) {
       return { kind: 'invalid-credentials' };
     }

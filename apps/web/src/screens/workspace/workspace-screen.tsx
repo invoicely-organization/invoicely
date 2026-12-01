@@ -1,0 +1,33 @@
+import { currentWorkspace, useMe, useWorkspace } from '../../entities/workspace';
+import { WorkspaceRenameForm } from '../../features/workspace-rename';
+import { PageState } from '../../shared/components';
+import { workspaceScreenTexts } from './texts';
+
+// The screen "Кантора" (INV-80): the name of the workspace of the user. The workspace is the one of GET /me (ADR-001
+// §3); loading and error are the states of ADR-001 §13.
+export function WorkspaceScreen() {
+  const me = useMe();
+  const workspaceId = currentWorkspace(me.data)?.id;
+  const workspace = useWorkspace(workspaceId);
+
+  function retry(): void {
+    void me.refetch();
+    if (workspaceId !== undefined) void workspace.refetch();
+  }
+
+  let body;
+  if (me.isError || workspace.isError || (me.data !== undefined && workspaceId === undefined)) {
+    body = <PageState kind="error" title={workspaceScreenTexts.loadError} onRetry={retry} />;
+  } else if (workspace.data === undefined) {
+    body = <PageState kind="loading" />;
+  } else {
+    body = <WorkspaceRenameForm key={workspace.data.id} workspace={workspace.data} />;
+  }
+
+  return (
+    <section className="flex flex-col gap-6">
+      <h1 className="text-2xl font-semibold tracking-tight">{workspaceScreenTexts.title}</h1>
+      {body}
+    </section>
+  );
+}

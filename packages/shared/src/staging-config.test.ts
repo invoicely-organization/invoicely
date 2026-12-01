@@ -1,6 +1,6 @@
 // INV-115 К9 and К10: the secret of Storage in render.yaml and README "Staging", and the paths the branch may change.
 // These are repo-level checks, but К10 allows changes only in packages/shared/**, apps/web/src/shared/api/**,
-// render.yaml and README.md, so this file is in packages/shared and not in e2e/.
+// render.yaml, README.md and apps/web/orval.config.ts, so this file is in packages/shared and not in e2e/.
 //
 // render.yaml is read as text (no YAML parser has types in packages/shared): the block of the service
 // `name: invoicely-api` up to the next service, and in it the entry `- key: SUPABASE_SECRET_KEY` up to the next entry.
@@ -78,16 +78,13 @@ describe('К9: SUPABASE_SECRET_KEY in render.yaml and README', () => {
 // К10
 
 function git(args: string[]): string | null {
-  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 60_000 });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-// К10: "промени има само в packages/shared/**, apps/web/src/shared/api/**, render.yaml и README.md".
-// One addition by the test author: apps/web/orval.config.ts, the configuration of the generation of the contract's
-// client. Since INV-188 the query key of the hooks is set there (`override.query.queryKey`), and the name it gave the
-// key function (`queryKey`) is shadowed by the local `const queryKey` of every generated hook, which breaks
-// `pnpm typecheck` and the three hooks of К1 at run time. The fix is the name in that one file; nothing else outside the
-// list is allowed.
+// К10 of INV-115: "промени има само в packages/shared/**, apps/web/src/shared/api/**, render.yaml, README.md и
+// apps/web/orval.config.ts". apps/web/orval.config.ts is in К10 by Yoan's decision of 01.12.2026, which extended К10
+// (review of PR #23; INV-200 К2).
 const ALLOWED = [
   /^packages\/shared\//,
   /^apps\/web\/src\/shared\/api\//,
@@ -96,22 +93,33 @@ const ALLOWED = [
   /^apps\/web\/orval\.config\.ts$/,
 ];
 
-describe('К10: the branch changes only the contract, render.yaml and README', () => {
-  test('К10: every file changed against main is in packages/shared/**, apps/web/src/shared/api/**, render.yaml or README.md', (ctx) => {
-    // INV-104: the rule is for the branch of INV-115 only. On main the diff is empty; a later branch (INV-104 changes
-    // the package.json files of web and api and pnpm-lock.yaml) has its own list in its own test.
-    const branch = process.env['GITHUB_HEAD_REF'] || git(['rev-parse', '--abbrev-ref', 'HEAD']) || '';
-    if (!/inv-115/i.test(branch)) {
-      ctx.skip();
-      return;
-    }
-    const base = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
-    if (!base) {
-      ctx.skip(); // no main in this checkout (a shallow clone) to compare with
-      return;
-    }
-    const changed = (git(['diff', '--name-only', base]) ?? '').split('\n').filter((f) => f !== '');
-    const outside = changed.filter((f) => !ALLOWED.some((re) => re.test(f)));
-    expect(outside).toEqual([]); // К10
-  });
+// The change of INV-115 is the squash commit of PR #23 on main, "INV-115: Договор: ДДС третирания, мерни единици,
+// курсове и файлове (#23)". INV-115 is merged, so its branch no longer exists: comparing the branch of a later task
+// with main would check that task's files, not those of INV-115, and fail every later PR. The commit is fixed, so the
+// check is the same on every checkout.
+const INV_115_COMMIT = 'e216e0ea31dfbc2092b8cac2f1a3932619f89936'; // PR #23, merged into main
+
+// INV-200 К1: the CI job "types, lint and tests" checks out one commit (actions/checkout@v4 without fetch-depth: 0),
+// so the commit and its parent may be missing. Then the test fetches them from origin; it never skips, and when they
+// still cannot be read it fails.
+function ensureCommitWithParent(sha: string): boolean {
+  const has = () => git(['cat-file', '-e', `${sha}^{commit}`]) !== null && git(['cat-file', '-e', `${sha}^1^{commit}`]) !== null;
+  if (has()) return true;
+  git(['fetch', '--no-tags', '--depth=2', 'origin', sha]);
+  return has();
+}
+
+describe('К10: the INV-115 change touches only the contract, render.yaml, README and apps/web/orval.config.ts', () => {
+  test(
+    'К10: every file changed by INV-115 is in packages/shared/**, apps/web/src/shared/api/**, render.yaml, README.md or apps/web/orval.config.ts',
+    () => {
+      // INV-200 К1: no ctx.skip(); a missing commit is a failure, not a pass.
+      expect(ensureCommitWithParent(INV_115_COMMIT), `cannot read commit ${INV_115_COMMIT} and its parent, even after git fetch from origin`).toBe(true);
+      const changed = (git(['diff', '--name-only', `${INV_115_COMMIT}^1`, INV_115_COMMIT]) ?? '').split('\n').filter((f) => f !== '');
+      expect(changed.length, 'git diff of the INV-115 commit returned no files').toBeGreaterThan(0);
+      const outside = changed.filter((f) => !ALLOWED.some((re) => re.test(f)));
+      expect(outside).toEqual([]); // К10
+    },
+    120_000,
+  );
 });
