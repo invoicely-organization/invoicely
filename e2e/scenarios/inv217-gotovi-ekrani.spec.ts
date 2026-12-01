@@ -31,6 +31,8 @@ const T = {
   savedWorkspace: 'Записано', // К4
   numberingTitle: 'Номерация', // К5
   numberingLine: 'Фирма А ЕООД', // К5
+  numberingExplanation:
+    'Ако фирмата е издавала документи в друг софтуер, въведи следващия номер след последния издаден там. Началният номер се задава веднъж.', // К5: „както досега“ (INV-161)
   addCompanyTitle: 'Добави фирма', // К6 (INV-210 К12)
   addCompanyLead: 'Въведи ЕИК. Името и адресът идват от VIES.', // К6
   firstTitle: 'Добави първата си фирма', // К6 (INV-211 К11)
@@ -214,12 +216,17 @@ test('К4, К9, К10: „Кантора“: "Табло", the title, under it "�
   await expectNarrow(page, T.workspaceTitle); // К9
 });
 
-test('К5, К9, К10: „Номерация“ of Фирма А ЕООД: "Табло", the title "Номерация" and under it "Фирма А ЕООД"; the sequences as before', async ({ page, kantora }) => {
+test('К5, К9, К10: „Номерация“ of Фирма А ЕООД: "Табло", the title "Номерация" and under it "Фирма А ЕООД"; the explanation as before', async ({ page, kantora }) => {
   const m = await mariaWithFirmaA(kantora);
   await logInto(page, m);
   await page.goto(web(`/c/${m.companyId}/numbering`));
   await expectHeader(page, T.numberingTitle, T.numberingLine, true); // К5
-  await expect(main(page).getByRole('region', { name: 'Фактури и известия', exact: true })).toBeVisible(); // as before (INV-161)
+  // К5: the explanation as before, under the start of the screen. The rows of the sequences are tested in jsdom
+  // (apps/web/src/app/ready-screens.test.tsx): the api of the sequences (INV-160) is not in the stack yet.
+  const explanation = main(page).getByText(T.numberingExplanation, { exact: true });
+  await expect(explanation).toBeVisible();
+  const t = await boxOf(title(page, T.numberingTitle));
+  expect((await boxOf(explanation)).y).toBeGreaterThan(t.y + t.height);
   await expectKeyboardAndAxe(page, true); // К10
   await expectNarrow(page, T.numberingTitle); // К9
 });
