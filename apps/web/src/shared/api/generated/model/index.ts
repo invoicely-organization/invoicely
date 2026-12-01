@@ -31,7 +31,6 @@ export * from './getJob200.ts';
 export * from './getJob200Error.ts';
 export * from './getJob200Progress.ts';
 export * from './getJob200Result.ts';
-export * from './getJob200ResultDocumentStatus.ts';
 export * from './getJob200Status.ts';
 export * from './listSequences200.ts';
 export * from './listSequences200ItemsItem.ts';

@@ -21,8 +21,10 @@ export const extractionResultSchema = z.object({
 });
 export type ExtractionResult = z.infer<typeof extractionResultSchema>;
 
-// The result of a succeeded operation, by its kind; null until it succeeds.
-export const jobResultSchema = extractionResultSchema;
+// The result of a succeeded operation, one form per kind of operation; null until it succeeds. A route that answers 202
+// adds its form as a new member of this union, so the forms already here do not change. Today: the extraction.
+export const jobResultSchema = z.union([extractionResultSchema]);
+export type JobResult = z.infer<typeof jobResultSchema>;
 
 // The error of a failed operation: a code and a message in Bulgarian, as in the error answers (ADR-002 §8).
 export const jobErrorSchema = z.object({ code: z.string(), message: z.string() });

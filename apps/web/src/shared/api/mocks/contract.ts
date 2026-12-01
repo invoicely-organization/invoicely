@@ -1,6 +1,7 @@
 import { type ApiRoute, describeIssues, fullPath, responseIssues } from '@invoicely/shared';
 import { getResponse, type HttpHandler } from 'msw';
 import { apiBaseUrl } from '../../../config';
+import { STORAGE_ORIGIN } from './document-upload.mocks';
 
 // Sample values for the path parameters: the first one that passes the schema of the parameter.
 const SAMPLE_VALUES = ['0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c5d', '2026-10', '2026-10-31', '204567893', 'sample'];
@@ -35,9 +36,9 @@ async function problemsOf(handler: HttpHandler, routes: readonly ApiRoute[]): Pr
   const { method, path } = handler.info;
   const name = `${String(method)} ${String(path)}`;
   const at = typeof path === 'string' ? registryPath(path) : null;
-  // An absolute address outside the api (the signed address of Storage the browser PUTs a file to, INV-133) is not a
-  // route of the registry; a mock under /api/v1 always is.
-  if (at === null && typeof path === 'string' && /^https?:\/\//.test(path)) return null;
+  // The signed address of Storage the browser PUTs a file to (INV-133) is not a route of the registry; every other
+  // address, under /api/v1 or not, is checked.
+  if (at === null && typeof path === 'string' && path.startsWith(STORAGE_ORIGIN)) return null;
   const route = routes.find((r) => r.method === String(method).toUpperCase() && r.path === at);
   if (route === undefined) return `Mock ${name}: няма такъв маршрут в регистъра`;
 

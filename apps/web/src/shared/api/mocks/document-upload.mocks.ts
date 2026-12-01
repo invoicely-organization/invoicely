@@ -24,7 +24,8 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 // from `documentUploadVariants` and puts it in front of the common list (`mockServer.use(...variant)`).
 
 // The made-up signed address of Storage (ADR-002 §13); the PUT of the browser goes here, not to the api.
-const STORAGE_UPLOAD = 'https://storage.example.supabase.co/storage/v1/object/upload/sign/files';
+export const STORAGE_ORIGIN = 'https://storage.example.supabase.co/';
+const STORAGE_UPLOAD = `${STORAGE_ORIGIN}storage/v1/object/upload/sign/files`;
 
 // The document of the invoice of „Телеком Тест ЕАД“, which the file of the variants "already uploaded" belongs to.
 export const TELEKOM_INVOICE_DOCUMENT_ID = '0193e4f0-2b3c-7d4e-8f50-6a7b8c9d0e11';
