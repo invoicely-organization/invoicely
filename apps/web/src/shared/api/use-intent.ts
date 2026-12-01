@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useRef } from 'react';
+import { useMemo, useReducer } from 'react';
 
 // The text of a value with the keys of every object in order, so two equal values give the same text.
 function stableText(value: unknown): string {
@@ -18,17 +18,11 @@ export interface Intent {
 
 // One Idempotency-Key for one intent of the user (ADR-001 §11). `data` is what the action sends (the values of the
 // form). A double click, a retry after a network error or a new press after a timeout send the same key; the key is
-// new after complete() (a success) or when `data` changes by value.
+// new after complete() (a success) or when `data` changes by value. The render writes nothing: the key is a memo of
+// the values and of the count of completed intents, so a render React throws away leaves the committed key as it was.
 export function useIntent(data?: unknown): Intent {
-  const current = useRef<{ key: string; text: string } | null>(null);
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const [completed, complete] = useReducer((n: number) => n + 1, 0);
   const text = stableText(data);
-  if (current.current === null || current.current.text !== text) {
-    current.current = { key: crypto.randomUUID(), text };
-  }
-  const complete = useCallback(() => {
-    current.current = null;
-    rerender();
-  }, []);
-  return { key: current.current.key, complete };
+  const key = useMemo(() => crypto.randomUUID(), [text, completed]);
+  return { key, complete };
 }

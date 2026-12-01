@@ -1,7 +1,7 @@
 // The OpenAPI document of the API, built from the route registry (INV-106 "Какво правим" т. 2). Orval reads it and
 // generates the client of apps/web (ADR-001 §1, §4).
 import { z } from 'zod';
-import { ERROR_STATUS, apiErrorSchema, type ErrorCode } from '../src/api/errors.ts';
+import { ERROR_STATUS, EVERY_ROUTE_ERRORS, apiErrorSchema, type ErrorCode } from '../src/api/errors.ts';
 import { type ApiRoute, fullPath, successStatus } from '../src/api/route.ts';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -67,8 +67,10 @@ function responses(route: ApiRoute): JsonObject {
       content: { 'application/json': { schema: jsonSchema(route.response, 'output') } },
     },
   };
+  // The codes of the route and those of every route (login, database, unknown error; INV-188 К5), each once.
+  const codes = [...new Set([...route.errors, ...EVERY_ROUTE_ERRORS])];
   const byStatus = new Map<number, ErrorCode[]>();
-  for (const code of route.errors) byStatus.set(ERROR_STATUS[code], [...(byStatus.get(ERROR_STATUS[code]) ?? []), code]);
+  for (const code of codes) byStatus.set(ERROR_STATUS[code], [...(byStatus.get(ERROR_STATUS[code]) ?? []), code]);
   for (const [status, codes] of [...byStatus].sort(([a], [b]) => a - b)) {
     out[String(status)] = { description: codes.join(', '), content: { 'application/json': { schema: ERROR_REF } } };
   }
