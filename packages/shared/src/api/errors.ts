@@ -130,9 +130,9 @@ function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
 
 // The field errors of a failed parse of `input`, for `details.fields`: the code of the contract that a check gives in
 // `params.code` (UNSUPPORTED_FILE_TYPE, ...); REQUIRED with „Задължително поле“ for a field that is missing, null or
-// blank in `input` (as in the document of INV-116); else the code of zod.
-export function fieldErrorsOf(error: z.ZodError, input: unknown): FieldError[] {
-  return error.issues.map((issue) => {
+// blank in `input`; else the code of zod, as the validation pipe of the api gives it.
+export function fieldErrorsOf(issues: readonly z.core.$ZodIssue[], input: unknown): FieldError[] {
+  return issues.map((issue) => {
     const path = issue.path.map(String).join('.');
     const params: unknown = 'params' in issue ? issue.params : undefined;
     const own = params !== null && typeof params === 'object' && 'code' in params ? params.code : undefined;

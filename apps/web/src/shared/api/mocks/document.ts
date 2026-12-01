@@ -16,6 +16,7 @@ import {
   nextDocumentQuerySchema,
   PERIOD_LOCKED_MESSAGE,
   VALIDATION_FAILED_MESSAGE,
+  fieldErrorsOf,
   voidDocumentSchema,
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
@@ -443,24 +444,10 @@ function error(status: number, code: string, message: string, details?: Record<s
   return HttpResponse.json({ error: { code, message, ...(details === undefined ? {} : { details }) } }, { status });
 }
 
-function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
-  return path.reduce<unknown>((v, key) => (v !== null && typeof v === 'object' ? Reflect.get(v, key) : undefined), input);
-}
-
-// 400 VALIDATION_FAILED with a field error for every issue (ADR-001 §11): the code of the contract when the schema
-// gives one (`params.code`), REQUIRED for a missing field.
+// 400 VALIDATION_FAILED with a field error for every issue (ADR-001 §11), by `fieldErrorsOf` of the contract: the code
+// the schema gives (`params.code`), REQUIRED for an empty field.
 function validationFailed(issues: readonly z.core.$ZodIssue[], input: unknown) {
-  const fields = issues.map((i) => {
-    const path = i.path.map(String).join('.');
-    const params: unknown = 'params' in i ? i.params : undefined;
-    const code = params !== null && typeof params === 'object' && 'code' in params ? String(params.code) : null;
-    if (code !== null) return { path, code, message: i.message };
-    if (i.code === 'invalid_type' && valueAt(input, i.path) === undefined) {
-      return { path, code: 'REQUIRED', message: 'Задължително поле' };
-    }
-    return { path, code: i.code.toUpperCase(), message: i.message };
-  });
-  return error(400, 'VALIDATION_FAILED', VALIDATION_FAILED_MESSAGE, { fields });
+  return error(400, 'VALIDATION_FAILED', VALIDATION_FAILED_MESSAGE, { fields: fieldErrorsOf(issues, input) });
 }
 
 const notFound = () => error(404, 'DOCUMENT_NOT_FOUND', DOCUMENT_NOT_FOUND_MESSAGE);

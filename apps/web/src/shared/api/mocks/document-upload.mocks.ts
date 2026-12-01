@@ -86,7 +86,7 @@ function documentsHandler(statuses: readonly JobStatus[]) {
     if (missing !== null) return missing;
     const body = await bodyOf(request);
     const input = createDocumentRequestSchema.safeParse(body);
-    if (!input.success) return validationFailed(fieldErrorsOf(input.error, body));
+    if (!input.success) return validationFailed(fieldErrorsOf(input.error.issues, body));
     return HttpResponse.json(createJob(crypto.randomUUID(), statuses), { status: 202 });
   });
 }
@@ -111,7 +111,7 @@ export const documentUploadHandlers: readonly HttpHandler[] = [
     if (missing !== null) return missing;
     const body = await bodyOf(request);
     const input = fileUploadUrlRequestSchema.safeParse(body);
-    if (!input.success) return validationFailed(fieldErrorsOf(input.error, body));
+    if (!input.success) return validationFailed(fieldErrorsOf(input.error.issues, body));
     const fileId = crypto.randomUUID();
     const companyId = encodeURIComponent(String(params['companyId']));
     return uploadAnswer({
@@ -129,7 +129,7 @@ export const documentUploadHandlers: readonly HttpHandler[] = [
 
   http.get(JOB, ({ params }) => {
     const path = jobParamsSchema.safeParse(params);
-    if (!path.success) return validationFailed(fieldErrorsOf(path.error, params));
+    if (!path.success) return validationFailed(fieldErrorsOf(path.error.issues, params));
     const job = jobs.get(path.data.jobId);
     if (job === undefined) return errorAnswer(404, 'NOT_FOUND', 'Операцията не е намерена');
     const status = job.statuses[Math.min(job.reads, job.statuses.length - 1)] ?? 'queued';
