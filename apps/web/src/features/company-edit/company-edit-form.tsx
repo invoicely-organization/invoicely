@@ -15,6 +15,7 @@ import { formatDate, formatTimeSofia } from '../../shared/date';
 import { Button } from '../../shared/ui/button';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Input } from '../../shared/ui/input';
+import { toast } from '../../shared/ui/sonner';
 import { StartDateField, startDateError } from './start-date-field';
 import { companyEditTexts as t } from './texts';
 
@@ -119,18 +120,15 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
   const [values, setValues] = useState<Values>(() => valuesOf(company));
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [conflict, setConflict] = useState<Company | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
 
   function set(field: Field, value: string): void {
-    setSaved(false);
     setValues((prev) => ({ ...prev, [field]: value }));
   }
 
   function setHasEmployees(value: boolean): void {
-    setSaved(false);
     setValues((prev) => ({ ...prev, hasEmployees: value }));
   }
 
@@ -175,7 +173,8 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       setConflict(null);
       setBase(next);
       setValues(valuesOf(next));
-      setSaved(true);
+      // INV-217 К2: the toast at the bottom; the user stays on the card.
+      toast(t.saved);
       queryClient.setQueryData(companyKeys.company(next.id), next);
       void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(next.workspaceId) });
       // A new start date makes the months and the fiscal year again (INV-83 К7).
@@ -262,11 +261,6 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       {formError !== null && (
         <p role="alert" className="text-sm text-destructive">
           {formError}
-        </p>
-      )}
-      {saved && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t.saved}
         </p>
       )}
       <div>

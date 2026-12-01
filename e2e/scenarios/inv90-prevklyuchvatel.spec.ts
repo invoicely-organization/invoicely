@@ -21,9 +21,15 @@ test.skip(!isLocal, 'local stack only');
 const A = FIRMA_A.name;
 const B = FIRMA_B.name;
 
+// INV-217 К1, К11: the title of the card is „Данни на фирмата“; the name of the firm starts the line under it.
+async function expectCardOf(page: Page, name: string): Promise<void> {
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Данни на фирмата', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').locator('p').filter({ hasText: new RegExp(`^${name} · `) })).toBeVisible();
+}
+
 async function openCard(page: Page, name: string): Promise<void> {
   await page.getByRole('main').getByText(name, { exact: true }).first().click();
-  await expect(page.getByRole('main').getByRole('heading', { level: 1, name })).toBeVisible();
+  await expectCardOf(page, name);
 }
 
 test('смяна на фирма с отворена форма и избрани редове', async ({ page, kantora }) => {
@@ -45,7 +51,7 @@ test('смяна на фирма с отворена форма и избран�
   await unsavedQuestion(page).getByRole('button', { name: S.discard, exact: true }).click();
 
   // К7: in Фирма Б nothing of them: its own data in every field, no question, the menu without the old search.
-  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: B })).toBeVisible();
+  await expectCardOf(page, B);
   await expect(page.getByRole('textbox', { name: C.name, exact: true })).toHaveValue(B);
   await expect(page.getByRole('textbox', { name: C.phone, exact: true })).toHaveValue(FIRMA_B.phone ?? '');
   await expect(page.getByRole('textbox', { name: C.city, exact: true })).toHaveValue(FIRMA_B.city ?? '');

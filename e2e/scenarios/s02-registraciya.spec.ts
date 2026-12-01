@@ -4,16 +4,17 @@
 // letter is read from the local mailbox.
 import { expect, loggedIn, logIn, logOut, test } from '../support/test';
 import { isLocal, web } from '../support/env';
-import { newPassword, uniqueEmail } from '../support/kantora';
+import { uniqueEmail } from '../support/kantora';
 import {
   expectWorkspaceInAvatarMenu, MARIA_NAME, NEW_WORKSPACE_NAME, openRegistration, openWorkspaceScreen, R, register, registrationForm,
 } from '../support/registration';
+import { toast } from '../support/transfers';
 
 test.skip(!isLocal, 'local stack only: registers a new person');
 
 test('S-02 Регистрацията създава кантора', async ({ page, mail }) => {
   const email = uniqueEmail('maria', 'kantora-test.test'); // doc S-02: maria.{прогон}@kantora-test.test
-  const password = newPassword();
+  const password = 'Lipa-268'; // doc S-02 step 2: "парола от 8 знака" (made up)
   const f = registrationForm(page);
   let signups = 0;
   page.on('request', (r) => {
@@ -69,9 +70,10 @@ test('S-02 Регистрацията създава кантора', async ({ p
     await expectWorkspaceInAvatarMenu(page, MARIA_NAME); // "името не се сменя"
   });
 
-  await test.step('7. „Счетоводна кантора Тест“, „Запиши“ и презареждане: в менюто на аватара „Кантора: Счетоводна кантора Тест“ (INV-109 К21)', async () => {
+  await test.step('7. „Счетоводна кантора Тест“, „Запиши“: „Записано“; след презареждане в менюто на аватара „Кантора: Счетоводна кантора Тест“ (INV-109 К21)', async () => {
     await page.getByLabel(R.workspaceName, { exact: true }).fill(NEW_WORKSPACE_NAME);
     await page.getByRole('button', { name: R.save, exact: true }).click();
+    await expect(toast(page, 'Записано')).toBeVisible(); // INV-217 К4
     await expectWorkspaceInAvatarMenu(page, NEW_WORKSPACE_NAME); // S-02 step 7 (К10; INV-109 К21)
     await page.reload();
     await expectWorkspaceInAvatarMenu(page, NEW_WORKSPACE_NAME); // К10: "и след презареждане"

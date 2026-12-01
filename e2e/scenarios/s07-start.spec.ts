@@ -7,6 +7,7 @@ import { box, C, CARD_URL, companyIdFromUrl, EIK, findEik, openAddCompany, saveB
 import {
   accountRow, expectStackToday, monthRow, monthShown, openSection, P, periodsPath,
 } from '../support/periods';
+import { toast } from '../support/transfers';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -66,20 +67,26 @@ test('S-07 Новата фирма тръгва от датата на стар�
     await expect(page.getByRole('button', { name: writes })).toHaveCount(0); // К14
   });
 
-  await test.step('6. На картата датата на старт 01.07.2026 и „Запиши“: месеците започват от 07.2026', async () => {
+  await test.step('6. На картата датата на старт 01.07.2026 и „Запиши“: „Промените са записани.“; месеците започват от 07.2026', async () => {
     await page.goto(web(`/c/${companyId}`));
     await typeDate(page, C.startDate, '01.07.2026');
     await saveButton(page).click();
+    // INV-217 К2: the save has ended when its toast is there; only then the page is left (a PATCH still on its way is
+    // cut off by the navigation).
+    await expect(toast(page, 'Промените са записани.')).toBeVisible();
     await expect(box(page, C.startDate)).toHaveValue('01.07.2026');
     await page.goto(web(periodsPath(companyId)));
     await expect(monthRow(page, '2026-07', P.accounting)).toBeVisible(); // К7
     await expect(monthShown(page, '2026-06')).toHaveCount(0);
   });
 
-  await test.step('7. Датата на старт 01.10.2026 и „Запиши“: 09.2026 и по-ранните ги няма', async () => {
+  await test.step('7. Датата на старт 01.10.2026 и „Запиши“: „Промените са записани.“; 09.2026 и по-ранните ги няма', async () => {
     await page.goto(web(`/c/${companyId}`));
     await typeDate(page, C.startDate, '01.10.2026');
     await saveButton(page).click();
+    // INV-217 К2: the save has ended when its toast is there; only then the page is left (a PATCH still on its way is
+    // cut off by the navigation).
+    await expect(toast(page, 'Промените са записани.')).toBeVisible();
     await expect(box(page, C.startDate)).toHaveValue('01.10.2026');
     await page.goto(web(periodsPath(companyId)));
     await expect(monthRow(page, '2026-10', P.accounting)).toBeVisible(); // К7
