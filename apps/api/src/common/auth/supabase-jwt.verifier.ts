@@ -39,9 +39,16 @@ export class SupabaseJwtVerifier {
       const email = payload['email'];
       if (typeof payload.sub !== 'string' || payload.sub === '' || typeof email !== 'string') return { kind: 'invalid' };
       const sessionId = payload['session_id'];
+      const metadata = payload['user_metadata'];
+      const fullName = isRecord(metadata) && typeof metadata['full_name'] === 'string' ? metadata['full_name'] : null;
       return {
         kind: 'user',
-        user: { id: payload.sub, email, sessionId: typeof sessionId === 'string' && sessionId !== '' ? sessionId : null },
+        user: {
+          id: payload.sub,
+          email,
+          sessionId: typeof sessionId === 'string' && sessionId !== '' ? sessionId : null,
+          fullName,
+        },
       };
     } catch (error) {
       // The JWKS endpoint did not answer: the token may be fine, so this is not a 401.
@@ -52,6 +59,10 @@ export class SupabaseJwtVerifier {
       return { kind: 'invalid' };
     }
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function readSupabaseUrl(): string | null {

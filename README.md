@@ -105,6 +105,13 @@ transaction pooler-а на порт 6543: `postgresql://<роля>.<project ref>
 
 Входът на staging се проверява от сценарий S-01 с `pnpm e2e:staging` (виж „E2E сценарии“).
 
+Регистрацията (екранът „Регистрация“) праща писмото за потвърждение през Supabase Auth: ако то не стига на staging,
+това е настройката за SMTP в Supabase, не код. След деплой `pnpm seed:staging` дава на тестовия акаунт кантора
+„Тестова кантора“: влиза с акаунта, вика `GET /api/v1/me` (първата заявка създава кантората) и сменя името ѝ, ако е
+друго; повторното пускане не сменя нищо. Иска `STAGING_TEST_EMAIL`, `STAGING_TEST_PASSWORD`, `STAGING_SUPABASE_URL` и
+`STAGING_SUPABASE_PUBLISHABLE_KEY` (публичният ключ на staging проекта) в средата или в `~/.invoicely/staging-test.env`;
+без тях се прескача със съобщение.
+
 ## E2E сценарии
 
 Сценариите от документа „Регресионни сценарии (E2E)“ вървят в Chromium с Playwright. Всеки е файл в `e2e/scenarios/`
