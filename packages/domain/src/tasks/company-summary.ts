@@ -8,11 +8,12 @@ import {
   type NextActionKind,
 } from '@invoicely/shared';
 import { daysBetween } from '../calendar/calendar.ts';
+import { deadlineUrgency } from '../calendar/company-deadlines.ts';
 
 // The thresholds of the colours (ADR-001 "Отворено" т. 1: parameters of the server, so the web does not change with
-// them): red when a legal deadline is passed or in up to 3 days, yellow when it is in 4 to 7 days.
-export const RED_WITHIN_DAYS = 3;
-export const YELLOW_WITHIN_DAYS = 7;
+// them). Red is the rule of „Срокове“ (`deadlineUrgency`, ADR-010 "Приоритет по законовия срок": passed or in up to 3
+// days), so the dashboard and „Срокове“ colour a deadline the same; yellow is in 4 to 7 days.
+const YELLOW_WITHIN_DAYS = 7;
 
 // A legal deadline of the company without a submission (status open of `deadlines`).
 export interface OpenDeadline {
@@ -80,7 +81,7 @@ export function companySummary({ today, deadlines, findings, documentsToReview }
   const daysLeft = next === null ? null : daysBetween(today, next.dueDate);
   const serious = findings.blocking + findings.critical;
   let state: DashboardState = 'green';
-  if ((daysLeft !== null && daysLeft <= RED_WITHIN_DAYS) || serious > 0) state = 'red';
+  if ((daysLeft !== null && deadlineUrgency(daysLeft) !== null) || serious > 0) state = 'red';
   else if ((daysLeft !== null && daysLeft <= YELLOW_WITHIN_DAYS) || findings.warning > 0 || documentsToReview > 0) state = 'yellow';
 
   let nextAction: SummaryAction | null = null;
