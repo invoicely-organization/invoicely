@@ -10,6 +10,7 @@ import { AuditModule } from './modules/audit/index.js';
 import { ChecksModule } from './modules/checks/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
 import { DashboardModule } from './modules/dashboard/index.js';
+import { TasksModule } from './modules/tasks/index.js';
 import { WorkspacesModule } from './modules/workspaces/index.js';
 
 // The root module, built from the checked configuration. Feature modules (src/modules, ADR-011) are added here as tasks
@@ -39,10 +40,12 @@ export class AppModule {
           databaseUrl: config.databaseUrl,
           enabled: config.jobsEnabled ?? false,
           checksDebounceSeconds: config.checksDebounceSeconds ?? CHECKS_DEBOUNCE_SECONDS,
+          testStack: config.testStack ?? false,
         }),
         WorkspacesModule,
         AuditModule,
         CompaniesModule,
+        TasksModule,
         ChecksModule,
         DashboardModule,
       ],

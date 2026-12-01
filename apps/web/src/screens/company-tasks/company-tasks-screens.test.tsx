@@ -198,13 +198,11 @@ async function openDeadlines(): Promise<void> {
   await screen.findByRole('heading', { level: 1, name: T.deadlines }, WAIT);
 }
 
-// The smallest element that holds the exact text `title` and every one of `texts`: the row of a deadline or a task.
+// The row of a deadline or a task (data-slot="task-row") with the exact text `title` that holds every one of `texts`.
 function rowWith(title: string, ...texts: string[]): HTMLElement {
   for (const el of screen.getAllByText(title, { exact: true })) {
-    let node: HTMLElement | null = el;
-    for (let depth = 0; node !== null && depth < 6; depth += 1, node = node.parentElement) {
-      if (texts.every((t) => node?.textContent?.includes(t) === true)) return node;
-    }
+    const row = el.closest<HTMLElement>('[data-slot="task-row"]');
+    if (row !== null && texts.every((t) => row.textContent?.includes(t) === true)) return row;
   }
   throw new Error(`no row "${title}" with ${texts.join(', ')}`);
 }

@@ -3,10 +3,9 @@
 // except „Провери сега“, which changes nothing but the time of the last check; no dates are checked against fixed values.
 import type { Page } from '@playwright/test';
 import { expect, logIn, test } from '../support/test';
-import { isLocal, web } from '../support/env';
+import { apiUrl, isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
 import { createCompany, FIRMA_A, workspaceIdOf } from '../support/companies';
-import { apiNow } from '../support/clock';
 import { D, holdRefresh } from '../support/deadlines';
 import { CARD_URL, companyIdFromUrl } from '../support/companies';
 
@@ -24,6 +23,17 @@ function lastCheckAt(text: string): Date | null {
     if (shown === local) return d;
   }
   return null;
+}
+
+// The time of the api: the clock of the test stack where it exists (locally, and when e2e/framework/staging.spec.ts runs
+// this scenario against the local stack); on staging that route is 404 and the api keeps the real time.
+async function serverNow(): Promise<Date> {
+  const res = await fetch(`${apiUrl()}/api/v1/test/clock`).catch(() => null);
+  if (res?.status === 200) {
+    const body = (await res.json()) as { now?: unknown };
+    if (typeof body.now === 'string') return new Date(body.now);
+  }
+  return new Date();
 }
 
 async function lastCheck(page: Page): Promise<Date | null> {
@@ -59,7 +69,7 @@ test('S-12 Сроковете и „Провери сега“ на staging', { 
   await test.step('3. „Провери сега“: неактивен, докато върви; до 60 секунди „Последна проверка“ е с днешната дата и час не по-ранен от натискането', async () => {
     const button = page.getByRole('button', { name: D.check, exact: true });
     await expect(button).toBeEnabled({ timeout: 60_000 });
-    const pressedAt = isLocal ? await apiNow() : new Date();
+    const pressedAt = await serverNow();
     const floor = new Date(Math.floor(pressedAt.getTime() / 60_000) * 60_000); // the screen shows minutes
     // Locally the refresh takes milliseconds: the test holds it (the state row of the company) while it looks at the
     // button. On staging it takes seconds and is not held.
@@ -67,8 +77,10 @@ test('S-12 Сроковете и „Провери сега“ на staging', { 
     await button.click();
     await expect(button).toBeDisabled(); // К12 "неактивен, докато върви"
     await held?.release();
-    await expect.poll(async () => (await lastCheck(page))?.getTime() ?? 0, { timeout: 60_000 }).toBeGreaterThanOrEqual(floor.getTime()); // К11
-    await expect(page.getByText(D.checked, { exact: true })).toBeVisible(); // К25
+    // The toast comes when the refresh is done; "до 60 секунди" (staging may be slow, and here other scenarios load the
+    // background jobs of the stack at the same time).
+    await expect(page.getByText(D.checked, { exact: true })).toBeVisible({ timeout: 60_000 }); // К25
+    await expect.poll(async () => (await lastCheck(page))?.getTime() ?? 0, { timeout: 10_000 }).toBeGreaterThanOrEqual(floor.getTime()); // К11
   });
 
   await test.step('4. Презареждам: „Последна проверка“ е същият нов час', async () => {

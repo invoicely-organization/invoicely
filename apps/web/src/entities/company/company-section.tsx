@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-import { ApiError } from '../../shared/api';
 import { PageState } from '../../shared/components';
-import { CompanyNoAccess } from './company-no-access';
+import { CompanyNoAccess, isNoAccess } from './company-no-access';
 import { type CompanySectionKey, CompanySectionNav } from './company-section-nav';
 import { useCompany } from './company-queries';
 import { companyTexts } from './texts';
@@ -27,10 +26,6 @@ interface CompanySectionProps<T> {
   readonly children: (data: T) => ReactNode;
 }
 
-function isForbidden(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 403;
-}
-
 // A read-only section of the card of a company (INV-83: „Периоди“, „Сметкоплан“): the title, under it one muted line
 // „{фирма} · {описание}“ (as the screens of the prototype, D1-dokumenti.png), the sections and the data, with the four
 // states of ADR-001 §13. Without an access the api answers 403 and nothing of the company is shown, only „Нямаш достъп
@@ -39,7 +34,7 @@ export function CompanySection<T>(props: CompanySectionProps<T>) {
   const { companyId, section, title, description, query, loadError, empty, isEmpty, children } = props;
   const company = useCompany(companyId);
 
-  if (isForbidden(company.error) || isForbidden(query.error)) {
+  if (isNoAccess(company.error) || isNoAccess(query.error)) {
     return <CompanyNoAccess />;
   }
 

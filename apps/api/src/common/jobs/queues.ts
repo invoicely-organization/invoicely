@@ -33,6 +33,27 @@ export const QUEUES = {
     expireInSeconds: 120,
     deadLetter: DEAD_LETTER_QUEUE,
   },
+  // INV-86: the deadlines, the tasks and the state of one company; sent when a company is created, by „Провери сега“
+  // and by tasks.nightly (Jobs.enqueueCompanyRefresh). 3 attempts, 30 s pause, 2 min per attempt. `stately` with the
+  // key {companyId}:company: one refresh of a company waits at a time (К12).
+  'tasks.refresh': {
+    policy: 'stately',
+    retryLimit: 2,
+    retryDelay: 30,
+    retryBackoff: false,
+    expireInSeconds: 120,
+    deadLetter: DEAD_LETTER_QUEUE,
+  },
+  // INV-86: every night at 02:00 Sofia time, one tasks.refresh per company and the checks of its open periods. 2
+  // attempts, 5 min pause, 5 min per attempt.
+  'tasks.nightly': {
+    policy: 'standard',
+    retryLimit: 1,
+    retryDelay: 300,
+    retryBackoff: false,
+    expireInSeconds: 300,
+    deadLetter: DEAD_LETTER_QUEUE,
+  },
   // Every month: the parts of the audit log 3 months ahead. 3 attempts, 1 h pause, 5 min per attempt.
   'audit.partitions': {
     policy: 'standard',
@@ -60,6 +81,8 @@ export type QueueName = keyof typeof QUEUES;
 export const SCHEDULES: readonly { readonly queue: QueueName; readonly cron: string }[] = [
   { queue: 'audit.partitions', cron: '0 3 1 * *' },
   { queue: 'jobs.cleanup', cron: '30 3 * * *' },
+  // ADR-002 §6: "в 02:00 софийско време".
+  { queue: 'tasks.nightly', cron: '0 2 * * *' },
 ];
 export const SCHEDULE_TIME_ZONE = 'Europe/Sofia';
 

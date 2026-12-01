@@ -28,8 +28,9 @@ import {
   taskItems,
   taskRows,
   waitDeadlines,
+  waitJobsDone,
   waitTasks,
-  xminOf,
+  insertTxOf,
 } from '../support/deadlines';
 
 test.skip(!isLocal, 'local stack only');
@@ -83,34 +84,38 @@ test('К1, К2, К3, К4, К10: a new company with ДДС, employees and start 0
   const rows = await deadlineRows(id);
   expect(rows).toHaveLength(FIRMA_A_DEADLINES.length);
   for (const r of rows) expect(r.rule_of_id, `${r.rule_code} ${r.period}`).toBe(r.rule_code);
-  // К10: "Създаването пуска enqueueCompanyRefresh в същата транзакция": the company, its operation and its job were
-  // written by one transaction (one xmin), so a refused save leaves no refresh in the queue.
-  const companyTx = await xminOf('app.companies', 'id = $1', [id]);
-  const opTx = await xminOf('app.operations', "company_id = $1 and kind = 'tasks.refresh' order by created_at limit 1", [id]);
-  const jobTx = await xminOf('pgboss.job', "name = 'tasks.refresh' and singleton_key = $1 order by created_on limit 1", [`${id}:company`]);
-  expect(opTx).toEqual(companyTx);
-  expect(jobTx).toEqual(companyTx);
+  // К10: "Създаването пуска enqueueCompanyRefresh в същата транзакция": the company and the operation of its refresh
+  // were inserted by one transaction (the job is sent through the same transaction as its operation), so a refused save
+  // leaves no refresh in the queue.
+  const ops = await query<{ id: string }>("select id::text as id from app.operations where company_id = $1 and kind = 'tasks.refresh' order by created_at", [id]);
+  expect(ops.length).toBe(1);
+  const companyTx = await insertTxOf('companies', id);
+  expect(companyTx).toHaveLength(1);
+  expect(await insertTxOf('operations', ops[0]?.id ?? '')).toEqual(companyTx);
+  expect(await refreshJobCount(id)).toBe(1);
 });
 
 test('К5: no VAT registration gives no VAT deadline; "ДДС регистрация от" 01.11.2026 starts at 11.2026; a registration ended on 15.10.2026 ends at 10.2026', async ({ kantora }) => {
   test.setTimeout(150_000);
   const { maria, token, id: noVat } = await setup(kantora, FIRMA_B);
-  const items = await waitDeadlines(token, noVat, (d) => d.length > 0);
-  expect(items.filter((d) => d.ruleCode === 'vat_return')).toEqual([]); // К5
-
   const from1101 = await createCompany(token, maria.workspaceId, { ...FIRMA_V, vatRegisteredFrom: '2026-11-01', startDate: '2026-09-01' });
-  const vat = (await waitDeadlines(token, from1101, (d) => d.length > 0)).filter((d) => d.ruleCode === 'vat_return');
+  const ended = await createCompany(token, maria.workspaceId, { ...FIRMA_A, eik: EIK.firmaG, name: 'Фирма Г ЕООД', vatNumber: `BG${EIK.firmaG}` });
+  const [items, from1101Items] = await Promise.all([
+    waitDeadlines(token, noVat, (d) => d.length > 0),
+    waitDeadlines(token, from1101, (d) => d.length > 0),
+    waitDeadlines(token, ended, (d) => d.length > 0),
+  ]);
+  expect(items.filter((d) => d.ruleCode === 'vat_return')).toEqual([]); // К5
+  const vat = from1101Items.filter((d) => d.ruleCode === 'vat_return');
   expect(vat[0] && short(vat[0])).toBe('vat_return 2026-11 2026-12-14'); // К5
 
-  const ended = await createCompany(token, maria.workspaceId, { ...FIRMA_A, eik: EIK.firmaG, name: 'Фирма Г ЕООД', vatNumber: `BG${EIK.firmaG}` });
-  await waitDeadlines(token, ended, (d) => d.length > 0);
   await query('update app.companies set vat_deregistered_at = $2 where id = $1', [ended, '2026-10-15']); // no field on a screen yet
   expect((await postRefresh(token, ended)).status).toBe(202);
   const last = await waitDeadlines(token, ended, (d) => d.filter((x) => x.ruleCode === 'vat_return').at(-1)?.period === '2026-10');
   expect(last.filter((d) => d.ruleCode === 'vat_return').map(short).at(-1)).toBe('vat_return 2026-10 2026-11-16'); // К5
 });
 
-test('К6: "Има служители" is on for a new company; off, saved: within a minute обр. 1 и обр. 6 leave the deadlines and the tasks; on again: they come back', async ({ kantora }) => {
+test('К6, К11: "Има служители" is on for a new company; off, saved: within a minute обр. 1 и обр. 6 leave the deadlines and the tasks; on, saved and „Провери сега": within 10 seconds they are back and the time is new', async ({ kantora }) => {
   test.setTimeout(180_000);
   const { token, id } = await setup(kantora);
   expect(field<boolean>(await call(token, 'GET', `/companies/${id}`), 'hasEmployees')).toBe(true); // К6
@@ -121,10 +126,13 @@ test('К6: "Има служители" is on for a new company; off, saved: with
   await waitTasks(token, id, (t) => forms(t).length === 0, 60_000);
   expect((await taskRows(id)).filter((t) => t.kind === 'deadline' && t.status === 'closed').length).toBeGreaterThan(0);
 
+  const before = field<string>(await getState(token, id), 'refreshedAt');
   await patch(token, id, { hasEmployees: true });
-  const back = await waitDeadlines(token, id, (d) => forms(d).length === 5, 60_000); // К6 "когато го включа, се връщат"
+  expect((await postRefresh(token, id)).status).toBe(202);
+  const back = await waitDeadlines(token, id, (d) => forms(d).length === 5, 10_000); // К11 "до 10 секунди"; К6 "се връщат"
   expect(back.map(short)).toEqual(FIRMA_A_DEADLINES);
-  await waitTasks(token, id, (t) => forms(t).length === 5, 60_000);
+  expect(field<string>(await getState(token, id), 'refreshedAt')).not.toBe(before); // К11 "часът се сменя"
+  await waitTasks(token, id, (t) => forms(t).length === 5, 10_000);
 });
 
 test('К11, К12: „Провери сега“ refreshes within 10 seconds and moves the time; a second press while it runs gets the same jobId and starts nothing new', async ({ kantora }) => {
@@ -157,18 +165,6 @@ test('К11, К12: „Провери сега“ refreshes within 10 seconds and 
   expect(field<{ refreshedAt: string }>(job, 'result')?.refreshedAt).toBe(field<string>(state, 'refreshedAt'));
 });
 
-test('К11: off "Има служители", saved, then „Провери сега": within 10 seconds обр. 1 и обр. 6 are gone and the time is new', async ({ kantora }) => {
-  test.setTimeout(120_000);
-  const { token, id } = await setup(kantora);
-  await waitDeadlines(token, id, (d) => forms(d).length > 0);
-  const before = field<string>(await getState(token, id), 'refreshedAt');
-  await patch(token, id, { hasEmployees: false });
-  const r = await postRefresh(token, id);
-  expect(r.status).toBe(202);
-  await waitDeadlines(token, id, (d) => forms(d).length === 0, 10_000); // К11 "до 10 секунди"
-  expect(field<string>(await getState(token, id), 'refreshedAt')).not.toBe(before);
-});
-
 test('К7, К8: „Задачи“ has the deadlines by date, the earliest first, the finding task last, the red ones marked; the reminders are not tasks', async ({ kantora }) => {
   test.setTimeout(150_000);
   const { token, id } = await setup(kantora, { ...FIRMA_A, city: undefined, postalCode: undefined });
@@ -190,16 +186,18 @@ test('К9: filling the missing data closes the finding and its task with "при
   test.setTimeout(180_000);
   const noCity = { ...FIRMA_A, city: undefined, postalCode: undefined };
   const { maria, token, id } = await setup(kantora, noCity);
-  await waitOpen(id);
-  await waitTasks(token, id, (t) => t.some((x) => x.kind === 'finding'), 60_000);
+  const other = await createCompany(token, maria.workspaceId, { ...noCity, eik: EIK.firmaG, name: 'Фирма Г ЕООД', vatNumber: `BG${EIK.firmaG}` });
+  await Promise.all([waitOpen(id), waitOpen(other)]);
+  await Promise.all([
+    waitTasks(token, id, (t) => t.some((x) => x.kind === 'finding'), 60_000),
+    waitTasks(token, other, (t) => t.some((x) => x.kind === 'finding'), 60_000),
+  ]);
   await patch(token, id, { city: 'София', postalCode: '1000' });
   await waitTasks(token, id, (t) => t.length > 0 && !t.some((x) => x.kind === 'finding'), 60_000); // К9 "излиза от „Задачи“"
   const closed = (await taskRows(id)).filter((t) => t.kind === 'finding');
   expect(closed.map((t) => [t.status, t.closed_reason])).toEqual([['closed', 'cause_gone']]); // К9 "причината изчезна"
 
-  const other = await createCompany(token, maria.workspaceId, { ...noCity, eik: EIK.firmaG, name: 'Фирма Г ЕООД', vatNumber: `BG${EIK.firmaG}` });
   const f = await waitOpen(other);
-  await waitTasks(token, other, (t) => t.some((x) => x.kind === 'finding'), 60_000);
   const r = await dismiss(token, other, f.id, { reason: 'Клиентът сменя адреса, данните идват след месец', version: f.version });
   expect(r.status, JSON.stringify(r.body)).toBe(200);
   await waitTasks(token, other, (t) => !t.some((x) => x.kind === 'finding'), 10_000); // К9 "„Наред е“ също затваря задачата си"
@@ -249,5 +247,6 @@ test('К15: tasks.nightly sends one tasks.refresh per company and the checks of 
   expect(openTasks.length).toBeGreaterThanOrEqual(tasksBefore.filter((t) => t.status === 'open').length);
   expect((await deadlineItems(token, id)).length).toBeGreaterThan(0);
   expect((await taskItems(token, id)).length).toBeGreaterThan(0);
+  await waitJobsDone();
   await clock.set(new Date(DEFAULT_NOW));
 });

@@ -12,6 +12,8 @@
     "./companies": "./src/companies/schema.ts",
     "./idempotency": "./src/idempotency/schema.ts",
     "./checks": "./src/checks/schema.ts",
+    "./tasks": "./src/tasks/schema.ts",
+    "./jobs": "./src/jobs/schema.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

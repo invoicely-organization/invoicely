@@ -3,5 +3,6 @@
 // query client is the cache of the app. The MSW mocks are in mocks/ and are not exported here, so the build has none.
 export { ApiError, apiFetch } from './api-fetch';
 export { createQueryClient } from './query-client';
+export { JOB_DONE_STATUSES, jobPollInterval } from './job-polling';
 export { useIntent } from './use-intent';
 export type { Intent } from './use-intent';

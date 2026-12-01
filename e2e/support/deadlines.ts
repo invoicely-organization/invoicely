@@ -200,9 +200,14 @@ export async function refreshJobCount(companyId: string, since = '-infinity'): P
   return rows[0]?.n ?? 0;
 }
 
-// The transaction that wrote a row: rows written by one transaction have the same xmin (К10 "в същата транзакция").
-export async function xminOf(table: string, where: string, values: unknown[]): Promise<string[]> {
-  const rows = await query<{ x: string }>(`select xmin::text as x from ${table} where ${where}`, values);
+// The transaction that inserted a row of `table`: the xmin of its audit row (an audit row is written by the trigger in
+// the transaction of the change and never updated, while the row itself may be updated later). Two rows inserted by one
+// transaction have the same (К10 "в същата транзакция").
+export async function insertTxOf(table: string, rowId: string): Promise<string[]> {
+  const rows = await query<{ x: string }>(
+    "select xmin::text as x from app.audit_log where table_name = $1 and row_id = $2 and action = 'insert'",
+    [table, rowId],
+  );
   return rows.map((r) => r.x);
 }
 
@@ -235,4 +240,20 @@ export async function holdRefresh(companyId: string): Promise<{ release: () => P
       await tx;
     },
   };
+}
+
+// tasks.nightly refreshes every company of the stack and runs its checks; the test that calls it waits until those jobs
+// are done, so the scenario after it (S-11, in the same serial run) does not wait behind them.
+export async function waitJobsDone(timeout = 120_000): Promise<void> {
+  await expect
+    .poll(
+      async () =>
+        (
+          await query<{ n: number }>(
+            "select count(*)::int as n from pgboss.job where name in ('tasks.refresh', 'checks.run') and state in ('created', 'retry', 'active')",
+          )
+        )[0]?.n ?? 0,
+      { timeout, intervals: [500, 1_000, 2_000] },
+    )
+    .toBe(0);
 }
