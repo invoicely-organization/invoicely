@@ -42,6 +42,7 @@ export const C = {
   found: 'Намерихме фирмата във VIES.', // INV-210 К3
   vatRegistered: 'регистрирана по ЗДДС', // INV-210 К3
   added: (name: string) => `${name} е добавена.`, // INV-210 К6
+  errorCount: (n: number) => (n === 1 ? 'Има 1 грешка във формата' : `Има ${n} грешки във формата`), // ADR-001 §11 (INV-111)
   save: 'Запиши',
   eik: 'ЕИК',
   name: 'Име',

@@ -322,20 +322,32 @@ test('К7: the row "Документи" of company-nav-items.ts leads to /c/{com
   await waitFor(() => expect(window.location.pathname).toBe(documents.enabled ? `/c/${NEW_ID}/documents` : `/c/${NEW_ID}`), WAIT);
 });
 
+// The message tied to a field (aria-describedby), the way a screen reader reads it "next to" the field.
+function describedBy(label: string): string {
+  const ids = box(label).getAttribute('aria-describedby')?.split(' ') ?? [];
+  return ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+}
+
 test('К8: "Запиши" without a name or without a start date shows "Задължително поле" next to the empty field and saves nothing', async () => {
   await openAddCompany();
   await find(EIK.firmaG);
   type('Име', '');
   fireEvent.click(button(T.save));
-  await waitFor(() => expect(screen.getAllByText(T.required)).toHaveLength(1), WAIT);
-  expect(box('Име').getAttribute('aria-describedby')?.split(' ')).toContain(screen.getByText(T.required).id);
+  await waitFor(() => expect(describedBy('Име')).toContain(T.required), WAIT);
+  expect(describedBy('Дата на старт')).not.toContain(T.required); // only next to the empty field
+  // ADR-001 §11: the first wrong field gets the focus, and the summary at the top of the form links to it.
+  await waitFor(() => expect(document.activeElement).toBe(box('Име')), WAIT);
+  const summary = screen.getByText('Има 1 грешка във формата').closest('[role="alert"]');
+  expect(summary?.querySelector('a')?.getAttribute('href')).toBe(`#${box('Име').id}`);
+  expect(summary !== null && (summary.compareDocumentPosition(box('Име')) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
 
   type('Име', 'Фирма Г ЕООД');
   type('Дата на старт', '');
   fireEvent.blur(box('Дата на старт'));
   fireEvent.click(button(T.save));
-  await waitFor(() => expect(box('Дата на старт').getAttribute('aria-describedby')?.split(' ')).toContain(screen.getByText(T.required).id), WAIT);
-  expect(screen.getAllByText(T.required)).toHaveLength(1);
+  await waitFor(() => expect(describedBy('Дата на старт')).toContain(T.required), WAIT);
+  expect(describedBy('Име')).not.toContain(T.required);
+  await waitFor(() => expect(document.activeElement).toBe(box('Дата на старт')), WAIT);
   expect(state.posts).toHaveLength(0);
   expect(window.location.pathname).toBe('/companies/new');
 });
@@ -349,6 +361,9 @@ test('К8: an ЕИК already in my workspace is refused with "Фирмата в�
   const alert = await screen.findByRole('alert', undefined, WAIT);
   expect(within(alert).getByText(T.duplicate)).toBeTruthy();
   expect(within(alert).getByRole('link').getAttribute('href')).toBe(`/c/${EXISTING_ID}`);
+  // ADR-001 §11: "Грешка без поле е горе във формата"; it takes the focus, so a phone scrolls to it from "Запиши".
+  expect(alert.compareDocumentPosition(box(T.eik)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(alert), WAIT);
   expect(window.location.pathname).toBe('/companies/new');
   expect(screen.queryByText(/е добавена\.$/)).toBeNull();
 });

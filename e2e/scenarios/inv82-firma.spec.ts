@@ -117,13 +117,15 @@ test('К5: "Намери" without ЕИК and "Запиши" without name or star
   });
   await addForm(page, maria);
   await findButton(page).click(); // INV-210: the ЕИК is asked first, on its own step
-  await expect(page.getByText(C.required, { exact: true })).toHaveCount(1); // К5: next to ЕИК
+  await expect(box(page, C.eik)).toHaveAccessibleDescription(new RegExp(C.required)); // К5: next to ЕИК
   await expect(saveButton(page)).toHaveCount(0);
   await findEik(page, EIK.firmaD); // VIES has no data: the name is empty
   await box(page, C.startDate).fill(''); // the default start date (the 1st of the month) removed
   await box(page, C.startDate).press('Tab');
   await saveButton(page).click();
-  await expect(page.getByText(C.required, { exact: true })).toHaveCount(2); // К5: next to Име and Дата на старт
+  await expect(box(page, C.name)).toHaveAccessibleDescription(new RegExp(C.required)); // К5: next to Име
+  await expect(box(page, C.startDate)).toHaveAccessibleDescription(new RegExp(C.required)); // К5: next to Дата на старт
+  await expect(page.getByText(C.errorCount(2), { exact: true })).toBeVisible(); // ADR-001 §11: the summary at the top
   await page.waitForTimeout(500);
   expect(posts).toBe(0); // К5: "нищо не се записва"
   expect(await companiesOf(maria.workspaceId)).toHaveLength(0);

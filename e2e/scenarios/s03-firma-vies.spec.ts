@@ -43,7 +43,8 @@ test('S-03 Добавям фирма по ЕИК с данните от VIES', a
   await test.step('4. Изтривам името и натискам „Запиши“: до името „Задължително поле“; фирма не се създава', async () => {
     await box(page, C.name).fill('');
     await saveButton(page).click();
-    await expect(page.getByText(C.required, { exact: true })).toHaveCount(1); // К5: only the name is empty
+    await expect(box(page, C.name)).toHaveAccessibleDescription(new RegExp(C.required)); // К5: next to the name
+    await expect(page.getByText(C.errorCount(1), { exact: true })).toBeVisible(); // only the name is empty (ADR-001 §11)
     expect(await companiesOf(maria.workspaceId)).toHaveLength(0); // К5
   });
 
