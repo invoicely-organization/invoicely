@@ -270,9 +270,19 @@ function lockSection(dir: string, section: string): string {
 }
 
 let builds: Record<string, { status: number | null; output: string }> | null = null;
+// The build runs with NODE_ENV=production, as `pnpm --filter ... build` from a shell: vitest sets NODE_ENV=test, and a
+// child that inherits it builds the development React into the bundle (about 70 KB more with gzip than the real build).
 function buildOnce(filter: '@invoicely/web' | '@invoicely/api') {
   builds ??= {};
-  builds[filter] ??= run('pnpm', ['--filter', filter, 'build']);
+  builds[filter] ??= (() => {
+    const r = spawnSync('pnpm', ['--filter', filter, 'build'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, NODE_ENV: 'production' },
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return { status: r.status, output: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+  })();
   return builds[filter];
 }
 

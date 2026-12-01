@@ -136,7 +136,8 @@ describe('К2: the query of GET /vat-treatments', () => {
 
   test('Маршрути: a documentKind outside DOCUMENT_KINDS or a date that is not YYYY-MM-DD does not pass (400)', () => {
     const q = querySchema(registryRoute(VAT_TREATMENTS_PATH));
-    expect(q.safeParse({ documentKind: 'receipt', date: '2026-12-01' }).success).toBe(false); // Маршрути "Грешки 400"
+    // INV-104 К1 made `receipt` a kind of DOCUMENT_KINDS, so the kind outside the list is `contract` (not a kind).
+    expect(q.safeParse({ documentKind: 'contract', date: '2026-12-01' }).success).toBe(false); // Маршрути "Грешки 400"
     expect(q.safeParse({ documentKind: 'invoice', date: '01.12.2026' }).success).toBe(false); // ADR-002 §8 dates
   });
 });
@@ -268,9 +269,10 @@ describe('К8: ERROR_CODES', () => {
 
 describe('Какво правим: the enums of packages/shared', () => {
   test('DOCUMENT_KINDS', () => {
-    expect(DOCUMENT_KINDS).toEqual([
-      'invoice', 'debit_note', 'credit_note', 'protocol_117', 'sales_report', 'customs_declaration', 'other',
-    ]); // "Изброими стойности"
+    // INV-115 "Изброими стойности", plus `receipt` from INV-104 К1 (the same array; its place is not fixed by the task).
+    expect([...DOCUMENT_KINDS].sort()).toEqual(
+      ['invoice', 'debit_note', 'credit_note', 'protocol_117', 'sales_report', 'customs_declaration', 'other', 'receipt'].sort(),
+    );
   });
 
   test('DOCUMENT_STATUSES (in the database)', () => {
