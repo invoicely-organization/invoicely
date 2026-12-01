@@ -593,8 +593,8 @@ describe('Грешките: the codes, the statuses and the field errors', () =>
 
 // ---------------------------------------------------------------------------------------------------------------
 // К12: "Когато сравня клона с main, тогава промени има само в packages/shared/**, apps/web/src/shared/api/** и
-// README.md. Нова зависимост няма; apps/api не е пипан." Compares the INV-116 branch with main; skipped on other
-// branches (after the merge, main is HEAD).
+// README.md. Нова зависимост няма; apps/api не е пипан." Compares the INV-116 branch with main; skipped with a reason on
+// other branches (after the merge, main is HEAD).
 
 function git(args: string[]): string | null {
   const r = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
@@ -605,12 +605,22 @@ function branchName(): string {
   return process.env['GITHUB_HEAD_REF'] ?? git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? '';
 }
 
-// INV-205 К1: only the refs the checkout has, never a fetch; no main is a failure, not a skip.
+// The commit of main to compare with. A local worktree has main: the merge base with it. The `checks` job of CI checks
+// out only the merge commit of the PR (actions/checkout, default depth), so main is fetched here and HEAD is compared
+// with its tip: HEAD is main plus the PR, so the diff is the PR's changes (as e2e/gitleaks-rule.test.mjs does). Main
+// still missing after the fetch is a failure, never a skip (INV-205 К1: a К12 that was not checked does not pass).
 function mainBase(): string {
-  const base = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
-  if (base) return base;
-  throw new Error('К12: no origin/main or main in the checkout to compare the branch with; fetch main before the tests');
+  const local = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
+  if (local) return local;
+  git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
+  const tip = git(['rev-parse', '--verify', '--quiet', 'FETCH_HEAD^{commit}']);
+  if (tip === null || tip === '') {
+    throw new Error('К12: no main to compare the branch with, even after git fetch origin main');
+  }
+  return git(['merge-base', 'HEAD', tip]) || tip;
 }
+
+const SKIP_REASON = 'К12 compares only the INV-116 branch with main';
 
 const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//, /^README\.md$/]; // К12
 // CLAUDE.md "Secret scan" (3): a fingerprint line in .gitleaksignore is allowed in every task.
@@ -621,7 +631,7 @@ describe('К12: the branch changes only the contract, the client of the web and 
   const onBranch = () => /^inv-116\b/i.test(branchName());
 
   test('К12: every file changed against main is in packages/shared/**, apps/web/src/shared/api/** or README.md', (ctx) => {
-    if (!onBranch()) return ctx.skip();
+    if (!onBranch()) return ctx.skip(SKIP_REASON);
     const base = mainBase();
     const tracked = (git(['diff', '--name-only', '--no-renames', base]) ?? '').split('\n');
     const untracked = (git(['ls-files', '-o', '--exclude-standard']) ?? '').split('\n');
@@ -631,7 +641,7 @@ describe('К12: the branch changes only the contract, the client of the web and 
   });
 
   test('К12: .gitleaksignore only gains comments and fingerprints of files of this contract', (ctx) => {
-    if (!onBranch()) return ctx.skip();
+    if (!onBranch()) return ctx.skip(SKIP_REASON);
     const diff = (git(['diff', '--unified=0', mainBase(), '--', GITLEAKS_IGNORE]) ?? '').split('\n');
     expect(diff.filter((l) => l.startsWith('-') && !l.startsWith('---'))).toEqual([]);
     const added = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1).trim());
@@ -639,7 +649,7 @@ describe('К12: the branch changes only the contract, the client of the web and 
   });
 
   test('К12: packages/shared/package.json has the same dependencies as on main', (ctx) => {
-    if (!onBranch()) return ctx.skip();
+    if (!onBranch()) return ctx.skip(SKIP_REASON);
     const onMain = git(['show', `${mainBase()}:packages/shared/package.json`]);
     if (onMain === null) throw new Error('К12: no packages/shared/package.json on main');
     type Deps = { dependencies?: unknown; devDependencies?: unknown; peerDependencies?: unknown };
