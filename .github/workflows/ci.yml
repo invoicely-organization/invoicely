@@ -18,7 +18,9 @@ jobs:
   checks:
     name: types, lint and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 30, not 15: on 01.12.2026 the job took 14.6 minutes (PR #60, 149 Playwright scenarios in 6.2 minutes, up from 116
+    # in 4.7), so the next PR with new scenarios would have hit the limit with nothing wrong in its code.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Is the app there yet?
