@@ -29,16 +29,26 @@ export const IMAGES = {
 const b64url = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
 const secret = () => randomBytes(18).toString('hex');
 
-function freePort() {
-  return new Promise((resolve, reject) => {
+// Whether a server can listen on `port` of 127.0.0.1 now.
+function canListen(port) {
+  return new Promise((resolve) => {
     const srv = createServer();
-    srv.once('error', reject);
-    srv.listen(0, '127.0.0.1', () => {
-      const address = srv.address();
-      const port = typeof address === 'object' && address ? address.port : 0;
-      srv.close(() => resolve(port));
-    });
+    srv.once('error', () => resolve(false));
+    srv.listen(port, '127.0.0.1', () => srv.close(() => resolve(true)));
   });
+}
+
+// A free port for the api and the web of the stack. The stack chooses them at its start but listens on them only after
+// the containers and the builds, minutes later, so the port is taken from below the ephemeral range of the system
+// (Linux 32768–60999, macOS 49152–65535), where neither the kernel's bind to port 0 nor Docker's published ports
+// (`-p 127.0.0.1::5432`, of this stack and of the other test files that run beside it) land in the meantime. A port of
+// the ephemeral range was taken that way once (CI, 01.12.2026: the api of the stack failed with EADDRINUSE on 32775).
+async function freePort() {
+  for (let i = 0; i < 50; i += 1) {
+    const port = 20_000 + Math.floor(Math.random() * 12_000);
+    if (await canListen(port)) return port;
+  }
+  throw new Error('the e2e stack found no free port between 20000 and 32000');
 }
 
 // Runs a command to its end; resolves with its code and output, never rejects.

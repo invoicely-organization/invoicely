@@ -19,7 +19,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } 
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
-import { QUIET, WEB, buildStorybook, freePort, root, serve, serveStorybook, stop, webDir } from './support/storybook.mjs';
+import { QUIET, WEB, buildStorybook, freePort, removeStorybookBuild, root, serve, serveStorybook, stop, webDir } from './support/storybook.mjs';
 
 const { fetch } = globalThis;
 const webSrc = join(webDir, 'src');
@@ -94,7 +94,8 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
   }
 
   before(async () => {
-    // К3: the command of the task, as CI runs it; only the output folder is ours, so no other run is in the way.
+    // К3: the command of the task, as CI runs it, into a folder of this run of the tests only (one build for every file
+    // of the run that opens Storybook, e2e/support/storybook.mjs), so no other run is in the way.
     ({ outDir, build } = buildStorybook('invoicely-inv212-storybook-'));
     assert.equal(build.status, 0, `build-storybook failed (К3):\n${`${build.stdout}\n${build.stderr}`.slice(-4000)}`);
     storybook = await serveStorybook(outDir);
@@ -103,7 +104,7 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
 
   after(async () => {
     if (storybook) await storybook.close();
-    else if (outDir) rmSync(outDir, { recursive: true, force: true });
+    else if (outDir) removeStorybookBuild(outDir);
   });
 
   test('К1: `pnpm --filter @invoicely/web storybook` starts Storybook with the group "shared/ui" holding Button and Badge', async () => {
