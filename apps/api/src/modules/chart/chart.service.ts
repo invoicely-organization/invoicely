@@ -30,7 +30,7 @@ export class ChartService {
     await repository.insertAccounts(tx, rows, at);
   }
 
-  // GET /companies/{companyId}/chart-accounts, the chart of the company by code; the guard checked the access.
+  // GET /companies/{companyId}/chart-accounts (the chart of the company by code); the guard checked the access.
   async list(user: AuthUser, companyId: string): Promise<{ items: ChartAccount[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => ({
       items: await repository.listAccounts(tx),
