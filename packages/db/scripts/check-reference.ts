@@ -3,6 +3,8 @@
 //   pnpm --filter @invoicely/db run check:reference [dir]
 // with MIGRATIONS_DATABASE_URL (or DATABASE_URL). dir holds one <table>.json per reference table (default:
 // packages/db/reference): a JSON array of rows, keys = the columns except created_at, values as to_jsonb gives them.
+// A table whose source is a sheet has <table>.csv instead (chart_templates, INV-77): RFC 4180 with a header row of the
+// column names; an empty cell is null and `version` is a number.
 // Every reference table in the database has its file and the same rows, by id; every file has its table. Exit code 0
 // when green; 1 with one line per difference (naming the table) when red; 2 when the check could not run.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -26,6 +28,51 @@ function canonical(value: unknown): string {
     return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`;
   }
   return JSON.stringify(value);
+}
+
+// The cells of an RFC 4180 text: a field with a comma, a quote or a line break is in double quotes, a quote is doubled.
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const s = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s[i];
+    if (quoted) {
+      if (ch === '"' && s[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && s[i + 1] === '\n') i += 1;
+      row.push(cell);
+      if (row.some((c) => c !== '')) rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c !== '')) rows.push(row);
+  return rows;
+}
+
+// The rows of <table>.csv as the rows of a <table>.json: an empty cell is null, `version` a number.
+function csvRows(text: string): Row[] {
+  const [header = [], ...body] = parseCsv(text);
+  return body.map((cells) =>
+    Object.fromEntries(
+      header.map((column, i) => {
+        const cell = cells[i] ?? '';
+        return [column, cell === '' ? null : column === 'version' ? Number(cell) : cell];
+      }),
+    ),
+  );
 }
 
 function isRow(value: unknown): value is Row {
@@ -69,20 +116,25 @@ async function check(client: Client, dir: string): Promise<string[]> {
       )
     ).rows.map((r) => r.name),
   );
-  const files = new Set(readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -'.json'.length)));
+  const names = readdirSync(dir);
+  const files = new Set(names.filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -'.json'.length)));
+  const sheets = new Set(names.filter((f) => f.endsWith('.csv')).map((f) => f.slice(0, -'.csv'.length)));
   for (const table of REFERENCE_TABLES) {
     const inDb = existing.has(table);
     const file = join(dir, `${table}.json`);
-    if (!inDb && !files.has(table)) continue;
+    const sheet = !files.has(table) && sheets.has(table);
+    if (!inDb && !files.has(table) && !sheet) continue;
     if (!inDb) {
-      violations.push(`${table}: ${table}.json has no table app.${table}`);
+      violations.push(`${table}: ${table}.${sheet ? 'csv' : 'json'} has no table app.${table}`);
       continue;
     }
-    if (!existsSync(file)) {
+    if (!sheet && !existsSync(file)) {
       violations.push(`${table}: app.${table} has no file ${table}.json`);
       continue;
     }
-    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    const parsed: unknown = sheet
+      ? csvRows(readFileSync(join(dir, `${table}.csv`), 'utf8'))
+      : JSON.parse(readFileSync(file, 'utf8'));
     if (!Array.isArray(parsed) || !parsed.every(isRow)) {
       violations.push(`${table}: ${table}.json is not an array of rows`);
       continue;

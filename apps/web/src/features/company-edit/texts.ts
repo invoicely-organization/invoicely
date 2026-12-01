@@ -1,4 +1,4 @@
-// Texts of the card of a company (ADR-001 "14. Текстове и език"); INV-82 К6, К9, К10.
+// Texts of the card of a company (ADR-001 "14. Текстове и език"); INV-82 К6, К9, К10; INV-83 К7, К8.
 export const companyEditTexts = {
   name: 'Име',
   vatNumber: 'ДДС номер',
@@ -11,6 +11,8 @@ export const companyEditTexts = {
   country: 'Държава',
   phone: 'Телефон',
   email: 'Имейл',
+  startDate: 'Дата на старт',
+  startDateBeforeRegistered: (date: string) => `Датата на старт не може да е преди „Регистрирана на“ (${date})`,
   save: 'Запиши',
   saved: 'Записано',
   saveFailed: 'Фирмата не се записа',
