@@ -313,6 +313,9 @@ export class Stack {
         // not 30 s, so a scenario does not wait at every step; the 30 s (К8) is checked in e2e/jobs-process.test.mjs.
         JOBS_ENABLED: 'true',
         CHECKS_DEBOUNCE_SECONDS: '3',
+        // INV-86: a worker asks for jobs every 0.5 s, not 2 s: the scenarios make many companies at once, and each
+        // gets its refresh and its checks (JOBS_POLLING_SECONDS; staging and production keep the 2 s of pg-boss).
+        JOBS_POLLING_SECONDS: '0.5',
       },
     });
     this.web = startProcess('pnpm', ['exec', 'vite', 'preview', '--outDir', webBuild, '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], {

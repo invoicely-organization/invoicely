@@ -217,9 +217,21 @@ export async function runNightly(): Promise<void> {
   expect(res.status, await res.text()).toBe(202);
 }
 
-// Holds the row of company_states of the company in a transaction of the test, so a refresh that runs waits on it
-// (К12: "докато предишната проверка върви"). `release` ends the transaction and lets the refresh finish.
-export async function holdRefresh(companyId: string): Promise<{ release: () => Promise<void> }> {
+// Runs `look` while the row of company_states of the company is held in a transaction of the test, so a refresh that
+// runs waits on it (К12: "докато предишната проверка върви"); the row is let go afterwards, also when `look` fails, so
+// the refresh of the stack never stays waiting.
+export async function whileRefreshHeld(companyId: string, look: () => Promise<void>): Promise<void> {
+  const held = await holdRefresh(companyId);
+  try {
+    await look();
+  } finally {
+    await held.release();
+  }
+}
+
+// Holds the row of company_states of the company in a transaction of the test. `release` ends the transaction and lets
+// the refresh finish. Use whileRefreshHeld, which always lets it go.
+async function holdRefresh(companyId: string): Promise<{ release: () => Promise<void> }> {
   let release: () => void = () => undefined;
   const done = new Promise<void>((resolve) => {
     release = resolve;

@@ -8,5 +8,5 @@ export { JobsModule } from './jobs.module.js';
 export { checksRunDataOf, COMPANY_REFRESH, companyIdOf, Jobs, operationOf } from './jobs.js';
 export type { ChecksRunData, JobHandler, JobsOptions, JobTx, TakenJob } from './jobs.js';
 export { jobLog, safeErrorText } from './job-log.js';
-export { CHECKS_DEBOUNCE_SECONDS, DEAD_LETTER_QUEUE, QUEUES } from './queues.js';
+export { CHECKS_DEBOUNCE_SECONDS, DEAD_LETTER_QUEUE, JOBS_POLLING_SECONDS, QUEUES } from './queues.js';
 export type { QueueName } from './queues.js';

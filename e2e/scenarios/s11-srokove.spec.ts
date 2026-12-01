@@ -6,7 +6,7 @@ import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { DEFAULT_NOW } from '../support/clock';
 import { box, C, CARD_URL, companyIdFromUrl, EIK, findEik, openAddCompany, saveButton, typeDate } from '../support/companies';
-import { D, deadlinesPath, holdRefresh, tasksPath } from '../support/deadlines';
+import { D, deadlinesPath, tasksPath, whileRefreshHeld } from '../support/deadlines';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -109,10 +109,11 @@ test('S-11 Сроковете от датата на старт и „Прове
     const before = await lastCheckText(page).textContent();
     const button = page.getByRole('button', { name: D.check, exact: true });
     await expect(button).toBeEnabled();
-    const held = await holdRefresh(id); // the local refresh takes milliseconds: held while the test looks at the button
-    await button.click();
-    await expect(button).toBeDisabled(); // К12
-    await held.release();
+    // The local refresh takes milliseconds: it is held while the test looks at the button.
+    await whileRefreshHeld(id, async () => {
+      await button.click();
+      await expect(button).toBeDisabled(); // К12
+    });
     await expect(page.getByText(D.forms('09.2026'), { exact: true })).toHaveCount(0, { timeout: 10_000 }); // К11
     await expect(page.getByText(/^обр\. 1 и обр\. 6 за/)).toHaveCount(0);
     await expect(lastCheckText(page)).not.toHaveText(before ?? '', { timeout: 10_000 }); // К11 "с новия час"

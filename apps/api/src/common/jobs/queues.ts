@@ -90,5 +90,10 @@ export const SCHEDULE_TIME_ZONE = 'Europe/Sofia';
 // CHECKS_DEBOUNCE_SECONDS of common/config.
 export const CHECKS_DEBOUNCE_SECONDS = 30;
 
+// How often a worker asks the database for jobs of its queue, in seconds: the default of pg-boss's work()
+// (pollingIntervalSeconds). Only the test runs give a shorter one (JOBS_POLLING_SECONDS of common/config,
+// tools/e2e/stack.mjs: INV-86), so the scenarios do not wait for the jobs of the many companies they make at once.
+export const JOBS_POLLING_SECONDS = 2;
+
 // ADR-013 "Спиране без загуба": on SIGTERM the running jobs are waited for at most this long.
 export const STOP_TIMEOUT_MS = 180_000;

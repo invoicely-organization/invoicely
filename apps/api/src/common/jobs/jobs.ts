@@ -10,6 +10,7 @@ import { isLastAttempt, operationError } from './operations.js';
 import * as operations from './operations.repository.js';
 import {
   DEAD_LETTER_QUEUE,
+  JOBS_POLLING_SECONDS,
   type QueueName,
   QUEUES,
   SCHEDULE_TIME_ZONE,
@@ -25,6 +26,8 @@ export interface JobsOptions {
   readonly enabled: boolean;
   // checks.run starts this many seconds after the first change (CHECKS_DEBOUNCE_SECONDS; ADR-002 §6 правило 5).
   readonly checksDebounceSeconds: number;
+  // How often a worker asks for jobs (JOBS_POLLING_SECONDS; pg-boss's default 2 s when not given).
+  readonly pollingSeconds?: number;
 }
 
 // The transaction of the change that sends a job: the job is written in it, so a change that is rolled back leaves no
@@ -131,7 +134,7 @@ export class Jobs {
       await boss.send(queue, null);
     }
     for (const [queue, handler] of this.handlers) {
-      await boss.work(queue, { includeMetadata: true }, async ([job]) => {
+      await boss.work(queue, { includeMetadata: true, pollingIntervalSeconds: this.options.pollingSeconds ?? JOBS_POLLING_SECONDS }, async ([job]) => {
         if (job === undefined) return;
         const op = queue === DEAD_LETTER_QUEUE ? null : operationOf(job.data);
         try {

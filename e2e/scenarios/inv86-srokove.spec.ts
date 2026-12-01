@@ -19,7 +19,7 @@ import {
   getJob,
   getState,
   getTasks,
-  holdRefresh,
+  whileRefreshHeld,
   postRefresh,
   refreshJobCount,
   reminderItems,
@@ -68,7 +68,7 @@ async function patch(token: string, id: string, changes: Record<string, unknown>
 
 const forms = (items: { ruleCode: string | null }[]) => items.filter((d) => d.ruleCode === 'nra_forms_1_6');
 
-test('К1, К2, К3, К4, К10: a new company with ДДС, employees and start 01.09.2026 has its deadlines within a minute without a button, each with the version of its rule', async ({ kantora }) => {
+test('К1, К2, К3, К4, К10, К11, К12: a new company with ДДС, employees and start 01.09.2026 has its deadlines within a minute without a button, each with the version of its rule; „Провери сега“ refreshes it within 10 seconds, and a second press while it runs gets the same jobId', async ({ kantora }) => {
   test.setTimeout(120_000);
   const { token, id } = await setup(kantora);
   // К10: "до минута, без да чакам нощта и без да натискам бутона".
@@ -93,6 +93,35 @@ test('К1, К2, К3, К4, К10: a new company with ДДС, employees and start 0
   expect(companyTx).toHaveLength(1);
   expect(await insertTxOf('operations', ops[0]?.id ?? '')).toEqual(companyTx);
   expect(await refreshJobCount(id)).toBe(1);
+
+  // К11, К12 on the same company.
+  const before = field<string>(await getState(token, id), 'refreshedAt');
+  expect(before).toBeTruthy();
+
+  // К12: hold the state row of the company, so the refresh that runs waits on it.
+  let jobId: string | undefined;
+  await whileRefreshHeld(id, async () => {
+    const since = (await query<{ now: string }>('select now()::text as now'))[0]?.now ?? '-infinity';
+    const first = await postRefresh(token, id);
+    expect(first.status, JSON.stringify(first.body)).toBe(202);
+    jobId = field<string>(first, 'jobId');
+    expect(jobId).toMatch(/^[0-9a-f-]{36}$/);
+    const second = await postRefresh(token, id); // a new press: a new key
+    expect(second.status).toBe(202);
+    expect(field<string>(second, 'jobId')).toBe(jobId); // К12 "API връща същия jobId"
+    expect(field<string>(await getState(token, id), 'refreshJobId')).toBe(jobId); // К12: the screen keeps the button off
+    expect(await refreshJobCount(id, since)).toBe(1); // К12 "нова не тръгва"
+  });
+
+  // К11: "до 10 секунди ... часът се сменя".
+  await expect.poll(async () => field<string>(await getJob(token, id, jobId ?? ''), 'status'), { timeout: 10_000 }).toBe('succeeded');
+  const state = await getState(token, id);
+  expect(field<string>(state, 'refreshedAt')).not.toBe(before);
+  expect(field<string | null>(state, 'refreshJobId')).toBeNull();
+  // The result of the job is its time; a run of the checks that ends right after it may move the time of the state on.
+  const done = field<{ refreshedAt: string }>(await getJob(token, id, jobId ?? ''), 'result')?.refreshedAt ?? '';
+  expect(Date.parse(done)).toBeGreaterThan(Date.parse(before ?? ''));
+  expect(Date.parse(field<string>(state, 'refreshedAt') ?? '')).toBeGreaterThanOrEqual(Date.parse(done));
 });
 
 test('К5: no VAT registration gives no VAT deadline; "ДДС регистрация от" 01.11.2026 starts at 11.2026; a registration ended on 15.10.2026 ends at 10.2026', async ({ kantora }) => {
@@ -135,41 +164,19 @@ test('К6, К11: "Има служители" is on for a new company; off, saved
   await waitTasks(token, id, (t) => forms(t).length === 5, 10_000);
 });
 
-test('К11, К12: „Провери сега“ refreshes within 10 seconds and moves the time; a second press while it runs gets the same jobId and starts nothing new', async ({ kantora }) => {
-  test.setTimeout(150_000);
-  const { token, id } = await setup(kantora);
-  await waitDeadlines(token, id, (d) => d.length > 0);
-  const before = field<string>(await getState(token, id), 'refreshedAt');
-  expect(before).toBeTruthy();
+test('К7, К8, К9: „Задачи“ has the deadlines by date, the finding task last, the red ones marked, no reminder; filling the missing data closes the finding and its task with "причината изчезна"; a finding marked „Наред е“ closes its task too', async ({ kantora }) => {
+  test.setTimeout(180_000);
+  const noCity = { ...FIRMA_A, city: undefined, postalCode: undefined };
+  const { maria, token, id } = await setup(kantora, noCity);
+  const other = await createCompany(token, maria.workspaceId, { ...noCity, eik: EIK.firmaG, name: 'Фирма Г ЕООД', vatNumber: `BG${EIK.firmaG}` });
+  await Promise.all([waitOpen(id), waitOpen(other)]);
+  await Promise.all([
+    waitTasks(token, id, (t) => t.some((x) => x.kind === 'finding'), 60_000),
+    waitTasks(token, other, (t) => t.some((x) => x.kind === 'finding'), 60_000),
+  ]);
 
-  // К12: hold the state row of the company, so the refresh that runs waits on it.
-  const held = await holdRefresh(id);
-  const since = (await query<{ now: string }>('select now()::text as now'))[0]?.now ?? '-infinity';
-  const first = await postRefresh(token, id);
-  expect(first.status, JSON.stringify(first.body)).toBe(202);
-  const jobId = field<string>(first, 'jobId');
-  expect(jobId).toMatch(/^[0-9a-f-]{36}$/);
-  const second = await postRefresh(token, id); // a new press: a new key
-  expect(second.status).toBe(202);
-  expect(field<string>(second, 'jobId')).toBe(jobId); // К12 "API връща същия jobId"
-  expect(field<string>(await getState(token, id), 'refreshJobId')).toBe(jobId); // К12: the screen keeps the button off
-  expect(await refreshJobCount(id, since)).toBe(1); // К12 "нова не тръгва"
-  await held.release();
-
-  // К11: "до 10 секунди ... часът се сменя".
-  await expect.poll(async () => field<string>(await getJob(token, id, jobId ?? ''), 'status'), { timeout: 10_000 }).toBe('succeeded');
-  const state = await getState(token, id);
-  expect(field<string>(state, 'refreshedAt')).not.toBe(before);
-  expect(field<string | null>(state, 'refreshJobId')).toBeNull();
-  const job = await getJob(token, id, jobId ?? '');
-  expect(field<{ refreshedAt: string }>(job, 'result')?.refreshedAt).toBe(field<string>(state, 'refreshedAt'));
-});
-
-test('К7, К8: „Задачи“ has the deadlines by date, the earliest first, the finding task last, the red ones marked; the reminders are not tasks', async ({ kantora }) => {
-  test.setTimeout(150_000);
-  const { token, id } = await setup(kantora, { ...FIRMA_A, city: undefined, postalCode: undefined });
-  await waitOpen(id);
-  const tasks = await waitTasks(token, id, (t) => t.some((x) => x.kind === 'finding'), 60_000);
+  // К7, К8 on the first company, before its data is filled.
+  const tasks = await taskItems(token, id);
   expect(tasks.filter((t) => t.kind === 'deadline').map((t) => `${t.ruleCode} ${t.period} ${t.dueDate}`)).toEqual(FIRMA_A_DEADLINES); // К8
   const last = tasks.at(-1);
   expect([last?.kind, last?.dueDate, last?.message]).toEqual(['finding', null, 'Липсват данни за фактура: град, пощенски код']); // К8
@@ -180,18 +187,7 @@ test('К7, К8: „Задачи“ has the deadlines by date, the earliest first
   const reminders = await reminderItems(token, id);
   expect(reminders.map((r) => r.ruleCode).sort()).toEqual(['annual_financial_statements', 'cit_annual_return', 'cit_quarterly_advance', 'nssi_appendix_9']); // К7
   expect(tasks.some((t) => ['annual_financial_statements', 'cit_annual_return', 'cit_quarterly_advance', 'nssi_appendix_9'].includes(t.ruleCode ?? ''))).toBe(false); // К7
-});
 
-test('К9: filling the missing data closes the finding and its task with "причината изчезна"; a finding marked „Наред е“ closes its task too', async ({ kantora }) => {
-  test.setTimeout(180_000);
-  const noCity = { ...FIRMA_A, city: undefined, postalCode: undefined };
-  const { maria, token, id } = await setup(kantora, noCity);
-  const other = await createCompany(token, maria.workspaceId, { ...noCity, eik: EIK.firmaG, name: 'Фирма Г ЕООД', vatNumber: `BG${EIK.firmaG}` });
-  await Promise.all([waitOpen(id), waitOpen(other)]);
-  await Promise.all([
-    waitTasks(token, id, (t) => t.some((x) => x.kind === 'finding'), 60_000),
-    waitTasks(token, other, (t) => t.some((x) => x.kind === 'finding'), 60_000),
-  ]);
   await patch(token, id, { city: 'София', postalCode: '1000' });
   await waitTasks(token, id, (t) => t.length > 0 && !t.some((x) => x.kind === 'finding'), 60_000); // К9 "излиза от „Задачи“"
   const closed = (await taskRows(id)).filter((t) => t.kind === 'finding');

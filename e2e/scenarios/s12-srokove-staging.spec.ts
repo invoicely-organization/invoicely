@@ -6,7 +6,7 @@ import { expect, logIn, test } from '../support/test';
 import { apiUrl, isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
 import { createCompany, FIRMA_A, workspaceIdOf } from '../support/companies';
-import { D, holdRefresh } from '../support/deadlines';
+import { D, whileRefreshHeld } from '../support/deadlines';
 import { CARD_URL, companyIdFromUrl } from '../support/companies';
 
 // "Последна проверка: 30.11.2026, 14:05" as the instant it names, Sofia time.
@@ -73,10 +73,11 @@ test('S-12 Сроковете и „Провери сега“ на staging', { 
     const floor = new Date(Math.floor(pressedAt.getTime() / 60_000) * 60_000); // the screen shows minutes
     // Locally the refresh takes milliseconds: the test holds it (the state row of the company) while it looks at the
     // button. On staging it takes seconds and is not held.
-    const held = isLocal ? await holdRefresh(companyId) : null;
-    await button.click();
-    await expect(button).toBeDisabled(); // К12 "неактивен, докато върви"
-    await held?.release();
+    const press = async (): Promise<void> => {
+      await button.click();
+      await expect(button).toBeDisabled(); // К12 "неактивен, докато върви"
+    };
+    await (isLocal ? whileRefreshHeld(companyId, press) : press());
     // The toast comes when the refresh is done; "до 60 секунди" (staging may be slow, and here other scenarios load the
     // background jobs of the stack at the same time).
     await expect(page.getByText(D.checked, { exact: true })).toBeVisible({ timeout: 60_000 }); // К25
