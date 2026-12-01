@@ -9,6 +9,7 @@ import {
   box, C, CARD_URL, companiesOf, EIK, expectShown, findButton, findEik, foundValue, openAddCompany, saveButton, toDashboard,
   typeEik,
 } from '../support/companies';
+import { toast } from '../support/transfers';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -73,7 +74,7 @@ test('S-03 Добавям фирма по ЕИК с данните от VIES', a
   await test.step('6. Телефон „+359 2 000 0001“, „Запиши“: долу „Промените са записани.“; след презареждане новият телефон', async () => {
     await box(page, C.phone).fill('+359 2 000 0001');
     await saveButton(page).click();
-    await expect(page.locator('[data-sonner-toast]', { hasText: 'Промените са записани.' })).toBeVisible(); // INV-217 К2
+    await expect(toast(page, 'Промените са записани.')).toBeVisible(); // INV-217 К2
     await expect.poll(async () => (await companiesOf(maria.workspaceId))[0]?.phone).toBe('+359 2 000 0001');
     await page.reload();
     await expect(box(page, C.phone)).toHaveValue('+359 2 000 0001'); // К9

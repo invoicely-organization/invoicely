@@ -6,6 +6,7 @@ import { expect, loggedIn, logIn, logOut, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { uniqueEmail } from '../support/kantora';
 import { MARIA_NAME, NEW_WORKSPACE_NAME, openRegistration, openWorkspaceScreen, R, register, registrationForm, topBar } from '../support/registration';
+import { toast } from '../support/transfers';
 
 test.skip(!isLocal, 'local stack only: registers a new person');
 
@@ -70,7 +71,7 @@ test('S-02 Регистрацията създава кантора', async ({ p
   await test.step('7. „Счетоводна кантора Тест“, „Запиши“: „Записано“; след презареждане горе „Кантора: Счетоводна кантора Тест“', async () => {
     await page.getByLabel(R.workspaceName, { exact: true }).fill(NEW_WORKSPACE_NAME);
     await page.getByRole('button', { name: R.save, exact: true }).click();
-    await expect(page.locator('[data-sonner-toast]', { hasText: 'Записано' })).toBeVisible(); // INV-217 К4
+    await expect(toast(page, 'Записано')).toBeVisible(); // INV-217 К4
     await expect(topBar(page)).toContainText(R.workspaceOf(NEW_WORKSPACE_NAME)); // S-02 step 7 (К10)
     await page.reload();
     await expect(topBar(page)).toContainText(R.workspaceOf(NEW_WORKSPACE_NAME)); // К10: "и след презареждане"

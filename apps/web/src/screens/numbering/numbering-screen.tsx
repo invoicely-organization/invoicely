@@ -47,7 +47,7 @@ export function NumberingScreen({ companyId }: NumberingScreenProps) {
         title={numberingScreenTexts.title}
         description={company.data?.name}
       />
-      <p>{numberingScreenTexts.explanation}</p>
+      <p className="text-muted-foreground">{numberingScreenTexts.explanation}</p>
       {body}
     </section>
   );

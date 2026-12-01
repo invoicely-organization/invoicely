@@ -7,6 +7,7 @@ import { box, C, CARD_URL, companyIdFromUrl, EIK, findEik, openAddCompany, saveB
 import {
   accountRow, expectStackToday, monthRow, monthShown, openSection, P, periodsPath,
 } from '../support/periods';
+import { toast } from '../support/transfers';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -72,7 +73,7 @@ test('S-07 Новата фирма тръгва от датата на стар�
     await saveButton(page).click();
     // INV-217 К2: the save has ended when its toast is there; only then the page is left (a PATCH still on its way is
     // cut off by the navigation).
-    await expect(page.locator('[data-sonner-toast]', { hasText: 'Промените са записани.' })).toBeVisible();
+    await expect(toast(page, 'Промените са записани.')).toBeVisible();
     await expect(box(page, C.startDate)).toHaveValue('01.07.2026');
     await page.goto(web(periodsPath(companyId)));
     await expect(monthRow(page, '2026-07', P.accounting)).toBeVisible(); // К7
@@ -85,7 +86,7 @@ test('S-07 Новата фирма тръгва от датата на стар�
     await saveButton(page).click();
     // INV-217 К2: the save has ended when its toast is there; only then the page is left (a PATCH still on its way is
     // cut off by the navigation).
-    await expect(page.locator('[data-sonner-toast]', { hasText: 'Промените са записани.' })).toBeVisible();
+    await expect(toast(page, 'Промените са записани.')).toBeVisible();
     await expect(box(page, C.startDate)).toHaveValue('01.10.2026');
     await page.goto(web(periodsPath(companyId)));
     await expect(monthRow(page, '2026-10', P.accounting)).toBeVisible(); // К7
