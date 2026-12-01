@@ -1,7 +1,8 @@
 // INV-94: the small HTTP servers of the local E2E stack, on this machine.
 // - The Supabase gateway: one address for Supabase, as in a real project: /auth/v1/* goes to Auth (GoTrue). The api
 //   and the web know Supabase only by this address (SUPABASE_URL, VITE_SUPABASE_URL).
-// - The fake VIES (К7): GET {VIES_URL}/rest-api/ms/BG/vat/{ЕИК} answers the record "BG{ЕИК}" of e2e/fixtures/vies.json,
+// - The fake VIES (К7): GET {VIES_URL}/rest-api/ms/{prefix}/vat/{number} answers the record "{prefix}{number}" of
+//   e2e/fixtures/vies.json ("BG{ЕИК}", and since INV-143 the VAT numbers of the other member states, "DE999000138"),
 //   else the record "*", with its status and body. The api gets its address in VIES_URL.
 import { readFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
@@ -83,12 +84,12 @@ export async function startFakeVies(root) {
   const records = JSON.parse(readFileSync(join(root, VIES_FIXTURE), 'utf8'));
   const server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0] ?? '/';
-    const m = /^\/rest-api\/ms\/BG\/vat\/(\d{9,13})$/.exec(path);
+    const m = /^\/rest-api\/ms\/([A-Z]{2})\/vat\/([0-9A-Z]{2,13})$/.exec(path);
     if (req.method !== 'GET' || m === null) {
       res.writeHead(404, { 'content-type': 'application/json' }).end('{"errorWrappers":[{"error":"NOT_FOUND"}]}');
       return;
     }
-    const record = records[`BG${m[1]}`] ?? records['*'];
+    const record = records[`${m[1]}${m[2]}`] ?? records['*'];
     if (record === undefined) {
       res.writeHead(404, { 'content-type': 'application/json' }).end('{}');
       return;

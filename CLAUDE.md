@@ -23,8 +23,17 @@ comes from, it names the ADR by its title.
     the ids; `isUniqueViolation` names the constraint a unique violation of Postgres met;
     `withCompanyTx` (`CompanyTx`, with `app.company_id` and, for the audit, the company's `app.workspace_id`)
     is the transaction of one company and `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
-    (`requireIdempotencyKey`, `withIdempotency`; table `idempotency_keys`) and `common/registry` (`ViesClient`, `VIES_URL`,
-    5 s timeout). `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
+    (`requireIdempotencyKey`, `withIdempotency`, and `storedAnswer` for an action whose work is outside the transaction;
+    table `idempotency_keys`) and `common/registry` (`ViesClient`: `lookupBg(eik)` and, INV-143, `lookup(vatNumber)` for
+    any member state; `VIES_URL`, 5 s timeout; the log has no number or name). `common/validation`: a field error carries
+    the code of the contract when the check gives one (`params.code`, as `fieldErrorsOf`); `validationFailedOf` is the
+    400 of a value a service checks itself (the counterparty after a PATCH). `modules/counterparties` (INV-143, L1):
+    the five routes of the registry under `/companies/{companyId}/counterparties` (the list by name with the collation
+    `app.bg` of migration 0024, Cyrillic then Latin, 100 a page, the cursor is the id of the last one; `q` through
+    `counterpartySearchTerms`; one ЕИК and one VAT number once in a company, 409 `COUNTERPARTY_EXISTS`; a PATCH is
+    checked on the record after the change; `ibans` is the whole list), `vies-check` (VIES outside the transaction,
+    503 `VIES_UNAVAILABLE` keeps nothing, the answer is a row of `vies_checks`, which app_api may only add), and
+    `counterpartiesQueries.getForSnapshot`, `exists`. `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
     `GET /registry/eik/{eik}` (in the registry of `packages/shared` since INV-132, `registry.ts`, unchanged); the
     creation of a company makes in its transaction the chart of accounts (`modules/chart`, from `chart_templates`), the
@@ -86,7 +95,8 @@ comes from, it names the ADR by its title.
   so are the check of the ЕИК and the Bulgarian VAT number (`eik.ts`, `isValidEik`, `vatNumberOf`; `domain/vat` gives
   them on, INV-132).
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
-  table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`, and
+  table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`,
+  `@invoicely/db/counterparties` (its foreign keys between its tables are by `(company_id, id)`, ADR-003 §1), and
   `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no

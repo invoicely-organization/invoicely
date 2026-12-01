@@ -25,6 +25,14 @@ export async function companyRoles(tx: WorkspaceReadTx): Promise<ReadonlyMap<str
   return new Map(rows.map((r) => [r.companyId, r.role]));
 }
 
+// The name of a user as the screens show who changed a record ("Контрагентът е променен от Мария Тестова", ADR-001
+// §11): null when the transaction does not see him (RLS shows the users of the workspaces of the user of the
+// transaction).
+export async function userName(tx: CompanyTx, userId: string): Promise<string | null> {
+  const rows = await tx.query<{ fullName: string }>('select full_name as "fullName" from app.users where id = $1', [userId]);
+  return rows[0]?.fullName ?? null;
+}
+
 // Whether the user of the transaction is a member of the open workspace.
 export async function isMember(tx: WorkspaceTx | WorkspaceReadTx, workspaceId: string): Promise<boolean> {
   const rows = await tx.query<{ id: string }>(
