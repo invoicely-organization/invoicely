@@ -113,6 +113,8 @@ export function isStatusOf(code: ErrorCode, status: number): boolean {
 export const VALIDATION_FAILED_MESSAGE = 'Има грешки във формата';
 export const INTERNAL_ERROR_MESSAGE = 'Нещо се обърка при нас. Опитай пак след малко.';
 export const UNAUTHENTICATED_MESSAGE = 'Нужен е вход';
+// STORAGE_NOT_CONFIGURED (503): the api has no Storage set up; a possible answer of every route of the files.
+export const STORAGE_NOT_CONFIGURED_MESSAGE = 'Файловете не са настроени. Опитай по-късно.';
 
 // One wrong field of a form (ADR-001 §11): `path` is the dotted name of the field, e.g. "lines.0.vatRateBp".
 export const fieldErrorSchema = z.object({

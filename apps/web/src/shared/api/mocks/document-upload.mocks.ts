@@ -6,6 +6,7 @@ import {
   type FileUploadUrl,
   type Job,
   type JobStatus,
+  STORAGE_NOT_CONFIGURED_MESSAGE,
   UNSUPPORTED_FILE_TYPE_MESSAGE,
   VALIDATION_FAILED_MESSAGE,
   createDocumentRequestSchema,
@@ -165,9 +166,7 @@ export const documentUploadVariants: Readonly<Record<string, readonly HttpHandle
     }),
   ],
   'storage-not-configured': [
-    http.post(UPLOAD_URL, () =>
-      errorAnswer(503, 'STORAGE_NOT_CONFIGURED', 'Файловете не са настроени. Опитай по-късно.'),
-    ),
+    http.post(UPLOAD_URL, () => errorAnswer(503, 'STORAGE_NOT_CONFIGURED', STORAGE_NOT_CONFIGURED_MESSAGE)),
   ],
   'upload-put-fails': [
     http.put(`${STORAGE_UPLOAD}/*`, () => HttpResponse.json({ message: 'upload failed' }, { status: 500 })),
