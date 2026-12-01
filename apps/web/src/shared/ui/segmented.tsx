@@ -71,7 +71,7 @@ function Segmented<T extends string>({
       data-slot="segmented"
       className={cn(
         'max-w-full rounded-full',
-        tabs ? 'flex w-fit gap-1 overflow-x-auto bg-secondary p-1' : 'inline-flex gap-0.5 bg-background p-0.75',
+        tabs ? 'scrollbar-none flex w-fit gap-1 overflow-x-auto bg-secondary p-1' : 'inline-flex gap-0.5 bg-background p-1',
         wide && 'flex w-full',
         className,
       )}

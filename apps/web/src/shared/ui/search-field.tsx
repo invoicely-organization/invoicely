@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Search, X } from 'lucide-react';
+import { Button } from './button';
 import { cn } from './utils';
 
 // How long the field waits after the last letter before it searches (INV-215 К8; the same number INV-109 asked of its
@@ -11,7 +12,8 @@ const SEARCH_DELAY_MS = 300;
 // of the app. It searches SEARCH_DELAY_MS after the last letter; the clear button and Esc empty it, search at once with
 // "" and keep the focus in the field. It has no texts of its own: `label` is the hint in the field and its name for a
 // screen reader, `clearLabel` the name of the clear button. In focus its outline turns dark. On a phone the text is
-// 16px, so that iOS does not zoom in; 300px wide on a wider screen, unless `className` says otherwise.
+// 16px, so that iOS does not zoom in, and the clear button is a 40px touch target; 300px wide on a wider screen, unless
+// `className` says otherwise.
 interface SearchFieldProps {
   readonly label: string;
   readonly clearLabel: string;
@@ -49,7 +51,7 @@ function SearchField({ label, clearLabel, onSearch, defaultValue = '', className
     <div
       data-slot="search-field"
       className={cn(
-        'flex h-10 w-full items-center gap-2 rounded-full bg-background pr-1.5 pl-3.5 text-muted-foreground focus-within:inset-shadow-line-strong md:w-75',
+        'flex h-10 w-full items-center gap-2 rounded-full bg-background pl-3.5 text-muted-foreground focus-within:inset-shadow-line-strong md:w-75 md:pr-1.5',
         className,
       )}
     >
@@ -70,14 +72,9 @@ function SearchField({ label, clearLabel, onSearch, defaultValue = '', className
         }}
       />
       {text === '' ? null : (
-        <button
-          type="button"
-          aria-label={clearLabel}
-          className="flex size-7 shrink-0 items-center justify-center rounded-full text-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={clear}
-        >
-          <X aria-hidden="true" className="size-4" />
-        </button>
+        <Button type="button" variant="ghost" size="icon" aria-label={clearLabel} className="md:size-7" onClick={clear}>
+          <X aria-hidden="true" />
+        </Button>
       )}
     </div>
   );

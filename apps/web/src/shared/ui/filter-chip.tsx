@@ -18,7 +18,7 @@ function FilterChip({ className, pressed = false, count, children, ...props }: F
       data-slot="filter-chip"
       aria-pressed={pressed}
       className={cn(
-        'group/chip inline-flex min-h-10 shrink-0 items-center gap-1.75 whitespace-nowrap rounded-full bg-background px-3.5 py-2 text-sm leading-tight font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 not-aria-pressed:hover:inset-shadow-line aria-pressed:bg-inverse aria-pressed:text-inverse-foreground md:min-h-0',
+        'group/chip inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-background px-3.5 py-2 text-sm leading-tight font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 not-aria-pressed:hover:inset-shadow-line aria-pressed:bg-inverse aria-pressed:text-inverse-foreground md:min-h-0',
         className,
       )}
       {...props}

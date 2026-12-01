@@ -204,6 +204,11 @@
   --spacing-stack: 0.875rem;
 }
 
+/* INV-215: a row that scrolls sideways without showing a scrollbar (the tabs of Segmented; the prototype's .tabs). */
+@utility scrollbar-none {
+  scrollbar-width: none;
+}
+
 /* INV-212: the background of the "hot" KPI tile, at the angle of the prototype (.kpi.hot). Its text is white. */
 @utility bg-hot {
   background-image: linear-gradient(150deg, var(--color-hot-from), var(--color-hot-to));
