@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // INV-161: "UI: номерация — началният номер се задава веднъж". This file: the screen of К1–К8 and К10, the whole app
-// (App) rendered in jsdom at /c/{companyId}/numbering, with the api answered by MSW per the contract of INV-160
-// (packages/shared/src/api/sequences.ts). К9 (StartNumberNotice) is in features/sequence-start/start-number-notice.test.tsx;
+// (App) rendered in jsdom at /c/{companyId}/numbering, with the api answered by the MSW mocks of the contract of INV-160
+// (`sequencesHandlers` of shared/api/mocks/sequences.mocks.ts); a test replaces only the answer the mocks do not give
+// (403, 422, 500, a delay, issued documents) with `server.use`. К9 (StartNumberNotice) is in features/sequence-start/start-number-notice.test.tsx;
 // К11 (keyboard and axe in a browser) in e2e/numbering-browser.test.mjs; К12 in e2e/numbering-rules.test.mjs.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
@@ -14,10 +15,12 @@
 // - the dialog has role "dialog" or "alertdialog" (ConfirmDialog of INV-111) with the buttons "Задай" and "Откажи";
 // - a message of the api (К5) may be anywhere on the page, a toast included (the Toaster of App).
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import type { NumberSequence } from '@invoicely/shared';
+import { getResponse, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { sequencesHandlers } from '../../shared/api/mocks/sequences.mocks';
 
 vi.mock('../../shared/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../shared/auth')>();
@@ -32,8 +35,14 @@ vi.mock('../../shared/auth', async (importOriginal) => {
 // An address nobody really reaches: MSW answers it.
 const API_URL = 'https://api-probe161.invoicely-test.example.bg';
 
-// A made-up company (UUID v7, ADR-002 §8) and the made-up accountant of a made-up workspace.
-const COMPANY_ID = '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d9e61';
+// A made-up company (UUID v7, ADR-002 §8) per test: the mocks of INV-160 keep the sequences of a company in memory, so
+// what one test sets must not be seen by the next. And the made-up accountant of a made-up workspace.
+let companyCount = 0;
+let companyId = '';
+function nextCompanyId(): string {
+  companyCount += 1;
+  return `0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d${(0x9e00 + companyCount).toString(16)}`;
+}
 const ME = {
   id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d9e01',
   email: 'elitsa.marinova@kantora-stoyanovi.test',
@@ -66,91 +75,84 @@ const T = {
 
 const WAIT = { timeout: 5_000 };
 
+const SET_AT = '2026-12-01T08:05:00Z'; // the moment of the mocks of INV-160; in Sofia 01.12.2026, 10:05
+
 // ---------------------------------------------------------------------------------------------------------------
-// The fake api: GET /me, GET /sequences and PATCH /sequences/{kind} (INV-160).
-
-type Kind = 'invoice' | 'protocol_117' | 'sales_report';
-
-interface Sequence {
-  kind: Kind;
-  startNumberSetAt: string | null;
-  lastNumber: string | null;
-  nextNumber: string | null;
-  suggestedStartNumber: string | null;
-  version: number;
-}
+// The api: GET /me of this test, and GET /sequences and PATCH /sequences/{kind} from the mocks of INV-160.
 
 interface PatchCall {
   kind: string;
   body: unknown;
 }
 
-const SET_AT = '2026-12-01T08:05:00Z'; // the moment of the mock of INV-160; in Sofia 01.12.2026, 10:05
+// The addresses of the two routes, for the answers a test replaces.
+const SEQUENCES = `${API_URL}/api/v1/companies/:companyId/sequences`;
+const SEQUENCE = `${SEQUENCES}/:kind`;
 
-// К1: a company with no number set; the suggestion is "0000000001". The version of invoice is a made-up 4, so К4 sees
-// that the screen sends the version the GET gave, not a constant.
-function unset(kind: Kind, version = 1): Sequence {
-  return { kind, startNumberSetAt: null, lastNumber: null, nextNumber: null, suggestedStartNumber: '0000000001', version };
-}
-
-function freshSequences(): Sequence[] {
-  return [unset('invoice', 4), unset('protocol_117'), unset('sales_report')];
-}
-
+// What the screen asked the api, seen from the outside of the mocks.
 const state = {
-  sequences: freshSequences(),
   gets: 0,
   patches: [] as PatchCall[],
-  getAnswer: undefined as (() => Response | Promise<Response>) | undefined, // overrides the GET of the sequences
-  patchAnswer: undefined as ((kind: string, body: unknown) => Response | Promise<Response>) | undefined,
-  patchDelayMs: 0,
 };
-
-function resetState(): void {
-  state.sequences = freshSequences();
-  state.gets = 0;
-  state.patches = [];
-  state.getAnswer = undefined;
-  state.patchAnswer = undefined;
-  state.patchDelayMs = 0;
-}
 
 function apiError(status: number, code: string, message: string) {
   return HttpResponse.json({ error: { code, message } }, { status });
 }
 
-function startNumberOf(body: unknown): string {
-  return body !== null && typeof body === 'object' && 'startNumber' in body ? String(body.startNumber) : '';
+const server = setupServer(http.get(`${API_URL}/api/v1/me`, () => HttpResponse.json(ME)), ...sequencesHandlers);
+
+server.events.on('request:start', ({ request }) => {
+  const { pathname } = new URL(request.url);
+  if (request.method === 'GET' && pathname.endsWith('/sequences')) state.gets += 1;
+  if (request.method === 'PATCH' && pathname.includes('/sequences/')) {
+    const call: PatchCall = { kind: pathname.split('/').pop() ?? '', body: undefined };
+    state.patches.push(call);
+    void request
+      .clone()
+      .json()
+      .then((body: unknown) => {
+        call.body = body;
+      })
+      .catch(() => undefined);
+  }
+});
+
+function sequenceUrl(kind?: string): string {
+  return `${API_URL}/api/v1/companies/${companyId}/sequences${kind === undefined ? '' : `/${kind}`}`;
 }
 
-const server = setupServer(
-  http.get(`${API_URL}/api/v1/me`, () => HttpResponse.json(ME)),
-  http.get(`${API_URL}/api/v1/companies/:companyId/sequences`, async ({ params }) => {
-    state.gets += 1;
-    if (params['companyId'] !== COMPANY_ID) return apiError(403, 'FORBIDDEN', 'Нямаш достъп');
-    if (state.getAnswer) return state.getAnswer();
-    return HttpResponse.json({ items: state.sequences, nextCursor: null });
-  }),
-  http.patch(`${API_URL}/api/v1/companies/:companyId/sequences/:kind`, async ({ params, request }) => {
-    const kind = String(params['kind']);
-    const body: unknown = await request.json().catch(() => null);
-    state.patches.push({ kind, body });
-    if (state.patchDelayMs > 0) await new Promise((done) => setTimeout(done, state.patchDelayMs));
-    if (state.patchAnswer) return state.patchAnswer(kind, body);
-    const current = state.sequences.find((s) => s.kind === kind);
-    if (!current) return apiError(400, 'VALIDATION_FAILED', 'Има грешки във формата');
-    // The fake server as the contract of INV-160 says: the next number is the start number with 10 digits.
-    const updated: Sequence = {
-      ...current,
-      startNumberSetAt: SET_AT,
-      nextNumber: startNumberOf(body).padStart(10, '0'),
-      suggestedStartNumber: null,
-      version: current.version + 1,
-    };
-    state.sequences = state.sequences.map((s) => (s.kind === kind ? updated : s));
-    return HttpResponse.json(updated);
-  }),
-);
+// The sequences of the company of the test as the mocks of INV-160 answer them now.
+async function contractItems(): Promise<NumberSequence[]> {
+  const res = await getResponse([...sequencesHandlers], new Request(sequenceUrl()));
+  if (res === undefined) throw new Error('the mocks of INV-160 do not answer GET /sequences');
+  const body = (await res.json()) as { items: NumberSequence[] };
+  return body.items;
+}
+
+// GET /sequences answers the sequences of the mocks with the invoice sequence changed: a state the mocks cannot reach
+// (issued documents, another moment of setting).
+function invoiceIs(invoice: Partial<NumberSequence>): void {
+  server.use(
+    http.get(SEQUENCES, async () => {
+      const items = (await contractItems()).map((s) => (s.kind === 'invoice' ? { ...s, ...invoice } : s));
+      return HttpResponse.json({ items, nextCursor: null });
+    }),
+  );
+}
+
+// Someone else sets the start number of a sequence of the company, straight at the mocks of INV-160.
+async function someoneElseSets(kind: string, startNumber: string): Promise<void> {
+  const current = (await contractItems()).find((s) => s.kind === kind);
+  const res = await getResponse(
+    [...sequencesHandlers],
+    new Request(sequenceUrl(kind), {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ startNumber, version: current?.version }),
+    }),
+  );
+  if (res?.status !== 200) throw new Error(`the mocks of INV-160 did not set ${startNumber}: ${String(res?.status)}`);
+}
 
 beforeAll(() => {
   vi.stubEnv('VITE_API_URL', API_URL);
@@ -163,15 +165,18 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  resetState();
+  companyId = nextCompanyId();
+  state.gets = 0;
+  state.patches = [];
 });
 
 afterEach(() => {
+  server.resetHandlers();
   cleanup();
 });
 
 // A fresh app at the address of the screen: new modules (router, cache).
-async function openScreen(companyId = COMPANY_ID): Promise<void> {
+async function openScreen(): Promise<void> {
   cleanup();
   window.history.replaceState(null, '', `/c/${companyId}/numbering`);
   vi.resetModules();
@@ -277,10 +282,12 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
     const gate = new Promise<void>((done) => {
       release = done;
     });
-    state.getAnswer = async () => {
-      await gate;
-      return HttpResponse.json({ items: state.sequences, nextCursor: null });
-    };
+    // The answer of the mocks, held back: a handler that returns nothing leaves the request to the next one.
+    server.use(
+      http.get(SEQUENCES, async () => {
+        await gate;
+      }),
+    );
     await openScreen();
     // К1 "Докато зарежда, виждам скелет"; ADR-001 §13: shown after 200 ms.
     await waitFor(() => expect(document.querySelector('[data-slot="skeleton"], [aria-busy="true"]')).not.toBeNull(), WAIT);
@@ -290,14 +297,12 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
   });
 
   test('К1: when the sequences do not load, "Опитай пак", and it loads them again', async () => {
-    let failures = 1;
-    state.getAnswer = () => {
-      if (failures > 0) {
-        failures -= 1;
-        return apiError(500, 'INTERNAL_ERROR', 'Сървърът не отговори както трябва. Опитай пак.');
-      }
-      return HttpResponse.json({ items: state.sequences, nextCursor: null });
-    };
+    // The first GET fails; the next one is answered by the mocks.
+    server.use(
+      http.get(SEQUENCES, () => apiError(500, 'INTERNAL_ERROR', 'Сървърът не отговори както трябва. Опитай пак.'), {
+        once: true,
+      }),
+    );
     await openScreen();
     const retry = await waitFor(() => screen.getByRole('button', { name: T.retry }), WAIT); // К1: при грешка „Опитай пак“
     await act(async () => {
@@ -311,7 +316,7 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
   // gives no text for the empty state, so only its shape is checked: no row, no field, no "Задай", not loading, no error,
   // and a message of the screen besides its explanation.
   test('States: the empty state, when the api answers no sequences', async () => {
-    state.getAnswer = () => HttpResponse.json({ items: [], nextCursor: null });
+    server.use(http.get(SEQUENCES, () => HttpResponse.json({ items: [], nextCursor: null })));
     await openScreen();
     await waitFor(() => expect(state.gets).toBeGreaterThan(0), WAIT);
     await waitFor(() => expect(document.querySelector('[aria-busy="true"], [data-slot="skeleton"]')).toBeNull(), WAIT);
@@ -396,11 +401,18 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
     await rowShowsSet(T.invoice, [T.next150, T.setOn]); // К4
     expect(state.patches).toHaveLength(1);
     expect(state.patches[0]?.kind).toBe('invoice'); // К4: PATCH /sequences/invoice
-    expect(state.patches[0]?.body).toEqual({ startNumber: '150', version: 4 }); // К4: startNumber „150“ и version (of the GET)
+    // К4: startNumber „150“ и version: the version the GET of the mocks gave (1). A wrong version would get 409
+    // VERSION_CONFLICT from the mocks and the row above would not show the number.
+    await waitFor(() => expect(state.patches[0]?.body).toEqual({ startNumber: '150', version: 1 }), WAIT);
   });
 
   test('К4: a double click on "Задай" in the dialog sends one request', async () => {
-    state.patchDelayMs = 400;
+    // The answer of the mocks, 400 ms late.
+    server.use(
+      http.patch(SEQUENCE, async () => {
+        await new Promise((done) => setTimeout(done, 400));
+      }),
+    );
     await openScreen();
     await rowsLoaded();
     await typeAndSet(T.invoice, '150');
@@ -412,17 +424,11 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
 
   // К5 -----------------------------------------------------------------------------------------------------------
   test('К5: 409 START_NUMBER_ALREADY_SET shows "Началният номер вече е зададен на 01.12.2026 и не се сменя" and reloads the row with its real state', async () => {
-    state.patchAnswer = () => {
-      // Someone else set 150 meanwhile: the next GET answers the real state.
-      state.sequences = state.sequences.map((s) =>
-        s.kind === 'invoice'
-          ? { ...s, startNumberSetAt: SET_AT, nextNumber: '0000000150', suggestedStartNumber: null, version: s.version + 1 }
-          : s,
-      );
-      return apiError(409, 'START_NUMBER_ALREADY_SET', T.alreadySet); // INV-160: startNumberAlreadySetMessage("01.12.2026")
-    };
     await openScreen();
     await rowsLoaded();
+    // Someone else sets 150 meanwhile: the mocks answer this PATCH with 409 START_NUMBER_ALREADY_SET and its message
+    // of the contract, and the next GET with the real state.
+    await someoneElseSets('invoice', '150');
     const getsBefore = state.gets;
     await typeAndSet(T.invoice, '200');
     await confirmInDialog();
@@ -433,7 +439,9 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
 
   // К6 -----------------------------------------------------------------------------------------------------------
   test('К6: 422 START_NUMBER_TOO_LOW shows "Началният номер трябва да е по-голям от 0000000151" under the field and keeps what was typed', async () => {
-    state.patchAnswer = () => apiError(422, 'START_NUMBER_TOO_LOW', T.tooLow); // INV-160: startNumberTooLowMessage("0000000151")
+    // The mocks issue no documents, so they never answer START_NUMBER_TOO_LOW: this test gives the answer of the contract
+    // (INV-160: startNumberTooLowMessage("0000000151")).
+    server.use(http.patch(SEQUENCE, () => apiError(422, 'START_NUMBER_TOO_LOW', T.tooLow)));
     await openScreen();
     await rowsLoaded();
     await typeAndSet(T.invoice, '150');
@@ -444,11 +452,7 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
 
   // К7 -----------------------------------------------------------------------------------------------------------
   test('К7: a sequence with lastNumber "0000000151" shows "Последен издаден: 0000000151" and "Следващ номер: 0000000152"', async () => {
-    state.sequences = [
-      { kind: 'invoice', startNumberSetAt: SET_AT, lastNumber: '0000000151', nextNumber: '0000000152', suggestedStartNumber: null, version: 7 },
-      unset('protocol_117'),
-      unset('sales_report'),
-    ];
+    invoiceIs({ startNumberSetAt: SET_AT, lastNumber: '0000000151', nextNumber: '0000000152', suggestedStartNumber: null, version: 7 });
     await openScreen();
     await rowsLoaded();
     // К7; the table of the states: "има издадени документи" also shows "Зададен на 01.12.2026", without field and button.
@@ -456,12 +460,8 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
   });
 
   test('States: set and nothing issued shows "Следващ номер: 0000000150" and "Зададен на 01.12.2026", the day in Bulgaria', async () => {
-    state.sequences = [
-      // 22:30 UTC on 30.11.2026 is 00:30 on 01.12.2026 in Sofia (UTC+2): Agent notes "час в България".
-      { kind: 'invoice', startNumberSetAt: '2026-11-30T22:30:00Z', lastNumber: null, nextNumber: '0000000150', suggestedStartNumber: null, version: 2 },
-      unset('protocol_117'),
-      unset('sales_report'),
-    ];
+    // 22:30 UTC on 30.11.2026 is 00:30 on 01.12.2026 in Sofia (UTC+2): Agent notes "час в България".
+    invoiceIs({ startNumberSetAt: '2026-11-30T22:30:00Z', lastNumber: null, nextNumber: '0000000150', suggestedStartNumber: null, version: 2 });
     await openScreen();
     await rowsLoaded();
     await rowShowsSet(T.invoice, [T.next150, T.setOn]); // the table of the states: "зададен, още нищо не е издадено"
@@ -485,7 +485,7 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
 
   // К10 ----------------------------------------------------------------------------------------------------------
   test('К10: 403 shows "Нямаш достъп до тази фирма"', async () => {
-    state.getAnswer = () => apiError(403, 'FORBIDDEN', 'Нямаш достъп');
+    server.use(http.get(SEQUENCES, () => apiError(403, 'FORBIDDEN', 'Нямаш достъп')));
     await openScreen();
     await waitFor(() => expect(squash(document.body.textContent)).toContain(squash(T.forbidden)), WAIT); // К10
     expect(screen.queryByText(T.notSet)).toBeNull();
