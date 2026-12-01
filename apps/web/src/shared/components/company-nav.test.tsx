@@ -9,7 +9,8 @@
 // company-nav-items.ts). It is one <nav> „Меню на фирмата“ (shared/ui NavPills): the points of the bar as links, „Още“
 // and, for a phone, „Меню“, both buttons (`aria-expanded`); on a wide screen „Меню“ is hidden by the class
 // `md:hidden`, under 768 px the other points by `max-md:hidden`. A panel is a dialog named by its title („Още“,
-// „Меню“) with one link per row, named by the label of the row and described by its sentence.
+// „Меню“) with one link per row, named by the label of the row and described by its sentence (axe:
+// label-content-name-mismatch wants the name to be the text a person sees as the name).
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   createMemoryHistory,
@@ -94,7 +95,8 @@ async function openPanel(trigger: string): Promise<HTMLElement> {
   return screen.findByRole('dialog', { name: trigger }, WAIT);
 }
 
-// The rows of a panel: [label, sentence], each a link named by its label and described by its sentence.
+// The rows of a panel: [label, sentence], each a link named by its label (the sentence is hidden from the name) and
+// described by its sentence.
 function rowsOf(panel: HTMLElement): string[][] {
   return within(panel)
     .getAllByRole('link')
@@ -104,8 +106,9 @@ function rowsOf(panel: HTMLElement): string[][] {
         .filter(Boolean)
         .map((id) => document.getElementById(id)?.textContent ?? '')
         .join(' ');
-      const labelledBy = link.getAttribute('aria-labelledby');
-      const name = labelledBy === null ? (link.textContent ?? '') : (document.getElementById(labelledBy)?.textContent ?? '');
+      const named = link.cloneNode(true) as HTMLElement;
+      for (const hidden of named.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+      const name = (named.textContent ?? '').trim();
       return described === '' ? [name] : [name, described];
     });
 }

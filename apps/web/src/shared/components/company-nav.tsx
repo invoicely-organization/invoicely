@@ -20,17 +20,23 @@ interface PanelRowProps {
 }
 
 // A row of a panel (the prototype's „Още“, More-oshte.png): the grey row of a list with the name, the sentence under it
-// and the arrow, all one link. The link is named by the label and described by the sentence, so a screen reader says
-// „Срокове, link, Законовите срокове и напомнянията“. The row of the open section is marked (К15, К19).
+// and the arrow, all one link. The link is named by the label and described by the sentence (hidden from the name, so
+// the name is the label a person sees in bold), so a screen reader says „Срокове, link, Законовите срокове и
+// напомнянията“. The row of the open section is marked (К15, К19).
 function PanelRow({ item, companyId, current, onOpen }: PanelRowProps) {
-  const nameId = useId();
   const hintId = useId();
   const { path, hash } = companyNavTarget(item, companyId);
   return (
     <li>
       <ListRow
-        title={<span id={nameId}>{item.label}</span>}
-        description={item.hint === undefined ? undefined : <span id={hintId}>{item.hint}</span>}
+        title={item.label}
+        description={
+          item.hint === undefined ? undefined : (
+            <span id={hintId} aria-hidden="true">
+              {item.hint}
+            </span>
+          )
+        }
         className={cn(current && 'inset-shadow-line-pressed')}
         link={
           <Link
@@ -38,7 +44,6 @@ function PanelRow({ item, companyId, current, onOpen }: PanelRowProps) {
             {...(hash === '' ? {} : { hash })}
             activeOptions={EXACT}
             aria-current={current ? 'page' : undefined}
-            aria-labelledby={nameId}
             aria-describedby={item.hint === undefined ? undefined : hintId}
             onClick={onOpen}
           />
