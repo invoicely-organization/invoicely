@@ -1,2 +1,2 @@
-// features/logout: the "Изход" action.
-export { LogoutButton } from './logout-button';
+// features/logout: the "Изход" action, an item of the avatar menu in the top bar.
+export { LogoutMenuItem } from './logout-menu-item';

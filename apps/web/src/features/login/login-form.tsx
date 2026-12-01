@@ -2,6 +2,9 @@ import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { signIn } from '../../shared/auth';
+import { Button } from '../../shared/ui/button';
+import { Input } from '../../shared/ui/input';
+import { Label } from '../../shared/ui/label';
 import { loginSchema } from './login-schema';
 import { loginTexts } from './texts';
 
@@ -43,10 +46,10 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
   const passwordError = errors.password?.message;
 
   return (
-    <form className="login-form" noValidate onSubmit={onSubmit}>
-      <div className="field">
-        <label htmlFor="login-email">{loginTexts.email}</label>
-        <input
+    <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="login-email">{loginTexts.email}</Label>
+        <Input
           id="login-email"
           type="email"
           autoComplete="username"
@@ -55,14 +58,14 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
           {...register('email')}
         />
         {emailError !== undefined && (
-          <p id="login-email-error" className="field-error">
+          <p id="login-email-error" className="text-sm text-destructive">
             {emailError}
           </p>
         )}
       </div>
-      <div className="field">
-        <label htmlFor="login-password">{loginTexts.password}</label>
-        <input
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="login-password">{loginTexts.password}</Label>
+        <Input
           id="login-password"
           type="password"
           autoComplete="current-password"
@@ -71,19 +74,19 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
           {...register('password')}
         />
         {passwordError !== undefined && (
-          <p id="login-password-error" className="field-error">
+          <p id="login-password-error" className="text-sm text-destructive">
             {passwordError}
           </p>
         )}
       </div>
       {formError !== null && (
-        <p role="alert" className="form-error">
+        <p role="alert" className="text-sm text-destructive">
           {formError === 'invalid-credentials' ? loginTexts.invalidCredentials : loginTexts.unavailable}
         </p>
       )}
-      <button type="submit" disabled={pending} aria-busy={pending}>
+      <Button type="submit" className="w-full" disabled={pending} aria-busy={pending}>
         {loginTexts.submit}
-      </button>
+      </Button>
     </form>
   );
 }

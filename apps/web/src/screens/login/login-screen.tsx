@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { LoginForm } from '../../features/login';
 import { safeReturnPath } from '../../shared/auth';
+import { Card, CardContent, CardHeader } from '../../shared/ui/card';
 import { loginScreenTexts } from './texts';
 
 interface LoginScreenProps {
@@ -17,9 +18,15 @@ export function LoginScreen({ redirect }: LoginScreenProps) {
   }
 
   return (
-    <main className="login-screen">
-      <h1>{loginScreenTexts.title}</h1>
-      <LoginForm onLoggedIn={goBack} />
+    <main className="flex min-h-screen items-center justify-center bg-muted px-4 py-12">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <h1 className="text-2xl font-semibold tracking-tight">{loginScreenTexts.title}</h1>
+        </CardHeader>
+        <CardContent>
+          <LoginForm onLoggedIn={goBack} />
+        </CardContent>
+      </Card>
     </main>
   );
 }
