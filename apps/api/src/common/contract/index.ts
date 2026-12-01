@@ -24,6 +24,9 @@ export const M1_ROUTES: readonly string[] = [
   'PATCH /api/v1/companies/{companyId}',
   'GET /api/v1/registry/eik/{eik}',
   'GET /api/v1/workspaces/{workspaceId}/dashboard',
+  // INV-84: the findings of a company (ADR-002 §9, Находки; M1).
+  'GET /api/v1/companies/{companyId}/findings',
+  'POST /api/v1/companies/{companyId}/findings/{findingId}/dismiss',
 ];
 
 // К7: throws an Error that names the route and every field, when the body has a field the response schema does not

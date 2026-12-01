@@ -78,6 +78,20 @@
       "when": 1796130393806,
       "tag": "0010_team_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796136209404,
+      "tag": "0011_findings",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796136214378,
+      "tag": "0012_findings_jobs_rls",
+      "breakpoints": true
     }
   ]
 }

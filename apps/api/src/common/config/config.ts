@@ -38,6 +38,14 @@ const schema = z.object({
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_VIES_URL : v.trim()))
     .refine((v) => /^https?:\/\//.test(v), { error: 'is not an http(s):// address' }),
+  // INV-84: whether this process takes the background jobs (ADR-002 §6; ADR-013 "В разработката"). Until the worker is
+  // a process of its own the api is the only one that can take them, so without the variable they are on; the api that
+  // runs next to a worker gets "false". Sending a job does not depend on it.
+  JOBS_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? 'true' : v.trim()))
+    .refine((v) => v === 'true' || v === 'false', { error: 'must be "true" or "false"' }),
 });
 
 // The web of `pnpm dev`.
@@ -54,6 +62,8 @@ export interface AppConfig {
   readonly webOrigin: string;
   // The base address of VIES (INV-82).
   readonly viesUrl: string;
+  // This process takes the background jobs (INV-84, JOBS_ENABLED).
+  readonly jobsEnabled: boolean;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -72,5 +82,6 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     testStack: result.data.INVOICELY_TEST_STACK === 'true',
     webOrigin: result.data.WEB_ORIGIN,
     viesUrl: result.data.VIES_URL,
+    jobsEnabled: result.data.JOBS_ENABLED === 'true',
   };
 }

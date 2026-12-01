@@ -10,6 +10,7 @@
     "./periods": "./src/periods/schema.ts",
     "./companies": "./src/companies/schema.ts",
     "./idempotency": "./src/idempotency/schema.ts",
+    "./checks": "./src/checks/schema.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

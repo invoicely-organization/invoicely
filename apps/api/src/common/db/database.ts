@@ -1,6 +1,6 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
-import { CompanyTx, type CompanyTxContext, WorkspaceReadTx } from './company-tx.js';
+import { CompanyTx, type CompanyTxContext, SystemCompanyTx, SystemTx, WorkspaceReadTx } from './company-tx.js';
 import { WorkspaceTx, type WorkspaceTxContext } from './workspace-tx.js';
 
 const PING_TIMEOUT_MS = 5000;
@@ -8,7 +8,7 @@ const PING_TIMEOUT_MS = 5000;
 // The client of the api to the database, as the role app_api (DATABASE_URL), through the session pooler of Supabase
 // (ADR-013 "Връзката към базата"): the readiness check, the login in the audit and the transaction of a workspace
 // (withWorkspaceTx, INV-80), the transaction of a company (withCompanyTx) and the read of the dashboard
-// (withWorkspaceReadTx, INV-82).
+// (withWorkspaceReadTx, INV-82), and the transactions of the background jobs (withSystemCompanyTx, withSystemTx, INV-84).
 export class Database implements OnModuleDestroy {
   private readonly logger = new Logger(Database.name);
   private readonly pool: Pool;
@@ -92,6 +92,27 @@ export class Database implements OnModuleDestroy {
         [context.userId, context.workspaceId],
       );
       return work(new WorkspaceReadTx(client, context.userId, context.workspaceId));
+    });
+  }
+
+  // ADR-002 §5: the transaction of a background job on one company. No user acts: the audit writes "system".
+  async withSystemCompanyTx<T>(companyId: string, work: (tx: SystemCompanyTx) => Promise<T>): Promise<T> {
+    return this.inTransaction(async (client) => {
+      await client.query(
+        "select set_config('app.user_id', '', true), set_config('app.company_id', $1, true), set_config('app.actor_kind', 'system', true)",
+        [companyId],
+      );
+      return work(new SystemCompanyTx(client, companyId));
+    });
+  }
+
+  // The transaction of a background job that works on no company.
+  async withSystemTx<T>(work: (tx: SystemTx) => Promise<T>): Promise<T> {
+    return this.inTransaction(async (client) => {
+      await client.query(
+        "select set_config('app.user_id', '', true), set_config('app.company_id', '', true), set_config('app.actor_kind', 'system', true)",
+      );
+      return work(new SystemTx(client));
     });
   }
 

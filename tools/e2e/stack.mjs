@@ -309,6 +309,8 @@ export class Stack {
         WEB_ORIGIN: webUrl,
         VIES_URL: this.vies.url,
         INVOICELY_TEST_STACK: 'true',
+        // INV-84: the api takes the background jobs, as on staging (render.yaml).
+        JOBS_ENABLED: 'true',
       },
     });
     this.web = startProcess('pnpm', ['exec', 'vite', 'preview', '--outDir', webBuild, '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], {

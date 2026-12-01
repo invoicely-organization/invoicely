@@ -4,7 +4,10 @@ import { ClockModule } from './common/clock/index.js';
 import { type AppConfig, ConfigModule, DEFAULT_VIES_URL, DEFAULT_WEB_ORIGIN } from './common/config/index.js';
 import { DbModule } from './common/db/index.js';
 import { HealthModule } from './common/health/health.module.js';
+import { JobsModule } from './common/jobs/index.js';
 import { RegistryModule } from './common/registry/index.js';
+import { AuditModule } from './modules/audit/index.js';
+import { ChecksModule } from './modules/checks/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
 import { DashboardModule } from './modules/dashboard/index.js';
 import { WorkspacesModule } from './modules/workspaces/index.js';
@@ -14,9 +17,10 @@ import { WorkspacesModule } from './modules/workspaces/index.js';
 // builds the app from the two database addresses) the commit is "unknown", as readConfig gives it without
 // RENDER_GIT_COMMIT; without `testStack` the clock is the system clock and the test-only routes do not exist (INV-94 К11).
 // Without `viesUrl` the registry client asks the real VIES; without `webOrigin` the links of the invitations point to
-// the web of `pnpm dev`.
-type AppModuleConfig = Omit<AppConfig, 'commit' | 'testStack' | 'viesUrl' | 'webOrigin'> &
-  Partial<Pick<AppConfig, 'commit' | 'testStack' | 'viesUrl' | 'webOrigin'>>;
+// the web of `pnpm dev`. Without `jobsEnabled` the app takes no background job; pg-boss connects only when main.ts
+// calls Jobs.start, so such a test still needs no database.
+type AppModuleConfig = Omit<AppConfig, 'commit' | 'testStack' | 'viesUrl' | 'webOrigin' | 'jobsEnabled'> &
+  Partial<Pick<AppConfig, 'commit' | 'testStack' | 'viesUrl' | 'webOrigin' | 'jobsEnabled'>>;
 
 @Module({})
 export class AppModule {
@@ -30,8 +34,11 @@ export class AppModule {
         HealthModule.forRoot(config.commit ?? 'unknown'),
         ConfigModule.forRoot(config.webOrigin ?? DEFAULT_WEB_ORIGIN),
         RegistryModule.forRoot(config.viesUrl ?? DEFAULT_VIES_URL),
+        JobsModule.forRoot({ databaseUrl: config.databaseUrl, enabled: config.jobsEnabled ?? false }),
         WorkspacesModule,
+        AuditModule,
         CompaniesModule,
+        ChecksModule,
         DashboardModule,
       ],
     };

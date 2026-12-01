@@ -1,0 +1,11 @@
+// common/jobs: the background jobs (ADR-002 §3, §6; ADR-010 "Една точка пуска проверките"; ADR-013). pg-boss runs in
+// the process of the api until the worker is a process of its own; `JOBS_ENABLED` says whether this process takes
+// jobs. It owns the queue jobs.cleanup (and, when the first long operation comes, the table operations).
+// `Jobs.enqueueChecks` is the only place that sends checks.run. Infrastructure: it never imports a module; a module
+// registers the handlers of its queues with `Jobs.register`.
+export { JobsModule } from './jobs.module.js';
+export { checksRunDataOf, companyIdOf, Jobs } from './jobs.js';
+export type { ChecksRunData, JobHandler, JobsOptions, JobTx, TakenJob } from './jobs.js';
+export { jobLog, safeErrorText } from './job-log.js';
+export { DEAD_LETTER_QUEUE, QUEUES } from './queues.js';
+export type { QueueName } from './queues.js';

@@ -27,21 +27,21 @@
 // its address (street, city, postal code, country), its ЕИК (the number of чл. 84 ДОПК) and, when it is registered
 // for VAT, its VAT number (the number of чл. 94, ал. 2).
 import { describe, expect, test } from 'vitest';
-import { companyMissingInvoiceData } from './index.ts';
+import { type CompanyInvoiceData, companyMissingInvoiceData } from './index.js';
 
 // Made-up data: Фирма Б ООД of the E2E seeds, ЕИК 204561239 (valid check digit, e2e/support/companies.ts).
 const COMPANY_ID = '0193a2c4-9001-7a1b-8c9d-0e1f2a3b4c31';
-const FULL = {
+type Company = CompanyInvoiceData;
+const FULL: Company = {
   name: 'Фирма Б ООД',
   eik: '204561239',
   street: 'бул. „Примерен“',
   city: 'Пловдив',
   postalCode: '4000',
   country: 'BG',
-  vatNumber: null as string | null,
-  vatRegisteredFrom: null as string | null,
+  vatNumber: null,
+  vatRegisteredFrom: null,
 };
-type Company = typeof FULL;
 
 function run(company: Partial<Company>) {
   return companyMissingInvoiceData.run({ companyId: COMPANY_ID, period: null, company: { ...FULL, ...company } });
@@ -119,7 +119,7 @@ describe('company.missing-invoice-data', () => {
   test('К6: the phone is not one of the fields: the key does not depend on it', () => {
     // К6 / S11: a change of the phone gives the same key, so a dismissed finding stays dismissed.
     const a = run({ city: null });
-    const b = companyMissingInvoiceData.run({ companyId: COMPANY_ID, period: null, company: { ...FULL, city: null, phone: '+359 32 000 001' } as Company });
+    const b = companyMissingInvoiceData.run({ companyId: COMPANY_ID, period: null, company: { ...FULL, city: null, ...{ phone: '+359 32 000 001' } } });
     expect(b[0]?.fingerprint).toBe(a[0]?.fingerprint); // ADR-010: "Дати, суми и текст не влизат"
   });
 
@@ -131,7 +131,7 @@ describe('company.missing-invoice-data', () => {
 
   test('the check is pure: the same input gives the same output and the input is not changed', () => {
     const company = { ...FULL, city: null };
-    const copy = structuredClone(company);
+    const copy = { ...company };
     const a = companyMissingInvoiceData.run({ companyId: COMPANY_ID, period: null, company });
     const b = companyMissingInvoiceData.run({ companyId: COMPANY_ID, period: null, company });
     expect(a).toEqual(b);
