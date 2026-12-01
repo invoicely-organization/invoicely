@@ -14,24 +14,16 @@
 /* global document, getComputedStyle */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import process from 'node:process';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { join, relative, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
-import { chromium } from 'playwright';
+import { QUIET, WEB, buildStorybook, freePort, root, serve, serveStorybook, stop, webDir } from './support/storybook.mjs';
 
 const { fetch } = globalThis;
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const webDir = join(root, 'apps/web');
 const webSrc = join(webDir, 'src');
 const rel = (abs) => relative(root, abs).split(sep).join('/');
-const WEB = ['--filter', '@invoicely/web'];
-const QUIET = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', CI: 'true' };
 
 function walk(dir) {
   const out = [];
@@ -41,45 +33,6 @@ function walk(dir) {
     else out.push(p);
   }
   return out;
-}
-
-async function freePort() {
-  return new Promise((res, rej) => {
-    const srv = createNetServer();
-    srv.once('error', rej);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => res(port));
-    });
-  });
-}
-
-// Starts a long-running command and waits until `url` answers. Returns the process and what it printed.
-async function serve(args, cwd, url) {
-  const log = { text: '' };
-  const child = spawn('pnpm', args, { cwd, detached: true, env: QUIET, stdio: ['ignore', 'pipe', 'pipe'] });
-  child.stdout.on('data', (d) => (log.text += d));
-  child.stderr.on('data', (d) => (log.text += d));
-  const deadline = Date.now() + 120_000;
-  let up = false;
-  while (Date.now() < deadline && child.exitCode === null && !up) {
-    try {
-      up = (await fetch(url)).ok;
-    } catch {
-      await sleep(300);
-    }
-  }
-  if (!up) stop(child);
-  assert.ok(up, `\`pnpm ${args.join(' ')}\` did not answer on ${url}; it printed:\n${log.text.slice(-3000)}`);
-  return child;
-}
-
-function stop(child) {
-  try {
-    process.kill(-child.pid, 'SIGTERM');
-  } catch {
-    // already gone
-  }
 }
 
 // --- colours -----------------------------------------------------------------------------------------------------
@@ -123,28 +76,11 @@ function cvaChoices(file, group) {
 describe('INV-212: Storybook of apps/web, built and opened in a browser', () => {
   let outDir;
   let build;
-  let preview;
-  let browser;
-  let context;
-  let base;
+  let storybook;
   let index;
 
-  const storiesOf = (title) => Object.values(index.entries).filter((e) => e.type === 'story' && e.title === title);
-
-  // Opens one story alone (the page Storybook shows in its canvas) and waits until it is drawn.
-  async function openStory(id) {
-    const page = await context.newPage();
-    await page.goto(`${base}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
-    // Storybook marks the page with a class when the story is shown or has failed; the story itself comes a moment later.
-    await page.waitForFunction(
-      () =>
-        document.body.classList.contains('sb-show-errordisplay') ||
-        (document.body.classList.contains('sb-show-main') && document.querySelector('#storybook-root > *') !== null),
-    );
-    assert.ok(await page.evaluate(() => document.body.classList.contains('sb-show-main')), `the story ${id} shows an error`);
-    await page.evaluate(() => document.fonts.ready);
-    return page;
-  }
+  const storiesOf = (title) => storybook.storiesOf(title);
+  const openStory = (id) => storybook.openStory(id);
 
   // The class lists of every element `selector` in every story of `title`.
   async function classListsOf(title, selector) {
@@ -158,29 +94,16 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
   }
 
   before(async () => {
-    outDir = mkdtempSync(join(tmpdir(), 'invoicely-inv212-storybook-'));
     // К3: the command of the task, as CI runs it; only the output folder is ours, so no other run is in the way.
-    build = spawnSync('pnpm', [...WEB, 'build-storybook', '--output-dir', outDir], {
-      cwd: root, encoding: 'utf8', env: QUIET, timeout: 300_000,
-    });
+    ({ outDir, build } = buildStorybook('invoicely-inv212-storybook-'));
     assert.equal(build.status, 0, `build-storybook failed (К3):\n${`${build.stdout}\n${build.stderr}`.slice(-4000)}`);
-    index = JSON.parse(readFileSync(join(outDir, 'index.json'), 'utf8'));
-    const port = await freePort();
-    base = `http://127.0.0.1:${port}`;
-    preview = await serve(
-      ['exec', 'vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-      webDir,
-      `${base}/iframe.html`,
-    );
-    browser = await chromium.launch();
-    // One context for every page: axe opens its own page in it.
-    context = await browser.newContext();
+    storybook = await serveStorybook(outDir);
+    ({ index } = storybook);
   }, { timeout: 500_000 });
 
   after(async () => {
-    await browser?.close();
-    if (preview) stop(preview);
-    if (outDir) rmSync(outDir, { recursive: true, force: true });
+    if (storybook) await storybook.close();
+    else if (outDir) rmSync(outDir, { recursive: true, force: true });
   });
 
   test('К1: `pnpm --filter @invoicely/web storybook` starts Storybook with the group "shared/ui" holding Button and Badge', async () => {
