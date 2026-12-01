@@ -13,5 +13,3 @@
 116588a5456cce185a426cb313ec3125bb93ca9a:e2e/contract-foundation.test.mjs:generic-api-key:46
 # INV-160: измислена стойност в по-ранен commit на клона; редът е нужен само докато клонът се слее със squash.
 2813e4a530e19d217959020e678e9136c7894360:apps/web/src/shared/api/mocks/sequences.test.ts:generic-api-key:27
-# INV-160: измислена стойност (REQUEST_KEY) в commit на клона на INV-150; проверката чете всички клонове, затова спира и този PR.
-2ff5fcdade0c5605bb29fff8556324c2332bdd35:apps/web/src/shared/api/mocks/products.test.ts:generic-api-key:23
