@@ -313,6 +313,16 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
 
 const STORY_FILE = /\.stories\.tsx?$/;
 
+// ESLint over `code` as if it were a new story file in shared/ui (nothing is written to disk); the ids of the rules
+// it breaks.
+function lintProbe(code) {
+  const res = spawnSync('pnpm', ['exec', 'eslint', '--stdin', '--stdin-filename', 'apps/web/src/shared/ui/inv212-probe.stories.tsx', '--format', 'json'], {
+    cwd: root, encoding: 'utf8', env: QUIET, timeout: 180_000, input: code,
+  });
+  assert.ok(res.stdout.trim().startsWith('['), `ESLint did not answer:\n${res.stdout}\n${res.stderr}`);
+  return JSON.parse(res.stdout).flatMap((r) => r.messages).map((m) => m.ruleId);
+}
+
 describe('INV-212: the stories stay out of the app and inside the checks', () => {
   test('К7: `pnpm --filter @invoicely/web build` has no story and no file of Storybook', () => {
     // Built into a temp folder, so it never races the other e2e files that build apps/web/dist.
@@ -352,11 +362,19 @@ describe('INV-212: the stories stay out of the app and inside the checks', () =>
     });
     assert.equal(clean.status, 0, `ESLint fails on the stories (К8):\n${clean.stdout}\n${clean.stderr}`);
     // A probe that is not written to disk: were the stories ignored, ESLint would say nothing about it.
-    const probe = spawnSync('pnpm', ['exec', 'eslint', '--stdin', '--stdin-filename', 'apps/web/src/shared/ui/inv212-probe.stories.tsx', '--format', 'json'], {
-      cwd: root, encoding: 'utf8', env: QUIET, timeout: 180_000, input: 'export const probe: any = 1;\n',
-    });
-    const rules = JSON.parse(probe.stdout).flatMap((r) => r.messages).map((m) => m.ruleId);
-    assert.ok(rules.includes('@typescript-eslint/no-explicit-any'), `ESLint does not check a story file (К8): ${probe.stdout}`);
+    const rules = lintProbe('export const probe: any = 1;\n');
+    assert.ok(rules.includes('@typescript-eslint/no-explicit-any'), `ESLint does not check a story file (К8): ${rules.join(', ')}`);
+  });
+
+  // Yoan: "въобще да не се пишат някакви рандъм пиксели или рандъм стойности по редовете". A story lives in shared/ui,
+  // where the shadcn files may use arbitrary values and style; a story is laid out like a screen, so it may not.
+  test('К8: in a story file an arbitrary Tailwind value or an inline style fails `pnpm lint`; classes of the theme pass', () => {
+    const arbitrary = lintProbe('export const Probe = () => <div className="flex w-[13px] gap-2" />;\n');
+    assert.ok(arbitrary.includes('invoicely/no-arbitrary-tailwind-values'), `w-[13px] in a story lints clean (К8): ${arbitrary.join(', ')}`);
+    const style = lintProbe('export const Probe = () => <div style={{ gap: 8 }} />;\n');
+    assert.ok(style.includes('no-restricted-syntax'), `style={{…}} in a story lints clean (К8): ${style.join(', ')}`);
+    const clean = lintProbe('export const Probe = () => <div className="flex max-w-sm gap-2 bg-canvas p-card" />;\n');
+    assert.deepEqual(clean, [], 'a story with the classes of the theme does not lint clean (control)');
   });
 
   test('К8: `pnpm typecheck` reads the story files and the configuration of Storybook', () => {
