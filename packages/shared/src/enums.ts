@@ -10,8 +10,46 @@ export const DOCUMENT_KINDS = [
   'sales_report',
   'customs_declaration',
   'other',
+  // A cash register receipt („Касов бон“, INV-104): without it a receipt and a contract are the same `other`.
+  'receipt',
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+
+// The direction of a document (ADR-003 §7): a purchase („Покупка“) or a sale („Продажба“).
+export const DOCUMENT_DIRECTIONS = ['incoming', 'outgoing'] as const;
+export type DocumentDirection = (typeof DOCUMENT_DIRECTIONS)[number];
+
+// Where a document came from (ADR-003 §7 `source`).
+export const DOCUMENT_SOURCES = ['upload', 'issued', 'import'] as const;
+export type DocumentSource = (typeof DOCUMENT_SOURCES)[number];
+
+// The state of the AI extraction of one document (INV-104): queued, running, done, failed, skipped because the AI
+// limit is reached, AI turned off, or no extraction for this document.
+export const EXTRACTION_STATES = ['queued', 'running', 'done', 'failed', 'skipped_limit', 'off', 'none'] as const;
+export type ExtractionState = (typeof EXTRACTION_STATES)[number];
+
+// Where the value of a field came from (ADR-003 §6 `field_sources`): AI, a rule, the company memory, an import or a
+// human. AI does not overwrite a field from `human` or `rule`.
+export const FIELD_SOURCES = ['ai', 'rule', 'memory', 'import', 'human'] as const;
+export type FieldSourceKind = (typeof FIELD_SOURCES)[number];
+
+// The deterministic checks behind the confidence of a value (ADR-002 §7), never the number of the model.
+export const VERIFIED_BY = [
+  'sums_match',
+  'eik_checksum',
+  'vies_valid',
+  'known_counterparty',
+  'buyer_is_company',
+] as const;
+export type VerifiedBy = (typeof VERIFIED_BY)[number];
+
+// The severity of a finding (ADR-003 §17). An AI finding is never `blocking` or `critical` (ADR-010).
+export const FINDING_SEVERITIES = ['blocking', 'critical', 'warning', 'info'] as const;
+export type FindingSeverity = (typeof FINDING_SEVERITIES)[number];
+
+// The group of a category (ADR-003 §4 `categories.group`).
+export const CATEGORY_GROUPS = ['expense', 'income', 'movement'] as const;
+export type CategoryGroup = (typeof CATEGORY_GROUPS)[number];
 
 // The status of a document in the database (ADR-003 §7). `draft` is the draft of an issued document (ADR-009 §2); an
 // issued document is `ready` with `issued_at` set.

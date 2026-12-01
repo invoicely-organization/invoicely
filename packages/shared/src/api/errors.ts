@@ -21,6 +21,13 @@ export const ERROR_CODES = [
   // INV-115: no rate of the source up to the date; the file storage has no key on this server.
   'FX_RATE_NOT_FOUND',
   'STORAGE_NOT_CONFIGURED',
+  // INV-104: the codes several tasks of M3 share. A document with an open blocking finding is not booked; the AI is
+  // still reading the document; the document is void; the AI limit of the company is reached; AI is turned off.
+  'DOCUMENT_HAS_BLOCKING_FINDING',
+  'EXTRACTION_IN_PROGRESS',
+  'DOCUMENT_VOID',
+  'AI_LIMIT_REACHED',
+  'AI_OFF',
   // INV-160: the start number of a sequence is set once, above every known number, and before the first issue.
   'START_NUMBER_ALREADY_SET',
   'START_NUMBER_TOO_LOW',
@@ -40,8 +47,13 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   FX_RATE_NOT_FOUND: 404,
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
+  EXTRACTION_IN_PROGRESS: 409,
   START_NUMBER_ALREADY_SET: 409,
   PERIOD_LOCKED: 422,
+  DOCUMENT_HAS_BLOCKING_FINDING: 422,
+  DOCUMENT_VOID: 422,
+  AI_LIMIT_REACHED: 422,
+  AI_OFF: 422,
   START_NUMBER_TOO_LOW: 422,
   START_NUMBER_REQUIRED: 422,
   INTERNAL_ERROR: 500,
