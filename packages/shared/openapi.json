@@ -121,6 +121,16 @@
                 }
               }
             }
+          },
+          "4XX": {
+            "description": "REQUEST_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -326,6 +336,16 @@
                 }
               }
             }
+          },
+          "4XX": {
+            "description": "REQUEST_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -513,6 +533,16 @@
           },
           "503": {
             "description": "AUTH_UNAVAILABLE, DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "REQUEST_REJECTED",
             "content": {
               "application/json": {
                 "schema": {
