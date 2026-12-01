@@ -18,6 +18,9 @@ export const ERROR_CODES = [
   // The one code of a 4xx of the HTTP layer the contract has no own code for (a wrong method, a body too large, too many
   // requests, any other 4xx); the answer keeps the HTTP status it had (INV-188 К1, INV-193 К1).
   'REQUEST_REJECTED',
+  // INV-115: no rate of the source up to the date; the file storage has no key on this server.
+  'FX_RATE_NOT_FOUND',
+  'STORAGE_NOT_CONFIGURED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -30,12 +33,14 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
+  FX_RATE_NOT_FOUND: 404,
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
   PERIOD_LOCKED: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,
+  STORAGE_NOT_CONFIGURED: 503,
 };
 
 // The codes every route may answer with, whatever its `errors` say: the login and the database of M1 and an unknown
