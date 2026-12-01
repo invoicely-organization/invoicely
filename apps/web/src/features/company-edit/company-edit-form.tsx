@@ -3,7 +3,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type Company, companyKeys } from '../../entities/company';
 import { periodKeys } from '../../entities/period';
 import { ApiError, apiFetch } from '../../shared/api';
-import { DateInput, FormField, type VersionConflict, VersionConflictDialog, versionConflictOf } from '../../shared/components';
+import {
+  DateInput,
+  FormField,
+  UnsavedChangesGuard,
+  type VersionConflict,
+  VersionConflictDialog,
+  versionConflictOf,
+} from '../../shared/components';
 import { formatDate, formatTimeSofia } from '../../shared/date';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
@@ -247,6 +254,8 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
             </p>
           ))}
       </VersionConflictDialog>
+      {/* INV-90 К6: a change not saved asks before the card is left (another firm from the switcher, a link). */}
+      <UnsavedChangesGuard dirty={Object.keys(changes(valuesOf(base), values)).length > 0} />
     </form>
   );
 }

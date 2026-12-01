@@ -49,6 +49,13 @@ export const formTexts = {
   suggestions: 'Предложения',
 } as const;
 
+// ADR-001 §3 (INV-90 К6): the question before a page with changes not saved is left.
+export const unsavedChangesTexts = {
+  question: 'Имаш незаписани промени. Да ги откажа ли?',
+  stay: 'Остани',
+  discard: 'Откажи промените',
+} as const;
+
 // The window of a conflict of versions (ADR-001 §11).
 export const conflictTexts = {
   keepMine: 'Запиши моите промени върху новата версия',

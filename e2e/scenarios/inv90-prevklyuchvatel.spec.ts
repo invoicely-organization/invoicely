@@ -145,6 +145,9 @@ test('К9: колега, премахнат от кантората, не виж
 
   expect((await call(mariaToken, 'DELETE', `/workspaces/${maria.workspaceId}/members/${georgi.userId}`)).status).toBeLessThan(300);
   await page.goto(web('/'));
+  // As a person does, the menu is opened when the screen is there: a screen that comes takes the focus to its field
+  // (INV-211 К3: „Добави първата си фирма“ for the new empty workspace of Георги), and the focus outside closes the menu.
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
   await openMenu(page);
   await expect(menu(page).getByText(S.noFirms, { exact: true })).toBeVisible();
   await expect(menu(page).getByText(A)).toHaveCount(0);
