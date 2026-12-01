@@ -95,9 +95,11 @@ comes from, it names the ADR by its title.
   `shared/ui`. `apps/web/src/stories.test.tsx` shows every story of every `*.stories.tsx` and runs axe on it (a new
   file is in it by itself); `e2e/storybook.test.mjs` builds Storybook and runs axe with the contrast in Chromium
   (`e2e/support/storybook.mjs` builds, serves and opens a story; the browser tests of shared parts over their stories,
-  as `e2e/shell-components-browser.test.mjs`, use it too). The app never imports a story. The parts of the frame of a
-  screen (INV-213): `logo`, `icon-button`, `nav-pills`, `firm-dot`, `firm-pill`, `page-header`; a link in them is a
-  router `Link` given through `asChild` (`back` of `PageHeader`).
+  as `e2e/shell-components-browser.test.mjs`, use it too, and in one run of `node --test` they share one build). The
+  app never imports a story. The parts of the frame of a screen (INV-213): `logo`, `icon-button`, `nav-pills`,
+  `firm-dot`, `firm-pill`, `page-header`; a link in them is a router `Link` given through `asChild` (`back` of
+  `PageHeader`, `link` of `ListRow`). The parts for data (INV-214): `kpi-tile` (`KpiTile`, the row `KpiTiles`),
+  `list-row`, `key-value-list` (`KeyValueList`, `KeyValue`), `section-label`.
 - `e2e/`: repo-level tests, run by `pnpm test`: `*.test.mjs` on `node --test`; the Playwright scenarios in
   `e2e/scenarios/` (one `*.spec.ts` per scenario, `@smoke` for staging), the framework checks in `e2e/framework/`, the
   helpers in `e2e/support/`, the fake answers in `e2e/fixtures/`.

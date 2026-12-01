@@ -15,8 +15,7 @@
 /* global document, getComputedStyle, window */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
-import { buildStorybook, serveStorybook } from './support/storybook.mjs';
+import { buildStorybook, removeStorybookBuild, serveStorybook } from './support/storybook.mjs';
 
 // К13: a story for every variant, with the words of the criterion next to each name.
 const STORIES = {
@@ -94,7 +93,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
 
   after(async () => {
     if (sb) await sb.close();
-    else if (outDir) rmSync(outDir, { recursive: true, force: true });
+    else if (outDir) removeStorybookBuild(outDir);
   });
 
   test('К13: Storybook has a story for every variant of the four components in the group "shared/ui"', () => {
