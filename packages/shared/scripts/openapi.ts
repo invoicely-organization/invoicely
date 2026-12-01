@@ -68,7 +68,8 @@ function responses(route: ApiRoute): JsonObject {
     },
   };
   // The codes of the route and those of every route (login, database, unknown error; INV-188 К5), each once. A code
-  // that answers with any 4xx goes under the OpenAPI 3.1 range key "4XX" (INV-193 К2).
+  // that answers with any 4xx goes under the OpenAPI 3.1 range key "4XX" (INV-193 К2); the Orval client of web types
+  // it as ErrorType<ApiError> (INV-197 К2, checked on routes by e2e/contract-4xx-client.test.mjs).
   const codes = [...new Set([...route.errors, ...EVERY_ROUTE_ERRORS])];
   const byStatus = new Map<number, ErrorCode[]>();
   for (const code of codes.filter((c) => !ANY_4XX_ERRORS.includes(c))) {

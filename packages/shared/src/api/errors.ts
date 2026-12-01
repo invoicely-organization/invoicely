@@ -49,7 +49,8 @@ export const EVERY_ROUTE_ERRORS: readonly ErrorCode[] = [
 ];
 
 // The codes that keep the 4xx of the HTTP layer (INV-193 К2): the check accepts them with every 4xx, and OpenAPI
-// describes them under the range key "4XX".
+// describes them under the range key "4XX". The one exception to ADR-002 §8 "всеки код има своя статус"; INV-197 К1
+// keeps it as REQUEST_REJECTED (any-4xx-errors.test.ts). If Yoan names another code, only ERROR_CODES and this list change.
 export const ANY_4XX_ERRORS: readonly ErrorCode[] = ['REQUEST_REJECTED'];
 
 // Whether `code` may answer with `status`: its own status, or any 4xx for a code of ANY_4XX_ERRORS.
