@@ -783,6 +783,10 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
       assert.ok(reached, 'Tab did not reach „Избери файлове“');
       const [byEnter] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Enter')]);
       assert.ok(byEnter, 'Enter did not open the choice of files'); // К11: „Enter ... отварят избора на файлове“
+      // INV-207 (TEST_WRONG, round 2): close the first choice before Space. Chromium shows one choice of files at a time
+      // and Playwright keeps the intercepted one pending until setFiles, so a second one would never open. К11 asks that
+      // Enter and Space each open the choice, not that two are open at once.
+      await byEnter.setFiles([]);
       await choose.focus();
       const [bySpace] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Space')]);
       assert.ok(bySpace, 'Space did not open the choice of files'); // К11: „... и интервал отварят избора на файлове“
