@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -25,6 +25,8 @@ export interface ComboboxProps {
   readonly 'aria-invalid'?: boolean | 'true' | 'false' | undefined;
   readonly 'aria-describedby'?: string | undefined;
   readonly className?: string | undefined;
+  /** The text field; react-hook-form focuses it through `field.ref` (applyApiErrors with `shouldFocus`). */
+  readonly ref?: Ref<HTMLInputElement> | undefined;
 }
 
 const DEBOUNCE_MS = 300;
@@ -144,6 +146,7 @@ export function Combobox(props: ComboboxProps) {
   return (
     <div className="relative" onBlur={handleBlur}>
       <Input
+        ref={props.ref}
         id={props.id}
         name={props.name}
         disabled={props.disabled}
