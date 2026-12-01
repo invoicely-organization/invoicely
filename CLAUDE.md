@@ -25,7 +25,11 @@ comes from, it names the ADR by its title.
     (`requireIdempotencyKey`, `withIdempotency`; table `idempotency_keys`) and `common/registry` (`ViesClient`, `VIES_URL`,
     5 s timeout). `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
-    `GET /registry/eik/{eik}`; `modules/dashboard`: `GET /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
+    `GET /registry/eik/{eik}`; the creation of a company makes in its transaction the chart of accounts (`modules/chart`,
+    from `chart_templates`), the months and the fiscal year (`modules/periods`, `createForCompany`), and a new start
+    date makes the months and the year again while the company has no records, else 422 `START_DATE_LOCKED` (INV-83);
+    `GET /companies/{companyId}/periods` and `GET /companies/{companyId}/chart-accounts` read them (registry routes; no
+    route writes the chart); `modules/dashboard`: `GET /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
     `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
     and the owner membership in one transaction; a user left with no workspace and no access gets a new one),
     `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
@@ -36,14 +40,17 @@ comes from, it names the ADR by its title.
     "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
     test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O. Each area is imported
-  as `@invoicely/domain/<area>`; `calendar` gives the legal deadline (`dueDate(rule, 'YYYY-MM', holidays)`).
+  as `@invoicely/domain/<area>`; `calendar` gives the legal deadline (`dueDate(rule, 'YYYY-MM', holidays)`), the months
+  and the first fiscal year of a company (`companyPeriods`, `firstFiscalYear`) and the day in Bulgaria (`sofiaDate`).
+  The rules of a start date (`checkStartDate`, `companyStartSchema`) are in `packages/shared`, for the api and the web.
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
   setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на
   данните)
-  - Reference tables (ADR-006 Справочни данни с дати; today `deadline_rules`, `holidays` in `@invoicely/db/periods`):
+  - Reference tables (ADR-006 Справочни данни с дати; today `deadline_rules`, `holidays` in `@invoicely/db/periods` and
+    `chart_templates` in `@invoicely/db/chart`, whose rows are `reference/chart_templates.csv`, INV-77 and INV-79):
     the common columns from `referenceColumns()`, a line in `src/reference-tables.ts`, and in the migration
     `CALL app.make_reference_table('<table>')` (the trigger that allows only `valid_to` and `superseded_by_id` once
     from empty, the EXCLUDE on btree_gist, SELECT only for `app_api` and `app_worker`, a read-only policy, the audit

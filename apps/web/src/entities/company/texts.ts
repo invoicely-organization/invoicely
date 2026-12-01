@@ -7,6 +7,8 @@ export const companyTexts = {
     periods: 'Периоди',
     chart: 'Сметкоплан',
   },
+  // The muted line under the title of a section: „Фирма А ЕООД · месеците от датата на старт …“.
+  subtitle: (company: string, description: string) => `${company} · ${description}`,
   noAccess: 'Нямаш достъп до тази фирма',
   toDashboard: 'Към всички фирми',
 } as const;

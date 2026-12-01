@@ -60,9 +60,9 @@ export function CompanyPeriodsScreen({ companyId }: CompanyPeriodsScreenProps) {
                       <TableCell>{periodTexts.kinds[period.kind]}</TableCell>
                       <TableCell>
                         {period.lockedAt === null ? (
-                          <Badge variant="success">{periodTexts.open}</Badge>
+                          <Badge variant="secondary">{periodTexts.open}</Badge>
                         ) : (
-                          <Badge variant="secondary">{periodTexts.locked}</Badge>
+                          <Badge variant="outline">{periodTexts.locked}</Badge>
                         )}
                       </TableCell>
                     </TableRow>

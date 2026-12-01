@@ -33,10 +33,10 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
       <div className="flex flex-col gap-1">
         <h1 className="text-display font-bold tracking-tight">{c.name}</h1>
         <p className="font-mono text-sm tabular-nums text-muted-foreground">{companyCardTexts.eik(c.eik)}</p>
-        <p className="text-sm">{companyCardTexts.keptSince(formatDate(c.startDate))}</p>
-        {c.registeredOn !== null && (
-          <p className="text-sm text-muted-foreground">{companyCardTexts.registeredOn(formatDate(c.registeredOn))}</p>
-        )}
+        <p className="text-sm">
+          {companyCardTexts.keptSince(formatDate(c.startDate))}
+          {c.registeredOn !== null && companyCardTexts.registeredOn(formatDate(c.registeredOn))}
+        </p>
       </div>
       <CompanySectionNav companyId={c.id} current="data" />
       <Card>

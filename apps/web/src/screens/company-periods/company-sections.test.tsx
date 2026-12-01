@@ -160,14 +160,14 @@ describe('„Периоди“', { timeout: 30_000 }, () => {
     expect(screen.queryByText('01.2027')).toBeNull();
     expect(screen.queryByText(/заключен/)).toBeNull(); // К2: "всички „отворен“"
     expect(screen.getByText(/2026: от 01\.01\.2026 до 31\.12\.2026/)).toBeTruthy(); // К3
-    expect(screen.getByText('Фирма А ЕООД')).toBeTruthy();
+    expect(screen.getByText(/^Фирма А ЕООД · месеците от датата на старт/)).toBeTruthy(); // the name of the company under the title
   });
 
   test('К15: without an access only „Нямаш достъп до тази фирма“ is shown', async () => {
     server.use(http.get(COMPANY_URL, forbidden), http.get(`${COMPANY_URL}/periods`, forbidden));
     await open(`/c/${COMPANY_ID}/periods`);
     await waitFor(() => screen.getByText(T.noAccess), WAIT); // К15
-    expect(screen.queryByText('Фирма А ЕООД')).toBeNull();
+    expect(screen.queryByText(/Фирма А ЕООД/)).toBeNull();
     expect(screen.queryByText(T.open)).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
