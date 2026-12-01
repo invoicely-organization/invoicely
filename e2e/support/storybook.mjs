@@ -1,6 +1,7 @@
 // The built Storybook of apps/web in a real browser, for the node:test files that check the stories (INV-212
-// e2e/storybook.test.mjs, INV-213 e2e/shell-components-browser.test.mjs). Each file builds its own copy into a temp
-// folder and serves it on a free port, so two files never race over one folder or one port.
+// e2e/storybook.test.mjs, INV-213 e2e/shell-components-browser.test.mjs, INV-214 e2e/data-components-browser.test.mjs).
+// The files of one run of `node --test` share one build (buildStorybook); each file serves it on a free port of its own
+// and opens its own Chromium, so two files never race over one port.
 // The functions passed to page.evaluate run in the browser, where these globals exist:
 /* global document, getComputedStyle, window */
 import assert from 'node:assert/strict';
@@ -178,29 +179,24 @@ const sanitize = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+
 export const storyId = (title, name) => `${sanitize(title)}--${sanitize(name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'))}`;
 
 // ADR-001 §16 "Фокусът се вижда": the focused element matches :focus-visible and looks different from itself without
-// the focus (its outline or its box-shadow, where the ring of the theme is drawn).
+// the focus (its outline, ring, edge, background or underline). The same check as focusIsVisible of e2e/support/a11y.ts
+// for the scenarios of the screens, over the same properties: a file of `node --test` cannot import that .ts file.
 export async function focusIsVisible(page) {
-  const look = () =>
-    page.evaluate(() => {
-      const el = document.activeElement;
-      if (!el || el === document.body) return null;
-      const cs = getComputedStyle(el);
-      return {
-        sig: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow].join('|'),
-        visible: el.matches(':focus-visible'),
-        what: `<${el.tagName.toLowerCase()}> ${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40) ?? ''}`,
-      };
-    });
-  const focused = await look();
-  if (focused === null) return { ok: false, what: 'the focus is on <body>' };
-  const handle = await page.evaluateHandle(() => document.activeElement);
-  await handle.evaluate((el) => el.blur());
-  const unfocused = await handle.evaluate((el) => {
-    const cs = getComputedStyle(el);
-    return [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow].join('|');
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body) return { ok: false, what: 'the focus is on <body>' };
+    const look = (e) => {
+      const s = getComputedStyle(e);
+      return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow, s.borderColor, s.backgroundColor, s.textDecorationColor].join('|');
+    };
+    const what = `<${el.tagName.toLowerCase()}> ${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40) ?? ''}`;
+    const focused = look(el);
+    const visible = el.matches(':focus-visible');
+    el.blur();
+    const unfocused = look(el);
+    el.focus();
+    return { ok: visible && focused !== unfocused, what };
   });
-  await handle.evaluate((el) => el.focus());
-  return { ok: focused.visible && focused.sig !== unfocused, what: focused.what };
 }
 
 // ADR-001 §16, the story `where` open in `page` with the keyboard only: Tab goes to every element that takes a click,
