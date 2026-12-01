@@ -283,21 +283,52 @@ function branchName(): string {
 
 const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//]; // К9
 
+// The one exception, by Yoan's answer relayed by the runner in the implementer's round: `.gitleaksignore` may get the
+// fingerprint of the made-up company id of an early test commit of this branch (2813e4a, `COMPANY_KEY` in
+// apps/web/src/shared/api/mocks/sequences.test.ts), which the full-history secret scan finds. Only added lines, each a
+// comment or a fingerprint of a file of this task's contract; nothing removed. Everything else stays К9.
+const GITLEAKS_IGNORE = '.gitleaksignore';
+const INV_160_FINGERPRINT = /^[0-9a-f]{40}:(packages\/shared\/|apps\/web\/src\/shared\/api\/)[^:]+:[a-z0-9-]+:\d+$/;
+
+function mainBase(): string | null {
+  const base = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
+  if (base) return base;
+  return git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']) !== null ? 'FETCH_HEAD' : null;
+}
+
 describe('К9: the branch changes only the contract and the client of the web', () => {
-  test('К9: every file changed against main is in packages/shared/** or apps/web/src/shared/api/**', (ctx) => {
+  test('К9: every file changed against main is in packages/shared/** or apps/web/src/shared/api/** (or .gitleaksignore)', (ctx) => {
     if (!/^inv-160\b/i.test(branchName())) {
       ctx.skip(); // compares the INV-160 branch with main
       return;
     }
-    let base = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
-    if (!base && git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']) !== null) base = 'FETCH_HEAD';
-    if (!base) {
+    const base = mainBase();
+    if (base === null) {
       ctx.skip(); // no main to compare with
       return;
     }
     const tracked = (git(['diff', '--name-only', '--no-renames', base]) ?? '').split('\n');
     const untracked = (git(['ls-files', '-o', '--exclude-standard']) ?? '').split('\n');
     const changed = [...tracked, ...untracked].filter((f) => f !== '');
-    expect(changed.filter((f) => !ALLOWED.some((re) => re.test(f)))).toEqual([]); // К9
+    const outside = changed.filter((f) => f !== GITLEAKS_IGNORE && !ALLOWED.some((re) => re.test(f)));
+    expect(outside).toEqual([]); // К9
+  });
+
+  test('К9: .gitleaksignore only gains comments and fingerprints of files of this contract', (ctx) => {
+    if (!/^inv-160\b/i.test(branchName())) {
+      ctx.skip(); // compares the INV-160 branch with main
+      return;
+    }
+    const base = mainBase();
+    if (base === null) {
+      ctx.skip(); // no main to compare with
+      return;
+    }
+    const diff = (git(['diff', '--unified=0', base, '--', GITLEAKS_IGNORE]) ?? '').split('\n');
+    const removed = diff.filter((l) => l.startsWith('-') && !l.startsWith('---'));
+    const added = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1).trim());
+    expect(removed).toEqual([]); // the fingerprints of main stay
+    const other = added.filter((l) => l !== '' && !l.startsWith('#') && !INV_160_FINGERPRINT.test(l));
+    expect(other).toEqual([]); // К9: only this task's files are ignored
   });
 });
