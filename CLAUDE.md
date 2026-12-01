@@ -19,13 +19,21 @@ comes from, it names the ADR by its title.
     `RENDER_GIT_COMMIT`, which `GET /health` shows as `commit`, else `"unknown"`).
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
     `app_api`; `GET /health/ready` is 200 while the database answers, else 503.
-- `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O.
+- `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O. Each area is imported
+  as `@invoicely/domain/<area>`; `calendar` gives the legal deadline (`dueDate(rule, 'YYYY-MM', holidays)`).
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
   setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на
   данните)
+  - Reference tables (ADR-006 Справочни данни с дати; today `deadline_rules`, `holidays` in `@invoicely/db/periods`):
+    the common columns from `referenceColumns()`, a line in `src/reference-tables.ts`, and in the migration
+    `CALL app.make_reference_table('<table>')` (the trigger that allows only `valid_to` and `superseded_by_id` once
+    from empty, the EXCLUDE on btree_gist, SELECT only for `app_api` and `app_worker`, a read-only policy, the audit
+    trigger). The rows with fixed ids are in `packages/db/reference/<table>.json` and come in by numbered seed
+    migrations, never by UPDATE of a value or DELETE. Checks: `check:reference` (the tables against the files, on a
+    migrated database) and `check:reference-migrations` (static, in `pnpm test`).
 - `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes.
 - `e2e/`: repo-level tests, run by `pnpm test`.
 - `fixtures/etalons/`: the accountant's reference outputs. Locked.
