@@ -53,6 +53,13 @@ export const ERROR_CODES = [
   // INV-92: the IBAN is already a bank account of the company; the IBAN and the currency of an account do not change.
   'BANK_ACCOUNT_EXISTS',
   'BANK_ACCOUNT_FIELD_LOCKED',
+  // INV-87: the move of a company into another workspace (ADR-004 S12; ADR-002 §9). The company has a pending request
+  // already; the request is not pending any more (accepted, declined or cancelled meanwhile); the company has an
+  // operation queued or running; the other workspace has a company with the same ЕИК.
+  'TRANSFER_ALREADY_PENDING',
+  'TRANSFER_NOT_PENDING',
+  'COMPANY_HAS_RUNNING_JOBS',
+  'EIK_ALREADY_IN_WORKSPACE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -80,6 +87,10 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   FILE_ALREADY_HAS_DOCUMENT: 409,
   PRODUCT_CODE_EXISTS: 409,
   BANK_ACCOUNT_EXISTS: 409,
+  TRANSFER_ALREADY_PENDING: 409,
+  TRANSFER_NOT_PENDING: 409,
+  COMPANY_HAS_RUNNING_JOBS: 409,
+  EIK_ALREADY_IN_WORKSPACE: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,

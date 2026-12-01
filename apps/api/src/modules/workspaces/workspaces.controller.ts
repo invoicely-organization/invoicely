@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post } 
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
 import { requireIdempotencyKey } from '../../common/idempotency/index.js';
+import { emailSchema, workspaceParamsSchema } from '@invoicely/shared';
 import { ZodValidationPipe } from '../../common/validation/index.js';
 import {
   type AcceptedInvitation,
@@ -17,25 +18,15 @@ import {
 
 // INV-85: the routes of the team (ADR-002 §9, Кантора). The email is the one field of the screen (the table "Поле":
 // валиден имейл); the owner of a company (role company_owner with companyId) is invited only through the api (К15).
-const memberParams = z.object({
-  workspaceId: z.uuid({ error: 'Невалидна кантора' }),
-  userId: z.uuid({ error: 'Невалиден член' }),
-});
+const memberParams = workspaceParamsSchema.extend({ userId: z.uuid({ error: 'Невалиден член' }) });
 
-const invitationParams = z.object({
-  workspaceId: z.uuid({ error: 'Невалидна кантора' }),
-  id: z.uuid({ error: 'Невалидна покана' }),
-});
+const invitationParams = workspaceParamsSchema.extend({ id: z.uuid({ error: 'Невалидна покана' }) });
 
 const tokenParams = z.object({ token: z.string().min(1, { error: 'Невалидна покана' }).max(200, { error: 'Невалидна покана' }) });
 
 const inviteBody = z
   .object({
-    email: z
-      .string({ error: 'Задължително поле' })
-      .trim()
-      .min(1, { error: 'Задължително поле' })
-      .pipe(z.email({ error: 'Невалиден имейл' })),
+    email: emailSchema,
     role: z.enum(INVITATION_ROLES, { error: 'Невалидна роля' }).default('accountant'),
     companyId: z.uuid({ error: 'Невалидна фирма' }).optional(),
   })
@@ -45,9 +36,7 @@ const inviteBody = z
   });
 
 // The input of the routes of M1 (they are in M1_ROUTES of common/contract until they move to the registry of
-// packages/shared). The messages are the texts of INV-80 К11.
-const workspaceParams = z.object({ workspaceId: z.uuid({ error: 'Невалидна кантора' }) });
-
+// packages/shared). The messages are the texts of INV-80 К11; the workspace in the path is `workspaceParamsSchema`.
 const renameWorkspaceBody = z.object({
   name: z
     .string({ error: 'Задължително поле' })
@@ -75,7 +64,7 @@ export class WorkspacesController {
   @Get('workspaces/:workspaceId')
   get(
     @CurrentUser() user: AuthUser,
-    @Param(new ZodValidationPipe(workspaceParams)) params: z.infer<typeof workspaceParams>,
+    @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
   ): Promise<WorkspaceView> {
     return this.workspaces.get(user, params.workspaceId);
   }
@@ -84,7 +73,7 @@ export class WorkspacesController {
   @Patch('workspaces/:workspaceId')
   rename(
     @CurrentUser() user: AuthUser,
-    @Param(new ZodValidationPipe(workspaceParams)) params: z.infer<typeof workspaceParams>,
+    @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
     @Body(new ZodValidationPipe(renameWorkspaceBody)) body: z.infer<typeof renameWorkspaceBody>,
   ): Promise<WorkspaceView> {
     return this.workspaces.rename(user, params.workspaceId, body);
@@ -94,7 +83,7 @@ export class WorkspacesController {
   @Get('workspaces/:workspaceId/members')
   members(
     @CurrentUser() user: AuthUser,
-    @Param(new ZodValidationPipe(workspaceParams)) params: z.infer<typeof workspaceParams>,
+    @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
   ): Promise<{ items: MemberView[] }> {
     return this.workspaces.members(user, params.workspaceId);
   }
@@ -113,7 +102,7 @@ export class WorkspacesController {
   @Get('workspaces/:workspaceId/invitations')
   invitations(
     @CurrentUser() user: AuthUser,
-    @Param(new ZodValidationPipe(workspaceParams)) params: z.infer<typeof workspaceParams>,
+    @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
   ): Promise<{ items: InvitationView[] }> {
     return this.workspaces.invitations(user, params.workspaceId);
   }
@@ -122,7 +111,7 @@ export class WorkspacesController {
   @Post('workspaces/:workspaceId/invitations')
   invite(
     @CurrentUser() user: AuthUser,
-    @Param(new ZodValidationPipe(workspaceParams)) params: z.infer<typeof workspaceParams>,
+    @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
     @Body(new ZodValidationPipe(inviteBody)) body: z.infer<typeof inviteBody>,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<CreatedInvitation> {

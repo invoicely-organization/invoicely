@@ -20,7 +20,8 @@ comes from, it names the ADR by its title.
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
     `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `Database.withWorkspaceTx` is the
     transaction on the level of a workspace (`WorkspaceTx`, with `app.user_id` and `app.workspace_id`); `uuidV7` makes
-    the ids; `withCompanyTx` (`CompanyTx`, with `app.company_id` and, for the audit, the company's `app.workspace_id`)
+    the ids; `isUniqueViolation` names the constraint a unique violation of Postgres met;
+    `withCompanyTx` (`CompanyTx`, with `app.company_id` and, for the audit, the company's `app.workspace_id`)
     is the transaction of one company and `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
     (`requireIdempotencyKey`, `withIdempotency`; table `idempotency_keys`) and `common/registry` (`ViesClient`, `VIES_URL`,
     5 s timeout). `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
@@ -34,8 +35,16 @@ comes from, it names the ADR by its title.
     `updateBankAccount` (the bank and `isDefault`; another IBAN or currency is 422 `BANK_ACCOUNT_FIELD_LOCKED`) and
     `removeBankAccount` under `/companies/{companyId}/bank-accounts`; each account and its sub-account of 503 (EUR) or
     504 (`ChartService.createSubaccount`, `renameSubaccount`, `removeSubaccount`) are one transaction, and exactly one
-    account is the default; the IBAN rules and the BNB codes of the banks are in `packages/shared` (`iban.ts`);
-    `modules/dashboard`: `GET /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
+    account is the default; the IBAN rules and the BNB codes of the banks are in `packages/shared` (`iban.ts`). The move
+    of a company into another workspace (INV-87, `company_transfers`, registry routes of `packages/shared`
+    `transfers.ts`): `POST, GET /companies/{companyId}/transfers`, `POST .../transfers/{transferId}/cancel`, `GET
+    /workspaces/{workspaceId}/transfers` (the requests into it), `POST
+    /workspaces/{workspaceId}/transfers/{transferId}/accept` and `.../decline`; the accept moves the company in one
+    transaction (the accesses through `WorkspacesService`, 409 while `operations` has one queued or running, 409 for an
+    ЕИК already in the workspace); migration 0020 holds its policies, the trigger that lets `companies.workspace_id`
+    change only by an accepted request, and the reads across the two workspaces (`app.company_transfer_views`,
+    `app.open_workspace_ids_of_email`); every action is an audit event `company_transfer.*`; `modules/dashboard`: `GET
+    /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
     `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
     and the owner membership in one transaction; a user left with no workspace and no access gets a new one),
     `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
@@ -156,7 +165,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 | L3 | onboarding | onboarding and back import | `onboarding_imports`, `import_consents` | `onboarding.import` | |
 | L3 | dashboard | the dashboard; the only read across companies | | | tasks |
 
-Infrastructure (`apps/api/src/common`, not a module): `common/jobs` owns `operations` and the queue `jobs.cleanup`;
+Infrastructure (`apps/api/src/common`, not a module): `common/jobs` owns `operations` (INV-87 made the table and
+reads it through `operationsQueries`; the first long operation writes it) and the queue `jobs.cleanup`;
 `common/idempotency` owns `idempotency_keys`; `common/mail` owns the queue `mail.send`; `common/db` is the database
 client and the transactions. `checks.run` belongs to `checks` but is enqueued only through `enqueueChecks` in
 `common/jobs`.

@@ -5,7 +5,7 @@ import type { InvitationRole } from '@invoicely/db/workspaces';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { WEB_ORIGIN } from '../../common/config/index.js';
-import { Database, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
+import { Database, isUniqueViolation, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { noCompanyAccess, noWorkspaceAccess } from './access-errors.js';
 import * as queries from './workspaces.queries.js';
@@ -86,12 +86,6 @@ function tokenHashOf(token: string): string {
 
 function invitationView(row: repository.InvitationRow): InvitationView {
   return { id: row.id, email: row.email, role: row.role, expiresAt: row.expiresAt.toISOString() };
-}
-
-// A unique violation of Postgres on the constraint `name`.
-function isUniqueViolation(error: unknown, name: string): boolean {
-  if (error === null || typeof error !== 'object') return false;
-  return Reflect.get(error, 'code') === '23505' && Reflect.get(error, 'constraint') === name;
 }
 
 // The longest name of a workspace (INV-80, the table "Име на кантората": до 200 знака).
@@ -198,6 +192,27 @@ export class WorkspacesService {
         at,
       });
     }
+  }
+
+  // The move of a company into the workspace of the transaction (INV-87; ADR-004 S12 т. 3), in its transaction. First,
+  // while the company is still in its old workspace: an accountant access for the one who accepts, then for the creator
+  // and every member with "всички фирми" (in v1 every member) who has no active access. Until he has an access, the
+  // policies show him none of the company, so his own comes first.
+  async grantAccessOnTransfer(tx: WorkspaceTx, companyId: string, workspaceId: string, at: Date): Promise<void> {
+    if ((await queries.companyRole(tx, companyId)) === null) {
+      await repository.insertCompanyAccess(tx, { id: uuidV7(at.getTime()), companyId, userId: tx.userId, role: 'accountant', at });
+    }
+    const active = new Set(await repository.activeAccessUserIds(tx, companyId));
+    for (const userId of await repository.membersForNewCompany(tx, workspaceId)) {
+      if (active.has(userId)) continue;
+      await repository.insertCompanyAccess(tx, { id: uuidV7(at.getTime()), companyId, userId, role: 'accountant', at });
+    }
+  }
+
+  // Then, once the company is in the workspace: the accountant accesses of the members of the old one are taken away
+  // (revoked_at; the guard reads them on every request); the company_owner access stays.
+  async revokeAccessAfterTransfer(tx: WorkspaceTx, companyId: string, workspaceId: string, at: Date): Promise<void> {
+    await repository.revokeAccessOutside(tx, companyId, workspaceId, at);
   }
 
   // PATCH /workspaces/{workspaceId}: the new name with the version the user saw (ADR-002 §8). Another version is 409

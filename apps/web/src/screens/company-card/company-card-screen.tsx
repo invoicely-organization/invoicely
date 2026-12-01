@@ -1,5 +1,6 @@
 import { CompanySectionNav, useCompany } from '../../entities/company';
 import { CompanyEditForm } from '../../features/company-edit';
+import { CompanyTransfer } from '../../features/company-transfer';
 import { ApiError } from '../../shared/api';
 import { PageState } from '../../shared/components';
 import { formatDate } from '../../shared/date';
@@ -49,6 +50,8 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
         </CardContent>
       </Card>
       <BankAccountsSection companyId={c.id} />
+      {/* INV-87: "Премести в друга кантора", at the bottom of the page. */}
+      <CompanyTransfer company={c} />
     </section>
   );
 }

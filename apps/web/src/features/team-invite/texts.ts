@@ -2,7 +2,6 @@
 export const teamInviteTexts = {
   invite: 'Покани',
   email: 'Имейл',
-  required: 'Задължително поле',
   invalidEmail: 'Невалиден имейл',
   link: 'Линк на поканата',
   linkFor: (email: string) => `Поканата за ${email} е готова`,

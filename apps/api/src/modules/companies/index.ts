@@ -6,7 +6,9 @@
 // /companies/{companyId} and GET /registry/eik/{eik} (the check digit and VIES, through common/registry); INV-92 the
 // table bank_accounts: the routes listBankAccounts, createBankAccount, updateBankAccount and removeBankAccount of the
 // registry (BankAccountsService; each account with its sub-account of 503 or 504 through ChartService, in one
-// transaction). Import it only through this file.
+// transaction); the move of a company into another workspace (INV-87, company_transfers): the request, its cancel, the
+// lists, the accept (the company moves in one transaction with the accesses, through the service of workspaces) and the
+// decline. Import it only through this file.
 export { CompaniesModule } from './companies.module.js';
 export { CompaniesService } from './companies.service.js';
 export * as companiesQueries from './companies.queries.js';

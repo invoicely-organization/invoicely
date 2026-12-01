@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { companyTexts, useDashboard } from '../../entities/company';
 import { currentWorkspace, useMe } from '../../entities/workspace';
+import { IncomingTransfers } from '../../features/company-transfer';
 import { PageState } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
@@ -57,6 +58,8 @@ export function DashboardScreen() {
           <Link to="/companies/new">{dashboardTexts.addCompany}</Link>
         </Button>
       </div>
+      {/* INV-87: the requests to move a company into this workspace, above the list. */}
+      <IncomingTransfers workspaceId={workspaceId} />
       <Input
         type="search"
         aria-label={dashboardTexts.search}
