@@ -16,6 +16,9 @@ const commit = z
   .optional()
   .transform((v) => (v === undefined || v.trim() === '' ? 'unknown' : v.trim()));
 
+// The REST service of VIES of the European Commission.
+export const DEFAULT_VIES_URL = 'https://ec.europa.eu/taxation_customs/vies';
+
 const schema = z.object({
   MIGRATIONS_DATABASE_URL: databaseUrl,
   DATABASE_URL: databaseUrl,
@@ -23,6 +26,12 @@ const schema = z.object({
   // INV-94 К11: the setting of the local E2E stack (tools/e2e). Only "true" turns it on; staging and production never
   // set it, and no request can change it.
   INVOICELY_TEST_STACK: z.enum(['true', 'false'], { error: 'must be "true" or "false"' }).optional(),
+  // INV-82: the base address of VIES (common/registry); the E2E stack gives its fake one. Without it: the real VIES.
+  VIES_URL: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_VIES_URL : v.trim()))
+    .refine((v) => /^https?:\/\//.test(v), { error: 'is not an http(s):// address' }),
 });
 
 export interface AppConfig {
@@ -32,6 +41,8 @@ export interface AppConfig {
   readonly commit: string;
   // The api runs in the local E2E stack: the test clock and its test-only routes (common/clock).
   readonly testStack: boolean;
+  // The base address of VIES (INV-82).
+  readonly viesUrl: string;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -48,5 +59,6 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     databaseUrl: result.data.DATABASE_URL,
     commit: result.data.RENDER_GIT_COMMIT,
     testStack: result.data.INVOICELY_TEST_STACK === 'true',
+    viesUrl: result.data.VIES_URL,
   };
 }

@@ -4,6 +4,8 @@
 // It goes through the product, as the account itself would: a login to Supabase Auth, then GET /api/v1/me (the first
 // request creates the user, his workspace and the owner membership in one transaction) and, when the name is another
 // one, PATCH /api/v1/workspaces/{workspaceId} to "Тестова кантора". So the seed needs no database password.
+// INV-82: then POST /api/v1/workspaces/{workspaceId}/companies for "Фирма А ЕООД" and "Фирма Б ООД"; a company that
+// is already there (409) is left as it is.
 //
 // What it reads: STAGING_TEST_EMAIL, STAGING_TEST_PASSWORD, STAGING_SUPABASE_URL and STAGING_SUPABASE_PUBLISHABLE_KEY
 // (the public key of the staging project, Project Settings → API Keys) from the environment, else from
@@ -19,6 +21,21 @@ const { fetch } = globalThis;
 const say = (line) => process.stdout.write(`${line}\n`);
 
 const WORKSPACE_NAME = 'Тестова кантора';
+// INV-82 (Agent notes; doc "Регресионни сценарии (E2E)", seed „Тестова кантора“): Фирма А ЕООД with VAT registration
+// from 01.03.2024 and start 01.09.2026, Фирма Б ООД without VAT and start 01.11.2026. Made-up ЕИК with a valid check
+// digit, the same the scenarios use (e2e/support/companies.ts).
+const COMPANIES = [
+  {
+    eik: '203456783', name: 'Фирма А ЕООД', vatNumber: 'BG203456783', vatRegisteredFrom: '2024-03-01',
+    street: 'ул. „Тестова“', streetNo: '1', city: 'София', postalCode: '1000', region: 'София-град', country: 'BG',
+    phone: '+359 2 000 0000', email: 'office@firma-a.test', startDate: '2026-09-01',
+  },
+  {
+    eik: '204561239', name: 'Фирма Б ООД', street: 'бул. „Примерен“', streetNo: '25', city: 'Пловдив',
+    postalCode: '4000', region: 'Пловдив', country: 'BG', phone: '+359 32 000 000', email: 'office@firma-b.test',
+    startDate: '2026-11-01',
+  },
+];
 const STAGING_API_DEFAULT = 'https://invoicely-api-maco.onrender.com';
 const WAKE_MS = 3 * 60_000;
 
@@ -83,18 +100,33 @@ async function main() {
   if (!ws) throw new Error('GET /api/v1/me gave no workspace');
   if (ws.name === WORKSPACE_NAME) {
     say(`Тестовият акаунт вече е в „${WORKSPACE_NAME}“.`);
-    return 0;
+  } else {
+    const current = await json(await fetch(`${apiUrl}/api/v1/workspaces/${ws.id}`, { headers }), 'GET /api/v1/workspaces');
+    await json(
+      await fetch(`${apiUrl}/api/v1/workspaces/${ws.id}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ name: WORKSPACE_NAME, version: current.version }),
+      }),
+      'PATCH /api/v1/workspaces',
+    );
+    say(`Тестовият акаунт е в „${WORKSPACE_NAME}“.`);
   }
-  const current = await json(await fetch(`${apiUrl}/api/v1/workspaces/${ws.id}`, { headers }), 'GET /api/v1/workspaces');
-  await json(
-    await fetch(`${apiUrl}/api/v1/workspaces/${ws.id}`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({ name: WORKSPACE_NAME, version: current.version }),
-    }),
-    'PATCH /api/v1/workspaces',
-  );
-  say(`Тестовият акаунт е в „${WORKSPACE_NAME}“.`);
+
+  // INV-82: the two companies of the seed. A company already in the workspace answers 409 and stays as it is.
+  for (const company of COMPANIES) {
+    const res = await fetch(`${apiUrl}/api/v1/workspaces/${ws.id}/companies`, {
+      method: 'POST',
+      headers: { ...headers, 'Idempotency-Key': `seed-staging-${ws.id}-${company.eik}` },
+      body: JSON.stringify(company),
+    });
+    if (res.status === 409) {
+      say(`„${company.name}“ вече е в кантората.`);
+      continue;
+    }
+    await json(res, `POST /api/v1/workspaces/{id}/companies (${company.name})`);
+    say(`„${company.name}“ е добавена.`);
+  }
   return 0;
 }
 
