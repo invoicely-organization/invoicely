@@ -1,0 +1,325 @@
+// The ten sample documents of INV-118, the one source of both the files and samples.json. The numbers, dates, sums and
+// names are binding (the E2E scenarios of M3 and the criteria of the other M3 tasks are written on them): never change
+// them. The EIKs are made up, with a valid check digit; the addresses are „ул. „Тестова““ with a number.
+import type { ReadableSample, SampleLine, SampleParty, SampleSupplier } from './schema.ts';
+
+// A party as the document prints it: the values of samples.json plus the address.
+type PrintedParty = SampleParty & { address: string };
+type PrintedSupplier = SampleSupplier & { address: string };
+
+// A line as the document prints it: the values of samples.json plus the unit.
+type PrintedLine = SampleLine & { unit: string };
+
+export type InvoiceSample = {
+  layout: 'invoice-bg' | 'invoice-en';
+  file: string;
+  copy: boolean;
+  values: Omit<ReadableSample, 'file' | 'supplier' | 'buyer' | 'lines'> & {
+    supplier: PrintedSupplier;
+    buyer: PrintedParty;
+    lines: PrintedLine[];
+  };
+  payment: string;
+};
+
+export type ReceiptSample = {
+  layout: 'receipt';
+  file: string;
+  values: InvoiceSample['values'];
+  time: string;
+  // The gross prices of each line, as a receipt prints them (in the order of the lines).
+  grossLines: Array<{ unitCents: number; totalCents: number }>;
+};
+
+export type BlankSample = { layout: 'blank'; file: string };
+
+export type SampleDocument = InvoiceSample | ReceiptSample | BlankSample;
+
+// The paths of the two faces of the Cyrillic font the files are drawn with.
+export type SampleFonts = { regular: string; bold: string };
+
+export const FOOTER ='Примерен документ за тестове. Данните са измислени.';
+
+// The company of the samples (seed „Кантора Документи“ of the E2E document of M3).
+const PRIMERNA: PrintedSupplier = {
+  name: 'Примерна Фирма ЕООД',
+  eik: '999000113',
+  vatNumber: 'BG999000113',
+  country: 'BG',
+  address: 'гр. София, ул. „Тестова“ 1',
+};
+
+function asBuyer(p: PrintedSupplier): PrintedParty {
+  return { name: p.name, eik: p.eik, vatNumber: p.vatNumber, address: p.address };
+}
+
+const TELEKOM: PrintedSupplier = {
+  name: 'Телеком Тест ЕАД',
+  eik: '999000214',
+  vatNumber: 'BG999000214',
+  country: 'BG',
+  address: 'гр. София, ул. „Тестова“ 14',
+};
+
+const GORIVO: PrintedSupplier = {
+  name: 'Гориво Тест ООД',
+  eik: '999000227',
+  vatNumber: 'BG999000227',
+  country: 'BG',
+  address: 'гр. Пловдив, ул. „Тестова“ 27',
+};
+
+const OFIS: PrintedSupplier = {
+  name: 'Офис Тест ООД',
+  eik: '999000234',
+  vatNumber: 'BG999000234',
+  country: 'BG',
+  address: 'гр. Варна, ул. „Тестова“ 34',
+};
+
+const USLUGI: PrintedSupplier = {
+  name: 'Услуги Тест ЕООД',
+  eik: '999000316',
+  vatNumber: '',
+  country: 'BG',
+  address: 'гр. Бургас, ул. „Тестова“ 16',
+};
+
+const MAGAZIN: PrintedSupplier = {
+  name: 'Магазин Тест ЕООД',
+  eik: '999000241',
+  vatNumber: 'BG999000241',
+  country: 'BG',
+  address: 'гр. София, ул. „Тестова“ 41',
+};
+
+const SOFTWARE: PrintedSupplier = {
+  name: 'Software Test GmbH',
+  eik: '',
+  vatNumber: 'DE999000111',
+  country: 'DE',
+  address: 'Teststrasse 11, 10115 Berlin, Germany',
+};
+
+// The buyer of faktura-drug-kupuvach.pdf: the second company of the seed, not VAT registered.
+const VTORA: PrintedParty = {
+  name: 'Втора Фирма ООД',
+  eik: '999000120',
+  vatNumber: '',
+  address: 'гр. София, ул. „Тестова“ 2',
+};
+
+const KLIENT: PrintedParty = {
+  name: 'Клиент Тест ООД',
+  eik: '999000323',
+  vatNumber: 'BG999000323',
+  address: 'гр. Русе, ул. „Тестова“ 23',
+};
+
+const BANK_TRANSFER = 'по банков път';
+
+const TELEKOM_VALUES: InvoiceSample['values'] = {
+  readable: true,
+  kind: 'invoice',
+  direction: 'incoming',
+  number: '0000004512',
+  issueDate: '2026-11-24',
+  supplier: TELEKOM,
+  buyer: asBuyer(PRIMERNA),
+  currency: 'EUR',
+  lines: [
+    {
+      description: 'Интернет, ноември 2026',
+      unit: 'месец',
+      quantity: 1,
+      unitPriceCents: 5000,
+      netCents: 5000,
+      vatRateBp: 2000,
+      vatCents: 1000,
+    },
+  ],
+  netCents: 5000,
+  vatCents: 1000,
+  grossCents: 6000,
+  expectedFindings: [],
+};
+
+export const SAMPLES: SampleDocument[] = [
+  { layout: 'invoice-bg', file: 'faktura-telekom.pdf', copy: false, values: TELEKOM_VALUES, payment: BANK_TRANSFER },
+  // The same data, another file: the duplicate of S-58.
+  { layout: 'invoice-bg', file: 'faktura-telekom-kopie.pdf', copy: true, values: TELEKOM_VALUES, payment: BANK_TRANSFER },
+  {
+    layout: 'invoice-bg',
+    file: 'faktura-gorivo.pdf',
+    copy: false,
+    payment: BANK_TRANSFER,
+    values: {
+      readable: true,
+      kind: 'invoice',
+      direction: 'incoming',
+      number: '0000078901',
+      issueDate: '2026-11-20',
+      supplier: GORIVO,
+      buyer: asBuyer(PRIMERNA),
+      currency: 'EUR',
+      lines: [
+        { description: 'Дизел', unit: 'л', quantity: 50, unitPriceCents: 160, netCents: 8000, vatRateBp: 2000, vatCents: 1600 },
+        { description: 'Бензин', unit: 'л', quantity: 40, unitPriceCents: 150, netCents: 6000, vatRateBp: 2000, vatCents: 1200 },
+      ],
+      netCents: 14000,
+      vatCents: 2800,
+      grossCents: 16800,
+      expectedFindings: [],
+    },
+  },
+  {
+    // The error is on purpose: the lines give 300,00, the printed base is 310,00 (S-59).
+    layout: 'invoice-bg',
+    file: 'faktura-greshen-sbor.pdf',
+    copy: false,
+    payment: BANK_TRANSFER,
+    values: {
+      readable: true,
+      kind: 'invoice',
+      direction: 'incoming',
+      number: '0000000321',
+      issueDate: '2026-11-18',
+      supplier: OFIS,
+      buyer: asBuyer(PRIMERNA),
+      currency: 'EUR',
+      lines: [
+        { description: 'Хартия за принтер А4', unit: 'пакет', quantity: 10, unitPriceCents: 1000, netCents: 10000, vatRateBp: 2000, vatCents: 2000 },
+        { description: 'Тонер касета', unit: 'бр.', quantity: 2, unitPriceCents: 10000, netCents: 20000, vatRateBp: 2000, vatCents: 4000 },
+      ],
+      netCents: 31000,
+      vatCents: 6200,
+      grossCents: 37200,
+      expectedFindings: ['doc.arithmetic'],
+    },
+  },
+  {
+    layout: 'invoice-bg',
+    file: 'faktura-drug-kupuvach.pdf',
+    copy: false,
+    payment: BANK_TRANSFER,
+    values: {
+      readable: true,
+      kind: 'invoice',
+      direction: 'incoming',
+      number: '0000078955',
+      issueDate: '2026-11-21',
+      supplier: GORIVO,
+      buyer: VTORA,
+      currency: 'EUR',
+      lines: [
+        { description: 'Дизел', unit: 'л', quantity: 50, unitPriceCents: 200, netCents: 10000, vatRateBp: 2000, vatCents: 2000 },
+      ],
+      netCents: 10000,
+      vatCents: 2000,
+      grossCents: 12000,
+      expectedFindings: ['doc.wrong-buyer'],
+    },
+  },
+  {
+    // An EU invoice in English: reverse charge (ЗДДС чл. 114, ал. 4); its number is valid without 10 digits
+    // (ППЗДДС чл. 78, ал. 9), so no finding is expected.
+    layout: 'invoice-en',
+    file: 'faktura-eu.pdf',
+    copy: false,
+    payment: 'Bank transfer',
+    values: {
+      readable: true,
+      kind: 'invoice',
+      direction: 'incoming',
+      number: 'INV-2026-1187',
+      issueDate: '2026-11-15',
+      supplier: SOFTWARE,
+      buyer: { ...asBuyer(PRIMERNA), address: 'ul. Testova 1, 1000 Sofia, Bulgaria' },
+      currency: 'EUR',
+      lines: [
+        { description: 'Software subscription, November 2026', unit: 'pc.', quantity: 1, unitPriceCents: 18000, netCents: 18000, vatRateBp: 0, vatCents: 0 },
+      ],
+      netCents: 18000,
+      vatCents: 0,
+      grossCents: 18000,
+      expectedFindings: [],
+    },
+  },
+  {
+    layout: 'invoice-bg',
+    file: 'faktura-bez-dds-nomer.pdf',
+    copy: false,
+    payment: BANK_TRANSFER,
+    values: {
+      readable: true,
+      kind: 'invoice',
+      direction: 'incoming',
+      number: '0000000077',
+      issueDate: '2026-11-25',
+      supplier: USLUGI,
+      buyer: asBuyer(PRIMERNA),
+      currency: 'EUR',
+      lines: [
+        { description: 'Консултантски услуги, ноември 2026', unit: 'бр.', quantity: 1, unitPriceCents: 20000, netCents: 20000, vatRateBp: 2000, vatCents: 4000 },
+      ],
+      netCents: 20000,
+      vatCents: 4000,
+      grossCents: 24000,
+      expectedFindings: ['doc.missing-vat-number'],
+    },
+  },
+  {
+    // ADR-003 §7: the printed totals lead. VAT per line on the gross prices gives 4,66; computed from the total it
+    // would be 4,65.
+    layout: 'receipt',
+    file: 'kasov-bon.png',
+    time: '14:32:07',
+    grossLines: [
+      { unitCents: 1299, totalCents: 1299 },
+      { unitCents: 498, totalCents: 1494 },
+    ],
+    values: {
+      readable: true,
+      kind: 'receipt',
+      direction: 'incoming',
+      number: '0000815',
+      issueDate: '2026-11-28',
+      supplier: MAGAZIN,
+      buyer: { name: '', eik: '', vatNumber: '', address: '' },
+      currency: 'EUR',
+      lines: [
+        { description: 'Химикалки, комплект', unit: 'бр.', quantity: 1, unitPriceCents: 1082, netCents: 1082, vatRateBp: 2000, vatCents: 217 },
+        { description: 'Почистващ препарат', unit: 'бр.', quantity: 3, unitPriceCents: 415, netCents: 1245, vatRateBp: 2000, vatCents: 249 },
+      ],
+      netCents: 2327,
+      vatCents: 466,
+      grossCents: 2793,
+      expectedFindings: [],
+    },
+  },
+  {
+    // An invoice the company issued in its old software; its number is already issued in the sequence (S-63).
+    layout: 'invoice-bg',
+    file: 'izhodyashta-stara.pdf',
+    copy: false,
+    payment: BANK_TRANSFER,
+    values: {
+      readable: true,
+      kind: 'invoice',
+      direction: 'outgoing',
+      number: '0000000160',
+      issueDate: '2026-11-27',
+      supplier: PRIMERNA,
+      buyer: KLIENT,
+      currency: 'EUR',
+      lines: [
+        { description: 'Счетоводни услуги, ноември 2026', unit: 'бр.', quantity: 1, unitPriceCents: 100000, netCents: 100000, vatRateBp: 2000, vatCents: 20000 },
+      ],
+      netCents: 100000,
+      vatCents: 20000,
+      grossCents: 120000,
+      expectedFindings: [],
+    },
+  },
+  { layout: 'blank', file: 'nechetim.pdf' },
+];

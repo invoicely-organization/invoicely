@@ -67,6 +67,8 @@ Web и API стъпват на един договор между тях (ADR-00
   contract:build“, ако `openapi.json` или клиентът не са актуални; всеки mock минава през схемата на отговора си; маршрут
   в api под `/api/v1`, който не е в регистъра, чупи теста (маршрутите на M1 са в списъка `M1_ROUTES` в
   `apps/api/src/common/contract`). В тестовете на api `expectMatchesContract(route, response)` проверява отговора.
+- **Грешка по поле с код** (`INVALID_DATE`, `REASON_REQUIRED`, ...): схемата го дава като `.refine(..., { error:
+  "<текстът>", params: { code: "<кодът>" } })`, а api го слага в `details.fields[].code` на `VALIDATION_FAILED`.
 - **В api** входът се проверява със схемата от регистъра (`ZodValidationPipe` от `apps/api/src/common/validation`), а
   грешките са `AppError` и излизат през един филтър във формата `{ "error": { "code", "message", "details" } }`.
 - **В web** заявките минават само през `apps/web/src/shared/api` (`apiFetch`, `ApiError`, `useIntent()` за
@@ -75,6 +77,27 @@ Web и API стъпват на един договор между тях (ADR-00
   на ресурс, с измислени, но правдоподобни данни); `mocks/enabled.ts` казва кои ресурси са подменени, а задачата
   „Свързване“ на ресурса го маха оттам. Обикновеният `pnpm dev` и production build са без MSW.
 - **Правилото:** `packages/shared` се сменя само в задачи „Договор“; UI и API задачите стъпват на него и не го пипат.
+
+## Примерни документи
+
+Документите на M3 се строят и проверяват само с измислени файлове: истински документи на клиенти не влизат в repo-то
+(ADR-002, ADR-013). Десетте примерни файла (фактури, касов бон, празна страница) и `samples.json` с вярните им стойности
+са в `apps/api/fixtures/documents/samples/`. Прави ги генераторът в `apps/api/scripts/samples/` (скрипт за разработка, не
+част от api):
+
+```sh
+pnpm --filter @invoicely/api samples:generate
+```
+
+- Файловете не се редактират на ръка: стойностите са в `apps/api/scripts/samples/data.ts`; след промяна там командата се
+  пуска пак и новите файлове влизат в същия PR. Номерата, датите, сумите и имената са обвързващи за E2E сценариите на M3.
+- Командата дава същите байтове при всяко пускане (датата на създаване на PDF-ите е 01.12.2026, случайни стойности няма).
+  Тестът `apps/api/scripts/samples/samples.test.ts` ги прави наново във временна папка и пада, ако sha256 на някой файл се
+  различава от записания. С `SAMPLES_OUT_DIR=<абсолютна папка>` файловете отиват там.
+- `samples.json` минава през zod схемата `apps/api/scripts/samples/schema.ts`; сумите са в цели центове.
+- Шрифтът с кирилица е DejaVu Sans 2.37 (`DejaVuSans.ttf` и `DejaVuSans-Bold.ttf`, от npm пакета `dejavu-fonts-ttf`),
+  записан в `apps/api/scripts/samples/fonts/` с лиценза си `LICENSE`: DejaVu Fonts License, производен на Bitstream
+  Vera (свободен за копиране и разпространение).
 
 ## Staging
 
