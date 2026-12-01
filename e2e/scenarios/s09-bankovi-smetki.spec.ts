@@ -72,7 +72,9 @@ test('S-09 Банковите сметки и подсметките им', asyn
   await test.step('8. Махам сметката по подразбиране и потвърждавам: BG21 става „по подразбиране“; подсметката на 504 я няма', async () => {
     await accountRowOf(page, IBAN.unicredit).getByRole('button', { name: B.remove, exact: true }).click();
     const confirm = dialog(page, B.confirm(IBAN.unicredit)); // „Да махна ли сметката BG44 UNCR …5678? …“
+    await expect(confirm.getByText(B.confirmDetail, { exact: true })).toBeVisible();
     await confirm.getByRole('button', { name: B.remove, exact: true }).click();
+    await expect(confirm).toHaveCount(0); // the open dialog hides the list from the accessibility tree
     await expect(accountRowOf(page, IBAN.unicredit)).toHaveCount(0);
     await expect(accountRowOf(page, IBAN.dsk).getByText(B.isDefault, { exact: true })).toBeVisible(); // К10
     await openSection(page, P.chart);

@@ -18,19 +18,20 @@ import { owners } from './owners.js';
 
 const pkgDir = dirname(fileURLToPath(import.meta.url));
 
-// ADR-011 "Нивата и модулите" and the infrastructure that owns tables ("Притежава"): every table assigned there.
+// ADR-011 "Нивата и модулите" and the infrastructure that owns tables ("Притежава"): every table assigned there. Since
+// 30.11.2026 ("Рунд по ADR-ите", т. 2) bank_accounts is of companies, no longer of bank (INV-92).
 const ADR_011_OWNERS: Readonly<Record<string, readonly string[]>> = {
   workspaces: ['users', 'workspaces', 'workspace_members', 'invitations', 'company_access'],
   audit: ['audit_log'],
   files: ['files'],
   chart: ['chart_accounts', 'chart_templates', 'categories', 'posting_rules', 'company_posting_rules', 'vat_treatments', 'parameters'],
   periods: ['periods', 'submissions', 'fiscal_years', 'holidays', 'deadline_rules'],
-  companies: ['companies', 'vehicles', 'company_vat_regimes', 'company_transfers'],
+  companies: ['companies', 'vehicles', 'bank_accounts', 'company_vat_regimes', 'company_transfers'],
   counterparties: ['counterparties', 'counterparty_ibans', 'vies_checks'],
   documents: ['documents', 'document_lines', 'document_kinds', 'products', 'ai_extractions', 'company_memory'],
   invoicing: ['number_sequences', 'issued_numbers'],
   posting: ['journal_entries', 'journal_lines', 'manual_entries', 'manual_entry_lines'],
-  bank: ['bank_accounts', 'import_mappings', 'bank_statements', 'bank_transactions', 'payments', 'settlements'],
+  bank: ['import_mappings', 'bank_statements', 'bank_transactions', 'payments', 'settlements'],
   vat: ['vat_returns', 'vat_refund_balances', 'vat_refund_uses', 'vat_credit_coefficients'],
   payroll: ['employees', 'employment_contracts', 'payroll_items'],
   tasks: ['deadlines', 'tasks', 'company_states'],

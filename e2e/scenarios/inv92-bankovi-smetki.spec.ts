@@ -212,7 +212,11 @@ test('К10: removing the default makes the oldest of the others the default and 
   await accountRowOf(page, IBAN.dsk).getByRole('button', { name: B.remove, exact: true }).click();
   const confirm = dialog(page, B.confirm(IBAN.dsk));
   await expect(confirm).toBeVisible(); // К10: the question
+  await expect(confirm.getByText(B.confirmDetail, { exact: true })).toBeVisible(); // К10
   await confirm.getByRole('button', { name: B.remove, exact: true }).click();
+  // The open dialog hides the list from the accessibility tree, so wait for it to close and for the toast.
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByText(B.removed(IBAN.dsk), { exact: true })).toBeVisible();
   await expect(accountRowOf(page, IBAN.dsk)).toHaveCount(0);
 
   const rows = await bankAccountsOf(m.companyId);
@@ -279,8 +283,11 @@ test('К13: „Запиши“ twice quickly makes one account and one sub-accou
 });
 
 test('К14: a colleague changed the account while I edit it: 409 VERSION_CONFLICT, the dialog says who and when, his change stays', async ({ page, kantora }) => {
-  const m = await mariaWithFirmaA(kantora);
-  const georgi = await addColleague(m, 'Георги Тестов', 'georgi');
+  // The colleague is a member before the company is added, so he has an access to it (ADR-004 т. 3).
+  const k = await kantora(MARIA);
+  const georgi = await addColleague(k, 'Георги Тестов', 'georgi');
+  const token = await accessToken(k.email, k.password);
+  const m = { ...k, token, companyId: await createCompany(token, k.workspaceId, FIRMA_A) };
   const a = await createBankAccount(m.token, m.companyId, { iban: IBAN.dsk, bankName: B.dsk });
   await openCard(page, m, m.companyId);
   await accountRowOf(page, IBAN.dsk).getByRole('button', { name: B.edit, exact: true }).click();

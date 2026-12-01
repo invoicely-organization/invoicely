@@ -1,6 +1,7 @@
 import type { HttpHandler } from 'msw';
 import { documentManualHandlers } from './document-manual.mocks';
 import { documentUploadHandlers } from './document-upload.mocks';
+import { bankAccountsHandlers } from './bank-accounts.mocks';
 import { categoriesHandlers } from './categories';
 import { chartAccountsHandlers } from './chart-accounts.mocks';
 import { companyMemoryHandlers } from './company-memory';
@@ -32,6 +33,8 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   // INV-83: the months, the fiscal years and the chart of accounts of a company.
   periods: periodsHandlers,
   'chart-accounts': chartAccountsHandlers,
+  // INV-92: the bank accounts of a company.
+  'bank-accounts': bankAccountsHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.

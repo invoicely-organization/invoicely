@@ -72,7 +72,10 @@ const T = {
   makeDefault: 'Направи по подразбиране', // К20
   remove: 'Махни', // К20
   noAccess: 'Нямаш достъп до тази фирма', // К15
-  confirm: 'Да махна ли сметката BG21 STSA …5678? Подсметката ѝ в сметкоплана също се маха.', // К10
+  // К10: „Да махна ли сметката BG21 STSA …5678? Подсметката ѝ в сметкоплана също се маха.“: the question is the title
+  // of the confirmation, the consequence the line under it.
+  confirm: 'Да махна ли сметката BG21 STSA …5678?',
+  confirmDetail: 'Подсметката ѝ в сметкоплана също се маха.',
   added: 'Сметката BG21 STSA …5678 е добавена.', // К21
   saved: 'Промените са записани.', // К21
   nowDefault: 'BG44 UNCR …5678 е сметката по подразбиране.', // К21
@@ -381,6 +384,7 @@ describe('„Банкови сметки“ on the card of a company', { timeout
     const row = await waitFor(() => rowOf(region, 'BG21 STSA 9300 0012 3456 78'), WAIT);
     fireEvent.click(within(row).getByRole('button', { name: T.remove }));
     const confirm = await waitFor(() => screen.getByRole('dialog', { name: T.confirm }), WAIT); // К10
+    expect(within(confirm).getByText(T.confirmDetail)).toBeTruthy(); // К10
     expect(within(confirm).getByRole('button', { name: T.cancel })).toBeTruthy(); // К20
     await act(async () => {
       fireEvent.click(within(confirm).getByRole('button', { name: T.remove }));

@@ -52,8 +52,10 @@ export const B = {
   grouped: (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim(), // К20: „BG21 STSA 9300 0012 3456 78“
   short: (iban: string) => `${iban.slice(0, 4)} ${iban.slice(4, 8)} …${iban.slice(-4)}`, // К10, К21
   subtitle: (bank: string, currency: string) => `${bank} · ${currency}`, // К20
-  confirm: (iban: string) =>
-    `Да махна ли сметката ${iban.slice(0, 4)} ${iban.slice(4, 8)} …${iban.slice(-4)}? Подсметката ѝ в сметкоплана също се маха.`, // К10
+  // К10: „Да махна ли сметката BG21 STSA …5678? Подсметката ѝ в сметкоплана също се маха.“: the question is the title
+  // of the confirmation, the consequence the line under it.
+  confirm: (iban: string) => `Да махна ли сметката ${iban.slice(0, 4)} ${iban.slice(4, 8)} …${iban.slice(-4)}?`,
+  confirmDetail: 'Подсметката ѝ в сметкоплана също се маха.',
   added: (iban: string) => `Сметката ${iban.slice(0, 4)} ${iban.slice(4, 8)} …${iban.slice(-4)} е добавена.`, // К21
   saved: 'Промените са записани.', // К21
   nowDefault: (iban: string) => `${iban.slice(0, 4)} ${iban.slice(4, 8)} …${iban.slice(-4)} е сметката по подразбиране.`, // К21

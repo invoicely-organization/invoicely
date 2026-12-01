@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { type BankAccount, bankAccountKeys, shortIban } from '../../entities/bank-account';
+import { chartAccountKeys } from '../../entities/chart-account';
+import { ApiError } from '../../shared/api';
+import { useRemoveBankAccount } from '../../shared/api/generated';
+import { ConfirmDialog } from '../../shared/components';
+import { Button } from '../../shared/ui/button';
+import { toast } from '../../shared/ui/sonner';
+import { bankAccountRemoveTexts as t } from './texts';
+
+interface RemoveBankAccountButtonProps {
+  readonly companyId: string;
+  readonly account: BankAccount;
+}
+
+// „Махни“ on an account (INV-92 К10, К20, К21): the question with „Махни“ and „Отказ“, then DELETE. The api removes the
+// sub-account with it and, for the default, makes the oldest of the others the default; the list and the chart are
+// read again. A refusal keeps the dialog open and is a notification (ADR-001 §11).
+export function RemoveBankAccountButton({ companyId, account }: RemoveBankAccountButtonProps) {
+  const queryClient = useQueryClient();
+  const mutation = useRemoveBankAccount();
+  const [open, setOpen] = useState(false);
+  const short = shortIban(account.iban);
+
+  async function remove(): Promise<void> {
+    try {
+      await mutation.mutateAsync({ companyId, bankAccountId: account.id });
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : t.notRemoved);
+      throw error;
+    }
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) }),
+      queryClient.invalidateQueries({ queryKey: chartAccountKeys.list(companyId) }),
+    ]);
+    toast(t.removed(short));
+  }
+
+  return (
+    <>
+      <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setOpen(true)}>
+        {t.remove}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t.question(short)}
+        description={t.consequence}
+        actionLabel={t.remove}
+        cancelLabel={t.cancel}
+        onConfirm={remove}
+      />
+    </>
+  );
+}
