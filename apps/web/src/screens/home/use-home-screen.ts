@@ -25,7 +25,9 @@ export function useHomeScreen(): HomeScreen {
   const [shown, setShown] = useState<Shown | null>(null);
 
   let now: HomeScreen['kind'];
-  if (dashboardChosen() || me.isError || dashboard.isError || (me.data !== undefined && workspaceId === undefined)) {
+  // A failed read of the requests goes to the dashboard too, which shows it with "Опитай пак" (INV-87 К4).
+  const failed = me.isError || dashboard.isError || transfers.isError;
+  if (dashboardChosen() || failed || (me.data !== undefined && workspaceId === undefined)) {
     now = 'dashboard';
   } else if (dashboard.data === undefined || transfers.isPending) {
     now = 'loading';
