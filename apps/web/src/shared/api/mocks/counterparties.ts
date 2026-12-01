@@ -13,7 +13,7 @@ import {
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
-import { errorAnswer, validationFailed, withoutKey } from './common';
+import { errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
 
 // The mocks of the counterparties of a company (INV-132): GET and POST /counterparties, GET and PATCH
 // /counterparties/{counterpartyId} and POST .../vies-check. The four counterparties are the made-up data of the task
@@ -126,14 +126,6 @@ const VIES_NAMES: Readonly<Record<string, string>> = {
 
 function invalid(schema: z.ZodType, error: z.ZodError, input: unknown) {
   return validationFailed(fieldErrorsOf(schema, error.issues, input));
-}
-
-async function jsonBody(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    return undefined;
-  }
 }
 
 function notFound() {

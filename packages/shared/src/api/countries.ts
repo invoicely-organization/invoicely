@@ -44,6 +44,10 @@ export const HOME_COUNTRY = 'BG';
 // A country code: two capital letters (ISO 3166-1 alpha-2).
 export const COUNTRY_CODE = /^[A-Z]{2}$/;
 
+// The Bulgarian postal code: 4 digits (INV-82, the address of a company; INV-132, of a counterparty).
+export const BG_POSTAL_CODE = /^\d{4}$/;
+export const BG_POSTAL_CODE_MESSAGE = 'Пощенският код е 4 цифри';
+
 // Whether `country` is a member state of the EU (BG included).
 export function isEuCountry(country: string): country is EuCountryCode {
   return EU_COUNTRIES.some((c) => c.code === country);

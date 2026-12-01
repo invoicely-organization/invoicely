@@ -1,8 +1,15 @@
 import { z } from 'zod';
 import { BANK_ACCOUNT_EXISTS_MESSAGE, INVALID_IBAN_MESSAGE, ibanInputSchema } from './bank-accounts.ts';
-import { COUNTRY_CODE, HOME_COUNTRY, isEuCountry, vatPrefixOf } from './countries.ts';
-import { DOCUMENT_FIELD_ERROR_MESSAGES, tooLongMessage, userRefSchema } from './documents.ts';
-import { isValidEik, vatNumberOf } from './eik.ts';
+import {
+  BG_POSTAL_CODE,
+  BG_POSTAL_CODE_MESSAGE,
+  COUNTRY_CODE,
+  HOME_COUNTRY,
+  isEuCountry,
+  vatPrefixOf,
+} from './countries.ts';
+import { DOCUMENT_FIELD_ERROR_MESSAGES, countryCodeSchema, tooLongMessage, userRefSchema } from './documents.ts';
+import { EIK_FORMAT, isValidEik, vatNumberOf } from './eik.ts';
 import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import {
   REQUIRED_FIELD_MESSAGE,
@@ -74,7 +81,7 @@ export const COUNTERPARTY_MESSAGES = {
   countryBg: 'Българската фирма е от България',
   countryEu: 'Избери държава от ЕС без България',
   countryNonEu: 'Избери държава извън ЕС',
-  postalCodeBg: 'Пощенският код е 4 цифри',
+  postalCodeBg: BG_POSTAL_CODE_MESSAGE,
   invalidDate: DOCUMENT_FIELD_ERROR_MESSAGES.INVALID_DATE,
   relatedPartyToBeforeFrom: 'Датата „до“ е преди датата „от“',
   // The messages of the codes of the routes.
@@ -107,9 +114,6 @@ export const COUNTERPARTY_FIELD_CODES = {
 
 // The VAT number of a company of the EU: the prefix of the country and 2 to 12 letters or digits (INV-132 "Полетата").
 const EU_VAT_NUMBER = /^[A-Z]{2}[A-Z0-9]{2,12}$/;
-// The Bulgarian postal code: 4 digits (INV-132 "Полетата"; the rule of the company, INV-82).
-const BG_POSTAL_CODE = /^\d{4}$/;
-const EIK_FORMAT = /^\d{9}(\d{4})?$/;
 
 // ---------------------------------------------------------------------------------------------------------------
 // The fields as they come in.
@@ -293,7 +297,7 @@ export const counterpartySchema = z.object({
   eik: z.string().regex(EIK_FORMAT).nullable(),
   vatNumber: z.string().nullable(),
   registrationNumber: z.string().nullable(),
-  country: z.string().regex(COUNTRY_CODE),
+  country: countryCodeSchema,
   street: z.string().nullable(),
   streetNumber: z.string().nullable(),
   city: z.string().nullable(),

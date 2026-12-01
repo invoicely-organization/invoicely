@@ -8,6 +8,7 @@ import {
   EXTRACTION_STATES,
   UNITS,
 } from '../enums.ts';
+import { COUNTRY_CODE } from './countries.ts';
 import { fieldSourcesSchema, findingCountsSchema } from './document-bricks.ts';
 import {
   REQUIRED_FIELD_MESSAGE,
@@ -107,7 +108,7 @@ export const vatNumberSchema = z
   .meta({ pattern: VAT_NUMBER.source });
 
 // A country: ISO 3166-1 alpha-2 ("BG").
-export const countryCodeSchema = z.string().regex(/^[A-Z]{2}$/);
+export const countryCodeSchema = z.string().regex(COUNTRY_CODE);
 
 // A quantity or a unit price: decimal text with a point, up to 4 decimals (ADR-003 §1 numeric(18,4)); may be minus.
 export const decimalQuantitySchema = z.string().regex(/^-?\d{1,14}(\.\d{1,4})?$/);
