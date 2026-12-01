@@ -17,7 +17,8 @@ export interface CompanyNavItem {
 }
 
 export const companyNavItems: readonly CompanyNavItem[] = [
-  { id: 'documents', label: companyNavTexts.documents, to: '/c/$companyId/documents', place: 'bar', enabled: false, phone: false },
+  // On a phone too (INV-109: under 768 px the panel has "Табло", then "Документи" once INV-134 turns it on).
+  { id: 'documents', label: companyNavTexts.documents, to: '/c/$companyId/documents', place: 'bar', enabled: false, phone: true },
 ];
 
 /** The address of a point of the menu for one company. */

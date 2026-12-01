@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
+import { CircleAlertIcon } from 'lucide-react';
+import { Controller, useForm } from 'react-hook-form';
 import { type Company, companyKeys } from '../../entities/company';
 import { ApiError, apiFetch, useIntent } from '../../shared/api';
-import { companyNavItems, companyNavPath, DateInput, FormField } from '../../shared/components';
+import { applyApiErrors, companyNavItems, companyNavPath, DateInput, FormErrorSummary, FormField } from '../../shared/components';
 import { todaySofia } from '../../shared/date';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
@@ -14,6 +16,8 @@ import { FoundInVies } from './found-in-vies';
 import { companyCreateTexts as t } from './texts';
 
 type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postalCode' | 'region' | 'country' | 'phone' | 'email';
+type DateField = 'vatRegisteredFrom' | 'startDate';
+type CompanyData = Record<TextField, string> & Record<DateField, string | null>;
 
 const ADDRESS_FIELDS: readonly TextField[] = ['street', 'streetNo', 'city', 'postalCode', 'region', 'country'];
 const CONTACT_FIELDS: readonly TextField[] = ['phone', 'email'];
@@ -28,11 +32,41 @@ function emptyToNull(value: string): string | null {
   return v === '' ? null : v;
 }
 
+// Only the name and the start date are required (INV-82 К5, INV-210 К8).
+function required(value: string | null): true | string {
+  return (value ?? '').trim() !== '' || t.required;
+}
+
+// The body of the POST of INV-82, from the values of the form.
+function bodyOf(eik: string, v: CompanyData) {
+  return {
+    eik,
+    name: v.name.trim(),
+    vatNumber: emptyToNull(v.vatNumber),
+    vatRegisteredFrom: v.vatRegisteredFrom,
+    street: emptyToNull(v.street),
+    streetNo: emptyToNull(v.streetNo),
+    city: emptyToNull(v.city),
+    postalCode: emptyToNull(v.postalCode),
+    region: emptyToNull(v.region),
+    country: v.country.trim() === '' ? 'BG' : v.country.trim().toUpperCase(),
+    phone: emptyToNull(v.phone),
+    email: emptyToNull(v.email),
+    startDate: v.startDate,
+  };
+}
+
 // Where the user lands after the save (INV-210 К7): "Документи" of the company when that point of its menu is on
 // (company-nav-items.ts), else the card of the company, as before.
 function afterSavePath(companyId: string): string {
   const documents = companyNavItems.find((item) => item.id === 'documents');
   return documents?.enabled === true ? companyNavPath(documents, companyId) : `/c/${encodeURIComponent(companyId)}`;
+}
+
+/** A save refused without a field: the ЕИК already in the workspace (with a link to that company) or no answer. */
+interface SaveError {
+  readonly message: string;
+  readonly duplicateId: string | null;
 }
 
 interface CompanyDataStepProps {
@@ -43,64 +77,53 @@ interface CompanyDataStepProps {
 
 // The step "Данни" of "Добави фирма" (INV-210 К3–К8): what VIES gave for the ЕИК with the link "Друг ЕИК", the other
 // fields of INV-82 and "Запиши". The name and the VAT number come filled from VIES; the address of VIES is shown, and
-// the address by parts is typed by hand. Only the name and the start date are required. The save is the POST of INV-82
-// with one Idempotency-Key per intent; after it comes the toast "{име} е добавена." over the next screen (К6, К14).
+// the address by parts is typed by hand. The form organisms of INV-111 (ADR-001 §11): each error under its field, the
+// first wrong field focused, the summary at the top, and an error without a field at the top too. The save is the POST
+// of INV-82 with one Idempotency-Key per intent; after it comes the toast "{име} е добавена." over the next screen (К6,
+// К14).
 export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataStepProps) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const viesName = found.vies.status === 'found' ? found.vies.name : null;
-  const [text, setText] = useState<Record<TextField, string>>({
-    name: viesName ?? '',
-    vatNumber: found.vies.status === 'found' ? (found.vatNumber ?? '') : '',
-    street: '', streetNo: '', city: '', postalCode: '', region: '', country: 'BG', phone: '', email: '',
+  const form = useForm<CompanyData>({
+    defaultValues: {
+      name: viesName ?? '',
+      vatNumber: found.vies.status === 'found' ? (found.vatNumber ?? '') : '',
+      vatRegisteredFrom: null,
+      street: '', streetNo: '', city: '', postalCode: '', region: '', country: 'BG', phone: '', email: '',
+      startDate: firstOfMonth(),
+    },
   });
-  const [vatRegisteredFrom, setVatRegisteredFrom] = useState<string | null>(null);
-  const [startDate, setStartDate] = useState<string | null>(firstOfMonth);
-  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [duplicateId, setDuplicateId] = useState<string | null>(null);
+  const { control, formState, handleSubmit, register, watch } = form;
+  const values = watch();
+  const intent = useIntent(bodyOf(found.eik, values));
+  const [saveError, setSaveError] = useState<SaveError | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
-  const form = useRef<HTMLFormElement>(null);
+  const formElement = useRef<HTMLFormElement>(null);
+  const saveErrorBox = useRef<HTMLDivElement>(null);
 
   // After "Намери" the focus is on the first empty field (К11).
   useEffect(() => {
-    const fields = form.current?.querySelectorAll<HTMLInputElement>('input:not(:disabled)') ?? [];
+    const fields = formElement.current?.querySelectorAll<HTMLInputElement>('input:not(:disabled)') ?? [];
     [...fields].find((field) => field.value === '')?.focus();
   }, []);
 
-  const body = {
-    eik: found.eik,
-    name: text.name.trim(),
-    vatNumber: emptyToNull(text.vatNumber),
-    vatRegisteredFrom,
-    street: emptyToNull(text.street),
-    streetNo: emptyToNull(text.streetNo),
-    city: emptyToNull(text.city),
-    postalCode: emptyToNull(text.postalCode),
-    region: emptyToNull(text.region),
-    country: text.country.trim() === '' ? 'BG' : text.country.trim().toUpperCase(),
-    phone: emptyToNull(text.phone),
-    email: emptyToNull(text.email),
-    startDate,
-  };
-  const intent = useIntent(body);
+  // The error without a field is at the top of the form; it takes the focus, so the page goes up to it from "Запиши".
+  useEffect(() => {
+    if (saveError !== null) saveErrorBox.current?.focus();
+  }, [saveError]);
 
-  async function save(): Promise<void> {
-    const missing: Partial<Record<string, string>> = {};
-    if (body.name === '') missing['name'] = t.required;
-    if (body.startDate === null) missing['startDate'] = t.required;
-    setErrors(missing);
-    setFormError(null);
-    setDuplicateId(null);
-    if (Object.keys(missing).length > 0 || inFlight.current) return;
+  const save = handleSubmit(async (data) => {
+    if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
+    setSaveError(null);
     try {
       const created = await apiFetch<Company>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/companies`, {
         method: 'POST',
         headers: { 'Idempotency-Key': intent.key },
-        body: JSON.stringify(body),
+        body: JSON.stringify(bodyOf(found.eik, data)),
       });
       intent.complete();
       queryClient.setQueryData(companyKeys.company(created.id), created);
@@ -111,36 +134,65 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       // 409 with the company already in the workspace (details.companyId); the code is not in the contract yet.
       const existing = error instanceof ApiError && error.status === 409 ? error.details['companyId'] : undefined;
       if (typeof existing === 'string') {
-        setDuplicateId(existing);
-        setFormError(t.duplicate);
+        setSaveError({ message: t.duplicate, duplicateId: existing });
       } else if (error instanceof ApiError && error.fields.length > 0) {
-        setErrors(Object.fromEntries(error.fields.map((f) => [f.path, f.message])));
+        applyApiErrors(form, error.fields);
       } else {
-        setFormError(error instanceof Error ? error.message : t.saveFailed);
+        setSaveError({ message: error instanceof Error ? error.message : t.saveFailed, duplicateId: null });
       }
     } finally {
       inFlight.current = false;
       setPending(false);
     }
-  }
-
-  function onSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    void save();
-  }
+  });
 
   function textField(field: TextField) {
-    const hint = field === 'name' && viesName !== null && text.name === viesName ? t.fromVies : undefined;
+    const hint = field === 'name' && viesName !== null && values.name === viesName ? t.fromVies : undefined;
+    const rules = field === 'name' ? { validate: required } : undefined;
     return (
-      <FormField key={field} name={field} label={t[field]} hint={hint} error={errors[field]}>
-        <Input type="text" value={text[field]} onChange={(e) => setText((prev) => ({ ...prev, [field]: e.target.value }))} />
+      <FormField key={field} name={field} label={t[field]} hint={hint} error={formState.errors[field]?.message}>
+        <Input type="text" {...register(field, rules)} />
       </FormField>
     );
   }
 
+  function dateField(field: DateField) {
+    const rules = field === 'startDate' ? { validate: required } : {};
+    return (
+      <Controller
+        control={control}
+        name={field}
+        rules={rules}
+        render={({ field: props, fieldState }) => (
+          <FormField name={field} label={t[field]} error={fieldState.error?.message}>
+            <DateInput {...props} />
+          </FormField>
+        )}
+      />
+    );
+  }
+
   return (
-    <form ref={form} className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-      <FormField name="eik" label={t.eik} error={errors['eik']}>
+    <form ref={formElement} className="flex flex-col gap-4" noValidate onSubmit={(event) => void save(event)}>
+      <FormErrorSummary errors={formState.errors} />
+      {saveError !== null && (
+        <Alert ref={saveErrorBox} tabIndex={-1} variant="destructive" className="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <CircleAlertIcon aria-hidden="true" />
+          <AlertDescription>
+            <p>{saveError.message}</p>
+            {saveError.duplicateId !== null && (
+              <Link
+                to="/c/$companyId"
+                params={{ companyId: saveError.duplicateId }}
+                className="font-medium underline underline-offset-4 hover:no-underline"
+              >
+                {t.openExisting}
+              </Link>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      <FormField name="eik" label={t.eik}>
         <Input type="text" value={found.eik} disabled readOnly />
       </FormField>
       <FoundInVies vies={found.vies} />
@@ -149,26 +201,10 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       </Button>
       {textField('name')}
       {textField('vatNumber')}
-      <FormField name="vatRegisteredFrom" label={t.vatRegisteredFrom} error={errors['vatRegisteredFrom']}>
-        <DateInput value={vatRegisteredFrom} onChange={setVatRegisteredFrom} />
-      </FormField>
+      {dateField('vatRegisteredFrom')}
       {ADDRESS_FIELDS.map(textField)}
       {CONTACT_FIELDS.map(textField)}
-      <FormField name="startDate" label={t.startDate} error={errors['startDate']}>
-        <DateInput value={startDate} onChange={setStartDate} />
-      </FormField>
-      {formError !== null && (
-        <Alert variant="destructive">
-          <AlertDescription className="flex flex-col gap-2">
-            <p>{formError}</p>
-            {duplicateId !== null && (
-              <Link to="/c/$companyId" params={{ companyId: duplicateId }} className="font-medium underline">
-                {t.openExisting}
-              </Link>
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
+      {dateField('startDate')}
       <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
         {t.save}
       </Button>

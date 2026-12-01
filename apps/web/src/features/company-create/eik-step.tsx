@@ -7,6 +7,11 @@ import { companyCreateTexts as t } from './texts';
 
 const EIK_FORMAT = /^\d{9}(\d{4})?$/;
 
+// What is wrong with the ЕИК: nothing typed ("Задължително поле") or not an ЕИК ("Невалиден ЕИК", which also stops
+// "Намери", К2).
+type EikError = 'required' | 'invalid';
+const ERROR_TEXT: Readonly<Record<EikError, string>> = { required: t.required, invalid: t.invalidEik };
+
 /** What "Намери" gave for an ЕИК with a right check digit: the VAT number and what VIES knows. */
 export interface EikFound {
   readonly eik: string;
@@ -28,7 +33,7 @@ interface EikStepProps {
 // before it is pressed; "Намери" (or Enter) waits for that same answer and opens the step "Данни".
 export function EikStep({ onFound }: EikStepProps) {
   const [eik, setEik] = useState('');
-  const [error, setError] = useState<string | undefined>(undefined);
+  const [error, setError] = useState<EikError | null>(null);
   const [pending, setPending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   // One request per ЕИК; null is an api that did not answer.
@@ -52,30 +57,30 @@ export function EikStep({ onFound }: EikStepProps) {
   function onChange(value: string): void {
     const v = value.trim();
     setEik(value);
-    setError(undefined);
+    setError(null);
     current.current = v;
     if (!EIK_FORMAT.test(v)) return;
     // A late answer for an ЕИК that is no longer in the field is dropped.
     void lookup(v).then((answer) => {
-      if (current.current === v && answer !== null && !answer.valid) setError(t.invalidEik);
+      if (current.current === v && answer !== null && !answer.valid) setError('invalid');
     });
   }
 
   function onBlur(): void {
     const v = eik.trim();
-    if (v !== '' && !EIK_FORMAT.test(v)) setError(t.invalidEik);
+    if (v !== '' && !EIK_FORMAT.test(v)) setError('invalid');
   }
 
   async function find(): Promise<void> {
     const v = eik.trim();
     if (pending) return;
-    if (v === '') return setError(t.required);
-    if (!EIK_FORMAT.test(v)) return setError(t.invalidEik);
+    if (v === '') return setError('required');
+    if (!EIK_FORMAT.test(v)) return setError('invalid');
     setPending(true);
     const answer = await lookup(v);
     setPending(false);
     if (current.current !== v) return;
-    if (answer !== null && !answer.valid) return setError(t.invalidEik);
+    if (answer !== null && !answer.valid) return setError('invalid');
     onFound(foundOf(v, answer));
   }
 
@@ -86,10 +91,10 @@ export function EikStep({ onFound }: EikStepProps) {
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-      <FormField name="eik" label={t.eik} hint={pending ? t.checking : undefined} error={error}>
+      <FormField name="eik" label={t.eik} hint={pending ? t.checking : undefined} error={error === null ? undefined : ERROR_TEXT[error]}>
         <Input ref={field} type="text" inputMode="numeric" autoComplete="off" value={eik} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
       </FormField>
-      <Button type="submit" size="lg" disabled={error === t.invalidEik} aria-busy={pending}>
+      <Button type="submit" size="lg" disabled={error === 'invalid'} aria-busy={pending}>
         {t.find}
       </Button>
     </form>
