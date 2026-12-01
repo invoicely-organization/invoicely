@@ -7,7 +7,8 @@
 // - The email and the password never reach the output or a file: no trace, no screenshot, no page snapshot (К15).
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
@@ -38,6 +39,53 @@ function readAccountFile() {
     if (m) out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
   }
   return out;
+}
+
+// К15: the email and the password of the test account never reach the output or a file, whatever Playwright writes
+// (a failed locator assertion carries a snapshot of the page, with the values of its fields, into error-context.md).
+const HIDDEN = '[скрито]';
+
+function redact(text, secrets) {
+  let out = text;
+  for (const s of secrets) out = out.split(s).join(HIDDEN);
+  return out;
+}
+
+// The output of the run, line by line, so that a value split between two chunks is still found.
+function redactingStream(target, secrets) {
+  let pending = '';
+  return {
+    write: (chunk) => {
+      pending += chunk.toString('utf8');
+      const cut = pending.lastIndexOf('\n');
+      if (cut < 0) return;
+      target.write(redact(pending.slice(0, cut + 1), secrets));
+      pending = pending.slice(cut + 1);
+    },
+    end: () => {
+      if (pending !== '') target.write(redact(pending, secrets));
+      pending = '';
+    },
+  };
+}
+
+// The files a failed run leaves: a text file is rewritten without the values; any other file (a zip, an image) that
+// holds them is deleted.
+function scrubFiles(dir, secrets) {
+  if (!existsSync(dir)) return;
+  for (const name of readdirSync(dir)) {
+    const f = join(dir, name);
+    const st = statSync(f);
+    if (st.isDirectory()) {
+      scrubFiles(f, secrets);
+      continue;
+    }
+    const buf = readFileSync(f);
+    const holds = secrets.some((s) => buf.includes(Buffer.from(s, 'utf8')) || buf.includes(Buffer.from(s, 'latin1')));
+    if (!holds) continue;
+    if (/\.(md|txt|json|log|html|ya?ml)$/i.test(name)) writeFileSync(f, redact(buf.toString('utf8'), secrets));
+    else rmSync(f, { force: true });
+  }
 }
 
 async function wake(apiUrl) {
@@ -84,20 +132,30 @@ async function main() {
     E2E_RESULTS_DIR: resultsDir,
     STAGING_TEST_EMAIL: email,
     STAGING_TEST_PASSWORD: password,
-    // No aria snapshot of the page in error-context.md: it holds the values of the fields (К15).
+    // No snapshot of the page at the close of a failed test (К15); the files are also scrubbed after the run.
     PLAYWRIGHT_NO_COPY_PROMPT: '1',
   });
+  const secrets = [email, password];
   const startedAt = Date.now();
   const code = await new Promise((done) => {
-    const child = spawn('pnpm', ['exec', 'playwright', 'test', '--grep', '@smoke'], { cwd: root, env, stdio: 'inherit' });
+    const child = spawn('pnpm', ['exec', 'playwright', 'test', '--grep', '@smoke'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const out = redactingStream(process.stdout, secrets);
+    const err = redactingStream(process.stderr, secrets);
+    child.stdout.on('data', out.write);
+    child.stderr.on('data', err.write);
     child.on('error', () => done(1));
-    child.on('close', (c) => done(c ?? 1));
+    child.on('close', (c) => {
+      out.end();
+      err.end();
+      done(c ?? 1);
+    });
   });
   say(`E2E време: сценарии ${Math.round((Date.now() - startedAt) / 1000)} s`);
   if (code === 0) {
     rmSync(resultsDir, { recursive: true, force: true });
     return 0;
   }
+  scrubFiles(resultsDir, secrets);
   say('E2E срещу staging падна. Файловете са в папката:');
   say(resultsDir);
   return code;
