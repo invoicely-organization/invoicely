@@ -70,7 +70,7 @@ export function TransferRequestDialog({ companyId, companyName }: TransferReques
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button type="button" variant="link" className="self-start">
+        <Button type="button" variant="link" className="self-start px-0">
           {companyTransferTexts.move}
         </Button>
       </DialogTrigger>
