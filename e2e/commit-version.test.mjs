@@ -256,7 +256,7 @@ describe('К4: /version.json is served as the JSON, not as the SPA', () => {
   let base;
 
   before(async () => {
-    withCommit =buildWeb({ ...process.env, RENDER_GIT_COMMIT: COMMIT }); // К3, К4
+    withCommit = buildWeb({ ...process.env, RENDER_GIT_COMMIT: COMMIT }); // К3, К4
     ({ child: preview, base } = await servePreview(withCommit));
   }, { timeout: 700_000 });
 
