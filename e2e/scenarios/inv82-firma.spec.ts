@@ -2,6 +2,8 @@
 // (the api and web of the PR, Supabase Auth, the database, the fake VIES of e2e/fixtures/vies.json). К15 is the
 // scenarios S-03, S-04, S-05 (steps 1–4), S-06 (steps 1, 2, 7) and S-18 (step 3) in their own files.
 // The contract these tests assume is at the top of e2e/support/companies.ts.
+// INV-210 made "Добави фирма" two steps (the ЕИК with "Намери", then the data with "Запиши"): the tests below walk the
+// same criteria through the new steps; where INV-210 changed what is seen (К1, К2, К5), the comment says so.
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expect, loggedIn, logIn, test } from '../support/test';
@@ -12,7 +14,7 @@ import { accessToken } from '../support/registration';
 import type { Kantora, LoginCredentials } from '../support/kantora';
 import {
   addColleague, box, C, call, CARD_URL, companiesOf, companyIdFromUrl, createCompany, EIK, errorCode, expectShown, field,
-  FIRMA_A, FIRMA_B, openAddCompany, postCompany, saveButton, searchBox, typeDate, typeEik,
+  FIRMA_A, FIRMA_B, findButton, findEik, foundValue, openAddCompany, postCompany, saveButton, searchBox, typeDate, typeEik,
 } from '../support/companies';
 
 test.skip(!isLocal, 'local stack only');
@@ -32,12 +34,13 @@ async function addForm(page: Page, who: LoginCredentials): Promise<void> {
   await openAddCompany(page);
 }
 
-test('К1: ЕИК 175074753 (wrong check digit) shows "Невалиден ЕИК" under the field and "Запиши" is not active', async ({ page, kantora }) => {
+test('К1: ЕИК 175074753 (wrong check digit) shows "Невалиден ЕИК" under the field and "Намери" is not active (INV-210 К2), so "Запиши" is not reached', async ({ page, kantora }) => {
   const maria = await kantora(MARIA);
   await addForm(page, maria);
   await typeEik(page, EIK.invalid);
   await expect(page.getByText(C.invalidEik, { exact: true })).toBeVisible(); // К1
-  await expect(saveButton(page)).toBeDisabled(); // К1: "„Запиши“ не е активен"
+  await expect(findButton(page)).toBeDisabled(); // INV-210 К2: "„Намери“ не е активен"
+  await expect(saveButton(page)).toHaveCount(0); // the step "Данни" with "Запиши" is not reached
   // The api refuses it as well: nothing is created.
   const token = await accessToken(maria.email, maria.password);
   const r = await postCompany(token, maria.workspaceId, { eik: EIK.invalid, name: 'Фирма А ЕООД', startDate: '2026-11-01' });
@@ -45,14 +48,15 @@ test('К1: ЕИК 175074753 (wrong check digit) shows "Невалиден ЕИК
   expect(await companiesOf(maria.workspaceId)).toHaveLength(0);
 });
 
-test('К2: a valid ЕИК of a VAT-registered company fills the name from VIES with "от VIES", the VAT number is BG + ЕИК and the VIES address is a hint above the address fields', async ({ page, kantora }) => {
+test('К2: a valid ЕИК of a VAT-registered company fills the name from VIES with "от VIES", the VAT number is BG + ЕИК and the VIES address is shown above the address fields (INV-210 К3: as "Адрес" of what was found)', async ({ page, kantora }) => {
   const maria = await kantora(MARIA);
   await addForm(page, maria);
-  await typeEik(page, EIK.firmaG);
+  await findEik(page, EIK.firmaG);
   await expect(box(page, C.name)).toHaveValue('Фирма Г ЕООД'); // К2; e2e/fixtures/vies.json "BG204567893".name
   await expect(page.getByText(C.fromVies, { exact: true })).toBeVisible(); // К2: "с надпис „от VIES“"
   await expect(box(page, C.vatNumber)).toHaveValue('BG204567893'); // К2: "ДДС номерът е BG + ЕИК"
-  const hint = page.getByText('ул. Тестова 1, 1000 София', { exact: true }); // vies.json "BG204567893".address
+  const hint = foundValue(page, 'Адрес'); // INV-210 К3; vies.json "BG204567893".address
+  await expect(hint).toHaveText('ул. Тестова 1, 1000 София');
   await expect(hint).toBeVisible(); // К2: the VIES address as a hint
   // "Какво правим": "адресът от VIES е само подсказка, а адресът на части го въвежда човекът".
   await expect(box(page, C.street)).toHaveValue('');
@@ -66,7 +70,7 @@ test('К2: a valid ЕИК of a VAT-registered company fills the name from VIES w
 test('К3: when VIES has no data, "Няма данни във VIES, въведи ги на ръка" shows and everything is saved by hand', async ({ page, kantora }) => {
   const maria = await kantora(MARIA);
   await addForm(page, maria);
-  await typeEik(page, EIK.firmaD);
+  await findEik(page, EIK.firmaD);
   await expect(page.getByText(C.viesNoData, { exact: true })).toBeVisible(); // К3
   await expect(page.getByText(C.fromVies, { exact: true })).toHaveCount(0);
   await box(page, C.name).fill('Фирма Д ООД'); // S-04 step 2
@@ -83,7 +87,7 @@ test('К3: when VIES has no data, "Няма данни във VIES, въведи
 test('К4: when VIES answers with an error, "VIES не отговаря, въведи данните на ръка" shows and the form works by hand', async ({ page, kantora }) => {
   const maria = await kantora(MARIA);
   await addForm(page, maria);
-  await typeEik(page, EIK.firmaE); // vies.json "BG208456125": HTTP 500
+  await findEik(page, EIK.firmaE); // vies.json "BG208456125": HTTP 500
   await expect(page.getByText(C.viesDown, { exact: true })).toBeVisible(); // К4
   await box(page, C.name).fill('Фирма Е ЕООД');
   await expect(saveButton(page)).toBeEnabled(); // К4: "формата работи на ръка"
@@ -96,7 +100,7 @@ test('К4: when VIES does not answer within 5 seconds, "VIES не отговар
   const maria = await kantora(MARIA);
   await addForm(page, maria);
   const started = Date.now();
-  await typeEik(page, EIK.slow); // vies.json "BG209234565": answers after 8 s
+  await findEik(page, EIK.slow); // vies.json "BG209234565": answers after 8 s
   await expect(page.getByText(C.viesDown, { exact: true })).toBeVisible({ timeout: 7_500 }); // К4: "до 5 секунди"
   expect(Date.now() - started).toBeLessThan(7_500); // 5 s of the criterion plus the time of the page
   await expect(box(page, C.name)).not.toHaveValue('Фирма З ЕООД'); // the late answer is not used
@@ -105,17 +109,23 @@ test('К4: when VIES does not answer within 5 seconds, "VIES не отговар
   await expect(page).toHaveURL(CARD_URL); // К4: "формата работи на ръка"
 });
 
-test('К5: "Запиши" without ЕИК, name or start date shows "Задължително поле" next to each of the three and saves nothing; a company without an address is created', async ({ page, kantora }) => {
+test('К5: "Намери" without ЕИК and "Запиши" without name or start date show "Задължително поле" next to the empty field and save nothing (INV-210 К8); a company without an address is created', async ({ page, kantora }) => {
   const maria = await kantora(MARIA);
   let posts = 0;
   page.on('request', (r) => {
     if (r.method() === 'POST' && r.url().includes(`/workspaces/${maria.workspaceId}/companies`)) posts += 1;
   });
   await addForm(page, maria);
+  await findButton(page).click(); // INV-210: the ЕИК is asked first, on its own step
+  await expect(box(page, C.eik)).toHaveAccessibleDescription(new RegExp(C.required)); // К5: next to ЕИК
+  await expect(saveButton(page)).toHaveCount(0);
+  await findEik(page, EIK.firmaD); // VIES has no data: the name is empty
   await box(page, C.startDate).fill(''); // the default start date (the 1st of the month) removed
   await box(page, C.startDate).press('Tab');
   await saveButton(page).click();
-  await expect(page.getByText(C.required, { exact: true })).toHaveCount(3); // К5: next to ЕИК, Име and Дата на старт
+  await expect(box(page, C.name)).toHaveAccessibleDescription(new RegExp(C.required)); // К5: next to Име
+  await expect(box(page, C.startDate)).toHaveAccessibleDescription(new RegExp(C.required)); // К5: next to Дата на старт
+  await expect(page.getByText(C.errorCount(2), { exact: true })).toBeVisible(); // ADR-001 §11: the summary at the top
   await page.waitForTimeout(500);
   expect(posts).toBe(0); // К5: "нищо не се записва"
   expect(await companiesOf(maria.workspaceId)).toHaveLength(0);
@@ -130,8 +140,7 @@ test('К5: "Запиши" without ЕИК, name or start date shows "Задълж
   }
   expect(await companiesOf(maria.workspaceId)).toHaveLength(0);
 
-  // К5: "Когато запиша фирма без адрес, тогава тя се създава."
-  await typeEik(page, EIK.firmaD);
+  // К5: "Когато запиша фирма без адрес, тогава тя се създава." The page is still on the step "Данни" of Фирма Д.
   await box(page, C.name).fill('Фирма Д ООД');
   await typeDate(page, C.startDate, '01.11.2026');
   await saveButton(page).click();
@@ -142,7 +151,7 @@ test('К5: "Запиши" without ЕИК, name or start date shows "Задълж
 test('К6: a valid form opens the card of the company with all the data entered and "Води се от 01.12.2026"', async ({ page, kantora }) => {
   const maria = await kantora(MARIA);
   await addForm(page, maria);
-  await typeEik(page, EIK.firmaD);
+  await findEik(page, EIK.firmaD);
   await expect(page.getByText(C.viesNoData, { exact: true })).toBeVisible();
   // The examples of the table of "Какво правим".
   await box(page, C.name).fill('Фирма Д ООД');
@@ -184,7 +193,7 @@ test('К7: an ЕИК already in my workspace is refused with "Фирмата в�
   const token = await accessToken(maria.email, maria.password);
   const existing = await createCompany(token, maria.workspaceId, FIRMA_A);
   await addForm(page, maria);
-  await typeEik(page, EIK.firmaA);
+  await findEik(page, EIK.firmaA);
   await box(page, C.name).fill('Фирма А ЕООД');
   await saveButton(page).click();
   await expect(page.getByText(C.duplicate, { exact: true })).toBeVisible(); // К7
@@ -205,7 +214,7 @@ test('К8: the same ЕИК in another workspace is saved and the form says nothi
   await createCompany(await accessToken(maria.email, maria.password), maria.workspaceId, FIRMA_A);
   const ivan = await kantora(IVAN);
   await addForm(page, ivan);
-  await typeEik(page, EIK.firmaA);
+  await findEik(page, EIK.firmaA);
   await box(page, C.name).fill('Фирма А ЕООД');
   await saveButton(page).click();
   await expect(page).toHaveURL(CARD_URL); // К8: "записът минава"
@@ -258,7 +267,7 @@ test('К10: a save over a change a colleague made meanwhile gets 409 and the con
 test('К11: "Запиши" pressed twice fast creates one company; the same Idempotency-Key twice gives the same company', async ({ page, kantora }) => {
   const maria = await kantora(MARIA);
   await addForm(page, maria);
-  await typeEik(page, EIK.firmaG);
+  await findEik(page, EIK.firmaG);
   await expect(box(page, C.name)).toHaveValue('Фирма Г ЕООД');
   await saveButton(page).dblclick();
   await expect(page).toHaveURL(CARD_URL);
