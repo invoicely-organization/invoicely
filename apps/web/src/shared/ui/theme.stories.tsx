@@ -36,7 +36,7 @@ export const FirmColors: Story = {
 
 export const Hot: Story = {
   render: () => (
-    <div className="bg-hot max-w-popover rounded-3xl p-card text-primary-foreground">
+    <div className="bg-hot w-fit rounded-3xl p-card text-primary-foreground">
       <p className="text-sm font-medium">За плащане до 14-о число</p>
       <p className="font-display text-kpi font-bold tracking-num">1 240,00 €</p>
       <p className="text-xs">bg-hot</p>
