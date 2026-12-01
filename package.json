@@ -7,6 +7,9 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @invoicely/web --filter @invoicely/api dev",
+    "dev:mock": "pnpm --filter @invoicely/web dev:mock",
+    "contract:build": "node --experimental-strip-types --no-warnings=ExperimentalWarning packages/shared/scripts/contract.ts build",
+    "contract:check": "node --experimental-strip-types --no-warnings=ExperimentalWarning packages/shared/scripts/contract.ts check",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm lint:eslint; eslint_status=$?; pnpm lint:deps && exit $eslint_status",
@@ -24,6 +27,8 @@
     "dependency-cruiser": "^18.9.0",
     "eslint": "^9.30.0",
     "js-yaml": "^4.3.2",
+    "jsdom": "^27.4.0",
+    "pdf-parse": "^2.4.5",
     "playwright": "^1.65.1",
     "typescript": "^5.9.0",
     "typescript-eslint": "^8.35.0",

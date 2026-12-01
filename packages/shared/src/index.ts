@@ -17,3 +17,6 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 // company (ADR-003 §4; the reminders of ЗКПО and ЗСч).
 export const DEADLINE_APPLIES_TO = ['vat_registered', 'employer', 'all_companies'] as const;
 export type DeadlineAppliesTo = (typeof DEADLINE_APPLIES_TO)[number];
+
+// The API contract: the route registry, the bricks of the routes and the error codes (INV-106).
+export * from './api/index.ts';

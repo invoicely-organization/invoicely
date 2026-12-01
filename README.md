@@ -51,6 +51,31 @@ Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и
 4. Без буквален цвят (`#hex`, `rgb()`, `hsl()`) в `apps/web/src` извън файла на темата: тестът
    `e2e/visual-foundation-rules.test.mjs` в `pnpm test`.
 
+## Договор
+
+Web и API стъпват на един договор между тях (ADR-001, ADR-002): zod схемите и регистърът на маршрутите.
+
+- **Регистърът** е в `packages/shared/src/api/`: `routes.ts` е списъкът с маршрутите, `primitives.ts` са общите тухли
+  (пари в центове, счетоводна дата, период, UUID, курс, списък с `items`, `nextCursor` и `totals`), а `errors.ts` е
+  формата на грешката и `ERROR_CODES`.
+- **Нов маршрут** е един запис в `routes.ts`: `name` (operationId, например `listDocuments`), `method`, `path` без
+  `/api/v1` и с `{param}`, `module`, `access` (`read` или `write`), `idempotencyKey`, схемите `params`, `query`, `body`
+  и `response` и възможните `errors`. После се пуска `pnpm contract:build`, който пише `packages/shared/openapi.json` и
+  генерира клиента с Orval в `apps/web/src/shared/api/generated/` (типове и TanStack Query hooks; ключът на всеки маршрут
+  под `/companies/{companyId}` започва с `["company", companyId]`). Генерираният код не се пипа на ръка.
+- **Проверките** (в `pnpm test`): `pnpm contract:check` пада с „Договорът е променен: пусни pnpm
+  contract:build“, ако `openapi.json` или клиентът не са актуални; всеки mock минава през схемата на отговора си; маршрут
+  в api под `/api/v1`, който не е в регистъра, чупи теста (маршрутите на M1 са в списъка `M1_ROUTES` в
+  `apps/api/src/common/contract`). В тестовете на api `expectMatchesContract(route, response)` проверява отговора.
+- **В api** входът се проверява със схемата от регистъра (`ZodValidationPipe` от `apps/api/src/common/validation`), а
+  грешките са `AppError` и излизат през един филтър във формата `{ "error": { "code", "message", "details" } }`.
+- **В web** заявките минават само през `apps/web/src/shared/api` (`apiFetch`, `ApiError`, `useIntent()` за
+  `Idempotency-Key`).
+- **MSW:** `pnpm dev:mock` пуска web с подменени отговори. Handlers са в `apps/web/src/shared/api/mocks/` (по един файл
+  на ресурс, с измислени, но правдоподобни данни); `mocks/enabled.ts` казва кои ресурси са подменени, а задачата
+  „Свързване“ на ресурса го маха оттам. Обикновеният `pnpm dev` и production build са без MSW.
+- **Правилото:** `packages/shared` се сменя само в задачи „Договор“; UI и API задачите стъпват на него и не го пипат.
+
 ## Staging
 
 Staging е в Render, по ADR-013 (Хостинг, данни и операции). Услугите са описани в `render.yaml` (Render Blueprint):

@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { msw } from 'msw/vite';
 
 // INV-98: the build writes version.json with the commit it was built from, served as /version.json, so a smoke run
 // after a deploy knows the new web is there. Render sets RENDER_GIT_COMMIT itself; without it the commit is "unknown".
@@ -16,8 +17,9 @@ function versionJson(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), versionJson()],
+export default defineConfig(({ mode }) => ({
+  // `pnpm dev:mock` runs Vite in the mode "mock": only then the MSW plugin serves /mockServiceWorker.js (INV-106 К11).
+  plugins: [react(), tailwindcss(), versionJson(), ...(mode === 'mock' ? [msw({ mode: 'worker-only' })] : [])],
   // "@/..." is apps/web/src: the alias that components.json gives the shadcn CLI (`shadcn add`).
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-});
+}));
