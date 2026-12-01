@@ -43,12 +43,13 @@ function canListen(port) {
 // (Linux 32768–60999, macOS 49152–65535), where neither the kernel's bind to port 0 nor Docker's published ports
 // (`-p 127.0.0.1::5432`, of this stack and of the other test files that run beside it) land in the meantime. A port of
 // the ephemeral range was taken that way once (CI, 01.12.2026: the api of the stack failed with EADDRINUSE on 32775).
-async function freePort() {
+// e2e/support/storybook.mjs gives it to `storybook dev` too, which cannot take a port of its own.
+export async function freePort() {
   for (let i = 0; i < 50; i += 1) {
     const port = 20_000 + Math.floor(Math.random() * 12_000);
     if (await canListen(port)) return port;
   }
-  throw new Error('the e2e stack found no free port between 20000 and 32000');
+  throw new Error('no free port between 20000 and 32000');
 }
 
 // Runs a command to its end; resolves with its code and output, never rejects.

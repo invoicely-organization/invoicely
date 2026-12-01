@@ -7,7 +7,7 @@
 // Contract this test assumes: apps/web/src/shared/ui/popover.tsx exports `Popover` (Radix Root), `PopoverTrigger`
 // (Radix Trigger, `asChild` around a Button) and `PopoverContent` with `label` (the name of the panel for a screen
 // reader) and `align?: 'start' | 'end'` (left and right edges of the button).
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { Button } from './button';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
@@ -69,7 +69,11 @@ describe('К10: Popover closes with Esc', () => {
     });
     expect(panel()).toBeNull();
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(trigger());
+    // Radix gives the focus back one task after the panel is gone (its FocusScope does it in a setTimeout when it
+    // unmounts), as in a browser (e2e/filter-components-browser.test.mjs waits for it too). `act` waits for React
+    // only, so right after it the focus is on <body> or already on the button, by chance: wait for it, as
+    // confirm-dialog.test.tsx does.
+    await waitFor(() => expect(document.activeElement).toBe(trigger()));
   });
 
   // К10 "Когато кликна извън него, тогава се затваря. Когато кликна вътре, остава отворен": Radix tells a press outside

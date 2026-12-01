@@ -9,10 +9,9 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -24,16 +23,10 @@ export const webDir = join(root, 'apps/web');
 export const WEB = ['--filter', '@invoicely/web'];
 export const QUIET = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', CI: 'true' };
 
-export async function freePort() {
-  return new Promise((res, rej) => {
-    const srv = createNetServer();
-    srv.once('error', rej);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => res(port));
-    });
-  });
-}
+// A free port for a server that cannot take one of its own (`storybook dev` refuses `--port 0`): from below the
+// ephemeral range, where the kernel's bind to port 0 and Docker's published ports of the other files of the run do not
+// land in the seconds before the server listens. The same function as the ports of the E2E stack.
+export { freePort } from '../../tools/e2e/stack.mjs';
 
 export function stop(child) {
   try {
@@ -43,24 +36,29 @@ export function stop(child) {
   }
 }
 
-// Starts a long-running command and waits until `url` answers. Returns the process and what it printed.
+// Starts a long-running command and waits until `url` answers. `url` is the address, or a function that finds it in
+// what the command has printed so far (null until it is there), for a server that takes a free port of its own.
+// Returns the process and the address that answered.
 export async function serve(args, cwd, url) {
   const log = { text: '' };
   const child = spawn('pnpm', args, { cwd, detached: true, env: QUIET, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', (d) => (log.text += d));
   child.stderr.on('data', (d) => (log.text += d));
   const deadline = Date.now() + 120_000;
+  let address = null;
   let up = false;
   while (Date.now() < deadline && child.exitCode === null && !up) {
+    address = typeof url === 'function' ? url(log.text) : url;
     try {
-      up = (await fetch(url)).ok;
+      up = address !== null && (await fetch(address)).ok;
     } catch {
-      await sleep(300);
+      // not listening yet
     }
+    if (!up) await sleep(300);
   }
   if (!up) stop(child);
-  assert.ok(up, `\`pnpm ${args.join(' ')}\` did not answer on ${url}; it printed:\n${log.text.slice(-3000)}`);
-  return child;
+  assert.ok(up, `\`pnpm ${args.join(' ')}\` did not answer on ${address ?? 'an address of its output'}; it printed:\n${log.text.slice(-3000)}`);
+  return { child, url: address };
 }
 
 const BUILD_TIMEOUT = 300_000;
@@ -130,18 +128,27 @@ export function removeStorybookBuild(outDir) {
   if (!sharedDirs.has(outDir)) rmSync(outDir, { recursive: true, force: true });
 }
 
+// The address `vite preview` prints when it listens („Local: http://127.0.0.1:<port>/“).
+const PREVIEW_ADDRESS = /http:\/\/127\.0\.0\.1:\d+/;
+
 // Serves the built Storybook in `outDir` with `vite preview` and opens Chromium with one context for every page (axe
 // opens its own page in it). `openStory(id, viewport?)` opens one story alone, as Storybook shows it in its canvas, and
 // waits until it is drawn and its fonts have loaded.
+// `vite preview` takes a free port itself (`--port 0`) and the address is read from what it prints. A port chosen here
+// first and given to it was free only until then: it listens a second or two later, after pnpm and its config have
+// loaded, and the files of the run that share the build start their servers at the same moment (CI 01.12.2026, run
+// 46721562562: „Port 39509 is already in use“, every test of e2e/filter-components-browser.test.mjs cancelled).
 export async function serveStorybook(outDir) {
   const index = JSON.parse(readFileSync(join(outDir, 'index.json'), 'utf8'));
-  const port = await freePort();
-  const base = `http://127.0.0.1:${port}`;
-  const preview = await serve(
-    ['exec', 'vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+  const { child: preview, url } = await serve(
+    ['exec', 'vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', '0', '--strictPort'],
     webDir,
-    `${base}/iframe.html`,
+    (printed) => {
+      const address = PREVIEW_ADDRESS.exec(printed)?.[0];
+      return address === undefined ? null : `${address}/iframe.html`;
+    },
   );
+  const base = new URL(url).origin;
   const browser = await chromium.launch();
   const context = await browser.newContext();
 
