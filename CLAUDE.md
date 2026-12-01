@@ -54,7 +54,8 @@ comes from, it names the ADR by its title.
     .../refresh` („Провери сега“, 202 with the jobId); `modules/audit`: the handler of `audit.partitions`. `common/jobs` is pg-boss in the
     process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
     (default `true`; `false` sends jobs but takes none) says whether this process takes them, `CHECKS_DEBOUNCE_SECONDS`
-    (default 30; only the test runs shorten it) when `checks.run` starts after a change; the queues and their
+    (default 30; only the test runs shorten it) when `checks.run` starts after a change, `JOBS_POLLING_SECONDS` (default
+    2, the pg-boss default; the E2E stack gives 0.5) how often a worker asks for jobs; the queues and their
     settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
     the api listens and `Jobs.stop` on SIGTERM; `Jobs.enqueueChecks(tx, period, reason)` is the only sender of
     `checks.run`, in the transaction of the change; `Jobs.enqueueCompanyRefresh(tx, requestedBy)` the only sender of

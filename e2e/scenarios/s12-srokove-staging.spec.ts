@@ -84,9 +84,12 @@ test('S-12 Сроковете и „Провери сега“ на staging', { 
     await expect.poll(async () => (await lastCheck(page))?.getTime() ?? 0, { timeout: 10_000 }).toBeGreaterThanOrEqual(floor.getTime()); // К11
   });
 
-  await test.step('4. Презареждам: „Последна проверка“ е същият нов час', async () => {
-    const shown = await page.getByText(D.lastCheck).first().textContent();
+  // The checks that „Провери сега“ also starts end with a refresh of their own (ADR-011; К11: "Часът ... се сменя при
+  // всяко завършено опресняване, автоматично или от бутона"), so after the reload the time is the new one or a later one.
+  await test.step('4. Презареждам: „Последна проверка“ е новият час или по-късен', async () => {
+    const shown = (await lastCheck(page))?.getTime() ?? 0;
+    expect(shown).toBeGreaterThan(0);
     await page.reload();
-    await expect(page.getByText(D.lastCheck).first()).toHaveText(shown ?? '');
+    await expect.poll(async () => (await lastCheck(page))?.getTime() ?? 0).toBeGreaterThanOrEqual(shown); // К11
   });
 });
