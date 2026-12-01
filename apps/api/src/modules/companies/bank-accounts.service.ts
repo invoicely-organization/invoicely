@@ -9,7 +9,7 @@ import {
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
-import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
+import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { ChartService } from '../chart/index.js';
@@ -68,13 +68,6 @@ export class BankAccountsService {
     private readonly chart: ChartService,
   ) {}
 
-  private inCompany<T>(user: AuthUser, companyId: string, work: (tx: CompanyTx) => Promise<T>): Promise<T> {
-    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
-      await repository.enterWorkspaceOfCompany(tx);
-      return work(tx);
-    });
-  }
-
   // GET /companies/{companyId}/bank-accounts: the oldest first; the guard checked the access (К15).
   async list(user: AuthUser, companyId: string): Promise<{ items: BankAccount[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => ({
@@ -88,7 +81,7 @@ export class BankAccountsService {
   // return the first answer, so "Запиши" twice makes one account (К13).
   async create(user: AuthUser, companyId: string, input: NewBankAccount, key: string): Promise<unknown> {
     const at = this.clock.now();
-    return this.inCompany(user, companyId, (tx) =>
+    return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
       withIdempotency(tx, { key, action: `POST /companies/${companyId}/bank-accounts`, body: input, companyId, at }, 201, async () => {
         await repository.lockBankAccounts(tx);
         if ((await repository.findIdByIban(tx, input.iban)) !== null) throw alreadyAdded();
@@ -118,7 +111,7 @@ export class BankAccountsService {
   // changed it when (К14).
   async update(user: AuthUser, companyId: string, id: string, change: BankAccountChanges): Promise<BankAccount> {
     const at = this.clock.now();
-    return this.inCompany(user, companyId, async (tx) => {
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       await repository.lockBankAccounts(tx);
       const before = await repository.findBankAccount(tx, id);
       if (before === null) throw notFound();
@@ -155,7 +148,7 @@ export class BankAccountsService {
   // default, the oldest of the others becomes it (К10).
   async remove(user: AuthUser, companyId: string, id: string): Promise<void> {
     const at = this.clock.now();
-    await this.inCompany(user, companyId, async (tx) => {
+    await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       await repository.lockBankAccounts(tx);
       const before = await repository.findBankAccount(tx, id);
       if (before === null) throw notFound();

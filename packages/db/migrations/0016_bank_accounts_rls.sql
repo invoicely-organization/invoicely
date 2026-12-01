@@ -11,6 +11,11 @@ GRANT SELECT ON app.bank_accounts TO app_worker;
 -- never deleted; the service of chart deletes only a sub-account of a bank account, which has no entries in M1.
 GRANT DELETE ON app.chart_accounts TO app_api;
 --> statement-breakpoint
+-- The database itself lets app_api delete only a sub-account: an account of the template (503, 504, ...) has no parent
+-- and is never deleted (ADR-003 §9). RESTRICTIVE: it holds on top of the policy chart_accounts_company of 0012.
+CREATE POLICY chart_accounts_delete_subaccount ON app.chart_accounts AS RESTRICTIVE FOR DELETE TO app_api
+  USING (parent_id IS NOT NULL);
+--> statement-breakpoint
 ALTER TABLE app.bank_accounts ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE app.bank_accounts FORCE ROW LEVEL SECURITY;

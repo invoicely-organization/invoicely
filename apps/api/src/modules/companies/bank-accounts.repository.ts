@@ -24,15 +24,6 @@ const COLUMNS = `b.id::text as id, b.iban, b.bank_code as "bankCode", b.bank_nam
   b.updated_at as "updatedAt", coalesce(b.updated_by, b.created_by)::text as "updatedById",
   (select u.full_name from app.users u where u.id = coalesce(b.updated_by, b.created_by)) as "updatedByName"`;
 
-// The audit of the rows of this transaction carries the workspace of the company (ADR-003 §19: `workspace_id` of
-// audit_log; INV-92 К16), as the creation of a company does through its WorkspaceTx.
-export async function enterWorkspaceOfCompany(tx: CompanyTx): Promise<void> {
-  await tx.query(
-    "select set_config('app.workspace_id', c.workspace_id::text, true) from app.companies c where c.id = $1",
-    [tx.companyId],
-  );
-}
-
 // Every change of the bank accounts of one company waits here for the one before it, until the end of its transaction:
 // of two "по подразбиране" at once the second sees the first (К6), and two first accounts are not both the default.
 export async function lockBankAccounts(tx: CompanyTx): Promise<void> {

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { bankAccountSchema, REQUIRED_FIELD_MESSAGE } from '@invoicely/shared';
+import { bankAccountSchema, updateBankAccountSchema } from '@invoicely/shared';
 import { type BankAccount, bankAccountKeys, groupedIban } from '../../entities/bank-account';
 import { chartAccountKeys } from '../../entities/chart-account';
 import { ApiError } from '../../shared/api';
@@ -14,13 +15,8 @@ import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
 import { bankAccountEditTexts as t } from './texts';
 
-interface Values {
-  readonly bankName: string;
-}
-
-function required(value: string): true | string {
-  return value.trim() !== '' || REQUIRED_FIELD_MESSAGE;
-}
+// The one field of the dialog, by the rule of the contract for the bank of a PATCH (required here, up to 200 characters).
+const bankNameFormSchema = updateBankAccountSchema.pick({ bankName: true }).required();
 
 // The account in details.current of a 409 VERSION_CONFLICT, read by the schema of the contract.
 function theirsOf(error: unknown): BankAccount | null {
@@ -44,7 +40,7 @@ interface BankAccountEditFormProps {
 export function BankAccountEditForm({ companyId, account, onDone }: BankAccountEditFormProps) {
   const queryClient = useQueryClient();
   const mutation = useUpdateBankAccount();
-  const form = useForm<Values>({ defaultValues: { bankName: account.bankName } });
+  const form = useForm({ resolver: zodResolver(bankNameFormSchema), defaultValues: { bankName: account.bankName } });
   const { formState, handleSubmit, register, setValue, getValues } = form;
   const [base, setBase] = useState<BankAccount>(account);
   const [conflict, setConflict] = useState<BankAccount | null>(null);
@@ -76,9 +72,8 @@ export function BankAccountEditForm({ companyId, account, onDone }: BankAccountE
   }
 
   const save = handleSubmit(async ({ bankName }) => {
-    const name = bankName.trim();
-    if (name === base.bankName) return onDone();
-    await send(base, name);
+    if (bankName === base.bankName) return onDone();
+    await send(base, bankName);
   });
 
   // "Запиши моите промени върху новата версия": my name on the version of the colleague.
@@ -104,7 +99,7 @@ export function BankAccountEditForm({ companyId, account, onDone }: BankAccountE
         <Input type="text" readOnly tabIndex={-1} value={groupedIban(base.iban)} className="bg-muted font-mono tabular-nums" />
       </FormField>
       <FormField name="bankName" label={t.bank} error={formState.errors.bankName?.message}>
-        <Input type="text" {...register('bankName', { validate: required })} />
+        <Input type="text" {...register('bankName')} />
       </FormField>
       <FormField name="currency" label={t.currency}>
         <Input type="text" readOnly tabIndex={-1} value={base.currency} className="bg-muted" />

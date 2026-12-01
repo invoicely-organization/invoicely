@@ -68,13 +68,21 @@ export class Database implements OnModuleDestroy {
     });
   }
 
-  // ADR-002 §5: the transaction of one company. RLS shows only this company, and only with an access of the user.
+  // ADR-002 §5: the transaction of one company. RLS shows only this company, and only with an access of the user. The
+  // workspace of the company goes into app.workspace_id too, so the audit of every row written here carries it, as the
+  // creation of a company does in its WorkspaceTx (ADR-003 §19 `workspace_id`; INV-92 К16, S-18). Without an access
+  // RLS gives no company and the setting stays empty.
   async withCompanyTx<T>(context: CompanyTxContext, work: (tx: CompanyTx) => Promise<T>): Promise<T> {
     return this.inTransaction(async (client) => {
       await client.query(
         `select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true),
                 set_config('app.actor_kind', 'user', true), set_config('app.request_id', $3, true)`,
         [context.userId, context.companyId, context.requestId ?? ''],
+      );
+      await client.query(
+        `select set_config('app.workspace_id',
+                coalesce((select c.workspace_id::text from app.companies c where c.id = $1::uuid), ''), true)`,
+        [context.companyId],
       );
       return work(new CompanyTx(client, context.userId, context.companyId));
     });

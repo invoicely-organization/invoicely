@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expect, loggedIn, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
-import { query } from '../support/db';
+import { inTx, query } from '../support/db';
 import { accessToken } from '../support/registration';
 import type { LoginCredentials } from '../support/kantora';
 import { addColleague, C, call, createCompany, errorCode, FIRMA_A, FIRMA_V } from '../support/companies';
@@ -228,6 +228,19 @@ test('К10: removing the default makes the oldest of the others the default and 
   await page.goto(web(chartPath(m.companyId)));
   await expect(accountRow(page, '504.1', B.subaccount(B.unicredit, IBAN.unicredit))).toBeVisible();
   await expect(page.getByText(B.subaccount(B.dsk, IBAN.dsk), { exact: true })).toHaveCount(0); // К10
+});
+
+test('К10: the database lets the api delete a sub-account of a bank account, never 503 or 504 (ADR-003 §9)', async ({ kantora }) => {
+  const m = await mariaWithFirmaA(kantora);
+  const a = await createBankAccount(m.token, m.companyId, { iban: IBAN.dsk, bankName: B.dsk });
+  const deleted = await inTx(async (c) => {
+    await c.query('set local role app_api');
+    await c.query("select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [m.userId, m.companyId]);
+    const parents = await c.query("delete from app.chart_accounts where company_id = $1 and code in ('503', '504') returning code", [m.companyId]);
+    return parents.rows;
+  });
+  expect(deleted).toEqual([]); // the RESTRICTIVE policy: no parent, no delete
+  expect((await subaccountsOf(m.companyId)).map((s) => s.id)).toEqual([a.chartAccountId]);
 });
 
 test('К11: a foreign IBAN and a Bulgarian one with an unknown bank pass, „Банка“ is empty and typed by hand; empty is „Задължително поле“', async ({ page, kantora }) => {
