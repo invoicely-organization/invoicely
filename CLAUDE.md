@@ -20,8 +20,8 @@ comes from, it names the ADR by its title.
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
     `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `Database.withWorkspaceTx` is the
     transaction on the level of a workspace (`WorkspaceTx`, with `app.user_id` and `app.workspace_id`); `uuidV7` makes
-    the ids; `withCompanyTx` (`CompanyTx`, with `app.company_id`) is the transaction of one company and
-    `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
+    the ids; `withCompanyTx` (`CompanyTx`, with `app.company_id` and, for the audit, the company's `app.workspace_id`)
+    is the transaction of one company and `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
     (`requireIdempotencyKey`, `withIdempotency`; table `idempotency_keys`) and `common/registry` (`ViesClient`, `VIES_URL`,
     5 s timeout). `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
@@ -29,7 +29,13 @@ comes from, it names the ADR by its title.
     from `chart_templates`), the months and the fiscal year (`modules/periods`, `createForCompany`), and a new start
     date makes the months and the year again while the company has no records, else 422 `START_DATE_LOCKED` (INV-83);
     `GET /companies/{companyId}/periods` and `GET /companies/{companyId}/chart-accounts` read them (registry routes; no
-    route writes the chart); `modules/dashboard`: `GET /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
+    route writes the chart). The bank accounts of a company (INV-92, `bank_accounts` of `modules/companies`,
+    `BankAccountsService`): the registry routes `listBankAccounts`, `createBankAccount` (Idempotency-Key),
+    `updateBankAccount` (the bank and `isDefault`; another IBAN or currency is 422 `BANK_ACCOUNT_FIELD_LOCKED`) and
+    `removeBankAccount` under `/companies/{companyId}/bank-accounts`; each account and its sub-account of 503 (EUR) or
+    504 (`ChartService.createSubaccount`, `renameSubaccount`, `removeSubaccount`) are one transaction, and exactly one
+    account is the default; the IBAN rules and the BNB codes of the banks are in `packages/shared` (`iban.ts`);
+    `modules/dashboard`: `GET /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
     `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
     and the owner membership in one transaction; a user left with no workspace and no access gets a new one),
     `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
@@ -129,12 +135,12 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 | L0 | files | files in Storage | `files` | | |
 | L0 | chart | chart of accounts and reference rules | `chart_accounts`, `chart_templates`, `categories`, `posting_rules`, `company_posting_rules`, `vat_treatments`, `parameters` | | |
 | L0 | periods | periods, locking, submissions, deadline rules | `periods`, `submissions`, `fiscal_years`, `holidays`, `deadline_rules` | | |
-| L0 | companies | companies, vehicles, VAT regime, transfers | `companies`, `vehicles`, `company_vat_regimes`, `company_transfers` | | chart, periods |
+| L0 | companies | companies, vehicles, VAT regime, transfers, bank accounts | `companies`, `vehicles`, `bank_accounts`, `company_vat_regimes`, `company_transfers` | | chart, periods |
 | L1 | counterparties | counterparties, IBANs, VIES | `counterparties`, `counterparty_ibans`, `vies_checks` | | |
 | L1 | documents | incoming and outgoing documents, AI extraction, company memory | `documents`, `document_lines`, `document_kinds`, `products`, `ai_extractions`, `company_memory` | `documents.extract` | counterparties |
 | L1 | invoicing | issuing: sequences, numbers, PDF | `number_sequences`, `issued_numbers` | `invoicing.pdf` | counterparties, documents |
 | L2 | posting | posting; the only writer of journal entries | `journal_entries`, `journal_lines`, `manual_entries`, `manual_entry_lines` | `posting.batch-book` | |
-| L2 | bank | statements, transactions, payments, settlements | `bank_accounts`, `import_mappings`, `bank_statements`, `bank_transactions`, `payments`, `settlements` | `bank.import` | posting |
+| L2 | bank | statements, transactions, payments, settlements | `import_mappings`, `bank_statements`, `bank_transactions`, `payments`, `settlements` | `bank.import` | posting |
 | L2 | vat | VAT journals, return, VIES, NAP files, refunds, partial credit | `vat_returns`, `vat_refund_balances`, `vat_refund_uses`, `vat_credit_coefficients` | `vat.export` | bank |
 | L2 | payroll | employees, contracts, payroll, NOI | `employees`, `employment_contracts`, `payroll_items` | with the payroll stage | posting |
 | L3 | tasks | deadlines, tasks, company state for the dashboard | `deadlines`, `tasks`, `company_states` | `tasks.nightly`, `tasks.refresh` | |

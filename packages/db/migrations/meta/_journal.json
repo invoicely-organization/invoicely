@@ -120,6 +120,20 @@
       "when": 1796144059080,
       "tag": "0016_findings_jobs_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796147431716,
+      "tag": "0017_bank_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796147439595,
+      "tag": "0018_bank_accounts_rls",
+      "breakpoints": true
     }
   ]
 }
