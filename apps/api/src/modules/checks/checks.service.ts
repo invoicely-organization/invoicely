@@ -7,6 +7,7 @@ import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { type ChecksRunData, checksRunDataOf, companyIdOf, jobLog, type TakenJob } from '../../common/jobs/index.js';
 import { companiesQueries } from '../companies/index.js';
+import { TasksService } from '../tasks/index.js';
 import * as repository from './checks.repository.js';
 import { type Reconciliation, reconcileFindings } from './findings-reconcile.js';
 
@@ -66,6 +67,7 @@ export class ChecksService {
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
+    private readonly tasks: TasksService,
   ) {}
 
   // The handler of checks.run (ADR-010): runs the checks of the company and the period and reconciles what they return
@@ -85,6 +87,12 @@ export class ChecksService {
         jobFailed: jobFailedKey('checks.run', period),
       });
       await this.apply(tx, reconcileFindings({ ranCheckCodes: [...ranCheckCodes, JOB_FAILED], existing, drafts }), at);
+      // ADR-010 "Задачи"; ADR-011: the run ends with handing the findings over to tasks and the refresh of the company
+      // (INV-86 К6, К9: a changed company shows its deadlines and tasks within a minute). The deadlines depend only on
+      // the data of the company, whose every change runs the checks of the company (enqueueChecks with no period), so
+      // only that run refreshes them; a run of a month hands over its findings.
+      await this.handOver(tx);
+      if (period === null) await this.tasks.refreshInTx(tx);
     });
   }
 
@@ -114,6 +122,7 @@ export class ChecksService {
       };
       const existing = await repository.findStored(tx, { checkCodes: [], period, jobFailed: key });
       await this.apply(tx, reconcileFindings({ ranCheckCodes: [], existing, drafts: [draft] }), at);
+      await this.handOver(tx);
     });
   }
 
@@ -148,6 +157,8 @@ export class ChecksService {
             details: { current: view(before) },
           });
         }
+        // INV-86 К9: a finding marked „Наред е“ closes its task, in the same transaction.
+        await this.handOver(tx);
         return view(await this.find(tx, findingId));
       });
     });
@@ -158,6 +169,15 @@ export class ChecksService {
     const row = await repository.findFinding(tx, findingId);
     if (row === null) throw new AppError({ code: 'NOT_FOUND', status: 404, message: 'Находката не е намерена' });
     return row;
+  }
+
+  // ADR-010 "Задачи": the open findings of the company go to tasks, which keeps one task per finding that makes one.
+  private async handOver(tx: CompanyTx | SystemCompanyTx): Promise<void> {
+    const open = await repository.listOpen(tx);
+    await this.tasks.applyFindings(
+      tx,
+      open.map((f) => ({ id: f.id, checkCode: f.checkCode, severity: f.severity, message: f.message, period: f.period })),
+    );
   }
 
   // What the checks of the company return now; null when the company is not there.

@@ -9,6 +9,7 @@ import { applyApiErrors, companyNavItems, DateInput, FormErrorSummary, FormField
 import { todaySofia } from '../../shared/date';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
+import { Checkbox } from '../../shared/ui/checkbox';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
 import type { EikFound } from './eik-step';
@@ -19,7 +20,8 @@ type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postal
 type DateField = 'vatRegisteredFrom' | 'startDate' | 'registeredOn';
 // The dates of the start of the company (INV-83): their limits are checked while they are typed (К9, К10).
 type StartField = 'startDate' | 'registeredOn';
-type CompanyData = Record<TextField, string> & Record<DateField, string | null>;
+// „Има служители“ (INV-86 К6): on by default; the deadlines of обр. 1 и обр. 6 come from it.
+type CompanyData = Record<TextField, string> & Record<DateField, string | null> & { hasEmployees: boolean };
 
 const ADDRESS_FIELDS: readonly TextField[] = ['street', 'streetNo', 'city', 'postalCode', 'region', 'country'];
 const CONTACT_FIELDS: readonly TextField[] = ['phone', 'email'];
@@ -56,6 +58,7 @@ function bodyOf(eik: string, v: CompanyData) {
     email: emptyToNull(v.email),
     startDate: v.startDate,
     registeredOn: v.registeredOn,
+    hasEmployees: v.hasEmployees,
   };
 }
 
@@ -88,6 +91,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       street: '', streetNo: '', city: '', postalCode: '', region: '', country: 'BG', phone: '', email: '',
       startDate: firstOfMonth(),
       registeredOn: null,
+      hasEmployees: true,
     },
   });
   const { control, formState, handleSubmit, register, watch } = form;
@@ -234,6 +238,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       {CONTACT_FIELDS.map(textField)}
       {dateField('startDate')}
       {dateField('registeredOn')}
+      <Checkbox label={t.hasEmployees} {...register('hasEmployees')} />
       <Button type="submit" size="lg" disabled={pending || startBlocked} aria-busy={pending}>
         {t.save}
       </Button>

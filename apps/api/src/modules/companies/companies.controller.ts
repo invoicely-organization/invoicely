@@ -96,6 +96,8 @@ const createCompanyBody = z.object({
   startDate,
   // "Регистрирана на" (INV-83): optional, for a brand new company.
   registeredOn: optionalDate,
+  // "Има служители" (INV-86 К6): on by default.
+  hasEmployees: z.boolean().optional().transform((v) => v ?? true),
 });
 
 const updateCompanyBody = z.object({
@@ -104,6 +106,7 @@ const updateCompanyBody = z.object({
   country: country.optional(),
   // Changed only while the company has no records (INV-83 К7, К8).
   startDate: startDate.optional(),
+  hasEmployees: z.boolean().optional(),
   version: z.int({ error: REQUIRED }).positive(),
 });
 
@@ -124,6 +127,7 @@ function changedFields(b: UpdateBody): CompanyChange {
     ...(b.phone === undefined ? {} : { phone: b.phone }),
     ...(b.email === undefined ? {} : { email: b.email }),
     ...(b.startDate === undefined ? {} : { startDate: b.startDate }),
+    ...(b.hasEmployees === undefined ? {} : { hasEmployees: b.hasEmployees }),
   };
 }
 
@@ -159,6 +163,7 @@ export class CompaniesController {
         email: body.email ?? null,
         startDate: body.startDate,
         registeredOn: body.registeredOn ?? null,
+        hasEmployees: body.hasEmployees,
       },
       key,
     );

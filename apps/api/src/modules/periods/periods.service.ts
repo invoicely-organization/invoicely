@@ -3,7 +3,7 @@ import { PERIOD_KINDS, type PeriodList } from '@invoicely/shared';
 import { companyPeriods, firstFiscalYear, sofiaDate } from '@invoicely/domain/calendar';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
-import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
+import { type CompanyTx, Database, type SystemCompanyTx, uuidV7 } from '../../common/db/index.js';
 import * as repository from './periods.repository.js';
 
 // The scenarios of module periods; the only writer of periods and fiscal_years (ADR-011). It never reads the table
@@ -33,8 +33,9 @@ export class PeriodsService {
     await this.createForCompany(tx, startDate, fiscalYearStart);
   }
 
-  // The rows of the month after the current one, when they are missing (ADR-005 §1: every night, from tasks.refresh).
-  async ensureNextMonth(tx: CompanyTx): Promise<void> {
+  // The rows of the month after the current one, when they are missing (ADR-005 §1: every night, from tasks.refresh,
+  // in the transaction of the system).
+  async ensureNextMonth(tx: CompanyTx | SystemCompanyTx): Promise<void> {
     const at = this.clock.now();
     const today = sofiaDate(at);
     await this.insertMonths(tx, companyPeriods(today, today).slice(-1), at);
@@ -49,7 +50,7 @@ export class PeriodsService {
     }));
   }
 
-  private async insertMonths(tx: CompanyTx, months: readonly string[], at: Date): Promise<void> {
+  private async insertMonths(tx: CompanyTx | SystemCompanyTx, months: readonly string[], at: Date): Promise<void> {
     const rows = months.flatMap((period) => PERIOD_KINDS.map((kind) => ({ id: uuidV7(at.getTime()), kind, period })));
     await repository.insertPeriods(tx, rows, at);
   }

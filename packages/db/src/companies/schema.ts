@@ -4,7 +4,7 @@
 // audit trigger are in the SQL migrations.
 import { COMPANY_TRANSFER_STATUSES, CURRENCIES } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, jsonb, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns, oneOf } from '../app-schema.js';
 import { chartAccounts } from '../chart/schema.js';
 import { users, workspaces } from '../workspaces/schema.js';
@@ -38,6 +38,11 @@ export const companies = app.table(
     // "Регистрирана на" (INV-83; ADR-003 §3): optional, for a brand new company; the first fiscal year starts on it
     // when it is in the year of the start date (ADR-005 §1).
     registeredOn: date('registered_on', { mode: 'string' }),
+    // The end of the VAT registration (ADR-003 §3): the last VAT month is the month of this day (INV-86 К5).
+    vatDeregisteredAt: date('vat_deregistered_at', { mode: 'string' }),
+    // The settings of the company (ADR-003 §3). `hasEmployees`: "Има служители", on by default; it brings the
+    // deadlines of обр. 1 и обр. 6 and the reminder of Приложение 9 (INV-86 К6, К7).
+    settings: jsonb('settings').notNull().default({ hasEmployees: true }),
   },
   (t) => [
     unique('companies_workspace_id_eik_key').on(t.workspaceId, t.eik),
@@ -46,6 +51,11 @@ export const companies = app.table(
     check('companies_country_check', sql`${sql.identifier(t.country.name)} ~ '^[A-Z]{2}$'`),
     check('companies_registered_on_check', sql`${sql.identifier(t.registeredOn.name)} <= ${sql.identifier(t.startDate.name)}`),
     check('companies_name_check', sql`length(${sql.identifier(t.name.name)}) between 1 and 200`),
+    check('companies_settings_check', sql`jsonb_typeof(${sql.identifier(t.settings.name)} -> 'hasEmployees') = 'boolean'`),
+    check(
+      'companies_vat_deregistered_at_check',
+      sql`${sql.identifier(t.vatDeregisteredAt.name)} is null or ${sql.identifier(t.vatDeregisteredAt.name)} >= ${sql.identifier(t.vatRegisteredFrom.name)}`,
+    ),
   ],
 );
 
