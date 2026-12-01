@@ -64,6 +64,20 @@
       "when": 1796105021430,
       "tag": "0008_companies_access_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796130384788,
+      "tag": "0009_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796130393806,
+      "tag": "0010_team_rls",
+      "breakpoints": true
     }
   ]
 }
