@@ -16,6 +16,7 @@ import { createProduct, getNextProductCode, getProduct, listProducts, updateProd
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
+import { getCompanyState, listDeadlines, listTasks, refreshCompany } from './tasks.ts';
 import {
   acceptCompanyTransfer,
   cancelCompanyTransfer,
@@ -66,6 +67,11 @@ export const routes: readonly ApiRoute[] = [
   createBankAccount,
   updateBankAccount,
   removeBankAccount,
+  // INV-86: the deadlines, the tasks and the state of a company, and „Провери сега“.
+  listDeadlines,
+  listTasks,
+  getCompanyState,
+  refreshCompany,
   // INV-87: the move of a company into another workspace: the request, its cancel, the lists, the accept and decline.
   createCompanyTransfer,
   listCompanyTransfers,

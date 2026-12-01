@@ -28,6 +28,8 @@ export interface Company extends CompanyFieldsValues {
   readonly registeredOn: string | null;
   // The company has records, so its start date does not change (INV-83 К8).
   readonly startDateLocked: boolean;
+  // „Има служители“ (INV-86 К6): the deadlines of обр. 1 и обр. 6 and the reminder of Приложение 9 come from it.
+  readonly hasEmployees: boolean;
   readonly version: number;
   readonly role: string | null;
   readonly updatedAt: string;

@@ -11,7 +11,7 @@
 //   retryBackoff: true, "Лимит на опит" is expireInSeconds.
 // - The pg-boss defaults of that page: retryLimit 2, retryDelay 0, retryBackoff false, expireInSeconds 900 (15 min).
 import { describe, expect, test } from 'vitest';
-import { QUEUES } from './queues.ts';
+import { QUEUES, SCHEDULES, SCHEDULE_TIME_ZONE } from './queues.ts';
 
 const PG_BOSS_DEFAULTS = { retryLimit: 2, retryDelay: 0, retryBackoff: false, expireInSeconds: 900 };
 
@@ -67,5 +67,32 @@ describe('К14: the four queues of INV-84 with the settings of the task table', 
     // Owners: checks.* -> checks, audit.* -> audit, jobs.cleanup -> common/jobs (ADR-011 tables).
     expect(Object.keys(QUEUES).sort()).toEqual(expect.arrayContaining(['audit.partitions', 'checks.dead-letter', 'checks.run', 'jobs.cleanup']));
     for (const name of Object.keys(QUEUES)) expect(name).toMatch(/^(checks|audit|jobs|tasks|documents|invoicing|posting|bank|vat|onboarding|fx|mail)\./);
+  });
+});
+
+// INV-86 (ADR-002 §6, the table): "tasks.nightly | tasks | в 02:00 софийско време пуска по една tasks.refresh на фирма ... |
+// 2 | 5 min | 5 min" and "tasks.refresh | tasks | срокове, задачи и състоянието на фирмата ... | 3 | 30 s | 2 min".
+describe('INV-86 К15: the queues of module tasks with the settings of ADR-002 §6', () => {
+  test('К15: tasks.refresh: 3 attempts, 30 s pause, 2 min per attempt, to checks.dead-letter, one per company (stately)', () => {
+    expect(QUEUES['tasks.refresh']).toMatchObject({
+      retryLimit: 2, // Опити 3
+      retryDelay: 30, // Пауза 30 s
+      retryBackoff: false,
+      expireInSeconds: 120, // Лимит на опит 2 min
+      deadLetter: 'checks.dead-letter', // ADR-002 §6 правило 3
+      policy: 'stately', // К12: one refresh of a company at a time (key {companyId}:company)
+    });
+  });
+
+  test('К15: tasks.nightly: 2 attempts, 5 min pause, 5 min per attempt, every night at 02:00 Sofia time', () => {
+    expect(QUEUES['tasks.nightly']).toMatchObject({
+      retryLimit: 1, // Опити 2
+      retryDelay: 300, // Пауза 5 min
+      retryBackoff: false,
+      expireInSeconds: 300, // Лимит на опит 5 min
+      deadLetter: 'checks.dead-letter',
+    });
+    expect(SCHEDULES).toContainEqual({ queue: 'tasks.nightly', cron: '0 2 * * *' });
+    expect(SCHEDULE_TIME_ZONE).toBe('Europe/Sofia');
   });
 });
