@@ -98,6 +98,13 @@ const ALLOWED = [
 
 describe('К10: the branch changes only the contract, render.yaml and README', () => {
   test('К10: every file changed against main is in packages/shared/**, apps/web/src/shared/api/**, render.yaml or README.md', (ctx) => {
+    // INV-104: the rule is for the branch of INV-115 only. On main the diff is empty; a later branch (INV-104 changes
+    // the package.json files of web and api and pnpm-lock.yaml) has its own list in its own test.
+    const branch = process.env['GITHUB_HEAD_REF'] || git(['rev-parse', '--abbrev-ref', 'HEAD']) || '';
+    if (!/inv-115/i.test(branch)) {
+      ctx.skip();
+      return;
+    }
     const base = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
     if (!base) {
       ctx.skip(); // no main in this checkout (a shallow clone) to compare with
