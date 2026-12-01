@@ -7,6 +7,7 @@ import { FormField, type VersionConflict, VersionConflictDialog, versionConflict
 import { formatTimeSofia } from '../../shared/date';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
+import { toast } from '../../shared/ui/sonner';
 import { workspaceRenameTexts } from './texts';
 
 // INV-80, the table: "Име на кантората" is required and up to 200 characters (the api checks the same).
@@ -65,6 +66,8 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
       setName(saved.name);
       setVersion(saved.version);
       show(saved);
+      // INV-217 К4: the toast „Записано“ at the bottom; the user stays on „Кантора“.
+      toast(workspaceRenameTexts.saved);
     } catch (error) {
       const theirs = versionConflictOf(error);
       const current = theirs === null ? null : currentOf(theirs);

@@ -103,7 +103,8 @@ async function expectHeader(page: Page, name: string, line: string, back: boolea
   const h1 = title(page, name);
   await expect(h1).toBeVisible();
   await expect(page.locator('h1')).toHaveCount(1); // К9: "точно едно заглавие от първо ниво"
-  const muted = main(page).locator('p', { hasText: line }).filter({ hasText: new RegExp(`^${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) });
+  const exactly = new RegExp(`^${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+  const muted = main(page).locator('p').filter({ hasText: exactly });
   await expect(muted).toBeVisible();
   const t = await boxOf(h1);
   expect((await boxOf(muted)).y).toBeGreaterThanOrEqual(t.y + t.height - 1); // under the title

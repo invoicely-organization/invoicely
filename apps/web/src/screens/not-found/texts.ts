@@ -1,5 +1,6 @@
-// Texts of an address the app does not have yet (ADR-001 "14. Текстове и език").
+// Texts of an address the app does not have (ADR-001 "14. Текстове и език"); INV-217 К7.
 export const notFoundTexts = {
   title: 'Няма такава страница',
-  toCompanies: 'Към фирмите',
+  lead: 'Адресът не съществува или е преместен.',
+  toDashboard: 'Към таблото',
 } as const;

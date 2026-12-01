@@ -1,10 +1,12 @@
-import { CompanySectionNav, useCompany } from '../../entities/company';
+import { Fragment } from 'react';
+import { Link } from '@tanstack/react-router';
+import { type Company, CompanyNoAccess, CompanySectionNav, companyTexts, isNoAccess, useCompany } from '../../entities/company';
 import { CompanyEditForm } from '../../features/company-edit';
 import { CompanyTransfer } from '../../features/company-transfer';
-import { ApiError } from '../../shared/api';
 import { PageState } from '../../shared/components';
 import { formatDate } from '../../shared/date';
 import { Card, CardContent } from '../../shared/ui/card';
+import { PageHeader } from '../../shared/ui/page-header';
 import { BankAccountsSection } from './bank-accounts-section';
 import { CompanyFindings } from './company-findings';
 import { companyCardTexts } from './texts';
@@ -13,45 +15,65 @@ interface CompanyCardScreenProps {
   readonly companyId: string;
 }
 
-// "/c/$companyId": the card of a company (ADR-001 §3; INV-82 К6, К9, К12): the name, the ЕИК, "Води се от" and the data
-// with "Запиши". Without an access the api answers 403 and nothing of the company is shown (ADR-001 §11).
+// INV-217 К1: the muted line under the title, „Фирма А ЕООД · ЕИК 175074752 · Води се от 01.12.2026“, with
+// „Регистрирана на“ at its end when the company has it (INV-83). Each part is its own element, so it is found by itself.
+function CompanyLine({ company }: { readonly company: Company }) {
+  const parts = [
+    company.name,
+    companyCardTexts.eik(company.eik),
+    companyCardTexts.keptSince(formatDate(company.startDate)),
+    ...(company.registeredOn === null ? [] : [companyCardTexts.registeredOn(formatDate(company.registeredOn))]),
+  ];
+  return parts.map((part, i) => (
+    <Fragment key={part}>
+      {i > 0 && companyCardTexts.separator}
+      <span>{part}</span>
+    </Fragment>
+  ));
+}
+
+// "/c/$companyId": „Данни на фирмата“, the card of a company (ADR-001 §3; INV-82 К6, К9, К12). INV-217 К1, К2: the start
+// of the screen is PageHeader: „Табло“, the title „Данни на фирмата“ and under it the line of the company; then the
+// sections of the card, the findings, the data with „Запиши“ (the one orange button of the screen), the bank accounts and
+// „Премести в друга кантора“. К3: without an access the api answers 403 and only „Нямаш достъп до тази фирма“ with the
+// link to the dashboard is shown, nothing of the company (ADR-001 §11), as on its other screens (CompanyNoAccess).
 export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
   const company = useCompany(companyId);
 
-  if (company.isError) {
-    const noAccess = company.error instanceof ApiError && company.error.status === 403;
-    return (
-      <PageState
-        kind="error"
-        title={noAccess ? companyCardTexts.noAccess : companyCardTexts.loadError}
-        onRetry={() => void company.refetch()}
-      />
-    );
-  }
-  if (company.data === undefined) return <PageState kind="loading" />;
+  if (isNoAccess(company.error)) return <CompanyNoAccess />;
 
   const c = company.data;
+  let body;
+  if (company.isError) {
+    body = <PageState kind="error" title={companyCardTexts.loadError} onRetry={() => void company.refetch()} />;
+  } else if (c === undefined) {
+    body = <PageState kind="loading" />;
+  } else {
+    body = (
+      <>
+        <CompanySectionNav companyId={c.id} current="data" />
+        {/* INV-84: the open findings of the checks of the company. */}
+        <CompanyFindings companyId={c.id} />
+        <Card>
+          <CardContent>
+            <CompanyEditForm company={c} />
+          </CardContent>
+        </Card>
+        <BankAccountsSection companyId={c.id} />
+        {/* INV-87: "Премести в друга кантора", at the bottom of the page. */}
+        <CompanyTransfer company={c} />
+      </>
+    );
+  }
+
   return (
-    <section key={c.id} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-display font-bold tracking-tight">{c.name}</h1>
-        <p className="font-mono text-sm tabular-nums text-muted-foreground">{companyCardTexts.eik(c.eik)}</p>
-        <p className="text-sm">
-          {companyCardTexts.keptSince(formatDate(c.startDate))}
-          {c.registeredOn !== null && companyCardTexts.registeredOn(formatDate(c.registeredOn))}
-        </p>
-      </div>
-      <CompanySectionNav companyId={c.id} current="data" />
-      {/* INV-84: the open findings of the checks of the company. */}
-      <CompanyFindings companyId={c.id} />
-      <Card>
-        <CardContent>
-          <CompanyEditForm company={c} />
-        </CardContent>
-      </Card>
-      <BankAccountsSection companyId={c.id} />
-      {/* INV-87: "Премести в друга кантора", at the bottom of the page. */}
-      <CompanyTransfer company={c} />
+    <section className="flex flex-col gap-6">
+      <PageHeader
+        back={<Link to="/">{companyTexts.back}</Link>}
+        title={companyTexts.sections.data}
+        description={c === undefined ? undefined : <CompanyLine company={c} />}
+      />
+      {body}
     </section>
   );
 }

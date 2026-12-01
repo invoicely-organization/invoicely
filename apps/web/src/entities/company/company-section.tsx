@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { ApiError } from '../../shared/api';
+import { Link } from '@tanstack/react-router';
 import { PageState } from '../../shared/components';
-import { CompanyNoAccess } from './company-no-access';
+import { PageHeader } from '../../shared/ui/page-header';
+import { CompanyNoAccess, isNoAccess } from './company-no-access';
 import { type CompanySectionKey, CompanySectionNav } from './company-section-nav';
 import { useCompany } from './company-queries';
 import { companyTexts } from './texts';
@@ -27,19 +28,16 @@ interface CompanySectionProps<T> {
   readonly children: (data: T) => ReactNode;
 }
 
-function isForbidden(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 403;
-}
-
-// A read-only section of the card of a company (INV-83: „Периоди“, „Сметкоплан“): the title, under it one muted line
-// „{фирма} · {описание}“ (as the screens of the prototype, D1-dokumenti.png), the sections and the data, with the four
-// states of ADR-001 §13. Without an access the api answers 403 and nothing of the company is shown, only „Нямаш достъп
-// до тази фирма“ with the link to the dashboard (ADR-001 §11), as on „Номерация“.
+// A read-only section of the card of a company (INV-83: „Периоди“, „Сметкоплан“): the start of the screen (PageHeader,
+// INV-217: „Табло“, the title, under it one muted line „{фирма} · {описание}“ as the screens of the prototype,
+// D1-dokumenti.png), the sections and the data, with the four states of ADR-001 §13. Without an access the api answers
+// 403 and nothing of the company is shown, only „Нямаш достъп до тази фирма“ with the link to the dashboard (ADR-001
+// §11), as on „Данни на фирмата“ and „Номерация“.
 export function CompanySection<T>(props: CompanySectionProps<T>) {
   const { companyId, section, title, description, query, loadError, empty, isEmpty, children } = props;
   const company = useCompany(companyId);
 
-  if (isForbidden(company.error) || isForbidden(query.error)) {
+  if (isNoAccess(company.error) || isNoAccess(query.error)) {
     return <CompanyNoAccess />;
   }
 
@@ -56,12 +54,12 @@ export function CompanySection<T>(props: CompanySectionProps<T>) {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-display font-bold tracking-tight">{title}</h1>
-        {company.data !== undefined && (
-          <p className="text-muted-foreground">{companyTexts.subtitle(company.data.name, description)}</p>
-        )}
-      </div>
+      {/* INV-217: the start of the screen, as on every screen of a company: „Табло“, the title and the muted line. */}
+      <PageHeader
+        back={<Link to="/">{companyTexts.back}</Link>}
+        title={title}
+        description={company.data === undefined ? undefined : companyTexts.subtitle(company.data.name, description)}
+      />
       <CompanySectionNav companyId={companyId} current={section} />
       {body}
     </section>
