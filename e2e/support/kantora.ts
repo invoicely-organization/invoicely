@@ -5,12 +5,13 @@ import { randomBytes } from 'node:crypto';
 import { inTx } from './db';
 import { anonKey, runId, serviceKey, supabaseUrl } from './env';
 
-export interface Account {
+// The email and password a scenario logs in with (not "Account": in the Речник that word is ChartAccount, INV-91 К4).
+export interface LoginCredentials {
   email: string;
   password: string;
 }
 
-export interface Kantora extends Account {
+export interface Kantora extends LoginCredentials {
   userId: string;
   fullName: string;
   workspaceId: string;

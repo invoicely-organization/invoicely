@@ -10,14 +10,14 @@ import process from 'node:process';
 import { auditRows, type AuditRow } from './audit';
 import { apiNow, stackClock, type Clock } from './clock';
 import { isLocal, isStackAddress } from './env';
-import { freshKantora, type Account, type Kantora, type KantoraOptions } from './kantora';
+import { freshKantora, type LoginCredentials, type Kantora, type KantoraOptions } from './kantora';
 import { confirmationLink } from './mail';
 
 export { expect };
 
 interface Fixtures {
   stackGuard: void;
-  account: Account;
+  account: LoginCredentials;
   kantora: (options?: KantoraOptions) => Promise<Kantora>;
   mail: { confirmationLink: (email: string, timeoutMs?: number) => Promise<string> };
   audit: { rows: (workspaceId: string) => Promise<AuditRow[]> };
@@ -126,7 +126,7 @@ export function loginForm(page: Page) {
   };
 }
 
-export async function logIn(page: Page, account: Account): Promise<void> {
+export async function logIn(page: Page, account: LoginCredentials): Promise<void> {
   const f = loginForm(page);
   await f.email.fill(account.email);
   await f.password.fill(account.password);
