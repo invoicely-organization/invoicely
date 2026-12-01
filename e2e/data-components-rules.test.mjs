@@ -4,18 +4,18 @@
 // темата (`theme.css`): в тях няма произволни стойности на Tailwind (`[...]`), inline `style` и буквални цветове."
 //
 // The files of shared/ui are exempt from the lint rules of a screen (the shadcn files there may use arbitrary values and
-// style), so this test lints the text of each file as if it were a screen: through `eslint --stdin --stdin-filename <a
-// path under apps/web/src/screens>`, nothing is written into the tree. Only the two rules of the tokens count here
-// (`invoicely/no-arbitrary-tailwind-values` and the `style` rule). The pattern is e2e/shell-components-rules.test.mjs.
+// style), so this test lints the text of each file as if it were a screen, under a path in apps/web/src/screens;
+// nothing is written into the tree. Only the two rules of the tokens count here
+// (`invoicely/no-arbitrary-tailwind-values` and the `style` rule). The pattern is e2e/shell-components-rules.test.mjs,
+// with ESLint's own `lintText` in place of `eslint --stdin`.
 //
 // Contract this test assumes: the four parts are the files below in apps/web/src/shared/ui, each with its stories.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import process from 'node:process';
+import { ESLint } from 'eslint';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sharedUi = join(root, 'apps/web/src/shared/ui');
@@ -23,13 +23,15 @@ const PARTS = ['kpi-tile', 'list-row', 'key-value-list', 'section-label'];
 const FILES = PARTS.flatMap((p) => [`${p}.tsx`, `${p}.stories.tsx`]);
 const TOKEN_RULES = new Set(['invoicely/no-arbitrary-tailwind-values', 'no-restricted-syntax']);
 
+// One ESLint of the repo (eslint.config.mjs) for every file, in this process: a run of `pnpm exec eslint` for each of
+// the nine texts would start ESLint nine times.
+const eslint = new ESLint({ cwd: root });
+
 // The breaks of the two rules of the tokens in `code`, linted as the file `relPath`.
-function tokenRuleBreaks(relPath, code) {
-  const r = spawnSync('pnpm', ['exec', 'eslint', '--stdin', '--stdin-filename', relPath, '--format', 'json'], {
-    cwd: root, input: code, encoding: 'utf8', timeout: 180_000, env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
-  });
-  assert.ok(r.stdout.trim().startsWith('['), `ESLint did not answer for ${relPath}:\n${r.stdout}\n${r.stderr}`);
-  return JSON.parse(r.stdout)
+async function tokenRuleBreaks(relPath, code) {
+  const results = await eslint.lintText(code, { filePath: join(root, relPath) });
+  assert.ok(results.length > 0, `ESLint did not lint ${relPath}`);
+  return results
     .flatMap((x) => x.messages)
     .filter((m) => TOKEN_RULES.has(m.ruleId))
     .map((m) => `${m.line}:${m.column} ${m.ruleId}: ${m.message.slice(0, 80)}`);
@@ -37,15 +39,15 @@ function tokenRuleBreaks(relPath, code) {
 
 const asScreen = (file) => `apps/web/src/screens/inv214-${file}`;
 
-test('К13: the probe works: an arbitrary value and an inline style in a file under screens/ break the rules (control)', { timeout: 200_000 }, () => {
-  const breaks = tokenRuleBreaks(asScreen('probe.tsx'), 'export const P = () => <div className="w-[120px]" style={{ gap: 12 }} />;\n');
+test('К13: the probe works: an arbitrary value and an inline style in a file under screens/ break the rules (control)', { timeout: 200_000 }, async () => {
+  const breaks = await tokenRuleBreaks(asScreen('probe.tsx'), 'export const P = () => <div className="w-[120px]" style={{ gap: 12 }} />;\n');
   assert.equal(breaks.length, 2, `the probe did not catch both: ${breaks.join('; ')}`);
 });
 
 for (const file of FILES) {
-  test(`К13: ${file} has no arbitrary Tailwind value and no inline style`, { timeout: 200_000 }, () => {
+  test(`К13: ${file} has no arbitrary Tailwind value and no inline style`, { timeout: 200_000 }, async () => {
     const code = readFileSync(join(sharedUi, file), 'utf8');
-    assert.deepEqual(tokenRuleBreaks(asScreen(file), code), [], `${file} (К13)`);
+    assert.deepEqual(await tokenRuleBreaks(asScreen(file), code), [], `${file} (К13)`);
   });
 }
 

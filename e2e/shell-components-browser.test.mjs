@@ -14,9 +14,8 @@
 /* global document, getComputedStyle, window */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
-import { buildStorybook, serveStorybook } from './support/storybook.mjs';
+import { buildStorybook, removeStorybookBuild, serveStorybook } from './support/storybook.mjs';
 
 const WIDE = { width: 1280, height: 800 };
 const PHONE = { width: 375, height: 812 }; // К7, К13
@@ -86,7 +85,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
 
   after(async () => {
     if (storybook) await storybook.close();
-    else if (outDir) rmSync(outDir, { recursive: true, force: true });
+    else if (outDir) removeStorybookBuild(outDir);
   });
 
   test('К15: the group "shared/ui" has a story for every variant of the six parts', () => {

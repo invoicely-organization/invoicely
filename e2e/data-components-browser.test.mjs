@@ -33,6 +33,7 @@ const PHONE = { width: 375, height: 812 }; // К4, К7, К9
 // The prototype (see the head of the file).
 const SURFACE = 'rgb(255, 255, 255)';
 const SURFACE_2 = 'rgb(244, 245, 248)';
+const INK = 'rgb(22, 23, 27)';
 const MUTED = 'rgb(102, 107, 119)';
 const ACCENT_TEXT = 'rgb(176, 70, 23)';
 const WHITE = 'rgb(255, 255, 255)';
@@ -203,16 +204,26 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
     try {
       const chosen = page.locator('#storybook-root button[aria-pressed="true"]');
       assert.equal(await chosen.count(), 2, 'the story Pressed does not show a chosen white tile and a chosen hot one (К3)');
+      // The outline is drawn inside the tile as an inset shadow of 2 px (the prototype's `inset 0 0 0 2px var(--ink)`).
+      // The browser may give its colour in another space (oklab for a colour of Tailwind's color-mix), so a canvas turns
+      // it into rgb.
       const looks = await chosen.evaluateAll((els) =>
-        els.map((el) => ({ shadow: getComputedStyle(el).boxShadow, bg: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el).color })),
+        els.map((el) => {
+          const shadow = getComputedStyle(el).boxShadow;
+          const [, colour, size] = /^(.*?) 0px 0px 0px (\d+(?:\.\d+)?px) inset/.exec(shadow) ?? [];
+          const ctx = document.createElement('canvas').getContext('2d');
+          ctx.fillStyle = colour ?? 'transparent';
+          ctx.fillRect(0, 0, 1, 1);
+          const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+          return { shadow, size, outline: `rgb(${r}, ${g}, ${b})`, opaque: a === 255, bg: getComputedStyle(el).backgroundColor };
+        }),
       );
       const [plain, hot] = looks;
-      assert.equal(plain.bg, 'rgb(255, 255, 255)');
-      // The outline is drawn inside the tile as an inset shadow of 2 px (the prototype's `inset 0 0 0 2px var(--ink)`).
-      assert.match(plain.shadow, new RegExp(`${plain.ink.replace(/[()]/g, '\\$&')} 0px 0px 0px 2px inset`), `the chosen tile has no black outline: ${plain.shadow} (К3)`);
-      const [r, g, b] = plain.ink.match(/\d+/g).map(Number);
-      assert.ok(r < 40 && g < 40 && b < 40, `the outline is not black: ${plain.ink} (К3)`);
-      assert.match(hot.shadow, /rgb\(255, 255, 255\) 0px 0px 0px 2px inset/, `the chosen hot tile has no white outline: ${hot.shadow} (К3)`);
+      assert.equal(plain.bg, SURFACE);
+      assert.ok(plain.size === '2px' && plain.opaque, `the chosen tile has no 2 px outline: ${plain.shadow} (К3)`);
+      assert.equal(plain.outline, INK, `the outline of the chosen tile is not black: ${plain.shadow} (К3)`);
+      assert.ok(hot.size === '2px' && hot.opaque, `the chosen hot tile has no 2 px outline: ${hot.shadow} (К3)`);
+      assert.equal(hot.outline, WHITE, `the outline of the chosen hot tile is not white: ${hot.shadow} (К3)`);
     } finally {
       await page.close();
     }

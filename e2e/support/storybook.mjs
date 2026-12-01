@@ -5,7 +5,8 @@
 /* global document */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -59,14 +60,69 @@ export async function serve(args, cwd, url) {
   return child;
 }
 
-// `pnpm --filter @invoicely/web build-storybook`, as CI runs it, into a new temp folder named `prefix…`. The caller
-// checks `build.status` (a failed build is a failed test) and later removes `outDir` (serveStorybook's close does).
-export function buildStorybook(prefix) {
-  const outDir = mkdtempSync(join(tmpdir(), prefix));
+const BUILD_TIMEOUT = 300_000;
+
+// `pnpm --filter @invoicely/web build-storybook`, as CI runs it, into `outDir`.
+function buildInto(outDir) {
   const build = spawnSync('pnpm', [...WEB, 'build-storybook', '--output-dir', outDir], {
-    cwd: root, encoding: 'utf8', env: QUIET, timeout: 300_000,
+    cwd: root, encoding: 'utf8', env: QUIET, timeout: BUILD_TIMEOUT,
   });
   return { outDir, build };
+}
+
+// INV-214: one build of Storybook for the whole run of `node --test`. CI has 15 minutes for the job, and each test file
+// that built its own copy took a build's time of the machine more. The runner starts every file in a process of its own
+// (with NODE_TEST_CONTEXT set), so the files share a folder named after the runner: its pid and its start time, which
+// `ps` gives (a pid can be used again, a pid with its start time cannot). The first file that asks builds into it, the
+// others wait for its result and serve the same folder. The folder of a runner that is gone is removed by a later run.
+// Outside the runner, or without `ps`, a file builds its own copy into a temp folder of its own.
+const SHARED = 'invoicely-storybook-run-';
+const sharedDirs = new Set();
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// The name of the run of the process `pid` (`<pid>-<hash of its start time>`), or null when `ps` does not know it.
+function runOf(pid) {
+  const started = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' });
+  const text = started.status === 0 ? started.stdout.trim() : '';
+  return text === '' ? null : `${pid}-${createHash('sha256').update(text).digest('hex').slice(0, 12)}`;
+}
+
+// Removes the shared folders (and their results) of every run whose runner no longer runs.
+function removeGoneRuns() {
+  for (const name of readdirSync(tmpdir())) {
+    const m = new RegExp(`^${SHARED}((\\d+)-[0-9a-f]{12})(\\.json(\\.tmp)?)?$`).exec(name);
+    if (m && runOf(Number(m[2])) !== m[1]) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+  }
+}
+
+// Storybook built for this run, in `outDir`. The caller checks `build.status` (a failed build is a failed test) and
+// later lets go of `outDir` with removeStorybookBuild (serveStorybook's close does), which keeps a shared folder.
+export function buildStorybook(prefix) {
+  const run = process.env.NODE_TEST_CONTEXT ? runOf(process.ppid) : null;
+  if (run === null) return buildInto(mkdtempSync(join(tmpdir(), prefix)));
+  removeGoneRuns();
+  const outDir = join(tmpdir(), `${SHARED}${run}`);
+  const resultFile = `${outDir}.json`;
+  sharedDirs.add(outDir);
+  try {
+    mkdirSync(outDir);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    // Another file of this run builds it: wait for its result.
+    const deadline = Date.now() + BUILD_TIMEOUT + 60_000;
+    while (!existsSync(resultFile) && Date.now() < deadline) sleepSync(500);
+    assert.ok(existsSync(resultFile), `the shared build of Storybook in ${outDir} gave no result in time`);
+    return { outDir, build: JSON.parse(readFileSync(resultFile, 'utf8')) };
+  }
+  const { build } = buildInto(outDir);
+  writeFileSync(`${resultFile}.tmp`, JSON.stringify({ status: build.status, stdout: build.stdout, stderr: build.stderr }));
+  renameSync(`${resultFile}.tmp`, resultFile);
+  return { outDir, build };
+}
+
+// Removes a folder of buildStorybook, unless it is the build shared by the other files of the run.
+export function removeStorybookBuild(outDir) {
+  if (!sharedDirs.has(outDir)) rmSync(outDir, { recursive: true, force: true });
 }
 
 // Serves the built Storybook in `outDir` with `vite preview` and opens Chromium with one context for every page (axe
@@ -105,7 +161,7 @@ export async function serveStorybook(outDir) {
   async function close() {
     await browser.close();
     stop(preview);
-    rmSync(outDir, { recursive: true, force: true });
+    removeStorybookBuild(outDir);
   }
 
   return { base, index, context, stories, storiesOf, openStory, close };
