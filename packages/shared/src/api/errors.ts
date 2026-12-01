@@ -125,6 +125,13 @@ export const EVERY_ROUTE_ERRORS: readonly ErrorCode[] = [
   'REQUEST_REJECTED',
 ];
 
+// The codes of a route that asks for Idempotency-Key (ADR-002 §8 "Ключ за повторение"): no key; the same key with
+// another body.
+export const IDEMPOTENCY_ERRORS = [
+  'IDEMPOTENCY_KEY_REQUIRED',
+  'IDEMPOTENCY_KEY_REUSED',
+] as const satisfies readonly ErrorCode[];
+
 // The codes that keep the 4xx of the HTTP layer (INV-193 К2): the check accepts them with every 4xx, and OpenAPI
 // describes them under the range key "4XX".
 export const ANY_4XX_ERRORS: readonly ErrorCode[] = ['REQUEST_REJECTED'];

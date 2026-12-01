@@ -20,6 +20,7 @@ export * from './reference.ts';
 export * from './registry.ts';
 export * from './route.ts';
 export * from './sequences.ts';
+export * from './tasks.ts';
 export * from './transfers.ts';
 export * from './transliteration.ts';
 export { routes } from './routes.ts';

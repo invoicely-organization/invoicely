@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./calendar": "./src/calendar/index.ts",
     "./checks": "./src/checks/index.ts",
-    "./vat": "./src/vat/index.ts"
+    "./vat": "./src/vat/index.ts",
+    "./tasks": "./src/tasks/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

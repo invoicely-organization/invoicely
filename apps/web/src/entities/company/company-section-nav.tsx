@@ -8,6 +8,8 @@ const SECTIONS = [
   { key: 'data', to: '/c/$companyId' },
   { key: 'periods', to: '/c/$companyId/periods' },
   { key: 'chart', to: '/c/$companyId/chart-accounts' },
+  { key: 'tasks', to: '/c/$companyId/tasks' },
+  { key: 'deadlines', to: '/c/$companyId/deadlines' },
 ] as const satisfies readonly { key: CompanySectionKey; to: string }[];
 
 interface CompanySectionNavProps {
@@ -15,8 +17,9 @@ interface CompanySectionNavProps {
   readonly current: CompanySectionKey;
 }
 
-// The sections of the card of a company (INV-83): its data, „Периоди“ and „Сметкоплан“, each at its own address under
-// /c/$companyId (ADR-001 §3). The current one is marked for the eye and for a screen reader.
+// The sections of the card of a company (INV-83): its data, „Периоди“ and „Сметкоплан“, and „Задачи“ and „Срокове“
+// (INV-86 К19), each at its own address under /c/$companyId (ADR-001 §3). The current one is marked for the eye and for
+// a screen reader.
 export function CompanySectionNav({ companyId, current }: CompanySectionNavProps) {
   return (
     <nav aria-label={companyTexts.sectionsLabel} className="flex flex-wrap gap-2">

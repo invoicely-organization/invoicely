@@ -1,5 +1,5 @@
 import type { FiscalYear, PeriodItem, PeriodKind } from '@invoicely/shared';
-import type { CompanyTx } from '../../common/db/index.js';
+import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module periods on its tables periods and fiscal_years (ADR-011), private to the module. Every query
 // is of the company of the transaction; RLS shows nothing else.
@@ -11,15 +11,16 @@ export interface NewPeriod {
 }
 
 // One row for a company, a kind and a month: a row that is already there stays as it is (ADR-005 §1: `INSERT ... ON
-// CONFLICT DO NOTHING`), so two writers at once leave one row.
-export async function insertPeriods(tx: CompanyTx, rows: readonly NewPeriod[], at: Date): Promise<void> {
+// CONFLICT DO NOTHING`), so two writers at once leave one row. A month the system makes (tasks.refresh, INV-86) has no
+// user: created_by is then the creator of the company (the column is required); the audit says the system acted.
+export async function insertPeriods(tx: CompanyTx | SystemCompanyTx, rows: readonly NewPeriod[], at: Date): Promise<void> {
   if (rows.length === 0) return;
   await tx.query(
     `insert into app.periods (id, created_at, created_by, company_id, kind, period)
-     select r.id, $4, $5, $6, r.kind, r.period
+     select r.id, $4, coalesce($5::uuid, (select c.created_by from app.companies c where c.id = $6)), $6, r.kind, r.period
        from unnest($1::uuid[], $2::text[], $3::text[]) as r (id, kind, period)
      on conflict (company_id, kind, period) do nothing`,
-    [rows.map((r) => r.id), rows.map((r) => r.kind), rows.map((r) => r.period), at, tx.userId, tx.companyId],
+    [rows.map((r) => r.id), rows.map((r) => r.kind), rows.map((r) => r.period), at, 'userId' in tx ? tx.userId : null, tx.companyId],
   );
 }
 

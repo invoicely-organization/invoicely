@@ -13,6 +13,7 @@ import { fxRatesHandlers } from './fx-rates.mocks';
 import { productsHandlers } from './products';
 import { registryHandlers } from './registry.mocks';
 import { sequencesHandlers } from './sequences.mocks';
+import { tasksHandlers } from './tasks.mocks';
 import { transfersHandlers } from './transfers.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
 
@@ -38,6 +39,8 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   'chart-accounts': chartAccountsHandlers,
   // INV-92: the bank accounts of a company.
   'bank-accounts': bankAccountsHandlers,
+  // INV-86: the deadlines, the tasks and the state of a company, and „Провери сега“.
+  tasks: tasksHandlers,
   // INV-87: the move of a company into another workspace.
   transfers: transfersHandlers,
   // INV-132: the counterparties of a company (mocks/counterparties.ts, the name the task gives) and GET

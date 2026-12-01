@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CHECKS_DEBOUNCE_SECONDS } from '../jobs/queues.js';
+import { CHECKS_DEBOUNCE_SECONDS, JOBS_POLLING_SECONDS } from '../jobs/queues.js';
 
 // The configuration the api needs to start, checked with zod at start; a missing or wrong variable stops the process
 // (ADR-002 "11. Правила за кода"). The two database secrets come from Render (render.yaml, sync: false; README):
@@ -60,6 +60,19 @@ const schema = z.object({
         .min(1, { error: 'must be 1 to 300 seconds' })
         .max(300, { error: 'must be 1 to 300 seconds' }),
     ),
+  // INV-86: how often a worker asks for jobs, in seconds (pg-boss's default 2). Only the test runs give a shorter one
+  // (tools/e2e/stack.mjs), so the scenarios do not wait behind the jobs of the many companies they make; staging and
+  // production do not set it.
+  JOBS_POLLING_SECONDS: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? JOBS_POLLING_SECONDS : Number(v.trim())))
+    .pipe(
+      z
+        .number({ error: 'must be a number of seconds' })
+        .min(0.5, { error: 'must be 0.5 to 60 seconds' })
+        .max(60, { error: 'must be 0.5 to 60 seconds' }),
+    ),
 });
 
 // The web of `pnpm dev`.
@@ -80,6 +93,8 @@ export interface AppConfig {
   readonly jobsEnabled: boolean;
   // checks.run starts this many seconds after a change (INV-84, CHECKS_DEBOUNCE_SECONDS).
   readonly checksDebounceSeconds: number;
+  // How often a worker asks for jobs (INV-86, JOBS_POLLING_SECONDS).
+  readonly jobsPollingSeconds: number;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -100,5 +115,6 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     viesUrl: result.data.VIES_URL,
     jobsEnabled: result.data.JOBS_ENABLED === 'true',
     checksDebounceSeconds: result.data.CHECKS_DEBOUNCE_SECONDS,
+    jobsPollingSeconds: result.data.JOBS_POLLING_SECONDS,
   };
 }

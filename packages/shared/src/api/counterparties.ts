@@ -3,6 +3,7 @@ import { BANK_ACCOUNT_EXISTS_MESSAGE, INVALID_IBAN_MESSAGE, ibanInputSchema } fr
 import { COUNTRY_CODE, HOME_COUNTRY, isEuCountry, vatPrefixOf } from './countries.ts';
 import { DOCUMENT_FIELD_ERROR_MESSAGES, tooLongMessage, userRefSchema } from './documents.ts';
 import { isValidEik, vatNumberOf } from './eik.ts';
+import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import {
   REQUIRED_FIELD_MESSAGE,
   companyParamsSchema,
@@ -452,8 +453,6 @@ export const counterpartiesQuerySchema = listQuerySchema.extend({
 });
 
 export const counterpartyParamsSchema = companyParamsSchema.extend({ counterpartyId: uuidSchema });
-
-const IDEMPOTENCY_ERRORS = ['IDEMPOTENCY_KEY_REQUIRED', 'IDEMPOTENCY_KEY_REUSED'] as const;
 
 export const listCounterparties = {
   name: 'listCounterparties',

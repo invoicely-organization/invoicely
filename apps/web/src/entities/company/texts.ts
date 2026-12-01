@@ -6,6 +6,9 @@ export const companyTexts = {
     data: 'Данни на фирмата',
     periods: 'Периоди',
     chart: 'Сметкоплан',
+    // INV-86 К19: „Задачи“ and „Срокове“ at their own addresses.
+    tasks: 'Задачи',
+    deadlines: 'Срокове',
   },
   // The muted line under the title of a section: „Фирма А ЕООД · месеците от датата на старт …“.
   subtitle: (company: string, description: string) => `${company} · ${description}`,
