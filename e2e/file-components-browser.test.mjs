@@ -781,24 +781,10 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
         reached = (await focusedName(page)) === T.choose;
       }
       assert.ok(reached, 'Tab did not reach „Избери файлове“');
-      // The key is pressed again when the choice does not open: on a slow CI machine the first press can land before
-      // the button's handler is attached (this test failed that way about once in ten runs). The focus stays on the
-      // button, so a press that opens nothing after three tries is a real defect.
-      const opens = async (key) => {
-        for (let attempt = 1; ; attempt++) {
-          try {
-            const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press(key)]);
-            return chooser;
-          } catch (error) {
-            if (attempt === 3) throw error;
-            await choose.focus();
-          }
-        }
-      };
-      const byEnter = await opens('Enter');
+      const [byEnter] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Enter')]);
       assert.ok(byEnter, 'Enter did not open the choice of files'); // К11: „Enter ... отварят избора на файлове“
       await choose.focus();
-      const bySpace = await opens('Space');
+      const [bySpace] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Space')]);
       assert.ok(bySpace, 'Space did not open the choice of files'); // К11: „... и интервал отварят избора на файлове“
       await bySpace.setFiles([{ name: 'faktura-telekom.pdf', mimeType: 'application/pdf', buffer: PDF3 }]);
       await page.getByText('faktura-telekom.pdf: accepted').waitFor({ state: 'visible', timeout: WAIT });
