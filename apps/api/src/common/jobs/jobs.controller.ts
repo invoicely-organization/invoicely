@@ -1,4 +1,4 @@
-import { type Job, jobParamsSchema } from '@invoicely/shared';
+import { type Job, jobParamsSchema, jobResultSchema } from '@invoicely/shared';
 import { Controller, Get, Param } from '@nestjs/common';
 import type { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/index.js';
@@ -26,7 +26,7 @@ export class JobsController {
       }
       const op = await operations.findOperation(tx, params.jobId);
       if (op === null) throw new AppError({ code: 'NOT_FOUND', status: 404, message: 'Операцията не е намерена' });
-      return { jobId: op.id, status: op.status, progress: op.progress, result: op.result as Job['result'], error: op.error };
+      return { jobId: op.id, status: op.status, progress: op.progress, result: jobResultSchema.nullable().parse(op.result), error: op.error };
     });
   }
 }

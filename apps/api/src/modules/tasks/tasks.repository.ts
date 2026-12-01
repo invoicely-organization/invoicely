@@ -1,4 +1,4 @@
-import type { FindingSeverity } from '@invoicely/shared';
+import { DEADLINE_RULE_CODES, type DeadlineRuleCode, type FindingSeverity } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module tasks on its tables deadlines, tasks and company_states (ADR-011; ADR-003 §17), private to the
@@ -63,18 +63,20 @@ export async function dropOtherDeadlines(tx: Tx, keep: readonly string[], at: Da
 
 export interface DeadlineView {
   readonly id: string;
-  readonly ruleCode: string;
+  // The rows are written only from LEGAL_DEADLINE_CODES of packages/domain (the same codes as DEADLINE_RULE_CODES).
+  readonly ruleCode: DeadlineRuleCode;
   readonly period: string;
   readonly dueDate: string;
 }
 
-// „Срокове“: the deadlines that apply (not dropped), by due date, ДДС before обр. 1 и обр. 6 on one day.
+// „Срокове“: the deadlines that apply (not dropped), by due date, on one day in the order of the rules
+// (DEADLINE_RULE_CODES: ДДС before обр. 1 и обр. 6).
 export async function listDeadlines(tx: Tx): Promise<DeadlineView[]> {
   return tx.query<DeadlineView>(
     `select id::text as id, rule_code as "ruleCode", period, due_date::text as "dueDate"
        from app.deadlines where company_id = $1 and status <> 'dropped'
-      order by due_date, case rule_code when 'vat_return' then 0 else 1 end, period`,
-    [tx.companyId],
+      order by due_date, array_position($2::text[], rule_code), period`,
+    [tx.companyId, DEADLINE_RULE_CODES],
   );
 }
 
@@ -171,7 +173,7 @@ export interface TaskRow {
   readonly title: string | null;
   readonly severity: FindingSeverity | null;
   readonly checkCode: string | null;
-  readonly ruleCode: string | null;
+  readonly ruleCode: DeadlineRuleCode | null;
 }
 
 // The open tasks of the company, with the rule of their deadline. The order is the service's (ADR-010).

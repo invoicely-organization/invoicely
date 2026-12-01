@@ -149,8 +149,6 @@ export class ChecksService {
       return withIdempotency(tx, { key, action, body: input, companyId, at }, 200, async () => {
         const before = await this.find(tx, findingId);
         const dismissed = await repository.dismissFinding(tx, { id: findingId, ...input, at });
-        // INV-86 К9: a finding marked „Наред е“ closes its task, in the same transaction.
-        if (dismissed) await this.handOver(tx);
         if (!dismissed) {
           throw new AppError({
             code: 'VERSION_CONFLICT',
@@ -159,6 +157,8 @@ export class ChecksService {
             details: { current: view(before) },
           });
         }
+        // INV-86 К9: a finding marked „Наред е“ closes its task, in the same transaction.
+        await this.handOver(tx);
         return view(await this.find(tx, findingId));
       });
     });

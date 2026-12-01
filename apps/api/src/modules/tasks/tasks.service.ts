@@ -7,6 +7,7 @@ import {
   daysUntil,
   deadlineUrgency,
   type DeadlineRuleVersion,
+  LEGAL_DEADLINE_CODES,
   sofiaDate,
 } from '@invoicely/domain/calendar';
 import { compareTasks, findingMakesTask, taskPriority } from '@invoicely/domain/tasks';
@@ -32,8 +33,6 @@ export interface OpenFinding {
   readonly message: string;
   readonly period: string | null;
 }
-
-const RULE_RANK: Readonly<Record<string, number>> = { vat_return: 0, nra_forms_1_6: 1 };
 
 // The scenarios of module tasks (ADR-010 "Задачи"; ADR-002 §6, §9; INV-86); the only writer of deadlines, tasks and
 // company_states (ADR-011).
@@ -144,7 +143,7 @@ export class TasksService {
         const daysLeft = daysUntil(today, d.dueDate);
         return {
           id: d.id,
-          ruleCode: d.ruleCode as DeadlineList['items'][number]['ruleCode'],
+          ruleCode: d.ruleCode,
           period: d.period,
           dueDate: d.dueDate,
           daysLeft,
@@ -167,7 +166,8 @@ export class TasksService {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const today = sofiaDate(this.clock.now());
       const items = (await repository.listOpenTasks(tx))
-        .map((t) => ({ t, rank: RULE_RANK[t.ruleCode ?? ''] ?? 0 }))
+        // Two deadlines of one day keep the order of the rules (ДДС before обр. 1 и обр. 6).
+        .map((t) => ({ t, rank: t.ruleCode === null ? 0 : LEGAL_DEADLINE_CODES.indexOf(t.ruleCode) }))
         .sort((a, b) =>
           compareTasks(
             { dueDate: a.t.dueDate, priority: a.t.priority, severity: a.t.severity, rank: a.rank },
@@ -184,7 +184,7 @@ export class TasksService {
             dueDate: t.dueDate,
             daysLeft,
             urgency: daysLeft === null ? null : deadlineUrgency(daysLeft),
-            ruleCode: t.kind === 'deadline' ? (t.ruleCode as TaskList['items'][number]['ruleCode']) : null,
+            ruleCode: t.kind === 'deadline' ? t.ruleCode : null,
             checkCode: t.checkCode,
             message: t.kind === 'finding' ? t.title : null,
             severity: t.severity,

@@ -20,7 +20,8 @@ function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
 
-function daysInMonth(year: number, month: number): number {
+// The days of a month: 28 to 31.
+export function daysInMonth(year: number, month: number): number {
   if (month === 2) return isLeapYear(year) ? 29 : 28;
   return [4, 6, 9, 11].includes(month) ? 30 : 31;
 }
@@ -170,9 +171,37 @@ export function dueDate(rule: DeadlineRuleInput, period: YearMonth, holidays: It
 // The limits of a start date are not here: they are in packages/shared (checkStartDate), so the form of the web checks
 // the same as the api.
 
-function monthIndex(value: YearMonth): number {
+// A month as a number that grows by 1 a month (year * 12 + month - 1), and back: for the arithmetic of months.
+export function monthIndex(value: YearMonth): number {
   const { year, month } = parseYearMonth(value);
   return year * 12 + month - 1;
+}
+
+export function monthOfIndex(index: number): YearMonth {
+  return `${pad(Math.floor(index / 12), 4)}-${pad((index % 12) + 1, 2)}`;
+}
+
+// The same day `months` months later; the last day of that month when it has no such day (30.11.2026 + 3 is
+// 28.02.2027).
+export function addMonthsToDate(date: LocalDate, months: number): LocalDate {
+  const { year, month, day } = parseLocalDate(date);
+  const index = year * 12 + month - 1 + months;
+  const y = Math.floor(index / 12);
+  const m = (index % 12) + 1;
+  return formatDate({ year: y, month: m, day: Math.min(day, daysInMonth(y, m)) });
+}
+
+// The number of the day since 01.03.0000 of the proleptic Gregorian calendar (integer arithmetic only).
+function dayNumber(date: LocalDate): number {
+  const { year, month, day } = parseLocalDate(date);
+  const y = month <= 2 ? year - 1 : year;
+  const m = month <= 2 ? month + 9 : month - 3;
+  return 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + Math.floor((153 * m + 2) / 5) + day - 1;
+}
+
+// The days from `from` to `to`: 0 the same day, 1 the next, -14 fourteen days before.
+export function daysBetween(from: LocalDate, to: LocalDate): number {
+  return dayNumber(to) - dayNumber(from);
 }
 
 // The months that get a row in `periods` (one per kind): from the month of the start date to the month after today's
@@ -184,7 +213,7 @@ export function companyPeriods(startDate: LocalDate, today: LocalDate): YearMont
   const months: YearMonth[] = [];
   const last = monthIndex(today.slice(0, 7)) + 1;
   for (let i = monthIndex(startDate.slice(0, 7)); i <= last; i += 1) {
-    months.push(`${pad(Math.floor(i / 12), 4)}-${pad((i % 12) + 1, 2)}`);
+    months.push(monthOfIndex(i));
   }
   return months;
 }

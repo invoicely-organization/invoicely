@@ -45,7 +45,7 @@ export async function deadlineFacts(tx: CompanyTx | SystemCompanyTx): Promise<Co
 }
 
 // The ids of every company, for the jobs of the night (tasks.nightly, INV-86): only a transaction of the system, through
-// the function of migration 0018 (RLS shows the system no company without app.company_id).
+// the function of migration 0020 (RLS shows the system no company without app.company_id).
 export async function idsForJobs(tx: SystemTx): Promise<string[]> {
   const rows = await tx.query<{ id: string }>('select id::text as id from app.company_ids_for_jobs() as id');
   return rows.map((r) => r.id);
