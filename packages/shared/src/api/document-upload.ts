@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { DOCUMENT_DIRECTIONS } from '../enums.ts';
-import { DOCUMENT_FIELD_ERROR_MESSAGES } from './documents.ts';
-import { companyParamsSchema, uuidSchema } from './primitives.ts';
+import { REQUIRED_FIELD_MESSAGE, companyParamsSchema, uuidSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
 // The upload of a document (INV-133; ADR-002 §9 "Файлове" and "Документи"): the browser asks for a signed address,
@@ -18,9 +17,8 @@ export const MAX_FILES_PER_UPLOAD = 50;
 export const PAYMENT_METHODS = ['card', 'cash', 'bank'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-// The texts of the field errors (ADR-002 §8: the messages are in Bulgarian).
-// „Задължително поле“ is the message of the existing code REQUIRED (INV-116); `fieldErrorsOf` gives it that code.
-export const REQUIRED_FIELD_MESSAGE = DOCUMENT_FIELD_ERROR_MESSAGES.REQUIRED;
+// The texts of the field errors (ADR-002 §8: the messages are in Bulgarian). „Задължително поле“ is
+// REQUIRED_FIELD_MESSAGE of primitives.ts; `fieldErrorsOf` gives it the code REQUIRED (as the document of INV-116).
 export const UNSUPPORTED_FILE_TYPE_MESSAGE = 'Форматът не се поддържа. Качи PDF, JPG или PNG.';
 export const FILE_TOO_LARGE_MESSAGE = 'Файлът е над 20 MB.';
 export const FILE_EMPTY_MESSAGE = 'Файлът е празен.';

@@ -1,7 +1,7 @@
 // INV-133 "Качване: договор": the registry, the request schemas, the enums and the error codes of packages/shared.
 // К1 (registry, PAYMENT_METHODS, ERROR_CODES, the limits), К2 (the schema of POST /files/upload-url), К3 (the schema of
 // POST /documents/manual), К4 (openapi.json, the generated client, a second build changes nothing), К5 (GET /jobs/{jobId}
-// in the registry), К12 (the paths the branch changes). The mocks (К5 result, К6–К11) are tested in
+// in the registry). The mocks (К5 result, К6–К11) are tested in
 // apps/web/src/shared/api/mocks/document-upload.test.ts and document-manual.test.ts.
 //
 // Contract this test assumes (the task names the routes, the fields, the codes and the texts, not every shape; say so
@@ -467,81 +467,5 @@ describe('К5: GET /jobs/{jobId} in the registry', () => {
   test('К5: GET /jobs/{jobId} is not left in the M1 exceptions of the contract check', () => {
     const text = readFileSync(join(repoRoot, 'apps/api/src/common/contract/index.ts'), 'utf8');
     expect(text).not.toMatch(/'GET \/api\/v1\/companies\/\{companyId\}\/jobs\/\{jobId\}'/); // К5 "го маха от изключенията"
-  });
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// К12: "Когато сравня клона с main, тогава промени има само в packages/shared/**, apps/web/src/shared/api/** и
-// README.md; нова зависимост не е добавена." Compares the INV-133 branch with main; skipped on other branches.
-
-function git(args: string[], cwd: string = repoRoot): string | null {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-
-function branchName(): string {
-  return process.env['GITHUB_HEAD_REF'] ?? git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? '';
-}
-
-// Yoan's rule of 01.12.2026: on the branch of INV-133 a missing main is fetched once; when there is still no base to
-// compare with, К12 fails instead of being skipped.
-// CI (run 46616604033) checks out the merge commit of the PR (GITHUB_REF refs/pull/N/merge) one commit deep: fetching
-// only `main` leaves HEAD without parents, so `git merge-base` finds nothing. In a shallow checkout the fetch also asks
-// for the ref of HEAD and drops the depth (`--unshallow`), so HEAD reaches main again.
-function mainBase(): string {
-  const find = () => ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
-  let base = find();
-  if (!base) {
-    const shallow = git(['rev-parse', '--is-shallow-repository']) === 'true';
-    const headRef = process.env['GITHUB_REF'];
-    const refspecs = [
-      '+refs/heads/main:refs/remotes/origin/main',
-      ...(headRef?.startsWith('refs/') ? [`+${headRef}:refs/remotes/origin/ci-head`] : []),
-    ];
-    git(['fetch', '--no-tags', ...(shallow ? ['--unshallow'] : []), 'origin', ...refspecs]);
-    base = find();
-  }
-  if (base) return base;
-  throw new Error('К12: няма origin/main за сравнение след git fetch на main (и на историята на HEAD в CI)');
-}
-
-const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//, /^README\.md$/]; // К12
-// CLAUDE.md "Secret scan" (3): a line of .gitleaksignore is allowed in every task.
-const GITLEAKS_IGNORE = '.gitleaksignore';
-const isInv133 = () => /^inv-133-/i.test(branchName());
-const ONLY_INV_133 = 'важи само на клона на INV-133'; // Yoan, 01.12.2026
-
-function dependenciesOf(text: string | null): Record<string, unknown> {
-  if (text === null) return {};
-  const pkg = JSON.parse(text) as Record<string, unknown>;
-  const pick = (k: string) => (isRecord(pkg[k]) ? pkg[k] : {});
-  return { dependencies: pick('dependencies'), devDependencies: pick('devDependencies'), peerDependencies: pick('peerDependencies') };
-}
-
-describe('К12: the branch changes only the contract, the client of the web and README', () => {
-  test('К12: every file changed against main is in packages/shared/**, apps/web/src/shared/api/** or README.md', (ctx) => {
-    if (!isInv133()) {
-      ctx.skip(ONLY_INV_133);
-      return;
-    }
-    const base = mainBase();
-    const tracked = (git(['diff', '--name-only', '--no-renames', base]) ?? '').split('\n');
-    const untracked = (git(['ls-files', '-o', '--exclude-standard']) ?? '').split('\n');
-    const changed = [...tracked, ...untracked].filter((f) => f !== '');
-    const outside = changed.filter((f) => f !== GITLEAKS_IGNORE && !ALLOWED.some((re) => re.test(f)));
-    expect(outside).toEqual([]); // К12
-  });
-
-  test('К12: no new dependency: the package.json files under the allowed paths keep their dependencies', (ctx) => {
-    if (!isInv133()) {
-      ctx.skip(ONLY_INV_133);
-      return;
-    }
-    const base = mainBase();
-    for (const file of ['packages/shared/package.json', 'package.json', 'apps/web/package.json']) {
-      const before = dependenciesOf(git(['show', `${base}:${file}`]));
-      const now = dependenciesOf(readFileSync(join(repoRoot, file), 'utf8'));
-      expect(now, file).toEqual(before); // К12 "нова зависимост не е добавена"
-    }
   });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DOCUMENT_FIELD_ERROR_MESSAGES } from './documents.ts';
+import { REQUIRED_FIELD_MESSAGE } from './primitives.ts';
 
 // The error codes of the API (ADR-002 §8 "Грешки": "кодовете са изброими стойности в shared"). A "Договор" task adds
 // the codes of its routes here; there is no second list.
@@ -44,6 +44,10 @@ export const ERROR_CODES = [
   'FILE_ALREADY_HAS_DOCUMENT',
   // INV-116: no such document in the company.
   'DOCUMENT_NOT_FOUND',
+  // INV-135: no such remembered category in the company.
+  'MEMORY_NOT_FOUND',
+  // INV-150: another product of the company has the code.
+  'PRODUCT_CODE_EXISTS',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -63,11 +67,13 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   NOT_FOUND: 404,
   FX_RATE_NOT_FOUND: 404,
   DOCUMENT_NOT_FOUND: 404,
+  MEMORY_NOT_FOUND: 404,
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
   EXTRACTION_IN_PROGRESS: 409,
   START_NUMBER_ALREADY_SET: 409,
   FILE_ALREADY_HAS_DOCUMENT: 409,
+  PRODUCT_CODE_EXISTS: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,
@@ -123,7 +129,7 @@ export function fieldErrorsOf(error: z.ZodError): FieldError[] {
   return error.issues.map((issue) => {
     const params: unknown = 'params' in issue ? issue.params : undefined;
     const own = params !== null && typeof params === 'object' && 'code' in params ? params.code : undefined;
-    const required = issue.message === DOCUMENT_FIELD_ERROR_MESSAGES.REQUIRED;
+    const required = issue.message === REQUIRED_FIELD_MESSAGE;
     return {
       path: issue.path.map(String).join('.'),
       code: typeof own === 'string' ? own : required ? 'REQUIRED' : issue.code,

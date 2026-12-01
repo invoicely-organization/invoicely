@@ -3,6 +3,8 @@
 // INV-115: the api has no reference routes yet (INV-119, INV-122, INV-125).
 // INV-133: the upload of a document and the expense without a document (INV-142, INV-153 make the api).
 // INV-116: the api has no document routes and no /categories yet (INV-128).
+// INV-135: the api has no /company-memory yet (INV-145).
+// INV-150: the api has no products routes yet (INV-156).
 export const enabledResources: readonly string[] = [
   'vat-treatments',
   'fx-rates',
@@ -11,4 +13,6 @@ export const enabledResources: readonly string[] = [
   'document-manual',
   'document',
   'categories',
+  'company-memory',
+  'products',
 ];

@@ -41,6 +41,8 @@ export const documentMockIds = {
   exported: '0193e2d0-0001-7a00-8b00-000000000011',
   voided: '0193e2d0-0001-7a00-8b00-000000000012',
   versionConflict: '0193e2d0-0001-7a00-8b00-000000000013',
+  // INV-135 К8: the next invoice of „Телеком Тест ЕАД“, its category filled from the company memory.
+  telekomCopy: '0193e2d0-0001-7a00-8b00-000000000014',
 } as const;
 
 const MARIA = { id: '0193e2d0-0002-7a00-8b00-000000000001', name: 'Мария Тестова' };
@@ -396,6 +398,38 @@ const SEED: readonly DocumentDto[] = [
     file: { id: fileId(12), originalName: 'faktura-softuer-2.pdf', mime: 'application/pdf', sizeBytes: 60212 },
     extraction: { state: 'done', jobId: jobId(12) },
     updatedAt: CONFLICT_AT,
+  },
+  // INV-135 К8, „копие от Телеком“: the December invoice of „Телеком Тест ЕАД“. The category of its line comes from the
+  // company memory, remembered when the first Телеком document (reviewDone) was confirmed.
+  {
+    ...TELEKOM,
+    id: documentMockIds.telekomCopy,
+    version: 2,
+    number: '0000004630',
+    issueDate: '2026-12-01',
+    taxEventDate: '2026-12-01',
+    dueDate: '2026-12-15',
+    accountingPeriod: '2026-12',
+    vatPeriod: '2026-12',
+    lines: [
+      {
+        ...TELEKOM_LINE,
+        id: lineId(8),
+        description: 'Интернет, декември 2026',
+        fieldSources: {
+          ...TELEKOM_LINE.fieldSources,
+          categoryId: {
+            source: 'memory',
+            origin: { kind: 'previous_document', documentId: documentMockIds.reviewDone },
+            verifiedBy: [],
+          },
+        },
+      },
+    ],
+    file: { id: fileId(13), originalName: 'faktura-telekom-dekemvri.pdf', mime: 'application/pdf', sizeBytes: 48390 },
+    extraction: { state: 'done', jobId: jobId(13) },
+    createdAt: '2026-12-01T09:30:00Z',
+    updatedAt: '2026-12-01T09:31:00Z',
   },
 ];
 

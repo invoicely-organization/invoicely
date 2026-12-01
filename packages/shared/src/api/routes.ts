@@ -1,3 +1,4 @@
+import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
 import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
 import { getJob } from './jobs.ts';
 import {
@@ -8,6 +9,7 @@ import {
   updateDocument,
   voidDocument,
 } from './documents.ts';
+import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
@@ -35,4 +37,14 @@ export const routes: readonly ApiRoute[] = [
   getNextDocument,
   voidDocument,
   listCategories,
+  // INV-135: the company memory, the remembered category of a supplier.
+  listCompanyMemory,
+  forgetCompanyMemory,
+  // INV-150: the products of a company. next-code before {productId}, so a router that matches in order does not read
+  // "next-code" as an id.
+  listProducts,
+  createProduct,
+  getNextProductCode,
+  getProduct,
+  updateProduct,
 ];
