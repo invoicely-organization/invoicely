@@ -2,13 +2,13 @@
 // registers a person and changes the team. Data: seed "Кантора А" with Фирма А ЕООД and Фирма Б ООД; Георги Тестов
 // without an account, email georgi.{прогон}@kantora-test.test; today is 30.11.2026. Фирма Ж ЕООД is added through the
 // route of INV-82 (the step checks what Георги sees, not the form of INV-82).
-import { expect, loggedIn, logIn, test } from '../support/test';
+import { expect, logIn, test } from '../support/test';
 import { isLocal, web, webUrl } from '../support/env';
 import { newPassword, uniqueEmail } from '../support/kantora';
 import { openRegistration, R, registrationForm, topBar } from '../support/registration';
 import {
-  createCompany, E, FIRMA_A, FIRMA_B, FIRMA_ZH, GEORGI, inviteOnScreen, MARIA, membershipsOf, openDialog, openTeam,
-  rowOf, tokenFor, workspacesCreatedBy,
+  confirmAndLogIn, confirmRemoval, createCompany, E, FIRMA_A, FIRMA_B, FIRMA_ZH, GEORGI, inviteOnScreen, MARIA,
+  membershipsOf, openTeam, rowOf, tokenFor, workspacesCreatedBy,
 } from '../support/team';
 import { query } from '../support/db';
 
@@ -40,7 +40,7 @@ test('S-10 Каня колега: еднакви права и премахва�
       await expect(page.getByRole('combobox')).toHaveCount(0); // К1
       await inviteOnScreen(page, georgiEmail);
       await expect(page.getByRole('button', { name: E.copyLink, exact: true })).toBeVisible(); // К1
-      await expect(page.getByText(E.validUntil('07.12.2026'))).toBeVisible(); // К1
+      await expect(page.getByRole('status').getByText(E.validUntil('07.12.2026'))).toBeVisible(); // К1
       const shown = await page.evaluate(
         () => `${document.body.innerText} ${[...document.querySelectorAll('input, textarea')].map((i) => (i as HTMLInputElement).value).join(' ')}`,
       );
@@ -58,13 +58,7 @@ test('S-10 Каня колега: еднакви права и премахва�
       await f.password.fill(georgiPassword);
       await f.submit.click();
       await expect(g.getByText(R.sent(georgiEmail))).toBeVisible();
-      await g.goto(await mail.confirmationLink(georgiEmail)).catch(() => undefined);
-      await g.goto(link);
-      if ((await loggedIn(g).count()) === 0) {
-        await logIn(g, { email: georgiEmail, password: georgiPassword });
-        if (!g.url().startsWith(link)) await g.goto(link);
-      }
-      await g.getByRole('button', { name: /^Приеми/ }).click({ timeout: 3_000 }).catch(() => undefined);
+      await confirmAndLogIn(g, await mail.confirmationLink(georgiEmail), { email: georgiEmail, password: georgiPassword });
       await expect(topBar(g)).toContainText(R.workspaceOf('Кантора А')); // К4
       const [u] = await query<{ id: string }>('select id::text as id from auth.users where email = $1', [georgiEmail]);
       expect((await membershipsOf(u?.id ?? '')).map((m) => m.workspaceId)).toEqual([maria.workspaceId]); // К4
@@ -96,9 +90,7 @@ test('S-10 Каня колега: еднакви права и премахва�
     await test.step('7. Мария натиска „Премахни“ до Георги: „Да премахна ли Георги Тестов от кантората? …“; потвърждава', async () => {
       await page.reload();
       await rowOf(page, GEORGI).getByRole('button', { name: E.remove, exact: true }).click();
-      const dialog = openDialog(page);
-      await expect(dialog).toContainText(E.removeQuestion(GEORGI)); // К12
-      await dialog.getByRole('button').filter({ hasNotText: 'Откажи' }).last().click();
+      await confirmRemoval(page, GEORGI); // К12
       await expect(rowOf(page, GEORGI)).toHaveCount(0);
     });
 

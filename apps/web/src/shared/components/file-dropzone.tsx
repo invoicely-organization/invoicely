@@ -88,7 +88,7 @@ export function FileDropzone({
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       className={cn(
-        'flex w-full min-w-0 flex-col items-center gap-3 rounded-lg border-2 border-dashed border-input bg-background p-6 text-center',
+        'flex w-full min-w-0 flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-input bg-background p-card text-center',
         dragging && 'border-primary bg-accent',
         disabled && 'opacity-50',
         className,

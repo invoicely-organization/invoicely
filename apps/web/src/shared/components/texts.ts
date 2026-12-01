@@ -44,6 +44,12 @@ export const formTexts = {
   suggestions: 'Предложения',
 } as const;
 
+// The window of a conflict of versions (ADR-001 §11).
+export const conflictTexts = {
+  keepMine: 'Запиши моите промени върху новата версия',
+  dropMine: 'Отхвърли моите промени',
+} as const;
+
 // INV-105: the texts of FileViewer.
 export const fileViewerTexts = {
   toolbar: 'Файл',

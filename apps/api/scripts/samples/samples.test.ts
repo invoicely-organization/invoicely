@@ -1,4 +1,5 @@
-// INV-118: the sample documents, their generator and samples.json (К1–К13; К14 is e2e/sample-documents-scope.test.mjs).
+// INV-118: the sample documents, their generator and samples.json (К1–К13; К14, what the
+// task's branch changed, has no test).
 //
 // The contract these tests set (the task names the folder, the command and the fields; the names below are decided here):
 // - `pnpm --filter @invoicely/api samples:generate` writes the ten files and samples.json into

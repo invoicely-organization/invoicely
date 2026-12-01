@@ -1,11 +1,16 @@
-import { createRoute, redirect } from '@tanstack/react-router';
-import { z } from 'zod';
-import { RegistrationScreen } from '../screens/registration';
+import { createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { hasSession } from '../shared/auth';
 import { rootRoute } from './root';
 
 // "/register?redirect=<path>" (INV-80; INV-85: from the link of an invitation, back to it after the confirmation).
-const registerSearch = z.object({ redirect: z.string().optional().catch(undefined) });
+// Checked by hand, not with zod: this file is in the initial load, and zod is not (ADR-001 §15: 200 KB).
+function registerSearch(search: Record<string, unknown>): { redirect?: string } {
+  return typeof search['redirect'] === 'string' ? { redirect: search['redirect'] } : {};
+}
+
+// Not part of the initial load (shell, login, dashboard): the screen is a separate file, loaded the first time the
+// address is opened (ADR-001 §15).
+const RegistrationScreen = lazyRouteComponent(() => import('../screens/registration'), 'RegistrationScreen');
 
 // Already logged in: the workspace, not the form.
 export const registerRoute = createRoute({

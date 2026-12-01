@@ -1,6 +1,6 @@
 // The tables of module workspaces (ADR-011): users, workspaces, workspace_members, invitations, company_access. Columns:
 // ADR-003 §3. RLS, the grants and the audit triggers of these tables are in the SQL migrations (ADR-003 §23).
-import { COMPANY_ACCESS_ROLES, INVITATION_ROLES, WORKSPACE_MEMBER_ROLES } from '@invoicely/shared';
+import { WORKSPACE_MEMBER_ROLES } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns, oneOf } from '../app-schema.js';
@@ -47,10 +47,18 @@ export const workspaceMembers = app.table(
   ],
 );
 
+// The kind of an invitation (ADR-004 "Покани"): to the team (`accountant`, in v1 always with all companies and the
+// rights of the one who invites) or as the owner of exactly one company (`company_owner`). Kept here, not in
+// packages/shared, as COMPANY_ACCESS_ROLES below.
+export const INVITATION_ROLES = ['accountant', 'company_owner'] as const;
+export type InvitationRole = (typeof INVITATION_ROLES)[number];
+
 // "Покана" (Речник; ADR-004 "Покани", ADR-003 §3): to the team (role accountant, in v1 always with all companies) or as
 // the owner of one company (role company_owner with company_id). Only the hash of the token is kept, so the link cannot
 // be rebuilt from the database (INV-85 К3). Valid 7 days, used once (accepted_at); a cancelled one has cancelled_at.
-// (created_by, idempotency_key): a repeated request with the same Idempotency-Key makes no second invitation.
+// (created_by, idempotency_key): a repeated request with the same Idempotency-Key makes no second invitation; the
+// answer is not kept in idempotency_keys, because it holds the link. company_id points to app.companies (module
+// companies); the foreign key is in the migration.
 export const invitations = app.table(
   'invitations',
   {
@@ -79,17 +87,19 @@ export const invitations = app.table(
   ],
 );
 
-// "Достъп до фирма" (Речник; ADR-004 "Достъпът е запис на ниво фирма"): the right of one user to one company, with a
-// role. The guard and RLS check only this row; taking it away fills revoked_at (and revoked_by) and holds from the next
-// request. workspace_id is the workspace the access was given through: a member who leaves it loses these (ADR-004
-// "Роли"). One active access of a user to a company. The foreign key to companies comes with the table companies.
+// The role of a user in one company (ADR-004 "Роли"): `accountant` works with the company, `company_owner` only views
+// his own (after v1). Kept here, not in packages/shared, until a "Договор" task puts the access into the contract.
+export const COMPANY_ACCESS_ROLES = ['accountant', 'company_owner'] as const;
+export type CompanyAccessRole = (typeof COMPANY_ACCESS_ROLES)[number];
+
+// "Достъп до фирма" (Речник): the right of one user to one company, with a role. The access guard of the api and RLS
+// check only this table (ADR-004 "Достъпът е запис на ниво фирма"). One active access of a user to a company; a revoked
+// one keeps revoked_at. company_id points to app.companies (module companies); the foreign key is in the migration, so
+// this schema does not import the tables of another module.
 export const companyAccess = app.table(
   'company_access',
   {
     ...editableRowColumns(),
-    workspaceId: uuid('workspace_id')
-      .notNull()
-      .references(() => workspaces.id),
     companyId: uuid('company_id').notNull(),
     userId: uuid('user_id')
       .notNull()
@@ -97,14 +107,10 @@ export const companyAccess = app.table(
     role: text('role', { enum: COMPANY_ACCESS_ROLES }).notNull(),
     grantedBy: uuid('granted_by').notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
-    revokedBy: uuid('revoked_by'),
   },
   (t) => [
-    uniqueIndex('company_access_company_id_user_id_active_key')
-      .on(t.companyId, t.userId)
-      .where(sql`${t.revokedAt} is null`),
+    uniqueIndex('company_access_company_id_user_id_key').on(t.companyId, t.userId).where(sql`revoked_at is null`),
     index('company_access_user_id_company_id_idx').on(t.userId, t.companyId),
-    index('company_access_workspace_id_idx').on(t.workspaceId),
     check('company_access_role_check', oneOf(t.role, COMPANY_ACCESS_ROLES)),
   ],
 );

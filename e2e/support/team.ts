@@ -11,14 +11,14 @@
 // - GET /api/v1/workspaces/{workspaceId}/members -> { items: [{ userId, fullName, email, role }] }.
 // - DELETE /api/v1/workspaces/{workspaceId}/members/{userId} -> 2xx: removal, or leaving when it is one's own id.
 // - POST /api/v1/invitations/{token}/accept -> 2xx; a refusal is { error: { code, message } } (ADR-002 §8).
-// - The companies of INV-82: POST /api/v1/workspaces/{workspaceId}/companies with Idempotency-Key and { eik, name }
-//   -> 201 { id }; GET /api/v1/companies/{companyId} -> 200 { id, version } or 403; PATCH /api/v1/companies/{companyId}
-//   with { phone, version } is a write.
+// - The companies of INV-82 (e2e/support/companies.ts): `createCompany`; GET /api/v1/companies/{companyId} -> 200
+//   { id, version } or 403; PATCH /api/v1/companies/{companyId} with { phone, version } is a write.
 // - Tables (ADR-003 §3): app.invitations (id, workspace_id, email, role, token_hash, expires_at, accepted_at),
 //   app.workspace_members (role, all_companies), app.workspaces (closed_at), app.companies (workspace_id),
 //   app.company_access (company_id, user_id, role, revoked_at).
 import { randomUUID } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { type CompanyInput, createCompany, FIRMA_A, FIRMA_B, FIRMA_V } from './companies';
 import { inTx, query } from './db';
 import { apiUrl } from './env';
 import { createAuthUser, newPassword, uniqueEmail, type Kantora, type LoginCredentials } from './kantora';
@@ -49,11 +49,10 @@ export const E = {
 export const MARIA = 'Мария Тестова';
 export const GEORGI = 'Георги Тестов';
 export const IVAN = 'Иван Тестов';
-// Made-up EIKs with a correct check digit (weights 1..8, then 3..10, mod 11).
-export const FIRMA_A = { name: 'Фирма А ЕООД', eik: '204567893' };
-export const FIRMA_B = { name: 'Фирма Б ООД', eik: '131234568' };
-export const FIRMA_ZH = { name: 'Фирма Ж ЕООД', eik: '175074752' };
-export const FIRMA_V = { name: 'Фирма В ЕООД', eik: '203119876' };
+// The companies of the seeds and their creation are those of INV-82; Фирма Ж ЕООД is the one added after the
+// invitation (a made-up ЕИК with a correct check digit).
+export { createCompany, FIRMA_A, FIRMA_B, FIRMA_V };
+export const FIRMA_ZH: CompanyInput = { name: 'Фирма Ж ЕООД', eik: '175074752', startDate: '2026-11-01' };
 
 export interface ApiAnswer {
   status: number;
@@ -125,15 +124,6 @@ export async function invite(token: string, workspaceId: string, body: Record<st
 
 export function accept(token: string, invitationToken: string): Promise<ApiAnswer> {
   return call(token, 'POST', `/invitations/${encodeURIComponent(invitationToken)}/accept`);
-}
-
-export async function createCompany(token: string, workspaceId: string, company: { name: string; eik: string }): Promise<string> {
-  const r = await call(token, 'POST', `/workspaces/${workspaceId}/companies`, { eik: company.eik, name: company.name });
-  const id = field(r.body, 'id');
-  if (r.status !== 201 || typeof id !== 'string') {
-    throw new Error(`creating ${company.name} (INV-82): HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 400)}`);
-  }
-  return id;
 }
 
 // A write on a company (INV-82 PATCH /companies/{companyId}): reads the version and changes the phone.
@@ -251,4 +241,21 @@ export function rowOf(page: Page, text: string) {
 // The open dialog (ConfirmDialog of INV-111: role "alertdialog" or "dialog").
 export function openDialog(page: Page) {
   return page.getByRole('alertdialog').or(page.getByRole('dialog')).first();
+}
+
+// Answers the question of „Премахни“ with its action, by name (the dialog also has „Откажи“ and the X).
+export async function confirmRemoval(page: Page, fullName: string): Promise<void> {
+  const dialog = openDialog(page);
+  await expect(dialog).toContainText(E.removeQuestion(fullName)); // К12
+  await dialog.getByRole('button', { name: E.remove, exact: true }).click();
+}
+
+// The invitee comes back from the letter of the confirmation: its link leads to the login, which leads back to the
+// invitation (К4: "потвърдя го и вляза"). Nothing here opens the invitation link again.
+export async function confirmAndLogIn(page: Page, confirmationLink: string, who: LoginCredentials): Promise<void> {
+  await page.goto(confirmationLink);
+  await expect(page).toHaveURL(/\/login\?redirect=/);
+  await page.getByLabel(E.email, { exact: true }).fill(who.email);
+  await page.getByLabel('Парола', { exact: true }).fill(who.password);
+  await page.getByRole('button', { name: 'Вход', exact: true }).click();
 }

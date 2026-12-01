@@ -11,8 +11,8 @@ import { query } from '../support/db';
 import { newPassword, uniqueEmail, type Kantora } from '../support/kantora';
 import { openRegistration, R, registrationForm, topBar } from '../support/registration';
 import {
-  accept, accessOf, call, createCompany, E, errorOf, FIRMA_A, FIRMA_B, FIRMA_V, FIRMA_ZH, GEORGI, invite,
-  inviteOnScreen, invitationsFor, itemsOf, IVAN, MARIA, membershipsOf, openDialog, openTeam, personWithoutWorkspace,
+  accept, accessOf, call, confirmAndLogIn, confirmRemoval, createCompany, E, errorOf, FIRMA_A, FIRMA_B, FIRMA_V, FIRMA_ZH,
+  GEORGI, invite, inviteOnScreen, invitationsFor, itemsOf, IVAN, MARIA, membershipsOf, openTeam, personWithoutWorkspace,
   rowOf, seedMember, tokenFor, workspacesCreatedBy, writeCompany, type Person,
 } from '../support/team';
 import type { Browser, Page } from '@playwright/test';
@@ -74,7 +74,7 @@ test('К1: "Покани" with a colleague\'s email shows the link, "Копир�
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await inviteOnScreen(page, email, true); // К1: "Двоен клик на „Покани“"
   await expect(page.getByRole('button', { name: E.copyLink, exact: true })).toBeVisible(); // К1
-  await expect(page.getByText(E.validUntil('07.12.2026'))).toBeVisible(); // К1: "днес е 30.11.2026"
+  await expect(page.getByRole('status').getByText(E.validUntil('07.12.2026'))).toBeVisible(); // К1: "днес е 30.11.2026"
   const shown = await page.evaluate(
     () => `${document.body.innerText} ${[...document.querySelectorAll('input, textarea')].map((i) => (i as HTMLInputElement).value).join(' ')}`,
   );
@@ -163,13 +163,7 @@ test('К4: the link in a private window, a registration with the invited email, 
     await f.password.fill(password);
     await f.submit.click();
     await expect(page.getByText(R.sent(email))).toBeVisible();
-    await page.goto(await mail.confirmationLink(email)).catch(() => undefined);
-    await page.goto(inv.link);
-    if ((await loggedIn(page).count()) === 0) {
-      await logIn(page, { email, password });
-      if (!page.url().startsWith(inv.link)) await page.goto(inv.link);
-    }
-    await page.getByRole('button', { name: /^Приеми/ }).click({ timeout: 3_000 }).catch(() => undefined);
+    await confirmAndLogIn(page, await mail.confirmationLink(email), { email, password }); // К4: "потвърдя го и вляза"
     await expect(topBar(page)).toContainText(R.workspaceOf('Кантора А')); // К4: "в моята кантора"
   } finally {
     await ctx.close();
@@ -379,9 +373,7 @@ test('К12: removing the colleague after "Да премахна ли Георг�
     await mariaInBrowser(page, maria);
     await openTeam(page);
     await rowOf(page, GEORGI).getByRole('button', { name: E.remove, exact: true }).click();
-    const dialog = openDialog(page);
-    await expect(dialog).toContainText(E.removeQuestion(GEORGI)); // К12
-    await dialog.getByRole('button').filter({ hasNotText: 'Откажи' }).last().click();
+    await confirmRemoval(page, GEORGI); // К12
     await expect(rowOf(page, GEORGI)).toHaveCount(0);
     // К12: "при следващото си действие": the same login, no new token.
     for (const id of [a, b]) expect((await call(georgiToken, 'GET', `/companies/${id}`)).status).toBe(403);

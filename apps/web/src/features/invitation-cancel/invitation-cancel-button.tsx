@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type PendingInvitation, teamKeys } from '../../entities/team';
-import { apiFetch } from '../../shared/api';
+import { ApiError, apiFetch } from '../../shared/api';
 import { Button } from '../../shared/ui/button';
+import { toast } from '../../shared/ui/sonner';
 import { invitationCancelTexts } from './texts';
 
 interface InvitationCancelButtonProps {
@@ -10,42 +11,40 @@ interface InvitationCancelButtonProps {
   readonly invitation: PendingInvitation;
 }
 
-// "Отмени" next to a pending invitation (INV-85 "Какво правим"): its link then shows "Поканата е отменена" (К7).
+// "Отмени" next to a pending invitation (INV-85 "Какво правим"): its link then shows "Поканата е отменена" (К7). A
+// second click before the answer sends nothing; a failure is a notification, and the list shows what is true now.
 export function InvitationCancelButton({ workspaceId, invitation }: InvitationCancelButtonProps) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
 
   async function cancel(): Promise<void> {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
-    setError(null);
     try {
       await apiFetch<unknown>(
         `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/invitations/${encodeURIComponent(invitation.id)}`,
         { method: 'DELETE' },
       );
-      await queryClient.invalidateQueries({ queryKey: teamKeys.invitations(workspaceId) });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      toast.error(e instanceof ApiError ? e.message : invitationCancelTexts.notCancelled);
     } finally {
+      await queryClient.invalidateQueries({ queryKey: teamKeys.invitations(workspaceId) });
       inFlight.current = false;
       setPending(false);
     }
   }
 
   return (
-    <>
-      <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => void cancel()}>
-        {invitationCancelTexts.cancel}
-      </Button>
-      {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-disabled={pending}
+      onClick={() => void cancel()}
+    >
+      {invitationCancelTexts.cancel}
+    </Button>
   );
 }

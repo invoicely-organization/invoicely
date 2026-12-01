@@ -21,13 +21,6 @@ export const ERROR_CODES = [
   // INV-115: no rate of the source up to the date; the file storage has no key on this server.
   'FX_RATE_NOT_FOUND',
   'STORAGE_NOT_CONFIGURED',
-  // INV-85, the team of a workspace (ADR-004 "Регистрация и фирми" т. 5, "Роли", "Покани"): the invitee works in
-  // another workspace; the email is already in the team; the invitation is used, expired or cancelled; the last member
-  // cannot leave, nor can the creator while there are others.
-  'ALREADY_IN_WORKSPACE',
-  'ALREADY_MEMBER',
-  'INVITATION_UNAVAILABLE',
-  'CANNOT_LEAVE',
   // INV-104: the codes several tasks of M3 share. A document with an open blocking finding is not booked; the AI is
   // still reading the document; the document is void; the AI limit of the company is reached; AI is turned off.
   'DOCUMENT_HAS_BLOCKING_FINDING',
@@ -41,6 +34,10 @@ export const ERROR_CODES = [
   'START_NUMBER_REQUIRED',
   // INV-116: no such document in the company.
   'DOCUMENT_NOT_FOUND',
+  // INV-135: no such remembered category in the company.
+  'MEMORY_NOT_FOUND',
+  // INV-150: another product of the company has the code.
+  'PRODUCT_CODE_EXISTS',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -55,14 +52,12 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   NOT_FOUND: 404,
   FX_RATE_NOT_FOUND: 404,
   DOCUMENT_NOT_FOUND: 404,
+  MEMORY_NOT_FOUND: 404,
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
-  ALREADY_IN_WORKSPACE: 409,
-  ALREADY_MEMBER: 409,
-  INVITATION_UNAVAILABLE: 409,
-  CANNOT_LEAVE: 409,
   EXTRACTION_IN_PROGRESS: 409,
   START_NUMBER_ALREADY_SET: 409,
+  PRODUCT_CODE_EXISTS: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,

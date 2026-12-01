@@ -5,7 +5,7 @@ import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { uniqueEmail } from '../support/kantora';
 import { R, topBar } from '../support/registration';
-import { E, inviteOnScreen, MARIA, openDialog, openTeam, rowOf } from '../support/team';
+import { E, inviteOnScreen, MARIA, openTeam, rowOf } from '../support/team';
 import { query } from '../support/db';
 
 test.skip(!isLocal, 'local stack only: the audit is read from the database');
@@ -23,8 +23,6 @@ test('S-18 стъпка 5 (INV-85): Мария кани колега и отме
     await expect(page.getByRole('button', { name: E.copyLink, exact: true })).toBeVisible();
     await page.reload();
     await rowOf(page, email).getByRole('button', { name: E.cancel, exact: true }).click(); // "Какво правим": „Отмени“
-    const dialog = openDialog(page);
-    if (await dialog.isVisible()) await dialog.getByRole('button').filter({ hasNotText: 'Откажи' }).last().click();
     await expect(rowOf(page, email)).toHaveCount(0);
 
     const [inv] = await query<{ id: string }>(

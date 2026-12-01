@@ -1,8 +1,10 @@
 import type { HttpHandler } from 'msw';
 import { categoriesHandlers } from './categories';
+import { companyMemoryHandlers } from './company-memory';
 import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
 import { fxRatesHandlers } from './fx-rates.mocks';
+import { productsHandlers } from './products';
 import { sequencesHandlers } from './sequences.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
 
@@ -13,11 +15,14 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   'vat-treatments': vatTreatmentsHandlers,
   'fx-rates': fxRatesHandlers,
   files: filesHandlers,
+  products: productsHandlers,
   sequences: sequencesHandlers,
   // INV-116: the document of the work screen and the categories (mocks/document.ts and mocks/categories.ts, the names
   // the task gives).
   document: documentHandlers,
   categories: categoriesHandlers,
+  // INV-135: the company memory (mocks/company-memory.ts, the name the task gives).
+  'company-memory': companyMemoryHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.

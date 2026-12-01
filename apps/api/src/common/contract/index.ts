@@ -18,6 +18,12 @@ export const M1_ROUTES: readonly string[] = [
   'POST /api/v1/workspaces/{workspaceId}/invitations',
   'DELETE /api/v1/workspaces/{workspaceId}/invitations/{id}',
   'POST /api/v1/invitations/{token}/accept',
+  // INV-82 adds the routes of companies, the registry by ЕИК and the list of the dashboard of ADR-002 §9 (M1, Фирми).
+  'POST /api/v1/workspaces/{workspaceId}/companies',
+  'GET /api/v1/companies/{companyId}',
+  'PATCH /api/v1/companies/{companyId}',
+  'GET /api/v1/registry/eik/{eik}',
+  'GET /api/v1/workspaces/{workspaceId}/dashboard',
 ];
 
 // К7: throws an Error that names the route and every field, when the body has a field the response schema does not

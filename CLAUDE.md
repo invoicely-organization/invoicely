@@ -20,13 +20,19 @@ comes from, it names the ADR by its title.
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
     `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `Database.withWorkspaceTx` is the
     transaction on the level of a workspace (`WorkspaceTx`, with `app.user_id` and `app.workspace_id`); `uuidV7` makes
-    the ids. `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
+    the ids; `withCompanyTx` (`CompanyTx`, with `app.company_id`) is the transaction of one company and
+    `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
+    (`requireIdempotencyKey`, `withIdempotency`; table `idempotency_keys`) and `common/registry` (`ViesClient`, `VIES_URL`,
+    5 s timeout). `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
+    /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
+    `GET /registry/eik/{eik}`; `modules/dashboard`: `GET /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
+    `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
     and the owner membership in one transaction; a user left with no workspace and no access gets a new one),
     `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
     `DELETE .../members/{userId}`, `GET, POST /workspaces/{workspaceId}/invitations`, `DELETE .../invitations/{id}`,
-    `POST /invitations/{token}/accept` (only the hash of the token is kept; the link is `WEB_ORIGIN/invitations/<token>`),
-    `company_access` and `WorkspacesService.grantNewCompanyAccess(tx, companyId)` for module companies; these are M1
-    routes, listed in `M1_ROUTES` of `common/contract` until they move to the registry. `common/clock` is the one source of
+    `POST /invitations/{token}/accept` (only the hash of the token is kept; the link is `WEB_ORIGIN/invitations/<token>`,
+    `WEB_ORIGIN` of `common/config`); these are M1 routes, listed in
+    `M1_ROUTES` of `common/contract` until they move to the registry. `common/clock` is the one source of
     "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
     test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O. Each area is imported
@@ -73,7 +79,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 - `pnpm test`: `vitest run` over `packages/**` and `apps/**`, then Chromium (`pnpm e2e:chromium`), the `e2e/` suite
   on `node --test`, then `pnpm e2e` (needs Docker; outside CI without Docker the scenarios are skipped).
 - `pnpm e2e`: the Playwright scenarios against the local stack; `pnpm e2e:staging`: the `@smoke` ones against staging.
-- `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" through the api
+- `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" with the companies "Фирма А
+  ЕООД" and "Фирма Б ООД" (made-up ЕИК) through the api
   (`tools/staging/seed.mjs`; idempotent; without the account in the environment or `~/.invoicely/staging-test.env` it
   skips).
 - CI runs `pnpm typecheck`, `pnpm lint` and `pnpm test`; all three must pass on every PR.

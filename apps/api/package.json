@@ -13,6 +13,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
     "@invoicely/db": "workspace:*",
+    "@invoicely/domain": "workspace:*",
     "@invoicely/shared": "workspace:*",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",

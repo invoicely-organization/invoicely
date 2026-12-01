@@ -16,6 +16,9 @@ const commit = z
   .optional()
   .transform((v) => (v === undefined || v.trim() === '' ? 'unknown' : v.trim()));
 
+// The REST service of VIES of the European Commission.
+export const DEFAULT_VIES_URL = 'https://ec.europa.eu/taxation_customs/vies';
+
 const schema = z.object({
   MIGRATIONS_DATABASE_URL: databaseUrl,
   DATABASE_URL: databaseUrl,
@@ -29,6 +32,12 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_WEB_ORIGIN : v.trim().replace(/\/+$/, ''))),
+  // INV-82: the base address of VIES (common/registry); the E2E stack gives its fake one. Without it: the real VIES.
+  VIES_URL: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_VIES_URL : v.trim()))
+    .refine((v) => /^https?:\/\//.test(v), { error: 'is not an http(s):// address' }),
 });
 
 // The web of `pnpm dev`.
@@ -43,6 +52,8 @@ export interface AppConfig {
   readonly testStack: boolean;
   // The address of the web, without a trailing slash.
   readonly webOrigin: string;
+  // The base address of VIES (INV-82).
+  readonly viesUrl: string;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -60,5 +71,6 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     commit: result.data.RENDER_GIT_COMMIT,
     testStack: result.data.INVOICELY_TEST_STACK === 'true',
     webOrigin: result.data.WEB_ORIGIN,
+    viesUrl: result.data.VIES_URL,
   };
 }

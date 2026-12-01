@@ -1,4 +1,5 @@
-import type { CompanyAccessRole, InvitationRole, WorkspaceMemberRole } from '@invoicely/shared';
+import type { WorkspaceMemberRole } from '@invoicely/shared';
+import type { CompanyAccessRole, InvitationRole } from '@invoicely/db/workspaces';
 import type { WorkspaceTx } from '../../common/db/index.js';
 
 // The queries of module workspaces on its tables (ADR-011), private to the module. Every query runs in the transaction
@@ -88,6 +89,30 @@ export async function findWorkspace(tx: WorkspaceTx, workspaceId: string): Promi
     [workspaceId],
   );
   return rows[0] ?? null;
+}
+
+// The members of the workspace who get an access to a new company: the creator and every member with "всички фирми"
+// (ADR-004 "Регистрация и фирми" т. 3; in v1 every member).
+export async function membersForNewCompany(tx: WorkspaceTx, workspaceId: string): Promise<string[]> {
+  const rows = await tx.query<{ userId: string }>(
+    `select user_id::text as "userId" from app.workspace_members
+      where workspace_id = $1 and (all_companies or user_id = $2)
+      order by user_id`,
+    [workspaceId, tx.userId],
+  );
+  return rows.map((r) => r.userId);
+}
+
+// `grantedBy` is the user of the transaction, or the one who invited him when he accepts an invitation.
+export async function insertCompanyAccess(
+  tx: WorkspaceTx,
+  access: { id: string; companyId: string; userId: string; role: CompanyAccessRole; grantedBy?: string; at: Date },
+): Promise<void> {
+  await tx.query(
+    `insert into app.company_access (id, company_id, user_id, role, granted_by, created_at, created_by, updated_at)
+     values ($1, $2, $3, $4, $5, $6, $7, $6)`,
+    [access.id, access.companyId, access.userId, access.role, access.grantedBy ?? tx.userId, access.at, tx.userId],
+  );
 }
 
 // Renames the workspace when its version is still `version` (ADR-003 §1: every change raises the version by 1); false
@@ -251,28 +276,28 @@ export async function invitationByTokenHash(tx: WorkspaceTx, tokenHash: string):
   return rows[0] ?? null;
 }
 
-// The role of the user's active access to a company given through the workspace; null without one.
-export async function ownAccessRole(
+// Whether the company is one of the workspace and the user has an active accountant access to it: only then he invites
+// its owner (ADR-004 "Роли": "Кани собственик на фирма").
+export async function isAccountantOfWorkspaceCompany(
   tx: WorkspaceTx,
   workspaceId: string,
   companyId: string,
-): Promise<CompanyAccessRole | null> {
-  const rows = await tx.query<{ role: CompanyAccessRole }>(
-    `select role from app.company_access
-      where workspace_id = $1 and company_id = $2 and user_id = $3 and revoked_at is null`,
+): Promise<boolean> {
+  const rows = await tx.query<{ found: boolean }>(
+    `select exists (
+       select 1 from app.company_access a
+        where a.company_id = $2 and a.user_id = $3 and a.role = 'accountant' and a.revoked_at is null
+          and app.company_workspace_id(a.company_id) = $1) as found`,
     [workspaceId, companyId, tx.userId],
   );
-  return rows[0]?.role ?? null;
+  return rows[0]?.found === true;
 }
 
-// The companies of the workspace: those its members have an active accountant access to (every company of a workspace
-// has one: its creator and the members with all companies get it when it is created, ADR-004 "Регистрация и фирми"
-// т. 3; the creator of the workspace is never removed).
+// The companies of the workspace, for a member of it (app.workspace_company_ids: a new member has no access to them
+// yet, so he reads them through the function; ADR-004 "Регистрация и фирми" т. 4).
 export async function workspaceCompanyIds(tx: WorkspaceTx, workspaceId: string): Promise<string[]> {
   const rows = await tx.query<{ companyId: string }>(
-    `select distinct company_id::text as "companyId" from app.company_access
-      where workspace_id = $1 and role = 'accountant' and revoked_at is null
-      order by 1`,
+    'select c::text as "companyId" from app.workspace_company_ids($1) as c order by 1',
     [workspaceId],
   );
   return rows.map((r) => r.companyId);
@@ -292,8 +317,7 @@ export async function otherOwnWorkspaces(tx: WorkspaceTx, exceptWorkspaceId: str
     `select w.id::text as id,
             (select count(*)::int from app.workspace_members o where o.workspace_id = w.id and o.user_id <> $1)
               as "otherMembers",
-            (select count(distinct a.company_id)::int from app.company_access a
-              where a.workspace_id = w.id and a.revoked_at is null) as companies,
+            (select count(*)::int from app.workspace_company_ids(w.id)) as companies,
             (select count(*)::int from app.invitations i
               where i.workspace_id = w.id and i.accepted_at is null and i.cancelled_at is null and i.expires_at > $3)
               as "openInvitations"
@@ -313,42 +337,35 @@ export async function closeWorkspace(tx: WorkspaceTx, workspaceId: string, at: D
   );
 }
 
-export async function insertAccess(
-  tx: WorkspaceTx,
-  access: { id: string; workspaceId: string; companyId: string; userId: string; role: CompanyAccessRole; grantedBy: string; at: Date },
-): Promise<void> {
-  await tx.query(
-    `insert into app.company_access (id, workspace_id, company_id, user_id, role, granted_by, created_at, created_by, updated_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $7)
-     on conflict (company_id, user_id) where revoked_at is null do nothing`,
-    [access.id, access.workspaceId, access.companyId, access.userId, access.role, access.grantedBy, access.at, tx.userId],
-  );
-}
-
-export async function markInvitationAccepted(tx: WorkspaceTx, invitationId: string, at: Date): Promise<void> {
-  await tx.query(
+// Marks the invitation as accepted by the user; false when it is no longer open (cancelled or accepted meanwhile).
+export async function markInvitationAccepted(tx: WorkspaceTx, invitationId: string, at: Date): Promise<boolean> {
+  const rows = await tx.query<{ id: string }>(
     `update app.invitations
         set accepted_at = $2, accepted_by = $3, updated_at = $2, version = version + 1
-      where id = $1 and accepted_at is null and cancelled_at is null`,
+      where id = $1 and accepted_at is null and cancelled_at is null
+      returning id::text as id`,
     [invitationId, at, tx.userId],
   );
+  return rows.length === 1;
 }
 
-// The members of the workspace with all companies (ADR-004: in v1 every member), who get the access to a new company.
-export async function allCompaniesMemberIds(tx: WorkspaceTx, workspaceId: string): Promise<string[]> {
-  const rows = await tx.query<{ userId: string }>(
-    `select user_id::text as "userId" from app.workspace_members where workspace_id = $1 and all_companies order by 1`,
-    [workspaceId],
-  );
-  return rows.map((r) => r.userId);
-}
-
-// Takes away every active access a user has through the workspace (ADR-004: "отнемането попълва revoked_at").
+// Takes away every active access of a user to the companies of the workspace (ADR-004: "отнемането попълва
+// revoked_at"; the audit keeps who and when).
 export async function revokeAccess(tx: WorkspaceTx, workspaceId: string, userId: string, at: Date): Promise<void> {
   await tx.query(
     `update app.company_access
-        set revoked_at = $3, revoked_by = $4, updated_at = $3, version = version + 1
-      where workspace_id = $1 and user_id = $2 and revoked_at is null`,
+        set revoked_at = $3, updated_at = $3, version = version + 1
+      where user_id = $2 and revoked_at is null and company_id in (select app.workspace_company_ids($1))`,
+    [workspaceId, userId, at],
+  );
+}
+
+// Cancels the pending invitations a user made in the workspace: a removed member leaves no open link behind.
+export async function cancelInvitationsOf(tx: WorkspaceTx, workspaceId: string, userId: string, at: Date): Promise<void> {
+  await tx.query(
+    `update app.invitations
+        set cancelled_at = $3, cancelled_by = $4, updated_at = $3, version = version + 1
+      where workspace_id = $1 and created_by = $2 and accepted_at is null and cancelled_at is null`,
     [workspaceId, userId, at, tx.userId],
   );
 }

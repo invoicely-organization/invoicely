@@ -5,16 +5,6 @@
 export const WORKSPACE_MEMBER_ROLES = ['workspace_owner', 'accountant'] as const;
 export type WorkspaceMemberRole = (typeof WORKSPACE_MEMBER_ROLES)[number];
 
-// The role of a user in one company (Речник, "Достъп до фирма"; ADR-004 "Роли"): `accountant` is the full access,
-// `company_owner` only reads his own company.
-export const COMPANY_ACCESS_ROLES = ['accountant', 'company_owner'] as const;
-export type CompanyAccessRole = (typeof COMPANY_ACCESS_ROLES)[number];
-
-// The kind of an invitation (ADR-004 "Покани"): to the team (`accountant`, in v1 always with all companies and the
-// rights of the one who invites) or as the owner of exactly one company (`company_owner`).
-export const INVITATION_ROLES = ['accountant', 'company_owner'] as const;
-export type InvitationRole = (typeof INVITATION_ROLES)[number];
-
 // Who acted, in the audit log (ADR-003 §19).
 export const AUDIT_ACTOR_KINDS = ['user', 'system', 'ai'] as const;
 export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];

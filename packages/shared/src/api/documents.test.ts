@@ -1,7 +1,7 @@
 // INV-116 "Документът: договор": the registry, the schemas and the error codes of the document in packages/shared.
 // К1 (registry, openapi.json, Idempotency-Key, a second build changes nothing), К3 (the enums and bricks in one place,
 // the Document schema takes them), К4 (the Document schema), К5 (the PATCH schema), К6 (the void schema), the table
-// "Грешките", К12 (the paths the branch changes). The mocks (К7–К11) and the generated client (К2) are tested in
+// "Грешките". The mocks (К7–К11) and the generated client (К2) are tested in
 // apps/web/src/shared/api/mocks/document.test.ts.
 //
 // Contract this test assumes (the task names the routes, the fields and the texts, not every shape; say so in the PR
@@ -24,10 +24,8 @@
 //   zod issue of the field, its text in `message` (a zod custom issue: `.refine(..., { message, params: { code } })`).
 //   Turning `params.code` into `details.fields[].code` is the api's job (INV-128).
 // - `origin` of FieldSource is not tested here: it is the brick of INV-104 (document-bricks.ts).
-import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import type { z } from 'zod';
@@ -588,73 +586,5 @@ describe('Грешките: the codes, the statuses and the field errors', () =>
   test('a number of 31 characters in PATCH gives TOO_LONG', () => {
     const issues = fieldIssues(bodyOf('patch'), { version: 3, number: '0'.repeat(31) }, 'number');
     expect(issues.map((i) => i.code)).toContain('TOO_LONG'); // "Грешките"; "number | до 30 знака"
-  });
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// К12: "Когато сравня клона с main, тогава промени има само в packages/shared/**, apps/web/src/shared/api/** и
-// README.md. Нова зависимост няма; apps/api не е пипан." Compares the INV-116 branch with main; skipped with a reason on
-// other branches (after the merge, main is HEAD).
-
-function git(args: string[]): string | null {
-  const r = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-
-function branchName(): string {
-  return process.env['GITHUB_HEAD_REF'] ?? git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? '';
-}
-
-// The commit of main to compare with. A local worktree has main: the merge base with it. The `checks` job of CI checks
-// out only the merge commit of the PR (actions/checkout, default depth), so main is fetched here and HEAD is compared
-// with its tip: HEAD is main plus the PR, so the diff is the PR's changes (as e2e/gitleaks-rule.test.mjs does). Main
-// still missing after the fetch is a failure, never a skip (INV-205 К1: a К12 that was not checked does not pass).
-function mainBase(): string {
-  const local = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
-  if (local) return local;
-  git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
-  const tip = git(['rev-parse', '--verify', '--quiet', 'FETCH_HEAD^{commit}']);
-  if (tip === null || tip === '') {
-    throw new Error('К12: no main to compare the branch with, even after git fetch origin main');
-  }
-  return git(['merge-base', 'HEAD', tip]) || tip;
-}
-
-const SKIP_REASON = 'К12 compares only the INV-116 branch with main';
-
-const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//, /^README\.md$/]; // К12
-// CLAUDE.md "Secret scan" (3): a fingerprint line in .gitleaksignore is allowed in every task.
-const GITLEAKS_IGNORE = '.gitleaksignore';
-const FINGERPRINT = /^[0-9a-f]{40}:(packages\/shared\/|apps\/web\/src\/shared\/api\/)[^:]+:[a-z0-9-]+:\d+$/;
-
-describe('К12: the branch changes only the contract, the client of the web and the README', () => {
-  const onBranch = () => /^inv-116\b/i.test(branchName());
-
-  test('К12: every file changed against main is in packages/shared/**, apps/web/src/shared/api/** or README.md', (ctx) => {
-    if (!onBranch()) return ctx.skip(SKIP_REASON);
-    const base = mainBase();
-    const tracked = (git(['diff', '--name-only', '--no-renames', base]) ?? '').split('\n');
-    const untracked = (git(['ls-files', '-o', '--exclude-standard']) ?? '').split('\n');
-    const changed = [...tracked, ...untracked].filter((f) => f !== '');
-    const outside = changed.filter((f) => f !== GITLEAKS_IGNORE && !ALLOWED.some((re) => re.test(f)));
-    expect(outside).toEqual([]); // К12; apps/api and the lockfile are outside
-  });
-
-  test('К12: .gitleaksignore only gains comments and fingerprints of files of this contract', (ctx) => {
-    if (!onBranch()) return ctx.skip(SKIP_REASON);
-    const diff = (git(['diff', '--unified=0', mainBase(), '--', GITLEAKS_IGNORE]) ?? '').split('\n');
-    expect(diff.filter((l) => l.startsWith('-') && !l.startsWith('---'))).toEqual([]);
-    const added = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1).trim());
-    expect(added.filter((l) => l !== '' && !l.startsWith('#') && !FINGERPRINT.test(l))).toEqual([]); // К12
-  });
-
-  test('К12: packages/shared/package.json has the same dependencies as on main', (ctx) => {
-    if (!onBranch()) return ctx.skip(SKIP_REASON);
-    const onMain = git(['show', `${mainBase()}:packages/shared/package.json`]);
-    if (onMain === null) throw new Error('К12: no packages/shared/package.json on main');
-    type Deps = { dependencies?: unknown; devDependencies?: unknown; peerDependencies?: unknown };
-    const pick = (p: Deps) => ({ d: p.dependencies, dev: p.devDependencies, peer: p.peerDependencies });
-    const now = JSON.parse(readFileSync(join(repoRoot, 'packages/shared/package.json'), 'utf8')) as Deps;
-    expect(pick(now)).toEqual(pick(JSON.parse(onMain) as Deps)); // К12 "Нова зависимост няма"
   });
 });

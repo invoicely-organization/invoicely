@@ -1,12 +1,12 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post } from '@nestjs/common';
-import { INVITATION_ROLES } from '@invoicely/shared';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
-import { AppError } from '../../common/errors/index.js';
+import { requireIdempotencyKey } from '../../common/idempotency/index.js';
 import { ZodValidationPipe } from '../../common/validation/index.js';
 import {
   type AcceptedInvitation,
   type CreatedInvitation,
+  INVITATION_ROLES,
   type InvitationView,
   type Me,
   type MemberView,
@@ -43,15 +43,6 @@ const inviteBody = z
     path: ['companyId'],
     error: 'Задължително поле',
   });
-
-// ADR-002 §8: every POST that creates a record carries an Idempotency-Key.
-function idempotencyKeyOf(value: string | undefined): string {
-  const key = value?.trim() ?? '';
-  if (key === '' || key.length > 200) {
-    throw new AppError({ code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400, message: 'Липсва ключ за повторение (Idempotency-Key)' });
-  }
-  return key;
-}
 
 // The input of the routes of M1 (they are in M1_ROUTES of common/contract until they move to the registry of
 // packages/shared). The messages are the texts of INV-80 К11.
@@ -135,8 +126,14 @@ export class WorkspacesController {
     @Body(new ZodValidationPipe(inviteBody)) body: z.infer<typeof inviteBody>,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<CreatedInvitation> {
-    const key = idempotencyKeyOf(idempotencyKey);
-    return this.workspaces.invite(user, params.workspaceId, { email: body.email, role: body.role, companyId: body.companyId ?? null }, key);
+    // ADR-002 §8: every POST that creates a record carries an Idempotency-Key.
+    const key = requireIdempotencyKey(idempotencyKey);
+    return this.workspaces.invite(
+      user,
+      params.workspaceId,
+      { email: body.email, role: body.role, companyId: body.companyId ?? null },
+      key,
+    );
   }
 
   // DELETE /api/v1/workspaces/{workspaceId}/invitations/{id}: „Отмени“.
@@ -157,7 +154,9 @@ export class WorkspacesController {
     @Param(new ZodValidationPipe(tokenParams)) params: z.infer<typeof tokenParams>,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<AcceptedInvitation> {
-    idempotencyKeyOf(idempotencyKey);
+    // The key is required as on every POST that creates a record (ADR-002 §8); the repeat is safe without keeping the
+    // answer, because the invitation is used once.
+    requireIdempotencyKey(idempotencyKey);
     return this.workspaces.acceptInvitation(user, params.token);
   }
 }

@@ -2,4 +2,14 @@
 // "Свързване" of a resource removes it from here; then `pnpm dev:mock` sends its requests to the real api.
 // INV-115: the api has no reference routes yet (INV-119, INV-122, INV-125).
 // INV-116: the api has no document routes and no /categories yet (INV-128).
-export const enabledResources: readonly string[] = ['vat-treatments', 'fx-rates', 'files', 'document', 'categories'];
+// INV-135: the api has no /company-memory yet (INV-145).
+// INV-150: the api has no products routes yet (INV-156).
+export const enabledResources: readonly string[] = [
+  'vat-treatments',
+  'fx-rates',
+  'files',
+  'document',
+  'categories',
+  'company-memory',
+  'products',
+];

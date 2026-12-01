@@ -16,12 +16,15 @@ interface InvitationScreenProps {
 type Session = 'checking' | 'none' | 'present';
 
 // "/invitations/{token}", the link of an invitation (INV-85): without a login, the login or the registration (which
-// leads back here after the confirmation); with a login, the acceptance, then the workspace on "/". The page is outside
-// the frame of the app: the frame asks GET /me, which would give a user without a workspace one of his own (К4).
+// leads back here after the confirmation); with a login, the acceptance, then the workspace on "/". A refusal stays on
+// the page with its text and the two ways out: "Изход" (to come back with the invited email) and "Към началото". The
+// page is outside the frame of the app: the frame asks GET /me, which would give a user without a workspace one of his
+// own (К4). It looks like the login screen: one card on the grey canvas.
 export function InvitationScreen({ token }: InvitationScreenProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session>('checking');
+  const [refused, setRefused] = useState(false);
   const path = `/invitations/${encodeURIComponent(token)}`;
 
   useEffect(() => {
@@ -40,9 +43,12 @@ export function InvitationScreen({ token }: InvitationScreenProps) {
     router.history.replace('/');
   }, [queryClient, router]);
 
+  const onRefused = useCallback(() => setRefused(true), []);
+
   async function logout(): Promise<void> {
     await signOut();
     queryClient.clear();
+    setRefused(false);
     setSession('none');
   }
 
@@ -52,38 +58,38 @@ export function InvitationScreen({ token }: InvitationScreenProps) {
   } else if (session === 'none') {
     body = (
       <>
-        <p className="text-sm text-muted-foreground">{invitationScreenTexts.loginFirst}</p>
+        <p className="text-muted-foreground">{invitationScreenTexts.loginFirst}</p>
         <LoginForm askMe={false} onLoggedIn={() => setSession('present')} />
-        <Link
-          to="/register"
-          search={{ redirect: path }}
-          className="text-center text-sm text-primary underline-offset-4 hover:underline"
-        >
-          {invitationScreenTexts.register}
-        </Link>
+        <Button asChild variant="link" size="sm" className="self-center px-0">
+          <Link to="/register" search={{ redirect: path }}>
+            {invitationScreenTexts.register}
+          </Link>
+        </Button>
       </>
     );
   } else {
     body = (
       <>
-        <InvitationAccept token={token} onAccepted={accepted} />
-        <div className="flex flex-wrap gap-3">
-          <Button type="button" variant="outline" onClick={() => void logout()}>
-            {invitationScreenTexts.logout}
-          </Button>
-          <Link to="/" className="self-center text-sm text-primary underline-offset-4 hover:underline">
-            {invitationScreenTexts.toStart}
-          </Link>
-        </div>
+        <InvitationAccept token={token} onAccepted={accepted} onRefused={onRefused} />
+        {refused && (
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link to="/">{invitationScreenTexts.toStart}</Link>
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void logout()}>
+              {invitationScreenTexts.logout}
+            </Button>
+          </div>
+        )}
       </>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted px-4 py-12">
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-12">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <h1 className="text-2xl font-semibold tracking-tight">{invitationScreenTexts.title}</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">{invitationScreenTexts.title}</h1>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">{body}</CardContent>
       </Card>

@@ -1,6 +1,6 @@
 // INV-189: the secret scan fails on every PR because the fingerprint of the made-up key in
-// e2e/contract-foundation.test.mjs points at a branch commit that the squash merge replaced. This file: К1, К2, К3, К5.
-// К4 ("secret scan" green on the PR) is the CI job itself and has no test here.
+// e2e/contract-foundation.test.mjs points at a branch commit that the squash merge replaced. This file: К1, К2, К3.
+// К4 ("secret scan" green on the PR) is the CI job itself and К5 is what the task's branch changed; neither has a test.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - .gitleaksignore: a comment line starts with '#' (after optional spaces); blank lines are ignored; every other line
@@ -8,16 +8,11 @@
 // - CLAUDE.md is in English, like the rest of the file. The new rule (Какво правим 2) names the comment `gitleaks:allow`
 //   and says it goes on the "same line"; says a fingerprint of a branch commit in `.gitleaksignore` is not used because
 //   of the "squash"; and names `*_KEY`, `*_TOKEN` and `*_SECRET`.
-// - К5 compares this branch with main. It is a property of this PR only, so it runs only on the branch of INV-189
-//   (local branch name or GITHUB_HEAD_REF in CI starting with "inv-189-") and is skipped elsewhere, so it does not fail
-//   later PRs that change other files.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import process from 'node:process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -63,38 +58,4 @@ test('К3: CLAUDE.md says gitleaks:allow on the same line, no branch-commit fing
   for (const suffix of ['_KEY', '_TOKEN', '_SECRET']) {
     assert.ok(text.includes(`*${suffix}`), `К3: CLAUDE.md must name *${suffix}`);
   }
-});
-
-function git(args) {
-  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  return { ok: r.status === 0, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
-}
-
-function branchName() {
-  if (process.env.GITHUB_HEAD_REF) return process.env.GITHUB_HEAD_REF;
-  return git(['rev-parse', '--abbrev-ref', 'HEAD']).out;
-}
-
-// The tree to compare with: the merge base with origin/main when the history is there (a local worktree), else the tip
-// of main fetched now (the shallow checkout of a PR in CI, where HEAD is the merge of the PR into main).
-function baseOfMain() {
-  for (const ref of ['origin/main', 'main']) {
-    const mb = git(['merge-base', ref, 'HEAD']);
-    if (mb.ok && mb.out) return mb.out;
-  }
-  const fetched = git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
-  assert.ok(fetched.ok, `К5: cannot fetch main to compare with: ${fetched.err}`);
-  return git(['rev-parse', 'FETCH_HEAD']).out;
-}
-
-const onThisBranch = /^inv-189-/.test(branchName());
-
-test('К5: the branch differs from main only in .gitleaksignore, CLAUDE.md and the one test file', { skip: onThisBranch ? false : 'К5 is checked only on the branch of INV-189' }, () => {
-  const base = baseOfMain();
-  const tracked = git(['diff', '--name-only', base]);
-  assert.ok(tracked.ok, `К5: git diff failed: ${tracked.err}`);
-  const untracked = git(['ls-files', '--others', '--exclude-standard']);
-  const changed = [...new Set([...tracked.out.split('\n'), ...untracked.out.split('\n')].filter(Boolean))].sort();
-  // К5: changes only in .gitleaksignore, CLAUDE.md and one test file for К1–К3 (this file).
-  assert.deepEqual(changed, ['.gitleaksignore', 'CLAUDE.md', 'e2e/gitleaks-ignore.test.mjs']);
 });

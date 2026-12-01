@@ -2,13 +2,6 @@
 export const workspaceScreenTexts = {
   title: 'Кантора',
   loadError: 'Кантората не се зареди',
-  sections: 'Раздели на кантората',
-  details: 'Данни',
   team: 'Екип',
-  members: 'Членове',
-  creator: 'създал кантората',
-  pending: 'Чакащи покани',
-  noPending: 'Няма чакащи покани',
-  validUntil: (date: string) => `Важи до ${date}`,
-  teamLoadError: 'Екипът не се зареди',
+  teamHint: 'Колегите, с които работиш по фирмите на кантората.',
 } as const;
