@@ -1,3 +1,11 @@
+import {
+  confirmDocument,
+  getDocument,
+  getNextDocument,
+  listCategories,
+  updateDocument,
+  voidDocument,
+} from './documents.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
@@ -13,4 +21,11 @@ export const routes: readonly ApiRoute[] = [
   // INV-160: the number sequences and their start number.
   listSequences,
   setSequenceStartNumber,
+  // INV-116: the document of the work screen and the categories of a line.
+  getDocument,
+  updateDocument,
+  confirmDocument,
+  getNextDocument,
+  voidDocument,
+  listCategories,
 ];
