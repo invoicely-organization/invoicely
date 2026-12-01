@@ -3,17 +3,20 @@ import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './utils';
 
+// The status chip of the prototype: a pill with a soft tint and coloured text. `secondary` is the neutral grey one,
+// `warning` waits on a person or a deadline, `destructive` is refused or overdue, `success` is done, `outline` names a
+// kind of document. `success` is green on white with an outline: green on the soft green is 3.97:1, on white 4.69:1.
 const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:pointer-events-none [&>svg]:size-3',
+  'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:pointer-events-none [&>svg]:size-3',
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground',
-        secondary: 'border-transparent bg-secondary text-secondary-foreground',
-        destructive: 'border-transparent bg-destructive text-destructive-foreground',
-        success: 'border-transparent bg-success text-success-foreground',
-        warning: 'border-transparent bg-warning text-warning-foreground',
-        outline: 'text-foreground',
+        default: 'bg-primary text-primary-foreground',
+        secondary: 'bg-chip text-muted-foreground',
+        destructive: 'bg-destructive-soft text-destructive',
+        success: 'bg-card text-success inset-shadow-line',
+        warning: 'bg-warning-soft text-warning',
+        outline: 'font-medium text-foreground inset-shadow-line',
       },
     },
     defaultVariants: { variant: 'default' },

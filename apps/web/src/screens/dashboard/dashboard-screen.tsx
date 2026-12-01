@@ -32,16 +32,16 @@ export function DashboardScreen() {
     body = <PageState kind="empty" title={q.trim() === '' ? dashboardTexts.empty : dashboardTexts.noMatch} />;
   } else {
     body = (
-      <ul className="flex flex-col divide-y rounded-lg border">
+      <ul className="flex flex-col divide-y overflow-hidden rounded-3xl bg-card">
         {items.map((c) => (
           <li key={c.companyId}>
             <Link
               to="/c/$companyId"
               params={{ companyId: c.companyId }}
-              className="flex items-center justify-between gap-4 p-4 hover:bg-muted"
+              className="flex items-center justify-between gap-4 px-card py-4 outline-none hover:bg-muted focus-visible:bg-muted focus-visible:inset-shadow-line-strong"
             >
-              <span className="font-medium">{c.companyName}</span>
-              <span className="text-sm tabular-nums text-muted-foreground">{c.eik}</span>
+              <span className="font-semibold">{c.companyName}</span>
+              <span className="font-mono text-sm tabular-nums text-muted-foreground">{c.eik}</span>
             </Link>
           </li>
         ))}
@@ -52,7 +52,7 @@ export function DashboardScreen() {
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{dashboardTexts.title}</h1>
+        <h1 className="text-display font-bold tracking-tight">{dashboardTexts.title}</h1>
         <Button asChild>
           <Link to="/companies/new">{dashboardTexts.addCompany}</Link>
         </Button>

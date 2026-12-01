@@ -25,14 +25,19 @@ BYPASSRLS, CREATE на базата) и `app_api` (LOGIN, NOBYPASSRLS); `app_wor
 
 ## Вид и компоненти
 
-Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и Tailwind v4 (ADR-001).
+Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и Tailwind v4 (ADR-001). Видът следва одобрения
+прототип: сив фон (`bg-canvas`), бели карти без рамка и сянка, всичко кликаемо е „хапче“ (`rounded-full`), оранжевото
+е само за едното главно действие на екрана.
 
 - **Темата** е един файл: `apps/web/src/shared/ui/theme.css`. В него са всички токени като CSS променливи и `@theme` на
-  Tailwind: цветовете (`background`, `foreground`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`,
-  `warning`, `border`, `input`, `ring`), шрифтът Manrope, радиусът `--radius`, сенките и ширината на съдържанието
-  (`max-w-content`). Екраните ползват класовете на токените (`bg-primary`, `text-muted-foreground`, `rounded-lg`); смяна
-  на стойност в темата сменя всеки екран. Разстоянията и размерите са от скалата на Tailwind; нов размер или цвят се
-  добавя като токен в темата.
+  Tailwind: цветовете (`canvas`, `background`, `foreground`, `primary`, `secondary`, `muted`, `accent`, `chip`, `inverse`,
+  `destructive`, `success`, `warning` и меките им `*-soft`, `border`, `input`, `ring`), шрифтовете (Onest за текста,
+  Manrope за заглавия през `font-display`, JetBrains Mono за ЕИК и номера през `font-mono`), размерите на текста
+  (`text-2xs` … `text-4xl`, `text-display`, `text-kpi`), радиусите (`rounded-xs` … `rounded-4xl`), двете сенки
+  (`shadow-xs`, `shadow-lg`), контурите на хапчетата (`inset-shadow-line*`), ширините (`max-w-content`,
+  `max-w-narrow`, `max-w-dialog`, `max-w-popover`) и отстъпът на картата (`p-card`, `gap-stack`). Екраните ползват
+  класовете на токените (`bg-primary`, `text-muted-foreground`, `rounded-lg`); смяна на стойност в темата сменя всеки
+  екран. Разстоянията и размерите са от скалата на Tailwind; нов размер или цвят се добавя като токен в темата.
 - **Компонентите** са в `apps/web/src/shared/ui` (button, input, label, card, dialog, dropdown-menu, select, alert,
   avatar, badge, table, skeleton и известията `sonner`), а общите компоненти над тях, като `PageState` (празно,
   зареждане, грешка), са в `apps/web/src/shared/components`.

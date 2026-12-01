@@ -51,7 +51,7 @@ export function NumberingScreen({ companyId }: NumberingScreenProps) {
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{numberingScreenTexts.title}</h1>
+        <h1 className="text-display font-bold tracking-tight">{numberingScreenTexts.title}</h1>
         <p className="text-muted-foreground">{numberingScreenTexts.explanation}</p>
       </div>
       {body}
