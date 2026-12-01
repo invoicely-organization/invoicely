@@ -52,14 +52,14 @@ function errorAnswer(status: number, code: string, message: string, details?: Re
   return HttpResponse.json({ error: { code, message, ...(details === undefined ? {} : { details }) } }, { status });
 }
 
-function validationFailed(fields: readonly FieldError[]) {
+export function validationFailed(fields: readonly FieldError[]) {
   return errorAnswer(400, 'VALIDATION_FAILED', VALIDATION_FAILED_MESSAGE, { fields });
 }
 
-// ADR-002 §8: every POST of these routes asks for Idempotency-Key.
-function withoutKey(request: Request) {
+// ADR-002 §8: every POST of these routes asks for Idempotency-Key. Also used by document-manual.mocks.ts.
+export function withoutKey(request: Request) {
   if (request.headers.get('Idempotency-Key')) return null;
-  return errorAnswer(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Липсва ключ за повторение (Idempotency-Key)');
+  return errorAnswer(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Липсва заглавката Idempotency-Key');
 }
 
 async function bodyOf(request: Request): Promise<unknown> {
