@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { UNAUTHENTICATED_MESSAGE } from '@invoicely/shared';
 import type { AuthRequest } from './auth-user.js';
 import { LoginAudit } from './login-audit.js';
 import { IS_PUBLIC } from './public.decorator.js';
@@ -59,5 +60,5 @@ export class AuthGuard implements CanActivate {
 }
 
 function unauthenticated(): UnauthorizedException {
-  return new UnauthorizedException({ error: { code: 'UNAUTHENTICATED', message: 'Нужен е вход' } });
+  return new UnauthorizedException({ error: { code: 'UNAUTHENTICATED', message: UNAUTHENTICATED_MESSAGE } });
 }

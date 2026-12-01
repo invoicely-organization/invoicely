@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { ERROR_STATUS, EVERY_ROUTE_ERRORS, apiErrorSchema, type ErrorCode } from './errors.ts';
+import { ERROR_STATUS, EVERY_ROUTE_ERRORS, apiErrorSchema, type ErrorCode, isStatusOf } from './errors.ts';
 import { type ApiRoute, successStatus } from './route.ts';
 
 // One way an answer breaks the contract of its route: the dotted path of the field ("lines.0.vatRateBp", ADR-001 §11)
@@ -50,7 +50,8 @@ function isErrorCode(route: ApiRoute, code: string): code is ErrorCode {
 }
 
 // Everything in an answer that breaks the contract of its route (ADR-002 §8 "Проверка на отговора"): a success by the
-// response schema; an error by the error format, with a code the route declares and its status.
+// response schema; an error by the error format, with a code the route declares and its status (any 4xx for a code
+// of ANY_4XX_ERRORS).
 export function responseIssues(route: ApiRoute, status: number, body: unknown): ContractIssue[] {
   if (status === successStatus(route)) return schemaIssues(route.response, body);
   if (status < 400) {
@@ -60,7 +61,7 @@ export function responseIssues(route: ApiRoute, status: number, body: unknown): 
   if (!parsed.success) return schemaIssues(apiErrorSchema, body);
   const { code } = parsed.data.error;
   if (!isErrorCode(route, code)) return [{ path: 'error.code', message: `кодът ${code} не е от грешките на маршрута` }];
-  if (ERROR_STATUS[code] !== status) {
+  if (!isStatusOf(code, status)) {
     return [{ path: 'error.code', message: `кодът ${code} е със статус ${ERROR_STATUS[code]}, не ${status}` }];
   }
   return schemaIssues(apiErrorSchema, body);

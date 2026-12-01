@@ -1,5 +1,10 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
-import { type ErrorCode, INTERNAL_ERROR_MESSAGE, VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
+import {
+  type ErrorCode,
+  INTERNAL_ERROR_MESSAGE,
+  UNAUTHENTICATED_MESSAGE,
+  VALIDATION_FAILED_MESSAGE,
+} from '@invoicely/shared';
 import { AppError } from './app-error.js';
 
 interface ErrorBody {
@@ -16,11 +21,11 @@ interface HttpError {
 }
 
 // The code and message of an HttpException of Nest that does not carry the error format (a route that does not exist,
-// a body that is not JSON, Nest's own 401). The message of an unknown error (INTERNAL_ERROR_MESSAGE) and of
-// VALIDATION_FAILED come from the contract (@invoicely/shared).
+// a body that is not JSON, Nest's own 401). The messages of an unknown error (INTERNAL_ERROR_MESSAGE), of
+// VALIDATION_FAILED and of UNAUTHENTICATED come from the contract (@invoicely/shared).
 const HTTP_ERRORS: Readonly<Partial<Record<number, HttpError>>> = {
   [HttpStatus.BAD_REQUEST]: { code: 'VALIDATION_FAILED', message: VALIDATION_FAILED_MESSAGE },
-  [HttpStatus.UNAUTHORIZED]: { code: 'UNAUTHENTICATED', message: 'Нужен е вход' },
+  [HttpStatus.UNAUTHORIZED]: { code: 'UNAUTHENTICATED', message: UNAUTHENTICATED_MESSAGE },
   [HttpStatus.FORBIDDEN]: { code: 'FORBIDDEN', message: 'Нямаш достъп до тази фирма' },
   [HttpStatus.NOT_FOUND]: { code: 'NOT_FOUND', message: 'Няма такъв запис' },
   [HttpStatus.METHOD_NOT_ALLOWED]: { code: 'REQUEST_REJECTED', message: 'Това действие не е позволено за този адрес' },

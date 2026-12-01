@@ -15,14 +15,14 @@ export const ERROR_CODES = [
   'UNAUTHENTICATED',
   'AUTH_UNAVAILABLE',
   'DATABASE_UNAVAILABLE',
-  // A 4xx of the HTTP layer the contract has no own code for (a wrong method, a body too large, too many requests);
-  // the answer keeps the HTTP status it had (INV-188 К1).
+  // The one code of a 4xx of the HTTP layer the contract has no own code for (a wrong method, a body too large, too many
+  // requests, any other 4xx); the answer keeps the HTTP status it had (INV-188 К1, INV-193 К1).
   'REQUEST_REJECTED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-// The HTTP status of each code (ADR-002 §8 "HTTP кодове"). REQUEST_REJECTED is 400 here; its answer keeps the 4xx of
-// the HTTP layer.
+// The HTTP status of each code (ADR-002 §8 "HTTP кодове"). A code of ANY_4XX_ERRORS answers with any 4xx; its entry
+// here is only the status it has when nothing else gives one.
 export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   VALIDATION_FAILED: 400,
   IDEMPOTENCY_KEY_REQUIRED: 400,
@@ -45,11 +45,24 @@ export const EVERY_ROUTE_ERRORS: readonly ErrorCode[] = [
   'AUTH_UNAVAILABLE',
   'DATABASE_UNAVAILABLE',
   'INTERNAL_ERROR',
+  'REQUEST_REJECTED',
 ];
 
-// The message of VALIDATION_FAILED (К5) and of an unknown error (К6: no details out).
+// The codes that keep the 4xx of the HTTP layer (INV-193 К2): the check accepts them with every 4xx, and OpenAPI
+// describes them under the range key "4XX".
+export const ANY_4XX_ERRORS: readonly ErrorCode[] = ['REQUEST_REJECTED'];
+
+// Whether `code` may answer with `status`: its own status, or any 4xx for a code of ANY_4XX_ERRORS.
+export function isStatusOf(code: ErrorCode, status: number): boolean {
+  if (ANY_4XX_ERRORS.includes(code)) return status >= 400 && status < 500;
+  return ERROR_STATUS[code] === status;
+}
+
+// The message of VALIDATION_FAILED (К5), of an unknown error (К6: no details out) and of UNAUTHENTICATED (every 401
+// of the api, INV-193 К3).
 export const VALIDATION_FAILED_MESSAGE = 'Има грешки във формата';
 export const INTERNAL_ERROR_MESSAGE = 'Нещо се обърка при нас. Опитай пак след малко.';
+export const UNAUTHENTICATED_MESSAGE = 'Нужен е вход';
 
 // One wrong field of a form (ADR-001 §11): `path` is the dotted name of the field, e.g. "lines.0.vatRateBp".
 export const fieldErrorSchema = z.object({
