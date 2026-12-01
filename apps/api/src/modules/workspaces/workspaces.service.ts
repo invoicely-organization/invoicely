@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CompanyAccessRole, WorkspaceMemberRole } from '@invoicely/shared';
+import type { WorkspaceMemberRole, CompanyAccessRole } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { Database, uuidV7, type WorkspaceTx } from '../../common/db/index.js';

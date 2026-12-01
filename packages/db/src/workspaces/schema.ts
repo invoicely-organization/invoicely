@@ -1,6 +1,6 @@
 // The tables of module workspaces (ADR-011): users, workspaces, workspace_members, company_access. Columns: ADR-003 §3.
 // RLS, the grants and the audit triggers of these tables are in the SQL migrations (ADR-003 §23).
-import { COMPANY_ACCESS_ROLES, WORKSPACE_MEMBER_ROLES } from '@invoicely/shared';
+import { WORKSPACE_MEMBER_ROLES, COMPANY_ACCESS_ROLES } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns, oneOf } from '../app-schema.js';

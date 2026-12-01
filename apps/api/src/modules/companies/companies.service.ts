@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CompanyAccessRole, FieldError } from '@invoicely/shared';
+import type { FieldError, CompanyAccessRole } from '@invoicely/shared';
 import { VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
 import { isValidEik, vatNumberOf } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
