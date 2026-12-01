@@ -16,7 +16,7 @@ export function WorkspaceScreen() {
   }
 
   let body;
-  if (me.isError || workspace.isError) {
+  if (me.isError || workspace.isError || (me.data !== undefined && workspaceId === undefined)) {
     body = <PageState kind="error" title={workspaceScreenTexts.loadError} onRetry={retry} />;
   } else if (workspace.data === undefined) {
     body = <PageState kind="loading" />;

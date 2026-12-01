@@ -14,8 +14,9 @@ export interface MeWorkspace {
 export interface Me {
   readonly id: string;
   readonly email: string;
-  readonly fullName: string;
-  readonly workspaces: readonly MeWorkspace[];
+  readonly fullName?: string;
+  // Optional: an answer without it (an api before INV-80) means no workspace yet, and the screens still work.
+  readonly workspaces?: readonly MeWorkspace[];
 }
 
 export interface Workspace {
@@ -38,7 +39,7 @@ export function useMe() {
 
 // v1: one person is in one workspace (ADR-004 "Регистрация и фирми" т. 5); it is the first of GET /me.
 export function currentWorkspace(me: Me | undefined): MeWorkspace | undefined {
-  return me?.workspaces[0];
+  return me?.workspaces?.[0];
 }
 
 export function useWorkspace(workspaceId: string | undefined) {
