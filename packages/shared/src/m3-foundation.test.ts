@@ -224,6 +224,12 @@ describe('К7: the contract is current and has no new route', () => {
   }, 300_000);
 
   test('К7: openapi.json has the same routes (paths and methods) as on main', (ctx) => {
+    // "Нов маршрут тук няма" is the rule of the INV-104 branch only; later "Договор" tasks add routes (INV-116 К1), as
+    // К10 below. The check of the INV-116 test author, after the implementer's TEST_WRONG on this line.
+    if (!/inv-104/i.test(branchName())) {
+      ctx.skip();
+      return;
+    }
     const base = mainBase();
     if (!base) {
       ctx.skip(); // no main in this checkout (a shallow clone) to compare with
