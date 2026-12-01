@@ -12,7 +12,7 @@
 //   the text the task gives.
 // - Dropping: a drop on the text „Пусни файлове тук или избери от компютъра“ (or any element of the field; the event
 //   bubbles) is a drop on the field.
-// - Choosing: the field has an <input type="file"> (the one without `capture`, when there are two) whose change event is
+// - Choosing: the field has an input of type "file" (the one without `capture`, when there are two) whose change event is
 //   the choice of the button „Избери файлове“.
 // - 51 files: no file is accepted; the reason „Най-много 50 файла наведнъж“ is in the results or shown in the field.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -56,7 +56,7 @@ async function drop(files: File[]) {
 
 async function choose(container: HTMLElement, files: File[]) {
   const input = container.querySelector<HTMLInputElement>('input[type="file"]:not([capture])') ?? container.querySelector<HTMLInputElement>('input[type="file"]');
-  expect(input, 'FileDropzone has no <input type="file">').not.toBeNull();
+  expect(input, 'FileDropzone has no input[type="file"]').not.toBeNull();
   if (input === null) return;
   await act(async () => {
     fireEvent.change(input, { target: { files } });
