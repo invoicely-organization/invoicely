@@ -75,7 +75,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 - `pnpm test`: `vitest run` over `packages/**` and `apps/**`, then Chromium (`pnpm e2e:chromium`), the `e2e/` suite
   on `node --test`, then `pnpm e2e` (needs Docker; outside CI without Docker the scenarios are skipped).
 - `pnpm e2e`: the Playwright scenarios against the local stack; `pnpm e2e:staging`: the `@smoke` ones against staging.
-- `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" through the api
+- `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" with the companies "Фирма А
+  ЕООД" and "Фирма Б ООД" (made-up ЕИК) through the api
   (`tools/staging/seed.mjs`; idempotent; without the account in the environment or `~/.invoicely/staging-test.env` it
   skips).
 - CI runs `pnpm typecheck`, `pnpm lint` and `pnpm test`; all three must pass on every PR.
