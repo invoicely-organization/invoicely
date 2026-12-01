@@ -18,7 +18,9 @@ export type FileSource = { readonly status: 'loading' } | { readonly status: 're
 
 async function readOnce(getUrl: () => Promise<string>, signal: AbortSignal): Promise<Blob> {
   const url = await getUrl();
-  // The signed address of Storage, not our API: the bytes of the file itself.
+  // The only allowed network exception in apps/web outside shared/api: the bytes of a file by a signed address of
+  // Storage (ADR-013 т. 7), not our API, so Orval does not apply; do not rewrite it through shared/api. When ESLint gets
+  // the rule "network only through shared/api", exclude this file by name.
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`The address of the file answered ${String(response.status)}`);
   return response.blob();
