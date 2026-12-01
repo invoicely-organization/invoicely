@@ -1,11 +1,12 @@
 // S-10 Каня колега: еднакви права и премахване (doc "Регресионни сценарии (E2E)"; INV-85 К18). Not @smoke: it
 // registers a person and changes the team. Data: seed "Кантора А" with Фирма А ЕООД and Фирма Б ООД; Георги Тестов
 // without an account, email georgi.{прогон}@kantora-test.test; today is 30.11.2026. Фирма Ж ЕООД is added through the
-// route of INV-82 (the step checks what Георги sees, not the form of INV-82).
+// route of INV-82 (the step checks what Георги sees, not the form of INV-82). INV-109 К21, К24: „Кантора: Кантора А“ is
+// in the menu of the avatar (step 1 opens „Кантора“ from there; step 3 sees it there), not on top.
 import { expect, logIn, test } from '../support/test';
 import { isLocal, web, webUrl } from '../support/env';
 import { newPassword, uniqueEmail } from '../support/kantora';
-import { openRegistration, R, registrationForm, topBar } from '../support/registration';
+import { expectWorkspaceInAvatarMenu, openRegistration, R, registrationForm } from '../support/registration';
 import {
   confirmAndLogIn, confirmRemoval, createCompany, E, FIRMA_A, FIRMA_B, FIRMA_ZH, GEORGI, inviteOnScreen, MARIA,
   membershipsOf, openTeam, rowOf, tokenFor, workspacesCreatedBy,
@@ -26,11 +27,11 @@ test('S-10 Каня колега: еднакви права и премахва�
   const g = await georgiCtx.newPage();
 
   try {
-    await test.step('1. Мария отваря „Кантора“, „Екип“, „Покани“ и въвежда имейл без „@“: „Невалиден имейл“', async () => {
+    await test.step('1. Мария отваря от менюто на аватара „Кантора: Кантора А“, после „Екип“ и „Покани“, и въвежда имейл без „@“: „Невалиден имейл“ (INV-109 К21)', async () => {
       await page.goto(web('/'));
       await logIn(page, maria);
-      await expect(topBar(page)).toContainText(R.workspaceOf('Кантора А'));
-      await openTeam(page);
+      await expectWorkspaceInAvatarMenu(page, 'Кантора А');
+      await openTeam(page); // „Кантора: Кантора А“ of the menu of the avatar, then „Екип“
       await inviteOnScreen(page, 'georgi.kantora-test.test');
       await expect(page.getByText(E.invalidEmail, { exact: true })).toBeVisible(); // INV-85 К2
     });
@@ -59,7 +60,7 @@ test('S-10 Каня колега: еднакви права и премахва�
       await f.submit.click();
       await expect(g.getByText(R.sent(georgiEmail))).toBeVisible();
       await confirmAndLogIn(g, await mail.confirmationLink(georgiEmail), { email: georgiEmail, password: georgiPassword });
-      await expect(topBar(g)).toContainText(R.workspaceOf('Кантора А')); // К4
+      await expectWorkspaceInAvatarMenu(g, 'Кантора А'); // К4: „в Кантора А“, in the menu of the avatar (INV-109 К21)
       const [u] = await query<{ id: string }>('select id::text as id from auth.users where email = $1', [georgiEmail]);
       expect((await membershipsOf(u?.id ?? '')).map((m) => m.workspaceId)).toEqual([maria.workspaceId]); // К4
       expect(await workspacesCreatedBy(u?.id ?? '')).toBe(0); // К4: "своя кантора няма"

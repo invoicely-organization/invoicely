@@ -127,9 +127,19 @@ comes from, it names the ADR by its title.
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
 - `apps/web/src/screens/app-layout`: the frame after login: the logo (a link to `/`), the switcher of the firm
   (`features/company-switch`, INV-90: the pill of the firm of the address, its menu with the search through the
-  dashboard, „Всички фирми“ and the last opened firms, kept in the browser per user), „Кантора: {име}“ and the avatar.
+  dashboard, „Всички фирми“ and the last opened firms, kept in the browser per user), on a screen of a firm its menu
+  (`CompanyNav` of `shared/components`, INV-109) and the avatar, whose menu holds the name, the email, „Кантора: {име}“
+  and „Изход“; one row over 980px, rows below (the `wide:` breakpoint of the theme), only „Меню“ under 768px. An
+  address with an anchor shows its element once the screen draws it (`use-scroll-to-anchor.ts`).
   The firm of the address is `useCompanyId()` of `entities/company`. A form with changes not saved asks before its page
   is left: `UnsavedChangesGuard` of `shared/components` (the card of a firm uses it).
+- The menu of a firm (INV-109): every point and row is in `shared/components/company-nav-items.ts` (label, address,
+  place `bar`, `more` or `phone`, sentence, `enabled`, `phone`); the task that connects a section turns its row on.
+  „Още“ and „Меню“ are panels from the right (`shared/ui/sheet`). A firm opens on „Задачи“ (`companyHomePath`).
+- The parts of the lists (INV-109, `shared/components`): `DataTable` (TanStack Table; `empty` required; the skeleton
+  after 200 ms; the error with the number of the request; virtual over 100 rows, `onLoadMore` near the end; the row
+  „Общо“ from `totals` of the server; a row opens with a click or Enter; the search is `SearchField`), `MoneyCell` and
+  `StatusBadge`. A sum is shown only through `shared/format` (`formatMoney`, the one place that works on sums).
 - `apps/web/.storybook` (INV-212): Storybook of the shared components, drawn by the theme and the fonts of the app
   (`shared/ui/theme.css`, `shared/ui/fonts.ts`). A component of `shared/ui` is one file with its stories next to it
   (`<name>.stories.tsx`, title `shared/ui/<Name>`; the pattern is `button.stories.tsx`); `shared/ui` has no common

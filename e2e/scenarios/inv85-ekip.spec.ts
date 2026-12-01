@@ -9,7 +9,7 @@ import { expect, loggedIn, logIn, test } from '../support/test';
 import { isLocal, web, webUrl } from '../support/env';
 import { query } from '../support/db';
 import { newPassword, uniqueEmail, type Kantora } from '../support/kantora';
-import { openRegistration, R, registrationForm, topBar } from '../support/registration';
+import { expectWorkspaceInAvatarMenu, openRegistration, R, registrationForm } from '../support/registration';
 import {
   accept, accessOf, call, confirmAndLogIn, confirmRemoval, createCompany, E, errorOf, FIRMA_A, FIRMA_B, FIRMA_V, FIRMA_ZH,
   GEORGI, invite, inviteOnScreen, invitationsFor, itemsOf, IVAN, MARIA, membershipsOf, openTeam, personWithoutWorkspace,
@@ -58,7 +58,7 @@ function sofiaDate(iso: string): string {
 async function mariaInBrowser(page: Page, maria: Kantora): Promise<void> {
   await page.goto(web('/'));
   await logIn(page, maria);
-  await expect(topBar(page)).toContainText(R.workspaceOf('Кантора А'));
+  await expectWorkspaceInAvatarMenu(page, 'Кантора А'); // INV-109 К21: in the menu of the avatar
 }
 
 test('К1: "Покани" with a colleague\'s email shows the link, "Копирай линка" and "Важи до 07.12.2026"; no choice of companies or rights; a double click gives one invitation', async ({ page, kantora }) => {
@@ -164,7 +164,7 @@ test('К4: the link in a private window, a registration with the invited email, 
     await f.submit.click();
     await expect(page.getByText(R.sent(email))).toBeVisible();
     await confirmAndLogIn(page, await mail.confirmationLink(email), { email, password }); // К4: "потвърдя го и вляза"
-    await expect(topBar(page)).toContainText(R.workspaceOf('Кантора А')); // К4: "в моята кантора"
+    await expectWorkspaceInAvatarMenu(page, 'Кантора А'); // INV-109 К21 (in the menu of the avatar); К4: "в моята кантора"
   } finally {
     await ctx.close();
   }
@@ -204,7 +204,7 @@ test('К6: the colleague has "Екип" and "Покани" like me and can invit
   expect(await invitationsFor(maria.workspaceId, email)).toHaveLength(1);
   await page.goto(web('/'));
   await logIn(page, georgi);
-  await expect(topBar(page)).toContainText(R.workspaceOf('Кантора А'));
+  await expectWorkspaceInAvatarMenu(page, 'Кантора А'); // INV-109 К21: in the menu of the avatar
   await openTeam(page);
   await expect(page.getByRole('button', { name: E.invite, exact: true }).first()).toBeVisible(); // К6
 });
@@ -357,7 +357,7 @@ async function georgiBrowser(browser: Browser, georgi: Person): Promise<{ page: 
   const page = await ctx.newPage();
   await page.goto(web('/'));
   await logIn(page, georgi);
-  await expect(topBar(page)).toContainText(R.workspaceOf('Кантора А'));
+  await expectWorkspaceInAvatarMenu(page, 'Кантора А'); // INV-109 К21: in the menu of the avatar
   return { page, close: () => ctx.close() };
 }
 

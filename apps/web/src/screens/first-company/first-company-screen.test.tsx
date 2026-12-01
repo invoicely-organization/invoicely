@@ -147,13 +147,17 @@ async function openAvatarMenu(): Promise<HTMLElement> {
   return screen.findByRole('menu', undefined, WAIT);
 }
 
-test('К3: a workspace without companies opens on "Добави първата си фирма" with "ЕИК", "Намери" and "Към таблото", and the top bar says "Кантора: Мария Тестова"', async () => {
+test('К3: a workspace without companies opens on "Добави първата си фирма" with "ЕИК", "Намери" and "Към таблото", and the menu of the avatar says "Кантора: Мария Тестова" (INV-109 К21)', async () => {
   await openApp('/');
   await firstScreen();
   expect(screen.getByRole('textbox', { name: T.eik })).toBeTruthy();
   expect(screen.getByRole('button', { name: T.find })).toBeTruthy();
   expect(screen.getByRole('link', { name: T.toDashboard })).toBeTruthy();
-  await waitFor(() => expect(squash(screen.getByRole('banner').textContent)).toContain(T.workspace), WAIT);
+  // INV-109 К21, К24: „Кантора: Мария Тестова“ is in the menu of the avatar, no longer a pill of the top bar.
+  expect(squash(screen.getByRole('banner').textContent)).not.toContain(T.workspace);
+  const menu = await openAvatarMenu();
+  await within(menu).findByRole('menuitem', { name: T.workspace }, WAIT);
+  fireEvent.keyDown(menu, { key: 'Escape' });
   expect(screen.queryByText(T.noCompanies)).toBeNull(); // "вместо празното табло"
   expect(window.location.pathname).toBe('/');
 });
