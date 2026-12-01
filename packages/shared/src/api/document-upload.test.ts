@@ -483,17 +483,24 @@ function branchName(): string {
   return process.env['GITHUB_HEAD_REF'] ?? git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? '';
 }
 
-// INV-205 К1: no fetch; a missing main fails К12 instead of skipping it.
+// Yoan's rule of 01.12.2026: on the branch of INV-133 a missing origin/main is fetched once with
+// `git fetch --no-tags origin main`; when it is still missing, К12 fails instead of being skipped.
 function mainBase(): string {
-  const base = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
+  const find = () => ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
+  let base = find();
+  if (!base) {
+    git(['fetch', '--no-tags', 'origin', 'main']);
+    base = find();
+  }
   if (base) return base;
-  throw new Error('К12: no origin/main or main in the checkout to compare the branch with; fetch main before the tests');
+  throw new Error('К12: няма origin/main за сравнение след git fetch --no-tags origin main');
 }
 
 const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//, /^README\.md$/]; // К12
 // CLAUDE.md "Secret scan" (3): a line of .gitleaksignore is allowed in every task.
 const GITLEAKS_IGNORE = '.gitleaksignore';
-const isInv133 = () => /^inv-133\b/i.test(branchName());
+const isInv133 = () => /^inv-133-/i.test(branchName());
+const ONLY_INV_133 = 'важи само на клона на INV-133'; // Yoan, 01.12.2026
 
 function dependenciesOf(text: string | null): Record<string, unknown> {
   if (text === null) return {};
@@ -505,7 +512,7 @@ function dependenciesOf(text: string | null): Record<string, unknown> {
 describe('К12: the branch changes only the contract, the client of the web and README', () => {
   test('К12: every file changed against main is in packages/shared/**, apps/web/src/shared/api/** or README.md', (ctx) => {
     if (!isInv133()) {
-      ctx.skip(); // compares the INV-133 branch with main
+      ctx.skip(ONLY_INV_133);
       return;
     }
     const base = mainBase();
@@ -518,7 +525,7 @@ describe('К12: the branch changes only the contract, the client of the web and 
 
   test('К12: no new dependency: the package.json files under the allowed paths keep their dependencies', (ctx) => {
     if (!isInv133()) {
-      ctx.skip(); // compares the INV-133 branch with main
+      ctx.skip(ONLY_INV_133);
       return;
     }
     const base = mainBase();
