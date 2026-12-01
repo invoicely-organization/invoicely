@@ -138,8 +138,7 @@ test('К5: "Намери" without ЕИК and "Запиши" without name or star
   }
   expect(await companiesOf(maria.workspaceId)).toHaveLength(0);
 
-  // К5: "Когато запиша фирма без адрес, тогава тя се създава."
-  await findEik(page, EIK.firmaD);
+  // К5: "Когато запиша фирма без адрес, тогава тя се създава." The page is still on the step "Данни" of Фирма Д.
   await box(page, C.name).fill('Фирма Д ООД');
   await typeDate(page, C.startDate, '01.11.2026');
   await saveButton(page).click();

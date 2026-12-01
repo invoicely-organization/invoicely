@@ -8,6 +8,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { toast as sonnerToast } from 'sonner';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
@@ -98,7 +99,7 @@ const server = setupServer(
 
 beforeAll(() => {
   vi.stubEnv('VITE_API_URL', API_URL);
-  server.listen({ onUnhandledRequest: 'bypass' });
+  server.listen();
 });
 
 afterAll(() => {
@@ -116,6 +117,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers();
   cleanup();
+  sonnerToast.dismiss(); // sonner keeps its toasts outside the app: the next test must not see this one's message
   vi.doUnmock('../../shared/components/company-nav-items');
 });
 

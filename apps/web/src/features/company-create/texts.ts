@@ -1,6 +1,15 @@
-// Texts of the form "Добави фирма" (ADR-001 "14. Текстове и език"); INV-82, the table of "Какво правим" and К1–К7.
+// Texts of "Добави фирма" (ADR-001 "14. Текстове и език"): the fields and the errors of INV-82 (the table of "Какво
+// правим"), the two steps and the message after the save of INV-210 (К1–К6).
 export const companyCreateTexts = {
   eik: 'ЕИК',
+  find: 'Намери',
+  otherEik: 'Друг ЕИК',
+  found: 'Намерихме фирмата във VIES.',
+  foundCompany: 'Фирма',
+  foundAddress: 'Адрес',
+  foundVat: 'ДДС',
+  // VIES knows only companies registered for VAT, so a found company is a registered one (INV-210, Agent notes).
+  vatRegistered: 'регистрирана по ЗДДС',
   name: 'Име',
   vatNumber: 'ДДС номер',
   vatRegisteredFrom: 'ДДС регистрация от',
@@ -14,12 +23,12 @@ export const companyCreateTexts = {
   email: 'Имейл',
   startDate: 'Дата на старт',
   save: 'Запиши',
+  added: (name: string) => `${name} е добавена.`,
   required: 'Задължително поле',
   saveFailed: 'Фирмата не се записа',
   invalidEik: 'Невалиден ЕИК',
   checking: 'Търся във VIES…',
   fromVies: 'от VIES',
-  viesAddress: 'Адрес от VIES',
   viesNoData: 'Няма данни във VIES, въведи ги на ръка',
   viesDown: 'VIES не отговаря, въведи данните на ръка',
   duplicate: 'Фирмата вече е в кантората',
