@@ -1,9 +1,9 @@
 # Findings of the secret scan (gitleaks, "secret scan" in CI) that are not secrets, one exact fingerprint each:
 # <commit>:<file>:<rule>:<line>. Never a path or a rule as a whole.
 #
-# For a new made-up value in a test, do not add a line here: put the comment `gitleaks:allow` on the same line of the
-# test (it survives the squash merge), and do not name made-up values *_KEY, *_TOKEN or *_SECRET when you can avoid it.
-# A fingerprint of a branch commit stops matching after the squash merge, because the commit on main is another one.
+# Add a line only when a made-up value is already in an earlier commit of the branch (besides `gitleaks:allow` on the
+# same line of the test), with the fingerprint the check's log gives and a comment for the task. The line is needed
+# only until the branch is merged: the squash makes another commit on main, and the branch commit is gone.
 #
 # INV-106: a made-up Idempotency-Key (a UUID) of the e2e test of the contract; gitleaks' generic-api-key rule reads the
 # name INTENT_KEY and the 36-character value as an API key. Two lines for the same finding (INV-189):
