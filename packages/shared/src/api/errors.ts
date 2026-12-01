@@ -48,6 +48,8 @@ export const ERROR_CODES = [
   'MEMORY_NOT_FOUND',
   // INV-150: another product of the company has the code.
   'PRODUCT_CODE_EXISTS',
+  // INV-83: the company has records, so its start date does not change (ADR-005 §1, ADR-002 §9).
+  'START_DATE_LOCKED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -82,6 +84,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   START_NUMBER_TOO_LOW: 422,
   START_NUMBER_REQUIRED: 422,
   FILE_NOT_UPLOADED: 422,
+  START_DATE_LOCKED: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,

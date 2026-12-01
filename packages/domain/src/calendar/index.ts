@@ -165,3 +165,51 @@ export function dueDate(rule: DeadlineRuleInput, period: YearMonth, holidays: It
   const due = formatDate({ year: dueYear, month: dueMonth, day: Math.min(formula.day, daysInMonth(dueYear, dueMonth)) });
   return formula.shift === 'next_working_day' ? nextWorkingDay(due, holidays) : due;
 }
+
+// The start of a company (INV-83; ADR-005 §1; ADR-003 §3) ------------------------------------------------------------
+
+// The rules of a start date are in packages/shared, so the form of the web checks the same as the api.
+export { checkStartDate } from '@invoicely/shared';
+
+function monthIndex(value: YearMonth): number {
+  const { year, month } = parseYearMonth(value);
+  return year * 12 + month - 1;
+}
+
+// The months that get a row in `periods` (one per kind): from the month of the start date to the month after today's
+// month, in order (ADR-005 §1: "от start_date до следващия месец"). Start 01.09.2026 on 30.11.2026 gives 2026-09 to
+// 2026-12.
+export function companyPeriods(startDate: LocalDate, today: LocalDate): YearMonth[] {
+  parseLocalDate(startDate);
+  parseLocalDate(today);
+  const months: YearMonth[] = [];
+  const last = monthIndex(today.slice(0, 7)) + 1;
+  for (let i = monthIndex(startDate.slice(0, 7)); i <= last; i += 1) {
+    months.push(`${pad(Math.floor(i / 12), 4)}-${pad((i % 12) + 1, 2)}`);
+  }
+  return months;
+}
+
+export interface FiscalYearDates {
+  readonly year: number;
+  readonly startDate: LocalDate;
+  readonly endDate: LocalDate;
+}
+
+// The fiscal year of the start date: the calendar year (ADR-003 §3: by the Accountancy Act); it starts on "Регистрирана на" when that is in the year
+// of the start, else on 01.01 (ADR-003 §3, ADR-005 §1). Registered and started on 15.09.2026: 15.09.2026 to 31.12.2026.
+export function firstFiscalYear(startDate: LocalDate, registeredOn: LocalDate | null): FiscalYearDates {
+  const { year } = parseLocalDate(startDate);
+  const registeredThisYear = registeredOn !== null && parseLocalDate(registeredOn).year === year;
+  return {
+    year,
+    startDate: registeredThisYear ? registeredOn : `${pad(year, 4)}-01-01`,
+    endDate: `${pad(year, 4)}-12-31`,
+  };
+}
+
+// The day in Bulgaria of a moment, 'YYYY-MM-DD': 30.11.2026, 22:30 UTC is 01.12.2026 (INV-83 К1). The moment comes in
+// as an argument (the Clock of the api), so the function stays pure.
+export function sofiaDate(at: Date): LocalDate {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}

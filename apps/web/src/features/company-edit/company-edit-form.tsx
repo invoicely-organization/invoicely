@@ -1,21 +1,26 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type Company, type CompanyFieldsValues, companyKeys } from '../../entities/company';
+import { checkStartDate } from '@invoicely/shared';
+import { type Company, companyKeys } from '../../entities/company';
+import { periodKeys } from '../../entities/period';
 import { ApiError, apiFetch } from '../../shared/api';
 import { DateInput, FormField, type VersionConflict, VersionConflictDialog, versionConflictOf } from '../../shared/components';
-import { formatTimeSofia } from '../../shared/date';
+import { formatDate, formatTimeSofia, todaySofia } from '../../shared/date';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
+import { StartDateField, startDateError } from './start-date-field';
 import { companyEditTexts as t } from './texts';
 
 type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postalCode' | 'region' | 'country' | 'phone' | 'email';
-type Field = TextField | 'vatRegisteredFrom';
+// The dates of the form: "ДДС регистрация от" and "Дата на старт" (INV-83 К7: changed while the company has no records).
+type DateField = 'vatRegisteredFrom' | 'startDate';
+type Field = TextField | DateField;
 type Values = Record<Field, string>;
 
 const TEXT_FIELDS: readonly TextField[] = ['name', 'vatNumber', 'street', 'streetNo', 'city', 'postalCode', 'region', 'country', 'phone', 'email'];
-const FIELDS: readonly Field[] = [...TEXT_FIELDS, 'vatRegisteredFrom'];
+const FIELDS: readonly Field[] = [...TEXT_FIELDS, 'vatRegisteredFrom', 'startDate'];
 
-function valuesOf(c: CompanyFieldsValues): Values {
+function valuesOf(c: Company): Values {
   return {
     name: c.name,
     vatNumber: c.vatNumber ?? '',
@@ -28,6 +33,7 @@ function valuesOf(c: CompanyFieldsValues): Values {
     country: c.country,
     phone: c.phone ?? '',
     email: c.email ?? '',
+    startDate: c.startDate,
   };
 }
 
@@ -61,11 +67,18 @@ function currentOf(conflict: VersionConflict): Company {
     phone: text('phone'),
     email: text('email'),
     startDate: text('startDate') ?? '',
+    registeredOn: text('registeredOn'),
+    startDateLocked: c['startDateLocked'] === true,
     version: conflict.version,
     role: text('role'),
     updatedAt: conflict.updatedAt,
     updatedBy: conflict.updatedBy,
   };
+}
+
+// A value in the text of the conflict dialog: a date as "31.10.2026".
+function shown(field: Field, value: string): string {
+  return field === 'vatRegisteredFrom' || field === 'startDate' ? formatDate(value) : value;
 }
 
 interface CompanyEditFormProps {
@@ -136,12 +149,17 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       setSaved(true);
       queryClient.setQueryData(companyKeys.company(next.id), next);
       void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(next.workspaceId) });
+      // A new start date makes the months and the fiscal year again (INV-83 К7).
+      if ('startDate' in changed) void queryClient.invalidateQueries({ queryKey: periodKeys.list(next.id) });
     } catch (error) {
       const theirs = versionConflictOf(error);
       if (theirs !== null) {
         setConflict(currentOf(theirs));
       } else if (error instanceof ApiError && error.fields.length > 0) {
         setErrors(Object.fromEntries(error.fields.map((f) => [f.path, f.message])));
+        // An error of a field that is not on the card is still said.
+        const other = error.fields.find((f) => !(FIELDS as readonly string[]).includes(f.path));
+        if (other !== undefined) setFormError(other.message);
       } else {
         setFormError(error instanceof Error ? error.message : t.saveFailed);
       }
@@ -159,6 +177,17 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
     queryClient.setQueryData(companyKeys.company(conflict.id), conflict);
     setConflict(null);
   }
+
+  // The limits of a start date the user changed, the same check as the api's (INV-83 К9; packages/shared). A text that
+  // is not a date is said by the field itself (DateInput) and reaches the form as an empty value.
+  const startIssue =
+    values.startDate === base.startDate || values.startDate === ''
+      ? undefined
+      : startDateError(
+          checkStartDate({ startDate: values.startDate, registeredOn: base.registeredOn, today: todaySofia() }),
+          base.registeredOn === null ? null : formatDate(base.registeredOn),
+        );
+  const startBlocked = values.startDate === '' || startIssue !== undefined;
 
   const mineAgainstTheirs =
     conflict === null
@@ -186,6 +215,12 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
           <Input type="text" value={values[f]} onChange={(e) => set(f, e.target.value)} />
         </FormField>
       ))}
+      <StartDateField
+        value={values.startDate}
+        locked={base.startDateLocked}
+        error={startIssue ?? errors['startDate']}
+        onChange={(v) => set('startDate', v)}
+      />
       {formError !== null && (
         <p role="alert" className="text-sm text-destructive">
           {formError}
@@ -197,7 +232,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
         </p>
       )}
       <div>
-        <Button type="submit" disabled={pending} aria-busy={pending}>
+        <Button type="submit" disabled={pending || startBlocked} aria-busy={pending}>
           {t.save}
         </Button>
       </div>
@@ -212,7 +247,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
         {conflict !== null &&
           mineAgainstTheirs.map((f) => (
             <p key={f} className="text-sm">
-              {t.conflictField(t[f], valuesOf(conflict)[f], values[f])}
+              {t.conflictField(t[f], shown(f, valuesOf(conflict)[f]), shown(f, values[f]))}
             </p>
           ))}
       </VersionConflictDialog>

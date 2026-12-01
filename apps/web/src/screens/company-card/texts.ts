@@ -2,6 +2,7 @@
 export const companyCardTexts = {
   eik: (eik: string) => `ЕИК ${eik}`,
   keptSince: (date: string) => `Води се от ${date}`,
+  registeredOn: (date: string) => `Регистрирана на ${date}`,
   noAccess: 'Нямаш достъп до тази фирма',
   loadError: 'Фирмата не се зареди',
 } as const;

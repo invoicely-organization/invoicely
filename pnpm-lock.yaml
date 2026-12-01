@@ -253,6 +253,10 @@ importers:
         version: 5.9.3
 
   packages/domain:
+    dependencies:
+      '@invoicely/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       typescript:
         specifier: ^5.9.0

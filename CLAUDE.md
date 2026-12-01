@@ -98,7 +98,7 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 | L0 | files | files in Storage | `files` | | |
 | L0 | chart | chart of accounts and reference rules | `chart_accounts`, `chart_templates`, `categories`, `posting_rules`, `company_posting_rules`, `vat_treatments`, `parameters` | | |
 | L0 | periods | periods, locking, submissions, deadline rules | `periods`, `submissions`, `fiscal_years`, `holidays`, `deadline_rules` | | |
-| L0 | companies | companies, vehicles, VAT regime, transfers | `companies`, `vehicles`, `company_vat_regimes`, `company_transfers` | | chart |
+| L0 | companies | companies, vehicles, VAT regime, transfers | `companies`, `vehicles`, `company_vat_regimes`, `company_transfers` | | chart, periods |
 | L1 | counterparties | counterparties, IBANs, VIES | `counterparties`, `counterparty_ibans`, `vies_checks` | | |
 | L1 | documents | incoming and outgoing documents, AI extraction, company memory | `documents`, `document_lines`, `document_kinds`, `products`, `ai_extractions`, `company_memory` | `documents.extract` | counterparties |
 | L1 | invoicing | issuing: sequences, numbers, PDF | `number_sequences`, `issued_numbers` | `invoicing.pdf` | counterparties, documents |

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { PoolClient, QueryResultRow } from 'pg';
+import { CompanyTx } from './company-tx.js';
 
 // A transaction on the level of a workspace (ADR-002 §5 "WorkspaceTx"): the registration, the members, the invitations.
 // Only Database.withWorkspaceTx creates it; it has set app.user_id (and app.workspace_id when the workspace is known),
@@ -19,9 +20,11 @@ export class WorkspaceTx {
   }
 
   // The creation of a company (ADR-002 §5): from here on the transaction is in the context of the new company
-  // (app.company_id), so its rows and their audit carry it.
-  async enterCompany(companyId: string): Promise<void> {
+  // (app.company_id), so its rows and their audit carry it. The answer is the same transaction as the CompanyTx of
+  // the new company, for the services that write the rows of one company (the chart, the periods).
+  async enterCompany(companyId: string): Promise<CompanyTx> {
     await this.client.query("select set_config('app.company_id', $1, true)", [companyId]);
+    return new CompanyTx(this.client, this.userId, companyId);
   }
 }
 

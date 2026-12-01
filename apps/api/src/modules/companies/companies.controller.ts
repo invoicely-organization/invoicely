@@ -6,7 +6,7 @@ import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
 import { requireIdempotencyKey } from '../../common/idempotency/index.js';
 import { ZodValidationPipe } from '../../common/validation/index.js';
 import { CompanyAccessGuard } from '../workspaces/index.js';
-import { type CompanyFields, type CompanyView, CompaniesService, type EikLookup } from './companies.service.js';
+import { type CompanyChange, type CompanyView, CompaniesService, type EikLookup } from './companies.service.js';
 
 // The input of the routes of companies (ADR-002 §9). They are M1 routes, listed in M1_ROUTES of common/contract until
 // they move to the registry of packages/shared. The rules and messages are those of the table of INV-82 "Какво правим".
@@ -77,6 +77,13 @@ const workspaceParams = z.object({ workspaceId: z.uuid({ error: 'Невалид�
 const companyParams = z.object({ companyId: z.uuid({ error: 'Невалидна фирма' }) });
 const eikParams = z.object({ eik: z.string().trim() });
 
+// "Дата на старт" ('YYYY-MM-DD'); its limits are checked by the service, which has the clock (INV-83 К9).
+const startDate = z
+  .string({ error: REQUIRED })
+  .trim()
+  .min(1, { error: REQUIRED })
+  .refine((v) => isLocalDate(v), { error: 'Невалидна дата' });
+
 const createCompanyBody = z.object({
   eik: z
     .string({ error: REQUIRED })
@@ -86,24 +93,24 @@ const createCompanyBody = z.object({
   name,
   ...editableFields,
   country: country.optional().transform((v) => v ?? 'BG'),
-  startDate: z
-    .string({ error: REQUIRED })
-    .trim()
-    .min(1, { error: REQUIRED })
-    .refine((v) => isLocalDate(v), { error: 'Невалидна дата' }),
+  startDate,
+  // "Регистрирана на" (INV-83): optional, for a brand new company.
+  registeredOn: optionalDate,
 });
 
 const updateCompanyBody = z.object({
   name: name.optional(),
   ...editableFields,
   country: country.optional(),
+  // Changed only while the company has no records (INV-83 К7, К8).
+  startDate: startDate.optional(),
   version: z.int({ error: REQUIRED }).positive(),
 });
 
 type UpdateBody = z.infer<typeof updateCompanyBody>;
 
 // The fields a PATCH sends; a missing field is not changed.
-function changedFields(b: UpdateBody): Partial<CompanyFields> {
+function changedFields(b: UpdateBody): CompanyChange {
   return {
     ...(b.name === undefined ? {} : { name: b.name }),
     ...(b.vatNumber === undefined ? {} : { vatNumber: b.vatNumber }),
@@ -116,6 +123,7 @@ function changedFields(b: UpdateBody): Partial<CompanyFields> {
     ...(b.country === undefined ? {} : { country: b.country }),
     ...(b.phone === undefined ? {} : { phone: b.phone }),
     ...(b.email === undefined ? {} : { email: b.email }),
+    ...(b.startDate === undefined ? {} : { startDate: b.startDate }),
   };
 }
 
@@ -150,6 +158,7 @@ export class CompaniesController {
         phone: body.phone ?? null,
         email: body.email ?? null,
         startDate: body.startDate,
+        registeredOn: body.registeredOn ?? null,
       },
       key,
     );

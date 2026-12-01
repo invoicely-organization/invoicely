@@ -1,4 +1,4 @@
-import { useCompany } from '../../entities/company';
+import { CompanySectionNav, useCompany } from '../../entities/company';
 import { CompanyEditForm } from '../../features/company-edit';
 import { ApiError } from '../../shared/api';
 import { PageState } from '../../shared/components';
@@ -34,7 +34,11 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
         <h1 className="text-display font-bold tracking-tight">{c.name}</h1>
         <p className="font-mono text-sm tabular-nums text-muted-foreground">{companyCardTexts.eik(c.eik)}</p>
         <p className="text-sm">{companyCardTexts.keptSince(formatDate(c.startDate))}</p>
+        {c.registeredOn !== null && (
+          <p className="text-sm text-muted-foreground">{companyCardTexts.registeredOn(formatDate(c.registeredOn))}</p>
+        )}
       </div>
+      <CompanySectionNav companyId={c.id} current="data" />
       <Card>
         <CardContent>
           <CompanyEditForm company={c} />

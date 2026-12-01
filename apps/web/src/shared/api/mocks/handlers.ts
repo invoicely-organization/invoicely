@@ -2,9 +2,11 @@ import type { HttpHandler } from 'msw';
 import { documentManualHandlers } from './document-manual.mocks';
 import { documentUploadHandlers } from './document-upload.mocks';
 import { categoriesHandlers } from './categories';
+import { chartAccountsHandlers } from './chart-accounts.mocks';
 import { companyMemoryHandlers } from './company-memory';
 import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
+import { periodsHandlers } from './periods.mocks';
 import { fxRatesHandlers } from './fx-rates.mocks';
 import { productsHandlers } from './products';
 import { sequencesHandlers } from './sequences.mocks';
@@ -27,6 +29,9 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   categories: categoriesHandlers,
   // INV-135: the company memory (mocks/company-memory.ts, the name the task gives).
   'company-memory': companyMemoryHandlers,
+  // INV-83: the months, the fiscal years and the chart of accounts of a company.
+  periods: periodsHandlers,
+  'chart-accounts': chartAccountsHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.
