@@ -24,6 +24,7 @@ import type {
   ApiError,
   ListCategories200,
   ListCategoriesParams,
+  ListChartAccounts200,
   ListVatTreatments200,
   ListVatTreatmentsParams
 } from '../model';
@@ -146,6 +147,96 @@ export function useListCategories<TData = Awaited<ReturnType<typeof listCategori
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = useListCategoriesQueryOptions(companyId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListChartAccountsUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/chart-accounts`
+}
+
+export const listChartAccounts = async (companyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ListChartAccounts200> => {
+
+  return apiFetch<ListChartAccounts200>(getListChartAccountsUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListChartAccountsQueryKey = (companyId: string,) =>
+    buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}/chart-accounts` });
+
+
+export const useListChartAccountsQueryOptions = <TData = Awaited<ReturnType<typeof listChartAccounts>>, TError = ErrorType<ApiError>>(companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}/chart-accounts`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listChartAccounts>>> = ({ signal }) => listChartAccounts(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listChartAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListChartAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof listChartAccounts>>>
+export type ListChartAccountsQueryError = ErrorType<ApiError>
+
+
+export function useListChartAccounts<TData = Awaited<ReturnType<typeof listChartAccounts>>, TError = ErrorType<ApiError>>(
+ companyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listChartAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listChartAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListChartAccounts<TData = Awaited<ReturnType<typeof listChartAccounts>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listChartAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listChartAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListChartAccounts<TData = Awaited<ReturnType<typeof listChartAccounts>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListChartAccounts<TData = Awaited<ReturnType<typeof listChartAccounts>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useListChartAccountsQueryOptions(companyId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -1,3 +1,4 @@
+import { listChartAccounts } from './chart.ts';
 import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
 import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
 import { getJob } from './jobs.ts';
@@ -9,6 +10,7 @@ import {
   updateDocument,
   voidDocument,
 } from './documents.ts';
+import { listPeriods } from './periods.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
@@ -47,4 +49,7 @@ export const routes: readonly ApiRoute[] = [
   getNextProductCode,
   getProduct,
   updateProduct,
+  // INV-83: the months, the fiscal years and the chart of accounts of a company, read only.
+  listPeriods,
+  listChartAccounts,
 ];

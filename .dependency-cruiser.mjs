@@ -11,7 +11,7 @@ const MODULES = {
   files: { level: 0, alsoUses: [] },
   chart: { level: 0, alsoUses: [] },
   periods: { level: 0, alsoUses: [] },
-  companies: { level: 0, alsoUses: ['chart'] },
+  companies: { level: 0, alsoUses: ['chart', 'periods'] },
   counterparties: { level: 1, alsoUses: [] },
   documents: { level: 1, alsoUses: ['counterparties'] },
   invoicing: { level: 1, alsoUses: ['counterparties', 'documents'] },

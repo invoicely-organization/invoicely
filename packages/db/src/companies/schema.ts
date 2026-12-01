@@ -1,6 +1,6 @@
 // The tables of module companies (ADR-011): so far `companies` (INV-82). Columns: ADR-003 §3 and §21, ADR-012 §1 т. 4
 // (the address in parts, phone and email for SAF-T). The other tables of the module (vehicles, bank_accounts,
-// company_vat_regimes, company_transfers) and "Регистрирана на" (registered_on, INV-83) come with their tasks. RLS, the grants and the audit trigger are in the SQL migrations.
+// company_vat_regimes, company_transfers) come with their tasks. RLS, the grants and the audit trigger are in the SQL migrations.
 import { sql } from 'drizzle-orm';
 import { check, date, index, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns } from '../app-schema.js';
@@ -32,12 +32,16 @@ export const companies = app.table(
     email: text('email'),
     // "Дата на старт" (Речник): from when the platform keeps the books of the company.
     startDate: date('start_date', { mode: 'string' }).notNull(),
+    // "Регистрирана на" (INV-83; ADR-003 §3): optional, for a brand new company; the first fiscal year starts on it
+    // when it is in the year of the start date (ADR-005 §1).
+    registeredOn: date('registered_on', { mode: 'string' }),
   },
   (t) => [
     unique('companies_workspace_id_eik_key').on(t.workspaceId, t.eik),
     index('companies_workspace_id_idx').on(t.workspaceId),
     check('companies_eik_check', sql`${sql.identifier(t.eik.name)} ~ '^[0-9]{9}([0-9]{4})?$'`),
     check('companies_country_check', sql`${sql.identifier(t.country.name)} ~ '^[A-Z]{2}$'`),
+    check('companies_registered_on_check', sql`${sql.identifier(t.registeredOn.name)} <= ${sql.identifier(t.startDate.name)}`),
     check('companies_name_check', sql`length(${sql.identifier(t.name.name)}) between 1 and 200`),
   ],
 );

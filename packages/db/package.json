@@ -8,6 +8,7 @@
     "./workspaces": "./src/workspaces/schema.ts",
     "./audit": "./src/audit/schema.ts",
     "./periods": "./src/periods/schema.ts",
+    "./chart": "./src/chart/schema.ts",
     "./companies": "./src/companies/schema.ts",
     "./idempotency": "./src/idempotency/schema.ts",
     "./package.json": "./package.json"

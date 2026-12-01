@@ -9,7 +9,10 @@ import { FieldMessage } from './field-message';
 import { formTexts } from './texts';
 import { useTextField, type ControlledFieldProps, type ParsedText } from './use-text-field';
 
-export type DateInputProps = ControlledFieldProps<string>;
+export type DateInputProps = ControlledFieldProps<string> & {
+  // Told on every change whether the text is a date or empty (true) or not a date (false); see useTextField.
+  readonly onTextValidity?: ((valid: boolean) => void) | undefined;
+};
 
 const parse = (text: string): ParsedText<string> => {
   const r = parseDateInput(text);
@@ -18,11 +21,12 @@ const parse = (text: string): ParsedText<string> => {
 
 // ADR-001 §6: the only field for a date. Shows "дд.мм.гггг", has a calendar and gives "2026-10-31"; it works on the
 // text, never on `Date`, so the time zone of the browser cannot turn 31.10 into 30.10.
-export function DateInput({ value, onChange, onBlur, className, ref, ...rest }: DateInputProps) {
+export function DateInput({ value, onChange, onBlur, onTextValidity, className, ref, ...rest }: DateInputProps) {
   const field = useTextField({
     value,
     onChange,
     onBlur,
+    onTextValidity,
     parse,
     format: formatDate,
     describedBy: rest['aria-describedby'],
