@@ -22,4 +22,5 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), versionJson(), ...(mode === 'mock' ? [msw({ mode: 'worker-only' })] : [])],
   // "@/..." is apps/web/src: the alias that components.json gives the shadcn CLI (`shadcn add`).
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  build: { modulePreload: false },
 }));
