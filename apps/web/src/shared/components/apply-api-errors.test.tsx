@@ -17,6 +17,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { Controller, useFieldArray, useForm, type UseFormReturn } from 'react-hook-form';
 import { afterEach, describe, expect, test } from 'vitest';
+import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { applyApiErrors, DecimalInput, FormErrorSummary, FormField } from './index';
 
@@ -195,9 +196,9 @@ function NewLineHarness(props: {
           )}
         />
       ))}
-      <button type="button" onClick={() => lines.append({ productName: 'Сервизна проверка' })}>
+      <Button type="button" onClick={() => lines.append({ productName: 'Сервизна проверка' })}>
         Добави ред
-      </button>
+      </Button>
     </form>
   );
 }
