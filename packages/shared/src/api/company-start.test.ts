@@ -34,11 +34,16 @@ describe('checkStartDate', () => {
   test('К10: "Регистрирана на" may be the start date or before it, not after', () => {
     expect(checkStartDate({ startDate: '2026-09-01', today: TODAY, registeredOn: '2026-09-01' })).toEqual([]);
     expect(checkStartDate({ startDate: '2026-09-01', today: TODAY, registeredOn: '2026-09-02' })).toEqual(['REGISTERED_AFTER_START']);
-    expect(checkStartDate({ startDate: '2026-09-01', today: TODAY, registeredOn: null })).toEqual([]);
+    expect(checkStartDate({ startDate: '2026-09-01', today: TODAY, registeredOn: '2026-09-15' })).toEqual(['REGISTERED_AFTER_START']); // S-07 step 3
+    expect(checkStartDate({ startDate: '2026-09-01', today: TODAY, registeredOn: null })).toEqual([]); // К2, К3
+    expect(checkStartDate({ startDate: '2026-03-15', today: TODAY, registeredOn: '2026-03-15' })).toEqual([]); // К4
+    expect(checkStartDate({ startDate: '2026-09-01', today: TODAY, registeredOn: '2025-05-10' })).toEqual([]); // К4
   });
 
-  test('К8: a company with records has only one answer, whatever the date', () => {
+  test('К8: a company with records has only one answer, whatever the date; without records the date is taken (К7)', () => {
     expect(checkStartDate({ startDate: '2025-01-01', today: TODAY, hasRecords: true })).toEqual(['START_DATE_LOCKED']);
+    expect(checkStartDate({ startDate: '2026-07-01', today: TODAY, hasRecords: true })).toEqual(['START_DATE_LOCKED']); // К8
+    expect(checkStartDate({ startDate: '2026-07-01', today: TODAY, hasRecords: false })).toEqual([]); // К7
   });
 });
 

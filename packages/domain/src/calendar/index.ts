@@ -167,9 +167,8 @@ export function dueDate(rule: DeadlineRuleInput, period: YearMonth, holidays: It
 }
 
 // The start of a company (INV-83; ADR-005 §1; ADR-003 §3) ------------------------------------------------------------
-
-// The rules of a start date are in packages/shared, so the form of the web checks the same as the api.
-export { checkStartDate } from '@invoicely/shared';
+// The limits of a start date are not here: they are in packages/shared (checkStartDate), so the form of the web checks
+// the same as the api.
 
 function monthIndex(value: YearMonth): number {
   const { year, month } = parseYearMonth(value);
