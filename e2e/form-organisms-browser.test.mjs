@@ -21,16 +21,15 @@
 /* global document, getComputedStyle */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { servePreview } from './support/serve.mjs';
 
-const { fetch } = globalThis;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const webDir = join(root, 'apps/web');
 const WAIT = 15_000;
@@ -155,24 +154,12 @@ const seriousOrCritical = (violations) =>
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')})`);
 
-async function freePort() {
-  return new Promise((res, rej) => {
-    const srv = createNetServer();
-    srv.once('error', rej);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => res(port));
-    });
-  });
-}
-
 describe('INV-111 in a browser: DateInput, ConfirmDialog, Combobox and the keyboard', () => {
   let browser;
   let preview;
   let base;
   let harnessDir;
   let outDir;
-  let out = '';
 
   before(async () => {
     harnessDir = join(webDir, `.e2e-inv111-${process.pid}`);
@@ -191,26 +178,7 @@ describe('INV-111 in a browser: DateInput, ConfirmDialog, Combobox and the keybo
     } catch (e) {
       assert.fail(`the page with the parts does not build (are they exported from shared/components?):\n${String(e.stderr ?? e).slice(-3000)}`);
     }
-    const port = await freePort();
-    base = `http://127.0.0.1:${port}`;
-    preview = spawn('pnpm', ['exec', 'vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-      cwd: webDir,
-      detached: true,
-      env: { ...process.env, NO_COLOR: '1' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    preview.stdout.on('data', (d) => (out += d));
-    preview.stderr.on('data', (d) => (out += d));
-    const deadline = Date.now() + 60_000;
-    let up = false;
-    while (Date.now() < deadline && preview.exitCode === null && !up) {
-      try {
-        up = (await fetch(`${base}/`)).ok;
-      } catch {
-        await sleep(300);
-      }
-    }
-    assert.ok(up, `vite preview did not serve the page on ${base}; it printed:\n${out.slice(-3000)}`);
+    ({ child: preview, base } = await servePreview(outDir));
     browser = await (await loadPlaywright()).launch();
   }, { timeout: 400_000 });
 
