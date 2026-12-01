@@ -150,9 +150,10 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
     onLoadMore();
   }, [hasMore, onLoadMore, lastIndex, tableRows.length]);
 
+  // Over 100 rows some rows are not in the DOM, so every row says its place: the header 1, the rows from 2, „Общо“ last.
   const head = (
     <TableHeader>
-      <TableRow className="hover:bg-transparent">
+      <TableRow className="hover:bg-transparent" aria-rowindex={virtual ? 1 : undefined}>
         {columns.map((column) => (
           <TableHead key={column.id} className={cn(column.numeric && 'text-right')}>
             {column.header}
@@ -239,7 +240,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
             </TableBody>
             {totals !== undefined && (
               <TableFooter>
-                <TableRow className="hover:bg-transparent">
+                <TableRow className="hover:bg-transparent" aria-rowindex={virtual ? tableRows.length + 2 : undefined}>
                   {columns.map((column, i) => (
                     <TableCell key={column.id} className={cn(column.numeric && 'text-right')}>
                       {column.total === undefined ? i === 0 && t.total : column.total(totals)}

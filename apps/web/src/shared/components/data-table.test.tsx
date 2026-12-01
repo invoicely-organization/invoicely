@@ -174,6 +174,23 @@ describe('К7: the row „Общо“', () => {
   });
 });
 
+describe('К6, К12: a long list for a screen reader', () => {
+  test('К6, К12: over 100 rows the table says how many rows it has and every drawn row its place, „Общо“ the last', () => {
+    const many: Row[] = Array.from({ length: 150 }, (_, i) => ({ id: `m${i}`, name: `Контрагент ${i + 1}`, grossCents: 100 }));
+    render(<DataTable label="Контрагенти" columns={COLUMNS} rows={many} rowId={(r) => r.id} empty={EMPTY} totals={{ count: 150, grossCents: 15000 }} />);
+    const table = screen.getByRole('table', { name: 'Контрагенти' });
+    expect(table.getAttribute('aria-rowcount')).toBe('152');
+    const rows = within(table).getAllByRole('row');
+    expect(rows.length).toBeLessThan(many.length);
+    expect(rows[0]?.getAttribute('aria-rowindex')).toBe('1');
+    const drawn = rows.slice(1, -1).map((row) => Number(row.getAttribute('aria-rowindex')));
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.every((index, i) => index >= 2 && index <= 151 && (i === 0 || index === (drawn[i - 1] ?? 0) + 1))).toBe(true);
+    expect(rows.at(-1)?.getAttribute('aria-rowindex')).toBe('152');
+    expect(rows.at(-1)?.textContent).toContain(T.total);
+  });
+});
+
 describe('К8: a row opens with a click and with Enter', () => {
   test('К8: with the focus on a row, Enter calls `onRowOpen` with the same row as a click', () => {
     const onRowOpen = vi.fn();

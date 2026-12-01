@@ -119,16 +119,26 @@ export function topBar(page: Page) {
 // top bar), and the top bar itself has no pill „Кантора: …“. Opens the menu, waits for the row, closes the menu.
 export async function expectWorkspaceInAvatarMenu(page: Page, name: string): Promise<void> {
   await expect(topBar(page)).not.toContainText(R.workspaceOf(name));
-  await expect(page.getByRole('main').getByRole('heading', { level: 1 }).first()).toBeVisible();
-  await topBar(page).locator('[aria-haspopup="menu"]').first().click();
-  await expect(page.getByRole('menuitem', { name: R.workspaceOf(name), exact: true })).toBeVisible();
+  await withAvatarMenu(page, async () => {
+    await expect(page.getByRole('menuitem', { name: R.workspaceOf(name), exact: true })).toBeVisible({ timeout: 2_000 });
+  });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
+// Runs `inMenu` with the menu of the avatar open. As a person, it first waits for the screen under the top bar; a screen
+// that has just come may still take the focus to its field (INV-211 К3), and an open menu closes when the focus leaves
+// it, so the menu is opened again until `inMenu` passes.
+async function withAvatarMenu(page: Page, inMenu: () => Promise<void>): Promise<void> {
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(async () => {
+    if ((await page.getByRole('menu').count()) === 0) await topBar(page).locator('[aria-haspopup="menu"]').first().click();
+    await inMenu();
+  }).toPass({ timeout: 15_000 });
+}
+
 // The screen "Кантора": a link or button "Кантора", or (INV-109 К21) the row „Кантора: {име}“ of the menu of the
-// avatar. As a person, it first waits for the screen under the top bar: a screen that comes takes the focus to its
-// field (INV-211 К3), and an open menu closes when the focus leaves it.
+// avatar (withAvatarMenu).
 export async function openWorkspaceScreen(page: Page): Promise<void> {
   const direct = page
     .getByRole('link', { name: R.workspaceScreen, exact: true })
@@ -136,9 +146,9 @@ export async function openWorkspaceScreen(page: Page): Promise<void> {
   if ((await direct.count()) > 0) {
     await direct.first().click();
   } else {
-    await expect(page.getByRole('main').getByRole('heading', { level: 1 }).first()).toBeVisible();
-    await topBar(page).locator('[aria-haspopup="menu"]').first().click();
-    await page.getByRole('menuitem', { name: new RegExp(`^${R.workspaceScreen}:`) }).first().click();
+    await withAvatarMenu(page, async () => {
+      await page.getByRole('menuitem', { name: new RegExp(`^${R.workspaceScreen}:`) }).first().click({ timeout: 2_000 });
+    });
   }
   await page.getByLabel(R.workspaceName, { exact: true }).waitFor();
 }
