@@ -1,6 +1,5 @@
 // INV-68: login and the empty company list. This file: К1–К9 in a real browser (Playwright, ADR-001 §18 "Потоци:
-// вход"), against the built web, with Supabase Auth and the api answered by the test; and К11's "the staging E2E skips
-// itself without the account" (the staging E2E itself is e2e/login-staging.test.mjs).
+// вход"), against the built web, with Supabase Auth and the api answered by the test. К11 (staging) is S-01 of INV-94.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - `playwright` (or `@playwright/test`) is a root devDependency and Chromium is installed for it before `pnpm test`
@@ -13,7 +12,7 @@
 // `vite preview`, which returns index.html for any path, like Render's SPA rewrite.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
@@ -565,26 +564,6 @@ describe('К1–К9: the login screen and the empty company list in a browser', 
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// К11: "Когато ги няма, тестът се прескача сам и CI е зелен."
-
-test('К11: without STAGING_TEST_EMAIL and STAGING_TEST_PASSWORD the staging E2E skips itself and exits green', { timeout: 120_000 }, () => {
-  const env = { ...process.env };
-  delete env.STAGING_TEST_EMAIL;
-  delete env.STAGING_TEST_PASSWORD;
-  delete env.NODE_TEST_CONTEXT; // a run of its own, not a file of this run
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'e2e/login-staging.test.mjs')], {
-    cwd: root,
-    env,
-    encoding: 'utf8',
-    timeout: 110_000,
-  });
-  const outText = `${r.stdout}\n${r.stderr}`;
-  assert.equal(r.status, 0, `the staging E2E exited ${r.status} without the account:\n${outText.slice(-3000)}`); // К11: "CI е зелен"
-  const skipped = Number(/# skipped (\d+)/.exec(outText)?.[1] ?? 0);
-  const passed = Number(/# pass (\d+)/.exec(outText)?.[1] ?? 0);
-  const failed = Number(/# fail (\d+)/.exec(outText)?.[1] ?? -1);
-  assert.equal(failed, 0, outText.slice(-3000)); // К11: "CI е зелен"
-  assert.ok(skipped >= 4, `expected the К1, К3, К5 and К7 staging tests skipped, got ${skipped} skipped`); // К11: "тестът се прескача сам"
-  assert.equal(passed, 0, 'a staging test passed without the account, so it did not really skip'); // К11
-});
+// INV-68 К11 (the login E2E against staging, skipped without the account) became S-01 in the E2E framework of INV-94
+// (e2e/scenarios/s01-vhod.spec.ts, @smoke, run by `pnpm e2e:staging`); its skip without the account is INV-94 К14 in
+// e2e/framework.test.mjs. INV-94 К16: no second test of the same login in e2e/.

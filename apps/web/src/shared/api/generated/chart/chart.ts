@@ -28,6 +28,7 @@ import type {
 
 import { apiFetch } from '../../api-fetch.ts';
 import type { ErrorType } from '../../api-fetch.ts';
+import { buildQueryKey } from '../../query-key.ts';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -82,20 +83,17 @@ export const listVatTreatments = async (companyId: string,
 
 
 export const getListVatTreatmentsQueryKey = (companyId: string,
-    params?: ListVatTreatmentsParams,) => {
-    return [
-    'company', companyId,'vat-treatments', ...(params ? [params] : [])
-    ] as const;
-    }
+    params?: ListVatTreatmentsParams,) =>
+    buildQueryKey({ companyId,params }, { url: `/api/v1/companies/${companyId}/vat-treatments` });
 
 
-export const getListVatTreatmentsQueryOptions = <TData = Awaited<ReturnType<typeof listVatTreatments>>, TError = ErrorType<ApiError>>(companyId: string,
+export const useListVatTreatmentsQueryOptions = <TData = Awaited<ReturnType<typeof listVatTreatments>>, TError = ErrorType<ApiError>>(companyId: string,
     params: ListVatTreatmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVatTreatments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListVatTreatmentsQueryKey(companyId,params);
+  const queryKey =  buildQueryKey({ companyId,params }, { url: `/api/v1/companies/${companyId}/vat-treatments`, queryOptions });
 
 
 
@@ -145,7 +143,7 @@ export function useListVatTreatments<TData = Awaited<ReturnType<typeof listVatTr
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListVatTreatmentsQueryOptions(companyId,params,options)
+  const queryOptions = useListVatTreatmentsQueryOptions(companyId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

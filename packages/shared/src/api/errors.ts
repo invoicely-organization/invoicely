@@ -11,16 +11,26 @@ export const ERROR_CODES = [
   'FORBIDDEN',
   'NOT_FOUND',
   'INTERNAL_ERROR',
+  // M1: the auth guard answers with these on every route that needs a login (INV-188 К5).
+  'UNAUTHENTICATED',
+  'AUTH_UNAVAILABLE',
+  'DATABASE_UNAVAILABLE',
+  // A 4xx of the HTTP layer the contract has no own code for (a wrong method, a body too large, too many requests);
+  // the answer keeps the HTTP status it had (INV-188 К1).
+  'REQUEST_REJECTED',
   // INV-115: no rate of the source up to the date; the file storage has no key on this server.
   'FX_RATE_NOT_FOUND',
   'STORAGE_NOT_CONFIGURED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-// The HTTP status of each code (ADR-002 §8 "HTTP кодове").
+// The HTTP status of each code (ADR-002 §8 "HTTP кодове"). REQUEST_REJECTED is 400 here; its answer keeps the 4xx of
+// the HTTP layer.
 export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   VALIDATION_FAILED: 400,
   IDEMPOTENCY_KEY_REQUIRED: 400,
+  REQUEST_REJECTED: 400,
+  UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   FX_RATE_NOT_FOUND: 404,
@@ -28,8 +38,19 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   IDEMPOTENCY_KEY_REUSED: 409,
   PERIOD_LOCKED: 422,
   INTERNAL_ERROR: 500,
+  AUTH_UNAVAILABLE: 503,
+  DATABASE_UNAVAILABLE: 503,
   STORAGE_NOT_CONFIGURED: 503,
 };
+
+// The codes every route may answer with, whatever its `errors` say: the login and the database of M1 and an unknown
+// error (INV-188 К5). The check of an answer accepts them and OpenAPI describes them on every route.
+export const EVERY_ROUTE_ERRORS: readonly ErrorCode[] = [
+  'UNAUTHENTICATED',
+  'AUTH_UNAVAILABLE',
+  'DATABASE_UNAVAILABLE',
+  'INTERNAL_ERROR',
+];
 
 // The message of VALIDATION_FAILED (К5) and of an unknown error (К6: no details out).
 export const VALIDATION_FAILED_MESSAGE = 'Има грешки във формата';

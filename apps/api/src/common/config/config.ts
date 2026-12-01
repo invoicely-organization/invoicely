@@ -20,6 +20,9 @@ const schema = z.object({
   MIGRATIONS_DATABASE_URL: databaseUrl,
   DATABASE_URL: databaseUrl,
   RENDER_GIT_COMMIT: commit,
+  // INV-94 К11: the setting of the local E2E stack (tools/e2e). Only "true" turns it on; staging and production never
+  // set it, and no request can change it.
+  INVOICELY_TEST_STACK: z.enum(['true', 'false'], { error: 'must be "true" or "false"' }).optional(),
 });
 
 export interface AppConfig {
@@ -27,6 +30,8 @@ export interface AppConfig {
   readonly databaseUrl: string;
   /** The commit the api runs, from RENDER_GIT_COMMIT, or "unknown". GET /health shows it. */
   readonly commit: string;
+  // The api runs in the local E2E stack: the test clock and its test-only routes (common/clock).
+  readonly testStack: boolean;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -42,5 +47,6 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     migrationsDatabaseUrl: result.data.MIGRATIONS_DATABASE_URL,
     databaseUrl: result.data.DATABASE_URL,
     commit: result.data.RENDER_GIT_COMMIT,
+    testStack: result.data.INVOICELY_TEST_STACK === 'true',
   };
 }

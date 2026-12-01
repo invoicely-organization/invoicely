@@ -28,6 +28,7 @@ import type {
 
 import { apiFetch } from '../../api-fetch.ts';
 import type { ErrorType } from '../../api-fetch.ts';
+import { buildQueryKey } from '../../query-key.ts';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -82,20 +83,17 @@ export const getFxRate = async (companyId: string,
 
 
 export const getGetFxRateQueryKey = (companyId: string,
-    params?: GetFxRateParams,) => {
-    return [
-    'company', companyId,'fx-rates', ...(params ? [params] : [])
-    ] as const;
-    }
+    params?: GetFxRateParams,) =>
+    buildQueryKey({ companyId,params }, { url: `/api/v1/companies/${companyId}/fx-rates` });
 
 
-export const getGetFxRateQueryOptions = <TData = Awaited<ReturnType<typeof getFxRate>>, TError = ErrorType<ApiError>>(companyId: string,
+export const useGetFxRateQueryOptions = <TData = Awaited<ReturnType<typeof getFxRate>>, TError = ErrorType<ApiError>>(companyId: string,
     params: GetFxRateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFxRate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetFxRateQueryKey(companyId,params);
+  const queryKey =  buildQueryKey({ companyId,params }, { url: `/api/v1/companies/${companyId}/fx-rates`, queryOptions });
 
 
 
@@ -145,7 +143,7 @@ export function useGetFxRate<TData = Awaited<ReturnType<typeof getFxRate>>, TErr
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetFxRateQueryOptions(companyId,params,options)
+  const queryOptions = useGetFxRateQueryOptions(companyId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

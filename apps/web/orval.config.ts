@@ -23,9 +23,12 @@ export default defineConfig({
         // success and throws ApiError for an error answer.
         mutator: { path: './src/shared/api/api-fetch.ts', name: 'apiFetch' },
         fetch: { includeHttpResponseReturnType: false },
-        // The key is split by the segments of the path; packages/shared/scripts/contract.ts then makes it start with
-        // ["company", companyId] (ADR-001 §4).
-        query: { shouldSplitQueryKey: true },
+        // ADR-001 §4: the key of every hook comes from shared/api/query-key.ts and starts with ["company", companyId]
+        // under /companies/{companyId}; the key functions (getXxxQueryKey) stay exported for invalidation.
+        query: {
+          queryKey: { path: './src/shared/api/query-key.ts', name: 'buildQueryKey' },
+          shouldExportKeys: true,
+        },
       },
     },
   },

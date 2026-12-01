@@ -122,6 +122,35 @@ function headerParams(doc, path, method) {
     .filter((p) => p && p.in === 'header');
 }
 
+// Runs the generated key function `fn` of `file` with `args` in Vitest (which resolves the imports of the generated
+// client) and returns what it returns; { error } with the output when the run fails. The probe files stay in `dir`.
+function generatedQueryKey(dir, file, fn, args) {
+  const out = join(dir, `${fn}.json`);
+  const spec = `./${relative(dir, file).replace(/\\/g, '/').replace(/\.tsx?$/, '')}`;
+  const testName = `${fn}.key.probe.test.ts`;
+  writeFileSync(
+    join(dir, testName),
+    `import { writeFileSync } from 'node:fs';
+import { test } from 'vitest';
+import * as mod from '${spec}';
+
+test('run ${fn}', () => {
+  const f = (mod as Record<string, unknown>)[${JSON.stringify(fn)}];
+  const key = typeof f === 'function' ? (f as (...a: unknown[]) => unknown)(...${JSON.stringify(args)}) : null;
+  writeFileSync(${JSON.stringify(out)}, JSON.stringify(key));
+});
+`,
+  );
+  const config = join(dir, `${fn}.vitest.config.mjs`);
+  writeFileSync(
+    config,
+    `export default { test: { root: ${JSON.stringify(dir)}, include: [${JSON.stringify(testName)}], environment: 'node' } };\n`,
+  );
+  const r = pnpmRun(['exec', 'vitest', 'run', '--config', config]);
+  if (!existsSync(out)) return { error: `the key probe did not run:\n${r.output}` };
+  return JSON.parse(readFileSync(out, 'utf8'));
+}
+
 // One probe: a registry under packages/shared and a client folder under apps/web, removed after the test.
 function makeProbe() {
   const id = randomBytes(4).toString('hex');
@@ -183,7 +212,11 @@ describe('К1 and К2: the probe registry through pnpm contract:build', () => {
     assert.ok(file, 'no generated hook useListSamples for operationId listSamples');
     const code = readFileSync(file, 'utf8');
     // К1; ADR-001 §4: "Ключът на заявката ... започва с фирмата: ["company", companyId, ...]".
-    assert.match(code, /\[\s*['"]company['"]\s*,\s*companyId\b/, 'no query key starting with ["company", companyId]');
+    // INV-188 К3: the key is set in orval.config.ts (override.query), so the generated text need not hold the literal
+    // ['company', companyId; the generated key function is run instead and what it returns is checked.
+    const key = generatedQueryKey(probe.webProbeDir, file, 'getListSamplesQueryKey', [COMPANY_ID]);
+    assert.ok(Array.isArray(key), `getListSamplesQueryKey did not return a key: ${JSON.stringify(key)}`);
+    assert.deepEqual(key.slice(0, 2), ['company', COMPANY_ID], `no query key starting with ["company", companyId]: ${JSON.stringify(key)}`);
     // К9: the generated functions go through the wrapper of shared/api (the Orval mutator).
     assert.match(code, /\bapiFetch\b/, 'the generated client does not call apiFetch of shared/api');
   });

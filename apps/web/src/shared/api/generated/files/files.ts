@@ -27,6 +27,7 @@ import type {
 
 import { apiFetch } from '../../api-fetch.ts';
 import type { ErrorType } from '../../api-fetch.ts';
+import { buildQueryKey } from '../../query-key.ts';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -74,20 +75,17 @@ export const getFileDownloadUrl = async (companyId: string,
 
 
 export const getGetFileDownloadUrlQueryKey = (companyId: string,
-    fileId: string,) => {
-    return [
-    'company', companyId,'files',fileId,'download-url'
-    ] as const;
-    }
+    fileId: string,) =>
+    buildQueryKey({ companyId,fileId }, { url: `/api/v1/companies/${companyId}/files/${fileId}/download-url` });
 
 
-export const getGetFileDownloadUrlQueryOptions = <TData = Awaited<ReturnType<typeof getFileDownloadUrl>>, TError = ErrorType<ApiError>>(companyId: string,
+export const useGetFileDownloadUrlQueryOptions = <TData = Awaited<ReturnType<typeof getFileDownloadUrl>>, TError = ErrorType<ApiError>>(companyId: string,
     fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFileDownloadUrl>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetFileDownloadUrlQueryKey(companyId,fileId);
+  const queryKey =  buildQueryKey({ companyId,fileId }, { url: `/api/v1/companies/${companyId}/files/${fileId}/download-url`, queryOptions });
 
 
 
@@ -137,7 +135,7 @@ export function useGetFileDownloadUrl<TData = Awaited<ReturnType<typeof getFileD
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetFileDownloadUrlQueryOptions(companyId,fileId,options)
+  const queryOptions = useGetFileDownloadUrlQueryOptions(companyId,fileId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
