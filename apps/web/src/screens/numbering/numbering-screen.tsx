@@ -1,9 +1,7 @@
-import { Link } from '@tanstack/react-router';
-import { CircleAlertIcon } from 'lucide-react';
+import { CompanyNoAccess } from '../../entities/company';
 import { useSequences } from '../../entities/sequence';
 import { ApiError } from '../../shared/api';
 import { PageState } from '../../shared/components';
-import { Alert, AlertDescription } from '../../shared/ui/alert';
 import { numberingScreenTexts } from './texts';
 import { SequenceRow } from './sequence-row';
 
@@ -19,17 +17,7 @@ export function NumberingScreen({ companyId }: NumberingScreenProps) {
 
   let body;
   if (sequences.error instanceof ApiError && sequences.error.status === 403) {
-    body = (
-      <Alert variant="destructive">
-        <CircleAlertIcon aria-hidden="true" />
-        <AlertDescription>
-          <p>{numberingScreenTexts.forbidden}</p>
-          <Link to="/" className="font-medium underline underline-offset-4 hover:no-underline">
-            {numberingScreenTexts.toDashboard}
-          </Link>
-        </AlertDescription>
-      </Alert>
-    );
+    body = <CompanyNoAccess />;
   } else if (sequences.isError) {
     body = (
       <PageState kind="error" title={numberingScreenTexts.loadError} onRetry={() => void sequences.refetch()} />

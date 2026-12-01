@@ -2,3 +2,13 @@
 // GET /companies/{id}, GET /workspaces/{id}/dashboard and the lookup by ЕИК (INV-82).
 export { companyKeys, lookupEik, useCompany, useDashboard } from './company-queries';
 export type { Company, CompanyFieldsValues, Dashboard, DashboardCompany, EikLookup, ViesResult } from './company-queries';
+// The sections of the card (INV-83): the links between them and the frame of a read-only section.
+export { CompanySection } from './company-section';
+// The answer 403 on a screen of a company (ADR-001 §11).
+export { CompanyNoAccess } from './company-no-access';
+export { CompanySectionNav } from './company-section-nav';
+export type { CompanySectionKey } from './company-section-nav';
+// The rules of the start date for the forms (INV-83 К9, К10): the schema of packages/shared on today.
+export { startDateIssues } from './company-start';
+export type { StartDateIssues } from './company-start';
+export { companyTexts } from './texts';
