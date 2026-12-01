@@ -10,11 +10,11 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { dirname, join, posix, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { freePort } from './support/serve.mjs';
 
 const { fetch } = globalThis;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -138,17 +138,6 @@ async function inv76StartPostgres() {
     env: { MIGRATIONS_DATABASE_URL: url('app_owner', ownerPw), DATABASE_URL: url('app_api', apiPw) },
     stop: () => spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' }),
   };
-}
-
-async function freePort() {
-  return new Promise((res, rej) => {
-    const srv = createServer();
-    srv.once('error', rej);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => res(port));
-    });
-  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------

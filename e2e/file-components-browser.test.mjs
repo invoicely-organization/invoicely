@@ -30,18 +30,17 @@
 /* global document, window, getComputedStyle, Image */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { Buffer } from 'node:buffer';
 import { createRequire } from 'node:module';
-import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { URL, fileURLToPath, pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { servePreview } from './support/serve.mjs';
 
-const { fetch } = globalThis;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const webDir = join(root, 'apps/web');
 const WAIT = 20_000;
@@ -193,17 +192,6 @@ const seriousOrCritical = (violations) =>
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')})`);
 
-async function freePort() {
-  return new Promise((res, rej) => {
-    const srv = createNetServer();
-    srv.once('error', rej);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => res(port));
-    });
-  });
-}
-
 const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
 
 // The made-up files themselves, read by the pdf.js of apps/web outside the browser: if these fail, the browser tests
@@ -238,7 +226,6 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
   let harnessDir;
   let outDir;
   let toolPage;
-  let out = '';
 
   before(async () => {
     harnessDir = join(webDir, `.e2e-inv105-${process.pid}`);
@@ -257,26 +244,7 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
     } catch (e) {
       assert.fail(`the page with the components does not build (are FileViewer and FileDropzone exported from shared/components?):\n${String(e.stderr ?? e).slice(-3000)}`);
     }
-    const port = await freePort();
-    base = `http://127.0.0.1:${port}`;
-    preview = spawn('pnpm', ['exec', 'vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-      cwd: webDir,
-      detached: true,
-      env: { ...process.env, NO_COLOR: '1' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    preview.stdout.on('data', (d) => (out += d));
-    preview.stderr.on('data', (d) => (out += d));
-    const deadline = Date.now() + 60_000;
-    let up = false;
-    while (Date.now() < deadline && preview.exitCode === null && !up) {
-      try {
-        up = (await fetch(`${base}/`)).ok;
-      } catch {
-        await sleep(300);
-      }
-    }
-    assert.ok(up, `vite preview did not serve the page on ${base}; it printed:\n${out.slice(-3000)}`);
+    ({ child: preview, base } = await servePreview(outDir));
     browser = await (await loadPlaywright()).launch();
 
     // The images: 400×300, blue, with a red top-left quarter.

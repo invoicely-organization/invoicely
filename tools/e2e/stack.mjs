@@ -43,7 +43,7 @@ function canListen(port) {
 // (Linux 32768–60999, macOS 49152–65535), where neither the kernel's bind to port 0 nor Docker's published ports
 // (`-p 127.0.0.1::5432`, of this stack and of the other test files that run beside it) land in the meantime. A port of
 // the ephemeral range was taken that way once (CI, 01.12.2026: the api of the stack failed with EADDRINUSE on 32775).
-// e2e/support/storybook.mjs gives it to `storybook dev` too, which cannot take a port of its own.
+// e2e/support/serve.mjs gives it to the servers of the node:test files that cannot take a port of their own.
 export async function freePort() {
   for (let i = 0; i < 50; i += 1) {
     const port = 20_000 + Math.floor(Math.random() * 12_000);
