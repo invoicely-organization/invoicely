@@ -78,7 +78,8 @@ test('S-11 Сроковете от датата на старт и „Прове
   });
 
   await test.step('4. „Задачи“: сроковете по дата, най-ранният първо; изтеклите в червено с текста за срока; без напомнянията', async () => {
-    await page.getByRole('link', { name: D.tasks, exact: true }).click(); // the link back of „Срокове“ (К20)
+    // The link back of „Срокове“ (К20), in the screen: the menu of the company on top has „Задачи“ too (INV-109 К10).
+    await page.getByRole('main').getByRole('link', { name: D.tasks, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${tasksPath(id)}$`));
     await expect(page.getByRole('heading', { level: 1, name: D.tasks, exact: true })).toBeVisible();
     // К17: the first by the order is the next step on top, with its days.

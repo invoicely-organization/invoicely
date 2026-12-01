@@ -177,6 +177,7 @@ test('К12, К14–К17: the menu and the panel „Още“ with the keyboard o
   await test.step('К16: a click outside the panel closes it', async () => {
     await companyNav(page).getByRole('button', { name: M.more, exact: true }).click();
     await expect(panel(page, M.more)).toBeVisible();
+    await page.waitForTimeout(400); // the slide in: a click that comes before the panel is in place is not outside it yet
     await page.mouse.click(20, 400);
     await expect(panel(page, M.more)).toHaveCount(0);
   });
