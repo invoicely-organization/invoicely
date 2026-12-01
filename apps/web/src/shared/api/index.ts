@@ -1,0 +1,7 @@
+// shared/api: the only way to the api (ADR-001 §2, §4, §11). The generated client (generated/, from
+// `pnpm contract:build`) calls apiFetch; ApiError is its error; useIntent keeps the Idempotency-Key of an intent; the
+// query client is the cache of the app. The MSW mocks are in mocks/ and are not exported here, so the build has none.
+export { ApiError, apiFetch } from './api-fetch';
+export { createQueryClient } from './query-client';
+export { useIntent } from './use-intent';
+export type { Intent } from './use-intent';

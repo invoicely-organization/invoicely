@@ -34,7 +34,14 @@ comes from, it names the ADR by its title.
     trigger). The rows with fixed ids are in `packages/db/reference/<table>.json` and come in by numbered seed
     migrations, never by UPDATE of a value or DELETE. Checks: `check:reference` (the tables against the files, on a
     migrated database) and `check:reference-migrations` (static, in `pnpm test`).
-- `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes.
+- `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes. The route registry is in
+  `src/api/` (`routes.ts`); `pnpm contract:build` writes `openapi.json` and the Orval client
+  `apps/web/src/shared/api/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
+  in "Договор" tasks (README, "Договор").
+- `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, through
+  nestjs-zod), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`, `M1_ROUTES`).
+- `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client; `mocks/` holds
+  the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
 - `e2e/`: repo-level tests, run by `pnpm test`.
 - `fixtures/etalons/`: the accountant's reference outputs. Locked.
 
