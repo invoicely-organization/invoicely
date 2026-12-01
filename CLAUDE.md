@@ -26,9 +26,10 @@ comes from, it names the ADR by its title.
     (`requireIdempotencyKey`, `withIdempotency`; table `idempotency_keys`) and `common/registry` (`ViesClient`, `VIES_URL`,
     5 s timeout). `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
-    `GET /registry/eik/{eik}`; the creation of a company makes in its transaction the chart of accounts (`modules/chart`,
-    from `chart_templates`), the months and the fiscal year (`modules/periods`, `createForCompany`), and a new start
-    date makes the months and the year again while the company has no records, else 422 `START_DATE_LOCKED` (INV-83);
+    `GET /registry/eik/{eik}` (in the registry of `packages/shared` since INV-132, `registry.ts`, unchanged); the
+    creation of a company makes in its transaction the chart of accounts (`modules/chart`, from `chart_templates`), the
+    months and the fiscal year (`modules/periods`, `createForCompany`), and a new start date makes the months and the
+    year again while the company has no records, else 422 `START_DATE_LOCKED` (INV-83);
     `GET /companies/{companyId}/periods` and `GET /companies/{companyId}/chart-accounts` read them (registry routes; no
     route writes the chart). The bank accounts of a company (INV-92, `bank_accounts` of `modules/companies`,
     `BankAccountsService`): the registry routes `listBankAccounts`, `createBankAccount` (Idempotency-Key),
@@ -81,7 +82,9 @@ comes from, it names the ADR by its title.
   and the deadlines and reminders of one company (`companyDeadlines`, `companyReminders`, `daysUntil`; INV-86);
   `checks` holds the checks as pure functions that return findings (`companyMissingInvoiceData`, ЗДДС чл. 114); `tasks`
   the priority and the order of the tasks (ADR-010).
-  The rules of a start date (`checkStartDate`, `companyStartSchema`) are in `packages/shared`, for the api and the web.
+  The rules of a start date (`checkStartDate`, `companyStartSchema`) are in `packages/shared`, for the api and the web;
+  so are the check of the ЕИК and the Bulgarian VAT number (`eik.ts`, `isValidEik`, `vatNumberOf`; `domain/vat` gives
+  them on, INV-132).
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`, and
   `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
@@ -100,11 +103,18 @@ comes from, it names the ADR by its title.
 - `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes. The route registry is in
   `src/api/` (`routes.ts`); `pnpm contract:build` writes `openapi.json` and the Orval client
   `apps/web/src/shared/api/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
-  in "Договор" tasks (README, "Договор").
+  in "Договор" tasks (README, "Договор"). The counterparties (INV-132, `counterparties.ts`): the schemas, the rules the
+  api and the mock share (`counterpartyAfterChanges` for a PATCH, `counterpartyIdTypeOf`, `counterpartyTypeOf`,
+  `counterpartySearchTerms` with the transliteration of `transliteration.ts`), the countries of the EU (`countries.ts`).
 - `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, through
   nestjs-zod), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`, `M1_ROUTES`).
 - `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client; `mocks/` holds
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
+- `apps/web/src/screens/app-layout`: the frame after login: the logo (a link to `/`), the switcher of the firm
+  (`features/company-switch`, INV-90: the pill of the firm of the address, its menu with the search through the
+  dashboard, „Всички фирми“ and the last opened firms, kept in the browser per user), „Кантора: {име}“ and the avatar.
+  The firm of the address is `useCompanyId()` of `entities/company`. A form with changes not saved asks before its page
+  is left: `UnsavedChangesGuard` of `shared/components` (the card of a firm uses it).
 - `apps/web/.storybook` (INV-212): Storybook of the shared components, drawn by the theme and the fonts of the app
   (`shared/ui/theme.css`, `shared/ui/fonts.ts`). A component of `shared/ui` is one file with its stories next to it
   (`<name>.stories.tsx`, title `shared/ui/<Name>`; the pattern is `button.stories.tsx`); `shared/ui` has no common
@@ -116,7 +126,8 @@ comes from, it names the ADR by its title.
   app never imports a story. The parts of the frame of a screen (INV-213): `logo`, `icon-button`, `nav-pills`,
   `firm-dot`, `firm-pill`, `page-header`; a link in them is a router `Link` given through `asChild` (`back` of
   `PageHeader`, `link` of `ListRow`). The parts for data (INV-214): `kpi-tile` (`KpiTile`, the row `KpiTiles`),
-  `list-row`, `key-value-list` (`KeyValueList`, `KeyValue`), `section-label`.
+  `list-row`, `key-value-list` (`KeyValueList`, `KeyValue`), `section-label`. The parts that show what the AI did
+  (INV-216): `ai-line` (`AiLine`), `ai-box` (`AiBox`; the level of its heading and its buttons come from the screen).
 - `e2e/`: repo-level tests, run by `pnpm test`: `*.test.mjs` on `node --test`; the Playwright scenarios in
   `e2e/scenarios/` (one `*.spec.ts` per scenario, `@smoke` for staging), the framework checks in `e2e/framework/`, the
   helpers in `e2e/support/`, the fake answers in `e2e/fixtures/`.

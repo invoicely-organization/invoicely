@@ -1,6 +1,8 @@
 // entities/company: a company ("Фирма") and the list of the companies of the workspace: the queries of
 // GET /companies/{id}, GET /workspaces/{id}/dashboard and the lookup by ЕИК (INV-82).
 export { companyKeys, lookupEik, useCompany, useDashboard } from './company-queries';
+// The firm of the address (ADR-001 §3), for the parts around the screens (INV-90: the switcher of the top bar).
+export { useCompanyId } from './use-company-id';
 export type { Company, CompanyFieldsValues, Dashboard, DashboardCompany, EikLookup, ViesResult } from './company-queries';
 // The sections of the card (INV-83): the links between them and the frame of a read-only section.
 export { CompanySection } from './company-section';
