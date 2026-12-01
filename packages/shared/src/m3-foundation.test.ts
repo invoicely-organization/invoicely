@@ -223,7 +223,15 @@ describe('К7: the contract is current and has no new route', () => {
     expect(check.status, check.output).toBe(0); // К7
   }, 300_000);
 
+  // К7 "нов маршрут тук няма" is about the branch of INV-104 only. After its merge every "Договор" task adds routes
+  // (INV-150 К1: five routes in openapi.json), so outside that branch the check is skipped, as the INV-91 and INV-77
+  // checks in e2e/ are (GITHUB_HEAD_REF is the branch of a PR in CI).
   test('К7: openapi.json has the same routes (paths and methods) as on main', (ctx) => {
+    const branch = process.env['GITHUB_HEAD_REF'] || (git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? '');
+    if (!/^inv-104\b/i.test(branch)) {
+      ctx.skip(); // not the branch of INV-104
+      return;
+    }
     const base = mainBase();
     if (!base) {
       ctx.skip(); // no main in this checkout (a shallow clone) to compare with
