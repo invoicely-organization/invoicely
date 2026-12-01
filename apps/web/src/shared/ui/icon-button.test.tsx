@@ -45,8 +45,9 @@ describe('IconButton', () => {
         <IconButton label="Без фон" icon={X} tone="plain" />
       </div>,
     );
-    expect(classesOf(screen.getByRole('button', { name: 'Бял' }))).toContain('bg-card');
-    expect(classesOf(screen.getByRole('button', { name: 'Сив' }))).toContain('bg-secondary');
+    // The gap around the focus ring (К14) is in the colour of the surface the button stands on.
+    expect(classesOf(screen.getByRole('button', { name: 'Бял' }))).toEqual(expect.arrayContaining(['bg-card', 'focus-visible:ring-offset-canvas']));
+    expect(classesOf(screen.getByRole('button', { name: 'Сив' }))).toEqual(expect.arrayContaining(['bg-secondary', 'focus-visible:ring-offset-background']));
     const plain = classesOf(screen.getByRole('button', { name: 'Без фон' }));
     expect(plain).toContain('bg-transparent');
     expect(plain).not.toContain('bg-card');
