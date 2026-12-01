@@ -1,4 +1,6 @@
 import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
+import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
+import { getJob } from './jobs.ts';
 import {
   confirmDocument,
   getDocument,
@@ -23,6 +25,11 @@ export const routes: readonly ApiRoute[] = [
   // INV-160: the number sequences and their start number.
   listSequences,
   setSequenceStartNumber,
+  // INV-133: the upload of a document, the expense without a document and the status of a long operation.
+  createFileUploadUrl,
+  createDocument,
+  createManualDocument,
+  getJob,
   // INV-116: the document of the work screen and the categories of a line.
   getDocument,
   updateDocument,

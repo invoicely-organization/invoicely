@@ -10,6 +10,7 @@ import {
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
+import { withoutKey } from './common';
 
 // The mocks of the products of a company (INV-150): GET and POST /products, GET /products/next-code, GET and PATCH
 // /products/{productId}. Made-up ids; "1 · Консултантски услуги" and "2 · Лаптоп" are the examples of the task, and a
@@ -122,12 +123,8 @@ export const productsHandlers = [
   }),
 
   http.post('*/api/v1/companies/:companyId/products', async ({ request }) => {
-    if (!request.headers.get('Idempotency-Key')) {
-      return HttpResponse.json(
-        { error: { code: 'IDEMPOTENCY_KEY_REQUIRED', message: 'Липсва заглавката Idempotency-Key' } },
-        { status: 400 },
-      );
-    }
+    const missing = withoutKey(request);
+    if (missing !== null) return missing;
     const parsed = createProductSchema.safeParse(await jsonBody(request));
     if (!parsed.success) return validationFailed(parsed.error);
     if (PRODUCTS.some((p) => p.code === parsed.data.code)) return codeExists(parsed.data.code);

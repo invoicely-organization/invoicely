@@ -3,3 +3,4 @@ export * from './documents/documents.ts';
 export * from './files/files.ts';
 export * from './fx/fx.ts';
 export * from './invoicing/invoicing.ts';
+export * from './jobs/jobs.ts';
