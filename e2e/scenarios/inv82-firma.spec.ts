@@ -14,7 +14,8 @@ import { accessToken } from '../support/registration';
 import type { Kantora, LoginCredentials } from '../support/kantora';
 import {
   addColleague, box, C, call, CARD_URL, companiesOf, companyIdFromUrl, createCompany, EIK, errorCode, expectShown, field,
-  FIRMA_A, FIRMA_B, findButton, findEik, foundValue, openAddCompany, postCompany, saveButton, searchBox, typeDate, typeEik,
+  FIRMA_A, FIRMA_B, findButton, findEik, foundValue, openAddCompany, postCompany, saveButton, searchBox, toDashboard, typeDate,
+  typeEik,
 } from '../support/companies';
 
 test.skip(!isLocal, 'local stack only');
@@ -355,6 +356,7 @@ test('К13: every creation and every change of a company is in the audit: who, w
 test('К14: "/" lists the companies with name and ЕИК, finds them by a part of the name in any case ("фирма а") or by ЕИК, and says "Още нямаш фирми" when there are none', async ({ page, kantora }) => {
   const empty = await kantora(MARIA);
   await enter(page, empty);
+  await toDashboard(page); // INV-211 К8: the login of a workspace without companies lands on "Добави първата си фирма"
   await expect(page.getByText(C.noCompanies, { exact: true })).toBeVisible(); // К14: "Без фирми пише „Още нямаш фирми“"
 
   const maria = await kantora(MARIA);

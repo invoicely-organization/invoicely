@@ -1,11 +1,13 @@
 // S-03 Добавям фирма по ЕИК с данните от VIES (doc "Регресионни сценарии (E2E)"; INV-82 К15; the steps 1 to 5 are the
-// ones of INV-210 К9: first the ЕИК and "Намери", then the data). Data: seed "Кантора А"
+// ones of INV-210 К9: first the ЕИК and "Намери", then the data; step 1 by INV-211 К8: the login lands on "Добави
+// първата си фирма" and "Към таблото" leads to "Още нямаш фирми"). Data: seed "Кантора А"
 // without companies; the fake VIES gives Фирма Г (e2e/fixtures/vies.json "BG204567893"). Today in the stack is
 // 30.11.2026, so the start date of the form is 01.11.2026 (task table: "по подразбиране 1-во число на текущия месец").
 import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import {
-  box, C, CARD_URL, companiesOf, EIK, expectShown, findButton, findEik, foundValue, openAddCompany, saveButton, typeEik,
+  box, C, CARD_URL, companiesOf, EIK, expectShown, findButton, findEik, foundValue, openAddCompany, saveButton, toDashboard,
+  typeEik,
 } from '../support/companies';
 
 test.skip(!isLocal, 'local stack only');
@@ -13,10 +15,11 @@ test.skip(!isLocal, 'local stack only');
 test('S-03 Добавям фирма по ЕИК с данните от VIES', async ({ page, kantora }) => {
   const maria = await kantora({ name: 'Кантора А', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-a.test' });
 
-  await test.step('1. Влизам като Мария: на / „Още нямаш фирми“; натискам „Добави фирма“ и виждам само „ЕИК“ и „Намери“', async () => {
+  await test.step('1. Влизам като Мария: „Добави първата си фирма“; „Към таблото“: „Още нямаш фирми“; натискам „Добави фирма“ и виждам само „ЕИК“ и „Намери“ (INV-211 К8)', async () => {
     await page.goto(web('/'));
     await logIn(page, maria);
-    await expect(page.getByText(C.noCompanies, { exact: true })).toBeVisible(); // INV-82 К14
+    await toDashboard(page); // INV-211 К3, К8: "Добави първата си фирма", then "Към таблото"
+    await expect(page.getByText(C.noCompanies, { exact: true })).toBeVisible(); // INV-82 К14; INV-211 К5
     await openAddCompany(page);
     await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(1); // INV-210 К1: only "ЕИК"
     await expect(findButton(page)).toBeVisible(); // INV-210 К1

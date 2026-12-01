@@ -67,6 +67,8 @@ export const C = {
   notYours: 'Твоите промени не са записани.', // К10 (ADR-001 §11)
   noAccess: 'Нямаш достъп до тази фирма', // К12
   noCompanies: 'Още нямаш фирми', // К14
+  firstCompany: 'Добави първата си фирма', // INV-211 К3: the first screen of a workspace without companies
+  toDashboard: 'Към таблото', // INV-211 К5, К8
 } as const;
 
 // The data of the doc's seeds ("Данните"): Фирма А ЕООД with VAT registration from 01.03.2024 and start 01.09.2026;
@@ -195,12 +197,21 @@ export function saveButton(page: Page) {
   return page.getByRole('button', { name: C.save, exact: true });
 }
 
+// INV-211 К3, К5, К8: a workspace without companies opens on "Добави първата си фирма"; "Към таблото" leads to the
+// dashboard with "Още нямаш фирми" and "Добави фирма".
+export async function toDashboard(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1, name: C.firstCompany, exact: true })).toBeVisible();
+  await page.getByRole('link', { name: C.toDashboard, exact: true }).click();
+}
+
+// "Добави фирма" on the dashboard. In a workspace without companies the login lands on "Добави първата си фирма", so
+// "Към таблото" comes first (INV-211 К8).
 export async function openAddCompany(page: Page): Promise<void> {
-  await page
-    .getByRole('link', { name: C.addCompany, exact: true })
-    .or(page.getByRole('button', { name: C.addCompany, exact: true }))
-    .first()
-    .click();
+  const add = page.getByRole('link', { name: C.addCompany, exact: true }).or(page.getByRole('button', { name: C.addCompany, exact: true }));
+  const first = page.getByRole('link', { name: C.toDashboard, exact: true });
+  await expect(add.or(first).first()).toBeVisible();
+  if (await first.isVisible()) await toDashboard(page);
+  await add.first().click();
   await box(page, C.eik).waitFor();
 }
 
