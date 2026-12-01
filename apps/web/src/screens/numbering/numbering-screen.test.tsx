@@ -307,6 +307,28 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
     expect(shows(row(T.invoice), T.notSet)).toBe(true);
   });
 
+  // "Готово е, когато": "екранът има тест за четирите състояния" (ADR-001 §13: loading, empty, error, data). The task
+  // gives no text for the empty state, so only its shape is checked: no row, no field, no "Задай", not loading, no error,
+  // and a message of the screen besides its explanation.
+  test('States: the empty state, when the api answers no sequences', async () => {
+    state.getAnswer = () => HttpResponse.json({ items: [], nextCursor: null });
+    await openScreen();
+    await waitFor(() => expect(state.gets).toBeGreaterThan(0), WAIT);
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"], [data-slot="skeleton"]')).toBeNull(), WAIT);
+    const main = screen.getByRole('main');
+    await waitFor(() => {
+      const rest = squash(main.textContent).replace(squash(T.explanation), '');
+      expect(rest.length, 'the empty state shows a message').toBeGreaterThan(0); // ADR-001 §13: PageState with `empty`
+    }, WAIT);
+    for (const label of [T.invoice, T.protocol, T.salesReport]) {
+      expect(screen.queryByRole('region', { name: label }) ?? screen.queryByRole('group', { name: label })).toBeNull();
+    }
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: T.set })).toBeNull();
+    expect(screen.queryByRole('button', { name: T.retry })).toBeNull(); // not the error state
+    expect(screen.queryByText(T.notSet)).toBeNull();
+  });
+
   test('"Какво правим": the explanation stands above the sequences', async () => {
     await openScreen();
     await rowsLoaded();
