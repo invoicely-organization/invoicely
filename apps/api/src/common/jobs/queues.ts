@@ -33,6 +33,27 @@ export const QUEUES = {
     expireInSeconds: 120,
     deadLetter: DEAD_LETTER_QUEUE,
   },
+  // INV-86: the deadlines, the tasks and the state of one company; sent when a company is created, by „Провери сега“
+  // and by tasks.nightly (Jobs.enqueueCompanyRefresh). 3 attempts, 30 s pause, 2 min per attempt. `stately` with the
+  // key {companyId}:company: one refresh of a company waits at a time (К12).
+  'tasks.refresh': {
+    policy: 'stately',
+    retryLimit: 2,
+    retryDelay: 30,
+    retryBackoff: false,
+    expireInSeconds: 120,
+    deadLetter: DEAD_LETTER_QUEUE,
+  },
+  // INV-86: every night at 02:00 Sofia time, one tasks.refresh per company and the checks of its open periods. 2
+  // attempts, 5 min pause, 5 min per attempt.
+  'tasks.nightly': {
+    policy: 'standard',
+    retryLimit: 1,
+    retryDelay: 300,
+    retryBackoff: false,
+    expireInSeconds: 300,
+    deadLetter: DEAD_LETTER_QUEUE,
+  },
   // Every month: the parts of the audit log 3 months ahead. 3 attempts, 1 h pause, 5 min per attempt.
   'audit.partitions': {
     policy: 'standard',
@@ -55,36 +76,24 @@ export const QUEUES = {
 
 export type QueueName = keyof typeof QUEUES;
 
-// How this process takes the jobs of each queue: pg-boss's `work` options, explicit as the queues (ADR-002 §6). The
-// default of pg-boss is one job per poll every 2 s, so at most 0.5 jobs a second for the whole api. checks.run is sent
-// on every change of every company: with the default, the check of a new company waited behind the others for more
-// than its minute (INV-84 К1) whenever many companies changed at once (the E2E run of 01.12.2026: INV-84 К1 took 52 s
-// and S-08 failed; with this setting 12 s and passed). Four jobs at once, a poll every second; `stately` still runs
-// at most one job per key, so a company is never checked twice at the same time. The other queues take one job at a
-// time: their jobs are few, and two runs of a schedule must not overlap.
-export interface WorkerSettings {
-  readonly localConcurrency: number;
-  readonly pollingIntervalSeconds: number;
-}
-
-export const WORKERS = {
-  'checks.dead-letter': { localConcurrency: 1, pollingIntervalSeconds: 2 },
-  'checks.run': { localConcurrency: 4, pollingIntervalSeconds: 1 },
-  'audit.partitions': { localConcurrency: 1, pollingIntervalSeconds: 2 },
-  'jobs.cleanup': { localConcurrency: 1, pollingIntervalSeconds: 2 },
-} as const satisfies Readonly<Record<QueueName, WorkerSettings>>;
-
 // The queues that run by the clock, Sofia time. While the api sleeps (the free plan, ADR-013) a run is missed; the
 // schedule then sends one job for the gap when the api wakes, and Jobs.start sends one at every start too.
 export const SCHEDULES: readonly { readonly queue: QueueName; readonly cron: string }[] = [
   { queue: 'audit.partitions', cron: '0 3 1 * *' },
   { queue: 'jobs.cleanup', cron: '30 3 * * *' },
+  // ADR-002 §6: "в 02:00 софийско време".
+  { queue: 'tasks.nightly', cron: '0 2 * * *' },
 ];
 export const SCHEDULE_TIME_ZONE = 'Europe/Sofia';
 
 // ADR-002 §6 правило 5: checks.run starts 30 s after the first change, so many changes give one run. The default of
 // CHECKS_DEBOUNCE_SECONDS of common/config.
 export const CHECKS_DEBOUNCE_SECONDS = 30;
+
+// How often a worker asks the database for jobs of its queue, in seconds: the default of pg-boss's work()
+// (pollingIntervalSeconds). Only the test runs give a shorter one (JOBS_POLLING_SECONDS of common/config,
+// tools/e2e/stack.mjs: INV-86), so the scenarios do not wait for the jobs of the many companies they make at once.
+export const JOBS_POLLING_SECONDS = 2;
 
 // ADR-013 "Спиране без загуба": on SIGTERM the running jobs are waited for at most this long.
 export const STOP_TIMEOUT_MS = 180_000;

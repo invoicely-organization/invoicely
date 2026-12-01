@@ -53,3 +53,21 @@ describe('К8: the start of checks.run after a change', () => {
     }
   });
 });
+
+// INV-86: how often a worker asks for jobs. The test runs give 0.5 s (tools/e2e/stack.mjs); staging and production keep
+// the 2 s of pg-boss.
+describe('INV-86: the polling of the workers', () => {
+  test('without the variable it is 2 s, the default of pg-boss', () => {
+    expect(readConfig({ ...BASE })).toMatchObject({ jobsPollingSeconds: 2 });
+  });
+
+  test('a test run gives a shorter one', () => {
+    expect(readConfig({ ...BASE, JOBS_POLLING_SECONDS: '0.5' })).toMatchObject({ jobsPollingSeconds: 0.5 });
+  });
+
+  test('another value stops the start and names the variable', () => {
+    for (const value of ['0', '0.4', 'abc', '61']) {
+      expect(() => readConfig({ ...BASE, JOBS_POLLING_SECONDS: value })).toThrow(/JOBS_POLLING_SECONDS/);
+    }
+  });
+});

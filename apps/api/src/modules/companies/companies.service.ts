@@ -80,6 +80,7 @@ function view(row: repository.CompanyRow, role: CompanyAccessRole | null, startD
     country: row.country,
     phone: row.phone,
     email: row.email,
+    hasEmployees: row.hasEmployees,
     startDate: row.startDate,
     registeredOn: row.registeredOn,
     startDateLocked,
@@ -165,8 +166,11 @@ export class CompaniesService {
           input.startDate,
           firstFiscalYear(input.startDate, input.registeredOn).startDate,
         );
-        // INV-84: the checks of the new company, sent in the transaction that creates it (ADR-010).
+        // INV-84: the checks of the new company, sent in the transaction that creates it (ADR-010). INV-86 К10: its
+        // deadlines and tasks too, without waiting for the night (ADR-002 §5; ADR-010 "Една точка пуска проверките"); a
+        // refused save leaves neither in the queue.
         await this.jobs.enqueueChecks(companyTx, null, 'company.created');
+        await this.jobs.enqueueCompanyRefresh(companyTx, user.id);
         const row = await repository.findCompany(tx, id);
         if (row === null) throw noCompanyAccess();
         return view(row, 'accountant', false);

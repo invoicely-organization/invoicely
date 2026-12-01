@@ -3,19 +3,20 @@ import { Injectable } from '@nestjs/common';
 import { PgBoss } from 'pg-boss';
 import type { QueryResultRow } from 'pg';
 import { z } from 'zod';
+import type { Clock } from '../clock/index.js';
+import { type Database, uuidV7 } from '../db/index.js';
 import { jobLog, safeErrorText } from './job-log.js';
+import { isLastAttempt, operationError } from './operations.js';
+import * as operations from './operations.repository.js';
 import {
+  DEAD_LETTER_QUEUE,
+  JOBS_POLLING_SECONDS,
   type QueueName,
   QUEUES,
   SCHEDULE_TIME_ZONE,
   SCHEDULES,
   STOP_TIMEOUT_MS,
-  WORKERS,
-  type WorkerSettings,
 } from './queues.js';
-
-// The settings of the worker of each queue, by its name (queues.ts WORKERS).
-const WORKER_OF: ReadonlyMap<string, WorkerSettings> = new Map(Object.entries(WORKERS));
 
 export interface JobsOptions {
   // The address of the database for pg-boss: the session pooler, port 5432, never the transaction pooler
@@ -25,6 +26,8 @@ export interface JobsOptions {
   readonly enabled: boolean;
   // checks.run starts this many seconds after the first change (CHECKS_DEBOUNCE_SECONDS; ADR-002 §6 правило 5).
   readonly checksDebounceSeconds: number;
+  // How often a worker asks for jobs (JOBS_POLLING_SECONDS; pg-boss's default 2 s when not given).
+  readonly pollingSeconds?: number;
 }
 
 // The transaction of the change that sends a job: the job is written in it, so a change that is rolled back leaves no
@@ -41,7 +44,8 @@ export interface TakenJob {
   readonly data: unknown;
   readonly sourceQueue: string | null;
 }
-export type JobHandler = (job: TakenJob) => Promise<void>;
+// A handler may give back the result of its operation (ADR-002 §8: `result` of GET /companies/{companyId}/jobs/{jobId}).
+export type JobHandler = (job: TakenJob) => Promise<unknown>;
 
 // The data of a checks.run job: the company and the period ('YYYY-MM'), or null for the checks of the company itself.
 export interface ChecksRunData {
@@ -51,6 +55,8 @@ export interface ChecksRunData {
 
 // A job carries identifiers only (ADR-002 §6); they are read with the schemas of the contract (packages/shared).
 const jobCompanySchema = z.object({ companyId: uuidSchema });
+// The job of a long operation also carries the id of its operation (the jobId of the api).
+const operationJobSchema = z.object({ companyId: uuidSchema, operationId: uuidSchema });
 const checksRunDataSchema = z.object({ companyId: uuidSchema, period: periodSchema.nullable().default(null) });
 
 // The company of a job, when its data names one.
@@ -65,6 +71,15 @@ export function checksRunDataOf(data: unknown): ChecksRunData | null {
   return parsed.success ? parsed.data : null;
 }
 
+// The company and the operation of the job of a long operation; null for a job without an operation.
+export function operationOf(data: unknown): { readonly companyId: string; readonly operationId: string } | null {
+  const parsed = operationJobSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
+}
+
+// The kind of the operation that refreshes a company (its queue), INV-86.
+export const COMPANY_REFRESH = 'tasks.refresh';
+
 // pg-boss in the process of the api (ADR-002 §3 `common/jobs`, §6; ADR-013 "В разработката"). Every process sends
 // jobs; the one with `enabled` also takes them. A module gives the handler of each of its queues with `register`
 // (common never imports a module), and main.ts calls `start` before the api takes requests and `stop` on SIGTERM.
@@ -72,9 +87,13 @@ export function checksRunDataOf(data: unknown): ChecksRunData | null {
 export class Jobs {
   private boss: PgBoss | null = null;
   // By the name of the queue; only `register` adds one, with a QueueName.
-  private readonly handlers = new Map<string, JobHandler>();
+  private readonly handlers = new Map<QueueName, JobHandler>();
 
-  constructor(private readonly options: JobsOptions) {}
+  constructor(
+    private readonly options: JobsOptions,
+    private readonly db: Database,
+    private readonly clock: Clock,
+  ) {}
 
   // The handler of a queue, given by its owner (ADR-011) before `start`.
   register(queue: QueueName, handler: JobHandler): void {
@@ -87,7 +106,7 @@ export class Jobs {
   async start(): Promise<void> {
     const { enabled } = this.options;
     // Every queue has its owner's handler before the jobs start (ADR-011): a queue nobody takes would only fill up.
-    const unhandled = Object.keys(QUEUES).filter((queue) => !this.handlers.has(queue));
+    const unhandled = (Object.keys(QUEUES) as QueueName[]).filter((queue) => !this.handlers.has(queue));
     if (enabled && unhandled.length > 0) throw new Error(`No handler for the queues ${unhandled.join(', ')}`);
     const boss = new PgBoss({
       connectionString: this.options.databaseUrl,
@@ -115,13 +134,19 @@ export class Jobs {
       await boss.send(queue, null);
     }
     for (const [queue, handler] of this.handlers) {
-      const worker = WORKER_OF.get(queue);
-      if (worker === undefined) throw new Error(`The queue ${queue} has no worker settings in queues.ts`);
-      await boss.work(queue, { includeMetadata: true, ...worker }, async ([job]) => {
+      await boss.work(queue, { includeMetadata: true, pollingIntervalSeconds: this.options.pollingSeconds ?? JOBS_POLLING_SECONDS }, async ([job]) => {
         if (job === undefined) return;
+        const op = queue === DEAD_LETTER_QUEUE ? null : operationOf(job.data);
         try {
-          await handler({ id: job.id, data: job.data, sourceQueue: job.sourceName });
+          if (queue === DEAD_LETTER_QUEUE) await this.failOperation(job.sourceName ?? '', job.data);
+          if (op !== null) await this.withOperation(op, (tx, at) => operations.markRunning(tx, op.operationId, at));
+          const result = await handler({ id: job.id, data: job.data, sourceQueue: job.sourceName });
+          if (op !== null) {
+            await this.withOperation(op, (tx, at) => operations.finish(tx, op.operationId, { status: 'succeeded', result }, at));
+          }
         } catch (error) {
+          // INV-86 К13: after the last attempt the operation is failed; before it, the job runs again.
+          if (op !== null && isLastAttempt(job.retryCount, QUEUES[queue].retryLimit)) await this.failOperation(queue, job.data);
           jobLog.warn({
             event: 'job.attempt-failed',
             queue,
@@ -147,6 +172,44 @@ export class Jobs {
     if (this.options.enabled) jobLog.log({ event: 'jobs.stopped', message: 'Background jobs stopped' });
   }
 
+  // The refresh of the deadlines, the tasks and the state of the company of `tx` (ADR-010 "Една точка пуска проверките";
+  // ADR-002 §5, §6), in the transaction of the change: a company that is not created leaves no refresh. It makes the
+  // operation (the jobId) and its job tasks.refresh; while a refresh of the company is queued or running, it gives back
+  // that one's jobId and sends nothing (INV-86 К12). `requestedBy` is the user, or null for the system (the night).
+  async enqueueCompanyRefresh(tx: JobTx, requestedBy: string | null): Promise<string> {
+    const running = await operations.activeOperationId(tx, COMPANY_REFRESH);
+    if (running !== null) return running;
+    const at = this.clock.now();
+    const id = uuidV7(at.getTime());
+    if (!(await operations.insertOperation(tx, { id, kind: COMPANY_REFRESH, requestedBy, at }))) {
+      // Another transaction made one in the meantime and has committed it.
+      const other = await operations.activeOperationId(tx, COMPANY_REFRESH);
+      if (other !== null) return other;
+      throw new Error('tasks.refresh: the operation of the refresh was not created');
+    }
+    const sent = await this.started().send(
+      COMPANY_REFRESH,
+      { companyId: tx.companyId, operationId: id },
+      {
+        singletonKey: `${tx.companyId}:company`,
+        db: { executeSql: async (text, values) => ({ rows: await tx.query(text, values) }) },
+      },
+    );
+    if (sent === null) throw new Error('tasks.refresh: a job of the company is already in the queue without its operation');
+    return id;
+  }
+
+  // The operation of `kind` of the company that is queued or running, else null (the state of a company, INV-86 К12).
+  async activeOperationId(tx: JobTx, kind: string): Promise<string | null> {
+    return operations.activeOperationId(tx, kind);
+  }
+
+  // Sends a job of a queue that runs by the clock now, for the routes of the test stack (INV-86 К15: "тестът я вика
+  // направо"), with the data the route gives (null as the schedule sends it).
+  async sendNow(queue: (typeof SCHEDULES)[number]['queue'], data: object | null = null): Promise<void> {
+    await this.started().send(queue, data);
+  }
+
   // The only place that starts the checks (ADR-010 "Една точка пуска проверките"): every service that changes data of
   // a company calls it in the transaction of the change. The key is {companyId}:{period} ("company" for the checks of
   // the company itself): at most one waiting and one running job per key, starting 30 s later, so many changes give
@@ -162,6 +225,24 @@ export class Jobs {
         db: { executeSql: async (text, values) => ({ rows: await tx.query(text, values) }) },
       },
     );
+  }
+
+  // A failed attempt of a job of a long operation, the last one: the operation shows the error of its kind (ADR-001 §11).
+  // From the dead letter queue too, for a job that ran out of its time (pg-boss fails it without the handler).
+  private async failOperation(queue: string, data: unknown): Promise<void> {
+    const op = operationOf(data);
+    if (op === null) return;
+    await this.withOperation(op, (tx, at) =>
+      operations.finish(tx, op.operationId, { status: 'failed', error: operationError(queue) }, at),
+    );
+  }
+
+  private async withOperation(
+    op: { readonly companyId: string },
+    work: (tx: operations.OperationTx, at: Date) => Promise<void>,
+  ): Promise<void> {
+    const at = this.clock.now();
+    await this.db.withSystemCompanyTx(op.companyId, (tx) => work(tx, at));
   }
 
   private started(): PgBoss {

@@ -40,8 +40,8 @@ comes from, it names the ADR by its title.
     `transfers.ts`): `POST, GET /companies/{companyId}/transfers`, `POST .../transfers/{transferId}/cancel`, `GET
     /workspaces/{workspaceId}/transfers` (the requests into it), `POST
     /workspaces/{workspaceId}/transfers/{transferId}/accept` and `.../decline`; the accept moves the company in one
-    transaction (the accesses through `WorkspacesService`, 409 while `operations` has one queued or running, 409 for an
-    ЕИК already in the workspace); migration 0020 holds its policies, the trigger that lets `companies.workspace_id`
+    transaction (the accesses through `WorkspacesService`, 409 while `operations` has one queued or running other than
+    the refresh `tasks.refresh`, 409 for an ЕИК already in the workspace); migration 0020 holds its policies, the trigger that lets `companies.workspace_id`
     change only by an accepted request, and the reads across the two workspaces (`app.company_transfer_views`,
     `app.open_workspace_ids_of_email`); every action is an audit event `company_transfer.*`; `modules/dashboard`: `GET
     /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
@@ -54,24 +54,37 @@ comes from, it names the ADR by its title.
     `M1_ROUTES` of `common/contract` until they move to the registry. `modules/checks` (INV-84): `GET
     /companies/{companyId}/findings` (the open findings) and `POST .../findings/{findingId}/dismiss` (with a reason and
     `version`), and the handlers of `checks.run` (the checks of `@invoicely/domain/checks`, reconciled with the stored
-    findings by the four rules of ADR-010 in `findings-reconcile.ts`) and `checks.dead-letter` (the finding `job.failed`
-    and the error line in the log); `modules/audit`: the handler of `audit.partitions`. `common/jobs` is pg-boss in the
+    findings by the four rules of ADR-010 in `findings-reconcile.ts`; a run, a dismissal and `job.failed` hand the open
+    findings to `tasks`, and a run ends with the refresh of the company) and `checks.dead-letter` (the finding `job.failed`
+    and the error line in the log); `modules/tasks` (INV-86): the legal deadlines of a company (`deadlines`, ДДС and обр. 1
+    и обр. 6 from the start month to 3 months ahead, by `companyDeadlines` of `@invoicely/domain/calendar`), one task per
+    open deadline and per open finding (`tasks`, ADR-010), `company_states.refreshed_at`, the handlers of `tasks.refresh`
+    and `tasks.nightly`, and `GET /companies/{companyId}/deadlines` (with the reminders), `/tasks`, `/state` and `POST
+    .../refresh` („Провери сега“, 202 with the jobId); `modules/audit`: the handler of `audit.partitions`. `common/jobs` is pg-boss in the
     process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
     (default `true`; `false` sends jobs but takes none) says whether this process takes them, `CHECKS_DEBOUNCE_SECONDS`
-    (default 30; only the test runs shorten it) when `checks.run` starts after a change; the queues and their
-    settings, and how many jobs of each the process takes at once (`WORKERS`), are in `queues.ts`; a module gives its
-    handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before the api listens and `Jobs.stop` on SIGTERM; `Jobs.enqueueChecks(tx, period, reason)` is the only sender of
-    `checks.run`, in the transaction of the change. A job works in `Database.withSystemCompanyTx` (one company, no
+    (default 30; only the test runs shorten it) when `checks.run` starts after a change, `JOBS_POLLING_SECONDS` (default
+    2, the pg-boss default; the E2E stack gives 0.5) how often a worker asks for jobs; the queues and their
+    settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
+    the api listens and `Jobs.stop` on SIGTERM; `Jobs.enqueueChecks(tx, period, reason)` is the only sender of
+    `checks.run`, in the transaction of the change; `Jobs.enqueueCompanyRefresh(tx, requestedBy)` the only sender of
+    `tasks.refresh` (the creation of a company, „Провери сега“, the night), with its row in `operations` (the jobId; one
+    queued or running per company); `common/jobs` marks the operation running, succeeded or, after the last attempt,
+    failed, and answers `GET /companies/{companyId}/jobs/{jobId}`; with `INVOICELY_TEST_STACK=true` `POST
+    /api/v1/test/jobs/tasks.nightly` sends the night now. A job works in `Database.withSystemCompanyTx` (one company, no
     user) or `withSystemTx`. `common/clock` is the one source of
     "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
     test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O. Each area is imported
   as `@invoicely/domain/<area>`; `calendar` gives the legal deadline (`dueDate(rule, 'YYYY-MM', holidays)`), the months
-  and the first fiscal year of a company (`companyPeriods`, `firstFiscalYear`) and the day in Bulgaria (`sofiaDate`);
-  `checks` holds the checks as pure functions that return findings (`companyMissingInvoiceData`, ЗДДС чл. 114).
+  and the first fiscal year of a company (`companyPeriods`, `firstFiscalYear`) and the day in Bulgaria (`sofiaDate`),
+  and the deadlines and reminders of one company (`companyDeadlines`, `companyReminders`, `daysUntil`; INV-86);
+  `checks` holds the checks as pure functions that return findings (`companyMissingInvoiceData`, ЗДДС чл. 114); `tasks`
+  the priority and the order of the tasks (ADR-010).
   The rules of a start date (`checkStartDate`, `companyStartSchema`) are in `packages/shared`, for the api and the web.
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
-  table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`); SQL migrations in `migrations/`
+  table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`, and
+  `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
   setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на
@@ -166,7 +179,7 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 | L3 | dashboard | the dashboard; the only read across companies | | | tasks |
 
 Infrastructure (`apps/api/src/common`, not a module): `common/jobs` owns `operations` (INV-87 made the table and
-reads it through `operationsQueries`; the first long operation writes it) and the queue `jobs.cleanup`;
+reads it through `operationsQueries`; INV-86 writes it for `tasks.refresh`, migration 0022) and the queue `jobs.cleanup`;
 `common/idempotency` owns `idempotency_keys`; `common/mail` owns the queue `mail.send`; `common/db` is the database
 client and the transactions. `checks.run` belongs to `checks` but is enqueued only through `enqueueChecks` in
 `common/jobs`.

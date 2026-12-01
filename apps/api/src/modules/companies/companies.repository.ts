@@ -16,6 +16,8 @@ export interface CompanyFields {
   readonly country: string;
   readonly phone: string | null;
   readonly email: string | null;
+  // "Има служители" (INV-86 К6), kept in companies.settings (ADR-003 §3).
+  readonly hasEmployees: boolean;
 }
 
 export interface CompanyRow extends CompanyFields {
@@ -33,8 +35,8 @@ export interface CompanyRow extends CompanyFields {
 // What a change may set: the fields a person enters and the start date (while the company has no records, INV-83 К7).
 export type CompanyChange = Partial<CompanyFields> & { readonly startDate?: string };
 
-// The column of each field that a change may set.
-const COLUMN_OF: Readonly<Record<keyof CompanyChange, string>> = {
+// The column of each field that a change may set; "Има служители" is a key of the settings, set below.
+const COLUMN_OF: Readonly<Record<Exclude<keyof CompanyChange, 'hasEmployees'>, string>> = {
   name: 'name',
   vatNumber: 'vat_number',
   vatRegisteredFrom: 'vat_registered_from',
@@ -53,7 +55,7 @@ const COLUMN_OF: Readonly<Record<keyof CompanyChange, string>> = {
 const COMPANY_COLUMNS = `c.id::text as id, c.workspace_id::text as "workspaceId", c.eik, c.name,
   c.vat_number as "vatNumber", c.vat_registered_from::text as "vatRegisteredFrom", c.street, c.street_no as "streetNo",
   c.city, c.postal_code as "postalCode", c.region, c.country, c.phone, c.email, c.start_date::text as "startDate",
-  c.registered_on::text as "registeredOn",
+  c.registered_on::text as "registeredOn", (c.settings ->> 'hasEmployees')::boolean as "hasEmployees",
   c.version, c.updated_at as "updatedAt", coalesce(c.updated_by, c.created_by)::text as "updatedById",
   (select u.full_name from app.users u where u.id = coalesce(c.updated_by, c.created_by)) as "updatedByName"`;
 
@@ -86,8 +88,9 @@ export async function insertCompany(
 ): Promise<void> {
   await tx.query(
     `insert into app.companies (id, workspace_id, eik, name, vat_number, vat_registered_from, street, street_no, city,
-       postal_code, region, country, phone, email, start_date, created_at, created_by, updated_at, registered_on)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $16, $18)`,
+       postal_code, region, country, phone, email, start_date, created_at, created_by, updated_at, registered_on, settings)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $16, $18,
+             jsonb_build_object('hasEmployees', $19::boolean))`,
     [
       company.id,
       company.workspaceId,
@@ -107,6 +110,7 @@ export async function insertCompany(
       company.at,
       tx.userId,
       company.registeredOn,
+      company.hasEmployees,
     ],
   );
 }
@@ -124,10 +128,14 @@ export async function updateCompany(
 ): Promise<boolean> {
   const sets: string[] = [];
   const values: unknown[] = [tx.companyId, change.version, change.at, tx.userId];
-  for (const [field, column] of Object.entries(COLUMN_OF) as [keyof CompanyChange, string][]) {
+  for (const [field, column] of Object.entries(COLUMN_OF) as [Exclude<keyof CompanyChange, 'hasEmployees'>, string][]) {
     if (!(field in change.fields)) continue;
     values.push(change.fields[field] ?? null);
     sets.push(`${column} = $${String(values.length)}`);
+  }
+  if (change.fields.hasEmployees !== undefined) {
+    values.push(change.fields.hasEmployees);
+    sets.push(`settings = jsonb_set(settings, '{hasEmployees}', to_jsonb($${String(values.length)}::boolean))`);
   }
   const rows = await tx.query<{ id: string }>(
     `update app.companies

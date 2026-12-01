@@ -5,6 +5,10 @@ import { appRoute } from './app';
 // The company comes only from the address (ADR-001 §3); a section is created anew for another company (`key`).
 const CompanyPeriodsScreen = lazyRouteComponent(() => import('../screens/company-periods'), 'CompanyPeriodsScreen');
 const CompanyChartScreen = lazyRouteComponent(() => import('../screens/company-chart'), 'CompanyChartScreen');
+// INV-86: „Задачи“ and „Срокове“ of a company, each at its own address, so the switch of the company (INV-90) can open
+// the same section in another one.
+const CompanyTasksScreen = lazyRouteComponent(() => import('../screens/company-tasks'), 'CompanyTasksScreen');
+const CompanyDeadlinesScreen = lazyRouteComponent(() => import('../screens/company-deadlines'), 'CompanyDeadlinesScreen');
 
 // "/c/$companyId/periods": „Периоди“.
 export const companyPeriodsRoute = createRoute({
@@ -23,5 +27,25 @@ export const companyChartRoute = createRoute({
   component: function CompanyChartRoute() {
     const { companyId } = companyChartRoute.useParams();
     return <CompanyChartScreen key={companyId} companyId={companyId} />;
+  },
+});
+
+// "/c/$companyId/tasks": „Задачи“ (INV-86 К19).
+export const companyTasksRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'c/$companyId/tasks',
+  component: function CompanyTasksRoute() {
+    const { companyId } = companyTasksRoute.useParams();
+    return <CompanyTasksScreen key={companyId} companyId={companyId} />;
+  },
+});
+
+// "/c/$companyId/deadlines": „Срокове“, with „Напомняния“ as its second group (INV-86 К19).
+export const companyDeadlinesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'c/$companyId/deadlines',
+  component: function CompanyDeadlinesRoute() {
+    const { companyId } = companyDeadlinesRoute.useParams();
+    return <CompanyDeadlinesScreen key={companyId} companyId={companyId} />;
   },
 });

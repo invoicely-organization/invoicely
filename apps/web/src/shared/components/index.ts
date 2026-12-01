@@ -44,3 +44,4 @@ export type { FileDropzoneProps } from './file-dropzone';
 export type { FileDropzoneResult } from './file-dropzone-check';
 export { companyNavItems } from './company-nav-items';
 export type { CompanyNavItem } from './company-nav-items';
+export { monthTitle } from './texts';
