@@ -1,5 +1,5 @@
 // INV-115 К2, К3, К4, К6: the MSW mocks of the vat treatments, the rate and the download address answer the values of
-// the task and pass the schemas of their routes.
+// the task and pass the schemas of their routes. К1: the query keys of the generated hooks (at the end).
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - The mocks are in `handlers` (handlers.ts, the common list of every resource) and answer the address of the api
@@ -14,6 +14,7 @@ import { getResponse } from 'msw';
 import { describe, expect, test } from 'vitest';
 import { responseIssues, routes, type ApiRoute } from '@invoicely/shared';
 import { apiBaseUrl } from '../../../config';
+import * as generated from '../generated';
 import { handlers } from './handlers';
 
 // A made-up company and file (UUID v7, ADR-002 §8).
@@ -215,5 +216,41 @@ describe('К6: the mock of GET /files/{fileId}/download-url', () => {
     // К6 "момент в ISO с часова зона"; ADR-002 §8 "моменти в ISO с часова зона".
     expect(String(expiresAt)).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/);
     expect(responseIssues(registryRoute(DOWNLOAD_URL), status, body)).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// К1: the query key of each generated hook. Since INV-188 the key is built at run time by the key function of Orval's
+// configuration, so the generated key functions are called and their return values compared (as in INV-188
+// e2e/contract-query-keys.test.mjs). Orval names the key function of a route `get<Name>QueryKey` (operationId = the
+// `name` of the route in the registry), with the path parameters in order, then the query.
+
+function keyOf(path: string, args: unknown[]): unknown {
+  const r = registryRoute(path);
+  const fnName = `get${r.name.charAt(0).toUpperCase()}${r.name.slice(1)}QueryKey`;
+  const fn: unknown = Object.entries(generated).find(([name]) => name === fnName)?.[1];
+  if (typeof fn !== 'function') throw new Error(`generated/ has no key function ${fnName} for ${r.path}`);
+  return Reflect.apply(fn, undefined, args);
+}
+
+function prefix(key: unknown, n: number): unknown[] {
+  if (!Array.isArray(key)) throw new Error(`the key is not an array: ${JSON.stringify(key)}`);
+  return key.slice(0, n);
+}
+
+describe('К1: the query key of each generated hook starts with ["company", companyId]', () => {
+  test('К1: GET /vat-treatments', () => {
+    const key = keyOf(VAT_TREATMENTS, [COMPANY_ID, { documentKind: 'invoice', date: '2026-12-01' }]);
+    expect(prefix(key, 3)).toEqual(['company', COMPANY_ID, 'vat-treatments']); // К1; ADR-001 §4
+  });
+
+  test('К1: GET /fx-rates', () => {
+    const key = keyOf(FX_RATES, [COMPANY_ID, { currency: 'USD', date: '2026-11-30' }]);
+    expect(prefix(key, 3)).toEqual(['company', COMPANY_ID, 'fx-rates']); // К1; ADR-001 §4
+  });
+
+  test('К1: GET /files/{fileId}/download-url', () => {
+    const key = keyOf(DOWNLOAD_URL, [COMPANY_ID, FILE_ID]);
+    expect(prefix(key, 5)).toEqual(['company', COMPANY_ID, 'files', FILE_ID, 'download-url']); // К1; ADR-001 §4
   });
 });

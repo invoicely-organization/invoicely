@@ -83,7 +83,18 @@ function git(args: string[]): string | null {
 }
 
 // К10: "промени има само в packages/shared/**, apps/web/src/shared/api/**, render.yaml и README.md".
-const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//, /^render\.yaml$/, /^README\.md$/];
+// One addition by the test author: apps/web/orval.config.ts, the configuration of the generation of the contract's
+// client. Since INV-188 the query key of the hooks is set there (`override.query.queryKey`), and the name it gave the
+// key function (`queryKey`) is shadowed by the local `const queryKey` of every generated hook, which breaks
+// `pnpm typecheck` and the three hooks of К1 at run time. The fix is the name in that one file; nothing else outside the
+// list is allowed.
+const ALLOWED = [
+  /^packages\/shared\//,
+  /^apps\/web\/src\/shared\/api\//,
+  /^render\.yaml$/,
+  /^README\.md$/,
+  /^apps\/web\/orval\.config\.ts$/,
+];
 
 describe('К10: the branch changes only the contract, render.yaml and README', () => {
   test('К10: every file changed against main is in packages/shared/**, apps/web/src/shared/api/**, render.yaml or README.md', (ctx) => {

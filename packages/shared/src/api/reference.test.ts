@@ -106,23 +106,15 @@ describe('К1: the three routes in the registry, openapi.json and the generated 
     expect(query(fx).sort()).toEqual(['currency', 'date']); // Маршрути: "?currency=&date="
   });
 
-  test('К1: generated/ has a hook for each route whose query key starts with ["company", companyId]', () => {
+  // The key itself is built at run time by the key function of Orval's configuration (INV-188), so the test that it
+  // starts with ["company", companyId] runs the generated functions: apps/web/src/shared/api/mocks/reference.test.ts.
+  test('К1: generated/ has a hook for each route', () => {
     const files = filesUnder(generatedDir).filter((f) => /\.tsx?$/.test(f));
-    const cases: [ApiRoute, RegExp][] = [
-      [registryRoute(VAT_TREATMENTS_PATH), /\[\s*['"]company['"]\s*,\s*companyId\s*,\s*['"]vat-treatments['"]/],
-      [registryRoute(FX_RATES_PATH), /\[\s*['"]company['"]\s*,\s*companyId\s*,\s*['"]fx-rates['"]/],
-      [
-        registryRoute(DOWNLOAD_URL_PATH),
-        /\[\s*['"]company['"]\s*,\s*companyId\s*,\s*['"]files['"]\s*,\s*fileId\s*,\s*['"]download-url['"]/,
-      ],
-    ];
-    for (const [r, key] of cases) {
+    for (const r of [registryRoute(VAT_TREATMENTS_PATH), registryRoute(FX_RATES_PATH), registryRoute(DOWNLOAD_URL_PATH)]) {
       const hook = `use${r.name.charAt(0).toUpperCase()}${r.name.slice(1)}`; // Orval: operationId -> use<Name>
       const exporting = new RegExp(`export\\s+(?:const|function)\\s+${hook}\\b`);
       const file = files.find((f) => exporting.test(readFileSync(f, 'utf8')));
-      expect(file, `no generated hook ${hook} for ${r.path}`).toBeDefined();
-      // К1; ADR-001 §4: the key of a company starts with ["company", companyId].
-      expect(readFileSync(file ?? '', 'utf8'), `the key of ${hook}`).toMatch(key);
+      expect(file, `no generated hook ${hook} for ${r.path}`).toBeDefined(); // К1 "hook за всеки"
     }
   });
 });
