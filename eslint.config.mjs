@@ -59,10 +59,25 @@ const noArbitraryTailwindValues = {
   },
 };
 
+// One plugin object for every block that uses it (ESLint refuses two different objects under one name).
+const invoicelyPlugin = { rules: { 'no-arbitrary-tailwind-values': noArbitraryTailwindValues } };
+const tokensOnlyRules = {
+  'invoicely/no-arbitrary-tailwind-values': 'error',
+  'no-restricted-syntax': [
+    'error',
+    {
+      selector: "JSXAttribute[name.name='style']",
+      message:
+        'No inline style outside the components of apps/web/src/shared/ui: use Tailwind classes with the tokens of the theme (apps/web/src/shared/ui/theme.css), or a component of shared/ui (INV-100).',
+    },
+  ],
+};
+
 export default tseslint.config(
   // `.e2e-*`: the temporary api builds of the e2e tests (inside apps/api, at the depth of dist).
   // `generated/`: the Orval client of `pnpm contract:build`, never edited or formatted by hand (INV-106).
   // `e2e-results`, `test-results`: the files of the Playwright runs (INV-94).
+  // `storybook-static`: the built Storybook of apps/web (INV-212).
   {
     ignores: [
       '**/dist/**',
@@ -73,6 +88,7 @@ export default tseslint.config(
       'apps/web/src/shared/api/generated/**',
       'e2e-results/**',
       'test-results/**',
+      '**/storybook-static/**',
     ],
   },
   js.configs.recommended,
@@ -106,18 +122,15 @@ export default tseslint.config(
   {
     files: ['apps/web/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: ['apps/web/src/shared/ui/**'],
-    plugins: { invoicely: { rules: { 'no-arbitrary-tailwind-values': noArbitraryTailwindValues } } },
-    rules: {
-      'invoicely/no-arbitrary-tailwind-values': 'error',
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "JSXAttribute[name.name='style']",
-          message:
-            'No inline style outside apps/web/src/shared/ui: use Tailwind classes with the tokens of the theme (apps/web/src/shared/ui/theme.css), or a component of shared/ui (INV-100).',
-        },
-      ],
-    },
+    plugins: { invoicely: invoicelyPlugin },
+    rules: tokensOnlyRules,
+  },
+  // INV-212: a story is laid out like a screen, so the stories next to the components of shared/ui (and the
+  // configuration of Storybook) keep the same rules; only the components themselves are exempt.
+  {
+    files: ['apps/web/src/**/*.stories.tsx', 'apps/web/.storybook/**/*.{ts,tsx}'],
+    plugins: { invoicely: invoicelyPlugin },
+    rules: tokensOnlyRules,
   },
   {
     files: ['apps/api/src/**/*.repository.ts', 'apps/api/src/**/*.queries.ts', 'apps/api/src/common/db/**'],
