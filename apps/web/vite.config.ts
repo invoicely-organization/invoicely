@@ -22,5 +22,11 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), versionJson(), ...(mode === 'mock' ? [msw({ mode: 'worker-only' })] : [])],
   // "@/..." is apps/web/src: the alias that components.json gives the shadcn CLI (`shadcn add`).
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  build: { modulePreload: false },
+  // packages/shared is one entry (index.ts) that re-exports the whole contract, and its files only define constants and
+  // schemas: nothing happens on import. Said here, the build keeps of it only what a screen uses; without it one schema
+  // imported by a screen brings every contract file into that screen's file and more of zod into the initial load
+  // (ADR-001 §15: 200 KB).
+  build: {
+    rollupOptions: { treeshake: { moduleSideEffects: (id) => !id.includes('/packages/shared/src/') } },
+  },
 }));

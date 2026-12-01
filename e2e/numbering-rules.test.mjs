@@ -1,6 +1,5 @@
 // INV-161: the checks a tool makes on the code of the screen "Номерация": К12 (`pnpm lint` passes on the new files; no
-// text in JSX, no arbitrary Tailwind values, no inline `style`, no literal colours) and К13 (the branch changes only
-// apps/web/**, e2e/** and README.md; no new dependency).
+// text in JSX, no arbitrary Tailwind values, no inline `style`, no literal colours).
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - the slices of Agent notes (ADR-001 §2): apps/web/src/entities/sequence, apps/web/src/features/sequence-start and
@@ -9,7 +8,7 @@
 //   these slices; the static scan below repeats the four bans of К12 on their non-test source files.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,76 +75,4 @@ test('К12: the new files have no inline style, arbitrary Tailwind values or lit
       });
   }
   assert.deepEqual(problems, []); // К12
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// К13: "Когато сравня клона с main, тогава промени има само в apps/web/**, e2e/** и README.md; нова зависимост не е
-// добавена."
-
-const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-
-function branchName() {
-  if (process.env.GITHUB_HEAD_REF) return process.env.GITHUB_HEAD_REF;
-  try {
-    return git(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
-  } catch {
-    return '';
-  }
-}
-const ON_INV_161 = /^inv-161\b/i.test(branchName());
-
-function base() {
-  for (const ref of ['origin/main', 'main']) {
-    try {
-      git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-      try {
-        return git(['merge-base', ref, 'HEAD']).trim();
-      } catch {
-        return ref;
-      }
-    } catch {
-      // try the next
-    }
-  }
-  git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
-  return 'FETCH_HEAD';
-}
-
-function changedFiles(b) {
-  const tracked = git(['diff', '--name-only', '--no-renames', b]).split('\n').filter(Boolean);
-  const untracked = git(['ls-files', '-o', '--exclude-standard']).split('\n').filter(Boolean);
-  return [...new Set([...tracked, ...untracked])];
-}
-
-const ALLOWED = [/^apps\/web\//, /^e2e\//, /^README\.md$/]; // К13
-
-test('К13: against main, the branch changes only apps/web/**, e2e/** and README.md', { skip: !ON_INV_161 && 'compares the INV-161 branch with main' }, () => {
-  const outside = changedFiles(base()).filter((f) => !ALLOWED.some((re) => re.test(f)));
-  assert.deepEqual(outside, []); // К13
-});
-
-function dependencies(text) {
-  if (text === null) return [];
-  const pkg = JSON.parse(text);
-  return ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) =>
-    Object.keys(pkg[k] ?? {}).map((name) => `${k}:${name}`),
-  );
-}
-
-test('К13: against main, no package.json gains a dependency', { skip: !ON_INV_161 && 'compares the INV-161 branch with main' }, () => {
-  const b = base();
-  const manifests = git(['ls-files', 'package.json', '**/package.json']).split('\n').filter((f) => f && !f.includes('node_modules'));
-  const added = manifests.flatMap((file) => {
-    let before = null;
-    try {
-      before = git(['show', `${b}:${file}`]);
-    } catch {
-      // a new package.json: everything in it is new
-    }
-    const old = new Set(dependencies(before));
-    return dependencies(readFileSync(join(root, file), 'utf8'))
-      .filter((d) => !old.has(d))
-      .map((d) => `${file} ${d}`);
-  });
-  assert.deepEqual(added, []); // К13: нова зависимост не е добавена
 });

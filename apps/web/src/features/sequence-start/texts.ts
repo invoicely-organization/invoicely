@@ -5,6 +5,6 @@ export const sequenceStartTexts = {
   confirmTitle: 'Началният номер се задава веднъж и после не се сменя.',
   confirmDescription: (number: string): string => `Първият документ ще е ${number}.`,
   notSet: 'Номерът не е зададен. Опитай пак.',
-  notice:'Преди първия документ задай началния номер',
+  notice: 'Преди първия документ задай началния номер',
   noticeLink: 'Към номерацията',
 } as const;
