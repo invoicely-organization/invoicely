@@ -17,6 +17,12 @@ export class WorkspaceTx {
     const result = await this.client.query<R>(text, [...values]);
     return result.rows;
   }
+
+  // The creation of a company (ADR-002 §5): from here on the transaction is in the context of the new company
+  // (app.company_id), so its rows and their audit carry it.
+  async enterCompany(companyId: string): Promise<void> {
+    await this.client.query("select set_config('app.company_id', $1, true)", [companyId]);
+  }
 }
 
 export interface WorkspaceTxContext {

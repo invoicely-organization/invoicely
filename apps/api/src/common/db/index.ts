@@ -5,3 +5,4 @@ export { DbModule } from './db.module.js';
 export { runMigrations } from './migrations.js';
 export { uuidV7 } from './workspace-tx.js';
 export type { WorkspaceTx, WorkspaceTxContext } from './workspace-tx.js';
+export type { CompanyTx, CompanyTxContext, WorkspaceReadTx } from './company-tx.js';

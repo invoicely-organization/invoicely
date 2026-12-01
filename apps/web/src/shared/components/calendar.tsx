@@ -91,13 +91,13 @@ export function Calendar({ initial, selected, onSelect, onClose }: CalendarProps
       role="dialog"
       aria-label={formTexts.calendar}
       onKeyDown={onKeyDown}
-      className="absolute top-full left-0 z-50 mt-1 flex flex-col gap-2 rounded-md border bg-popover p-3 text-popover-foreground shadow-md"
+      className="absolute top-full left-0 z-50 mt-1 flex flex-col gap-2 rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
     >
       <div className="flex items-center justify-between gap-2">
         <Button type="button" variant="ghost" size="icon" aria-label={formTexts.previousMonth} onClick={() => showMonth(-1)}>
           <ChevronLeftIcon aria-hidden="true" />
         </Button>
-        <p className="text-sm font-medium" aria-live="polite">
+        <p className="text-base font-semibold" aria-live="polite">
           {monthTitle(parts.year, parts.month)}
         </p>
         <Button type="button" variant="ghost" size="icon" aria-label={formTexts.nextMonth} onClick={() => showMonth(1)}>
@@ -108,7 +108,7 @@ export function Calendar({ initial, selected, onSelect, onClose }: CalendarProps
         <thead>
           <tr>
             {formTexts.weekdaysShort.map((d, i) => (
-              <th key={d} scope="col" abbr={formTexts.weekdays[i]} className="size-9 text-xs font-normal text-muted-foreground">
+              <th key={d} scope="col" abbr={formTexts.weekdays[i]} className="size-10 text-xs font-normal text-muted-foreground">
                 {d}
               </th>
             ))}

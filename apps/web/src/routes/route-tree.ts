@@ -1,4 +1,5 @@
 import { appRoute } from './app';
+import { companyNewRoute, companyRoute } from './company';
 import { indexRoute } from './index';
 import { loginRoute } from './login';
 import { notFoundRoute } from './not-found';
@@ -9,5 +10,5 @@ import { workspaceRoute } from './workspace';
 export const routeTree = rootRoute.addChildren([
   loginRoute,
   registerRoute,
-  appRoute.addChildren([indexRoute, workspaceRoute, notFoundRoute]),
+  appRoute.addChildren([indexRoute, workspaceRoute, companyNewRoute, companyRoute, notFoundRoute]),
 ]);

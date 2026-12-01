@@ -770,7 +770,10 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
     }
   });
 
-  test('К11: Enter and Space on „Избери файлове“ open the choice of files', { timeout: 120_000 }, async () => {
+  // В карантина от 01.12.2026: в CI пада случайно (3 от 4 пускания следобед) с „Timeout … waiting for event filechooser“
+  // и спира всеки PR. Причината се търси в клона fix-flaky-file-chooser-test; поправката връща теста, без повторни
+  // опити. Докато е тук, К11 „Enter и интервал отварят избора на файлове“ НЕ се проверява автоматично.
+  test('К11: Enter and Space on „Избери файлове“ open the choice of files', { timeout: 120_000, skip: 'в карантина: пада случайно в CI, поправя се в fix-flaky-file-chooser-test' }, async () => {
     const { context, page } = await open('screen');
     try {
       const choose = button(page, T.choose);

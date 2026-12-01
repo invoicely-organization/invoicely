@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { inflateRawSync } from 'node:zlib';
 import { expect, test } from '../support/test';
-import { apiUrl, isLocal, repoRoot, webUrl } from '../support/env';
+import { anonKey, apiUrl, isLocal, repoRoot, supabaseUrl, webUrl } from '../support/env';
 import type { Kantora } from '../support/kantora';
 
 test.skip(!isLocal, 'local stack only');
@@ -26,6 +26,26 @@ interface Run {
 }
 
 function runStaging(env: Record<string, string>): Promise<Run> {
+  return runScript('e2e:staging', env);
+}
+
+// INV-82: the @smoke scenario S-05 only reads on staging and expects the seed of the test account there (Фирма А ЕООД
+// and Фирма Б ООД). So the account gets the same seed here, by the command that seeds staging, pointed at the local
+// stack.
+async function seedStaging(k: Kantora): Promise<void> {
+  const run = await runScript('seed:staging', {
+    STAGING_TEST_EMAIL: k.email,
+    STAGING_TEST_PASSWORD: k.password,
+    STAGING_SUPABASE_URL: supabaseUrl(),
+    STAGING_SUPABASE_PUBLISHABLE_KEY: anonKey(),
+    STAGING_API_URL: apiUrl(),
+  });
+  expect(run.code, run.out.slice(-2000)).toBe(0);
+  expect(run.out).toContain('„Фирма А ЕООД“ е добавена.');
+  expect(run.out).toContain('„Фирма Б ООД“ е добавена.');
+}
+
+function runScript(script: string, env: Record<string, string>): Promise<Run> {
   const clean: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
     if (v === undefined) continue;
@@ -34,7 +54,7 @@ function runStaging(env: Record<string, string>): Promise<Run> {
   }
   const startedAt = Date.now();
   return new Promise((resolve) => {
-    const child = spawn('pnpm', ['e2e:staging'], { cwd: repoRoot(), env: { ...clean, NO_COLOR: '1', ...env } });
+    const child = spawn('pnpm', [script], { cwd: repoRoot(), env: { ...clean, NO_COLOR: '1', ...env } });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
@@ -165,6 +185,7 @@ test.beforeAll(async () => {
 
 test('К13: with the account in the env, e2e:staging starts no stack, wakes the api, runs only @smoke and exits 0', async ({ kantora }) => {
   account = await kantora({ name: 'Тестова кантора', fullName: 'Елица Тестова', emailLocal: 'elitsa' });
+  await seedStaging(account);
   const p = await proxy(apiUrl(), 2);
   try {
     const run = await runStaging({

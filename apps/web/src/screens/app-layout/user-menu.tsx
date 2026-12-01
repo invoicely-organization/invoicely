@@ -38,7 +38,7 @@ export function UserMenu({ onLoggedOut }: UserMenuProps) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label={appLayoutTexts.accountMenu}>
+        <Button variant="ghost" size="icon" className="focus-visible:ring-offset-canvas" aria-label={appLayoutTexts.accountMenu}>
           <Avatar>
             <AvatarFallback>{initial === '' ? <UserIcon aria-hidden="true" /> : initial}</AvatarFallback>
           </Avatar>
