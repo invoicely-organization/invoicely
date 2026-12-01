@@ -1,3 +1,4 @@
+import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
 
@@ -9,4 +10,11 @@ export const routes: readonly ApiRoute[] = [
   listVatTreatments,
   getFxRate,
   getFileDownloadUrl,
+  // INV-150: the products of a company. next-code before {productId}, so a router that matches in order does not read
+  // "next-code" as an id.
+  listProducts,
+  createProduct,
+  getNextProductCode,
+  getProduct,
+  updateProduct,
 ];

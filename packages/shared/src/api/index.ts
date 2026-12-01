@@ -2,6 +2,7 @@
 export * from './check.ts';
 export * from './errors.ts';
 export * from './primitives.ts';
+export * from './products.ts';
 export * from './reference.ts';
 export * from './route.ts';
 export { routes } from './routes.ts';
