@@ -49,6 +49,9 @@ export function listWithTotalsOf<Item extends z.ZodType, Totals extends z.ZodTyp
   return z.object({ items: z.array(item), nextCursor: nextCursorSchema, totals });
 }
 
+// The text of the error of a required field that is empty; one text for every module of the contract.
+export const REQUIRED_FIELD_MESSAGE = 'Задължително поле';
+
 // The usual totals of a list with amounts, in euro cents.
 export const amountTotalsSchema = z.object({
   count: z.int().min(0),

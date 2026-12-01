@@ -36,6 +36,8 @@ export const ERROR_CODES = [
   'DOCUMENT_NOT_FOUND',
   // INV-135: no such remembered category in the company.
   'MEMORY_NOT_FOUND',
+  // INV-150: another product of the company has the code.
+  'PRODUCT_CODE_EXISTS',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -55,6 +57,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   IDEMPOTENCY_KEY_REUSED: 409,
   EXTRACTION_IN_PROGRESS: 409,
   START_NUMBER_ALREADY_SET: 409,
+  PRODUCT_CODE_EXISTS: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,

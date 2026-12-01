@@ -5,8 +5,8 @@ export const workspaceRenameTexts = {
   required: 'Задължително поле',
   max200: 'До 200 знака',
   saved: 'Записано',
+  saveFailed: 'Кантората не се записа',
+  conflictTitle: 'Кантората е променена',
   conflict: (who: string, time: string) => `Кантората е променена от ${who} в ${time}. Твоите промени не са записани.`,
   conflictNames: (theirs: string, mine: string) => `Сега: „${theirs}“. Твоето: „${mine}“.`,
-  keepMine: 'Запиши моите промени върху новата версия',
-  dropMine: 'Отхвърли моите промени',
 } as const;

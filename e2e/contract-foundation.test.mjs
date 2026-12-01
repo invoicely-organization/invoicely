@@ -450,7 +450,7 @@ describe('К11: MSW only in pnpm dev:mock', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// К12: `pnpm test` still runs everything.
+// К12: pnpm test still runs everything.
 
 test('К12: pnpm test still runs the whole vitest suite and every E2E scenario of e2e/', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));

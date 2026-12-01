@@ -1,13 +1,70 @@
+import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useDashboard } from '../../entities/company';
+import { currentWorkspace, useMe } from '../../entities/workspace';
 import { PageState } from '../../shared/components';
+import { Button } from '../../shared/ui/button';
+import { Input } from '../../shared/ui/input';
 import { dashboardTexts } from './texts';
 
-// "/": the company list. Until there is a workspace and companies (INV-80, INV-82) it is the empty state of ADR-001
-// "13." with no request to the api: the heading and PageState with "Още нямаш фирми" in a card (INV-100 К3).
+// "/": the companies of the workspace with name and ЕИК (INV-82 К14), from GET /workspaces/{id}/dashboard?q= (ADR-001
+// §8; the state of each company comes with INV-88). The search by a part of the name or the ЕИК is done by the api.
 export function DashboardScreen() {
+  const me = useMe();
+  const workspaceId = currentWorkspace(me.data)?.id;
+  const [q, setQ] = useState('');
+  const dashboard = useDashboard(workspaceId, q.trim());
+
+  function retry(): void {
+    void me.refetch();
+    void dashboard.refetch();
+  }
+
+  // A user without a workspace yet (GET /me without `workspaces`) has no companies.
+  const noWorkspace = me.data !== undefined && workspaceId === undefined;
+  const items = noWorkspace ? [] : dashboard.data?.companies.items;
+  let body;
+  if (me.isError || dashboard.isError) {
+    body = <PageState kind="error" title={dashboardTexts.loadError} onRetry={retry} />;
+  } else if (items === undefined) {
+    body = <PageState kind="loading" />;
+  } else if (items.length === 0) {
+    body = <PageState kind="empty" title={q.trim() === '' ? dashboardTexts.empty : dashboardTexts.noMatch} />;
+  } else {
+    body = (
+      <ul className="flex flex-col divide-y rounded-lg border">
+        {items.map((c) => (
+          <li key={c.companyId}>
+            <Link
+              to="/c/$companyId"
+              params={{ companyId: c.companyId }}
+              className="flex items-center justify-between gap-4 p-4 hover:bg-muted"
+            >
+              <span className="font-medium">{c.companyName}</span>
+              <span className="text-sm tabular-nums text-muted-foreground">{c.eik}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{dashboardTexts.title}</h1>
-      <PageState kind="empty" title={dashboardTexts.empty} />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">{dashboardTexts.title}</h1>
+        <Button asChild>
+          <Link to="/companies/new">{dashboardTexts.addCompany}</Link>
+        </Button>
+      </div>
+      <Input
+        type="search"
+        aria-label={dashboardTexts.search}
+        placeholder={dashboardTexts.search}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
+      {body}
     </section>
   );
 }

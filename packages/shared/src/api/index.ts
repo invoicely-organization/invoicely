@@ -5,6 +5,7 @@ export * from './document-bricks.ts';
 export * from './documents.ts';
 export * from './errors.ts';
 export * from './primitives.ts';
+export * from './products.ts';
 export * from './reference.ts';
 export * from './route.ts';
 export * from './sequences.ts';
