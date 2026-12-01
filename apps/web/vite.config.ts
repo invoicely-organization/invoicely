@@ -20,6 +20,10 @@ function versionJson(): Plugin {
 export default defineConfig(({ mode }) => ({
   // `pnpm dev:mock` runs Vite in the mode "mock": only then the MSW plugin serves /mockServiceWorker.js (INV-106 К11).
   plugins: [react(), tailwindcss(), versionJson(), ...(mode === 'mock' ? [msw({ mode: 'worker-only' })] : [])],
+  // The mode "mock" optimizes its dependencies into its own folder: its bundles (msw and msw/browser share a chunk) differ
+  // from those of plain dev, and in one folder a plain dev started next to it re-optimizes over them, so the mock page
+  // loads a chunk that is gone and MSW never starts (INV-197, К11 of INV-106 runs both at once).
+  cacheDir: mode === 'mock' ? 'node_modules/.vite-mock' : 'node_modules/.vite',
   // "@/..." is apps/web/src: the alias that components.json gives the shadcn CLI (`shadcn add`).
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
 }));
