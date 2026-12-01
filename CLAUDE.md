@@ -17,7 +17,9 @@ comes from, it names the ADR by its title.
     without login is marked `@Public()`; the first request of a new session writes the login into the audit through
     `common/db`. `common/config` checks the env with zod at start (`MIGRATIONS_DATABASE_URL`, `DATABASE_URL`).
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
-    `app_api`; `GET /health/ready` is 200 while the database answers, else 503.
+    `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `common/clock` is the one source of
+    "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
+    test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O.
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`); SQL migrations in `migrations/`
@@ -26,7 +28,12 @@ comes from, it names the ADR by its title.
   setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на
   данните)
 - `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes.
-- `e2e/`: repo-level tests, run by `pnpm test`.
+- `e2e/`: repo-level tests, run by `pnpm test`: `*.test.mjs` on `node --test`; the Playwright scenarios in
+  `e2e/scenarios/` (one `*.spec.ts` per scenario, `@smoke` for staging), the framework checks in `e2e/framework/`, the
+  helpers in `e2e/support/`, the fake answers in `e2e/fixtures/`.
+- `tools/e2e/`: the E2E framework: `pnpm e2e` starts the local stack (Postgres, Auth and Mailpit in Docker, the api and
+  web built from the code, the fake VIES), runs Playwright (`playwright.config.ts`) and stops the stack;
+  `pnpm e2e:staging` runs the `@smoke` scenarios against staging. Failure files go to `e2e-results/` (git-ignored).
 - `fixtures/etalons/`: the accountant's reference outputs. Locked.
 
 Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain` only `shared`; `db` only `shared`;
@@ -39,7 +46,9 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 - `pnpm build`: build every package.
 - `pnpm typecheck`: `tsc` in every workspace.
 - `pnpm lint`: ESLint and dependency-cruiser (`.dependency-cruiser.mjs`); both run, either one makes it red.
-- `pnpm test`: `vitest run` over `packages/**` and `apps/**`, then the `e2e/` suite on `node --test`.
+- `pnpm test`: `vitest run` over `packages/**` and `apps/**`, then Chromium (`pnpm e2e:chromium`), the `e2e/` suite
+  on `node --test`, then `pnpm e2e` (needs Docker; outside CI without Docker the scenarios are skipped).
+- `pnpm e2e`: the Playwright scenarios against the local stack; `pnpm e2e:staging`: the `@smoke` ones against staging.
 - CI runs `pnpm typecheck`, `pnpm lint` and `pnpm test`; all three must pass on every PR.
 
 ## Modules and data ownership (ADR-011 Модули и собственост на данните)

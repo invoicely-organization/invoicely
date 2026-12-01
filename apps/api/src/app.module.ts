@@ -1,5 +1,6 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { AuthModule } from './common/auth/index.js';
+import { ClockModule } from './common/clock/index.js';
 import type { AppConfig } from './common/config/index.js';
 import { DbModule } from './common/db/index.js';
 import { HealthModule } from './common/health/health.module.js';
@@ -12,7 +13,13 @@ export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
-      imports: [DbModule.forRoot(config.databaseUrl), AuthModule, HealthModule, WorkspacesModule],
+      imports: [
+        DbModule.forRoot(config.databaseUrl),
+        ClockModule.forRoot(config.testStack),
+        AuthModule,
+        HealthModule,
+        WorkspacesModule,
+      ],
     };
   }
 }

@@ -49,7 +49,29 @@ transaction pooler-а на порт 6543: `postgresql://<роля>.<project ref>
 с `<роля>` `app_owner` или `app_api`. Паролите на двете роли са само в Render; в repo-то няма парола на роля или адрес
 с парола. Ролите и тайните на staging са сложени на 30.11.2026.
 
-E2E тестът за входа на staging (`e2e/login-staging.test.mjs`) чете тестовия акаунт от `STAGING_TEST_EMAIL` и
-`STAGING_TEST_PASSWORD`; без тях се прескача сам.
+Входът на staging се проверява от сценарий S-01 с `pnpm e2e:staging` (виж „E2E сценарии“).
+
+## E2E сценарии
+
+Сценариите от документа „Регресионни сценарии (E2E)“ вървят в Chromium с Playwright. Всеки е файл в `e2e/scenarios/`
+(например `s01-vhod.spec.ts`), а тези за staging имат етикет `@smoke`. Рамката е в `tools/e2e/` и `playwright.config.ts`.
+
+- **Локално и във всеки PR:** `pnpm e2e`. `pnpm test` го пуска след vitest и `e2e/**/*.test.mjs`. Командата вдига
+  локален стек, пуска всички сценарии и проверките на рамката (`e2e/framework/`) и спира стека. Стекът: Postgres, Auth
+  (GoTrue) и пощенска кутия (Mailpit) в Docker, с ролите и миграциите, както ги пуска api при старт; api и web,
+  построени от кода; подменен VIES с отговорите от `e2e/fixtures/vies.json`. Днес в стека е 30.11.2026, 10:00 софийско
+  време. Сценарий може да го смени през `/api/v1/test/clock`, който съществува само в стека. Изходът казва колко време
+  отне стекът, Chromium и сценариите.
+- **Срещу staging:** `pnpm e2e:staging`. Пуска само `@smoke` сценариите срещу `STAGING_WEB_URL` и `STAGING_API_URL`
+  (без тях: адресите от „Staging“). Тестовият акаунт е в `STAGING_TEST_EMAIL` и `STAGING_TEST_PASSWORD` или в
+  `~/.invoicely/staging-test.env`; без тях командата не пуска нищо и завършва с код 0. Първо събужда api (`GET /health`,
+  до 3 минути). Имейлът и паролата не се пишат в изхода и във файловете: при staging няма trace и screenshot.
+- **Какво трябва на машината:** Node 22, pnpm и Docker. Chromium се сваля от `pnpm test` (`pnpm e2e:chromium` и
+  `pnpm e2e`). Без Docker извън CI сценариите се прескачат със „E2E сценариите са прескочени: няма Docker. Вървят в
+  CI.“. В CI без Docker или Chromium `pnpm test` пада.
+- **При падане:** изходът назовава сценария и стъпката („S-01, стъпка 3“), адреса на страницата, очаквания текст и
+  последните 50 реда от лога на api. Trace, screenshot и логовете на api, web и контейнерите са в
+  `e2e-results/run-<прогон>/` (в `.gitignore`), а пътят е последният ред на изхода. Trace-ът се отваря с
+  `pnpm exec playwright show-trace <файл>.zip`.
 
 Агентите, които го изграждат, са в отделното repo `invoicely-agents`. Документацията (Discovery, етапи, спецификации, ADR) е в Linear.

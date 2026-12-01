@@ -13,11 +13,16 @@ const databaseUrl = z
 const schema = z.object({
   MIGRATIONS_DATABASE_URL: databaseUrl,
   DATABASE_URL: databaseUrl,
+  // INV-94 К11: the setting of the local E2E stack (tools/e2e). Only "true" turns it on; staging and production never
+  // set it, and no request can change it.
+  INVOICELY_TEST_STACK: z.enum(['true', 'false'], { error: 'must be "true" or "false"' }).optional(),
 });
 
 export interface AppConfig {
   readonly migrationsDatabaseUrl: string;
   readonly databaseUrl: string;
+  // The api runs in the local E2E stack: the test clock and its test-only routes (common/clock).
+  readonly testStack: boolean;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -29,5 +34,9 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     const problems = result.error.issues.map((issue) => `${issue.path.map(String).join('.')} ${issue.message}`);
     throw new ConfigError(`The configuration is not valid: ${problems.join('; ')}`);
   }
-  return { migrationsDatabaseUrl: result.data.MIGRATIONS_DATABASE_URL, databaseUrl: result.data.DATABASE_URL };
+  return {
+    migrationsDatabaseUrl: result.data.MIGRATIONS_DATABASE_URL,
+    databaseUrl: result.data.DATABASE_URL,
+    testStack: result.data.INVOICELY_TEST_STACK === 'true',
+  };
 }

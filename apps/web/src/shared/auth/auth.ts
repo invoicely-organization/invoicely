@@ -1,4 +1,5 @@
 import { isAuthApiError } from '@supabase/supabase-js';
+import { apiBaseUrl } from '../../config';
 import { supabase } from './supabase-client';
 
 export type SignInResult = { kind: 'ok' } | { kind: 'invalid-credentials' } | { kind: 'unavailable' };
@@ -17,8 +18,11 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   const sb = supabase();
   if (sb === null) return { kind: 'unavailable' };
   try {
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error === null) return { kind: 'ok' };
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error === null) {
+      openApiSession(data.session?.access_token);
+      return { kind: 'ok' };
+    }
     if (error.code === 'invalid_credentials' || (isAuthApiError(error) && error.status === 400)) {
       return { kind: 'invalid-credentials' };
     }
@@ -26,6 +30,14 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   } catch {
     return { kind: 'unavailable' };
   }
+}
+
+// The first request of a new session to the api writes the login into the audit (INV-76 К16). The login itself is in
+// Supabase Auth, so right after it the web asks GET /api/v1/me once. It does not wait for the answer: the login never
+// depends on the api.
+function openApiSession(accessToken: string | undefined): void {
+  if (accessToken === undefined) return;
+  fetch(`${apiBaseUrl}/api/v1/me`, { headers: { Authorization: `Bearer ${accessToken}` } }).catch(() => undefined);
 }
 
 // К7: scope "local" removes the session from this browser before the request to Supabase, so "Изход" never depends on
