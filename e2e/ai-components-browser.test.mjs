@@ -22,7 +22,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  box, buildStorybook, keyboardAndAxeProblems, pageScrollsSideways, removeStorybookBuild, serveStorybook, storyId,
+  box, buildStorybook, contrast, keyboardAndAxeProblems, pageScrollsSideways, removeStorybookBuild, serveStorybook, storyId,
 } from './support/storybook.mjs';
 
 const WIDE = { width: 1280, height: 800 };
@@ -63,19 +63,6 @@ const sameColour = (css, rgb) => {
 };
 const style = (locator, prop) => locator.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 const near = (a, b, d = 1) => Math.abs(a - b) <= d;
-
-// WCAG 2.1, "contrast ratio" and "relative luminance", of two [r, g, b].
-function contrast(a, b) {
-  const lum = (rgb) => {
-    const [r, g, bl] = rgb.map((v) => {
-      const c = v / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
 
 // The boxes of the lines of the text inside `locator`, as the browser laid them out.
 const textLines = (locator) =>
@@ -289,7 +276,7 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
     const colours = {};
     let page = await open('shared/ui/AiLine', 'Short');
     try {
-      colours.muted = rgbOf(await style(page.locator('#storybook-root [data-slot="ai-line"]'), 'color'));
+      colours.muted = await style(page.locator('#storybook-root [data-slot="ai-line"]'), 'color');
     } finally {
       await page.close();
     }
@@ -298,9 +285,9 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
       try {
         const aiBox = page.locator('#storybook-root [data-slot="ai-box"]');
         colours[name] = {
-          background: rgbOf(await style(aiBox, 'background-color')),
-          heading: rgbOf(await style(aiBox.getByRole('heading'), 'color')),
-          text: rgbOf(await style(aiBox.locator('p'), 'color')),
+          background: await style(aiBox, 'background-color'),
+          heading: await style(aiBox.getByRole('heading'), 'color'),
+          text: await style(aiBox.locator('p'), 'color'),
         };
       } finally {
         await page.close();

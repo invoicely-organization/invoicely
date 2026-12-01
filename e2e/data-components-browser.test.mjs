@@ -25,7 +25,8 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  box, buildStorybook, focusIsVisible, hash, keyboardAndAxeProblems, pageScrollsSideways, removeStorybookBuild, serveStorybook, storyId,
+  box, buildStorybook, contrast, focusIsVisible, hash, keyboardAndAxeProblems, pageScrollsSideways, removeStorybookBuild, serveStorybook,
+  storyId,
 } from './support/storybook.mjs';
 
 const WIDE = { width: 1280, height: 800 };
@@ -53,19 +54,6 @@ const active = (page) => page.evaluate(() => ({ tag: document.activeElement?.tag
 const style = (locator, prop) => locator.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 const px = async (locator, prop) => Number.parseFloat(await style(locator, prop));
 const near = (a, b, d = 1) => Math.abs(a - b) <= d;
-
-// WCAG 2.1, "contrast ratio" and "relative luminance", of two "rgb(r, g, b)".
-function contrast(a, b) {
-  const lum = (rgb) => {
-    const [r, g, bl] = rgb.match(/\d+(\.\d+)?/g).slice(0, 3).map((v) => {
-      const c = Number(v) / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
 
 describe('INV-214: the shared parts for data, in the built Storybook', () => {
   let outDir;
