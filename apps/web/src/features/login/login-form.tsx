@@ -9,7 +9,14 @@ import { Label } from '../../shared/ui/label';
 import { loginSchema } from './login-schema';
 import { loginTexts } from './texts';
 
-type FormError = 'invalid-credentials' | 'unavailable' | null;
+type FormError = 'invalid-credentials' | 'email-not-confirmed' | 'unavailable' | null;
+
+const formErrorText: Readonly<Record<Exclude<FormError, null>, string>> = {
+  'invalid-credentials': loginTexts.invalidCredentials,
+  // INV-80 К3: a login before the email of the registration is confirmed.
+  'email-not-confirmed': loginTexts.emailNotConfirmed,
+  unavailable: loginTexts.unavailable,
+};
 
 interface LoginFormProps {
   readonly onLoggedIn: () => void;
@@ -86,7 +93,7 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
       </div>
       {formError !== null && (
         <p role="alert" className="text-sm text-destructive">
-          {formError === 'invalid-credentials' ? loginTexts.invalidCredentials : loginTexts.unavailable}
+          {formErrorText[formError]}
         </p>
       )}
       <Button type="submit" className="w-full" disabled={pending} aria-busy={pending}>

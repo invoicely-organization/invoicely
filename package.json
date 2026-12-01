@@ -18,7 +18,8 @@
     "test": "vitest run && pnpm e2e:chromium && node --test \"e2e/**/*.test.mjs\" && pnpm e2e",
     "e2e": "node tools/e2e/run.mjs",
     "e2e:chromium": "node tools/e2e/chromium.mjs",
-    "e2e:staging": "node tools/e2e/staging.mjs"
+    "e2e:staging": "node tools/e2e/staging.mjs",
+    "seed:staging": "node tools/staging/seed.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

@@ -6,7 +6,12 @@ import { type ApiRoute, API_PREFIX, describeIssues, fullPath, responseIssues } f
 
 // The routes of M1 under /api/v1 that are not in the registry yet (Извън обхвата: they move to the registry in a
 // task after M2). A new route never goes here: it goes into packages/shared/src/api.
-export const M1_ROUTES: readonly string[] = ['GET /api/v1/me'];
+// INV-80 adds the two routes of the workspace of ADR-002 §9 (M1, Кантора).
+export const M1_ROUTES: readonly string[] = [
+  'GET /api/v1/me',
+  'GET /api/v1/workspaces/{workspaceId}',
+  'PATCH /api/v1/workspaces/{workspaceId}',
+];
 
 // К7: throws an Error that names the route and every field, when the body has a field the response schema does not
 // have, lacks a required one or has a wrong one; an error answer is checked by the error format of the contract.
