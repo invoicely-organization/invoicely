@@ -1,6 +1,7 @@
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
+import { listSequences, setSequenceStartNumber } from './sequences.ts';
 
 // The registry of the routes ("Договор", INV-106). Every route of the API under /api/v1 is one record here: a "Договор"
 // task adds its routes, then runs `pnpm contract:build`. The M1 routes (GET /me) move here in a later task; until then
@@ -10,6 +11,9 @@ export const routes: readonly ApiRoute[] = [
   listVatTreatments,
   getFxRate,
   getFileDownloadUrl,
+  // INV-160: the number sequences and their start number.
+  listSequences,
+  setSequenceStartNumber,
   // INV-150: the products of a company. next-code before {productId}, so a router that matches in order does not read
   // "next-code" as an id.
   listProducts,

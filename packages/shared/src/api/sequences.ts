@@ -1,0 +1,83 @@
+import { z } from 'zod';
+import { SEQUENCE_KINDS } from '../enums.ts';
+import { companyParamsSchema, listOf, momentSchema, versionSchema } from './primitives.ts';
+import type { ApiRoute } from './route.ts';
+
+// The number sequences of a company and their start number (INV-160; ADR-009 §1, §4; ADR-002 §9 `GET, PATCH
+// /sequences`). A number is text everywhere in the API, so its leading zeros are never lost.
+
+// The message of a start number that is empty, not digits, 0 or longer than 10 digits.
+export const START_NUMBER_MESSAGE = 'Номерът е от 1 до 10 цифри и е по-голям от 0';
+
+// The message of START_NUMBER_ALREADY_SET; `date` is the day the start number was set, as "01.12.2026".
+export function startNumberAlreadySetMessage(date: string): string {
+  return `Началният номер вече е зададен на ${date} и не се сменя`;
+}
+
+// The message of START_NUMBER_TOO_LOW; `number` is the largest number the sequence knows, 10 digits.
+export function startNumberTooLowMessage(number: string): string {
+  return `Началният номер трябва да е по-голям от ${number}`;
+}
+
+// The message of START_NUMBER_REQUIRED, answered by the issuing of a document.
+export const START_NUMBER_REQUIRED_MESSAGE = 'Първо задай началния номер на поредицата';
+
+// A number of a sequence in an answer: exactly 10 digits with leading zeros ("0000000151"; ADR-009 §1).
+export const sequenceNumberSchema = z.string().regex(/^\d{10}$/);
+
+// A start number in a request: text of 1 to 10 digits, greater than 0; leading zeros are not needed ("150" or
+// "0000000150"). A number (not text) is refused with the same message.
+export const startNumberSchema = z
+  .string({ error: START_NUMBER_MESSAGE })
+  .regex(/^(?=\d*[1-9])\d{1,10}$/, { error: START_NUMBER_MESSAGE });
+
+// A sequence in an answer (ADR-009 §1, §4).
+export const numberSequenceSchema = z.object({
+  kind: z.enum(SEQUENCE_KINDS),
+  // When the start number was set; null until it is.
+  startNumberSetAt: momentSchema.nullable(),
+  // The last number taken; null while nothing is issued.
+  lastNumber: sequenceNumberSchema.nullable(),
+  // The number the next document gets; null until the start number is set.
+  nextNumber: sequenceNumberSchema.nullable(),
+  // The largest known number plus one, else "0000000001"; null once the start number is set.
+  suggestedStartNumber: sequenceNumberSchema.nullable(),
+  version: versionSchema,
+});
+export type NumberSequence = z.infer<typeof numberSequenceSchema>;
+
+export const sequenceParamsSchema = companyParamsSchema.extend({ kind: z.enum(SEQUENCE_KINDS) });
+
+// The request of PATCH /sequences/{kind}: the start number and the version the client saw (ADR-002 §8 "Версия").
+export const setStartNumberSchema = z.object({
+  startNumber: startNumberSchema,
+  version: versionSchema,
+});
+export type SetStartNumber = z.infer<typeof setStartNumberSchema>;
+
+// The three sequences of the company, always in the order invoice, protocol_117, sales_report.
+export const listSequences = {
+  name: 'listSequences',
+  method: 'GET',
+  path: '/companies/{companyId}/sequences',
+  module: 'invoicing',
+  access: 'read',
+  idempotencyKey: false,
+  params: companyParamsSchema,
+  response: listOf(numberSequenceSchema),
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
+} as const satisfies ApiRoute;
+
+// Sets the start number of one sequence, once, before the first issue (ADR-009 §4).
+export const setSequenceStartNumber = {
+  name: 'setSequenceStartNumber',
+  method: 'PATCH',
+  path: '/companies/{companyId}/sequences/{kind}',
+  module: 'invoicing',
+  access: 'write',
+  idempotencyKey: false,
+  params: sequenceParamsSchema,
+  body: setStartNumberSchema,
+  response: numberSequenceSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'START_NUMBER_ALREADY_SET', 'VERSION_CONFLICT', 'START_NUMBER_TOO_LOW'],
+} as const satisfies ApiRoute;

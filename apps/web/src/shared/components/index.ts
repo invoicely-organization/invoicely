@@ -1,6 +1,7 @@
 // shared/components: the components built on shared/ui that every screen uses (ADR-001 "2. Слоеве"): PageState; the
 // common parts of the forms (INV-111): MoneyInput, DecimalInput, DateInput, FormField, FormErrorSummary,
-// applyApiErrors, ConfirmDialog and Combobox.
+// applyApiErrors, ConfirmDialog and Combobox; the file organisms (INV-105): FileViewer (shows one file; pdf.js is loaded
+// only when it shows a PDF) and FileDropzone (takes files and says which are accepted; it uploads nothing).
 export { PageState } from './page-state';
 export type { PageStateProps } from './page-state';
 export { MoneyInput } from './money-input';
@@ -18,3 +19,10 @@ export { ConfirmDialog } from './confirm-dialog';
 export type { ConfirmDialogProps } from './confirm-dialog';
 export { Combobox } from './combobox';
 export type { ComboboxOption, ComboboxProps } from './combobox';
+export { FileViewer } from './file-viewer';
+export type { FileViewerProps } from './file-viewer';
+export type { FileViewerFile } from './file-viewer-source';
+export type { FileZoomLimits } from './file-viewer-zoom';
+export { FileDropzone } from './file-dropzone';
+export type { FileDropzoneProps } from './file-dropzone';
+export type { FileDropzoneResult } from './file-dropzone-check';
