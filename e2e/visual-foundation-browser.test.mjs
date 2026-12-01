@@ -338,7 +338,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
   });
 
   // К2 / staging step 2 --------------------------------------------------------------------------------------------
-  test('К2: after login the top bar has "Invoicely" on the left, the avatar on the right and empty space between', { timeout: 60_000 }, async () => {
+  test('К2: after login the top bar has "Invoicely" on the left, the avatar on the right and between them the switcher of the firm (INV-90)', { timeout: 60_000 }, async () => {
     const { context, page } = await open('/');
     try {
       await logIn(page);
@@ -354,16 +354,23 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
       // К2: "„Invoicely“ вляво, а вдясно аватар"
       assert.ok(b.x + b.width / 2 < bar.x + bar.width / 3, `"Invoicely" is not on the left of the top bar (К2)`);
       assert.ok(a.x + a.width / 2 > bar.x + (2 * bar.width) / 3, 'the avatar is not on the right of the top bar (К2)');
-      // К2: "Между тях има празно място за превключвателя на фирми" (the switcher is INV-90).
+      // К2: "Между тях има празно място за превключвателя на фирми"; INV-90 К14 puts the switcher there, right after
+      // "Invoicely" (a button that opens a panel, aria-haspopup="dialog"). „Кантора: {име}“ (INV-80 К4) stands before the
+      // avatar for a user with a workspace; nothing else is between them.
       const between = await l.banner.locator('button, a[href], input, select, textarea, [role="combobox"]').evaluateAll(
         (els, [left, right]) =>
           els
             .filter((el) => el.getClientRects().length > 0)
-            .map((el) => el.getBoundingClientRect())
-            .filter((r) => r.left >= left && r.right <= right).length,
+            .filter((el) => el.getBoundingClientRect().left >= left && el.getBoundingClientRect().right <= right)
+            .map((el) => {
+              if (el.getAttribute('aria-haspopup') === 'dialog') return 'switcher';
+              if (el.getAttribute('href') === '/workspace') return 'workspace';
+              return el.outerHTML.slice(0, 80);
+            }),
         [b.x + b.width, a.x],
       );
-      assert.equal(between, 0, 'the top bar has controls between "Invoicely" and the avatar; the place is for INV-90 (К2)');
+      assert.equal(between[0], 'switcher', 'the switcher of the firm is not right after "Invoicely" (INV-90 К14)');
+      assert.deepEqual(between.filter((x) => x !== 'switcher' && x !== 'workspace'), [], 'other controls between "Invoicely" and the avatar (К2)');
     } finally {
       await context.close();
     }

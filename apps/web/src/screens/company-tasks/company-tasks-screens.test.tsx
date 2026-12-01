@@ -234,8 +234,9 @@ describe('„Задачи“', { timeout: 30_000 }, () => {
   test('К19, К20: /c/{companyId}/tasks is the page „Задачи“: the link back „Табло“ to /, the title „Задачи“ and under it the muted „Фирма А ЕООД“', async () => {
     await openTasks();
     expect(hrefOf(T.dashboard)).toBe('/'); // К20
-    expect(await screen.findByText(T.firm, { exact: true }, WAIT)).toBeTruthy(); // К20: "под него приглушено „Фирма А ЕООД“"
-    expect(screen.getByText(T.firm, { exact: true }).className).toContain('text-muted-foreground');
+    // In the screen: the top bar shows the name of the firm too, in the switcher (INV-90 К1).
+    expect(await within(screen.getByRole('main')).findByText(T.firm, { exact: true }, WAIT)).toBeTruthy(); // К20: "под него приглушено „Фирма А ЕООД“"
+    expect(within(screen.getByRole('main')).getByText(T.firm, { exact: true }).className).toContain('text-muted-foreground');
     expect(screen.queryByRole('dialog')).toBeNull(); // К21: "страници; диалози няма"
   });
 
@@ -320,7 +321,7 @@ describe('„Задачи“', { timeout: 30_000 }, () => {
     );
     await open(tasksPath);
     await waitFor(() => screen.getByText(T.noAccess), WAIT); // К14
-    expect(screen.queryByText(T.firm)).toBeNull();
+    expect(within(screen.getByRole('main')).queryByText(T.firm)).toBeNull(); // the screen; the mock of the dashboard still lists the firm
     expect(screen.queryByText(/ДДС за/)).toBeNull();
     expect(screen.queryByRole('button', { name: T.refresh })).toBeNull();
   });
@@ -330,7 +331,7 @@ describe('„Срокове“', { timeout: 30_000 }, () => {
   test('К19, К20: /c/{companyId}/deadlines is the page „Срокове“: the link back „Задачи“ to the tasks, the title „Срокове“ and under it „Фирма А ЕООД“', async () => {
     await openDeadlines();
     expect(hrefOf(T.tasks)).toBe(tasksPath); // К20
-    expect(await screen.findByText(T.firm, { exact: true }, WAIT)).toBeTruthy(); // К20
+    expect(await within(screen.getByRole('main')).findByText(T.firm, { exact: true }, WAIT)).toBeTruthy(); // К20 (the switcher of the top bar shows it too, INV-90 К1)
     expect(screen.queryByRole('dialog')).toBeNull(); // К21
   });
 
@@ -439,7 +440,7 @@ describe('„Срокове“', { timeout: 30_000 }, () => {
     );
     await open(deadlinesPath);
     await waitFor(() => screen.getByText(T.noAccess), WAIT); // К14
-    expect(screen.queryByText(T.firm)).toBeNull();
+    expect(within(screen.getByRole('main')).queryByText(T.firm)).toBeNull(); // the screen; the mock of the dashboard still lists the firm
     expect(screen.queryByText(/ДДС за|ГДД/)).toBeNull();
     expect(screen.queryByRole('button', { name: T.refresh })).toBeNull();
   });
