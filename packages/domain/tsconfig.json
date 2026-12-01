@@ -3,7 +3,9 @@
   "compilerOptions": {
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "noEmit": true
+    "noEmit": true,
+    // packages/shared imports its files with the .ts extension (the checks take FindingSeverity from it), and the api runs these files as they are, so they import each other the same way.
+    "allowImportingTsExtensions": true
   },
   "include": ["src"]
 }

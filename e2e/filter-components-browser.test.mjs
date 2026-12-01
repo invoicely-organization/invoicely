@@ -15,7 +15,8 @@
 /* global document, getComputedStyle, window */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findStory, openStory, startStorybook } from './support/storybook.mjs';
+import { rmSync } from 'node:fs';
+import { buildStorybook, serveStorybook } from './support/storybook.mjs';
 
 // К13: a story for every variant, with the words of the criterion next to each name.
 const STORIES = {
@@ -73,16 +74,27 @@ const box = (locator) => locator.evaluate((el) => el.getBoundingClientRect().toJ
 const settle = (page) => page.evaluate(() => new Promise((res) => window.setTimeout(res, 0)));
 
 describe('INV-215: the filter components in the built Storybook', () => {
+  let outDir;
   let sb;
-  const open = (title, name, viewport = DESKTOP) => openStory(sb, findStory(sb, title, name), viewport);
-  const close = (page) => page.context().close();
+
+  // Opens the story `name` of `title` alone, at `viewport`.
+  async function open(title, name, viewport = DESKTOP) {
+    const story = sb.storiesOf(title).find((e) => e.name === name);
+    assert.ok(story, `Storybook has no story "${name}" with the title "${title}"`);
+    return sb.openStory(story.id, viewport);
+  }
+  const close = (page) => page.close();
 
   before(async () => {
-    sb = await startStorybook('inv215');
+    let build;
+    ({ outDir, build } = buildStorybook('invoicely-inv215-storybook-'));
+    assert.equal(build.status, 0, `build-storybook failed:\n${`${build.stdout}\n${build.stderr}`.slice(-4000)}`);
+    sb = await serveStorybook(outDir);
   }, { timeout: 500_000 });
 
   after(async () => {
-    await sb?.stop();
+    if (sb) await sb.close();
+    else if (outDir) rmSync(outDir, { recursive: true, force: true });
   });
 
   test('К13: Storybook has a story for every variant of the four components in the group "shared/ui"', () => {

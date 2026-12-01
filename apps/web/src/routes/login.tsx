@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { hasSession, safeReturnPath } from '../shared/auth';
 import { preloadAppLayout } from './app';
-import { rootRoute } from './root';
+import { guestRoute } from './guest';
 
 // "/login?redirect=<the address opened without login>" (ADR-001 "11.": к входа и обратно на същия адрес).
 // Checked by hand, not with zod: this file is in the initial load, and zod is not (ADR-001 §15: 200 KB).
@@ -15,7 +15,7 @@ function loginSearch(search: Record<string, unknown>): { redirect?: string } {
 const LoginScreen = lazyRouteComponent(() => import('../screens/login'), 'LoginScreen');
 
 export const loginRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => guestRoute,
   path: 'login',
   validateSearch: loginSearch,
   beforeLoad: async ({ search }) => {

@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import type { Database } from '../../common/db/index.js';
+import type { Jobs } from '../../common/jobs/index.js';
 import { AppError } from '../../common/errors/index.js';
 import type { ViesClient } from '../../common/registry/index.js';
 import type { ChartService } from '../chart/index.js';
@@ -72,6 +73,8 @@ function service(hasRecords: boolean) {
     {} as ChartService,
     periods as unknown as PeriodsService,
     { exist: () => Promise.resolve(hasRecords) } as unknown as CompanyRecords,
+    // INV-84: the checks after a save are sent through common/jobs; here nothing is sent.
+    { enqueueChecks: () => Promise.resolve() } as unknown as Jobs,
   );
   return { companies, writes, recreated };
 }

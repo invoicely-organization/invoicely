@@ -309,6 +309,10 @@ export class Stack {
         WEB_ORIGIN: webUrl,
         VIES_URL: this.vies.url,
         INVOICELY_TEST_STACK: 'true',
+        // INV-84: the api takes the background jobs, as on staging (render.yaml). checks.run starts 3 s after a change,
+        // not 30 s, so a scenario does not wait at every step; the 30 s (К8) is checked in e2e/jobs-process.test.mjs.
+        JOBS_ENABLED: 'true',
+        CHECKS_DEBOUNCE_SECONDS: '3',
       },
     });
     this.web = startProcess('pnpm', ['exec', 'vite', 'preview', '--outDir', webBuild, '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], {

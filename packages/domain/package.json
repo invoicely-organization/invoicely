@@ -6,10 +6,14 @@
   "exports": {
     ".": "./src/index.ts",
     "./calendar": "./src/calendar/index.ts",
+    "./checks": "./src/checks/index.ts",
     "./vat": "./src/vat/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@invoicely/shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.0"

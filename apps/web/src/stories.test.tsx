@@ -55,8 +55,8 @@ describe('the stories of apps/web/src', () => {
     }
   });
 
-  // axe takes about 0.2 s a story in jsdom and every new file of stories adds its stories here, so the test has more
-  // time than the 5 s of vitest (INV-215: 29 stories took 4.9 s alone and timed out beside the other tests).
+  // One run of axe per story (about 0.2 s each in jsdom), so the time grows with every new file of stories: the default
+  // 5 s of vitest fails it on a loaded or slower machine (INV-213; INV-215: 29 stories took 4.9 s alone).
   test('К4: every story of every *.stories.tsx is shown and axe finds nothing serious or critical', { timeout: 120_000 }, async () => {
     expect(await storyViolations(storyFiles)).toEqual([]);
   });

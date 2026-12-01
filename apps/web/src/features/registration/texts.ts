@@ -1,9 +1,9 @@
-// Texts of the registration form (ADR-001 "14. Текстове и език"); INV-80 К1, К2.
+// Texts of the registration form (ADR-001 "14. Текстове и език"); INV-80 К1, К2; INV-211 К1: the button.
 export const registrationTexts = {
   name: 'Име',
   email: 'Имейл',
   password: 'Парола',
-  submit: 'Регистрирай се',
+  submit: 'Създай профил',
   required: 'Задължително поле',
   max200: 'До 200 знака',
   invalidEmail: 'Невалиден имейл',

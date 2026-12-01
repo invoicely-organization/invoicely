@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CHECKS_DEBOUNCE_SECONDS } from '../jobs/queues.js';
 
 // The configuration the api needs to start, checked with zod at start; a missing or wrong variable stops the process
 // (ADR-002 "11. Правила за кода"). The two database secrets come from Render (render.yaml, sync: false; README):
@@ -38,6 +39,27 @@ const schema = z.object({
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_VIES_URL : v.trim()))
     .refine((v) => /^https?:\/\//.test(v), { error: 'is not an http(s):// address' }),
+  // INV-84: whether this process takes the background jobs (ADR-002 §6; ADR-013 "В разработката"). Until the worker is
+  // a process of its own the api is the only one that can take them, so without the variable they are on; the api that
+  // runs next to a worker gets "false". Sending a job does not depend on it.
+  JOBS_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? 'true' : v.trim()))
+    .refine((v) => v === 'true' || v === 'false', { error: 'must be "true" or "false"' }),
+  // INV-84: how many seconds after a change checks.run starts (ADR-002 §6 правило 5: 30). Only the test runs give a
+  // shorter one (tools/e2e/stack.mjs, e2e/jobs-process.test.mjs), so a scenario does not wait 30 s at every step; staging
+  // and production do not set it.
+  CHECKS_DEBOUNCE_SECONDS: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? CHECKS_DEBOUNCE_SECONDS : Number(v.trim())))
+    .pipe(
+      z
+        .int({ error: 'must be a whole number of seconds' })
+        .min(1, { error: 'must be 1 to 300 seconds' })
+        .max(300, { error: 'must be 1 to 300 seconds' }),
+    ),
 });
 
 // The web of `pnpm dev`.
@@ -54,6 +76,10 @@ export interface AppConfig {
   readonly webOrigin: string;
   // The base address of VIES (INV-82).
   readonly viesUrl: string;
+  // This process takes the background jobs (INV-84, JOBS_ENABLED).
+  readonly jobsEnabled: boolean;
+  // checks.run starts this many seconds after a change (INV-84, CHECKS_DEBOUNCE_SECONDS).
+  readonly checksDebounceSeconds: number;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -72,5 +98,7 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     testStack: result.data.INVOICELY_TEST_STACK === 'true',
     webOrigin: result.data.WEB_ORIGIN,
     viesUrl: result.data.VIES_URL,
+    jobsEnabled: result.data.JOBS_ENABLED === 'true',
+    checksDebounceSeconds: result.data.CHECKS_DEBOUNCE_SECONDS,
   };
 }

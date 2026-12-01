@@ -17,17 +17,13 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative, sep } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
-import { QUIET, freePort, openStory, serve, startStorybook, stop } from './support/storybook.mjs';
+import { QUIET, WEB, buildStorybook, freePort, root, serve, serveStorybook, stop, webDir } from './support/storybook.mjs';
 
 const { fetch } = globalThis;
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const webDir = join(root, 'apps/web');
 const webSrc = join(webDir, 'src');
 const rel = (abs) => relative(root, abs).split(sep).join('/');
-const WEB = ['--filter', '@invoicely/web'];
 
 function walk(dir) {
   const out = [];
@@ -78,27 +74,36 @@ function cvaChoices(file, group) {
 // -----------------------------------------------------------------------------------------------------------------
 
 describe('INV-212: Storybook of apps/web, built and opened in a browser', () => {
-  // The built Storybook (e2e/support/storybook.mjs): К3, the command of the task as CI runs it, into a folder of its own.
-  let sb;
-  const storiesOf = (title) => sb.storiesOf(title);
+  let outDir;
+  let build;
+  let storybook;
+  let index;
+
+  const storiesOf = (title) => storybook.storiesOf(title);
+  const openStory = (id) => storybook.openStory(id);
 
   // The class lists of every element `selector` in every story of `title`.
   async function classListsOf(title, selector) {
     const lists = [];
     for (const story of storiesOf(title)) {
-      const page = await openStory(sb, story);
+      const page = await openStory(story.id);
       lists.push(...(await page.locator(`#storybook-root ${selector}`).evaluateAll((els) => els.map((el) => [...el.classList]))));
-      await page.context().close();
+      await page.close();
     }
     return lists;
   }
 
   before(async () => {
-    sb = await startStorybook('inv212');
+    // К3: the command of the task, as CI runs it; only the output folder is ours, so no other run is in the way.
+    ({ outDir, build } = buildStorybook('invoicely-inv212-storybook-'));
+    assert.equal(build.status, 0, `build-storybook failed (К3):\n${`${build.stdout}\n${build.stderr}`.slice(-4000)}`);
+    storybook = await serveStorybook(outDir);
+    ({ index } = storybook);
   }, { timeout: 500_000 });
 
   after(async () => {
-    await sb?.stop();
+    if (storybook) await storybook.close();
+    else if (outDir) rmSync(outDir, { recursive: true, force: true });
   });
 
   test('К1: `pnpm --filter @invoicely/web storybook` starts Storybook with the group "shared/ui" holding Button and Badge', async () => {
@@ -130,7 +135,7 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
   test('К2: a story is on the grey canvas of the app, in its font, and the main button is an orange pill', async () => {
     const [story] = storiesOf('shared/ui/Button');
     assert.ok(story, 'there is no story with the title "shared/ui/Button"');
-    const page = await openStory(sb, story);
+    const page = await openStory(story.id);
     const seen = await page.evaluate(() => {
       const main = document.querySelector('#storybook-root button.bg-primary');
       const css = main ? getComputedStyle(main) : null;
@@ -143,7 +148,7 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
         main: css && { background: css.backgroundColor, color: css.color, radius: Number.parseFloat(css.borderRadius), height: main.offsetHeight },
       };
     });
-    await page.context().close();
+    await page.close();
     assert.equal(seen.canvas, cssRgb(CANVAS), `the story is not on the grey ${CANVAS} of the app (К2)`);
     assert.match(seen.font, /^"?Onest"?,/, 'the story is not in the font of the app (К2)');
     assert.ok(seen.fontLoaded, 'the font file of Onest did not load in Storybook (К2)');
@@ -162,22 +167,22 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
   });
 
   test('К3: `pnpm --filter @invoicely/web build-storybook` ends without an error and writes Storybook', () => {
-    assert.equal(sb.build.status, 0); // К3 "командата завършва без грешка"
-    for (const f of ['index.html', 'iframe.html', 'index.json']) assert.ok(existsSync(join(sb.outDir, f)), `the build has no ${f} (К3)`);
+    assert.equal(build.status, 0); // К3 "командата завършва без грешка"
+    for (const f of ['index.html', 'iframe.html', 'index.json']) assert.ok(existsSync(join(outDir, f)), `the build has no ${f} (К3)`);
   });
 
   test('К4: in a browser every story of the built Storybook is drawn and axe finds nothing serious or critical', async () => {
-    const stories = Object.values(sb.index.entries).filter((e) => e.type === 'story');
+    const stories = Object.values(index.entries).filter((e) => e.type === 'story');
     assert.ok(stories.length > 0, 'the built Storybook has no story');
     const lines = [];
     for (const story of stories) {
-      const page = await openStory(sb, story);
+      const page = await openStory(story.id);
       const { violations } = await new AxeBuilder({ page }).analyze();
       for (const v of violations) {
         if (v.impact !== 'serious' && v.impact !== 'critical') continue;
         lines.push(`${story.importPath} › ${story.name}: ${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
       }
-      await page.context().close();
+      await page.close();
     }
     assert.deepEqual(lines, []); // К4
   });
@@ -185,12 +190,12 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
   test('К6: bg-firm-1 … bg-firm-8 are the eight colours of the firms of the prototype', async () => {
     const seen = {};
     for (const story of storiesOf('shared/ui/Theme')) {
-      const page = await openStory(sb, story);
+      const page = await openStory(story.id);
       for (let i = 1; i <= 8; i += 1) {
         const el = page.locator(`#storybook-root .bg-firm-${i}`).first();
         if ((await el.count()) > 0) seen[i] = await el.evaluate((node) => getComputedStyle(node).backgroundColor);
       }
-      await page.context().close();
+      await page.close();
     }
     FIRM.forEach((hex, n) => {
       assert.equal(seen[n + 1], cssRgb(hex), `bg-firm-${n + 1} is not ${hex} (К6)`);
@@ -201,12 +206,12 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
     let image;
     let color;
     for (const story of storiesOf('shared/ui/Theme')) {
-      const page = await openStory(sb, story);
+      const page = await openStory(story.id);
       const el = page.locator('#storybook-root .bg-hot').first();
       if ((await el.count()) > 0) {
         ({ image, color } = await el.evaluate((node) => ({ image: getComputedStyle(node).backgroundImage, color: getComputedStyle(node).color })));
       }
-      await page.context().close();
+      await page.close();
     }
     assert.ok(image, 'no story with the title "shared/ui/Theme" shows an element with the class bg-hot (К6)');
     const from = image.indexOf(cssRgb(HOT[0]));

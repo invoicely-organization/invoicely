@@ -1,7 +1,8 @@
-// The built Storybook of apps/web in a real browser, for the tests of the shared components (e2e/storybook.test.mjs of
-// INV-212, e2e/filter-components-browser.test.mjs of INV-215): `pnpm --filter @invoicely/web build-storybook` into a
-// temp folder of its own (so no other run is in the way), served by `vite preview` on a free port, opened in Chromium.
-// The functions passed to page.evaluate run in the browser, where these globals exist:
+// The built Storybook of apps/web in a real browser, for the node:test files that check the stories (INV-212
+// e2e/storybook.test.mjs, INV-213 e2e/shell-components-browser.test.mjs, INV-215 e2e/filter-components-browser.test.mjs).
+// Each file builds its own copy into a temp folder and serves it on a free port, so two files never race over one
+// folder or one port.
+// The functions passed to page.evaluate run in the browser, where `document` exists:
 /* global document */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -15,8 +16,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const { fetch } = globalThis;
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const webDir = join(root, 'apps/web');
+export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+export const webDir = join(root, 'apps/web');
+export const WEB = ['--filter', '@invoicely/web'];
 export const QUIET = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', CI: 'true' };
 
 export async function freePort() {
@@ -38,7 +40,7 @@ export function stop(child) {
   }
 }
 
-// Starts a long-running pnpm command and waits until `url` answers. Returns the process.
+// Starts a long-running command and waits until `url` answers. Returns the process and what it printed.
 export async function serve(args, cwd, url) {
   const log = { text: '' };
   const child = spawn('pnpm', args, { cwd, detached: true, env: QUIET, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -58,14 +60,20 @@ export async function serve(args, cwd, url) {
   return child;
 }
 
-// Builds Storybook with the command CI runs (a failed build fails the caller's `before`), serves it and starts
-// Chromium. `stop()` closes all three and removes the folder.
-export async function startStorybook(prefix) {
-  const outDir = mkdtempSync(join(tmpdir(), `invoicely-${prefix}-storybook-`));
-  const build = spawnSync('pnpm', ['--filter', '@invoicely/web', 'build-storybook', '--output-dir', outDir], {
+// `pnpm --filter @invoicely/web build-storybook`, as CI runs it, into a new temp folder named `prefix…`. The caller
+// checks `build.status` (a failed build is a failed test) and later removes `outDir` (serveStorybook's close does).
+export function buildStorybook(prefix) {
+  const outDir = mkdtempSync(join(tmpdir(), prefix));
+  const build = spawnSync('pnpm', [...WEB, 'build-storybook', '--output-dir', outDir], {
     cwd: root, encoding: 'utf8', env: QUIET, timeout: 300_000,
   });
-  assert.equal(build.status, 0, `build-storybook failed:\n${`${build.stdout}\n${build.stderr}`.slice(-4000)}`);
+  return { outDir, build };
+}
+
+// Serves the built Storybook in `outDir` with `vite preview` and opens Chromium with one context for every page (axe
+// opens its own page in it). `openStory(id, viewport?)` opens one story alone, as Storybook shows it in its canvas, and
+// waits until it is drawn and its fonts have loaded.
+export async function serveStorybook(outDir) {
   const index = JSON.parse(readFileSync(join(outDir, 'index.json'), 'utf8'));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
@@ -75,42 +83,31 @@ export async function startStorybook(prefix) {
     `${base}/iframe.html`,
   );
   const browser = await chromium.launch();
-  return {
-    build,
-    outDir,
-    index,
-    base,
-    browser,
-    // The entries of index.json that are stories of `title`.
-    storiesOf: (title) => Object.values(index.entries).filter((e) => e.type === 'story' && e.title === title),
-    async stop() {
-      await browser.close();
-      stop(preview);
-      rmSync(outDir, { recursive: true, force: true });
-    },
-  };
-}
+  const context = await browser.newContext();
 
-// The entry of the story `name` (as Storybook shows it) of `title`.
-export function findStory(storybook, title, name) {
-  const story = storybook.storiesOf(title).find((e) => e.name === name);
-  assert.ok(story, `Storybook has no story "${name}" with the title "${title}"`);
-  return story;
-}
+  const stories = () => Object.values(index.entries).filter((e) => e.type === 'story');
+  const storiesOf = (title) => stories().filter((e) => e.title === title);
 
-// Opens one story alone (the page Storybook shows in its canvas), in a browser context of its own (of `viewport`, when
-// given), and waits until the story and the fonts are drawn. The caller closes it with `page.context().close()`.
-export async function openStory(storybook, story, viewport) {
-  const context = await storybook.browser.newContext(viewport ? { viewport } : {});
-  const page = await context.newPage();
-  await page.goto(`${storybook.base}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story`);
-  // Storybook marks the page with a class when the story is shown or has failed; the story itself comes a moment later.
-  await page.waitForFunction(
-    () =>
-      document.body.classList.contains('sb-show-errordisplay') ||
-      (document.body.classList.contains('sb-show-main') && document.querySelector('#storybook-root > *') !== null),
-  );
-  assert.ok(await page.evaluate(() => document.body.classList.contains('sb-show-main')), `the story ${story.id} shows an error`);
-  await page.evaluate(() => document.fonts.ready);
-  return page;
+  async function openStory(id, viewport) {
+    const page = await context.newPage();
+    if (viewport) await page.setViewportSize(viewport);
+    await page.goto(`${base}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
+    // Storybook marks the page with a class when the story is shown or has failed; the story itself comes a moment later.
+    await page.waitForFunction(
+      () =>
+        document.body.classList.contains('sb-show-errordisplay') ||
+        (document.body.classList.contains('sb-show-main') && document.querySelector('#storybook-root > *') !== null),
+    );
+    assert.ok(await page.evaluate(() => document.body.classList.contains('sb-show-main')), `the story ${id} shows an error`);
+    await page.evaluate(() => document.fonts.ready);
+    return page;
+  }
+
+  async function close() {
+    await browser.close();
+    stop(preview);
+    rmSync(outDir, { recursive: true, force: true });
+  }
+
+  return { base, index, context, stories, storiesOf, openStory, close };
 }

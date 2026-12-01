@@ -8,6 +8,7 @@ import { Clock } from '../../common/clock/index.js';
 import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
+import { Jobs } from '../../common/jobs/index.js';
 import { ViesClient } from '../../common/registry/index.js';
 import { ChartService } from '../chart/index.js';
 import { PeriodsService } from '../periods/index.js';
@@ -132,6 +133,7 @@ export class CompaniesService {
     private readonly chart: ChartService,
     private readonly periods: PeriodsService,
     private readonly records: CompanyRecords,
+    private readonly jobs: Jobs,
   ) {}
 
   // POST /workspaces/{workspaceId}/companies (ADR-002 §5, §8): in one transaction the company and the accesses of the
@@ -163,6 +165,8 @@ export class CompaniesService {
           input.startDate,
           firstFiscalYear(input.startDate, input.registeredOn).startDate,
         );
+        // INV-84: the checks of the new company, sent in the transaction that creates it (ADR-010).
+        await this.jobs.enqueueChecks(companyTx, null, 'company.created');
         const row = await repository.findCompany(tx, id);
         if (row === null) throw noCompanyAccess();
         return view(row, 'accountant', false);
@@ -215,6 +219,8 @@ export class CompaniesService {
           details: { current: view(row, role, hasRecords) },
         });
       }
+      // INV-84: the checks of the company after the change, in its transaction; a refused save leaves no job (ADR-010).
+      await this.jobs.enqueueChecks(tx, null, 'company.updated');
       return view(row, role, hasRecords);
     });
   }
