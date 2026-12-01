@@ -182,7 +182,13 @@ export const createProduct = {
   params: companyParamsSchema,
   body: createProductSchema,
   response: productSchema,
-  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'IDEMPOTENCY_KEY_REQUIRED', 'IDEMPOTENCY_KEY_REUSED', 'PRODUCT_CODE_EXISTS'],
+  errors: [
+    'VALIDATION_FAILED',
+    'FORBIDDEN',
+    'IDEMPOTENCY_KEY_REQUIRED',
+    'IDEMPOTENCY_KEY_REUSED',
+    'PRODUCT_CODE_EXISTS',
+  ],
 } as const satisfies ApiRoute;
 
 export const getNextProductCode = {
