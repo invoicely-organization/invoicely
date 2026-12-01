@@ -1,5 +1,4 @@
-import { createRoute, redirect } from '@tanstack/react-router';
-import { AppLayout } from '../screens/app-layout';
+import { createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { hasSession } from '../shared/auth';
 import { rootRoute } from './root';
 
@@ -13,5 +12,7 @@ export const appRoute = createRoute({
       throw redirect({ to: '/login', search: { redirect: location.href }, replace: true });
     }
   },
-  component: AppLayout,
+  // The frame with the menu of the avatar is loaded only for a user with a session: the login never needs it
+  // (ADR-001 §15: 200 KB).
+  component: lazyRouteComponent(() => import('../screens/app-layout'), 'AppLayout'),
 });
