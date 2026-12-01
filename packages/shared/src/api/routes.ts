@@ -1,3 +1,4 @@
+import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
 import {
   confirmDocument,
   getDocument,
@@ -28,4 +29,7 @@ export const routes: readonly ApiRoute[] = [
   getNextDocument,
   voidDocument,
   listCategories,
+  // INV-135: the company memory, the remembered category of a supplier.
+  listCompanyMemory,
+  forgetCompanyMemory,
 ];
