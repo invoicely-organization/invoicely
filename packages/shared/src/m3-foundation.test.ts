@@ -1,6 +1,6 @@
-// INV-104 "Договор: основата на M3 — изброимите стойности на документите и зависимостите": К1–К10.
-// К10 allows changes only in packages/shared/**, apps/web/src/shared/api/generated/**, the package.json files of web
-// and api, pnpm-lock.yaml and README.md, so the repo-level checks (К7–К10) are here and not in e2e/.
+// INV-104 "Договор: основата на M3 — изброимите стойности на документите и зависимостите": К1–К9. The repo-level
+// checks (К7–К9: the contract is current, the dependencies, the initial load of web) are here and not in e2e/. К10
+// (what the task's branch changed) has no test.
 //
 // Contract this test assumes (the task names the enums, the schemas and the codes, not the export names of the
 // schemas; say so in the PR if it differs, and the test author decides):
@@ -39,15 +39,6 @@ const readText = (rel: string) => readFileSync(join(root, rel), 'utf8');
 function run(cmd: string, args: string[], cwd = root): { status: number | null; output: string } {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', env: process.env, maxBuffer: 64 * 1024 * 1024 });
   return { status: r.status, output: `${r.stdout ?? ''}${r.stderr ?? ''}` };
-}
-
-function git(args: string[]): string | null {
-  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-
-function mainBase(): string | null {
-  return ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b) ?? null;
 }
 
 function filesUnder(dir: string): string[] {
@@ -217,37 +208,11 @@ test('К6: ERROR_CODES has the five M3 codes, each once', () => {
 // ---------------------------------------------------------------------------------------------------------------
 // К7
 
-describe('К7: the contract is current and has no new route', () => {
+describe('К7: the contract is current', () => {
   test('К7: pnpm contract:check passes: openapi.json and generated/ are current', () => {
     const check = run('pnpm', ['contract:check']);
     expect(check.status, check.output).toBe(0); // К7
   }, 300_000);
-
-  test('К7: openapi.json has the same routes (paths and methods) as on main', (ctx) => {
-    // "Нов маршрут тук няма" is the rule of the INV-104 branch only; later "Договор" tasks add routes (INV-116 К1), as
-    // К10 below. The check of the INV-116 test author, after the implementer's TEST_WRONG on this line.
-    if (!/inv-104/i.test(branchName())) {
-      ctx.skip();
-      return;
-    }
-    const base = mainBase();
-    if (!base) {
-      ctx.skip(); // no main in this checkout (a shallow clone) to compare with
-      return;
-    }
-    const before = git(['show', `${base}:packages/shared/openapi.json`]);
-    if (before === null) {
-      ctx.skip();
-      return;
-    }
-    const routesOf = (text: string): string[] => {
-      const doc = JSON.parse(text) as { paths?: Record<string, Record<string, unknown>> };
-      return Object.entries(doc.paths ?? {})
-        .flatMap(([path, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${path}`))
-        .sort();
-    };
-    expect(routesOf(readText('packages/shared/openapi.json'))).toEqual(routesOf(before)); // К7 "нов маршрут тук няма"
-  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -365,40 +330,4 @@ describe('К9: pdfjs-dist is not in the initial load of web', () => {
       .reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
     expect(gzipped, 'initial JavaScript, gzip').toBeLessThanOrEqual(INITIAL_BUDGET_BYTES); // К9, ADR-001 §15
   }, 600_000);
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// К10
-
-// К10: "промени има само в packages/shared/**, apps/web/src/shared/api/generated/**, package.json файловете на web и
-// api, pnpm-lock.yaml и README.md".
-const ALLOWED = [
-  /^packages\/shared\//,
-  /^apps\/web\/src\/shared\/api\/generated\//,
-  /^apps\/web\/package\.json$/,
-  /^apps\/api\/package\.json$/,
-  /^pnpm-lock\.yaml$/,
-  /^README\.md$/,
-];
-
-// The branch of this checkout: in CI the head of the PR, locally the checked-out branch.
-function branchName(): string {
-  return process.env.GITHUB_HEAD_REF || git(['rev-parse', '--abbrev-ref', 'HEAD']) || '';
-}
-
-test('К10: every file changed against main is in the paths the task allows', (ctx) => {
-  // The rule is for the branch of INV-104; on main the diff is empty, and later branches have their own lists.
-  if (!/inv-104/i.test(branchName())) {
-    ctx.skip();
-    return;
-  }
-  const base = mainBase();
-  if (!base) {
-    ctx.skip(); // no main in this checkout (a shallow clone) to compare with
-    return;
-  }
-  const changed = (git(['diff', '--name-only', base]) ?? '').split('\n').filter((f) => f !== '');
-  const untracked = (git(['ls-files', '--others', '--exclude-standard']) ?? '').split('\n').filter((f) => f !== '');
-  const outside = [...changed, ...untracked].filter((f) => !ALLOWED.some((re) => re.test(f)));
-  expect(outside).toEqual([]); // К10
 });

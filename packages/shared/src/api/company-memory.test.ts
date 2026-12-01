@@ -1,7 +1,7 @@
 // INV-135 "Памет по доставчик: договор": the registry, the CompanyMemory schema and the error code in packages/shared.
 // К1 (the two routes in the registry and in openapi.json, a second build changes nothing), К4 (the CompanyMemory
-// schema), the error MEMORY_NOT_FOUND, К10 (the paths the branch changes). The mocks (К2, К5–К9) and the generated
-// client (К3) are tested in apps/web/src/shared/api/mocks/company-memory.test.ts.
+// schema), the error MEMORY_NOT_FOUND. The mocks (К2, К5–К9) and the generated client (К3) are tested in
+// apps/web/src/shared/api/mocks/company-memory.test.ts.
 //
 // Contract this test assumes (the task names the routes, the fields and the texts, not every shape; say so in the PR
 // if it differs, and the test author decides):
@@ -14,10 +14,8 @@
 //   the GET route, so its export name is free.
 // - `limit` is checked as the query arrives from the URL (text) or as a number; either form may be the one the schema
 //   takes, but 101 is refused in both.
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import type { z } from 'zod';
@@ -243,79 +241,4 @@ describe('Грешки: MEMORY_NOT_FOUND', () => {
   test('DELETE /company-memory/{id} declares MEMORY_NOT_FOUND', () => {
     expect([...route('forget').errors]).toContain('MEMORY_NOT_FOUND'); // К7 "За непознато id отговорът е 404 MEMORY_NOT_FOUND"
   });
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// К10: "Когато сравня клона с main, тогава промени има само в packages/shared/**, apps/web/src/shared/api/** и
-// README.md; нова зависимост няма и apps/api не е пипан." Compares the INV-135 branch with main; skipped with a reason
-// on other branches (after the merge, main is HEAD).
-
-function git(args: string[]): string | null {
-  const r = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-
-function branchName(): string {
-  return process.env['GITHUB_HEAD_REF'] ?? git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? '';
-}
-
-// The commit of main to compare with: the merge base with a local main, else main fetched (the CI checkout has only
-// the merge commit of the PR). Main still missing after the fetch is a failure, never a skip.
-function mainBase(): string {
-  const local = ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
-  if (local) return local;
-  git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
-  const tip = git(['rev-parse', '--verify', '--quiet', 'FETCH_HEAD^{commit}']);
-  if (tip === null || tip === '') {
-    throw new Error('К10: no main to compare the branch with, even after git fetch origin main');
-  }
-  return git(['merge-base', 'HEAD', tip]) || tip;
-}
-
-const SKIP_REASON = 'К10 compares only the INV-135 branch with main';
-
-const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//, /^README\.md$/]; // К10
-// CLAUDE.md "Secret scan" (3): a fingerprint line in .gitleaksignore is allowed in every task.
-const GITLEAKS_IGNORE = '.gitleaksignore';
-const FINGERPRINT = /^[0-9a-f]{40}:(packages\/shared\/|apps\/web\/src\/shared\/api\/)[^:]+:[a-z0-9-]+:\d+$/;
-
-describe('К10: the branch changes only the contract, the client of the web and the README', () => {
-  const onBranch = () => /^inv-135\b/i.test(branchName());
-
-  test('К10: every file changed against main is in packages/shared/**, apps/web/src/shared/api/** or README.md', (ctx) => {
-    if (!onBranch()) return ctx.skip(SKIP_REASON);
-    const base = mainBase();
-    const tracked = (git(['diff', '--name-only', '--no-renames', base]) ?? '').split('\n');
-    const untracked = (git(['ls-files', '-o', '--exclude-standard']) ?? '').split('\n');
-    const changed = [...tracked, ...untracked].filter((f) => f !== '');
-    const outside = changed.filter((f) => f !== GITLEAKS_IGNORE && !ALLOWED.some((re) => re.test(f)));
-    expect(outside).toEqual([]); // К10; apps/api and the lockfile are outside
-  });
-
-  test('К10: apps/api is not touched', (ctx) => {
-    if (!onBranch()) return ctx.skip(SKIP_REASON);
-    const changed = (git(['diff', '--name-only', '--no-renames', mainBase(), '--', 'apps/api']) ?? '').split('\n');
-    expect(changed.filter((f) => f !== '')).toEqual([]); // К10 "apps/api не е пипан"
-  });
-
-  test('К10: .gitleaksignore only gains comments and fingerprints of files of this contract', (ctx) => {
-    if (!onBranch()) return ctx.skip(SKIP_REASON);
-    const diff = (git(['diff', '--unified=0', mainBase(), '--', GITLEAKS_IGNORE]) ?? '').split('\n');
-    expect(diff.filter((l) => l.startsWith('-') && !l.startsWith('---'))).toEqual([]);
-    const added = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1).trim());
-    expect(added.filter((l) => l !== '' && !l.startsWith('#') && !FINGERPRINT.test(l))).toEqual([]); // К10
-  });
-
-  test.for(['package.json', 'packages/shared/package.json', 'apps/web/package.json'])(
-    'К10: %s has the same dependencies as on main',
-    (file, ctx) => {
-      if (!onBranch()) return ctx.skip(SKIP_REASON);
-      const onMain = git(['show', `${mainBase()}:${file}`]);
-      if (onMain === null) throw new Error(`К10: no ${file} on main`);
-      type Deps = { dependencies?: unknown; devDependencies?: unknown; peerDependencies?: unknown };
-      const pick = (p: Deps) => ({ d: p.dependencies, dev: p.devDependencies, peer: p.peerDependencies });
-      const now = JSON.parse(readFileSync(join(repoRoot, file), 'utf8')) as Deps;
-      expect(pick(now)).toEqual(pick(JSON.parse(onMain) as Deps)); // К10 "нова зависимост няма"
-    },
-  );
 });

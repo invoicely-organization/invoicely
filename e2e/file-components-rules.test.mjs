@@ -2,15 +2,13 @@
 // - К12: the two components are built only from the atoms of shared/ui and Tailwind classes on the theme tokens (INV-100):
 //   no arbitrary values, no inline `style`, no literal colours; no raw <button>/<input>; texts only in texts.ts; they
 //   import nothing from entities, features or shared/api (Agent notes); `pnpm lint` (ESLint) passes on them.
-// - К13: against main, the branch changes only apps/web/**, e2e/** and README.md and adds no dependency. Like INV-111's
-//   К13 (e2e/form-organisms-rules.test.mjs), it runs only on the INV-105 branch.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides): the sources of the two
 // components are the non-test files under apps/web/src/shared/components whose path has `file-viewer` or
 // `file-dropzone` (ADR-001 §19, kebab-case), plus the files that define `FileViewer` and `FileDropzone`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -135,77 +133,4 @@ test('К12: ESLint (the rules of INV-100: arbitrary values, style, texts in JSX)
   }
   const errors = results.flatMap((x) => x.messages.filter((m) => m.severity === 2).map((m) => `${rel(x.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`));
   assert.deepEqual(errors, []); // К12; "Готово е": „pnpm lint минава с правилата от INV-100“
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// К13: "Когато сравня клона с main, тогава промени има само в apps/web/**, e2e/** и README.md. Нова зависимост не е
-// добавена: pdfjs-dist идва от INV-104."
-
-const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-
-function branchName() {
-  if (process.env.GITHUB_HEAD_REF) return process.env.GITHUB_HEAD_REF;
-  try {
-    return git(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
-  } catch {
-    return '';
-  }
-}
-const ON_INV_105 = /^inv-105\b/i.test(branchName());
-
-function base() {
-  for (const ref of ['origin/main', 'main']) {
-    try {
-      git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-      try {
-        return git(['merge-base', ref, 'HEAD']).trim();
-      } catch {
-        return ref;
-      }
-    } catch {
-      // try the next
-    }
-  }
-  git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
-  return 'FETCH_HEAD';
-}
-
-function changedFiles(b) {
-  const tracked = git(['diff', '--name-only', '--no-renames', b]).split('\n').filter(Boolean);
-  const untracked = git(['ls-files', '-o', '--exclude-standard']).split('\n').filter(Boolean);
-  return [...new Set([...tracked, ...untracked])];
-}
-
-const ALLOWED = [/^apps\/web\//, /^e2e\//, /^README\.md$/]; // К13
-
-test('К13: against main, the branch changes only apps/web/**, e2e/** and README.md', { skip: !ON_INV_105 && 'compares the INV-105 branch with main' }, () => {
-  const outside = changedFiles(base()).filter((f) => !ALLOWED.some((re) => re.test(f)));
-  assert.deepEqual(outside, []); // К13
-});
-
-function dependencies(text) {
-  if (text === null) return [];
-  const pkg = JSON.parse(text);
-  return ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) =>
-    Object.keys(pkg[k] ?? {}).map((name) => `${k}:${name}`),
-  );
-}
-
-test('К13: against main, no package.json gains a dependency, and pdfjs-dist is already a dependency of apps/web', { skip: !ON_INV_105 && 'compares the INV-105 branch with main' }, () => {
-  const b = base();
-  const manifests = git(['ls-files', 'package.json', '**/package.json']).split('\n').filter((f) => f && !f.includes('node_modules'));
-  const added = manifests.flatMap((file) => {
-    let before = null;
-    try {
-      before = git(['show', `${b}:${file}`]);
-    } catch {
-      // a new package.json: everything in it is new
-    }
-    const old = new Set(dependencies(before));
-    return dependencies(readFileSync(join(root, file), 'utf8'))
-      .filter((d) => !old.has(d))
-      .map((d) => `${file} ${d}`);
-  });
-  assert.deepEqual(added, []); // К13: „Нова зависимост не е добавена“
-  assert.ok(dependencies(git(['show', `${b}:apps/web/package.json`])).includes('dependencies:pdfjs-dist'), 'pdfjs-dist is not on main (К13: „идва от INV-104“)');
 });
