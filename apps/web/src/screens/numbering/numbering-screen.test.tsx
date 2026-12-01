@@ -99,7 +99,21 @@ function apiError(status: number, code: string, message: string) {
   return HttpResponse.json({ error: { code, message } }, { status });
 }
 
-const server = setupServer(http.get(`${API_URL}/api/v1/me`, () => HttpResponse.json(ME)), ...sequencesHandlers);
+// INV-217 К5: the line under the title is the name of the company (GET /companies/{companyId}, INV-82).
+function companyOf(id: string) {
+  return {
+    id, workspaceId: ME.workspaces[0]?.id, eik: '175074752', name: 'Фирма А ЕООД', vatNumber: null, vatRegisteredFrom: null,
+    street: null, streetNo: null, city: null, postalCode: null, region: null, country: 'BG', phone: null, email: null,
+    startDate: '2026-12-01', registeredOn: null, startDateLocked: false, version: 1, role: 'workspace_owner',
+    updatedAt: '2026-11-30T08:00:00Z', updatedBy: { id: ME.id, fullName: ME.fullName },
+  };
+}
+
+const server = setupServer(
+  http.get(`${API_URL}/api/v1/me`, () => HttpResponse.json(ME)),
+  http.get(`${API_URL}/api/v1/companies/:companyId`, ({ params }) => HttpResponse.json(companyOf(String(params['companyId'])))),
+  ...sequencesHandlers,
+);
 
 server.events.on('request:start', ({ request }) => {
   const { pathname } = new URL(request.url);

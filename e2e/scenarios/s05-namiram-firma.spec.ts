@@ -48,14 +48,17 @@ test('S-05 Намирам фирма и отварям картата ѝ', { tag
     await expect(page.getByText('Фирма А ЕООД')).toHaveCount(0); // К14: "само"
   });
 
-  await test.step('4. Отварям Фирма А ЕООД: картата ѝ с името и ЕИК-а, на адрес /c/{companyId}', async () => {
+  await test.step('4. Отварям Фирма А ЕООД: картата ѝ „Данни на фирмата“, под заглавието името и ЕИК-а, на адрес /c/{companyId}', async () => {
     await searchBox(page).fill('фирма а');
     const row = rowOf(page, 'Фирма А ЕООД');
     const eikA = /\b(\d{9}(?:\d{4})?)\b/.exec((await row.textContent()) ?? '')?.[1] ?? '';
     await page.getByText('Фирма А ЕООД').first().click();
     await expect(page).toHaveURL(CARD_URL); // S-05 step 4 (ADR-001 §3)
     await page.waitForLoadState('networkidle');
-    await expectShown(page, C.name, 'Фирма А ЕООД'); // "картата ѝ с името"
-    await expectShown(page, C.eik, eikA); // "и ЕИК-а"
+    // INV-217 К1, К11: the title is „Данни на фирмата“; the name and the ЕИК are in the line under it.
+    await expect(page.getByRole('heading', { level: 1, name: 'Данни на фирмата', exact: true })).toBeVisible();
+    const line = page.getByRole('main').locator('p').filter({ hasText: /^Фирма А ЕООД · / });
+    await expect(line).toContainText(`ЕИК ${eikA}`); // "картата ѝ с името и ЕИК-а"
+    await expectShown(page, C.name, 'Фирма А ЕООД'); // the name in its field, as before
   });
 });
