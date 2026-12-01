@@ -12358,7 +12358,11 @@
                             "type": "string"
                           },
                           "role": {
-                            "type": "string"
+                            "type": "string",
+                            "enum": [
+                              "accountant",
+                              "company_owner"
+                            ]
                           },
                           "state": {
                             "type": "string",
@@ -12691,7 +12695,11 @@
                                 "type": "string"
                               },
                               "role": {
-                                "type": "string"
+                                "type": "string",
+                                "enum": [
+                                  "accountant",
+                                  "company_owner"
+                                ]
                               },
                               "state": {
                                 "type": "string",

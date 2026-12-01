@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { GetDashboard200CompaniesItemsItemNextAction } from './getDashboard200CompaniesItemsItemNextAction.ts';
+import type { GetDashboard200CompaniesItemsItemRole } from './getDashboard200CompaniesItemsItemRole.ts';
 import type { GetDashboard200CompaniesItemsItemState } from './getDashboard200CompaniesItemsItemState.ts';
 
 export type GetDashboard200CompaniesItemsItem = {
@@ -13,7 +14,7 @@ export type GetDashboard200CompaniesItemsItem = {
   companyId: string;
   companyName: string;
   eik: string;
-  role: string;
+  role: GetDashboard200CompaniesItemsItemRole;
   state: GetDashboard200CompaniesItemsItemState;
   nextAction: GetDashboard200CompaniesItemsItemNextAction;
 };

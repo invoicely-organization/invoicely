@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COMPANY_ACCESS_ROLES } from '../enums.ts';
 import { listOf, localDateSchema, momentSchema, periodSchema, uuidSchema, workspaceParamsSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 import { DEADLINE_RULE_CODES, REMINDER_RULE_CODES } from './tasks.ts';
@@ -55,7 +56,7 @@ export const dashboardCompanySchema = z.object({
   companyId: uuidSchema,
   companyName: z.string(),
   eik: z.string(),
-  role: z.string(),
+  role: z.enum(COMPANY_ACCESS_ROLES),
   state: z.enum(DASHBOARD_STATES),
   nextAction: nextActionSchema.nullable(),
 });

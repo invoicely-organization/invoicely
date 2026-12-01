@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Dashboard, DashboardCompany, DashboardQuery, NextAction, UpcomingDeadline } from '@invoicely/shared';
+import { type Dashboard, type DashboardCompany, type DashboardQuery, DEADLINE_RULE_CODES, type NextAction, type UpcomingDeadline } from '@invoicely/shared';
 import { daysUntil, sofiaDate } from '@invoicely/domain/calendar';
 import { compareDashboardCompanies, compareNames } from '@invoicely/domain/tasks';
 import type { AuthUser } from '../../common/auth/index.js';
@@ -40,7 +40,7 @@ function matches(company: { readonly companyName: string; readonly eik: string }
 
 function nextActionOf(s: CompanyStateView, today: string): NextAction | null {
   if (s.nextActionKind === null) return null;
-  const deadline = s.nextActionKind === 'vat_return' || s.nextActionKind === 'nra_forms_1_6';
+  const deadline = (DEADLINE_RULE_CODES as readonly string[]).includes(s.nextActionKind);
   const dueDate = deadline ? s.nextDueDate : null;
   return {
     kind: s.nextActionKind,

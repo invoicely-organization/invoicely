@@ -32,7 +32,7 @@ const ME = {
   workspaces: [{ id: WORKSPACE_ID, name: 'Мария Тестова', role: 'workspace_owner' }],
 };
 const EIK_FIRMA_G = '204567893'; // made up, with a valid check digit (e2e/support/companies.ts)
-const FIRMA_A = { companyId: '0193e5a2-7b3c-7d4e-8f50-6a7b8c9d0b11', companyName: 'Фирма А ЕООД', eik: '203456783', role: 'workspace_owner' };
+const FIRMA_A = { companyId: '0193e5a2-7b3c-7d4e-8f50-6a7b8c9d0b11', companyName: 'Фирма А ЕООД', eik: '203456783', role: 'accountant' as const };
 
 // Texts of the task, exactly as written there.
 const T = {
@@ -81,7 +81,7 @@ const server = setupServer(
       postalCode: null, region: null, country: 'BG', phone: null, email: null, ...body, version: 1, role: 'workspace_owner',
       updatedAt: '2026-12-01T08:00:00Z', updatedBy: { id: ME.id, fullName: ME.fullName },
     };
-    state.companies = [{ companyId: NEW_ID, companyName: String(body['name']), eik: String(body['eik']), role: 'workspace_owner' }];
+    state.companies = [{ companyId: NEW_ID, companyName: String(body['name']), eik: String(body['eik']), role: 'accountant' }];
     return HttpResponse.json(created, { status: 201 });
   }),
   http.get(`${API_URL}/api/v1/companies/:companyId`, () => new HttpResponse(null, { status: 404 })),

@@ -39,7 +39,7 @@ interface Firm {
   readonly companyId: string;
   readonly companyName: string;
   readonly eik: string;
-  readonly role: string;
+  readonly role: 'accountant';
   readonly phone: string;
 }
 
@@ -48,7 +48,7 @@ const firm = (n: number, companyName: string, eik: string, phone: string): Firm 
   companyId: `0193e5a2-7b3c-7d4e-8f50-6a7b8c9d91${String(n).padStart(2, '0')}`,
   companyName,
   eik,
-  role: 'workspace_owner',
+  role: 'accountant',
   phone,
 });
 const FIRMA_A = firm(1, 'Фирма А ЕООД', '203456783', '+359 2 000 0000');
@@ -487,7 +487,7 @@ test('INV-88 К13, INV-90 К2: with more than 100 firms (pages of 100) the menu 
     companyId: `0193e5a2-7b3c-7d4e-8f50-6a7b8c9e${String(i).padStart(4, '0')}`,
     companyName: `Фирма ${String(i + 1).padStart(3, '0')} ЕООД`,
     eik: String(999100000 + i),
-    role: 'workspace_owner',
+    role: 'accountant' as const,
   }));
   server.use(
     http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, ({ request }) => {
