@@ -462,6 +462,19 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
       return (el.getAttribute('aria-label') || labelled || el.textContent || el.getAttribute('title') || '').trim();
     });
 
+  // Before a key that opens the choice of files. Playwright sees a choice of files only while Chromium is told to hand
+  // it over (Page.setInterceptFileChooserDialog), and it tells Chromium so when the first 'filechooser' listener is
+  // added, without waiting for the answer. A key pressed in the same step can reach the page first: the component then
+  // opens the choice of files, headless Chromium (which has no window for it) cancels it at once, and no 'filechooser'
+  // ever comes. That was the failure in CI on 01.12.2026: on a slow machine the key won this race in about half of the
+  // tries. So: add a listener that stays for the life of the page, then make one round trip to the page. The round trip
+  // travels the same DevTools channel after the command, so when it returns the command is in force. (A click needs
+  // none of this: before a click Playwright itself makes several such round trips.)
+  async function handFileChoosersToTheTest(page) {
+    page.on('filechooser', () => {});
+    await page.evaluate(() => undefined);
+  }
+
   // -------------------------------------------------------------------------------------------------------------
   // К1
 
@@ -775,6 +788,7 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
     try {
       const choose = button(page, T.choose);
       await choose.waitFor({ state: 'visible', timeout: WAIT });
+      await handFileChoosersToTheTest(page);
       let reached = false;
       for (let i = 0; i < 20 && !reached; i++) {
         await page.keyboard.press('Tab');
