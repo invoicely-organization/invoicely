@@ -1,5 +1,7 @@
 import {
   type Product,
+  SERVICE_CN8_CODE,
+  SERVICE_CN8_CODE_MESSAGE,
   VALIDATION_FAILED_MESSAGE,
   createProductSchema,
   productCodeExistsMessage,
@@ -61,6 +63,20 @@ function validationFailed(error: z.ZodError) {
   const fields = error.issues.map((i) => ({ path: i.path.map(String).join('.'), code: i.code, message: i.message }));
   return HttpResponse.json(
     { error: { code: 'VALIDATION_FAILED', message: VALIDATION_FAILED_MESSAGE, details: { fields } } },
+    { status: 400 },
+  );
+}
+
+// A field refused by a rule that needs the stored product; the same shape as a refusal of the schema.
+function fieldRefused(path: string, message: string) {
+  return HttpResponse.json(
+    {
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: VALIDATION_FAILED_MESSAGE,
+        details: { fields: [{ path, code: 'custom', message }] },
+      },
+    },
     { status: 400 },
   );
 }
@@ -139,7 +155,14 @@ export const productsHandlers = [
     const code = changes.code ?? found.code;
     if (PRODUCTS.some((p) => p.id !== found.id && p.code === code)) return codeExists(code);
     const kind = changes.kind ?? found.kind;
-    const cn8Code = kind === 'service' ? '00000000' : changes.cn8Code === undefined ? found.cn8Code : changes.cn8Code;
+    // The rules the schema cannot check, because they need the stored product (the api does the same, INV-156): a
+    // service takes no code but "00000000", and a service that becomes goods does not keep "00000000".
+    const givenCn8Code = changes.cn8Code ?? '';
+    if (kind === 'service' && givenCn8Code !== '' && givenCn8Code !== SERVICE_CN8_CODE) {
+      return fieldRefused('cn8Code', SERVICE_CN8_CODE_MESSAGE);
+    }
+    const keptCn8Code = found.kind === 'service' ? null : found.cn8Code;
+    const cn8Code = kind === 'service' ? SERVICE_CN8_CODE : changes.cn8Code === undefined ? keptCn8Code : changes.cn8Code;
     const changed: Product = {
       ...found,
       code,

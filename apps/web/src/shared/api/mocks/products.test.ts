@@ -32,7 +32,7 @@ function registryRoute(method: ApiRoute['method'], path: string): ApiRoute {
 }
 
 async function callMock(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PATCH',
   path: string,
   body?: unknown,
 ): Promise<{ status: number; body: unknown }> {
@@ -157,6 +157,35 @@ describe('К9: the mock of GET /products/next-code', () => {
     expect(status).toBe(200);
     expect(body).toEqual({ code: '3' }); // К9
     expect(responseIssues(registryRoute('GET', NEXT_CODE), status, body)).toEqual([]); // К7 "всеки отговор ... през схемата"
+  });
+});
+
+// "Полетата", `cn8Code`: "за услуга винаги 00000000 и не се въвежда". The body of PATCH may have no `kind`, so the
+// mock checks against the stored product, as the api will.
+describe('The mock of PATCH /products/{productId}: the code by the Combined Nomenclature of a service', () => {
+  const SERVICE_URL = `/companies/${COMPANY_ID}/products/0193d150-0001-7a00-8000-000000000001`; // "1 · Консултантски услуги"
+
+  test('a code other than "00000000" for a stored service, without kind in the body, answers 400 on cn8Code', async () => {
+    const { status, body } = await callMock('PATCH', SERVICE_URL, { version: 1, cn8Code: '84713000' });
+    expect(status).toBe(400);
+    expect(body).toMatchObject({
+      error: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ path: 'cn8Code', message: 'Услугата е с код по КН 00000000' }] },
+      },
+    });
+  });
+
+  test('a service that becomes goods without a new code has no code', async () => {
+    const { status, body } = await callMock('PATCH', SERVICE_URL, { version: 1, kind: 'goods' });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ kind: 'goods', cn8Code: null, version: 2 });
+  });
+
+  test('a change of the name of a service keeps "00000000"', async () => {
+    const { status, body } = await callMock('PATCH', SERVICE_URL, { version: 1, name: 'Консултации' });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ name: 'Консултации', kind: 'service', cn8Code: '00000000' });
   });
 });
 

@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { UNITS, type UnitCode } from '../enums.ts';
-import { companyParamsSchema, listOf, listQuerySchema, uuidSchema, versionSchema } from './primitives.ts';
+import {
+  REQUIRED_FIELD_MESSAGE,
+  companyParamsSchema,
+  listOf,
+  listQuerySchema,
+  uuidSchema,
+  versionSchema,
+} from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
 // The products of a company (INV-150; ADR-003 §5 `products`, ADR-012 §1 т. 6): the goods and services the lines of an
@@ -21,8 +28,7 @@ export const DEFAULT_UNIT_CODE: Readonly<Record<ProductKind, UnitCode>> = { good
 export const PRODUCT_CODE_MAX_LENGTH = 35;
 export const PRODUCT_NAME_MAX_LENGTH = 200;
 
-// The texts of the errors (INV-150 "Текстовете на грешките").
-export const REQUIRED_FIELD_MESSAGE = 'Задължително поле';
+// The texts of the errors (INV-150 "Текстовете на грешките"); "Задължително поле" is REQUIRED_FIELD_MESSAGE of primitives.ts.
 export const CN8_CODE_MESSAGE = 'Кодът по КН е 8 цифри';
 export const UNIT_PRICE_MESSAGE = 'Въведи цена с до 4 знака след запетаята';
 export const PRODUCT_CODE_TOO_LONG_MESSAGE = `Кодът е до ${PRODUCT_CODE_MAX_LENGTH} знака`;
@@ -123,8 +129,10 @@ export type NewProduct = z.output<typeof createProductSchema>;
 
 // The body of PATCH /products/{productId}: the changed fields with the `version` the client read (ADR-002 §8 "Версия";
 // an old version answers 409 VERSION_CONFLICT). `isActive` false stops the product, true starts it again. An empty or
-// null `cn8Code` or `defaultUnitPrice` clears it. The rules that need the stored product (a service always has
-// "00000000", the unit by the kind) are applied by the api.
+// null `cn8Code` or `defaultUnitPrice` clears it. The schema sees only the body, so the rules that need the stored
+// product are applied by the api (INV-156) and, the same way, by the mock: a body without `kind` that gives a stored
+// service a code other than "00000000" answers 400 VALIDATION_FAILED on `cn8Code`; a service that becomes goods without
+// a new code gets null; the unit goes by the kind.
 export const updateProductSchema = z
   .object({
     version: versionSchema,
