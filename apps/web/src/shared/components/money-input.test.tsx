@@ -5,13 +5,14 @@
 // - apps/web/src/shared/components/index.ts exports `MoneyInput`.
 // - MoneyInput is a controlled field that takes the spread `field` of react-hook-form's <Controller> (Agent notes: "работят
 //   и като контролирани полета в react-hook-form"): `value: number | null` (integer euro cents), `onChange(cents: number
-//   | null)`, `onBlur()`, `name`, `ref` (to the <input>), `disabled`; and `allowNegative?: boolean`, false by default.
+//   | null)`, `onBlur()`, `name`, `ref` (to the input element), `disabled`; and `allowNegative?: boolean`, false by default.
 // - It renders one text field (role "textbox"). When the text is not a valid amount it shows its own message under the
 //   field and does not pass a number on to the form ("стойността не се подава": no number reaches onSubmit).
 // - The tests type into the field, leave it (blur) and submit the form; the value is read from what the form submits.
 import { cleanup, fireEvent, render, screen, act } from '@testing-library/react';
 import { Controller, useForm } from 'react-hook-form';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { Button } from '../ui/button';
 import { MoneyInput } from './index';
 
 afterEach(cleanup);
@@ -35,7 +36,7 @@ function AmountHarness(props: { readonly onValid: (values: AmountForm) => void; 
           )
         }
       />
-      <button type="submit">Запиши</button>
+      <Button type="submit">Запиши</Button>
     </form>
   );
 }
@@ -48,7 +49,7 @@ async function typeAndSubmit(text: string, allowNegative?: boolean) {
   const onValid = vi.fn<(values: AmountForm) => void>();
   render(allowNegative === undefined ? <AmountHarness onValid={onValid} /> : <AmountHarness onValid={onValid} allowNegative={allowNegative} />);
   const input = screen.getByRole('textbox');
-  if (!(input instanceof HTMLInputElement)) throw new Error('MoneyInput renders no <input>');
+  if (!(input instanceof HTMLInputElement)) throw new Error('MoneyInput renders no input element');
   fireEvent.focus(input);
   fireEvent.change(input, { target: { value: text } });
   fireEvent.blur(input);

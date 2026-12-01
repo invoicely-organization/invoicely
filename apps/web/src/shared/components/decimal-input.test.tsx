@@ -5,11 +5,12 @@
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - apps/web/src/shared/components/index.ts exports `DecimalInput`.
 // - DecimalInput is a controlled field that takes the spread `field` of react-hook-form's <Controller>: `value: string |
-//   null`, `onChange(value: string | null)`, `onBlur()`, `name`, `ref` (to the <input>), `disabled`.
+//   null`, `onChange(value: string | null)`, `onBlur()`, `name`, `ref` (to the input element), `disabled`.
 // - It renders one text field (role "textbox") and shows its own message under the field when the text is not valid.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Controller, useForm } from 'react-hook-form';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { Button } from '../ui/button';
 import { DecimalInput } from './index';
 
 afterEach(cleanup);
@@ -23,7 +24,7 @@ function QuantityHarness(props: { readonly onValid: (values: QuantityForm) => vo
   return (
     <form noValidate onSubmit={form.handleSubmit(props.onValid)}>
       <Controller control={form.control} name="quantity" render={({ field }) => <DecimalInput {...field} />} />
-      <button type="submit">Запиши</button>
+      <Button type="submit">Запиши</Button>
     </form>
   );
 }

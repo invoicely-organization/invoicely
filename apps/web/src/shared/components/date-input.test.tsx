@@ -6,7 +6,7 @@
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - apps/web/src/shared/components/index.ts exports `DateInput`.
 // - DateInput is a controlled field that takes the spread `field` of react-hook-form's <Controller>: `value: string |
-//   null` ("2026-10-31"), `onChange(value: string | null)`, `onBlur()`, `name`, `ref` (to the <input>), `disabled`.
+//   null` ("2026-10-31"), `onChange(value: string | null)`, `onBlur()`, `name`, `ref` (to the input element), `disabled`.
 // - It renders one text field (role "textbox") and one button that opens the calendar. The calendar opens on the month
 //   of the current value; each day of that month is a button (or a gridcell) whose text is the day number. A click on
 //   a day sets the value.
@@ -15,6 +15,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { Controller, useForm } from 'react-hook-form';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { Button } from '../ui/button';
 import { DateInput } from './index';
 
 afterEach(cleanup);
@@ -30,7 +31,7 @@ function DateHarness(props: { readonly onValid: (values: DocumentDateForm) => vo
       <div data-testid="date-input">
         <Controller control={form.control} name="issueDate" render={({ field }) => <DateInput {...field} />} />
       </div>
-      <button type="submit">Запиши</button>
+      <Button type="submit">Запиши</Button>
     </form>
   );
 }
