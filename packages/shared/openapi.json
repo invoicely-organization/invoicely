@@ -782,7 +782,8 @@
                 "protocol_117",
                 "sales_report",
                 "customs_declaration",
-                "other"
+                "other",
+                "receipt"
               ]
             }
           },
