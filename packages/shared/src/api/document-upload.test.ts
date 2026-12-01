@@ -483,17 +483,26 @@ function branchName(): string {
   return process.env['GITHUB_HEAD_REF'] ?? git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? '';
 }
 
-// Yoan's rule of 01.12.2026: on the branch of INV-133 a missing origin/main is fetched once with
-// `git fetch --no-tags origin main`; when it is still missing, К12 fails instead of being skipped.
+// Yoan's rule of 01.12.2026: on the branch of INV-133 a missing main is fetched once; when there is still no base to
+// compare with, К12 fails instead of being skipped.
+// CI (run 46616604033) checks out the merge commit of the PR (GITHUB_REF refs/pull/N/merge) one commit deep: fetching
+// only `main` leaves HEAD without parents, so `git merge-base` finds nothing. In a shallow checkout the fetch also asks
+// for the ref of HEAD and drops the depth (`--unshallow`), so HEAD reaches main again.
 function mainBase(): string {
   const find = () => ['origin/main', 'main'].map((ref) => git(['merge-base', 'HEAD', ref])).find((b) => b);
   let base = find();
   if (!base) {
-    git(['fetch', '--no-tags', 'origin', 'main']);
+    const shallow = git(['rev-parse', '--is-shallow-repository']) === 'true';
+    const headRef = process.env['GITHUB_REF'];
+    const refspecs = [
+      '+refs/heads/main:refs/remotes/origin/main',
+      ...(headRef?.startsWith('refs/') ? [`+${headRef}:refs/remotes/origin/ci-head`] : []),
+    ];
+    git(['fetch', '--no-tags', ...(shallow ? ['--unshallow'] : []), 'origin', ...refspecs]);
     base = find();
   }
   if (base) return base;
-  throw new Error('К12: няма origin/main за сравнение след git fetch --no-tags origin main');
+  throw new Error('К12: няма origin/main за сравнение след git fetch на main (и на историята на HEAD в CI)');
 }
 
 const ALLOWED = [/^packages\/shared\//, /^apps\/web\/src\/shared\/api\//, /^README\.md$/]; // К12

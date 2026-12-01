@@ -2,6 +2,7 @@
 export * from './check.ts';
 export * from './document-bricks.ts';
 export * from './document-upload.ts';
+export * from './documents.ts';
 export * from './errors.ts';
 export * from './jobs.ts';
 export * from './primitives.ts';

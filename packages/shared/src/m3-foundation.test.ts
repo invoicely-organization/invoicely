@@ -239,8 +239,9 @@ describe('К7: the contract is current and has no new route', () => {
   }, 300_000);
 
   test('К7: openapi.json has the same routes (paths and methods) as on main', (ctx) => {
-    // "нов маршрут тук няма" is a rule for the branch of INV-104, as К10 below; a later "Договор" task (INV-133 К1, К4,
-    // К5) adds routes by its own criteria, so on its branch this comparison does not apply.
+    // "Нов маршрут тук няма" is the rule of the INV-104 branch only, as К10 below; later "Договор" tasks add routes by
+    // their own criteria (INV-116 К1; INV-133 К1, К4, К5), so on their branches this comparison does not apply. The
+    // guard follows Yoan's rule of 01.12.2026: the branch name starts with inv-104-, the skip gives its reason.
     if (!isInv104()) {
       ctx.skip(ONLY_INV_104);
       return;

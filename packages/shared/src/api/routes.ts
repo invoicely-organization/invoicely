@@ -1,5 +1,13 @@
 import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
 import { getJob } from './jobs.ts';
+import {
+  confirmDocument,
+  getDocument,
+  getNextDocument,
+  listCategories,
+  updateDocument,
+  voidDocument,
+} from './documents.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
@@ -20,4 +28,11 @@ export const routes: readonly ApiRoute[] = [
   createDocument,
   createManualDocument,
   getJob,
+  // INV-116: the document of the work screen and the categories of a line.
+  getDocument,
+  updateDocument,
+  confirmDocument,
+  getNextDocument,
+  voidDocument,
+  listCategories,
 ];
