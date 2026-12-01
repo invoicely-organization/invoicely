@@ -13,6 +13,11 @@ RUN CI=true pnpm install --frozen-lockfile --prod --offline
 
 FROM node:22-slim AS runtime
 ENV NODE_ENV=production
+# The commit GET /health shows (INV-98). Render gives RENDER_GIT_COMMIT to the running service and passes its variables
+# to the Docker build as build arguments; the build argument is the fallback, and the runtime value wins. Empty or
+# missing is "unknown" (apps/api/src/common/config).
+ARG RENDER_GIT_COMMIT
+ENV RENDER_GIT_COMMIT=${RENDER_GIT_COMMIT}
 COPY --from=build --chown=node:node /repo /repo
 USER node
 WORKDIR /repo/apps/api

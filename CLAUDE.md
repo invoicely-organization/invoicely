@@ -15,7 +15,8 @@ comes from, it names the ADR by its title.
   - `apps/api/src/common/`: infrastructure (`auth`, `db`, `jobs`, `idempotency`, `mail`, `registry`, `health`, ...). It
     never imports a module. `common/auth` checks the Supabase JWT (JWKS of `SUPABASE_URL`) on every route; a route
     without login is marked `@Public()`; the first request of a new session writes the login into the audit through
-    `common/db`. `common/config` checks the env with zod at start (`MIGRATIONS_DATABASE_URL`, `DATABASE_URL`).
+    `common/db`. `common/config` checks the env with zod at start (`MIGRATIONS_DATABASE_URL`, `DATABASE_URL`; optional
+    `RENDER_GIT_COMMIT`, which `GET /health` shows as `commit`, else `"unknown"`).
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
     `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `common/clock` is the one source of
     "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the

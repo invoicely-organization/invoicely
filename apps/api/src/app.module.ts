@@ -17,7 +17,7 @@ export class AppModule {
         DbModule.forRoot(config.databaseUrl),
         ClockModule.forRoot(config.testStack),
         AuthModule,
-        HealthModule,
+        HealthModule.forRoot(config.commit),
         WorkspacesModule,
       ],
     };

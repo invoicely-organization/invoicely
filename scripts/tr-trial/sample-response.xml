@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INV-78: an invented sample in the format of the daily open-data file of the Commercial Register.
+     Every name, address and EIK here is invented; the EIKs 912345671 and 987654322 have valid check digits. -->
+<Message>
+  <Body>
+    <Deeds>
+      <Deed DeedStatus="N" CompanyName="Родопска Билка" GUID="00000000-0000-0000-0000-000000000001" LegalForm="EOOD" UIC="912345671">
+        <SubDeed SubUICType="MainCircumstances">
+          <UIC FieldIdent="00010" FieldOperation="Add" FieldEntryNumber="20261128100001" FieldEntryDate="2026-11-28T10:15:42" IsNew="true"><Text>912345671</Text></UIC>
+          <Company FieldIdent="00020" FieldOperation="Add" FieldEntryNumber="20261128100001" FieldEntryDate="2026-11-28T10:15:42">Родопска Билка</Company>
+          <LegalForm FieldIdent="00030" FieldOperation="Add" FieldEntryNumber="20261128100001" FieldEntryDate="2026-11-28T10:15:42" Code="EOOD" Text="Еднолично дружество с ограничена отговорност"/>
+          <Seat FieldIdent="00050" FieldOperation="Add" FieldEntryNumber="20261128100001" FieldEntryDate="2026-11-28T10:15:42">
+            <Address>
+              <Country>БЪЛГАРИЯ</Country>
+              <District>Смолян</District>
+              <DistrictEkatte>21</DistrictEkatte>
+              <Municipality>Смолян</Municipality>
+              <MunicipalityEkatte>SML31</MunicipalityEkatte>
+              <Settlement>гр. Смолян</Settlement>
+              <SettlementEKATTE>67653</SettlementEKATTE>
+              <Area>Устово</Area>
+              <PostCode>4700</PostCode>
+              <HousingEstate>Нов център</HousingEstate>
+              <Street>бул. България</Street>
+              <StreetNumber>14</StreetNumber>
+              <Block>3</Block>
+              <Entrance>Б</Entrance>
+              <Floor>2</Floor>
+              <Apartment>7</Apartment>
+            </Address>
+          </Seat>
+          <Managers FieldIdent="00070" FieldOperation="Add" FieldEntryNumber="20261128100001" FieldEntryDate="2026-11-28T10:15:42">
+            <Manager>
+              <Person><Name>Велина Стоянова Каменова</Name><Indent>3f1c9a0e5b7d2c4a</Indent><IndentType>EGN</IndentType><CountryName>БЪЛГАРИЯ</CountryName></Person>
+            </Manager>
+            <Manager>
+              <Person><Name>Пламен Огнянов Делчев</Name><Indent>8b2e4d6f1a3c5e7b</Indent><IndentType>EGN</IndentType><CountryName>БЪЛГАРИЯ</CountryName></Person>
+            </Manager>
+          </Managers>
+        </SubDeed>
+      </Deed>
+      <Deed DeedStatus="E" CompanyName="Дунавски Строител" GUID="00000000-0000-0000-0000-000000000002" LegalForm="OOD" UIC="987654322">
+        <SubDeed SubUICType="MainCircumstances">
+          <UIC FieldIdent="00010" FieldOperation="Add" FieldEntryNumber="20261128100002" FieldEntryDate="2026-11-28T11:02:07" IsNew="false"><Text>987654322</Text></UIC>
+          <Company FieldIdent="00020" FieldOperation="Add" FieldEntryNumber="20261128100002" FieldEntryDate="2026-11-28T11:02:07">Дунавски Строител</Company>
+          <LegalForm FieldIdent="00030" FieldOperation="Add" FieldEntryNumber="20261128100002" FieldEntryDate="2026-11-28T11:02:07" Code="OOD" Text="Дружество с ограничена отговорност"/>
+          <Seat FieldIdent="00050" FieldOperation="Add" FieldEntryNumber="20261128100002" FieldEntryDate="2026-11-28T11:02:07">
+            <Address>
+              <Country>БЪЛГАРИЯ</Country>
+              <District>Русе</District>
+              <Municipality>Русе</Municipality>
+              <Settlement>гр. Русе</Settlement>
+              <Area>Център</Area>
+              <PostCode>7000</PostCode>
+              <HousingEstate>Възраждане</HousingEstate>
+              <Street>ул. Александровска</Street>
+              <StreetNumber>52</StreetNumber>
+              <Block>11</Block>
+              <Entrance>А</Entrance>
+              <Floor>4</Floor>
+              <Apartment>16</Apartment>
+            </Address>
+          </Seat>
+          <Managers FieldIdent="00070" FieldOperation="Add" FieldEntryNumber="20261128100002" FieldEntryDate="2026-11-28T11:02:07">
+            <Manager>
+              <Person><Name>Деян Йорданов Маринов</Name><Indent>5d7f9b1c3e5a7c9e</Indent><IndentType>EGN</IndentType><CountryName>БЪЛГАРИЯ</CountryName></Person>
+            </Manager>
+          </Managers>
+        </SubDeed>
+      </Deed>
+    </Deeds>
+  </Body>
+</Message>
