@@ -114,6 +114,10 @@ its queues and its table exports. Routes use the words of the Речник. A se
 - Strict TypeScript: no `any`, no `@ts-ignore`, no non-null assertions.
 - `.github/` belongs to Yoan; agents do not change it.
 - Add a dependency only when a task or ADR needs it.
+- Secret scan (gitleaks): when it flags a made-up value in a test, put the comment `gitleaks:allow` on the same line;
+  it survives the squash merge. Do not add a fingerprint of a branch commit to `.gitleaksignore`: after the squash
+  the commit on main is another one and the fingerprint no longer matches. Do not name made-up values in tests
+  `*_KEY`, `*_TOKEN` or `*_SECRET` when another name works.
 
 ADRs referred to: ADR-001 Frontend архитектура, ADR-002 Backend и API, ADR-003 Модел на данните, ADR-011 Модули и
 собственост на данните.
