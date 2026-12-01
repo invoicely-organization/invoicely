@@ -28,6 +28,17 @@ export const ERROR_CODES = [
   'ALREADY_MEMBER',
   'INVITATION_UNAVAILABLE',
   'CANNOT_LEAVE',
+  // INV-104: the codes several tasks of M3 share. A document with an open blocking finding is not booked; the AI is
+  // still reading the document; the document is void; the AI limit of the company is reached; AI is turned off.
+  'DOCUMENT_HAS_BLOCKING_FINDING',
+  'EXTRACTION_IN_PROGRESS',
+  'DOCUMENT_VOID',
+  'AI_LIMIT_REACHED',
+  'AI_OFF',
+  // INV-160: the start number of a sequence is set once, above every known number, and before the first issue.
+  'START_NUMBER_ALREADY_SET',
+  'START_NUMBER_TOO_LOW',
+  'START_NUMBER_REQUIRED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -47,7 +58,15 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   ALREADY_MEMBER: 409,
   INVITATION_UNAVAILABLE: 409,
   CANNOT_LEAVE: 409,
+  EXTRACTION_IN_PROGRESS: 409,
+  START_NUMBER_ALREADY_SET: 409,
   PERIOD_LOCKED: 422,
+  DOCUMENT_HAS_BLOCKING_FINDING: 422,
+  DOCUMENT_VOID: 422,
+  AI_LIMIT_REACHED: 422,
+  AI_OFF: 422,
+  START_NUMBER_TOO_LOW: 422,
+  START_NUMBER_REQUIRED: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,
