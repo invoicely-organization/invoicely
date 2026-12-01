@@ -4,7 +4,6 @@ import { CalendarClock, CircleAlertIcon, CircleCheck } from 'lucide-react';
 import { CompanyNoAccess, isNoAccess, useCompany } from '../../entities/company';
 import {
   type Task,
-  TaskLinkRow,
   taskLine,
   taskSentence,
   taskTitle,
@@ -17,6 +16,7 @@ import { PageState } from '../../shared/components';
 import { Alert, AlertTitle } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Card, CardContent } from '../../shared/ui/card';
+import { ListRow } from '../../shared/ui/list-row';
 import { companyTasksTexts as t } from './texts';
 
 interface CompanyTasksScreenProps {
@@ -98,12 +98,11 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
             <ul className="flex flex-col gap-2">
               {rest.map((task) => (
                 <li key={task.id}>
-                  <TaskLinkRow
-                    to={targetOf(task)}
-                    companyId={companyId}
+                  <ListRow
+                    link={<Link to={targetOf(task)} params={{ companyId }} />}
                     title={taskTitle(task)}
-                    line={taskLine(task)}
-                    chip={<UrgencyBadge urgency={task.urgency} />}
+                    description={taskLine(task)}
+                    end={<UrgencyBadge urgency={task.urgency} />}
                   />
                 </li>
               ))}

@@ -10,10 +10,11 @@ import { D, deadlinesPath, lastCheckTime, tasksPath, whileRefreshHeld } from '..
 
 test.skip(!isLocal, 'local stack only');
 
-// The row of a deadline, a task or a reminder (data-slot="task-row"): its title, its muted line and its chip.
+// The row of a deadline, a task or a reminder (ListRow of shared/ui, data-slot="list-row"): its title, its muted line
+// and its chip.
 function row(page: Page, title: string | RegExp) {
   return page
-    .locator('main [data-slot="task-row"]')
+    .locator('main [data-slot="list-row"]')
     .filter({ has: page.getByText(title, { exact: typeof title === 'string' }) });
 }
 

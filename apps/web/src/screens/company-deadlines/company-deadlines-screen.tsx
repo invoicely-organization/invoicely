@@ -5,12 +5,10 @@ import {
   type Deadline,
   deadlineLine,
   deadlineTitle,
-  GroupLabel,
   monthLabel,
   ReminderBadge,
   reminderLine,
   reminderTitle,
-  TaskRow,
   UrgencyBadge,
   useCompanyState,
   useDeadlines,
@@ -19,6 +17,8 @@ import { CompanyRefreshHeader } from '../../features/company-refresh';
 import { PageState } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { Card, CardContent } from '../../shared/ui/card';
+import { ListRow } from '../../shared/ui/list-row';
+import { SectionLabel } from '../../shared/ui/section-label';
 import { companyDeadlinesTexts as t } from './texts';
 
 interface CompanyDeadlinesScreenProps {
@@ -40,7 +40,9 @@ function byDueMonth(deadlines: readonly Deadline[]): { month: string; items: Dea
 function Group({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <GroupLabel>{label}</GroupLabel>
+      <SectionLabel asChild>
+        <h2>{label}</h2>
+      </SectionLabel>
       <ul className="flex flex-col gap-2">{children}</ul>
     </section>
   );
@@ -82,10 +84,10 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
               <Group key={group.month} label={monthLabel(group.month)}>
                 {group.items.map((d) => (
                   <li key={d.id}>
-                    <TaskRow
+                    <ListRow
                       title={deadlineTitle(d.ruleCode, d.period)}
-                      line={deadlineLine(d)}
-                      chip={<UrgencyBadge urgency={d.urgency} />}
+                      description={deadlineLine(d)}
+                      end={<UrgencyBadge urgency={d.urgency} />}
                     />
                   </li>
                 ))}
@@ -96,7 +98,7 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
             <Group label={t.reminders}>
               {reminders.map((r) => (
                 <li key={r.ruleCode}>
-                  <TaskRow title={reminderTitle(r)} line={reminderLine(r)} chip={<ReminderBadge />} />
+                  <ListRow title={reminderTitle(r)} description={reminderLine(r)} end={<ReminderBadge />} />
                 </li>
               ))}
             </Group>
