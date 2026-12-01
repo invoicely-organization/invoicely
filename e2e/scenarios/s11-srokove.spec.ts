@@ -6,17 +6,15 @@ import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { DEFAULT_NOW } from '../support/clock';
 import { box, C, CARD_URL, companyIdFromUrl, EIK, findEik, openAddCompany, saveButton, typeDate } from '../support/companies';
-import { D, deadlinesPath, tasksPath, whileRefreshHeld } from '../support/deadlines';
+import { D, deadlinesPath, lastCheckTime, tasksPath, whileRefreshHeld } from '../support/deadlines';
 
 test.skip(!isLocal, 'local stack only');
 
-// The row of a deadline or a reminder: the innermost element that holds its title and its "до …" line.
-function row(page: Page, title: string) {
+// The row of a deadline, a task or a reminder (data-slot="task-row"): its title, its muted line and its chip.
+function row(page: Page, title: string | RegExp) {
   return page
-    .locator('main *')
-    .filter({ has: page.getByText(title, { exact: true }) })
-    .filter({ hasText: /до / })
-    .last();
+    .locator('main [data-slot="task-row"]')
+    .filter({ has: page.getByText(title, { exact: typeof title === 'string' }) });
 }
 
 function employees(page: Page) {
@@ -74,10 +72,8 @@ test('S-11 Сроковете от датата на старт и „Прове
     await expect(row(page, D.gdd('2026'))).toContainText(D.reminder);
     await expect(row(page, D.gfo('2026'))).toContainText(D.due('30.09.2027')); // К7
     await expect(row(page, D.gfo('2026'))).toContainText(D.reminder);
-    const advance = page.locator('main *').filter({ has: page.getByText(new RegExp(`^${D.advance}`)) }).filter({ hasText: D.reminder }).last();
-    await expect(advance).toBeVisible(); // К7
-    const appendix9 = page.locator('main *').filter({ has: page.getByText(new RegExp(`^${D.appendix9}`)) }).filter({ hasText: D.reminder }).last();
-    await expect(appendix9).toBeVisible(); // К7 (with "Има служители")
+    await expect(row(page, new RegExp(`^${D.advance}`))).toContainText(D.reminder); // К7
+    await expect(row(page, new RegExp(`^${D.appendix9}`))).toContainText(D.reminder); // К7 (with "Има служители")
   });
 
   await test.step('4. „Задачи“: сроковете по дата, най-ранният първо; изтеклите в червено с текста за срока; без напомнянията', async () => {
@@ -105,8 +101,11 @@ test('S-11 Сроковете от датата на старт и „Прове
     await save(page);
     await expect(employees(page)).not.toBeChecked();
     await clock.advance(5 * 60_000);
+    // "с новия час": not earlier than the minute the clock was moved to (the checks of the save may refresh at that
+    // time too, before the press).
+    const moved = await clock.now();
+    const newMinute = Math.floor(moved.getTime() / 60_000) * 60_000;
     await page.goto(web(deadlinesPath(id)));
-    const before = await lastCheckText(page).textContent();
     const button = page.getByRole('button', { name: D.check, exact: true });
     await expect(button).toBeEnabled();
     // The local refresh takes milliseconds: it is held while the test looks at the button.
@@ -116,7 +115,7 @@ test('S-11 Сроковете от датата на старт и „Прове
     });
     await expect(page.getByText(D.forms('09.2026'), { exact: true })).toHaveCount(0, { timeout: 10_000 }); // К11
     await expect(page.getByText(/^обр\. 1 и обр\. 6 за/)).toHaveCount(0);
-    await expect(lastCheckText(page)).not.toHaveText(before ?? '', { timeout: 10_000 }); // К11 "с новия час"
+    await expect.poll(() => lastCheckTime(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(newMinute); // К11 "с новия час"
     await expect(page.getByText(D.checked, { exact: true })).toBeVisible(); // К25
   });
 

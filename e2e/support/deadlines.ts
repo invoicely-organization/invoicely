@@ -17,7 +17,7 @@
 // - The queue tasks.refresh with the key "{companyId}:company"; the test-stack route POST /api/v1/test/jobs/tasks.nightly
 //   sends tasks.nightly ("тестът я вика направо", К15) and answers 202; it is 404 outside the test stack.
 import { randomUUID } from 'node:crypto';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { type Answer, call, field } from './companies';
 import { inTx, query } from './db';
 import { apiUrl } from './env';
@@ -268,4 +268,29 @@ export async function waitJobsDone(timeout = 120_000): Promise<void> {
       { timeout, intervals: [500, 1_000, 2_000] },
     )
     .toBe(0);
+}
+
+// "Последна проверка: 30.11.2026, 14:05" as the instant it names, Sofia time.
+export function lastCheckAt(text: string): Date | null {
+  const m = /Последна проверка: (\d{2})\.(\d{2})\.(\d{4}), (\d{2}):(\d{2})/.exec(text);
+  if (m === null) return null;
+  const [, dd, mm, yyyy, hh, mi] = m;
+  const local = `${yyyy}-${mm}-${dd}T${hh}:${mi}:00`;
+  for (const offsetH of [2, 3]) {
+    const d = new Date(new Date(`${local}Z`).getTime() - offsetH * 3_600_000);
+    const shown = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      .format(d)
+      .replace(' ', 'T');
+    if (shown === local) return d;
+  }
+  return null;
+}
+
+// The time of the api: the clock of the test stack where it exists (locally, and when e2e/framework/staging.spec.ts runs
+// this scenario against the local stack); on staging that route is 404 and the api keeps the real time.
+
+// The instant of „Последна проверка“ on the screen (ms), 0 when there is none.
+export async function lastCheckTime(page: Page): Promise<number> {
+  const text = await page.getByText(D.lastCheck).first().textContent();
+  return lastCheckAt(text ?? '')?.getTime() ?? 0;
 }

@@ -1,29 +1,11 @@
 // S-12 Сроковете и „Провери сега“ на staging (doc "Регресионни сценарии (E2E)"; INV-86 К16). @smoke: locally the seed
 // "Тестова кантора" gets Фирма А ЕООД through the api; on staging it is the seed of the test account. It only reads,
 // except „Провери сега“, which changes nothing but the time of the last check; no dates are checked against fixed values.
-import type { Page } from '@playwright/test';
 import { expect, logIn, test } from '../support/test';
 import { apiUrl, isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
-import { createCompany, FIRMA_A, workspaceIdOf } from '../support/companies';
-import { D, whileRefreshHeld } from '../support/deadlines';
-import { CARD_URL, companyIdFromUrl } from '../support/companies';
-
-// "Последна проверка: 30.11.2026, 14:05" as the instant it names, Sofia time.
-function lastCheckAt(text: string): Date | null {
-  const m = /Последна проверка: (\d{2})\.(\d{2})\.(\d{4}), (\d{2}):(\d{2})/.exec(text);
-  if (m === null) return null;
-  const [, dd, mm, yyyy, hh, mi] = m;
-  const local = `${yyyy}-${mm}-${dd}T${hh}:${mi}:00`;
-  for (const offsetH of [2, 3]) {
-    const d = new Date(new Date(`${local}Z`).getTime() - offsetH * 3_600_000);
-    const shown = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-      .format(d)
-      .replace(' ', 'T');
-    if (shown === local) return d;
-  }
-  return null;
-}
+import { CARD_URL, companyIdFromUrl, createCompany, FIRMA_A, workspaceIdOf } from '../support/companies';
+import { D, lastCheckTime, whileRefreshHeld } from '../support/deadlines';
 
 // The time of the api: the clock of the test stack where it exists (locally, and when e2e/framework/staging.spec.ts runs
 // this scenario against the local stack); on staging that route is 404 and the api keeps the real time.
@@ -34,11 +16,6 @@ async function serverNow(): Promise<Date> {
     if (typeof body.now === 'string') return new Date(body.now);
   }
   return new Date();
-}
-
-async function lastCheck(page: Page): Promise<Date | null> {
-  const text = await page.getByText(D.lastCheck).first().textContent();
-  return lastCheckAt(text ?? '');
 }
 
 test('S-12 Сроковете и „Провери сега“ на staging', { tag: '@smoke' }, async ({ page, account }) => {
@@ -81,15 +58,15 @@ test('S-12 Сроковете и „Провери сега“ на staging', { 
     // The toast comes when the refresh is done; "до 60 секунди" (staging may be slow, and here other scenarios load the
     // background jobs of the stack at the same time).
     await expect(page.getByText(D.checked, { exact: true })).toBeVisible({ timeout: 60_000 }); // К25
-    await expect.poll(async () => (await lastCheck(page))?.getTime() ?? 0, { timeout: 10_000 }).toBeGreaterThanOrEqual(floor.getTime()); // К11
+    await expect.poll(async () => await lastCheckTime(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(floor.getTime()); // К11
   });
 
   // The checks that „Провери сега“ also starts end with a refresh of their own (ADR-011; К11: "Часът ... се сменя при
   // всяко завършено опресняване, автоматично или от бутона"), so after the reload the time is the new one or a later one.
   await test.step('4. Презареждам: „Последна проверка“ е новият час или по-късен', async () => {
-    const shown = (await lastCheck(page))?.getTime() ?? 0;
+    const shown = await lastCheckTime(page);
     expect(shown).toBeGreaterThan(0);
     await page.reload();
-    await expect.poll(async () => (await lastCheck(page))?.getTime() ?? 0).toBeGreaterThanOrEqual(shown); // К11
+    await expect.poll(async () => await lastCheckTime(page)).toBeGreaterThanOrEqual(shown); // К11
   });
 });
