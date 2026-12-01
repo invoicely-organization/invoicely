@@ -8,9 +8,10 @@ import { fileURLToPath } from 'node:url';
 export const IN_CI = process.env.CI === 'true' || process.env.CI === '1';
 
 // Resolves with { ok, ms, tail }: `tail` is the end of the installer's output, for the reason of a failure.
-export function installChromium(logFile) {
-  // `--with-deps` installs the system libraries of Chromium too; it needs root, which the CI machine has.
-  const args = ['exec', 'playwright', 'install', ...(IN_CI ? ['--with-deps'] : []), 'chromium'];
+// `withDeps`: also the system libraries of Chromium (apt-get, root, which the CI machine has). Only `pnpm e2e:chromium`
+// asks for them, once per `pnpm test`; `pnpm e2e` installs only the browser (a no-op when it is there).
+export function installChromium(logFile, withDeps = false) {
+  const args = ['exec', 'playwright', 'install', ...(withDeps ? ['--with-deps'] : []), 'chromium'];
   const startedAt = Date.now();
   return new Promise((resolve) => {
     const child = spawn('pnpm', args, { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -37,7 +38,7 @@ export function installChromium(logFile) {
 
 // `pnpm e2e:chromium`, before the node:test suite (e2e/login.test.mjs drives Chromium too).
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const r = await installChromium();
+  const r = await installChromium(undefined, IN_CI);
   process.stdout.write(`E2E време: Chromium ${Math.round(r.ms / 1000)} s\n`);
   if (!r.ok) {
     process.stdout.write(`Chromium не се инсталира:\n${r.tail}\n`);

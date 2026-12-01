@@ -60,21 +60,24 @@ async function main() {
   let code = 0;
   let failure = '';
   try {
-    say('E2E: вдигам локалния стек и инсталирам Chromium…');
-    const stackStart = Date.now();
-    const [chromium, env] = await Promise.allSettled([
-      installChromium(join(resultsDir, 'chromium.log')).then((r) => {
-        say(`E2E време: Chromium ${seconds(r.ms)}`);
-        return r;
-      }),
-      stack.start().then((e) => {
-        say(`E2E време: стек ${seconds(Date.now() - stackStart)}`);
-        return e;
-      }),
-    ]);
-    if (chromium.status === 'fulfilled' && !chromium.value.ok) {
+    // Chromium first (a no-op when `pnpm e2e:chromium` already put it there): when it fails, no stack is started for
+    // nothing (К5, К6).
+    say('E2E: инсталирам Chromium…');
+    const chromium = await installChromium(join(resultsDir, 'chromium.log'));
+    say(`E2E време: Chromium ${seconds(chromium.ms)}`);
+    let env = { status: 'skipped' };
+    if (!chromium.ok) {
       code = 1;
-      say(`E2E: Chromium не се инсталира:\n${chromium.value.tail}`);
+      failure = 'Chromium не се инсталира';
+      say(`E2E: Chromium не се инсталира:\n${chromium.tail}`);
+    } else {
+      say('E2E: вдигам локалния стек…');
+      const stackStart = Date.now();
+      env = await stack.start().then(
+        (value) => ({ status: 'fulfilled', value }),
+        (reason) => ({ status: 'rejected', reason }),
+      );
+      say(`E2E време: стек ${seconds(Date.now() - stackStart)}`);
     }
     if (env.status === 'rejected') {
       code = 1;
