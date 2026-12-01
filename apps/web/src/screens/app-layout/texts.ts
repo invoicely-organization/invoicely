@@ -2,4 +2,6 @@
 export const appLayoutTexts = {
   product: 'Invoicely',
   accountMenu: 'Профил',
+  // INV-80 К4: the workspace the user works in.
+  workspace: (name: string) => `Кантора: ${name}`,
 } as const;

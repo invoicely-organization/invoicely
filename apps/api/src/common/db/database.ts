@@ -1,11 +1,12 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
+import { WorkspaceTx, type WorkspaceTxContext } from './workspace-tx.js';
 
 const PING_TIMEOUT_MS = 5000;
 
 // The client of the api to the database, as the role app_api (DATABASE_URL), through the session pooler of Supabase
-// (ADR-013 "Връзката към базата"). The transactions of a company or a workspace (withCompanyTx, withWorkspaceTx) come
-// with the tasks that need them; here are only the readiness check and the login in the audit.
+// (ADR-013 "Връзката към базата"): the readiness check, the login in the audit and the transaction of a workspace
+// (withWorkspaceTx, INV-80). The transaction of a company (withCompanyTx) comes with the task that needs it.
 export class Database implements OnModuleDestroy {
   private readonly logger = new Logger(Database.name);
   private readonly pool: Pool;
@@ -51,13 +52,28 @@ export class Database implements OnModuleDestroy {
     });
   }
 
-  private async inTransaction(work: (client: PoolClient) => Promise<void>): Promise<void> {
+  // ADR-002 §5: one transaction for one scenario on the level of a workspace, with the settings RLS and the audit read
+  // (`true`: they hold only until the end of the transaction, so they never leak to another request through the pool).
+  async withWorkspaceTx<T>(context: WorkspaceTxContext, work: (tx: WorkspaceTx) => Promise<T>): Promise<T> {
+    const workspaceId = context.workspaceId ?? null;
+    return this.inTransaction(async (client) => {
+      await client.query(
+        `select set_config('app.user_id', $1, true), set_config('app.workspace_id', $2, true),
+                set_config('app.actor_kind', 'user', true), set_config('app.request_id', $3, true)`,
+        [context.userId, workspaceId ?? '', context.requestId ?? ''],
+      );
+      return work(new WorkspaceTx(client, context.userId, workspaceId));
+    });
+  }
+
+  private async inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('begin');
-      await work(client);
+      const result = await work(client);
       await client.query('commit');
       client.release();
+      return result;
     } catch (error) {
       await client.query('rollback').catch(() => undefined);
       client.release(error instanceof Error ? error : true);

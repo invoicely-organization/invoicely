@@ -110,6 +110,19 @@ export function weekdayMondayFirst(parts: DateParts): number {
   return (h + 5) % 7;
 }
 
+/** The hour of a moment in Bulgaria: "14:05" for "2026-11-30T12:05:00Z" (ADR-001 §7). A text that is not a moment is
+ * returned as it is. */
+export function formatTimeSofia(moment: string): string {
+  const at = new Date(moment);
+  if (Number.isNaN(at.getTime())) return moment;
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Sofia',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(at);
+}
+
 /** Today in Bulgaria as "YYYY-MM-DD", whatever the time zone of the browser. */
 export function todaySofia(): string {
   return new Intl.DateTimeFormat('en-CA', {

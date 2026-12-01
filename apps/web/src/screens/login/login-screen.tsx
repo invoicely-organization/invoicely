@@ -1,4 +1,4 @@
-import { useRouter } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { LoginForm } from '../../features/login';
 import { safeReturnPath } from '../../shared/auth';
 import { Card, CardContent, CardHeader } from '../../shared/ui/card';
@@ -23,8 +23,11 @@ export function LoginScreen({ redirect }: LoginScreenProps) {
         <CardHeader>
           <h1 className="text-2xl font-semibold tracking-tight">{loginScreenTexts.title}</h1>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-4">
           <LoginForm onLoggedIn={goBack} />
+          <Link to="/register" className="text-center text-sm text-primary underline-offset-4 hover:underline">
+            {loginScreenTexts.register}
+          </Link>
         </CardContent>
       </Card>
     </main>

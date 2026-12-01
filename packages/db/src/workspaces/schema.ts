@@ -19,6 +19,9 @@ export const workspaces = app.table('workspaces', {
   ...editableRowColumns(),
   name: text('name').notNull(),
   closedAt: timestamp('closed_at', { withTimezone: true }),
+  // Who made the last change; with updated_at it is the "кой и кога" of a 409 VERSION_CONFLICT (ADR-001 §11). Empty
+  // until the first change.
+  updatedBy: uuid('updated_by'),
 });
 
 // A person is a member of a workspace once (UNIQUE (workspace_id, user_id)); there is no UNIQUE on user_id alone,
