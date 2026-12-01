@@ -12,7 +12,7 @@ export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
-      imports: [DbModule.forRoot(config.databaseUrl), AuthModule, HealthModule, WorkspacesModule],
+      imports: [DbModule.forRoot(config.databaseUrl), AuthModule, HealthModule.forRoot(config.commit), WorkspacesModule],
     };
   }
 }
