@@ -106,6 +106,9 @@ CREATE POLICY company_access_select ON app.company_access FOR SELECT TO app_api,
     OR workspace_id IN (SELECT app.member_workspace_ids())
   );
 --> statement-breakpoint
+-- TODO(INV-82): the table companies does not exist yet. With it, this policy and the foreign key must also require
+-- that the company is in the workspace (companies.workspace_id = company_access.workspace_id), so a member cannot
+-- give an access to a company of another workspace (ADR-004 "Достъпът е запис на ниво фирма").
 CREATE POLICY company_access_insert ON app.company_access FOR INSERT TO app_api, app_worker
   WITH CHECK (workspace_id IN (SELECT app.member_workspace_ids()));
 --> statement-breakpoint

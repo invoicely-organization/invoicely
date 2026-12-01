@@ -24,7 +24,9 @@ export function LoginScreen({ redirect }: LoginScreenProps) {
           <h1 className="text-2xl font-semibold tracking-tight">{loginScreenTexts.title}</h1>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <LoginForm onLoggedIn={goBack} />
+          {/* INV-85: a login on the way back to an invitation does not ask GET /me, which would give the invitee a
+              workspace of his own; the page of the invitation makes the first request (the acceptance). */}
+          <LoginForm onLoggedIn={goBack} askMe={!safeReturnPath(redirect).startsWith('/invitations/')} />
           <Link to="/register" className="text-center text-sm text-primary underline-offset-4 hover:underline">
             {loginScreenTexts.register}
           </Link>
