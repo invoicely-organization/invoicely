@@ -30,7 +30,7 @@ type ListRowProps = WholeRow & {
   readonly title: React.ReactNode;
   /** The muted line under the title. */
   readonly description?: React.ReactNode;
-  /** What stands on the right, centred in height: a chip, a button. */
+  /** What stands on the right, centred in height: a chip, a button; in a row that is a link or a button, only a chip. */
   readonly end?: React.ReactNode;
   readonly className?: string;
 };

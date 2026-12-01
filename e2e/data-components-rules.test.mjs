@@ -3,11 +3,7 @@
 // К13: "Когато компонентите се покажат, тогава всеки цвят, отстояние, радиус, размер на текст и сянка идва от токен на
 // темата (`theme.css`): в тях няма произволни стойности на Tailwind (`[...]`), inline `style` и буквални цветове."
 //
-// The files of shared/ui are exempt from the lint rules of a screen (the shadcn files there may use arbitrary values and
-// style), so this test lints the text of each file as if it were a screen, under a path in apps/web/src/screens;
-// nothing is written into the tree. Only the two rules of the tokens count here
-// (`invoicely/no-arbitrary-tailwind-values` and the `style` rule). The pattern is e2e/shell-components-rules.test.mjs,
-// with ESLint's own `lintText` in place of `eslint --stdin`.
+// The text of each file is linted as if it were a screen (e2e/support/token-rules.mjs, as for INV-213 К16).
 //
 // Contract this test assumes: the four parts are the files below in apps/web/src/shared/ui, each with its stories.
 import { test } from 'node:test';
@@ -15,29 +11,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ESLint } from 'eslint';
+import { asScreen as screenPath, literalColourLines, tokenRuleBreaks } from './support/token-rules.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sharedUi = join(root, 'apps/web/src/shared/ui');
 const PARTS = ['kpi-tile', 'list-row', 'key-value-list', 'section-label'];
 const FILES = PARTS.flatMap((p) => [`${p}.tsx`, `${p}.stories.tsx`]);
-const TOKEN_RULES = new Set(['invoicely/no-arbitrary-tailwind-values', 'no-restricted-syntax']);
-
-// One ESLint of the repo (eslint.config.mjs) for every file, in this process: a run of `pnpm exec eslint` for each of
-// the nine texts would start ESLint nine times.
-const eslint = new ESLint({ cwd: root });
-
-// The breaks of the two rules of the tokens in `code`, linted as the file `relPath`.
-async function tokenRuleBreaks(relPath, code) {
-  const results = await eslint.lintText(code, { filePath: join(root, relPath) });
-  assert.ok(results.length > 0, `ESLint did not lint ${relPath}`);
-  return results
-    .flatMap((x) => x.messages)
-    .filter((m) => TOKEN_RULES.has(m.ruleId))
-    .map((m) => `${m.line}:${m.column} ${m.ruleId}: ${m.message.slice(0, 80)}`);
-}
-
-const asScreen = (file) => `apps/web/src/screens/inv214-${file}`;
+const asScreen = (file) => screenPath('inv214', file);
 
 test('К13: the probe works: an arbitrary value and an inline style in a file under screens/ break the rules (control)', { timeout: 200_000 }, async () => {
   const breaks = await tokenRuleBreaks(asScreen('probe.tsx'), 'export const P = () => <div className="w-[120px]" style={{ gap: 12 }} />;\n');
@@ -52,13 +32,7 @@ for (const file of FILES) {
 }
 
 test('К13: the four parts and their stories have no literal colour and no `style`', () => {
-  const hits = [];
-  for (const file of FILES) {
-    readFileSync(join(sharedUi, file), 'utf8').split('\n').forEach((line, i) => {
-      if (/#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch)\(|\bstyle\s*=/.test(line)) hits.push(`${file}:${i + 1}: ${line.trim()}`);
-    });
-  }
-  assert.deepEqual(hits, [], 'a literal colour or a style in the shared parts for data (К13)');
+  assert.deepEqual(literalColourLines(sharedUi, FILES), [], 'a literal colour or a style in the shared parts for data (К13)');
 });
 
 // The look comes from the named tokens of the theme (theme.css): the number of a tile is text-kpi, the hot tile bg-hot,

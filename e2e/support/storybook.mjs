@@ -75,8 +75,10 @@ function buildInto(outDir) {
 // that built its own copy took a build's time of the machine more. The runner starts every file in a process of its own
 // (with NODE_TEST_CONTEXT set), so the files share a folder named after the runner: its pid and its start time, which
 // `ps` gives (a pid can be used again, a pid with its start time cannot). The first file that asks builds into it, the
-// others wait for its result and serve the same folder. The folder of a runner that is gone is removed by a later run.
-// Outside the runner, or without `ps`, a file builds its own copy into a temp folder of its own.
+// others wait for its result and serve the same folder. No file knows when the others are done with it, so the shared
+// folder stays after the run (about 8 MB) and the first file of a later run removes the folders of every runner that is
+// gone. Outside the runner, or without `ps`, a file builds its own copy into a temp folder named `prefix…`, removed by
+// its close, as before; `prefix` names only that folder.
 const SHARED = 'invoicely-storybook-run-';
 const sharedDirs = new Set();
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);

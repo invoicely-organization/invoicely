@@ -112,6 +112,13 @@ describe('KpiTile', () => {
     expect(classesOf(chosen)).toEqual(expect.arrayContaining(['inset-shadow-line-pressed', 'inset-shadow-primary-foreground']));
   });
 
+  test('К3: a tile without an action cannot be chosen: `pressed` without `onClick` does not compile', () => {
+    // `pnpm typecheck` fails on this line if `pressed` is allowed alone: the directive then has no error to expect.
+    // @ts-expect-error К3: only a tile that is a button can be chosen
+    const chosenWithoutAction = <KpiTile label="Спешно" value="4" pressed />;
+    expect(chosenWithoutAction).toBeTruthy();
+  });
+
   test('К3: without an action the tile is not a button and Tab does not reach it', () => {
     const { container } = render(<KpiTile label="Спешно" value="4" description="от 300 фирми" />);
     expect(screen.queryByRole('button')).toBeNull();

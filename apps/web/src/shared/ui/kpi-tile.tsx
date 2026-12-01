@@ -29,7 +29,17 @@ const asButton = {
   hot: { hover: 'hover:brightness-104', pressed: 'inset-shadow-line-pressed inset-shadow-primary-foreground' },
 } as const;
 
-interface KpiTileProps {
+// `pressed` only with `onClick`: a tile that is not a button cannot be chosen.
+type KpiTileAction =
+  | { readonly onClick?: undefined; readonly pressed?: undefined }
+  | {
+      /** Makes the whole tile one button (a filter). */
+      readonly onClick: React.MouseEventHandler<HTMLButtonElement>;
+      /** Whether the filter of the tile is on. */
+      readonly pressed?: boolean;
+    };
+
+type KpiTileProps = KpiTileAction & {
   /** The small label at the top, e.g. „Чакат мен“. */
   readonly label: React.ReactNode;
   /** The big number, ready to show, e.g. „50“ or „12 480,00 €“. */
@@ -37,20 +47,17 @@ interface KpiTileProps {
   /** The one muted line under the number, e.g. „от 300 фирми“. */
   readonly description?: React.ReactNode;
   readonly variant?: 'default' | 'hot';
-  /** Makes the whole tile one button (a filter). */
-  readonly onClick?: React.MouseEventHandler<HTMLButtonElement>;
-  /** Whether the filter of the tile is on (only with `onClick`). */
-  readonly pressed?: boolean;
   readonly className?: string;
-}
+};
 
 function KpiTile({ label, value, description, variant = 'default', onClick, pressed = false, className }: KpiTileProps) {
-  const muted = variant === 'hot' ? 'text-primary-foreground' : 'text-muted-foreground';
+  // The colour of the label and of the line: muted on the white tile, the white of the text on the hot one.
+  const secondaryText = variant === 'hot' ? 'text-primary-foreground' : 'text-muted-foreground';
   const parts = (
     <>
-      <span className={cn('text-sm font-semibold', muted)}>{label}</span>
+      <span className={cn('text-sm font-semibold', secondaryText)}>{label}</span>
       <span className="mt-auto font-display text-kpi font-bold tracking-num tabular-nums wrap-anywhere">{value}</span>
-      {description !== undefined && <span className={cn('text-xs', muted)}>{description}</span>}
+      {description !== undefined && <span className={cn('text-xs', secondaryText)}>{description}</span>}
     </>
   );
   if (onClick === undefined) {
