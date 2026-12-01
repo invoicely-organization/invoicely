@@ -8,8 +8,8 @@ import { TeamInviteForm } from '../../features/team-invite';
 import { PageState } from '../../shared/components';
 import { formatDateSofia } from '../../shared/date';
 import { Badge } from '../../shared/ui/badge';
-import { Button } from '../../shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/card';
+import { PageHeader } from '../../shared/ui/page-header';
 import { teamScreenTexts } from './texts';
 
 // A list of the team: white rows on the grey canvas, as the list of the dashboard.
@@ -110,13 +110,12 @@ export function TeamScreen() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col items-start gap-2">
-        <Button asChild variant="link" size="sm" className="px-0">
-          <Link to="/workspace">{teamScreenTexts.toWorkspace}</Link>
-        </Button>
-        <h1 className="text-display font-bold tracking-tight">{teamScreenTexts.title}</h1>
-        <p className="text-muted-foreground">{teamScreenTexts.explanation}</p>
-      </div>
+      {/* INV-217: the start of the screen is PageHeader, as on „Кантора“: the link back to it, the title, the line. */}
+      <PageHeader
+        back={<Link to="/workspace">{teamScreenTexts.toWorkspace}</Link>}
+        title={teamScreenTexts.title}
+        description={teamScreenTexts.explanation}
+      />
       {body}
     </section>
   );

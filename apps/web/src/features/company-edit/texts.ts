@@ -17,7 +17,8 @@ export const companyEditTexts = {
   yesNo: (on: boolean) => (on ? 'да' : 'не'),
   startDateBeforeRegistered: (date: string) => `Датата на старт не може да е преди „Регистрирана на“ (${date})`,
   save: 'Запиши',
-  saved: 'Записано',
+  // INV-217 К2: the toast after a save.
+  saved: 'Промените са записани.',
   saveFailed: 'Фирмата не се записа',
   conflictTitle: 'Фирмата е променена',
   conflict: (who: string, time: string) => `Фирмата е променена от ${who} в ${time}. Твоите промени не са записани.`,

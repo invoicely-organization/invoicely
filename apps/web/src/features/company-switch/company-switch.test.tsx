@@ -220,8 +220,13 @@ async function choose(target: HTMLElement): Promise<void> {
 
 const before = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
+// The card of the firm: INV-217 К1, К11: the title is „Данни на фирмата“ and the name of the firm starts the line under it.
+const cardLineOf = (f: Firm) =>
+  [...screen.getByRole('main').querySelectorAll('p')].find((p) => (p.textContent ?? '').startsWith(`${f.companyName} · `));
+
 async function onCard(f: Firm): Promise<void> {
-  await screen.findByRole('heading', { level: 1, name: f.companyName }, WAIT);
+  await screen.findByRole('heading', { level: 1, name: 'Данни на фирмата' }, WAIT);
+  await waitFor(() => expect(cardLineOf(f)).toBeTruthy(), WAIT);
   await waitFor(() => expect(window.location.pathname).toBe(card(f)), WAIT);
 }
 
@@ -510,7 +515,7 @@ test('К16: the menu is not a modal dialog (the page behind stays), with „По
   const box = await openMenu();
   expect(box.getAttribute('aria-modal')).not.toBe('true');
   expect(screen.getByRole('main').closest('[aria-hidden="true"]')).toBeNull();
-  expect(screen.getByRole('heading', { level: 1, name: FIRMA_A.companyName })).toBeTruthy();
+  expect(cardLineOf(FIRMA_A)).toBeTruthy(); // the card of Фирма А stays behind the menu (INV-217 К1: its name under the title)
   expect(group(box, T.recent)).toBeTruthy();
   expect(group(box, T.firms)).toBeTruthy();
 

@@ -60,7 +60,10 @@ test('S-05 Намирам фирма и отварям картата ѝ', { tag
     await openCardData(page, id); // "От „Още“ избирам „Данни на фирмата“"
     await expect(page).toHaveURL(new RegExp(`/c/${id}$`)); // S-05 step 4 (ADR-001 §3)
     await page.waitForLoadState('networkidle');
-    await expectShown(page, C.name, 'Фирма А ЕООД'); // "картата ѝ с името"
-    await expectShown(page, C.eik, eikA); // "и ЕИК-а"
+    // INV-217 К1, К11: the title is „Данни на фирмата“; the name and the ЕИК are in the line under it.
+    await expect(page.getByRole('heading', { level: 1, name: 'Данни на фирмата', exact: true })).toBeVisible();
+    const line = page.getByRole('main').locator('p').filter({ hasText: /^Фирма А ЕООД · / });
+    await expect(line).toContainText(`ЕИК ${eikA}`); // "картата ѝ с името и ЕИК-а"
+    await expectShown(page, C.name, 'Фирма А ЕООД'); // the name in its field, as before
   });
 });
