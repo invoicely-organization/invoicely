@@ -1,0 +1,79 @@
+// common/idempotency: the keys for a repeat (ADR-002 §8 "Ключ за повторение"; ADR-003 §18). Infrastructure: it owns the
+// table idempotency_keys and never imports a module.
+import { createHash } from 'node:crypto';
+import { AppError } from '../errors/index.js';
+import { uuidV7 } from '../db/index.js';
+import { findAnswer, type IdempotencyTx, insertAnswer, lockKey } from './idempotency.repository.js';
+
+export type { IdempotencyTx } from './idempotency.repository.js';
+
+const KEY_MAX = 200;
+
+// The Idempotency-Key header of a request that creates a record: missing or empty is 400 IDEMPOTENCY_KEY_REQUIRED.
+export function requireIdempotencyKey(header: string | string[] | undefined): string {
+  const key = (Array.isArray(header) ? header[0] : header)?.trim() ?? '';
+  if (key === '' || key.length > KEY_MAX) {
+    throw new AppError({
+      code: 'IDEMPOTENCY_KEY_REQUIRED',
+      status: 400,
+      message: 'Липсва ключ за повторение (Idempotency-Key)',
+    });
+  }
+  return key;
+}
+
+// The text of a value with the keys of every object in order, so two equal bodies give the same hash.
+function stableText(value: unknown): string {
+  return (
+    JSON.stringify(value, (_key, v: unknown) =>
+      v !== null && typeof v === 'object' && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+        : v,
+    ) ?? 'null'
+  );
+}
+
+export interface IdempotentRequest {
+  readonly key: string;
+  // What identifies the action: the method and the path ("POST /workspaces/{id}/companies").
+  readonly action: string;
+  readonly body: unknown;
+  readonly companyId?: string | null;
+  readonly at: Date;
+}
+
+// Runs `work` once for one key of the user, in the transaction `tx` (ADR-002 §8): the same key with the same body
+// returns the answer written the first time; the same key with another body is 409 IDEMPOTENCY_KEY_REUSED. An error of
+// `work` writes nothing, so a repeat runs it again.
+export async function withIdempotency(
+  tx: IdempotencyTx,
+  request: IdempotentRequest,
+  status: number,
+  work: () => Promise<unknown>,
+): Promise<unknown> {
+  const requestHash = createHash('sha256').update(`${request.action}\n${stableText(request.body)}`).digest('hex');
+  await lockKey(tx, request.key);
+  const stored = await findAnswer(tx, request.key);
+  if (stored !== null) {
+    if (stored.requestHash !== requestHash || stored.responseStatus !== status) {
+      throw new AppError({
+        code: 'IDEMPOTENCY_KEY_REUSED',
+        status: 409,
+        message: 'Този ключ за повторение вече е ползван за друга заявка',
+      });
+    }
+    return stored.responseBody;
+  }
+  // The answer as JSON, the same the repeat gets from the table.
+  const body: unknown = JSON.parse(JSON.stringify(await work()));
+  await insertAnswer(tx, {
+    id: uuidV7(request.at.getTime()),
+    key: request.key,
+    companyId: request.companyId ?? null,
+    requestHash,
+    status,
+    body,
+    at: request.at,
+  });
+  return body;
+}

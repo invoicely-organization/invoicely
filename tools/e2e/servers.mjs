@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { join } from 'node:path';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { URL } from 'node:url';
 
 export const VIES_FIXTURE = join('e2e', 'fixtures', 'vies.json');
@@ -92,7 +93,16 @@ export async function startFakeVies(root) {
       res.writeHead(404, { 'content-type': 'application/json' }).end('{}');
       return;
     }
-    res.writeHead(record.status, { 'content-type': 'application/json' }).end(JSON.stringify(record.body));
+    // INV-82 К4: a record with `delayMs` answers only after that time (VIES that does not answer within 5 s).
+    const answer = () => res.writeHead(record.status, { 'content-type': 'application/json' }).end(JSON.stringify(record.body));
+    if (typeof record.delayMs === 'number' && record.delayMs > 0) {
+      const timer = setTimeout(() => {
+        if (!res.destroyed) answer();
+      }, record.delayMs);
+      res.on('close', () => clearTimeout(timer));
+    } else {
+      answer();
+    }
   });
   const url = await listen(server);
   return { url, close: () => close(server) };

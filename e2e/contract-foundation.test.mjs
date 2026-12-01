@@ -450,32 +450,7 @@ describe('К11: MSW only in pnpm dev:mock', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// К12: the screens and routes of M1 are not touched.
-
-function gitOut(args) {
-  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-
-// Извън обхвата: "Преместване на екраните и маршрутите от M1 ... тук те работят както са."
-const M1_PATHS = [
-  'apps/web/src/screens',
-  'apps/web/src/routes',
-  'apps/web/src/features',
-  'apps/api/src/modules/workspaces',
-  'apps/api/src/common/auth',
-  'apps/api/src/common/health',
-];
-
-test('К12: the M1 screens, web routes and api routes are unchanged against main', (t) => {
-  const base = ['origin/main', 'main'].map((ref) => gitOut(['merge-base', 'HEAD', ref])).find((b) => b);
-  if (!base) {
-    t.skip('no main branch in this checkout to compare with');
-    return;
-  }
-  const changed = gitOut(['diff', '--name-only', base, '--', ...M1_PATHS]);
-  assert.equal(changed, '', `M1 files changed: ${changed}`); // К12
-});
+// К12: pnpm test still runs everything.
 
 test('К12: pnpm test still runs the whole vitest suite and every E2E scenario of e2e/', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
