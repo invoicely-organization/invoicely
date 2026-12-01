@@ -8,6 +8,7 @@ import { FirmDot } from '../../shared/ui/firm-dot';
 import { FirmPill } from '../../shared/ui/firm-pill';
 import { Popover, PopoverContent, PopoverTrigger } from '../../shared/ui/popover';
 import { SearchField } from '../../shared/ui/search-field';
+import { SectionLabel } from '../../shared/ui/section-label';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { recentCompanyIds, rememberCompany } from './recent-companies';
 import { switchPath } from './switch-path';
@@ -17,8 +18,6 @@ import { companySwitchTexts as t } from './texts';
 // the panel, the name over a muted line, grey under the pointer and on the current firm (К16), the ring of the
 // buttons on the focus (К8).
 const ROW = 'h-auto w-full min-w-0 justify-start gap-2.5 rounded-md px-2.5 py-2 text-left font-normal whitespace-normal aria-[current=true]:bg-muted';
-// The label over a group (К16): the classes of SectionLabel, which INV-214 adds to shared/ui.
-const GROUP_LABEL = 'px-2.5 pt-2 pb-0.5 font-sans text-xs font-semibold uppercase tracking-label text-muted-foreground';
 // The stops of the arrows (К8): the search field, then the rows from the top.
 const STOPS = 'input[type="search"], [data-switch-stop]';
 
@@ -43,9 +42,10 @@ function FirmGroup({ label, firms, currentId, onChoose }: FirmGroupProps) {
   const labelId = useId();
   return (
     <>
-      <p id={labelId} className={GROUP_LABEL}>
-        {label}
-      </p>
+      {/* К16: the small label over the group, in line with the names of the rows. */}
+      <div className="px-2.5 pt-2 pb-0.5">
+        <SectionLabel id={labelId}>{label}</SectionLabel>
+      </div>
       <ul aria-labelledby={labelId} className="grid gap-0.5">
         {firms.map((firm) => (
           <li key={firm.companyId}>
