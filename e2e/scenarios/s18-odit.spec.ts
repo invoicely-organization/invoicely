@@ -6,7 +6,7 @@ import { isLocal, web } from '../support/env';
 import { newPassword, uniqueEmail } from '../support/kantora';
 import { query } from '../support/db';
 import {
-  MARIA_NAME, NEW_WORKSPACE_NAME, openRegistration, openWorkspaceScreen, R, register, topBar, workspacesOf,
+  expectWorkspaceInAvatarMenu, MARIA_NAME, NEW_WORKSPACE_NAME, openRegistration, openWorkspaceScreen, R, register, workspacesOf,
 } from '../support/registration';
 
 test.skip(!isLocal, 'local stack only: the audit is read from the database');
@@ -25,7 +25,7 @@ test('S-18 Одитът пази ключовите действия', async ({ 
     await page.goto(await mail.confirmationLink(email)).catch(() => undefined);
     await page.goto(web('/'));
     if ((await loggedIn(page).count()) === 0) await logIn(page, { email, password });
-    await expect(topBar(page)).toContainText(R.workspaceOf(MARIA_NAME)); // INV-80 К4
+    await expectWorkspaceInAvatarMenu(page, MARIA_NAME); // INV-109 К21 (in the menu of the avatar); INV-80 К4
 
     const users = await query<{ id: string }>('select id::text as id from app.users where email = $1', [email]);
     expect(users).toHaveLength(1);
@@ -49,7 +49,7 @@ test('S-18 Одитът пази ключовите действия', async ({ 
     await openWorkspaceScreen(page);
     await page.getByLabel(R.workspaceName, { exact: true }).fill(NEW_WORKSPACE_NAME);
     await page.getByRole('button', { name: R.save, exact: true }).click();
-    await expect(topBar(page)).toContainText(R.workspaceOf(NEW_WORKSPACE_NAME)); // INV-80 К10
+    await expectWorkspaceInAvatarMenu(page, NEW_WORKSPACE_NAME); // INV-109 К21 (in the menu of the avatar); INV-80 К10
     const renames = (await audit.rows(workspaceId)).filter(
       (r) => r.tableName === 'workspaces' && r.action === 'update' && r.rowId === workspaceId,
     );

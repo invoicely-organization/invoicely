@@ -1,6 +1,7 @@
 // DecimalInput's text and the value for the API (ADR-003 §1: numeric(18,4)): "2,5" gives "2.5", "1 000" gives "1000";
 // "2.5" is shown as "2,5".
-import { groupThousands, isZero, parseDecimalText } from './number-text';
+import { groupThousands } from '../format';
+import { isZero, parseDecimalText } from './number-text';
 
 export type DecimalValueResult =
   | { readonly kind: 'empty' }

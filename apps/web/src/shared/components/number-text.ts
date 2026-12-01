@@ -1,8 +1,9 @@
 // The text of MoneyInput and DecimalInput, parsed and shown with operations on the text only: no parseFloat, no
 // floating point (ADR-001 §5). A comma or a point is the decimal sign; spaces (also no-break) may split the thousands.
 
+import { NO_BREAK_SPACE } from '../format';
+
 // A space, a no-break space (U+00A0) and a narrow no-break space (U+202F).
-const NO_BREAK_SPACE = String.fromCharCode(0xa0);
 const SPACE_CLASS = `[ ${NO_BREAK_SPACE}${String.fromCharCode(0x202f)}]`;
 
 export interface DecimalText {
@@ -34,10 +35,3 @@ export function parseDecimalText(text: string): DecimalTextResult {
 }
 
 export const isZero = (d: DecimalText): boolean => /^0*$/.test(d.integer) && /^0*$/.test(d.fraction);
-
-/** "1160" as "1 160" with no-break spaces, also at 4 digits (ADR-001 §7). */
-export function groupThousands(integer: string): string {
-  const groups: string[] = [];
-  for (let end = integer.length; end > 0; end -= 3) groups.unshift(integer.slice(Math.max(0, end - 3), end));
-  return groups.join(NO_BREAK_SPACE);
-}

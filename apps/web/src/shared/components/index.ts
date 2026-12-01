@@ -4,7 +4,8 @@
 // action and one run of it at a time), VersionConflictDialog and Combobox; the choice of a currency (INV-92:
 // CurrencySelect); the file organisms (INV-105): FileViewer (shows one file; pdf.js is loaded only when it shows a PDF)
 // and FileDropzone (takes files and says which are accepted; it uploads nothing); the points of the menu of a company
-// (company-nav-items.ts: INV-109 builds the menu from them, INV-210 reads "Документи").
+// (company-nav-items.ts: INV-109 builds the menu from them, INV-210 reads "Документи"); the menu itself and the parts of
+// the lists (INV-109).
 export { PageState } from './page-state';
 export type { PageStateProps } from './page-state';
 export { MoneyInput } from './money-input';
@@ -42,6 +43,14 @@ export type { FileZoomLimits } from './file-viewer-zoom';
 export { FileDropzone } from './file-dropzone';
 export type { FileDropzoneProps } from './file-dropzone';
 export type { FileDropzoneResult } from './file-dropzone-check';
-export { companyNavItems } from './company-nav-items';
-export type { CompanyNavItem } from './company-nav-items';
+export { companyHomePath, companyNavHref, companyNavItems } from './company-nav-items';
+export type { CompanyNavItem, CompanyNavPlace } from './company-nav-items';
+// INV-109: the menu of a company (the bar and the panels „Още“ and „Меню“), and the parts of the lists: DataTable (on
+// TanStack Table and Virtual), MoneyCell (a sum through shared/format) and StatusBadge (a status with its text and tone).
+export { CompanyNav } from './company-nav';
+export { DataTable } from './data-table';
+export type { DataTableColumn, DataTableEmpty, DataTableError, DataTableProps, DataTableSearch } from './data-table';
+export { MoneyCell } from './money-cell';
+export { StatusBadge } from './status-badge';
+export type { StatusTone } from './status-badge';
 export { monthTitle } from './texts';

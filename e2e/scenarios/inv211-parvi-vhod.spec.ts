@@ -8,7 +8,9 @@ import { avatarMenu, expect, loggedIn, loginForm, logIn, logOut, test } from '..
 import { focusedLabel, focusIsVisible, scrollsSideways, seriousOrCritical } from '../support/a11y';
 import { isLocal, web } from '../support/env';
 import { newPassword, uniqueEmail, type LoginCredentials } from '../support/kantora';
-import { accessToken, MARIA_NAME, openRegistration, R, register, registrationForm, topBar } from '../support/registration';
+import {
+  accessToken, expectWorkspaceInAvatarMenu, MARIA_NAME, openRegistration, R, register, registrationForm,
+} from '../support/registration';
 import { C, CARD_URL, companiesOf, createCompany, EIK, findEik, FIRMA_A, saveButton, toDashboard } from '../support/companies';
 
 test.skip(!isLocal, 'local stack only: registers new people and makes workspaces');
@@ -174,7 +176,7 @@ test('К2, К3: a new person creates a profile (7 characters: "Поне 8 зна
   await expect(page.getByRole('textbox', { name: C.eik, exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: C.find, exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: T.toDashboard, exact: true })).toBeVisible();
-  await expect(topBar(page)).toContainText(R.workspaceOf(MARIA_NAME)); // К3: "Горе пише „Кантора: Мария Тестова“"
+  await expectWorkspaceInAvatarMenu(page, MARIA_NAME); // INV-109 К21 (in the menu of the avatar); К3: "Горе пише „Кантора: Мария Тестова“"
   await expect(page.getByText(R.noCompanies, { exact: true })).toHaveCount(0); // "вместо празното табло"
   await expect(page).toHaveURL((u) => u.pathname === '/');
 });
@@ -319,7 +321,7 @@ test('К11: "Добави първата си фирма" is a page in the frame
   const title = firstScreen(page);
   await expect(title).toBeVisible();
   await expect(avatarMenu(page)).toBeVisible(); // the frame after the login: the top bar with the avatar
-  await expect(topBar(page)).toContainText(R.workspaceOf(MARIA_NAME));
+  await expectWorkspaceInAvatarMenu(page, MARIA_NAME); // INV-109 К21: in the menu of the avatar
   await expect(page.getByRole('dialog')).toHaveCount(0); // a page, not a dialog
 
   const t = await box(title);

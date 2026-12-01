@@ -4,7 +4,7 @@
 import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { uniqueEmail } from '../support/kantora';
-import { R, topBar } from '../support/registration';
+import { expectWorkspaceInAvatarMenu } from '../support/registration';
 import { E, inviteOnScreen, MARIA, openTeam, rowOf } from '../support/team';
 import { query } from '../support/db';
 
@@ -17,7 +17,7 @@ test('S-18 стъпка 5 (INV-85): Мария кани колега и отме
   await test.step('5. Кани колега и отменя поканата: редове за създаването и за отменянето на поканата', async () => {
     await page.goto(web('/'));
     await logIn(page, maria);
-    await expect(topBar(page)).toContainText(R.workspaceOf(MARIA));
+    await expectWorkspaceInAvatarMenu(page, MARIA); // INV-109 К21: in the menu of the avatar
     await openTeam(page);
     await inviteOnScreen(page, email);
     await expect(page.getByRole('button', { name: E.copyLink, exact: true })).toBeVisible();

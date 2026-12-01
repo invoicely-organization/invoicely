@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { UserIcon } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { Building2Icon, UserIcon } from 'lucide-react';
 import { LogoutMenuItem } from '../../features/logout';
 import { sessionEmail } from '../../shared/auth';
 import { Avatar, AvatarFallback } from '../../shared/ui/avatar';
@@ -7,6 +8,7 @@ import { Button } from '../../shared/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -16,12 +18,15 @@ import { appLayoutTexts } from './texts';
 interface UserMenuProps {
   // The name of the user (GET /me, the name of the registration); none while it loads.
   readonly name: string | undefined;
+  // The workspace the user works in (GET /me); none while it loads, or for a user without one yet.
+  readonly workspaceName: string | undefined;
   readonly onLoggedOut: () => void;
 }
 
 // К2: the avatar on the right of the top bar; its menu shows the email of the session and "Изход". INV-211 К7: over the
-// email, the name of the user, as in the prototype (its AccountMenu).
-export function UserMenu({ name, onLoggedOut }: UserMenuProps) {
+// email, the name of the user, as in the prototype (its AccountMenu). INV-109 К21: under them the row „Кантора: {име}“,
+// the way to the screen „Кантора“ (INV-80 К4), which is no longer a pill of the top bar.
+export function UserMenu({ name, workspaceName, onLoggedOut }: UserMenuProps) {
   const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,6 +62,14 @@ export function UserMenu({ name, onLoggedOut }: UserMenuProps) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
           </>
+        )}
+        {workspaceName !== undefined && (
+          <DropdownMenuItem asChild>
+            <Link to="/workspace">
+              <Building2Icon aria-hidden="true" />
+              <span className="truncate">{appLayoutTexts.workspace(workspaceName)}</span>
+            </Link>
+          </DropdownMenuItem>
         )}
         <LogoutMenuItem onLoggedOut={onLoggedOut} />
       </DropdownMenuContent>

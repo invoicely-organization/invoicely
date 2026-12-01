@@ -1,7 +1,7 @@
 // INV-80: helpers for the registration on the local stack: a login to Supabase Auth for a token (the api side of the
 // criteria), the api with that token, the workspace of a user in the database, and the screens of the registration and
 // of "Кантора" in the browser. Texts exactly as in the criteria of INV-80.
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { query } from './db';
 import { anonKey, apiUrl, supabaseUrl } from './env';
 
@@ -115,8 +115,30 @@ export function topBar(page: Page) {
   return page.getByRole('banner');
 }
 
-// The screen "Кантора": a link or button "Кантора", an item "Кантора" of the avatar menu (INV-100 К2), or the
-// "Кантора: …" of the top bar.
+// INV-109 К21, К24: „Кантора: {име}“ is a row of the menu of the avatar (the trigger with aria-haspopup="menu" in the
+// top bar), and the top bar itself has no pill „Кантора: …“. Opens the menu, waits for the row, closes the menu.
+export async function expectWorkspaceInAvatarMenu(page: Page, name: string): Promise<void> {
+  await expect(topBar(page)).not.toContainText(R.workspaceOf(name));
+  await withAvatarMenu(page, async () => {
+    await expect(page.getByRole('menuitem', { name: R.workspaceOf(name), exact: true })).toBeVisible({ timeout: 2_000 });
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+}
+
+// Runs `inMenu` with the menu of the avatar open. As a person, it first waits for the screen under the top bar; a screen
+// that has just come may still take the focus to its field (INV-211 К3), and an open menu closes when the focus leaves
+// it, so the menu is opened again until `inMenu` passes.
+async function withAvatarMenu(page: Page, inMenu: () => Promise<void>): Promise<void> {
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(async () => {
+    if ((await page.getByRole('menu').count()) === 0) await topBar(page).locator('[aria-haspopup="menu"]').first().click();
+    await inMenu();
+  }).toPass({ timeout: 15_000 });
+}
+
+// The screen "Кантора": a link or button "Кантора", or (INV-109 К21) the row „Кантора: {име}“ of the menu of the
+// avatar (withAvatarMenu).
 export async function openWorkspaceScreen(page: Page): Promise<void> {
   const direct = page
     .getByRole('link', { name: R.workspaceScreen, exact: true })
@@ -124,19 +146,9 @@ export async function openWorkspaceScreen(page: Page): Promise<void> {
   if ((await direct.count()) > 0) {
     await direct.first().click();
   } else {
-    const menu = topBar(page).locator('[aria-haspopup="menu"]');
-    let done = false;
-    if ((await menu.count()) > 0) {
-      await menu.first().click();
-      const item = page.getByRole('menuitem', { name: new RegExp(`^${R.workspaceScreen}`) });
-      if ((await item.count()) > 0) {
-        await item.first().click();
-        done = true;
-      } else {
-        await page.keyboard.press('Escape');
-      }
-    }
-    if (!done) await topBar(page).getByRole('link', { name: new RegExp(`^${R.workspaceScreen}:`) }).first().click();
+    await withAvatarMenu(page, async () => {
+      await page.getByRole('menuitem', { name: new RegExp(`^${R.workspaceScreen}:`) }).first().click({ timeout: 2_000 });
+    });
   }
   await page.getByLabel(R.workspaceName, { exact: true }).waitFor();
 }
