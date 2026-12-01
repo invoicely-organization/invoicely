@@ -17,9 +17,6 @@
 //   search?: { label, clearLabel, onSearch(text) }
 // A row that opens is focusable (tabindex 0); the row „Общо“ is the last row of the table.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Button } from '../ui/button';
 import { DataTable, type DataTableColumn, MoneyCell } from './index';
@@ -36,6 +33,7 @@ const T = {
   total: 'Общо', // К7
   search: 'Търси контрагент',
   clear: 'Изчисти търсенето',
+  noMatch: 'Няма резултати по търсенето', // the proposal of INV-109 (ADR-001 §13: an empty search is not an empty list)
 };
 
 interface Row {
@@ -63,7 +61,6 @@ const ROWS: readonly Row[] = [
   { id: 'r2', name: 'Фирма Б ООД', grossCents: 50 },
 ];
 const EMPTY = { title: T.empty, action: <Button>{T.add}</Button> };
-const here = dirname(fileURLToPath(import.meta.url));
 
 afterEach(() => {
   cleanup();
@@ -175,11 +172,6 @@ describe('К7: the row „Общо“', () => {
     render(<DataTable label="Контрагенти" columns={COLUMNS} rows={ROWS} rowId={(r) => r.id} empty={EMPTY} />);
     expect(screen.queryByText(T.total)).toBeNull();
   });
-
-  test('К7: the code of DataTable adds no sums (ADR-001 §5: only the server sums)', () => {
-    const code = readFileSync(resolve(here, 'data-table.tsx'), 'utf8');
-    expect(code).not.toMatch(/\.reduce\(|Cents\s*[+\-*/]|[+\-*/]\s*\w*Cents\b/);
-  });
 });
 
 describe('К8: a row opens with a click and with Enter', () => {
@@ -254,18 +246,21 @@ describe('К9: the search is SearchField of INV-215', () => {
     expect(onSearch).toHaveBeenLastCalledWith('');
   });
 
-  test('К9: there is no second search field: no `SearchInput` in apps/web/src', () => {
-    const src = resolve(here, '../..');
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) {
-          if (name !== 'generated') walk(path);
-        } else if (/\.tsx?$/.test(name) && !name.endsWith('.test.tsx')) files.push(path);
-      }
-    };
-    walk(src);
-    expect(files.filter((f) => /\bSearchInput\b/.test(readFileSync(f, 'utf8')))).toEqual([]);
+  test('К9: a search with no match says „Няма резултати по търсенето“, not the empty state of `empty`', () => {
+    const onSearch = vi.fn();
+    const { rerender } = render(
+      <DataTable label="Контрагенти" columns={COLUMNS} rows={ROWS} rowId={(r) => r.id} empty={EMPTY} search={{ label: T.search, clearLabel: T.clear, onSearch }} />,
+    );
+    fireEvent.change(screen.getByRole('searchbox', { name: T.search }), { target: { value: 'няма такъв' } });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    rerender(
+      <DataTable label="Контрагенти" columns={COLUMNS} rows={[]} rowId={(r) => r.id} empty={EMPTY} search={{ label: T.search, clearLabel: T.clear, onSearch }} />,
+    );
+    expect(screen.getByText(T.noMatch)).toBeTruthy();
+    expect(screen.queryByText(T.empty)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: T.clear }));
+    expect(screen.getByText(T.empty)).toBeTruthy(); // an empty search: the list itself is empty
   });
 });

@@ -35,6 +35,3 @@ export function parseDecimalText(text: string): DecimalTextResult {
 }
 
 export const isZero = (d: DecimalText): boolean => /^0*$/.test(d.integer) && /^0*$/.test(d.fraction);
-
-// The grouping of the thousands is the one of shared/format (ADR-001 §7), the same on the screen and in the fields.
-export { groupThousands } from '../format';

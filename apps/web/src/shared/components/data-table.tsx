@@ -89,12 +89,14 @@ function useSlow(loading: boolean): boolean {
 // INV-109: the table of every list (ADR-001 §2, §5, §13, §15), on TanStack Table, in a white card as on „Документи“
 // (D1-dokumenti.png). The columns are described, not drawn: a number is on the right with digits of one width. The four
 // states: the skeleton of the same columns after 200 ms (К4), the error with „Опитай пак“ and the number of the request
-// (К5), the empty state from `empty` (К3) and the rows. Over 100 rows only those near the screen are drawn, and the end
+// (К5), the empty state from `empty` (К3), or „Няма резултати по търсенето“ while a search is on, and the rows. Over 100 rows only those near the screen are drawn, and the end
 // near asks for the next page once (К6). The row „Общо“ shows `totals` of the server and never adds the rows itself
 // (К7). A row opens with a click and with Enter (К8). The search is SearchField (К9).
 export function DataTable<TRow extends RowData, TTotals = never>(props: DataTableProps<TRow, TTotals>) {
   const { label, columns, rows, rowId, empty, error, totals, onRowOpen, hasMore = false, onLoadMore, search } = props;
   const slow = useSlow(rows === undefined && error === undefined);
+  // The text of the search the list shows: with one, no rows mean no match, not an empty list.
+  const [searched, setSearched] = useState('');
   const data = useMemo(() => [...(rows ?? [])], [rows]);
   const defs = useMemo(
     () =>
@@ -185,6 +187,8 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
         </CardContent>
       </Card>
     ) : null;
+  } else if (rows.length === 0 && searched.trim() !== '') {
+    body = <PageState kind="empty" title={t.noMatch} />;
   } else if (rows.length === 0) {
     body = <PageState kind="empty" title={empty.title} action={empty.action} />;
   } else {
@@ -254,7 +258,14 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
   return (
     <div className="flex flex-col gap-stack">
       <div className="flex justify-end">
-        <SearchField label={search.label} clearLabel={search.clearLabel} onSearch={search.onSearch} />
+        <SearchField
+          label={search.label}
+          clearLabel={search.clearLabel}
+          onSearch={(text) => {
+            setSearched(text);
+            search.onSearch(text);
+          }}
+        />
       </div>
       {body}
     </div>

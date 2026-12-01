@@ -1,6 +1,5 @@
 // MoneyInput's text and integer euro cents, with operations on the text only (ADR-001 §5): "1 160,5" and "1160.50"
 // give 116050; 116050 is shown as "1 160,50".
-import { formatMoneyAmount } from '../format';
 import { isZero, parseDecimalText } from './number-text';
 
 export type MoneyTextResult =
@@ -22,9 +21,4 @@ export function parseMoneyText(text: string, allowNegative: boolean): MoneyTextR
   if (d.negative && !allowNegative) return { kind: 'negative' };
   const digits = `${d.integer}${d.fraction.padEnd(2, '0')}`.replace(/^0+(?=\d)/, '');
   return { kind: 'cents', cents: Number.parseInt(`${d.negative ? '-' : ''}${digits}`, 10) };
-}
-
-/** Integer cents as the text of the field: 116050 is "1 160,50", -5 is "-0,05", 0 is "0,00" (shared/format). */
-export function formatMoneyText(cents: number): string {
-  return formatMoneyAmount(cents);
 }

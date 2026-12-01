@@ -2,7 +2,8 @@ import { useCallback } from 'react';
 import { Input } from '../ui/input';
 import { cn } from '../ui/utils';
 import { FieldMessage } from './field-message';
-import { formatMoneyText, parseMoneyText } from './money-text';
+import { formatMoneyAmount } from '../format';
+import { parseMoneyText } from './money-text';
 import { formTexts } from './texts';
 import { useTextField, type ControlledFieldProps, type ParsedText } from './use-text-field';
 
@@ -36,7 +37,7 @@ export function MoneyInput({ value, onChange, onBlur, allowNegative = false, cla
     onChange,
     onBlur,
     parse,
-    format: formatMoneyText,
+    format: formatMoneyAmount,
     describedBy: rest['aria-describedby'],
     ariaInvalid: rest['aria-invalid'],
   });

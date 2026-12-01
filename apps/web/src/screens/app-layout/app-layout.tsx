@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
-import { useCompanyId } from '../../entities/company';
+import { useCompany, useCompanyId } from '../../entities/company';
 import { currentWorkspace, useMe } from '../../entities/workspace';
 import { CompanySwitch } from '../../features/company-switch';
 import { CompanyNav } from '../../shared/components';
@@ -16,7 +16,8 @@ import { useScrollToAnchor } from './use-scroll-to-anchor';
 // avatar on the right, whose menu holds „Кантора: {име}“ (К21). Nothing else: no „?“, bell or theme.
 // К22: up to 980px in rows, as the prototype's header: the logo and the avatar, under them the switcher, under it the
 // menu as one strip that slides sideways. К19: under 768px the menu is only „Меню“, next to the switcher.
-// The order of the elements is the one of the wide row (and of Tab); the rows of a narrow window come from `order`.
+// The order of the elements is the one of the wide row (and of Tab); the rows of a narrow window come from `order`, and
+// the switcher and the menu share one box there, so every row is one gap apart (on a wide screen the box is `contents`).
 export function AppLayout() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -38,19 +39,19 @@ export function AppLayout() {
           <Logo asChild className="order-1 wide:order-none">
             <Link to="/">{appLayoutTexts.product}</Link>
           </Logo>
-          <div className="order-4 flex min-w-0 max-md:flex-1 md:basis-full wide:order-none wide:basis-auto">
-            <CompanySwitch />
-          </div>
-          {companyId !== undefined && (
-            <div className="order-5 flex min-w-0 md:basis-full wide:order-none wide:flex-1 wide:basis-0 wide:justify-center">
-              <CompanyNav companyId={companyId} />
+          <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-3 wide:contents">
+            <div className="flex min-w-0 max-md:flex-1 md:basis-full wide:basis-auto">
+              <CompanySwitch />
             </div>
-          )}
+            {companyId !== undefined && (
+              <div className="flex min-w-0 md:basis-full wide:flex-1 wide:basis-0 wide:justify-center">
+                <CompanyMenu companyId={companyId} />
+              </div>
+            )}
+          </div>
           <div className="order-2 ml-auto flex items-center wide:order-none">
             <UserMenu name={me.data?.fullName} workspaceName={workspace?.name} onLoggedOut={toLogin} />
           </div>
-          {/* Up to 980px the switcher and the menu start a row of their own, under the logo and the avatar. */}
-          <div aria-hidden="true" className="order-3 basis-full wide:hidden" />
         </div>
       </header>
       <main className="mx-auto max-w-content px-4 pt-7 pb-16">
@@ -58,4 +59,10 @@ export function AppLayout() {
       </main>
     </div>
   );
+}
+
+// The menu of the firm of the address, with the name of the firm under the title of its panels (More-oshte.png).
+function CompanyMenu({ companyId }: { readonly companyId: string }) {
+  const company = useCompany(companyId);
+  return <CompanyNav companyId={companyId} companyName={company.data?.name} />;
 }

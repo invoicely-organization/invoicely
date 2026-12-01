@@ -156,6 +156,12 @@ test('К10: on /c/{companyId} the menu of the company stands in the top part bet
   expect(before(await switcher(), nav)).toBe(true);
   expect(before(nav, avatar())).toBe(true);
   expect(within(nav).getByRole('button', { name: T.more }).getAttribute('aria-current')).toBe('page');
+  // К14 and More-oshte.png: under the title of the panel the name of the firm.
+  await act(async () => {
+    fireEvent.click(within(nav).getByRole('button', { name: T.more }));
+  });
+  const panel = await screen.findByRole('dialog', { name: T.more }, WAIT);
+  await within(panel).findByText(FIRMA_A.companyName, {}, WAIT);
 });
 
 test('К18: „Табло“ in the menu of the company goes to /', async () => {

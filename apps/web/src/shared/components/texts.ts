@@ -53,6 +53,8 @@ export const formTexts = {
 export const dataTableTexts = {
   loadError: 'Не успяхме да заредим данните',
   total: 'Общо',
+  // A search with no match (the proposal of INV-109; the empty state of `empty` is for a list with no rows at all).
+  noMatch: 'Няма резултати по търсенето',
 } as const;
 
 // INV-109: the menu of a company. The labels and sentences of the points are the tables of the task; the name of the

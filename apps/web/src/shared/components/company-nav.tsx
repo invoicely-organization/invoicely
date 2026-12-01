@@ -2,7 +2,7 @@ import { useId, useRef, useState, type RefObject } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { ListRow } from '../ui/list-row';
 import { NavPill, NavPills } from '../ui/nav-pills';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet';
 import { cn } from '../ui/utils';
 import { companyNavItems, type CompanyNavItem, companyNavTarget, currentCompanyNavItem } from './company-nav-items';
 import { companyNavTexts as t } from './texts';
@@ -51,6 +51,8 @@ function PanelRow({ item, companyId, current, onOpen }: PanelRowProps) {
 interface CompanyNavProps {
   /** The company of the address (ADR-001 §3). */
   readonly companyId: string;
+  /** Its name, under the title of a panel, as under „Още“ in the prototype; none while it loads. */
+  readonly companyName?: string | undefined;
   /** The points and rows; the file company-nav-items.ts unless a test gives others. */
   readonly items?: readonly CompanyNavItem[];
 }
@@ -62,7 +64,7 @@ interface CompanyNavProps {
 // „Меню“, whose panel is the whole menu: the points of the bar, the rows only for a phone, then the rows of „Още“
 // (К19). A row opens its section and closes the panel; Esc and a click outside close it and the focus goes back to the
 // button that opened it (К15, К16). Every section is one click (the bar) or two („Още“, then the row) away (К17).
-export function CompanyNav({ companyId, items = companyNavItems }: CompanyNavProps) {
+export function CompanyNav({ companyId, companyName, items = companyNavItems }: CompanyNavProps) {
   const { pathname, hash } = useLocation({ select: (location) => ({ pathname: location.pathname, hash: location.hash }) });
   const [panel, setPanel] = useState<Panel | null>(null);
   // The panel that opened last: its rows and title stay while it slides out, and the focus goes back to its button.
@@ -119,7 +121,7 @@ export function CompanyNav({ companyId, items = companyNavItems }: CompanyNavPro
       </NavPills>
       <Sheet open={panel !== null} onOpenChange={(next) => !next && close()}>
         <SheetContent
-          aria-describedby={undefined}
+          {...(companyName === undefined ? { 'aria-describedby': undefined } : {})}
           onCloseAutoFocus={(event) => {
             // The panel opens without a trigger of Radix, so the focus goes back to its button here (К16), without a
             // scroll of the page (a row may have opened a section further down, К15).
@@ -129,6 +131,7 @@ export function CompanyNav({ companyId, items = companyNavItems }: CompanyNavPro
         >
           <SheetHeader>
             <SheetTitle>{shown === 'menu' ? t.menu : t.more}</SheetTitle>
+            {companyName !== undefined && <SheetDescription>{companyName}</SheetDescription>}
           </SheetHeader>
           <ul className="grid gap-2">
             {rows.map((item) => (
