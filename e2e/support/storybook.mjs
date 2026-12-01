@@ -227,6 +227,17 @@ export const box = (locator) => locator.evaluate((el) => {
 });
 export const pageScrollsSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
 export const hash = (page) => page.evaluate(() => window.location.hash);
+// The computed value of the CSS property `prop` of the element of `locator`.
+export const style = (locator, prop) => locator.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
+export const near = (a, b, d = 1) => Math.abs(a - b) <= d;
+
+// The [r, g, b] of a colour as the browser gives it ("rgb(r, g, b)" or "rgba(…)"); [] for anything else.
+export const rgbOf = (css) => (/rgba?\(([^)]+)\)/.exec(css)?.[1] ?? '').split(',').slice(0, 3).map((v) => Number.parseFloat(v));
+// Whether the colour `css` is the [r, g, b] of the prototype: the tokens are HSL, which round a channel to ±1 of its hex.
+export const sameColour = (css, rgb) => {
+  const got = rgbOf(css);
+  return got.length === 3 && got.every((v, i) => Math.abs(v - rgb[i]) <= 1);
+};
 
 // WCAG 2.1, "contrast ratio" and "relative luminance", of two colours as the browser gives them ("rgb(r, g, b)"): the
 // contrast a test measures itself besides axe (INV-214 the hot tile, INV-216 the text on the AI boxes).

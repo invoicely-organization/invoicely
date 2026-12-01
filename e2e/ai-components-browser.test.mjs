@@ -22,7 +22,8 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  box, buildStorybook, contrast, keyboardAndAxeProblems, pageScrollsSideways, removeStorybookBuild, serveStorybook, storyId,
+  box, buildStorybook, contrast, keyboardAndAxeProblems, near, pageScrollsSideways, removeStorybookBuild, sameColour, serveStorybook,
+  storyId, style,
 } from './support/storybook.mjs';
 
 const WIDE = { width: 1280, height: 800 };
@@ -54,15 +55,6 @@ const STORIES = {
   ],
 };
 const NARROW = new Set(['shared/ui/AiBox:NarrowScreen']);
-
-const rgbOf = (css) => (/rgba?\(([^)]+)\)/.exec(css)?.[1] ?? '').split(',').slice(0, 3).map((v) => Number.parseFloat(v));
-// The tokens are HSL, which rounds a channel to ±1 of the hex of the prototype.
-const sameColour = (css, rgb) => {
-  const got = rgbOf(css);
-  return got.length === 3 && got.every((v, i) => Math.abs(v - rgb[i]) <= 1);
-};
-const style = (locator, prop) => locator.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
-const near = (a, b, d = 1) => Math.abs(a - b) <= d;
 
 // The boxes of the lines of the text inside `locator`, as the browser laid them out.
 const textLines = (locator) =>

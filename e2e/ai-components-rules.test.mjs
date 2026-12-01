@@ -7,7 +7,7 @@
 // the colours in the browser are checked in e2e/ai-components-browser.test.mjs (К9 there).
 //
 // Contract this test assumes: the two components are ai-line.tsx and ai-box.tsx in apps/web/src/shared/ui, each with
-// its stories, and the spark is the `Sparkles` of lucide-react.
+// its stories; the spark is the `Sparkles` of lucide-react in `AiSpark` of ai-line.tsx, which AiBox shows too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -43,12 +43,14 @@ test('К9: the components take the tokens of the theme the task names', () => {
   }
 });
 
-// "Искрата е в цвета text-brand, който никога не се ползва за текст": in each file text-brand is only on the spark.
+// "Искрата е в цвета text-brand, който никога не се ползва за текст": text-brand is only on the spark (AiSpark of
+// ai-line.tsx, which AiBox shows too).
 test('К9: text-brand is the colour of the spark and of nothing else', () => {
   for (const part of PARTS) {
-    const code = src(`${part}.tsx`);
-    const uses = code.split('\n').filter((line) => /\btext-brand\b/.test(line));
-    assert.ok(uses.length > 0, `${part}.tsx has no text-brand (К9)`);
-    for (const line of uses) assert.match(line, /<Sparkles\b/, `${part}.tsx uses text-brand outside the spark: ${line.trim()} (К9)`);
+    for (const line of src(`${part}.tsx`).split('\n').filter((l) => /\btext-brand\b/.test(l))) {
+      assert.match(line, /<Sparkles\b/, `${part}.tsx uses text-brand outside the spark: ${line.trim()} (К9)`);
+    }
   }
+  assert.match(src('ai-line.tsx'), /<Sparkles className="[^"]*\btext-brand\b/, 'the spark is not text-brand (К9)');
+  assert.match(src('ai-box.tsx'), /<AiSpark \/>/, 'the spark of AiBox is not the spark of AiLine (К9)');
 });

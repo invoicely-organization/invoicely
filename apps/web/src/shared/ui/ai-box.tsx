@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { Sparkles } from 'lucide-react';
+import { AiSpark } from './ai-line';
 import { cn } from './utils';
 
 // The AI box of the prototype (HTML prototype `.aibox`, lines 455–460; reports/prototype-design-diff.md, section 3,
@@ -46,10 +46,8 @@ function AiBox({ className, variant, title, level, actions, children, ...props }
   const Heading = `h${level}` as const;
   return (
     <div data-slot="ai-box" className={cn(aiBoxVariants({ variant }), className)} {...props}>
-      {/* As high as one line of the heading, so the spark is in the middle of its first line. */}
-      <span aria-hidden="true" className="flex h-lh shrink-0 items-center">
-        <Sparkles className="size-4 text-brand" />
-      </span>
+      {/* The box has the size of the heading's text, so the spark is in the middle of the heading's first line. */}
+      <AiSpark />
       <div className="grid min-w-0 flex-1 gap-0.5">
         <Heading className={headingVariants({ variant })}>{title}</Heading>
         {children ? <p className="text-sm wrap-break-word text-foreground">{children}</p> : null}
