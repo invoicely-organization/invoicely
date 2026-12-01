@@ -22,9 +22,11 @@ import { storedAnswer, withIdempotency } from '../../common/idempotency/index.js
 import { ViesClient } from '../../common/registry/index.js';
 import { validationFailedOf } from '../../common/validation/index.js';
 import { workspacesQueries } from '../workspaces/index.js';
+import { lastViesCheckOf } from './counterparties.queries.js';
 import * as repository from './counterparties.repository.js';
 
 function view(row: repository.CounterpartyRow): Counterparty {
+  const check = lastViesCheckOf(row);
   return {
     id: row.id,
     type: counterpartyTypeOf(row),
@@ -43,10 +45,7 @@ function view(row: repository.CounterpartyRow): Counterparty {
     ibans: row.ibans,
     relatedPartyFrom: row.relatedPartyFrom,
     relatedPartyTo: row.relatedPartyTo,
-    lastViesCheck:
-      row.viesValid === null || row.viesCheckedAt === null
-        ? null
-        : { valid: row.viesValid, checkedAt: row.viesCheckedAt.toISOString(), returnedName: row.viesReturnedName },
+    lastViesCheck: check === null ? null : { valid: check.valid, checkedAt: check.checkedAt, returnedName: check.returnedName },
     version: row.version,
   };
 }
@@ -111,7 +110,11 @@ export class CounterpartiesService {
   ) {}
 
   // GET /companies/{companyId}/counterparties: by name, 100 a page (К6); `q` by `counterpartySearchTerms`.
-  async list(user: AuthUser, companyId: string, query: { q?: string | undefined; cursor?: string | undefined }) {
+  async list(
+    user: AuthUser,
+    companyId: string,
+    query: { q?: string | undefined; cursor?: string | undefined },
+  ): Promise<{ items: Counterparty[]; nextCursor: string | null }> {
     const afterId = afterIdOf(query.cursor);
     const terms = counterpartySearchTerms(query.q ?? '');
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {

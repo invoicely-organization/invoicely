@@ -15,6 +15,8 @@
 //   registry, the function `expectMatchesContract` of the api uses.
 import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
+import type { PoolClient } from 'pg';
+import { CompanyTx } from '../../apps/api/src/common/db/company-tx.ts';
 import { describeIssues, responseIssues, routes } from '../../packages/shared/src/index.ts';
 import { call, type Answer } from './companies';
 import { inTx, query } from './db';
@@ -148,6 +150,16 @@ export async function seedCompanyOwner(k: Kantora, companyId: string, fullName: 
 }
 
 // The database ------------------------------------------------------------------------------------------------------
+
+// `work` in a real CompanyTx of the api (ADR-002 §5), as another module calls the queries of counterparties: role app_api
+// under RLS, with app.user_id and app.company_id of the transaction.
+export function inCompanyTx<T>(userId: string, companyId: string, work: (tx: CompanyTx) => Promise<T>): Promise<T> {
+  return inTx(async (c) => {
+    await c.query('set local role app_api');
+    await c.query("select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [userId, companyId]);
+    return work(new CompanyTx(c as unknown as PoolClient, userId, companyId));
+  });
+}
 
 export interface CounterpartyRow {
   id: string;

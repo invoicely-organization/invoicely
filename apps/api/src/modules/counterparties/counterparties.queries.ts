@@ -1,6 +1,6 @@
 import type { CounterpartyIdType, ViesCheck } from '@invoicely/shared';
 import type { CompanyTx } from '../../common/db/index.js';
-import { findCounterparty } from './counterparties.repository.js';
+import { type CounterpartyRow, findCounterparty } from './counterparties.repository.js';
 
 // The read-only queries of module counterparties for other modules (ADR-011): ready objects, not rows of its tables.
 // The company is the one of the transaction; a counterparty of another company is not there (RLS and the condition).
@@ -45,11 +45,15 @@ export async function getForSnapshot(tx: CompanyTx, id: string): Promise<Counter
     registrationNumber: row.registrationNumber,
     idType: row.idType,
     isPerson: row.isPerson,
-    lastViesCheck:
-      row.vatNumber === null || row.viesValid === null || row.viesCheckedAt === null
-        ? null
-        : { valid: row.viesValid, checkedAt: row.viesCheckedAt.toISOString(), vatNumber: row.vatNumber, returnedName: row.viesReturnedName },
+    lastViesCheck: lastViesCheckOf(row),
   };
+}
+
+// The last check in VIES of the current VAT number of a stored counterparty; null when it has none. The card shows it
+// without the number (`lastViesCheck` of the contract); the snapshot keeps the number it was for.
+export function lastViesCheckOf(row: CounterpartyRow): ViesCheck | null {
+  if (row.vatNumber === null || row.viesValid === null || row.viesCheckedAt === null) return null;
+  return { valid: row.viesValid, checkedAt: row.viesCheckedAt.toISOString(), vatNumber: row.vatNumber, returnedName: row.viesReturnedName };
 }
 
 // Whether the company has the counterparty `id` (a document points to it, M2 and M3).

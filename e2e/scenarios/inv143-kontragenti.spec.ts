@@ -12,8 +12,8 @@ import { accessToken } from '../support/registration';
 import { addColleague, createCompany, FIRMA_A, FIRMA_B, FIRMA_V } from '../support/companies';
 import { apiLogLines } from '../support/findings';
 import {
-  checkVies, counterpartiesOf, counterpartyPath, CP, createCounterparty, errorOf, EU_WITHOUT_VAT, expectContract,
-  getCounterparty, ibansOf, itemsOf, KLIENT_DVE, KLIENT_EDNO, KLIENT_EDNO_IBAN, KUNDE, listCounterparties,
+  checkVies, counterpartiesOf, CP, createCounterparty, errorOf, EU_WITHOUT_VAT, expectContract,
+  getCounterparty, ibansOf, inCompanyTx, itemsOf, KLIENT_DVE, KLIENT_EDNO, KLIENT_EDNO_IBAN, KUNDE, listCounterparties,
   patchCounterparty, PERSON, postCounterparty, seedCompanyOwner, USA_WITH_NUMBER, VAT, viesChecksOf,
 } from '../support/counterparties';
 import * as counterpartiesQueries from '../../apps/api/src/modules/counterparties/counterparties.queries.ts';
@@ -383,18 +383,20 @@ test('К12: a CompanyTx of Фирма А reads only its rows of the three tables
   const b = await createCounterparty(m.token, m.firmaB, { ...KUNDE, ibans: [DSK] });
   expect((await checkVies(m.token, m.firmaB, b.id)).status).toBe(201);
 
-  const asApi = (companyId: string | null) =>
-    inTx(async (c) => {
-      await c.query('set local role app_api');
-      if (companyId !== null) {
-        await c.query("select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [m.userId, companyId]);
-      }
-      const read = async (table: string) => (await c.query<{ id: string }>(`select company_id::text as id from app.${table}`)).rows.map((r) => r.id);
-      return { counterparties: await read('counterparties'), ibans: await read('counterparty_ibans'), checks: await read('vies_checks') };
-    });
-  expect(await asApi(m.companyId)).toEqual({ counterparties: [m.companyId], ibans: [m.companyId], checks: [m.companyId] }); // К12
-  expect(await asApi(m.firmaB)).toEqual({ counterparties: [m.firmaB], ibans: [m.firmaB], checks: [m.firmaB] });
-  expect(await asApi(null)).toEqual({ counterparties: [], ibans: [], checks: [] }); // К12: "без настройка не вижда нищо"
+  // The three tables without a condition on the company: in a CompanyTx of the company, then with no setting at all.
+  type Reader = (sql: string) => Promise<{ id: string }[]>;
+  const readAll = async (read: Reader) => {
+    const of = async (table: string) => (await read(`select company_id::text as id from app.${table}`)).map((r) => r.id);
+    return { counterparties: await of('counterparties'), ibans: await of('counterparty_ibans'), checks: await of('vies_checks') };
+  };
+  const inCompany = (companyId: string) => inCompanyTx(m.userId, companyId, (tx) => readAll((sql) => tx.query<{ id: string }>(sql)));
+  expect(await inCompany(m.companyId)).toEqual({ counterparties: [m.companyId], ibans: [m.companyId], checks: [m.companyId] }); // К12
+  expect(await inCompany(m.firmaB)).toEqual({ counterparties: [m.firmaB], ibans: [m.firmaB], checks: [m.firmaB] });
+  const unset = await inTx(async (c) => {
+    await c.query('set local role app_api');
+    return readAll(async (sql) => (await c.query<{ id: string }>(sql)).rows);
+  });
+  expect(unset).toEqual({ counterparties: [], ibans: [], checks: [] }); // К12: "без настройка не вижда нищо"
 
   const tables = await query<{ name: string; rls: boolean; force: boolean; audit: boolean }>(
     `select c.relname as name, c.relrowsecurity as rls, c.relforcerowsecurity as force,
@@ -413,13 +415,7 @@ test('К12: a CompanyTx of Фирма А reads only its rows of the three tables
 
   // vies_checks only grows: the api may not change or delete a row (the task: "само добавяне").
   for (const sql of ['update app.vies_checks set valid = false', 'delete from app.vies_checks']) {
-    await expect(
-      inTx(async (c) => {
-        await c.query('set local role app_api');
-        await c.query("select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [m.userId, m.companyId]);
-        await c.query(sql);
-      }),
-    ).rejects.toThrow(/permission denied/);
+    await expect(inCompanyTx(m.userId, m.companyId, (tx) => tx.query(sql))).rejects.toThrow(/permission denied/);
   }
 });
 
@@ -465,14 +461,7 @@ test('К14: counterpartiesQueries.getForSnapshot gives Клиент Едно О�
   const inB = await createCounterparty(m.token, m.firmaB, KLIENT_EDNO);
 
   // As module documents will call them (ADR-002 §5): in a CompanyTx of Фирма А, as app_api under RLS.
-  const result = await inTx(async (c) => {
-    await c.query('set local role app_api');
-    await c.query("select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [m.userId, m.companyId]);
-    const tx = {
-      userId: m.userId,
-      companyId: m.companyId,
-      query: async <R,>(text: string, values: readonly unknown[] = []) => (await c.query<R>(text, [...values])).rows,
-    } as unknown as Parameters<typeof counterpartiesQueries.getForSnapshot>[0];
+  const result = await inCompanyTx(m.userId, m.companyId, async (tx) => {
     return {
       snapshot: await counterpartiesQueries.getForSnapshot(tx, edno.id),
       foreign: await counterpartiesQueries.getForSnapshot(tx, inB.id),
@@ -500,5 +489,4 @@ test('К14: counterpartiesQueries.getForSnapshot gives Клиент Едно О�
   });
   expect(result.foreign).toBeNull(); // a counterparty of Фирма Б is not seen from Фирма А
   expect([result.exists, result.existsForeign, result.existsMissing]).toEqual([true, false, false]);
-  expect(counterpartyPath(m.companyId, edno.id)).toContain(edno.id);
 });

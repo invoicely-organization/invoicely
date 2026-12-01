@@ -25,9 +25,7 @@ comes from, it names the ADR by its title.
     is the transaction of one company and `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
     (`requireIdempotencyKey`, `withIdempotency`, and `storedAnswer` for an action whose work is outside the transaction;
     table `idempotency_keys`) and `common/registry` (`ViesClient`: `lookupBg(eik)` and, INV-143, `lookup(vatNumber)` for
-    any member state; `VIES_URL`, 5 s timeout; the log has no number or name). `common/validation`: a field error carries
-    the code of the contract when the check gives one (`params.code`, as `fieldErrorsOf`); `validationFailedOf` is the
-    400 of a value a service checks itself (the counterparty after a PATCH). `modules/counterparties` (INV-143, L1):
+    any member state; `VIES_URL`, 5 s timeout; the log has no number or name). `modules/counterparties` (INV-143, L1):
     the five routes of the registry under `/companies/{companyId}/counterparties` (the list by name with the collation
     `app.bg` of migration 0024, Cyrillic then Latin, 100 a page, the cursor is the id of the last one; `q` through
     `counterpartySearchTerms`; one ЕИК and one VAT number once in a company, 409 `COUNTERPARTY_EXISTS`; a PATCH is
@@ -116,8 +114,11 @@ comes from, it names the ADR by its title.
   in "Договор" tasks (README, "Договор"). The counterparties (INV-132, `counterparties.ts`): the schemas, the rules the
   api and the mock share (`counterpartyAfterChanges` for a PATCH, `counterpartyIdTypeOf`, `counterpartyTypeOf`,
   `counterpartySearchTerms` with the transliteration of `transliteration.ts`), the countries of the EU (`countries.ts`).
-- `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, through
-  nestjs-zod), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`, `M1_ROUTES`).
+- `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, a thin pipe
+  over the zod schema; its 400 is `validationFailedOf`, whose `details.fields` are `fieldErrorsOf` of the contract, as
+  the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a
+  service that checks a value itself uses it too), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`,
+  `M1_ROUTES`).
 - `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client; `mocks/` holds
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
 - `apps/web/src/screens/app-layout`: the frame after login: the logo (a link to `/`), the switcher of the firm
