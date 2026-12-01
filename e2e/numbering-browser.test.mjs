@@ -16,18 +16,17 @@
 /* global document, getComputedStyle */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { servePreview } from './support/serve.mjs';
 
-const { fetch } = globalThis;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const webDir = join(root, 'apps/web');
 const WAIT = 15_000;
@@ -178,17 +177,6 @@ async function seriousOrCritical(page) {
     .map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')})`);
 }
 
-async function freePort() {
-  return new Promise((res, rej) => {
-    const srv = createNetServer();
-    srv.once('error', rej);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => res(port));
-    });
-  });
-}
-
 // ADR-001 §16 "Фокусът се вижда": the focused element matches :focus-visible and it (or its field wrapper) looks
 // different without the focus: outline, shadow, border, background.
 async function focusIsVisible(page) {
@@ -227,7 +215,6 @@ describe('INV-161 К11: the screen "Номерация" with the keyboard only, 
   let preview;
   let base;
   let outDir;
-  let out = '';
 
   before(async () => {
     outDir = mkdtempSync(join(tmpdir(), 'invoicely-inv161-web-'));
@@ -243,26 +230,7 @@ describe('INV-161 К11: the screen "Номерация" with the keyboard only, 
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: 300_000,
     });
-    const port = await freePort();
-    base = `http://127.0.0.1:${port}`;
-    preview = spawn('pnpm', ['exec', 'vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-      cwd: webDir,
-      detached: true,
-      env: { ...process.env, NO_COLOR: '1' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    preview.stdout.on('data', (d) => (out += d));
-    preview.stderr.on('data', (d) => (out += d));
-    const deadline = Date.now() + 60_000;
-    let up = false;
-    while (Date.now() < deadline && preview.exitCode === null && !up) {
-      try {
-        up = (await fetch(`${base}/`)).ok;
-      } catch {
-        await sleep(300);
-      }
-    }
-    assert.ok(up, `vite preview did not serve the web on ${base}; it printed:\n${out.slice(-3000)}`);
+    ({ child: preview, base } = await servePreview(outDir));
     browser = await (await loadPlaywright()).launch();
   }, { timeout: 400_000 });
 

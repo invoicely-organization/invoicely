@@ -20,12 +20,12 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { freePort, servePreview } from './support/serve.mjs';
 
 // render.yaml is parsed with js-yaml (a root devDependency), loaded lazily as in e2e/staging.test.mjs.
 async function parseYaml(text) {
@@ -46,17 +46,6 @@ function envWithoutCommit(extra = {}) {
   const env = { ...process.env, ...extra };
   delete env.RENDER_GIT_COMMIT;
   return env;
-}
-
-async function freePort() {
-  return new Promise((res, rej) => {
-    const srv = createNetServer();
-    srv.once('error', rej);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => res(port));
-    });
-  });
 }
 
 function killGroup(child) {
@@ -265,30 +254,10 @@ describe('К4: /version.json is served as the JSON, not as the SPA', () => {
   let withCommit;
   let preview;
   let base;
-  let out = '';
 
   before(async () => {
-    withCommit = buildWeb({ ...process.env, RENDER_GIT_COMMIT: COMMIT }); // К3, К4
-    const port = await freePort();
-    base = `http://127.0.0.1:${port}`;
-    preview = spawn('pnpm', ['exec', 'vite', 'preview', '--outDir', withCommit, '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-      cwd: webDir,
-      detached: true,
-      env: { ...process.env, NO_COLOR: '1' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    preview.stdout.on('data', (d) => (out += d));
-    preview.stderr.on('data', (d) => (out += d));
-    const deadline = Date.now() + 60_000;
-    let up = false;
-    while (Date.now() < deadline && preview.exitCode === null && !up) {
-      try {
-        up = (await fetch(`${base}/`)).ok;
-      } catch {
-        await sleep(300);
-      }
-    }
-    assert.ok(up, `vite preview did not serve the web on ${base}; it printed:\n${out.slice(-3000)}`);
+    withCommit =buildWeb({ ...process.env, RENDER_GIT_COMMIT: COMMIT }); // К3, К4
+    ({ child: preview, base } = await servePreview(withCommit));
   }, { timeout: 700_000 });
 
   after(() => {
