@@ -7,7 +7,8 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -292,7 +293,17 @@ for (const app of ['apps/web', 'apps/api']) {
     const pkg = readJson(`${app}/package.json`);
     // Какво: "web и api, които се билдват и пускат локално"
     assert.equal(typeof pkg.scripts?.build, 'string', `${app} has no build script`);
-    pnpm(['--dir', app, 'run', 'build']); // throws when the build exits non-zero
+    // The build goes into a temp folder, not into <app>/dist: `node --test` runs the e2e files at the same time, and
+    // e2e/staging.test.mjs builds into apps/web/dist and apps/api/dist and then reads them. Vite empties its output
+    // folder before it writes, so a build from here left apps/web/dist without index.html for a moment, and staging's
+    // "check 5" failed when it looked in that moment (CI, 01.12.2026). The extra arguments reach the last command of the
+    // build script (`vite build`, `tsc`), so the script itself is what runs.
+    const outDir = mkdtempSync(join(tmpdir(), 'invoicely-skeleton-build-'));
+    try {
+      pnpm(['--dir', app, 'run', 'build', '--outDir', outDir]); // throws when the build exits non-zero
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
   });
 }
 

@@ -1,2 +1,4 @@
-// common/config: the configuration of the api, checked at start (ADR-002 "11. Правила за кода").
-export { type AppConfig, ConfigError, DEFAULT_VIES_URL, readConfig } from './config.js';
+// common/config: the configuration of the api, checked at start (ADR-002 "11. Правила за кода"), and the address of
+// the web for the code that builds a link to it (`WEB_ORIGIN`, given by `ConfigModule.forRoot`).
+export { type AppConfig, ConfigError, DEFAULT_VIES_URL, DEFAULT_WEB_ORIGIN, readConfig } from './config.js';
+export { ConfigModule, WEB_ORIGIN } from './config.module.js';
