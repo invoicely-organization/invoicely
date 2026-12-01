@@ -4,6 +4,7 @@
 // a double click calls the action once; an error of the api stays in the dialog. The whole path through the api is
 // e2e/scenarios/inv84-proverki.spec.ts.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ApiError } from '../api';
 import { Button } from '../ui/button';
@@ -13,10 +14,23 @@ afterEach(cleanup);
 
 const REASON = 'Клиентът сменя адреса, данните идват след месец'; // К5
 
-async function openDialog(onConfirm: (reason: string) => Promise<unknown>) {
-  render(
-    <ReasonDialog trigger={<Button>Наред е</Button>} title="Защо е наред?" actionLabel="Наред е" maxLength={500} onConfirm={onConfirm} />,
+function Harness(props: { readonly onConfirm: (reason: string) => Promise<unknown> }) {
+  const [reason, setReason] = useState('');
+  return (
+    <ReasonDialog
+      trigger={<Button>Наред е</Button>}
+      title="Защо е наред?"
+      actionLabel="Наред е"
+      maxLength={500}
+      reason={reason}
+      onReasonChange={setReason}
+      onConfirm={props.onConfirm}
+    />
   );
+}
+
+async function openDialog(onConfirm: (reason: string) => Promise<unknown>) {
+  render(<Harness onConfirm={onConfirm} />);
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Наред е' }));
   });

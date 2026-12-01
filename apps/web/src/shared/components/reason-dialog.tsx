@@ -17,6 +17,9 @@ export interface ReasonDialogProps {
   readonly actionLabel: string;
   /** The longest reason the api takes. */
   readonly maxLength: number;
+  /** The reason as typed; the caller keeps it, so its Idempotency-Key can follow it (useIntent). Emptied on close. */
+  readonly reason: string;
+  readonly onReasonChange: (reason: string) => void;
   /**
    * Runs with the trimmed reason, never with an empty one. While its promise is pending another click does nothing.
    * The dialog closes on success; when it throws, the message of the error stays in the dialog (under the field when
@@ -28,9 +31,9 @@ export interface ReasonDialogProps {
 // An action that asks why (ADR-010 "Отхвърлянето иска причина"; ADR-001 §12 "Отключи"): the question, the field
 // "Причина", the action and "Откажи". An empty reason is "Въведи причина" under the field and nothing is sent. The
 // dialog of shared/ui keeps the focus inside and closes on Esc (ADR-001 §16).
-export function ReasonDialog({ trigger, title, description, actionLabel, maxLength, onConfirm }: ReasonDialogProps) {
+export function ReasonDialog(props: ReasonDialogProps) {
+  const { trigger, title, description, actionLabel, maxLength, reason, onReasonChange, onConfirm } = props;
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | null>(null);
   const once = useRunOnce();
@@ -38,7 +41,7 @@ export function ReasonDialog({ trigger, title, description, actionLabel, maxLeng
   function onOpenChange(next: boolean): void {
     setOpen(next);
     if (next) return;
-    setReason('');
+    onReasonChange('');
     setFieldError(undefined);
     setFormError(null);
   }
@@ -83,7 +86,7 @@ export function ReasonDialog({ trigger, title, description, actionLabel, maxLeng
         </DialogHeader>
         <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
           <FormField name="reason" label={formTexts.reason} error={fieldError}>
-            <Input type="text" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Input type="text" value={reason} onChange={(e) => onReasonChange(e.target.value)} />
           </FormField>
           {formError !== null && (
             <p role="alert" className="text-sm text-destructive">

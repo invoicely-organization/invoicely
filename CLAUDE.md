@@ -136,7 +136,9 @@ ADR-011 first, then into `owners.ts` and the code.
 
 **Module files.** `<module>.controller.ts` (routes), `<module>.service.ts` (scenarios; the only writer of the module's
 tables), `<module>.repository.ts` (private queries), `<module>.queries.ts` (read-only queries for others),
-`<module>.jobs.ts` (queues, named `<module>.*`, with explicit retries and backoff), `<module>.module.ts`, `index.ts`.
+`<module>.jobs.ts` (the handlers of its queues, named `<module>.*`, given with `Jobs.register`; the settings of every
+queue, with explicit retries and backoff, are in `common/jobs/queues.ts`, the table of ADR-002 §6), `<module>.module.ts`,
+`index.ts`.
 `drizzle-orm` and raw SQL are allowed only in `*.repository.ts`, `*.queries.ts` and `common/db` (ESLint).
 
 **One name for one thing.** A module's name is the same in its folder, its Nest module (`DocumentsModule`), the prefix of

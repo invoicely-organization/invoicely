@@ -1,3 +1,4 @@
+import { companyParamsSchema, uuidSchema } from '@invoicely/shared';
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
@@ -11,8 +12,7 @@ import { ChecksService, type FindingView } from './checks.service.js';
 const REASON_REQUIRED = 'Въведи причина';
 const REASON_MAX = 500;
 
-const companyParams = z.object({ companyId: z.uuid({ error: 'Невалидна фирма' }) });
-const findingParams = companyParams.extend({ findingId: z.uuid({ error: 'Невалидна находка' }) });
+const findingParams = companyParamsSchema.extend({ findingId: uuidSchema });
 
 const dismissBody = z.object({
   // "Защо е наред?": empty or spaces only is refused (INV-84 К5).
@@ -41,7 +41,7 @@ export class ChecksController {
   @Get()
   async list(
     @CurrentUser() user: AuthUser,
-    @Param(new ZodValidationPipe(companyParams)) params: z.infer<typeof companyParams>,
+    @Param(new ZodValidationPipe(companyParamsSchema)) params: z.infer<typeof companyParamsSchema>,
   ): Promise<FindingsList> {
     return { items: await this.checks.listOpen(user, params.companyId), nextCursor: null };
   }

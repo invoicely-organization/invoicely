@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Finding, type FindingsList, findingKeys } from '../../entities/finding';
 import { ApiError, apiFetch, useIntent } from '../../shared/api';
@@ -21,16 +22,18 @@ interface FindingDismissButtonProps {
 // next "Наред е" sends the new version.
 export function FindingDismissButton({ companyId, finding }: FindingDismissButtonProps) {
   const queryClient = useQueryClient();
-  const intent = useIntent({ findingId: finding.id, version: finding.version });
+  const [reason, setReason] = useState('');
+  // One key per intent: the finding, its version and the reason as it is sent (ADR-001 §11).
+  const intent = useIntent({ findingId: finding.id, version: finding.version, reason: reason.trim() });
 
-  async function dismiss(reason: string): Promise<void> {
+  async function dismiss(trimmed: string): Promise<void> {
     try {
       await apiFetch<unknown>(
         `/api/v1/companies/${encodeURIComponent(companyId)}/findings/${encodeURIComponent(finding.id)}/dismiss`,
         {
           method: 'POST',
           headers: { 'Idempotency-Key': intent.key },
-          body: JSON.stringify({ reason, version: finding.version }),
+          body: JSON.stringify({ reason: trimmed, version: finding.version }),
         },
       );
     } catch (error) {
@@ -58,6 +61,8 @@ export function FindingDismissButton({ companyId, finding }: FindingDismissButto
       description={finding.message}
       actionLabel={findingDismissTexts.ok}
       maxLength={REASON_MAX}
+      reason={reason}
+      onReasonChange={setReason}
       onConfirm={dismiss}
     />
   );

@@ -1,3 +1,5 @@
+import type { FindingStatus } from '@invoicely/db/checks';
+
 // The four rules of ADR-010 "Стабилният ключ на находката": what a run of the checks does with the stored findings of a
 // company and a period. Pure: the service reads `existing`, calls this and writes the result.
 //   1. the key is returned and there is an open finding: its message and details are refreshed, no new one;
@@ -13,7 +15,7 @@ export interface FindingKey {
 
 export interface StoredFinding extends FindingKey {
   readonly id: string;
-  readonly status: 'open' | 'resolved' | 'dismissed' | 'auto_closed';
+  readonly status: FindingStatus;
 }
 
 export interface Reconciliation<Draft> {
