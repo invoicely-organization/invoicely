@@ -1,6 +1,9 @@
 // INV-94 К3: when a scenario fails, the output names the scenario and the step ("S-01, стъпка 3"), the page address
 // and the error with the expected text. The scenario number comes from the test title ("S-01 ..."), the step from the
 // first failed `test.step('3. ...')`. Nothing typed into the page is printed (К15).
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import process from 'node:process';
 import type { FullResult, Reporter, TestCase, TestResult, TestStep } from '@playwright/test/reporter';
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
@@ -37,10 +40,17 @@ export default class ScenarioReporter implements Reporter {
       if (message !== '') lines.push(...message.split('\n').map((l) => `  ${l}`));
     }
     process.stdout.write(`${lines.join('\n')}\n`);
+    // The short form for the end of the output of `pnpm e2e` (tools/e2e/run.mjs prints it after the api log).
+    this.summary.push(lines.slice(0, 12).join('\n'));
   }
 
+  private readonly summary: string[] = [];
+
   onEnd(result: FullResult): void {
-    if (this.failed > 0) process.stdout.write(`\nПаднали сценарии: ${this.failed} (${result.status})\n`);
+    if (this.failed === 0) return;
+    process.stdout.write(`\nПаднали сценарии: ${this.failed} (${result.status})\n`);
+    const dir = process.env['E2E_RESULTS_DIR'];
+    if (dir !== undefined && dir !== '') writeFileSync(join(dir, 'failures.txt'), `${this.summary.join('\n')}\n`);
   }
 
   printsToStdio(): boolean {

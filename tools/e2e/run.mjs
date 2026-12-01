@@ -7,7 +7,7 @@
 // E2E_SCENARIOS_DIR=<dir> runs only the specs of <dir> (e2e/framework.test.mjs runs e2e/broken/ that way).
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -121,6 +121,18 @@ async function main() {
     say(`\n── Последните 50 реда от лога на api (${relative(root, stack.apiLog)}) ──`);
     for (const line of tail) say(line);
     say('── край на лога на api ──\n');
+  }
+  // The reason again, after the api log, so that the end of the output (all CI keeps in view) has it: the failed
+  // scenarios with their step and error, or the last lines of Supabase Auth when the stack did not start.
+  const failures = join(resultsDir, 'failures.txt');
+  if (existsSync(failures)) {
+    say('── Паднали сценарии ──');
+    say(readFileSync(failures, 'utf8').trimEnd());
+  }
+  const authLog = join(resultsDir, 'supabase-auth.log');
+  if (failure === 'стекът не тръгна' && existsSync(authLog)) {
+    say('── Последните 20 реда от лога на Supabase Auth ──');
+    say(readFileSync(authLog, 'utf8').trimEnd().split('\n').slice(-20).join('\n'));
   }
   // К4: the folder of the failure files is the last line.
   say(`E2E падна (${failure}). Trace, screenshot и логовете на api и web са в папката:`);

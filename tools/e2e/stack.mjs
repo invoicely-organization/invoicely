@@ -91,6 +91,43 @@ function authKeys(issuer) {
   return { jwks: JSON.stringify([jwk]), anonKey: token('anon'), serviceKey: token('service_role') };
 }
 
+async function reply(res, what) {
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Supabase Auth: ${what} gave HTTP ${res.status} ${text.slice(0, 400)}`);
+  return JSON.parse(text);
+}
+
+// What the scenarios' helpers do first, checked once at start, so that a wrong Auth setting stops the run with Auth's
+// own answer instead of failing every scenario: the service key creates a confirmed user (К8), the public key logs it
+// in, and the token is signed ES256 by a key in the JWKS the api reads (INV-68). The user is made up and stays only in
+// this run's Auth.
+async function checkAuth(supabaseUrl, keys) {
+  const email = `stack-check.${randomBytes(4).toString('hex')}@invoicely.test`;
+  const login = `Stack-${randomBytes(6).toString('hex')}-7`;
+  await reply(
+    await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
+      method: 'POST',
+      headers: { apikey: keys.serviceKey, authorization: `Bearer ${keys.serviceKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password: login, email_confirm: true }),
+    }),
+    'creating a user with the service_role key (POST /admin/users)',
+  );
+  const session = await reply(
+    await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { apikey: keys.anonKey, 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password: login }),
+    }),
+    'the password login (POST /token)',
+  );
+  const head = JSON.parse(Buffer.from(String(session.access_token ?? '').split('.')[0] ?? '', 'base64url').toString('utf8') || '{}');
+  if (head.alg !== 'ES256') throw new Error(`Supabase Auth signs the login with ${String(head.alg)}, not ES256 (the api accepts only ES256 and RS256)`);
+  const jwks = await reply(await fetch(`${supabaseUrl}/auth/v1/.well-known/jwks.json`), 'the JWKS (GET /.well-known/jwks.json)');
+  if (!Array.isArray(jwks.keys) || !jwks.keys.some((k) => k.kid === head.kid)) {
+    throw new Error(`Supabase Auth: the key ${String(head.kid)} of the login is not in its JWKS`);
+  }
+}
+
 async function mappedPort(container, port) {
   const out = await must(`docker port ${container}`, 'docker', ['port', container, `${port}/tcp`]);
   const first = out.trim().split('\n')[0] ?? '';
@@ -226,6 +263,8 @@ export class Stack {
       '-e', 'GOTRUE_EXTERNAL_EMAIL_ENABLED=true',
       '-e', 'GOTRUE_EXTERNAL_PHONE_ENABLED=false',
       '-e', 'GOTRUE_MAILER_AUTOCONFIRM=false',
+      // The made-up emails are on `.test` (a reserved domain): no MX lookup or blocked-domain check.
+      '-e', 'GOTRUE_MAILER_EMAIL_VALIDATION_EXTENDED=false',
       '-e', `GOTRUE_JWT_SECRET=${secret()}${secret()}`,
       '-e', `GOTRUE_JWT_KEYS=${keys.jwks}`,
       '-e', `GOTRUE_JWT_ISSUER=${issuer}`,
@@ -251,6 +290,7 @@ export class Stack {
     authTarget = `http://127.0.0.1:${await mappedPort(auth, 9999)}`;
     await waitFor('Supabase Auth', answers(`${supabaseUrl}/auth/v1/health`), 120_000);
     await waitFor('the mailbox', answers(`${mailHttp}/api/v1/messages`), 60_000);
+    await checkAuth(supabaseUrl, keys);
 
     await builds;
 
@@ -278,6 +318,11 @@ export class Stack {
     });
     await waitFor('the api (GET /health/ready)', answers(`${apiUrl}/health/ready`), 180_000, () => !this.api.exited);
     await waitFor('the web', answers(`${webUrl}/`), 60_000, () => !this.web.exited);
+    // К10: every scenario starts the browser clock from the api's test clock.
+    const clock = await fetch(`${apiUrl}/api/v1/test/clock`);
+    if (clock.status !== 200) {
+      throw new Error(`the test clock of the api: GET /api/v1/test/clock gave HTTP ${clock.status} ${(await clock.text()).slice(0, 300)}`);
+    }
 
     return {
       E2E_TARGET: 'local',
