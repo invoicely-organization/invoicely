@@ -55,6 +55,11 @@ export function listWithTotalsOf<Item extends z.ZodType, Totals extends z.ZodTyp
 // The text of the error of a required field that is empty; one text for every module of the contract.
 export const REQUIRED_FIELD_MESSAGE = 'Задължително поле';
 
+// The error of a field that refuses its value: "Задължително поле" when the value is missing, else `message`.
+export function requiredOr(message: string) {
+  return (issue: { input?: unknown }) => (issue.input === undefined ? REQUIRED_FIELD_MESSAGE : message);
+}
+
 // An email a person types (an invitation to the team, INV-85; the member of another workspace, INV-87): required, an
 // email, at most 254 characters (RFC 5321); spaces around it are dropped.
 export const INVALID_EMAIL_MESSAGE = 'Невалиден имейл';

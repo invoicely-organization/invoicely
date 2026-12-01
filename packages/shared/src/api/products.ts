@@ -5,6 +5,7 @@ import {
   companyParamsSchema,
   listOf,
   listQuerySchema,
+  requiredOr,
   uuidSchema,
   versionSchema,
 } from './primitives.ts';
@@ -43,11 +44,6 @@ export function productCodeExistsMessage(code: string): string {
 }
 
 const UNIT_CODES: readonly UnitCode[] = UNITS.map((u) => u.code);
-
-// "Задължително поле" for a missing field, else the message of the field.
-function requiredOr(message: string) {
-  return (issue: { input?: unknown }) => (issue.input === undefined ? REQUIRED_FIELD_MESSAGE : message);
-}
 
 // Up to 35 characters, without spaces at the start and the end: " 1 " is "1".
 const productCodeSchema = z

@@ -10,7 +10,7 @@ import {
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
-import { withoutKey } from './common';
+import { jsonBody, withoutKey } from './common';
 
 // The mocks of the products of a company (INV-150): GET and POST /products, GET /products/next-code, GET and PATCH
 // /products/{productId}. Made-up ids; "1 · Консултантски услуги" and "2 · Лаптоп" are the examples of the task, and a
@@ -91,14 +91,6 @@ function codeExists(code: string) {
 
 function notFound() {
   return HttpResponse.json({ error: { code: 'NOT_FOUND', message: 'Няма такъв продукт' } }, { status: 404 });
-}
-
-async function jsonBody(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    return undefined;
-  }
 }
 
 // The next number after the largest number among the codes ("1", "2" -> "3"); codes that are not numbers do not count.
