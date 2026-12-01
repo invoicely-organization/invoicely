@@ -111,9 +111,11 @@ export class TasksService {
   }
 
   // The handler of tasks.nightly (ADR-002 §6): for every company, one tasks.refresh and the checks of its open periods,
-  // each company in its own transaction (ADR-002 §5: "Нощните задачи вървят по една на фирма").
-  async nightly(): Promise<void> {
-    const ids = await this.db.withSystemTx((tx: SystemTx) => companiesQueries.idsForJobs(tx));
+  // each company in its own transaction (ADR-002 §5: "Нощните задачи вървят по една на фирма"). `only` limits it to
+  // some companies: only the route of the test stack sends it (common/jobs, TestJobsController).
+  async nightly(only: readonly string[] | null = null): Promise<void> {
+    const all = await this.db.withSystemTx((tx: SystemTx) => companiesQueries.idsForJobs(tx));
+    const ids = only === null ? all : all.filter((id) => only.includes(id));
     for (const companyId of ids) {
       await this.db.withSystemCompanyTx(companyId, async (tx) => {
         await this.enqueueAll(tx, null);

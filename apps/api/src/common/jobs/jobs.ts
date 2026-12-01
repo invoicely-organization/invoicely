@@ -205,9 +205,9 @@ export class Jobs {
   }
 
   // Sends a job of a queue that runs by the clock now, for the routes of the test stack (INV-86 К15: "тестът я вика
-  // направо").
-  async sendNow(queue: (typeof SCHEDULES)[number]['queue']): Promise<void> {
-    await this.started().send(queue, null);
+  // направо"), with the data the route gives (null as the schedule sends it).
+  async sendNow(queue: (typeof SCHEDULES)[number]['queue'], data: object | null = null): Promise<void> {
+    await this.started().send(queue, data);
   }
 
   // The only place that starts the checks (ADR-010 "Една точка пуска проверките"): every service that changes data of

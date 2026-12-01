@@ -211,9 +211,14 @@ export async function insertTxOf(table: string, rowId: string): Promise<string[]
   return rows.map((r) => r.x);
 }
 
-// К15: "тестът я вика направо" — tasks.nightly through the route of the test stack.
-export async function runNightly(): Promise<void> {
-  const res = await fetch(`${apiUrl()}/api/v1/test/jobs/tasks.nightly`, { method: 'POST' });
+// К15: "тестът я вика направо" — tasks.nightly through the route of the test stack, for the given companies only (the
+// stack is shared by all the scenarios; the night of every company of theirs would only fill the queues).
+export async function runNightly(companyIds: readonly string[]): Promise<void> {
+  const res = await fetch(`${apiUrl()}/api/v1/test/jobs/tasks.nightly`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ companyIds }),
+  });
   expect(res.status, await res.text()).toBe(202);
 }
 
@@ -254,21 +259,6 @@ async function holdRefresh(companyId: string): Promise<{ release: () => Promise<
   };
 }
 
-// tasks.nightly refreshes every company of the stack and runs its checks; the test that calls it waits until those jobs
-// are done, so the scenario after it (S-11, in the same serial run) does not wait behind them.
-export async function waitJobsDone(timeout = 120_000): Promise<void> {
-  await expect
-    .poll(
-      async () =>
-        (
-          await query<{ n: number }>(
-            "select count(*)::int as n from pgboss.job where name in ('tasks.refresh', 'checks.run') and state in ('created', 'retry', 'active')",
-          )
-        )[0]?.n ?? 0,
-      { timeout, intervals: [500, 1_000, 2_000] },
-    )
-    .toBe(0);
-}
 
 // "Последна проверка: 30.11.2026, 14:05" as the instant it names, Sofia time.
 export function lastCheckAt(text: string): Date | null {

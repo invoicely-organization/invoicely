@@ -28,7 +28,6 @@ import {
   taskItems,
   taskRows,
   waitDeadlines,
-  waitJobsDone,
   waitTasks,
   insertTxOf,
 } from '../support/deadlines';
@@ -223,7 +222,7 @@ test('К15: tasks.nightly sends one tasks.refresh per company and the checks of 
 
   await clock.set(sofia('2026-12-01T03:00')); // "Когато днес е 01.12.2026"
   const since = (await query<{ now: string }>('select now()::text as now'))[0]?.now ?? '-infinity';
-  await runNightly(); // "тестът я вика направо"
+  await runNightly([id]); // "тестът я вика направо"
   await expect.poll(() => refreshJobCount(id, since), { timeout: 30_000 }).toBe(1); // К15 "по една tasks.refresh на фирма"
   await expect
     .poll(async () => (await query('select 1 from pgboss.job where name = $1 and singleton_key like $2 and created_on >= $3::timestamptz', ['checks.run', `${id}:%`, since])).length, { timeout: 30_000 })
@@ -243,6 +242,5 @@ test('К15: tasks.nightly sends one tasks.refresh per company and the checks of 
   expect(openTasks.length).toBeGreaterThanOrEqual(tasksBefore.filter((t) => t.status === 'open').length);
   expect((await deadlineItems(token, id)).length).toBeGreaterThan(0);
   expect((await taskItems(token, id)).length).toBeGreaterThan(0);
-  await waitJobsDone();
   await clock.set(new Date(DEFAULT_NOW));
 });
