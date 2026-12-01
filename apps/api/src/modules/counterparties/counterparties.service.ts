@@ -169,7 +169,7 @@ export class CounterpartiesService {
           message: COUNTERPARTY_MESSAGES.versionConflict,
           details: {
             current: view(before),
-            changedBy: { id: before.updatedById, name: (await workspacesQueries.userName(tx, before.updatedById)) ?? before.updatedById },
+            changedBy: { id: before.updatedById, name: (await workspacesQueries.userName(tx, before.updatedById)) ?? '' },
             changedAt: before.updatedAt.toISOString(),
           },
         });

@@ -151,12 +151,23 @@ export async function seedCompanyOwner(k: Kantora, companyId: string, fullName: 
 
 // The database ------------------------------------------------------------------------------------------------------
 
-// `work` in a real CompanyTx of the api (ADR-002 §5), as another module calls the queries of counterparties: role app_api
-// under RLS, with app.user_id and app.company_id of the transaction.
+// `work` in a CompanyTx of the api (ADR-002 §5) as another module gets it from Database.withCompanyTx: role app_api (the
+// role of DATABASE_URL) under RLS, and the same settings withCompanyTx makes (app.user_id, app.company_id,
+// app.actor_kind, app.request_id, and app.workspace_id of the company). The client of support/db.ts is a client of pg;
+// its interface there names only the method the seeds use, hence the cast.
 export function inCompanyTx<T>(userId: string, companyId: string, work: (tx: CompanyTx) => Promise<T>): Promise<T> {
   return inTx(async (c) => {
     await c.query('set local role app_api');
-    await c.query("select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)", [userId, companyId]);
+    await c.query(
+      `select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true),
+              set_config('app.actor_kind', 'user', true), set_config('app.request_id', '', true)`,
+      [userId, companyId],
+    );
+    await c.query(
+      `select set_config('app.workspace_id',
+              coalesce((select c.workspace_id::text from app.companies c where c.id = $1::uuid), ''), true)`,
+      [companyId],
+    );
     return work(new CompanyTx(c as unknown as PoolClient, userId, companyId));
   });
 }

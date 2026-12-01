@@ -25,11 +25,11 @@ export async function companyRoles(tx: WorkspaceReadTx): Promise<ReadonlyMap<str
   return new Map(rows.map((r) => [r.companyId, r.role]));
 }
 
-// The name of a user as the screens show who changed a record ("Контрагентът е променен от Мария Тестова", ADR-001
-// §11): null when the transaction does not see him (RLS shows the users of the workspaces of the user of the
-// transaction).
+// The name of the user who changed a record of the company of the transaction, as the screens show it ("Контрагентът е
+// променен от Мария Тестова", ADR-001 §11): any user with an access, now or before, to the company, also one who left
+// the workspace (the function of migration 0024); null for another one.
 export async function userName(tx: CompanyTx, userId: string): Promise<string | null> {
-  const rows = await tx.query<{ fullName: string }>('select full_name as "fullName" from app.users where id = $1', [userId]);
+  const rows = await tx.query<{ fullName: string | null }>('select app.company_user_name($1) as "fullName"', [userId]);
   return rows[0]?.fullName ?? null;
 }
 

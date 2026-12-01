@@ -84,6 +84,28 @@ CREATE POLICY vies_checks_worker ON app.vies_checks FOR SELECT TO app_worker
   USING (company_id = (SELECT nullif(current_setting('app.company_id', true), '')::uuid));
 --> statement-breakpoint
 
+-- The name of who changed a record of the company of the transaction, for the "кой и кога" of a 409 VERSION_CONFLICT
+-- (ADR-002 §8, INV-143 К7; read by `workspacesQueries.userName`, module workspaces owns users). RLS shows app_api a user
+-- only within the workspaces of the reader, and the one who changed the record may have left them (a removed member, a
+-- moved company); his access to the company stays (revoked_at, ADR-004), so the name of a user with an access, now or
+-- before, to the company is given to a reader with an access to it now. SECURITY DEFINER of app_owner; null otherwise.
+CREATE FUNCTION app.company_user_name(target uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT u.full_name FROM app.users AS u
+  WHERE u.id = target
+    AND nullif(pg_catalog.current_setting('app.company_id', true), '')::uuid IN (SELECT app.accessible_company_ids())
+    AND EXISTS (
+      SELECT 1 FROM app.company_access AS a
+      WHERE a.user_id = u.id
+        AND a.company_id = nullif(pg_catalog.current_setting('app.company_id', true), '')::uuid
+    )
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.company_user_name(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.company_user_name(uuid) TO app_api;
+--> statement-breakpoint
+
 -- Who created and changed a counterparty, its IBANs and its checks in VIES, when, and which fields (INV-143 К13;
 -- ADR-003 §19).
 CREATE TRIGGER audit AFTER INSERT OR UPDATE OR DELETE ON app.counterparties
