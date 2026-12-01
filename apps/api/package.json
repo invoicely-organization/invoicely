@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@invoicely/db": "workspace:*",
+    "@invoicely/domain": "workspace:*",
     "@invoicely/shared": "workspace:*",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",

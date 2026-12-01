@@ -1,4 +1,4 @@
-import type { WorkspaceMemberRole } from '@invoicely/shared';
+import type { CompanyAccessRole, WorkspaceMemberRole } from '@invoicely/shared';
 import type { WorkspaceTx } from '../../common/db/index.js';
 
 // The queries of module workspaces on its tables (ADR-011), private to the module. Every query runs in the transaction
@@ -88,6 +88,29 @@ export async function findWorkspace(tx: WorkspaceTx, workspaceId: string): Promi
     [workspaceId],
   );
   return rows[0] ?? null;
+}
+
+// The members of the workspace who get an access to a new company: the creator and every member with "всички фирми"
+// (ADR-004 "Регистрация и фирми" т. 3; in v1 every member).
+export async function membersForNewCompany(tx: WorkspaceTx, workspaceId: string): Promise<string[]> {
+  const rows = await tx.query<{ userId: string }>(
+    `select user_id::text as "userId" from app.workspace_members
+      where workspace_id = $1 and (all_companies or user_id = $2)
+      order by user_id`,
+    [workspaceId, tx.userId],
+  );
+  return rows.map((r) => r.userId);
+}
+
+export async function insertCompanyAccess(
+  tx: WorkspaceTx,
+  access: { id: string; companyId: string; userId: string; role: CompanyAccessRole; at: Date },
+): Promise<void> {
+  await tx.query(
+    `insert into app.company_access (id, company_id, user_id, role, granted_by, created_at, created_by, updated_at)
+     values ($1, $2, $3, $4, $5, $6, $5, $6)`,
+    [access.id, access.companyId, access.userId, access.role, tx.userId, access.at],
+  );
 }
 
 // Renames the workspace when its version is still `version` (ADR-003 §1: every change raises the version by 1); false

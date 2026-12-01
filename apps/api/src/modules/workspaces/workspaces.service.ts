@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { WorkspaceMemberRole } from '@invoicely/shared';
+import type { CompanyAccessRole, WorkspaceMemberRole } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
-import { Database, uuidV7 } from '../../common/db/index.js';
+import { Database, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
+import * as queries from './workspaces.queries.js';
 import * as repository from './workspaces.repository.js';
 
 // The longest name of a workspace (INV-80, the table "Име на кантората": до 200 знака).
@@ -89,6 +90,31 @@ export class WorkspacesService {
       if (row === null) throw forbidden();
       return view(row);
     });
+  }
+
+  // The role of the user in one company, for the access guard (ADR-004): null without an active access.
+  async companyRole(userId: string, companyId: string): Promise<CompanyAccessRole | null> {
+    return this.db.withWorkspaceTx({ userId }, (tx) => queries.companyRole(tx, companyId));
+  }
+
+  // 403 when the user of the transaction is not a member of the open workspace (ADR-004: an action on the workspace
+  // needs the membership).
+  async assertMember(tx: WorkspaceTx, workspaceId: string): Promise<void> {
+    if (!(await queries.isMember(tx, workspaceId))) throw forbidden();
+  }
+
+  // The accesses to a company just created, in the transaction of its creation (ADR-004 "Регистрация и фирми" т. 3):
+  // `accountant` for the creator and every member with "всички фирми" (in v1 every member of the workspace).
+  async grantAccessToNewCompany(tx: WorkspaceTx, company: { id: string; workspaceId: string }, at: Date): Promise<void> {
+    for (const userId of await repository.membersForNewCompany(tx, company.workspaceId)) {
+      await repository.insertCompanyAccess(tx, {
+        id: uuidV7(at.getTime()),
+        companyId: company.id,
+        userId,
+        role: 'accountant',
+        at,
+      });
+    }
   }
 
   // PATCH /workspaces/{workspaceId}: the new name with the version the user saw (ADR-002 §8). Another version is 409

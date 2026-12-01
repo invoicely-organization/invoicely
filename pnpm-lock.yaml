@@ -50,6 +50,9 @@ importers:
       '@invoicely/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@invoicely/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@invoicely/shared':
         specifier: workspace:*
         version: link:../../packages/shared
