@@ -62,7 +62,8 @@ export function StartNumberForm({ companyId, sequence, onSet }: StartNumberFormP
         toast.error(failure.message);
         await queryClient.invalidateQueries({ queryKey: sequenceKeys.list(companyId) });
       } else {
-        setError(failure instanceof Error ? failure.message : undefined);
+        // A message of the api is Bulgarian and shown as it is (ADR-001 §14); anything else (a network failure) gets ours.
+        setError(failure instanceof ApiError ? failure.message : sequenceStartTexts.notSet);
       }
     }
   }
