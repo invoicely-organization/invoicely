@@ -12,6 +12,15 @@ export async function hasSession(): Promise<boolean> {
   return error === null && data.session !== null;
 }
 
+// The email of the logged-in user, for the menu of the avatar in the top bar; null without a session.
+export async function sessionEmail(): Promise<string | null> {
+  const sb = supabase();
+  if (sb === null) return null;
+  const { data, error } = await sb.auth.getSession();
+  if (error !== null) return null;
+  return data.session?.user.email ?? null;
+}
+
 // К3: a wrong password and an unknown email give the same answer. К9: no answer, a network error or a 5xx from
 // Supabase Auth is "unavailable", never "wrong credentials".
 export async function signIn(email: string, password: string): Promise<SignInResult> {

@@ -18,6 +18,7 @@
     "e2e:staging": "node tools/e2e/staging.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.30.0",
     "@playwright/test": "^1.65.1",
     "dependency-cruiser": "^18.9.0",

@@ -23,6 +23,34 @@ BYPASSRLS, CREATE на базата) и `app_api` (LOGIN, NOBYPASSRLS); `app_wor
 
 Проверките на CI: `pnpm typecheck`, `pnpm lint`, `pnpm test`. Картата на repo-то и правилата са в `CLAUDE.md`.
 
+## Вид и компоненти
+
+Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и Tailwind v4 (ADR-001).
+
+- **Темата** е един файл: `apps/web/src/shared/ui/theme.css`. В него са всички токени като CSS променливи и `@theme` на
+  Tailwind: цветовете (`background`, `foreground`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`,
+  `warning`, `border`, `input`, `ring`), шрифтът Manrope, радиусът `--radius`, сенките и ширината на съдържанието
+  (`max-w-content`). Екраните ползват класовете на токените (`bg-primary`, `text-muted-foreground`, `rounded-lg`); смяна
+  на стойност в темата сменя всеки екран. Разстоянията и размерите са от скалата на Tailwind; нов размер или цвят се
+  добавя като токен в темата.
+- **Компонентите** са в `apps/web/src/shared/ui` (button, input, label, card, dialog, dropdown-menu, select, alert,
+  avatar, badge, table, skeleton и известията `sonner`), а общите компоненти над тях, като `PageState` (празно,
+  зареждане, грешка), са в `apps/web/src/shared/components`.
+- **Нов компонент от shadcn:** от `apps/web` се пуска `pnpm dlx shadcn@latest add <компонент>`, например
+  `pnpm dlx shadcn@latest add tooltip`. Настройките са в `apps/web/components.json` и CLI-то слага файла в
+  `src/shared/ui`. След това: зависимостите `@radix-ui/*` влизат в `apps/web/package.json`, а в кода на компонента не
+  остава буквален цвят.
+
+Четирите забрани (нарушението прави `pnpm lint` или `pnpm test` червен):
+
+1. Без произволни стойности в класовете на Tailwind извън `shared/ui` (`w-[13px]`, `mt-[7px]`, `bg-[#f97316]`): ESLint
+   правило `invoicely/no-arbitrary-tailwind-values`, което казва да се ползва токен от темата.
+2. Без inline `style={{…}}` извън `shared/ui`: ESLint (`no-restricted-syntax`).
+3. Без директен внос на `@radix-ui/*` извън `shared/ui`; компонентът се взима от `shared/ui`: ESLint
+   (`no-restricted-imports`).
+4. Без буквален цвят (`#hex`, `rgb()`, `hsl()`) в `apps/web/src` извън файла на темата: тестът
+   `e2e/visual-foundation-rules.test.mjs` в `pnpm test`.
+
 ## Staging
 
 Staging е в Render, по ADR-013 (Хостинг, данни и операции). Услугите са описани в `render.yaml` (Render Blueprint):

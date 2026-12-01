@@ -292,11 +292,22 @@ describe('К1–К9: the login screen and the empty company list in a browser', 
     await l.login.click();
   }
 
+  // INV-100 К2: "Изход" moved into the menu of the avatar in the top bar (a Radix menu trigger, aria-haspopup="menu").
+  // The INV-68 behaviour is the same: after login "Изход" is reachable, and it leads to the login.
+  const avatarMenu = (page) => page.getByRole('banner').locator('[aria-haspopup="menu"]');
+
   async function onCompanyList(page, why) {
     const l = loc(page);
     await seen(l.noCompanies, `"${T.noCompanies}" (${why})`);
-    await seen(l.logout, `"${T.logout}" (${why})`);
+    await seen(l.logout.or(avatarMenu(page)), `"${T.logout}" or the avatar menu with it (${why})`);
     await notSeen(l.email, `field "${T.email}" (${why})`);
+  }
+
+  async function logOut(page) {
+    const direct = loc(page).logout.first();
+    if (await direct.isVisible()) return direct.click();
+    await avatarMenu(page).first().click();
+    await page.getByRole('menuitem', { name: T.logout, exact: true }).click();
   }
 
   const pathOf = (page) => {
@@ -469,7 +480,7 @@ describe('К1–К9: the login screen and the empty company list in a browser', 
     try {
       await logIn(page);
       await onCompanyList(page, 'К7: before "Изход"');
-      await loc(page).logout.first().click();
+      await logOut(page);
       await onLoginScreen(page, 'К7: "Когато натисна „Изход“, тогава съм на екрана за вход"');
     } finally {
       await context.close();
@@ -481,7 +492,7 @@ describe('К1–К9: the login screen and the empty company list in a browser', 
     try {
       await logIn(page);
       await onCompanyList(page, 'К7: before "Изход"');
-      await loc(page).logout.first().click();
+      await logOut(page);
       await onLoginScreen(page, 'К7: after "Изход"');
       await page.goto(`${base}/`);
       await onLoginScreen(page, 'К7: "Ако после отворя / ... пак виждам входа, а не списъка"');
@@ -495,7 +506,7 @@ describe('К1–К9: the login screen and the empty company list in a browser', 
     try {
       await logIn(page);
       await onCompanyList(page, 'К7: before "Изход"');
-      await loc(page).logout.first().click();
+      await logOut(page);
       await onLoginScreen(page, 'К7: after "Изход"');
       await page.goBack().catch(() => {});
       await sleep(500);
