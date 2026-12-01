@@ -96,6 +96,7 @@ Render даде друг адрес на услуга, той се сменя в
 | `SUPABASE_URL` | api | същият адрес на проекта; с него api проверява токена от входа (JWKS) |
 | `MIGRATIONS_DATABASE_URL` | api | адресът на базата за ролята `app_owner` (миграциите при старта на api) |
 | `DATABASE_URL` | api | адресът на базата за ролята `app_api` (заявките, под RLS) |
+| `SUPABASE_SECRET_KEY` | api | Supabase, staging проектът, Project Settings → API Keys: тайният (secret) ключ; с него api подписва адресите на файловете в Storage. Никога в web |
 
 Двата адреса на базата са през session pooler-а на Supabase (Connect → Session pooler), порт 5432, никога през
 transaction pooler-а на порт 6543: `postgresql://<роля>.<project ref>:<парола>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres`,
