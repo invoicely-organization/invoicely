@@ -1,5 +1,5 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
-import type { ErrorCode } from '@invoicely/shared';
+import { type ErrorCode, INTERNAL_ERROR_MESSAGE, VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
 import { AppError } from './app-error.js';
 
 interface ErrorBody {
@@ -10,16 +10,32 @@ interface HttpReply {
   status(code: number): { json(body: ErrorBody): unknown };
 }
 
-// The message of an unknown error: nothing of the error itself goes out (К6).
-const INTERNAL_ERROR_MESSAGE = 'Нещо се обърка при нас. Опитай пак след малко.';
+interface HttpError {
+  readonly code: ErrorCode;
+  readonly message: string;
+}
 
 // The code and message of an HttpException of Nest that does not carry the error format (a route that does not exist,
-// a body that is not JSON).
-const HTTP_ERRORS: Readonly<Partial<Record<number, { code: ErrorCode; message: string }>>> = {
-  [HttpStatus.BAD_REQUEST]: { code: 'VALIDATION_FAILED', message: 'Има грешки във формата' },
+// a body that is not JSON, Nest's own 401). The message of an unknown error (INTERNAL_ERROR_MESSAGE) and of
+// VALIDATION_FAILED come from the contract (@invoicely/shared).
+const HTTP_ERRORS: Readonly<Partial<Record<number, HttpError>>> = {
+  [HttpStatus.BAD_REQUEST]: { code: 'VALIDATION_FAILED', message: VALIDATION_FAILED_MESSAGE },
+  [HttpStatus.UNAUTHORIZED]: { code: 'UNAUTHENTICATED', message: 'Нужен е вход' },
   [HttpStatus.FORBIDDEN]: { code: 'FORBIDDEN', message: 'Нямаш достъп до тази фирма' },
   [HttpStatus.NOT_FOUND]: { code: 'NOT_FOUND', message: 'Няма такъв запис' },
+  [HttpStatus.METHOD_NOT_ALLOWED]: { code: 'REQUEST_REJECTED', message: 'Това действие не е позволено за този адрес' },
+  [HttpStatus.PAYLOAD_TOO_LARGE]: { code: 'REQUEST_REJECTED', message: 'Заявката е твърде голяма' },
+  [HttpStatus.TOO_MANY_REQUESTS]: { code: 'REQUEST_REJECTED', message: 'Твърде много заявки. Опитай пак след малко.' },
 };
+
+// Any other 4xx keeps its status with this code and message: a 4xx is no error of the server (ADR-002 §8, INV-188 К1).
+const OTHER_4XX: HttpError = { code: 'REQUEST_REJECTED', message: 'Заявката не може да бъде изпълнена' };
+
+function httpError(status: number): HttpError | null {
+  const known = HTTP_ERRORS[status];
+  if (known !== undefined) return known;
+  return status >= 400 && status < 500 ? OTHER_4XX : null;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -42,8 +58,8 @@ function bodyOf(exception: unknown): { status: number; body: ErrorBody } | null 
     const status = exception.getStatus();
     const own = contractBody(exception.getResponse());
     if (own !== null) return { status, body: own };
-    const known = HTTP_ERRORS[status];
-    if (known !== undefined) return { status, body: { error: known } };
+    const known = httpError(status);
+    if (known !== null) return { status, body: { error: { code: known.code, message: known.message } } };
   }
   return null;
 }

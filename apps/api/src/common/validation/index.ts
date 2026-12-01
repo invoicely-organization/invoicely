@@ -1,9 +1,6 @@
 import { createZodValidationPipe } from 'nestjs-zod';
-import type { FieldError } from '@invoicely/shared';
+import { type FieldError, VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
 import { AppError } from '../errors/index.js';
-
-// К5: the message of VALIDATION_FAILED.
-const VALIDATION_FAILED_MESSAGE = 'Има грешки във формата';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

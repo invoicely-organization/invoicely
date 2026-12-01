@@ -70,25 +70,6 @@ function runOrval(input: string, output: string): void {
   if (r.status !== 0) {
     throw new Error(`orval failed:\n${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? r.error.message : ''}`);
   }
-  for (const [name, text] of filesUnder(output)) {
-    const keyed = withContractKeys(text);
-    if (keyed !== text) writeFileSync(join(output, name), keyed);
-  }
-}
-
-// ADR-001 §4: the query key starts with the company, ["company", companyId, "documents", ...], with the workspace,
-// ["workspace", workspaceId, "dashboard"], or is the path without /api/v1 (["me"]). Orval splits the key by the
-// segments of the path ("api", "v1", "companies", companyId, ...); this drops /api/v1 and names the owner in the
-// singular, so a write invalidates everything of the company by the prefix ["company", companyId].
-const KEY_PREFIX = new RegExp(String.raw`(\[\s*)['"]api['"]\s*,\s*['"]v1['"]\s*,\s*`, 'g');
-const OWNER = new RegExp(String.raw`(\[\s*)['"](companies|workspaces)['"]\s*,\s*(companyId|workspaceId)\b`, 'g');
-
-function withContractKeys(code: string): string {
-  return code
-    .replace(KEY_PREFIX, '$1')
-    .replace(OWNER, (_match, open: string, owner: string, id: string) =>
-      `${open}'${owner === 'companies' ? 'company' : 'workspace'}', ${id}`,
-    );
 }
 
 function filesUnder(dir: string): Map<string, string> {
