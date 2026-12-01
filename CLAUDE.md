@@ -27,7 +27,11 @@ comes from, it names the ADR by its title.
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
     `GET /registry/eik/{eik}`; `modules/dashboard`: `GET /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
     `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
-    and the owner membership in one transaction), `GET, PATCH /workspaces/{workspaceId}`; these are M1 routes, listed in
+    and the owner membership in one transaction; a user left with no workspace and no access gets a new one),
+    `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
+    `DELETE .../members/{userId}`, `GET, POST /workspaces/{workspaceId}/invitations`, `DELETE .../invitations/{id}`,
+    `POST /invitations/{token}/accept` (only the hash of the token is kept; the link is `WEB_ORIGIN/invitations/<token>`,
+    `WEB_ORIGIN` of `common/config`); these are M1 routes, listed in
     `M1_ROUTES` of `common/contract` until they move to the registry. `common/clock` is the one source of
     "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
     test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).

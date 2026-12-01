@@ -1,11 +1,13 @@
+import { Link } from '@tanstack/react-router';
 import { currentWorkspace, useMe, useWorkspace } from '../../entities/workspace';
 import { WorkspaceRenameForm } from '../../features/workspace-rename';
 import { PageState } from '../../shared/components';
+import { Button } from '../../shared/ui/button';
 import { Card, CardContent } from '../../shared/ui/card';
 import { workspaceScreenTexts } from './texts';
 
-// The screen "Кантора" (INV-80): the name of the workspace of the user. The workspace is the one of GET /me (ADR-001
-// §3); loading and error are the states of ADR-001 §13.
+// The screen "Кантора" (INV-80): the name of the workspace of the user, and the way to its team (INV-85: "Кантора" →
+// "Екип"). The workspace is the one of GET /me (ADR-001 §3); loading and error are the states of ADR-001 §13.
 export function WorkspaceScreen() {
   const me = useMe();
   const workspaceId = currentWorkspace(me.data)?.id;
@@ -24,11 +26,21 @@ export function WorkspaceScreen() {
   } else {
     // The form stands in a card, as everything on the grey canvas does.
     body = (
-      <Card>
-        <CardContent>
-          <WorkspaceRenameForm key={workspace.data.id} workspace={workspace.data} />
-        </CardContent>
-      </Card>
+      <>
+        <Card>
+          <CardContent>
+            <WorkspaceRenameForm key={workspace.data.id} workspace={workspace.data} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4">
+            <p className="text-muted-foreground">{workspaceScreenTexts.teamHint}</p>
+            <Button asChild variant="outline">
+              <Link to="/workspace/team">{workspaceScreenTexts.team}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </>
     );
   }
 
