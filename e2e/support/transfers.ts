@@ -28,6 +28,7 @@ import { web } from './env';
 import { type Kantora } from './kantora';
 import { accessToken } from './registration';
 import { addColleague } from './companies';
+import { seedOwnerAccess } from './team';
 
 export const T = {
   move: 'Премести в друга кантора', // К15: the link and the title of the dialog
@@ -249,21 +250,11 @@ export async function finishOperation(id: string): Promise<void> {
 }
 
 // An owner of the company (`company_owner`; not a member of the workspace; ADR-004 "Покани"), as an accepted owner
-// invitation leaves him.
+// invitation leaves him; he does not log in here, so he has no account in Auth.
 export async function seedCompanyOwner(companyId: string, grantedBy: string): Promise<string> {
-  return inTx(async (c) => {
-    const id = randomUUID();
-    await c.query("insert into app.users (id, created_by, email, full_name) values ($1, $1, $2, 'Собственик Тестов')", [
-      id,
-      `owner.${id.slice(0, 8)}@firma-a.test`,
-    ]);
-    await c.query(
-      `insert into app.company_access (id, created_by, company_id, user_id, role, granted_by)
-       values (app.uuid_v7(), $1, $2, $3, 'company_owner', $1)`,
-      [grantedBy, companyId, id],
-    );
-    return id;
-  });
+  const id = randomUUID();
+  await seedOwnerAccess(companyId, grantedBy, { userId: id, email: `owner.${id.slice(0, 8)}@firma-a.test`, fullName: 'Собственик Тестов' });
+  return id;
 }
 
 // Holds the row of a request locked while `actions` start, as a slow first action would: the actions sent meanwhile all

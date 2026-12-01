@@ -14,7 +14,7 @@ import { apiLogLines } from '../support/findings';
 import {
   checkVies, counterpartiesOf, CP, createCounterparty, errorOf, EU_WITHOUT_VAT, expectContract,
   getCounterparty, ibansOf, inCompanyTx, itemsOf, KLIENT_DVE, KLIENT_EDNO, KLIENT_EDNO_IBAN, KUNDE, listCounterparties,
-  patchCounterparty, PERSON, postCounterparty, seedCompanyOwner, USA_WITH_NUMBER, VAT, viesChecksOf,
+  patchCounterparty, PERSON, postCounterparty, loggableCompanyOwner, USA_WITH_NUMBER, VAT, viesChecksOf,
 } from '../support/counterparties';
 import * as counterpartiesQueries from '../../apps/api/src/modules/counterparties/counterparties.queries.ts';
 
@@ -358,7 +358,7 @@ test('К11: a user of another workspace gets 403 on the five routes; the owner o
   const names = ['listCounterparties', 'createCounterparty', 'getCounterparty', 'updateCounterparty', 'checkCounterpartyVies'];
   foreign.forEach((a, i) => expectContract(names[i] ?? '', a));
 
-  const owner = await seedCompanyOwner(m, m.companyId, 'Петър Собственик', 'petar');
+  const owner = await loggableCompanyOwner(m, m.companyId, 'Петър Собственик', 'petar');
   const ownerToken = await accessToken(owner.email, owner.password);
   const list = await listCounterparties(ownerToken, m.companyId);
   expect(list.status).toBe(200); // К11: "чете списъка"

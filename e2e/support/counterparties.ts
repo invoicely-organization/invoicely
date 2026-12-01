@@ -21,7 +21,7 @@ import { describeIssues, responseIssues, routes } from '../../packages/shared/sr
 import { call, type Answer } from './companies';
 import { inTx, query } from './db';
 import type { Kantora } from './kantora';
-import { personWithoutWorkspace, type Person } from './team';
+import { personWithoutWorkspace, seedOwnerAccess, type Person } from './team';
 
 // The counterparties of the task (К1, К2, К6, К9).
 export const KLIENT_EDNO = {
@@ -134,18 +134,11 @@ export function errorOf(a: Answer): { code?: string; message?: string; details?:
   return (a.body as { error?: { code?: string; message?: string; details?: Record<string, unknown> } } | null)?.error ?? {};
 }
 
-// The owner of one company (ADR-004 "Роли": `company_owner` only views), seeded as an accepted invitation of the owner
-// leaves it: the user and his access to that company.
-export async function seedCompanyOwner(k: Kantora, companyId: string, fullName: string, emailLocal: string): Promise<Person> {
+// The owner of one company who logs in (ADR-004 "Роли": `company_owner` only views): an account in Auth and the access
+// an accepted owner invitation leaves (`seedOwnerAccess`).
+export async function loggableCompanyOwner(k: Kantora, companyId: string, fullName: string, emailLocal: string): Promise<Person> {
   const p = await personWithoutWorkspace(fullName, emailLocal);
-  await inTx(async (c) => {
-    await c.query('insert into app.users (id, created_by, email, full_name) values ($1, $1, $2, $3)', [p.userId, p.email, fullName]);
-    await c.query(
-      `insert into app.company_access (id, created_by, company_id, user_id, role, granted_by)
-       values (app.uuid_v7(), $1, $2, $3, 'company_owner', $1)`,
-      [k.userId, companyId, p.userId],
-    );
-  });
+  await seedOwnerAccess(companyId, k.userId, p);
   return p;
 }
 

@@ -160,6 +160,23 @@ export async function seedMember(k: Kantora, fullName: string, emailLocal: strin
   return p;
 }
 
+// An owner of one company (`company_owner`; not a member of the workspace; ADR-004 "Покани"), as an accepted owner
+// invitation leaves him: his user row and his access to the company, granted by `grantedBy`.
+export async function seedOwnerAccess(
+  companyId: string,
+  grantedBy: string,
+  owner: { userId: string; email: string; fullName: string },
+): Promise<void> {
+  await inTx(async (c) => {
+    await c.query('insert into app.users (id, created_by, email, full_name) values ($1, $1, $2, $3)', [owner.userId, owner.email, owner.fullName]);
+    await c.query(
+      `insert into app.company_access (id, created_by, company_id, user_id, role, granted_by)
+       values (app.uuid_v7(), $1, $2, $3, 'company_owner', $1)`,
+      [grantedBy, companyId, owner.userId],
+    );
+  });
+}
+
 export function tokenFor(p: LoginCredentials): Promise<string> {
   return accessToken(p.email, p.password);
 }
