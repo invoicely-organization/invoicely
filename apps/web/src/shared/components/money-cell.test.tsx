@@ -8,7 +8,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import { MoneyCell } from './index';
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
 const nb = (text: string) => text.replaceAll(' ', NBSP);
 
 afterEach(() => cleanup());

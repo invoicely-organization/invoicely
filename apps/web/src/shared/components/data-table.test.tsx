@@ -24,7 +24,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Button } from '../ui/button';
 import { DataTable, type DataTableColumn, MoneyCell } from './index';
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
 const nb = (text: string) => text.replaceAll(' ', NBSP);
 
 // The texts of the criteria, exactly as written there.

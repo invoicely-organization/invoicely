@@ -226,8 +226,9 @@ function refreshButton(): HTMLButtonElement {
   return el;
 }
 
+// In the screen: the menu of the company in the top part has links „Табло“ and „Задачи“ too (INV-109 К10).
 function hrefOf(name: string): string | null {
-  return screen.getByRole('link', { name }).getAttribute('href');
+  return within(screen.getByRole('main')).getByRole('link', { name }).getAttribute('href');
 }
 
 describe('„Задачи“', { timeout: 30_000 }, () => {
@@ -556,7 +557,7 @@ describe('„Има служители“', { timeout: 30_000 }, () => {
 
   test('К19: the sections of the card lead to „Задачи“ and „Срокове“ at their own addresses', async () => {
     await open(`/c/${COMPANY_ID}`);
-    await waitFor(() => screen.getByRole('link', { name: T.tasks }), WAIT);
+    await waitFor(() => within(screen.getByRole('main')).getByRole('link', { name: T.tasks }), WAIT);
     expect(hrefOf(T.tasks)).toBe(tasksPath); // К19
     expect(hrefOf(T.deadlines)).toBe(deadlinesPath); // К19
   });

@@ -5,7 +5,7 @@
 import { expect, test } from 'vitest';
 import { formatMoney } from './money';
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
 // The text of the criterion with its spaces as no-break spaces.
 const nb = (text: string) => text.replaceAll(' ', NBSP);
 
@@ -23,7 +23,7 @@ test.each([
 test('К1: the spaces are no-break: no plain space anywhere, also at 4 digits (1 160, not 1160)', () => {
   for (const cents of [116000, 50, 15234017, -20000, 0]) expect(formatMoney(cents, 'EUR')).not.toContain(' ');
   expect(formatMoney(100000, 'USD')).not.toContain(' ');
-  expect(formatMoney(116000, 'EUR')).toMatch(/^1 160,00 €$/);
+  expect(formatMoney(116000, 'EUR')).toMatch(/^1\u00a0160,00\u00a0€$/);
 });
 
 test('К1: the minus stands right before the number, also below one euro', () => {

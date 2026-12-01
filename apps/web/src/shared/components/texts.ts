@@ -49,6 +49,40 @@ export const formTexts = {
   suggestions: 'Предложения',
 } as const;
 
+// INV-109: the texts of DataTable (К5: the failed request; К7: the row of the sums of the server).
+export const dataTableTexts = {
+  loadError: 'Не успяхме да заредим данните',
+  total: 'Общо',
+} as const;
+
+// INV-109: the menu of a company. The labels and sentences of the points are the tables of the task; the name of the
+// menu, „Още“, „Меню“ and the titles of the panels are its proposal (Agent notes: Discovery 1 gives no names here).
+export const companyNavTexts = {
+  label: 'Меню на фирмата',
+  more: 'Още',
+  menu: 'Меню',
+  dashboard: 'Табло',
+  tasks: 'Задачи',
+  documents: 'Документи',
+  sales: 'Продажби',
+  data: 'Данни на фирмата',
+  dataHint: 'Име, ЕИК, ДДС и адрес',
+  deadlines: 'Срокове',
+  deadlinesHint: 'Законовите срокове и напомнянията',
+  counterparties: 'Контрагенти',
+  counterpartiesHint: 'Клиенти и доставчици',
+  products: 'Продукти и услуги',
+  productsHint: 'Какво продава фирмата и на каква цена',
+  numbering: 'Номерация',
+  numberingHint: 'Началните номера на фактурите и протоколите',
+  bankAccounts: 'Банкови сметки',
+  bankAccountsHint: 'Сметките, които излизат във фактурите',
+  periods: 'Периоди',
+  periodsHint: 'Месеците на фирмата и кои са заключени',
+  chart: 'Сметкоплан',
+  chartHint: 'Сметките на фирмата',
+} as const;
+
 // ADR-001 §3 (INV-90 К6): the question before a page with changes not saved is left.
 export const unsavedChangesTexts = {
   question: 'Имаш незаписани промени. Да ги откажа ли?',

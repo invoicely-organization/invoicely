@@ -198,6 +198,33 @@
   --container-narrow: 42.5rem;
   --container-dialog: 33.75rem;
   --container-popover: min(22.5rem, 100vw - 2rem);
+  /*
+   * INV-109: the panel that slides in from the right (Sheet: „Още“, „Меню“): 384px, but on a phone never wider than the
+   * window less 3rem, so a strip of the page stays to click outside it.
+   */
+  --container-sheet: min(24rem, 100vw - 3rem);
+
+  /*
+   * INV-109 К20, К22: the top part of the screen is one row only wider than 980px (the prototype's Header.module.css,
+   * `width <= 980px`: in rows); `wide:` is from 981px. Under 768px (md) a phone (ADR-001 §17).
+   */
+  --breakpoint-wide: 61.3125rem;
+
+  /* INV-109: the panel slides in from the right and out again (Sheet); none when the person asks for less motion. */
+  --animate-sheet-in: sheet-in 200ms ease-out;
+  --animate-sheet-out: sheet-out 150ms ease-in;
+
+  @keyframes sheet-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes sheet-out {
+    to {
+      transform: translateX(100%);
+    }
+  }
 
   /* The padding of a card (p-card) and the space between cards (gap-stack). */
   --spacing-card: 1.375rem;
@@ -207,6 +234,18 @@
 /* INV-215: a row that scrolls sideways without showing a scrollbar (the tabs of Segmented; the prototype's .tabs). */
 @utility scrollbar-none {
   scrollbar-width: none;
+}
+
+/*
+ * INV-109: DataTable draws only the rows near the screen (TanStack Virtual, ADR-001 §15); these are the empty rows in
+ * the place of the others, above and below. DataTable sets the heights through a ref, as FileViewer does.
+ */
+@utility virtual-before {
+  height: var(--virtual-before, 0);
+}
+
+@utility virtual-after {
+  height: var(--virtual-after, 0);
 }
 
 /* INV-212: the background of the "hot" KPI tile, at the angle of the prototype (.kpi.hot). Its text is white. */

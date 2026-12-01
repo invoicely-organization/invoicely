@@ -84,7 +84,7 @@ const server = setupServer(
 
 beforeAll(() => {
   vi.stubEnv('VITE_API_URL', API_URL);
-  server.listen({ onUnhandledRequest: 'bypass' });
+  server.listen();
 });
 
 afterAll(() => {
@@ -130,9 +130,7 @@ const before = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUME
 const squash = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 async function openAvatarMenu(): Promise<HTMLElement> {
-  const trigger = avatar();
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
-  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.keyDown(avatar(), { key: 'ArrowDown' }); // opens the menu of Radix (Enter toggles it)
   return screen.findByRole('menu', {}, WAIT);
 }
 
