@@ -29,7 +29,8 @@ services:
       - key: VITE_SUPABASE_PUBLISHABLE_KEY
         sync: false
 
-  # The api: the Docker image of the Dockerfile at the root; the worker will run the same image with another command.
+  # The api: the Docker image of the Dockerfile at the root. It also takes the background jobs (JOBS_ENABLED); a worker
+  # of its own comes with the paid plan and will run the same image.
   - type: web
     runtime: docker
     name: invoicely-api
@@ -44,6 +45,11 @@ services:
       # The only origin CORS allows (apps/api/src/main.ts).
       - key: WEB_ORIGIN
         value: https://invoicely-web.onrender.com
+      # INV-84: the api takes the background jobs itself (pg-boss in its process); there is no separate worker while the
+      # api is on the free plan (ADR-013 "В разработката"). When the worker comes, this becomes "false" here and "true"
+      # there. Without the variable the api takes them too.
+      - key: JOBS_ENABLED
+        value: "true"
       # The staging Supabase project: the api checks login tokens with its public keys (JWKS,
       # apps/api/src/common/auth). Without it every protected route answers 401. Yoan sets it in Render.
       - key: SUPABASE_URL

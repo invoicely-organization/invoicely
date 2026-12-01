@@ -3,11 +3,21 @@
 import { createHash } from 'node:crypto';
 import { AppError } from '../errors/index.js';
 import { uuidV7 } from '../db/index.js';
-import { findAnswer, type IdempotencyTx, insertAnswer, lockKey } from './idempotency.repository.js';
+import { deleteKeysBefore, findAnswer, type IdempotencyTx, insertAnswer, lockKey } from './idempotency.repository.js';
 
 export type { IdempotencyTx } from './idempotency.repository.js';
 
 const KEY_MAX = 200;
+
+// How long a key is kept (ADR-003 §18; ADR-002 §8: "ключът се пази 7 дни").
+const KEEP_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The handler of the queue jobs.cleanup calls it every night, in a transaction of the system: the keys older than 7
+// days at `now` are deleted. Returns how many.
+export function deleteExpiredKeys(tx: Pick<IdempotencyTx, 'query'>, now: Date): Promise<number> {
+  return deleteKeysBefore(tx, new Date(now.getTime() - KEEP_DAYS * DAY_MS));
+}
 
 // The Idempotency-Key header of a request that creates a record: missing or empty is 400 IDEMPOTENCY_KEY_REQUIRED.
 export function requireIdempotencyKey(header: string | string[] | undefined): string {

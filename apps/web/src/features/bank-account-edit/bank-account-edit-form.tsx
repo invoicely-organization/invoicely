@@ -7,10 +7,15 @@ import { type BankAccount, bankAccountKeys, groupedIban } from '../../entities/b
 import { chartAccountKeys } from '../../entities/chart-account';
 import { ApiError } from '../../shared/api';
 import { useUpdateBankAccount } from '../../shared/api/generated';
-import { applyApiErrors, FormErrorSummary, FormField, VersionConflictDialog, versionConflictOf } from '../../shared/components';
+import {
+  applyApiErrors,
+  DialogActions,
+  FormErrorSummary,
+  FormField,
+  VersionConflictDialog,
+  versionConflictOf,
+} from '../../shared/components';
 import { formatTimeSofia } from '../../shared/date';
-import { Button } from '../../shared/ui/button';
-import { DialogFooter } from '../../shared/ui/dialog';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
 import { bankAccountEditTexts as t } from './texts';
@@ -104,14 +109,12 @@ export function BankAccountEditForm({ companyId, account, onDone }: BankAccountE
       <FormField name="currency" label={t.currency}>
         <Input type="text" readOnly tabIndex={-1} value={base.currency} className="bg-muted" />
       </FormField>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {t.cancel}
-        </Button>
-        <Button type="submit" disabled={pending} aria-busy={pending}>
-          {t.save}
-        </Button>
-      </DialogFooter>
+      <DialogActions
+        actionLabel={t.save}
+        cancelLabel={t.cancel}
+        pending={pending}
+        onCancel={onDone}
+      />
       <VersionConflictDialog
         open={conflict !== null}
         title={t.conflictTitle}

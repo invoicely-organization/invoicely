@@ -1,5 +1,7 @@
-// S-02 Регистрацията създава кантора (doc "Регресионни сценарии (E2E)"; INV-80 К16). Not @smoke: it registers a new
-// person. Data: no account, a new email maria.{прогон}@kantora-test.test; the letter is read from the local mailbox.
+// S-02 Регистрацията създава кантора (doc "Регресионни сценарии (E2E)"; INV-80 К16; steps 1, 2 and 4 by INV-211 К8: the
+// link and the button are "Създай профил", and the login of a workspace without companies opens on "Добави първата си
+// фирма"). Not @smoke: it registers a new person. Data: no account, a new email maria.{прогон}@kantora-test.test; the
+// letter is read from the local mailbox.
 import { expect, loggedIn, logIn, logOut, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { newPassword, uniqueEmail } from '../support/kantora';
@@ -16,7 +18,7 @@ test('S-02 Регистрацията създава кантора', async ({ p
     if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/auth/v1/signup')) signups += 1;
   });
 
-  await test.step('1. „Регистрация“, „Мария Тестова“, новият имейл и парола от 7 знака: „Поне 8 знака“; нищо не се праща', async () => {
+  await test.step('1. На входа „Създай профил“; „Мария Тестова“, новият имейл, парола от 7 знака и „Създай профил“: „Поне 8 знака“; нищо не се праща (INV-211 К8)', async () => {
     await page.goto(web('/'));
     await openRegistration(page);
     await register(page, MARIA_NAME, email, 'Lipa-26'); // 7 characters
@@ -28,7 +30,7 @@ test('S-02 Регистрацията създава кантора', async ({ p
     expect(signups).toBe(0); // К2: "нищо не се праща"
   });
 
-  await test.step('2. Парола от 8 знака: „Пратихме ти писмо на {имейл}. Потвърди имейла и влез.“', async () => {
+  await test.step('2. Парола от 8 знака и „Създай профил“: „Пратихме ти писмо на {имейл}. Потвърди имейла и влез.“', async () => {
     await f.password.fill(password);
     await f.submit.click();
     await expect(page.getByText(R.sent(email))).toBeVisible(); // S-02 step 2 (К1)
@@ -42,13 +44,13 @@ test('S-02 Регистрацията създава кантора', async ({ p
     await expect(loggedIn(page)).toHaveCount(0); // "не влизам"
   });
 
-  await test.step('4. Линкът от писмото и вход: горе „Кантора: Мария Тестова“, отдолу „Още нямаш фирми“', async () => {
+  await test.step('4. Линкът от писмото и вход: горе „Кантора: Мария Тестова“, отдолу „Добави първата си фирма“ (INV-211 К8)', async () => {
     const link = await mail.confirmationLink(email);
     await page.goto(link).catch(() => undefined);
     await page.goto(web('/'));
     if ((await loggedIn(page).count()) === 0) await logIn(page, { email, password });
     await expect(topBar(page)).toContainText(R.workspaceOf(MARIA_NAME)); // S-02 step 4 (К4)
-    await expect(page.getByText(R.noCompanies)).toBeVisible(); // К4
+    await expect(page.getByRole('heading', { level: 1, name: R.firstCompany, exact: true })).toBeVisible(); // INV-211 К3, К8
   });
 
   await test.step('5. „Изход“ и вход отново: пак „Кантора: Мария Тестова“', async () => {

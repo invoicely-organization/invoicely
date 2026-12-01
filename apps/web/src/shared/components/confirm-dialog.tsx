@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
-import { formTexts } from './texts';
+import { useLayoutEffect, useRef } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { DialogActions, useRunOnce } from './dialog-actions';
 
 export interface ConfirmDialogProps {
   readonly open: boolean;
@@ -15,11 +14,10 @@ export interface ConfirmDialogProps {
   readonly onConfirm: () => void | Promise<unknown>;
 }
 
-// A question, the action and "Откажи". The dialog of shared/ui keeps the focus inside, closes on Esc and gives the
-// focus back to the button that opened it (ADR-001 §16).
+// A question, the action and "Откажи" (or the screen's own cancelLabel). The dialog of shared/ui keeps the focus inside,
+// closes on Esc and gives the focus back to the button that opened it (ADR-001 §16).
 export function ConfirmDialog({ open, onOpenChange, title, description, actionLabel, cancelLabel, onConfirm }: ConfirmDialogProps) {
-  const running = useRef(false);
-  const [pending, setPending] = useState(false);
+  const once = useRunOnce();
   const opener = useRef<HTMLElement | null>(null);
 
   // The element that had the focus when the dialog opened (the button that opened it). The layout effect runs before
@@ -28,20 +26,15 @@ export function ConfirmDialog({ open, onOpenChange, title, description, actionLa
     if (open) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }, [open]);
 
-  const confirm = async () => {
-    if (running.current) return;
-    running.current = true;
-    setPending(true);
-    try {
-      await onConfirm();
-      onOpenChange(false);
-    } catch {
-      // The action failed: the dialog stays open and the caller shows its error (ADR-001 §11).
-    } finally {
-      running.current = false;
-      setPending(false);
-    }
-  };
+  const confirm = () =>
+    once.run(async () => {
+      try {
+        await onConfirm();
+        onOpenChange(false);
+      } catch {
+        // The action failed: the dialog stays open and the caller shows its error (ADR-001 §11).
+      }
+    });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -58,14 +51,13 @@ export function ConfirmDialog({ open, onOpenChange, title, description, actionLa
           <DialogTitle>{title}</DialogTitle>
           {description !== undefined && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {cancelLabel ?? formTexts.confirmCancel}
-          </Button>
-          <Button type="button" aria-disabled={pending} onClick={() => void confirm()}>
-            {actionLabel}
-          </Button>
-        </DialogFooter>
+        <DialogActions
+          actionLabel={actionLabel}
+          cancelLabel={cancelLabel}
+          pending={once.pending}
+          onCancel={() => onOpenChange(false)}
+          onAction={() => void confirm()}
+        />
       </DialogContent>
     </Dialog>
   );

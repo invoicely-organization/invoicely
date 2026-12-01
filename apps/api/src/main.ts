@@ -6,6 +6,7 @@ import { AppModule } from './app.module.js';
 import { type AppConfig, ConfigError, readConfig } from './common/config/index.js';
 import { runMigrations } from './common/db/index.js';
 import { ApiExceptionFilter } from './common/errors/index.js';
+import { Jobs } from './common/jobs/index.js';
 
 const KEEP_ALIVE_MS = 120_000;
 
@@ -39,6 +40,40 @@ async function bootstrap(): Promise<void> {
   const server: Server = app.getHttpServer();
   server.keepAliveTimeout = KEEP_ALIVE_MS;
   server.headersTimeout = KEEP_ALIVE_MS + 5_000;
+
+  // INV-84: pg-boss starts before the api takes requests (a request may send a job). With JOBS_ENABLED this process
+  // also takes the jobs (ADR-013 "В разработката"). A failure here stops the start, as a failed migration does.
+  // app.init() first: the modules give the handlers of their queues in onModuleInit (app.listen would do it only later).
+  await app.init();
+  const jobs = app.get(Jobs);
+  try {
+    await jobs.start();
+  } catch (error) {
+    logger.error(`The background jobs did not start: ${error instanceof Error ? error.message : String(error)}`);
+    await app.close();
+    process.exitCode = 1;
+    return;
+  }
+
+  // ADR-013 "Спиране без загуба": on the stop signal (Render sends SIGTERM at a deploy) the process takes no new
+  // background job and waits for the running ones, then closes the HTTP server and the database connections and ends.
+  let stopping = false;
+  const stop = (signal: NodeJS.Signals): void => {
+    if (stopping) return;
+    stopping = true;
+    logger.log(`${signal}: stopping`);
+    void jobs
+      .stop()
+      .catch((error: unknown) => logger.error(`The background jobs did not stop cleanly: ${String(error)}`))
+      .then(() => app.close())
+      .catch((error: unknown) => {
+        logger.error(`The api did not close cleanly: ${String(error)}`);
+        process.exitCode = 1;
+      });
+  };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
+
   const port = Number(process.env['PORT'] ?? 3000);
   await app.listen(port);
 }

@@ -18,21 +18,21 @@ export function LoginScreen({ redirect }: LoginScreenProps) {
     router.history.replace(safeReturnPath(redirect));
   }
 
+  // INV-211 К10: in the frame of the screens before the login (screens/guest-layout), one white card: the title "Вход",
+  // the form with its one orange button of the full width, and under it "Създай профил".
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-12">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <h1 className="text-2xl font-extrabold tracking-tight">{loginScreenTexts.title}</h1>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {/* INV-85: a login on the way back to an invitation does not ask GET /me, which would give the invitee a
-              workspace of his own; the page of the invitation makes the first request (the acceptance). */}
-          <LoginForm onLoggedIn={goBack} askMe={!safeReturnPath(redirect).startsWith('/invitations/')} />
-          <Button asChild variant="link" size="sm" className="self-center px-0">
-            <Link to="/register">{loginScreenTexts.register}</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </main>
+    <Card className="w-full max-w-sm">
+      <CardHeader>
+        <h1 className="text-2xl font-extrabold tracking-tight">{loginScreenTexts.title}</h1>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {/* INV-85: a login on the way back to an invitation does not ask GET /me, which would give the invitee a
+            workspace of his own; the page of the invitation makes the first request (the acceptance). */}
+        <LoginForm onLoggedIn={goBack} askMe={!safeReturnPath(redirect).startsWith('/invitations/')} />
+        <Button asChild variant="link" className="self-center px-0">
+          <Link to="/register">{loginScreenTexts.register}</Link>
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

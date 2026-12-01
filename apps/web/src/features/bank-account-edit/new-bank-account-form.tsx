@@ -14,9 +14,7 @@ import { bankAccountKeys, shortIban } from '../../entities/bank-account';
 import { chartAccountKeys } from '../../entities/chart-account';
 import { ApiError, useIntent } from '../../shared/api';
 import { useCreateBankAccount } from '../../shared/api/generated';
-import { applyApiErrors, CurrencySelect, FormErrorSummary, FormField } from '../../shared/components';
-import { Button } from '../../shared/ui/button';
-import { DialogFooter } from '../../shared/ui/dialog';
+import { applyApiErrors, CurrencySelect, DialogActions, FormErrorSummary, FormField } from '../../shared/components';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
 import { bankAccountEditTexts as t } from './texts';
@@ -127,14 +125,13 @@ export function NewBankAccountForm({ companyId, onDone }: NewBankAccountFormProp
           </FormField>
         )}
       />
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {t.cancel}
-        </Button>
-        <Button type="submit" disabled={ibanWrong || pending} aria-busy={pending}>
-          {t.save}
-        </Button>
-      </DialogFooter>
+      <DialogActions
+        actionLabel={t.save}
+        cancelLabel={t.cancel}
+        pending={pending}
+        disabled={ibanWrong}
+        onCancel={onDone}
+      />
     </form>
   );
 }

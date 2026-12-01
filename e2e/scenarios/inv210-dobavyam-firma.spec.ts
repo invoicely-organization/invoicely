@@ -3,9 +3,9 @@
 // toast, a dark pill at the bottom in the middle that goes away by itself, over the screen of К7. К4 and К6 once more
 // against the real api. К1–К8, К12 and К13 are in apps/web/src/screens/company-new/company-new-screen.test.tsx; К9 and
 // К10 are the scenarios S-03 and S-04.
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, loggedIn, logIn, test } from '../support/test';
+import { focusedLabel, focusIsVisible, scrollsSideways, seriousOrCritical } from '../support/a11y';
 import { isLocal, web } from '../support/env';
 import type { LoginCredentials } from '../support/kantora';
 import { box, C, CARD_URL, companiesOf, EIK, findButton, findEik, foundValue, openAddCompany, saveButton } from '../support/companies';
@@ -19,48 +19,6 @@ async function addCompanyPage(page: Page, who: LoginCredentials): Promise<void> 
   await logIn(page, who);
   await expect(loggedIn(page)).toBeVisible();
   await openAddCompany(page);
-}
-
-// ADR-001 §16: "axe ... в Playwright; CI спира при нарушение serious или critical".
-async function seriousOrCritical(page: Page): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  return violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')})`);
-}
-
-// ADR-001 §16 "Фокусът се вижда": the element with the focus matches :focus-visible and looks different from itself
-// without the focus (its outline, ring or edge).
-async function focusIsVisible(page: Page): Promise<{ ok: boolean; what: string }> {
-  return page.evaluate(() => {
-    const el = document.activeElement;
-    if (!(el instanceof HTMLElement) || el === document.body) return { ok: false, what: 'the focus is on <body>' };
-    const look = (e: HTMLElement) => {
-      const s = getComputedStyle(e);
-      return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow, s.borderColor, s.backgroundColor, s.textDecorationColor].join('|');
-    };
-    const what = `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40)}"`;
-    const focused = look(el);
-    const visible = el.matches(':focus-visible');
-    el.blur();
-    const unfocused = look(el);
-    el.focus();
-    return { ok: visible && focused !== unfocused, what };
-  });
-}
-
-async function focusedLabel(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const el = document.activeElement;
-    if (!(el instanceof HTMLElement)) return '';
-    const id = el.getAttribute('id');
-    const label = id === null ? null : document.querySelector(`label[for="${id}"]`);
-    return (label?.textContent ?? el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
-  });
-}
-
-async function scrollsSideways(page: Page): Promise<boolean> {
-  return page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 }
 
 test('К11: the two steps with the keyboard only: the focus is visible, after "Намери" it is on the first empty field, and axe finds nothing "serious" or "critical"', async ({ page, kantora }) => {
