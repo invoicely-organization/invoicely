@@ -16,7 +16,7 @@ import { accessToken } from '../support/registration';
 import type { LoginCredentials } from '../support/kantora';
 import {
   addColleague, box, C, call, CARD_URL, companiesOf, companyIdFromUrl, createCompany, EIK, field, FIRMA_A, FIRMA_B,
-  openAddCompany, postCompany, saveButton, typeDate, typeEik, type Answer,
+  findEik, openAddCompany, postCompany, saveButton, typeDate, type Answer,
 } from '../support/companies';
 import {
   accountRow, chartOf, chartPath, corrections, expectedPeriods, expectStackToday, fiscalYearsOf, KINDS, monthRow,
@@ -69,6 +69,7 @@ test('К1: at 00:30 Sofia time on 01.12.2026 (30.11.2026, 22:30 UTC) "Дата �
     await clock.set(new Date('2026-11-30T22:30:00.000Z')); // К1: "30.11.2026, 22:30 UTC"
     await enter(page, m);
     await openAddCompany(page);
+    await findEik(page, EIK.firmaD); // INV-210: "Дата на старт" is on the step "Данни", after "Намери"
     await expect(box(page, C.startDate)).toHaveValue('01.12.2026'); // К1
   } finally {
     await clock.set(new Date(DEFAULT_NOW));
@@ -119,7 +120,7 @@ test('К4: "Регистрирана на" 15.03.2026 with start 15.03.2026 give
   const m = await maria(kantora);
   await enter(page, m);
   await openAddCompany(page);
-  await typeEik(page, EIK.firmaD); // the fake VIES has no data: by hand
+  await findEik(page, EIK.firmaD); // the fake VIES has no data: by hand, on the step "Данни" (INV-210)
   await box(page, C.name).fill('Фирма Д ООД');
   await typeDate(page, C.startDate, '15.03.2026'); // К4
   await typeDate(page, P.registeredOn, '15.03.2026'); // К4
@@ -263,7 +264,7 @@ test('К9: 31.11.2026 shows "Невалидна дата", 01.01.2027 (on 30.11.
   const m = await maria(kantora);
   await enter(page, m);
   await openAddCompany(page);
-  await typeEik(page, EIK.firmaD);
+  await findEik(page, EIK.firmaD); // the step "Данни" of INV-210
   await box(page, C.name).fill('Фирма Д ООД');
   for (const [date, text] of [
     ['31.11.2026', P.invalidDate],
@@ -288,7 +289,7 @@ test('К10: "Регистрирана на" after the start date shows "Не м�
   });
   await enter(page, m);
   await openAddCompany(page);
-  await typeEik(page, EIK.firmaD);
+  await findEik(page, EIK.firmaD); // the step "Данни" of INV-210
   await box(page, C.name).fill('Фирма Д ООД');
   await typeDate(page, C.startDate, '01.09.2026'); // S-07 step 3
   await typeDate(page, P.registeredOn, '15.09.2026');

@@ -10,7 +10,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { toast as sonnerToast } from 'sonner';
 import type { ReactElement } from 'react';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('../../shared/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../shared/auth')>();
@@ -429,4 +429,80 @@ test('К14: the message "Фирма Г ЕООД е добавена." is a toast
   await waitFor(() => expect(window.location.pathname).toBe(`/c/${NEW_ID}`), WAIT);
   expect(screen.getByText(T.added)).toBeTruthy(); // still there on the card of the company
   expect(message.closest('main')).toBeNull(); // over the screen, not a part of it
+});
+
+// INV-83 "Фирмата тръгва от датата на старт": "Дата на старт" and "Регистрирана на" on the step "Данни" (К1, К4, К9,
+// К10), with the texts of the task. "Днес" is fixed: only Date is replaced, the timers run. The same against the real
+// api: e2e/scenarios/inv83-start.spec.ts and s07-start.spec.ts.
+describe('INV-83: the start date on the step "Данни"', { timeout: 30_000 }, () => {
+  const INV83 = {
+    registeredOn: 'Регистрирана на',
+    invalidDate: 'Невалидна дата', // К9
+    tooLate: 'Датата на старт може да е най-късно до края на следващия месец', // К9
+    tooEarly: 'Датата на старт може да е най-рано 01.01.2026', // К9
+    registeredAfter: 'Не може да е след датата на старт', // К10
+  };
+
+  function typeDate(label: string, text: string): void {
+    type(label, text);
+    fireEvent.blur(box(label));
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('К1: at 00:30 on 01.12.2026 in Sofia (30.11.2026, 22:30 UTC) "Дата на старт" is 01.12.2026', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-30T22:30:00.000Z') });
+    await openAddCompany();
+    await find(EIK.firmaD);
+    expect(box('Дата на старт').value).toBe('01.12.2026'); // К1
+    expect(box(INV83.registeredOn).value).toBe(''); // "Регистрирана на" is optional
+  });
+
+  test('К9: 31.11.2026, 01.01.2027 and 01.12.2025 each say why under "Дата на старт", and "Запиши" is not active', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-30T08:00:00.000Z') }); // "днес е 30.11.2026"
+    await openAddCompany();
+    await find(EIK.firmaD);
+    type('Име', 'Фирма Д ООД');
+    for (const [text, message] of [
+      ['31.11.2026', INV83.invalidDate],
+      ['01.01.2027', INV83.tooLate],
+      ['01.12.2025', INV83.tooEarly],
+    ] as const) {
+      typeDate('Дата на старт', text);
+      await waitFor(() => expect(describedBy('Дата на старт')).toContain(message), WAIT); // К9: под полето
+      expect(button(T.save).disabled).toBe(true); // К9: „Запиши“ не е активен
+    }
+    typeDate('Дата на старт', '31.12.2026'); // the last day allowed on 30.11.2026
+    await waitFor(() => expect(button(T.save).disabled).toBe(false), WAIT);
+    expect(state.posts).toHaveLength(0);
+  });
+
+  test('К10: "Регистрирана на" after the start date says "Не може да е след датата на старт" and nothing is saved', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-30T08:00:00.000Z') });
+    await openAddCompany();
+    await find(EIK.firmaD);
+    type('Име', 'Фирма Д ООД');
+    typeDate('Дата на старт', '01.09.2026');
+    typeDate(INV83.registeredOn, '15.09.2026');
+    await waitFor(() => expect(describedBy(INV83.registeredOn)).toContain(INV83.registeredAfter), WAIT); // К10
+    expect(button(T.save).disabled).toBe(true);
+    fireEvent.submit(box('Име').closest('form') ?? document.body); // Enter in a field submits the form too
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(state.posts).toHaveLength(0); // К10: "нищо не се записва"
+  });
+
+  test('К4: "Регистрирана на" 15.03.2026 with the start 15.03.2026 goes with the POST as registeredOn', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-30T08:00:00.000Z') });
+    await openAddCompany();
+    await find(EIK.firmaD);
+    type('Име', 'Фирма Д ООД');
+    typeDate('Дата на старт', '15.03.2026');
+    typeDate(INV83.registeredOn, '15.03.2026');
+    await waitFor(() => expect(button(T.save).disabled).toBe(false), WAIT);
+    fireEvent.click(button(T.save));
+    await waitFor(() => expect(state.posts).toHaveLength(1), WAIT);
+    expect(state.posts[0]).toMatchObject({ startDate: '2026-03-15', registeredOn: '2026-03-15' }); // К4
+  });
 });

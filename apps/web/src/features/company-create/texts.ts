@@ -1,5 +1,5 @@
 // Texts of "Добави фирма" (ADR-001 "14. Текстове и език"): the fields and the errors of INV-82 (the table of "Какво
-// правим"), the two steps and the message after the save of INV-210 (К1–К6).
+// правим"), the two steps and the message after the save of INV-210 (К1–К6), "Регистрирана на" of INV-83.
 export const companyCreateTexts = {
   eik: 'ЕИК',
   find: 'Намери',
@@ -22,6 +22,8 @@ export const companyCreateTexts = {
   phone: 'Телефон',
   email: 'Имейл',
   startDate: 'Дата на старт',
+  // INV-83: optional, for a brand new company; the first fiscal year starts on it when it is in the year of the start.
+  registeredOn: 'Регистрирана на',
   save: 'Запиши',
   added: (name: string) => `${name} е добавена.`,
   required: 'Задължително поле',

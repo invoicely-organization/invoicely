@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlertIcon } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
-import { type Company, companyKeys } from '../../entities/company';
+import { type Company, companyKeys, type StartDateIssues, startDateIssues } from '../../entities/company';
 import { ApiError, apiFetch, useIntent } from '../../shared/api';
 import { applyApiErrors, companyNavItems, DateInput, FormErrorSummary, FormField } from '../../shared/components';
 import { todaySofia } from '../../shared/date';
@@ -16,13 +16,15 @@ import { FoundInVies } from './found-in-vies';
 import { companyCreateTexts as t } from './texts';
 
 type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postalCode' | 'region' | 'country' | 'phone' | 'email';
-type DateField = 'vatRegisteredFrom' | 'startDate';
+type DateField = 'vatRegisteredFrom' | 'startDate' | 'registeredOn';
+// The dates of the start of the company (INV-83): their limits are checked while they are typed (К9, К10).
+type StartField = 'startDate' | 'registeredOn';
 type CompanyData = Record<TextField, string> & Record<DateField, string | null>;
 
 const ADDRESS_FIELDS: readonly TextField[] = ['street', 'streetNo', 'city', 'postalCode', 'region', 'country'];
 const CONTACT_FIELDS: readonly TextField[] = ['phone', 'email'];
 
-// "По подразбиране 1-во число на текущия месец" (INV-82, the table).
+// "По подразбиране 1-во число на текущия месец" по софийско време (INV-82 and INV-83, the table; INV-83 К1).
 function firstOfMonth(): string {
   return `${todaySofia().slice(0, 8)}01`;
 }
@@ -53,6 +55,7 @@ function bodyOf(eik: string, v: CompanyData) {
     phone: emptyToNull(v.phone),
     email: emptyToNull(v.email),
     startDate: v.startDate,
+    registeredOn: v.registeredOn,
   };
 }
 
@@ -72,7 +75,7 @@ interface CompanyDataStepProps {
 // the address by parts is typed by hand. The form organisms of INV-111 (ADR-001 §11): each error under its field, the
 // first wrong field focused, the summary at the top with the errors without a field; the duplicate, which needs a link
 // to the company, is at the top too. The save is the POST of INV-82 with one Idempotency-Key per intent; after it come
-// the toast "{име} е добавена." and the screen of К7 (К6, К14).
+// the toast "{име} е добавена." and the screen of К7 (К6, К14). Under "Дата на старт" is "Регистрирана на" (INV-83).
 export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataStepProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -84,12 +87,23 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       vatRegisteredFrom: null,
       street: '', streetNo: '', city: '', postalCode: '', region: '', country: 'BG', phone: '', email: '',
       startDate: firstOfMonth(),
+      registeredOn: null,
     },
   });
   const { control, formState, handleSubmit, register, watch } = form;
   const values = watch();
   const intent = useIntent(bodyOf(found.eik, values));
   const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
+  // INV-83 К9, К10: the limits of the start date and "Регистрирана на" not after it, said under the field while they are
+  // typed, with "Запиши" not active; a text that is not a date is said by DateInput itself and stops "Запиши" too. An
+  // empty start date is "Задължително поле" on "Запиши" (INV-210 К8), so it does not stop the button.
+  const [wrongText, setWrongText] = useState<Partial<Record<StartField, boolean>>>({});
+  const startIssues: StartDateIssues = values.startDate === null ? {} : startDateIssues(values.startDate, values.registeredOn);
+  const startBlocked =
+    startIssues.startDate !== undefined ||
+    startIssues.registeredOn !== undefined ||
+    wrongText.startDate === true ||
+    wrongText.registeredOn === true;
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
   const formElement = useRef<HTMLFormElement>(null);
@@ -144,6 +158,15 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
     }
   });
 
+  // A start date against its limits is not sent, whatever submits the form (INV-83 К9, К10: "нищо не се записва").
+  function onSubmit(event: FormEvent<HTMLFormElement>): void {
+    if (startBlocked) {
+      event.preventDefault();
+      return;
+    }
+    void save(event);
+  }
+
   function textField(field: TextField) {
     const hint = field === 'name' && viesName !== null && values.name === viesName ? t.fromVies : undefined;
     const rules = field === 'name' ? { validate: required } : undefined;
@@ -156,14 +179,17 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
 
   function dateField(field: DateField) {
     const rules = field === 'startDate' ? { validate: required } : {};
+    const live = field === 'vatRegisteredFrom' ? undefined : startIssues[field];
+    const onTextValidity =
+      field === 'vatRegisteredFrom' ? undefined : (valid: boolean) => setWrongText((prev) => ({ ...prev, [field]: !valid }));
     return (
       <Controller
         control={control}
         name={field}
         rules={rules}
         render={({ field: props, fieldState }) => (
-          <FormField name={field} label={t[field]} error={fieldState.error?.message}>
-            <DateInput {...props} />
+          <FormField name={field} label={t[field]} error={live ?? fieldState.error?.message}>
+            <DateInput {...props} onTextValidity={onTextValidity} />
           </FormField>
         )}
       />
@@ -171,7 +197,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
   }
 
   return (
-    <form ref={formElement} className="flex flex-col gap-4" noValidate onSubmit={(event) => void save(event)}>
+    <form ref={formElement} className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
       <FormErrorSummary errors={formState.errors} />
       {duplicate !== null && (
         <Alert ref={duplicateBox} tabIndex={-1} variant="destructive" className="outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -201,7 +227,8 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       {ADDRESS_FIELDS.map(textField)}
       {CONTACT_FIELDS.map(textField)}
       {dateField('startDate')}
-      <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
+      {dateField('registeredOn')}
+      <Button type="submit" size="lg" disabled={pending || startBlocked} aria-busy={pending}>
         {t.save}
       </Button>
     </form>

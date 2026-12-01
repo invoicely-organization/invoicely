@@ -6,4 +6,7 @@ export type { Company, CompanyFieldsValues, Dashboard, DashboardCompany, EikLook
 export { CompanySection } from './company-section';
 export { CompanySectionNav } from './company-section-nav';
 export type { CompanySectionKey } from './company-section-nav';
+// The rules of the start date for the forms (INV-83 К9, К10): the schema of packages/shared on today.
+export { startDateIssues } from './company-start';
+export type { StartDateIssues } from './company-start';
 export { companyTexts } from './texts';

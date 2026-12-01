@@ -3,7 +3,7 @@
 // The contract is at the top of e2e/support/periods.ts.
 import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
-import { box, C, CARD_URL, companyIdFromUrl, EIK, openAddCompany, saveButton, typeDate, typeEik } from '../support/companies';
+import { box, C, CARD_URL, companyIdFromUrl, EIK, findEik, openAddCompany, saveButton, typeDate } from '../support/companies';
 import {
   accountRow, expectStackToday, monthRow, monthShown, openSection, P, periodsPath,
 } from '../support/periods';
@@ -15,10 +15,11 @@ test('S-07 Новата фирма тръгва от датата на стар�
   const maria = await kantora({ name: 'Кантора А', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-a.test' });
   let companyId = '';
 
-  await test.step('1. Влизам като Мария и натискам „Добави фирма“: „Дата на старт“ е 01.11.2026', async () => {
+  await test.step('1. Влизам като Мария, натискам „Добави фирма“, въвеждам ЕИК-а на Фирма Д и „Намери“: „Дата на старт“ е 01.11.2026', async () => {
     await page.goto(web('/'));
     await logIn(page, maria);
     await openAddCompany(page);
+    await findEik(page, EIK.firmaD); // INV-210: the fields are on the step "Данни"; the fake VIES has no data
     await expect(box(page, C.startDate)).toHaveValue('01.11.2026'); // INV-83 К1
   });
 
@@ -37,10 +38,9 @@ test('S-07 Новата фирма тръгва от датата на стар�
     await expect(page.getByText(P.registeredAfter, { exact: true })).toBeVisible(); // К10
   });
 
-  await test.step('4. Махам „Регистрирана на“, ЕИК и име на ръка, „Запиши“, „Периоди“: 09.2026 до 12.2026, двата вида, „отворен“; година 2026 от 01.01.2026 до 31.12.2026', async () => {
+  await test.step('4. Махам „Регистрирана на“, попълвам името на ръка (ЕИК-ът е от стъпка 1), „Запиши“, „Периоди“: 09.2026 до 12.2026, двата вида, „отворен“; година 2026 от 01.01.2026 до 31.12.2026', async () => {
     await box(page, P.registeredOn).fill('');
     await box(page, P.registeredOn).press('Tab');
-    await typeEik(page, EIK.firmaD); // the fake VIES has no data
     await box(page, C.name).fill('Фирма Д ООД');
     await saveButton(page).click();
     await expect(page).toHaveURL(CARD_URL);
