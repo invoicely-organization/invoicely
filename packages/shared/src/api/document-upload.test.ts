@@ -356,6 +356,12 @@ describe('К3: the request schema of POST /documents/manual, with today 01.12.20
     expect(fieldIssues(manualSchema(), value, 'grossCents').map((i) => i.message)).toContain(MSG_REQUIRED); // К3
   });
 
+  test('К3: a null grossCents also answers „Задължително поле“', () => {
+    today(TODAY_SOFIA_MORNING);
+    const value = { ...MANUAL_EXAMPLE, grossCents: null };
+    expect(fieldIssues(manualSchema(), value, 'grossCents').map((i) => i.message)).toEqual([MSG_REQUIRED]);
+  });
+
   test('К3: today is the date in Sofia: at 00:30 on 01.12.2026 Sofia time (22:30 UTC on 30.11) 2026-12-01 passes', () => {
     today('2026-11-30T22:30:00Z'); // ADR-001 §6 todaySofia: 01.12.2026, 00:30 in Sofia
     expect(manualSchema().safeParse({ ...MANUAL_EXAMPLE, issueDate: '2026-12-01' }).success).toBe(true); // "не в бъдещето"

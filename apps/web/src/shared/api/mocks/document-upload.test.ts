@@ -21,6 +21,7 @@ import { getResponse, type HttpHandler } from 'msw';
 import { describe, expect, test } from 'vitest';
 import { DOCUMENT_STATUSES, responseIssues, routes, type ApiRoute } from '@invoicely/shared';
 import { apiBaseUrl } from '../../../config';
+import { documentMockIds } from './document';
 import { documentUploadVariants } from './document-upload.mocks';
 import { handlers } from './handlers';
 
@@ -204,7 +205,7 @@ describe('К7: the named variants of mocks/document-upload', () => {
     expect(answer.status).toBe(200);
     const b = asRecord(answer.body);
     expect(b['alreadyUploaded']).toBe(true); // К7
-    expect(String(b['documentId'])).toMatch(UUID); // К7 "documentId на фактурата от „Телеком Тест ЕАД“"
+    expect(b['documentId']).toBe(documentMockIds.reviewDone); // К7 "documentId на фактурата от „Телеком Тест ЕАД“"
     expect(String(b['fileId'])).toMatch(UUID);
     expect(b['uploadUrl']).toBeNull(); // "uploadUrl или празно": nothing to upload
   });
@@ -241,7 +242,7 @@ describe('К7: the named variants of mocks/document-upload', () => {
     const error = asRecord(asRecord(answer.body)['error']);
     expect(error['code']).toBe('FILE_ALREADY_HAS_DOCUMENT'); // К7
     expect(error['message']).toBe(MSG_ALREADY_HAS_DOCUMENT); // the table of codes
-    expect(String(asRecord(error['details'])['documentId'])).toMatch(UUID); // "(с details.documentId)"
+    expect(asRecord(error['details'])['documentId']).toBe(documentMockIds.reviewDone); // "(с details.documentId)"
   });
 
   test('К7: storage-not-configured: upload-url answers 503 STORAGE_NOT_CONFIGURED', async () => {

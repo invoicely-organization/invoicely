@@ -14,6 +14,7 @@ import {
   jobParamsSchema,
 } from '@invoicely/shared';
 import { http, HttpResponse, type HttpHandler } from 'msw';
+import { documentMockIds } from './document';
 
 // The mocks of the upload of a document (INV-133): POST /files/upload-url, the PUT of the file on the signed address,
 // POST /documents and GET /jobs/{jobId} for the extraction. Made-up data: the invoice № 0000004512 of „Телеком Тест
@@ -27,8 +28,9 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 export const STORAGE_ORIGIN = 'https://storage.example.supabase.co/';
 const STORAGE_UPLOAD = `${STORAGE_ORIGIN}storage/v1/object/upload/sign/files`;
 
-// The document of the invoice of „Телеком Тест ЕАД“, which the file of the variants "already uploaded" belongs to.
-export const TELEKOM_INVOICE_DOCUMENT_ID = '0193e4f0-2b3c-7d4e-8f50-6a7b8c9d0e11';
+// The document of the invoice of „Телеком Тест ЕАД“ (mocks/document.ts, INV-116), which the file of the variants
+// "already uploaded" belongs to: GET /documents/{id} of the mocks finds it.
+const TELEKOM_INVOICE_DOCUMENT_ID = documentMockIds.reviewDone;
 const TELEKOM_FILE_ID = '0193e4f0-2b3c-7d4e-8f50-6a7b8c9d0e12';
 
 // The statuses a job answers on its successive GETs; the last one stays.
@@ -81,8 +83,9 @@ function documentsHandler(statuses: readonly JobStatus[]) {
   return http.post(DOCUMENTS, async ({ request }) => {
     const missing = withoutKey(request);
     if (missing !== null) return missing;
-    const input = createDocumentRequestSchema.safeParse(await bodyOf(request));
-    if (!input.success) return validationFailed(fieldErrorsOf(input.error));
+    const body = await bodyOf(request);
+    const input = createDocumentRequestSchema.safeParse(body);
+    if (!input.success) return validationFailed(fieldErrorsOf(input.error, body));
     return HttpResponse.json(createJob(crypto.randomUUID(), statuses), { status: 202 });
   });
 }
@@ -105,8 +108,9 @@ export const documentUploadHandlers: readonly HttpHandler[] = [
   http.post(UPLOAD_URL, async ({ request, params }) => {
     const missing = withoutKey(request);
     if (missing !== null) return missing;
-    const input = fileUploadUrlRequestSchema.safeParse(await bodyOf(request));
-    if (!input.success) return validationFailed(fieldErrorsOf(input.error));
+    const body = await bodyOf(request);
+    const input = fileUploadUrlRequestSchema.safeParse(body);
+    if (!input.success) return validationFailed(fieldErrorsOf(input.error, body));
     const fileId = crypto.randomUUID();
     const companyId = encodeURIComponent(String(params['companyId']));
     return uploadAnswer({
@@ -124,7 +128,7 @@ export const documentUploadHandlers: readonly HttpHandler[] = [
 
   http.get(JOB, ({ params }) => {
     const path = jobParamsSchema.safeParse(params);
-    if (!path.success) return validationFailed(fieldErrorsOf(path.error));
+    if (!path.success) return validationFailed(fieldErrorsOf(path.error, params));
     const job = jobs.get(path.data.jobId);
     if (job === undefined) return errorAnswer(404, 'NOT_FOUND', 'Операцията не е намерена');
     const status = job.statuses[Math.min(job.reads, job.statuses.length - 1)] ?? 'queued';

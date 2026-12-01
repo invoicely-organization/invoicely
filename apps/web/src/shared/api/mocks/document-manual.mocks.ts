@@ -25,7 +25,7 @@ export const documentManualHandlers: readonly HttpHandler[] = [
     if (missing !== null) return missing;
     const body: unknown = await request.json().catch(() => null);
     const input = manualDocumentRequestSchema.safeParse(body);
-    if (!input.success) return validationFailed(fieldErrorsOf(input.error));
+    if (!input.success) return validationFailed(fieldErrorsOf(input.error, body));
     const answer: ManualDocumentCreated = { documentId: crypto.randomUUID() };
     return HttpResponse.json(answer, { status: 201 });
   }),

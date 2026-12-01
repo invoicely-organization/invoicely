@@ -95,6 +95,27 @@ describe('К8: the mock of POST /documents/manual', () => {
   });
 });
 
+describe('an empty required field of POST /documents/manual', () => {
+  // "Празно задължително поле дава съществуващия код с „Задължително поле“": the code REQUIRED of INV-116.
+  const REQUIRED = { path: 'grossCents', code: 'REQUIRED', message: 'Задължително поле' };
+
+  test.each([
+    ['missing', Object.fromEntries(Object.entries(MANUAL_EXAMPLE).filter(([k]) => k !== 'grossCents'))],
+    ['null', { ...MANUAL_EXAMPLE, grossCents: null }],
+  ])('a %s grossCents answers 400 VALIDATION_FAILED with REQUIRED and „Задължително поле“', async (_name, body) => {
+    const answer = await createManual(body);
+    expect(answer.status).toBe(400);
+    expect(fieldsOf(answer.body)).toEqual([REQUIRED]);
+    expect(responseIssues(route(), answer.status, answer.body)).toEqual([]);
+  });
+
+  test('a description of spaces only answers REQUIRED on description', async () => {
+    const answer = await createManual({ ...MANUAL_EXAMPLE, description: '   ' });
+    expect(answer.status).toBe(400);
+    expect(fieldsOf(answer.body)).toEqual([{ path: 'description', code: 'REQUIRED', message: 'Задължително поле' }]);
+  });
+});
+
 describe('К9: every answer of mocks/document-manual passes the schema of its route', () => {
   test('К9: the valid expense', async () => {
     const answer = await createManual(MANUAL_EXAMPLE);

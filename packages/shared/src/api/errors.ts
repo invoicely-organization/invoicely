@@ -122,19 +122,23 @@ export const fieldErrorSchema = z.object({
 });
 export type FieldError = z.infer<typeof fieldErrorSchema>;
 
-// The field errors of a failed parse, for `details.fields`: the code of the contract that a check gives in
-// `params.code` (UNSUPPORTED_FILE_TYPE, ...); REQUIRED for a missing or empty required field (its message is
-// „Задължително поле“, as in the document of INV-116); else the code of zod.
-export function fieldErrorsOf(error: z.ZodError): FieldError[] {
+function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
+  return path.reduce<unknown>((v, key) => (v !== null && typeof v === 'object' ? Reflect.get(v, key) : undefined), input);
+}
+
+// The field errors of a failed parse of `input`, for `details.fields`: the code of the contract that a check gives in
+// `params.code` (UNSUPPORTED_FILE_TYPE, ...); REQUIRED with „Задължително поле“ for a field that is missing, null or
+// blank in `input` (as in the document of INV-116); else the code of zod.
+export function fieldErrorsOf(error: z.ZodError, input: unknown): FieldError[] {
   return error.issues.map((issue) => {
+    const path = issue.path.map(String).join('.');
     const params: unknown = 'params' in issue ? issue.params : undefined;
     const own = params !== null && typeof params === 'object' && 'code' in params ? params.code : undefined;
-    const required = issue.message === REQUIRED_FIELD_MESSAGE;
-    return {
-      path: issue.path.map(String).join('.'),
-      code: typeof own === 'string' ? own : required ? 'REQUIRED' : issue.code,
-      message: issue.message,
-    };
+    if (typeof own === 'string') return { path, code: own, message: issue.message };
+    const value = valueAt(input, issue.path);
+    const empty = value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+    if (empty) return { path, code: 'REQUIRED', message: REQUIRED_FIELD_MESSAGE };
+    return { path, code: issue.code, message: issue.message };
   });
 }
 

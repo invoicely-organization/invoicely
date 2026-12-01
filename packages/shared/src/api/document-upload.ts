@@ -18,7 +18,7 @@ export const PAYMENT_METHODS = ['card', 'cash', 'bank'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 // The texts of the field errors (ADR-002 §8: the messages are in Bulgarian). „Задължително поле“ is
-// REQUIRED_FIELD_MESSAGE of primitives.ts; `fieldErrorsOf` gives it the code REQUIRED (as the document of INV-116).
+// REQUIRED_FIELD_MESSAGE of primitives.ts; `fieldErrorsOf` gives an empty field the code REQUIRED (as the document of INV-116).
 export const UNSUPPORTED_FILE_TYPE_MESSAGE = 'Форматът не се поддържа. Качи PDF, JPG или PNG.';
 export const FILE_TOO_LARGE_MESSAGE = 'Файлът е над 20 MB.';
 export const FILE_EMPTY_MESSAGE = 'Файлът е празен.';
@@ -30,9 +30,9 @@ export const FILE_ALREADY_HAS_DOCUMENT_MESSAGE = 'Този файл вече е 
 const MIN_DESCRIPTION_LENGTH = 10;
 const MAX_DESCRIPTION_LENGTH = 500;
 
-// A missing field answers "Задължително поле"; any other wrong value keeps the message of its check.
+// A missing or null field answers "Задължително поле"; any other wrong value keeps the message of its check.
 function requiredError(issue: { input?: unknown }): string | undefined {
-  return issue.input === undefined ? REQUIRED_FIELD_MESSAGE : undefined;
+  return issue.input === undefined || issue.input === null ? REQUIRED_FIELD_MESSAGE : undefined;
 }
 
 // Today in Sofia as YYYY-MM-DD (ADR-001 §6: the accounting date is text, never a JavaScript Date).
