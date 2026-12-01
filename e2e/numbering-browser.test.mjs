@@ -304,10 +304,13 @@ describe('INV-161 К11: the screen "Номерация" with the keyboard only, 
   const focusInDialog = (page) =>
     page.evaluate(() => document.activeElement?.closest('[role="dialog"], [role="alertdialog"]') !== null);
 
-  // Tab until `isTarget(label)` is true in the browser; every stop on the way is checked for a visible focus.
+  // Tab until `isTarget(label)` is true in the browser; every stop on the way is checked for a visible focus. A Tab
+  // past the last element of the page leaves the document (the focus is on <body>): that is not a stop of the screen,
+  // so it is not checked (К11 and ADR-001 §16 ask a visible focus on the screen, not a focus trap on the page).
   async function tabTo(page, isTarget, arg, problems, max = 40) {
     for (let i = 0; i < max; i++) {
       await page.keyboard.press('Tab');
+      if (await page.evaluate(() => document.activeElement === null || document.activeElement === document.body)) continue;
       const r = await focusIsVisible(page);
       if (!r.ok) problems.push(`Tab ${i + 1}: no visible focus on ${r.what}`);
       if (await page.evaluate(isTarget, arg)) return true;
