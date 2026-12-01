@@ -55,7 +55,8 @@
   --input: 222.4 7.8% 57.5%;
   /*
    * The eight colours of the firms (the small square next to a firm's name, bg-firm-1 … bg-firm-8): the prototype's
-   * --color-firm-1 … -8, eight hues 45° apart. White on each is at least 4.79:1.
+   * --color-firm-1 … -8 of the light theme (there 45° apart in OKLCH, not in these HSL values). White on each is at
+   * least 4.79:1.
    */
   --firm-1: 1.7 46.8% 45.7%;
   --firm-2: 33.5 100% 30.2%;
