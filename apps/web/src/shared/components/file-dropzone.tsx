@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type RefObject } from 'react';
 import { CameraIcon, UploadIcon } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -54,7 +54,15 @@ export function FileDropzone({
     event.target.value = '';
   };
 
-  const onDragEnter = (event: DragEvent<HTMLDivElement>) => {
+  // ADR-001 §16, INV-105 К11: Enter and Space open the choice of files at once, on the key press itself. A button
+  // reacts to Space only when the key is released, a step later than to Enter; here both keys take the same path.
+  const openOnKey = (input: RefObject<HTMLInputElement | null>) => (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!disabled && !event.repeat) input.current?.click();
+  };
+
+  const onDragEnter =(event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     dragDepth.current += 1;
     if (!disabled) setDragging(true);
@@ -88,11 +96,11 @@ export function FileDropzone({
     >
       <UploadIcon className="size-8 text-muted-foreground" aria-hidden="true" />
       <p className="text-sm text-muted-foreground">{fileDropzoneTexts.prompt}</p>
-      <Button type="button" variant="outline" className="hidden md:inline-flex" disabled={disabled} onClick={() => chooseRef.current?.click()}>
+      <Button type="button" variant="outline" className="hidden md:inline-flex" disabled={disabled} onClick={() => chooseRef.current?.click()} onKeyDown={openOnKey(chooseRef)}>
         <UploadIcon aria-hidden="true" />
         {fileDropzoneTexts.choose}
       </Button>
-      <Button type="button" variant="outline" className="md:hidden" disabled={disabled} onClick={() => cameraRef.current?.click()}>
+      <Button type="button" variant="outline" className="md:hidden" disabled={disabled} onClick={() => cameraRef.current?.click()} onKeyDown={openOnKey(cameraRef)}>
         <CameraIcon aria-hidden="true" />
         {fileDropzoneTexts.camera}
       </Button>
