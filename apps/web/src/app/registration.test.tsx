@@ -18,7 +18,7 @@
 //   updatedAt and updatedBy { id, fullName } (ADR-002 §8; ADR-001 §11: "кой и кога го е променил");
 // - the top bar is the page's banner; the screen "Кантора" opens from a link, button or menu item named "Кантора" (or
 //   the "Кантора: …" in the top bar), and has the field "Име на кантората" and the button "Запиши".
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
@@ -356,8 +356,18 @@ async function errorUnder(label: string, text: string): Promise<void> {
 
 const squash = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
+// INV-109 К21, К24: „Кантора: {име}“ is a row of the menu of the avatar, not a pill of the top bar. Opens the menu,
+// waits for the row, closes the menu.
 async function topBarShows(text: string): Promise<void> {
-  await waitFor(() => expect(squash(screen.getByRole('banner').textContent)).toContain(text), WAIT);
+  await waitFor(() => expect(screen.getByRole('banner').querySelector('[aria-haspopup="menu"]')).not.toBeNull(), WAIT);
+  expect(squash(screen.getByRole('banner').textContent)).not.toContain(text);
+  const trigger = screen.getByRole('banner').querySelector<HTMLElement>('[aria-haspopup="menu"]');
+  if (trigger === null) throw new Error('no menu of the avatar');
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  const menu = await screen.findByRole('menu', undefined, WAIT);
+  await waitFor(() => expect(within(menu).queryAllByRole('menuitem').map((e) => squash(e.textContent))).toContain(text), WAIT);
+  fireEvent.keyDown(menu, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull(), WAIT);
 }
 
 async function logIn(email: string, password: string): Promise<void> {

@@ -15,8 +15,7 @@ import { getAuthUser, newPassword, signUp, uniqueEmail } from '../support/kantor
 import { sofia } from '../support/clock';
 import { toDashboard } from '../support/companies';
 import {
-  accessToken, api, MARIA_NAME, NEW_WORKSPACE_NAME, openRegistration, openWorkspaceScreen, R, register,
-  registrationForm, topBar, workspacesOf,
+  accessToken, api, expectWorkspaceInAvatarMenu, MARIA_NAME, NEW_WORKSPACE_NAME, openRegistration, openWorkspaceScreen, R, register, registrationForm, workspacesOf,
 } from '../support/registration';
 import type { Page } from '@playwright/test';
 
@@ -98,7 +97,7 @@ test('К4: after the confirmation and the login the top bar shows "Кантор�
   const m = await registeredAndConfirmed(mail.confirmationLink);
   await page.goto(web('/'));
   await logIn(page, m);
-  await expect(topBar(page)).toContainText(R.workspaceOf(MARIA_NAME)); // К4
+  await expectWorkspaceInAvatarMenu(page, MARIA_NAME); // INV-109 К21 (in the menu of the avatar); К4
   await toDashboard(page); // INV-211 К8
   await expect(page.getByText(R.noCompanies)).toBeVisible(); // К4
 });
@@ -127,12 +126,12 @@ test('К6: after "Изход" and a new login it is the same workspace and no ne
   const m = await registeredAndConfirmed(mail.confirmationLink);
   await page.goto(web('/'));
   await logIn(page, m);
-  await expect(topBar(page)).toContainText(R.workspaceOf(MARIA_NAME));
+  await expectWorkspaceInAvatarMenu(page, MARIA_NAME); // INV-109 К21: in the menu of the avatar
   const before = await workspacesOf(m.userId);
   expect(before).toHaveLength(1);
   await logOut(page);
   await logIn(page, m);
-  await expect(topBar(page)).toContainText(R.workspaceOf(MARIA_NAME)); // К6: "същата кантора"
+  await expectWorkspaceInAvatarMenu(page, MARIA_NAME); // INV-109 К21 (in the menu of the avatar); К6: "същата кантора"
   const after = await workspacesOf(m.userId);
   expect(after.map((w) => w.id)).toEqual(before.map((w) => w.id)); // К6: "нова не се създава"
   expect((await counts(m.userId))?.workspaces).toBe(1);
@@ -183,9 +182,9 @@ test('К10: renaming the workspace to "Счетоводна кантора Те�
   await openWorkspaceScreen(page);
   await page.getByLabel(R.workspaceName, { exact: true }).fill(NEW_WORKSPACE_NAME);
   await page.getByRole('button', { name: R.save, exact: true }).click();
-  await expect(topBar(page)).toContainText(R.workspaceOf(NEW_WORKSPACE_NAME)); // К10
+  await expectWorkspaceInAvatarMenu(page, NEW_WORKSPACE_NAME); // INV-109 К21 (in the menu of the avatar); К10
   await page.reload();
-  await expect(topBar(page)).toContainText(R.workspaceOf(NEW_WORKSPACE_NAME)); // К10: "и след презареждане"
+  await expectWorkspaceInAvatarMenu(page, NEW_WORKSPACE_NAME); // INV-109 К21 (in the menu of the avatar); К10: "и след презареждане"
   expect((await workspacesOf(k.userId))[0]?.name).toBe(NEW_WORKSPACE_NAME);
 });
 
@@ -228,7 +227,7 @@ test('К12: a save over a name changed in another tab gets 409 VERSION_CONFLICT,
     await openWorkspaceScreen(tabB);
     await tabB.getByLabel(R.workspaceName, { exact: true }).fill(OTHER_NAME);
     await tabB.getByRole('button', { name: R.save, exact: true }).click();
-    await expect(topBar(tabB)).toContainText(R.workspaceOf(OTHER_NAME));
+    await expectWorkspaceInAvatarMenu(tabB, OTHER_NAME); // INV-109 К21: in the menu of the avatar
   } finally {
     await other.close();
   }
@@ -291,5 +290,5 @@ test('К15: the test account of INV-68 sees "Кантора: Тестова ка
   // Locally `account` is the seed "Тестова кантора" (INV-94 К8); on staging it is the test account (step 5, by hand).
   await page.goto(web('/'));
   await logIn(page, account);
-  await expect(topBar(page)).toContainText(R.workspaceOf('Тестова кантора')); // К15
+  await expectWorkspaceInAvatarMenu(page, 'Тестова кантора'); // INV-109 К21 (in the menu of the avatar); К15
 });

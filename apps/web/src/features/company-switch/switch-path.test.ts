@@ -33,11 +33,13 @@ test('К3: from the card of Фирма А (with or without the last slash) to th
   expect(switchPath(`/c/${A}/`, B)).toBe(`/c/${B}`);
 });
 
-test('К3: outside a firm (the dashboard, „Кантора“, „Добави фирма“) the choice opens the card of the firm', () => {
-  expect(switchPath('/', B)).toBe(`/c/${B}`);
-  expect(switchPath('/workspace', B)).toBe(`/c/${B}`);
-  expect(switchPath('/workspace/team', B)).toBe(`/c/${B}`);
-  expect(switchPath('/companies/new', B)).toBe(`/c/${B}`);
+// INV-109 К23 changes the choice outside a firm: the firm opens on „Задачи“ (/c/B/tasks) while that point of its menu
+// is on (shared/components company-nav-items.ts), as from the list of the dashboard.
+test('INV-109 К23: outside a firm (the dashboard, „Кантора“, „Добави фирма“) the choice opens „Задачи“ of the firm', () => {
+  expect(switchPath('/', B)).toBe(`/c/${B}/tasks`);
+  expect(switchPath('/workspace', B)).toBe(`/c/${B}/tasks`);
+  expect(switchPath('/workspace/team', B)).toBe(`/c/${B}/tasks`);
+  expect(switchPath('/companies/new', B)).toBe(`/c/${B}/tasks`);
 });
 
 test('К3: the id of the new firm goes into the address as one safe part', () => {

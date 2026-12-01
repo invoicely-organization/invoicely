@@ -1,7 +1,7 @@
 // INV-80: helpers for the registration on the local stack: a login to Supabase Auth for a token (the api side of the
 // criteria), the api with that token, the workspace of a user in the database, and the screens of the registration and
 // of "Кантора" in the browser. Texts exactly as in the criteria of INV-80.
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { query } from './db';
 import { anonKey, apiUrl, supabaseUrl } from './env';
 
@@ -113,6 +113,17 @@ export async function register(page: Page, name: string, email: string, password
 
 export function topBar(page: Page) {
   return page.getByRole('banner');
+}
+
+// INV-109 К21, К24: „Кантора: {име}“ is a row of the menu of the avatar (the trigger with aria-haspopup="menu" in the
+// top bar), and the top bar itself has no pill „Кантора: …“. Opens the menu, waits for the row, closes the menu.
+export async function expectWorkspaceInAvatarMenu(page: Page, name: string): Promise<void> {
+  await expect(topBar(page)).not.toContainText(R.workspaceOf(name));
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await topBar(page).locator('[aria-haspopup="menu"]').first().click();
+  await expect(page.getByRole('menuitem', { name: R.workspaceOf(name), exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
 // The screen "Кантора": a link or button "Кантора", an item "Кантора" of the avatar menu (INV-100 К2), or the
