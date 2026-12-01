@@ -119,7 +119,8 @@ test('К20, К21, К23, К18: at 1280 px one row; the avatar menu holds „Ка�
 
   await test.step('К23 (INV-90 К3): from „Данни на фирмата“ of Фирма А ЕООД the switch leads to „Данни на фирмата“ of Фирма Б ООД', async () => {
     await page.goto(web(`/c/${idA}`));
-    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: FIRMA_A.name })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Данни на фирмата' })).toBeVisible(); // INV-217 К1
+    await expect(page.getByRole('main').getByText(FIRMA_A.name).first()).toBeVisible();
     await openMenu(page);
     await menuSearch(page).fill(FIRMA_B.name);
     await firmRow(page, FIRMA_B.name).click();

@@ -235,7 +235,8 @@ test('К23: chosen in the switcher on „Кантора“ and on „Добав�
 
 test('К23 (INV-90 К3): from „Данни на фирмата“ of Фирма А ЕООД the switch leads to „Данни на фирмата“ of Фирма Б ООД', async () => {
   await openApp(card(FIRMA_A));
-  await screen.findByRole('heading', { level: 1, name: FIRMA_A.companyName }, WAIT);
+  await screen.findByRole('heading', { level: 1, name: 'Данни на фирмата' }, WAIT); // the card (INV-217 К1)
+  await within(screen.getByRole('main')).findByText(new RegExp(FIRMA_A.companyName), {}, WAIT);
   await chooseInSwitcher(FIRMA_B.companyName);
   await waitFor(() => expect(window.location.pathname).toBe(card(FIRMA_B)), WAIT);
 });

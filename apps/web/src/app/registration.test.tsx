@@ -357,16 +357,21 @@ async function errorUnder(label: string, text: string): Promise<void> {
 const squash = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 // INV-109 К21, К24: „Кантора: {име}“ is a row of the menu of the avatar, not a pill of the top bar. Opens the menu,
-// waits for the row, closes the menu.
+// waits for the row, closes the menu. As the scenarios do (e2e/support/registration.ts), it first waits for the screen:
+// a screen that comes after the login takes the focus to its field, and an open menu closes when the focus leaves it.
 async function topBarShows(text: string): Promise<void> {
   await waitFor(() => expect(screen.getByRole('banner').querySelector('[aria-haspopup="menu"]')).not.toBeNull(), WAIT);
+  // As a person: first the screen under the top bar, then the menu of the avatar.
+  await waitFor(() => expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 1 }).length).toBeGreaterThan(0), WAIT);
   expect(squash(screen.getByRole('banner').textContent)).not.toContain(text);
-  const trigger = screen.getByRole('banner').querySelector<HTMLElement>('[aria-haspopup="menu"]');
-  if (trigger === null) throw new Error('no menu of the avatar');
-  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
-  const menu = await screen.findByRole('menu', undefined, WAIT);
-  await waitFor(() => expect(within(menu).queryAllByRole('menuitem').map((e) => squash(e.textContent))).toContain(text), WAIT);
-  fireEvent.keyDown(menu, { key: 'Escape' });
+  await waitFor(() => {
+    const trigger = screen.getByRole('banner').querySelector<HTMLElement>('[aria-haspopup="menu"]');
+    if (trigger === null) throw new Error('no menu of the avatar');
+    if (screen.queryByRole('menu') === null) fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const menu = screen.getByRole('menu');
+    expect(within(menu).queryAllByRole('menuitem').map((e) => squash(e.textContent))).toContain(text);
+  }, WAIT);
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull(), WAIT);
 }
 
@@ -390,8 +395,7 @@ async function openWorkspaceScreen(): Promise<void> {
     const menu = screen.getByRole('banner').querySelector('[aria-haspopup="menu"]');
     let item: HTMLElement | undefined;
     if (menu instanceof HTMLElement) {
-      fireEvent.pointerDown(menu, { button: 0, ctrlKey: false });
-      fireEvent.keyDown(menu, { key: 'Enter' });
+      fireEvent.keyDown(menu, { key: 'ArrowDown' }); // opens the menu of Radix (INV-109 К21: „Кантора: …“ is in it)
       item = await waitFor(() => {
         const found = screen.queryAllByRole('menuitem').find((e) => squash(e.textContent).startsWith(T.workspaceScreen));
         if (!found) throw new Error('no menu item "Кантора"');
