@@ -10,7 +10,7 @@
 // opened by the pill of shared/ui FirmPill (aria-haspopup="dialog") in the top bar; each group of firms is a list named
 // by its label.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
@@ -83,6 +83,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const state = {
   companies: ALL as readonly Firm[],
+  dashboardDelayMs: 0,
   queries: [] as string[],
   requests: [] as string[],
 };
@@ -100,7 +101,8 @@ const forbidden = () => HttpResponse.json({ error: { code: 'FORBIDDEN', message:
 
 const server = setupServer(
   http.get(`${API_URL}/api/v1/me`, () => HttpResponse.json(ME)),
-  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, ({ request }) => {
+  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, async ({ request }) => {
+    if (state.dashboardDelayMs > 0) await delay(state.dashboardDelayMs);
     const q = new URL(request.url).searchParams.get('q') ?? '';
     state.queries.push(q);
     const needle = q.trim().toLocaleLowerCase('bg');
@@ -133,6 +135,7 @@ afterAll(() => {
 
 beforeEach(() => {
   state.companies = ALL;
+  state.dashboardDelayMs = 0;
   state.queries = [];
   state.requests = [];
   window.localStorage.clear();
@@ -227,6 +230,21 @@ test('К1: on every section of a firm (/c/$companyId/...) the switcher shows the
   await switcherReads(FIRMA_B.companyName);
   await openApp(`${card(FIRMA_B)}/chart-accounts`);
   await switcherReads(FIRMA_B.companyName);
+});
+
+test('К1: on a screen of a firm the pill never says „Всички фирми“ while the firms load: it waits, then shows the name', async () => {
+  state.dashboardDelayMs = 400;
+  await openApp(card(FIRMA_A));
+  await waitFor(() => expect(banner().querySelector('[data-slot="skeleton"]')).not.toBeNull(), WAIT);
+  expect(within(banner()).queryByText(T.allFirms)).toBeNull();
+  await switcherReads(FIRMA_A.companyName);
+  expect(banner().querySelector('[data-slot="skeleton"]')).toBeNull();
+});
+
+test('К1: on the address of a firm the user does not see, the pill shows „Всички фирми“, not the firm', async () => {
+  await openApp(card(FOREIGN));
+  await switcherReads(T.allFirms);
+  expect(within(banner()).queryByText(FOREIGN.companyName)).toBeNull();
 });
 
 test('К2: „фирма б“ (a part of the name, any case) or the ЕИК shows only the matches, through GET /workspaces/{workspaceId}/dashboard?q= and no other route', async () => {
@@ -433,7 +451,7 @@ test('К13: under the name of a firm is its ЕИК: „ЕИК 203456783“', asy
 test('К14, К15: on every screen after the login the top starts with the logo (the mark and „Invoicely“, a link to /) and right after it the pill of the switcher', async () => {
   for (const path of ['/', '/workspace', '/workspace/team', '/companies/new', card(FIRMA_A), `${card(FIRMA_A)}/periods`]) {
     await openApp(path);
-    await waitFor(() => expect(banner().querySelectorAll('a, button').length).toBeGreaterThan(1), WAIT);
+    await waitFor(() => expect(switcher()).toBeTruthy(), WAIT); // on a firm it comes with the name (К1)
     const [logo, next] = [...banner().querySelectorAll<HTMLElement>('a, button')];
     expect(logo?.tagName, path).toBe('A');
     expect(logo?.textContent, path).toBe(T.product);
@@ -477,12 +495,18 @@ test('К16: the menu is not a modal dialog (the page behind stays), with „По
   expect(allFirmsRow(box).getAttribute('aria-current')).toBeNull();
 });
 
-test('К16: on the dashboard „Всички фирми“ is the marked row', async () => {
+test('К16: on the dashboard „Всички фирми“ is the marked row; on „Кантора“ no row is marked', async () => {
   await openApp('/');
   await switcherReads(T.allFirms);
   const box = await openMenu();
   expect(allFirmsRow(box).getAttribute('aria-current')).toBe('true');
   for (const f of ALL) expect(row(box, f).getAttribute('aria-current')).toBeNull();
+
+  await openApp('/workspace');
+  await switcherReads(T.allFirms);
+  const other = await openMenu();
+  expect(allFirmsRow(other).getAttribute('aria-current')).toBeNull();
+  for (const f of ALL) expect(row(other, f).getAttribute('aria-current')).toBeNull();
 });
 
 test('К17: the choice of a firm or of „Всички фирми“ closes the panel', async () => {

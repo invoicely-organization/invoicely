@@ -7,6 +7,7 @@ import { FirmDot } from '../../shared/ui/firm-dot';
 import { FirmPill } from '../../shared/ui/firm-pill';
 import { Popover, PopoverContent, PopoverTrigger } from '../../shared/ui/popover';
 import { SearchField } from '../../shared/ui/search-field';
+import { Skeleton } from '../../shared/ui/skeleton';
 import { recentCompanyIds, rememberCompany } from './recent-companies';
 import { switchPath } from './switch-path';
 import { companySwitchTexts as t } from './texts';
@@ -149,6 +150,12 @@ export function CompanySwitch() {
     );
   }
 
+  // К1: on the address of a firm the pill waits for the name rather than say „Всички фирми“ there; a firm the user does
+  // not see (or a failed answer) leaves „Всички фирми“.
+  if (companyId !== undefined && firms === undefined && !me.isError && !all.isError) {
+    return <Skeleton className="h-10 w-40 rounded-full bg-card" />;
+  }
+
   return (
     <Popover open={open} onOpenChange={change}>
       <PopoverTrigger asChild>
@@ -169,7 +176,7 @@ export function CompanySwitch() {
         <button
           type="button"
           data-switch-stop
-          aria-current={companyId === undefined ? 'true' : undefined}
+          aria-current={pathname === '/' ? 'true' : undefined}
           className={ROW}
           onClick={() => choose('/')}
         >
