@@ -7,5 +7,5 @@ export { JobsModule } from './jobs.module.js';
 export { checksRunDataOf, companyIdOf, Jobs } from './jobs.js';
 export type { ChecksRunData, JobHandler, JobsOptions, JobTx, TakenJob } from './jobs.js';
 export { jobLog, safeErrorText } from './job-log.js';
-export { DEAD_LETTER_QUEUE, QUEUES } from './queues.js';
+export { CHECKS_DEBOUNCE_SECONDS, DEAD_LETTER_QUEUE, QUEUES } from './queues.js';
 export type { QueueName } from './queues.js';

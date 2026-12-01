@@ -35,3 +35,21 @@ describe('К14: the setting that turns the background jobs on in the api', () =>
     expect(() => readConfig({ ...BASE, JOBS_ENABLED: 'yes' })).toThrow(/JOBS_ENABLED/);
   });
 });
+
+// К8: checks.run starts 30 s after the first change (ADR-002 §6 правило 5). The test runs give a shorter start with
+// CHECKS_DEBOUNCE_SECONDS, so a scenario does not wait 30 s at every step; staging and production do not set it.
+describe('К8: the start of checks.run after a change', () => {
+  test('К8: without the variable it is 30 s', () => {
+    expect(readConfig({ ...BASE })).toMatchObject({ checksDebounceSeconds: 30 }); // ADR-002 §6 правило 5
+  });
+
+  test('a test run gives a shorter one', () => {
+    expect(readConfig({ ...BASE, CHECKS_DEBOUNCE_SECONDS: '3' })).toMatchObject({ checksDebounceSeconds: 3 });
+  });
+
+  test('another value stops the start and names the variable', () => {
+    for (const value of ['0', 'abc', '2.5', '301']) {
+      expect(() => readConfig({ ...BASE, CHECKS_DEBOUNCE_SECONDS: value })).toThrow(/CHECKS_DEBOUNCE_SECONDS/);
+    }
+  });
+});

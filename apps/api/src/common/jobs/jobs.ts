@@ -5,7 +5,6 @@ import type { QueryResultRow } from 'pg';
 import { z } from 'zod';
 import { jobLog, safeErrorText } from './job-log.js';
 import {
-  CHECKS_DEBOUNCE_SECONDS,
   type QueueName,
   QUEUES,
   SCHEDULE_TIME_ZONE,
@@ -19,6 +18,8 @@ export interface JobsOptions {
   readonly databaseUrl: string;
   // This process takes the jobs (JOBS_ENABLED). Sending does not depend on it.
   readonly enabled: boolean;
+  // checks.run starts this many seconds after the first change (CHECKS_DEBOUNCE_SECONDS; ADR-002 §6 правило 5).
+  readonly checksDebounceSeconds: number;
 }
 
 // The transaction of the change that sends a job: the job is written in it, so a change that is rolled back leaves no
@@ -150,7 +151,7 @@ export class Jobs {
       { ...data, reason },
       {
         singletonKey: `${tx.companyId}:${period ?? 'company'}`,
-        startAfter: CHECKS_DEBOUNCE_SECONDS,
+        startAfter: this.options.checksDebounceSeconds,
         db: { executeSql: async (text, values) => ({ rows: await tx.query(text, values) }) },
       },
     );

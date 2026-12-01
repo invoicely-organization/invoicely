@@ -1,6 +1,7 @@
 // INV-84 "Фоновите задачи в api и първата проверка: липсващи данни на фирмата": one test per criterion К1–К13 against
-// the local stack (the api with the background jobs on, the web, the database). К14 and К15 need their own api process:
-// e2e/jobs-process.test.mjs. К16 is the scenario S-08 in s08-lipsvashti-danni.spec.ts. The pure parts (the check, the
+// the local stack (the api with the background jobs on, the web, the database). The stack starts checks.run 3 s after a
+// change (CHECKS_DEBOUNCE_SECONDS, tools/e2e/stack.mjs), not 30 s. К8 (the 30 s), К14 and К15 need their own api
+// process: e2e/jobs-process.test.mjs. К16 is the scenario S-08 in s08-lipsvashti-danni.spec.ts. The pure parts (the check, the
 // four rules and S11, the queue settings) are in packages/domain/src/checks and apps/api/src/{modules/checks,common/jobs}.
 // The contract these tests assume is at the top of e2e/support/findings.ts.
 import type { Page } from '@playwright/test';
@@ -166,34 +167,20 @@ test('К7: after the auto-close (К4), deleting the city gives a new open findin
   expect(all[1]?.id).not.toBe(first.id); // К7: "с ново id"
 });
 
-test('К8: five changes of the company in 20 seconds run checks.run with key {companyId}:company once, about 30 s after the first change', async ({ kantora }) => {
-  test.setTimeout(240_000);
-  const { token, id } = await setup(kantora);
-  await waitChecksRan(id, '-infinity'); // the run of the creation is over
-  const since = await dbNow();
-  const firstAt = Date.parse(since);
-  for (let i = 1; i <= 5; i += 1) {
-    await patch(token, id, { phone: `+359 32 000 01${i}` }); // К8: "сменя фирмата 5 пъти"
-    if (i < 5) await new Promise((r) => setTimeout(r, 4_000)); // 5 changes within 20 s
-  }
-  await waitChecksRan(id, since, 120_000);
-  await new Promise((r) => setTimeout(r, 15_000)); // nothing else comes after it
-  const jobs = await checksJobs(id, since);
-  expect(jobs).toHaveLength(1); // К8: "върви веднъж"
-  const startedAt = Date.parse(jobs[0]?.startedOn ?? '');
-  const delayS = (startedAt - firstAt) / 1000;
-  // К8: "около 30 s след първата промяна" (ADR-002 §6 правило 5: "с начало след 30 s"); pg-boss polls every few s.
-  expect(delayS).toBeGreaterThanOrEqual(28);
-  expect(delayS).toBeLessThanOrEqual(45);
-});
-
 test('К9: the company has exactly one open finding company.missing-invoice-data: the database refuses a second open one for the same key', async ({ kantora }) => {
   test.setTimeout(180_000);
   const { token, id } = await setup(kantora);
   const f = await waitOpen(id);
   // Many changes close together: several runs for one company.
+  const since = await dbNow();
   for (let i = 1; i <= 3; i += 1) await patch(token, id, { phone: `+359 32 000 02${i}` });
-  await new Promise((r) => setTimeout(r, 45_000));
+  // The runs of these changes are over.
+  await expect
+    .poll(async () => {
+      const jobs = await checksJobs(id, since);
+      return jobs.length > 0 && jobs.every((j) => j.state === 'completed');
+    }, { timeout: 60_000, intervals: [1000] })
+    .toBe(true);
   expect((await findingsOf(id)).filter((x) => x.status === 'open').map((x) => x.id)).toEqual([f.id]); // К9 "точно една"
   // ADR-010 / ADR-003 §18: a unique key (company, code, fingerprint) among the open findings, so two parallel runs
   // cannot make two. The second open row of a parallel run is refused by the database (unique_violation 23505).
@@ -226,7 +213,7 @@ test('К10: when the save of the company is refused (409 VERSION_CONFLICT), no c
   expect(r.status).toBe(409); // К10
   expect(errorCode(r)).toBe('VERSION_CONFLICT');
   expect(await checksJobs(id, since)).toEqual([]); // К10: "в опашката не остава checks.run"
-  await new Promise((res) => setTimeout(res, 40_000));
+  await new Promise((res) => setTimeout(res, 10_000)); // past the start of a job (3 s in the stack)
   expect(await checksJobs(id, since)).toEqual([]);
 });
 

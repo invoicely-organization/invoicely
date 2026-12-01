@@ -38,7 +38,8 @@ comes from, it names the ADR by its title.
     findings by the four rules of ADR-010 in `findings-reconcile.ts`) and `checks.dead-letter` (the finding `job.failed`
     and the error line in the log); `modules/audit`: the handler of `audit.partitions`. `common/jobs` is pg-boss in the
     process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
-    (default `true`; `false` sends jobs but takes none) says whether this process takes them; the queues and their
+    (default `true`; `false` sends jobs but takes none) says whether this process takes them, `CHECKS_DEBOUNCE_SECONDS`
+    (default 30; only the test runs shorten it) when `checks.run` starts after a change; the queues and their
     settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
     the api listens and `Jobs.stop` on SIGTERM; `Jobs.enqueueChecks(tx, period, reason)` is the only sender of
     `checks.run`, in the transaction of the change. A job works in `Database.withSystemCompanyTx` (one company, no

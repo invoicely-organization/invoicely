@@ -63,7 +63,8 @@ export const SCHEDULES: readonly { readonly queue: QueueName; readonly cron: str
 ];
 export const SCHEDULE_TIME_ZONE = 'Europe/Sofia';
 
-// ADR-002 §6 правило 5: checks.run starts 30 s after the first change, so many changes give one run.
+// ADR-002 §6 правило 5: checks.run starts 30 s after the first change, so many changes give one run. The default of
+// CHECKS_DEBOUNCE_SECONDS of common/config.
 export const CHECKS_DEBOUNCE_SECONDS = 30;
 
 // ADR-013 "Спиране без загуба": on SIGTERM the running jobs are waited for at most this long.
