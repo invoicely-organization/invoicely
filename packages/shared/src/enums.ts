@@ -133,3 +133,19 @@ export const UNITS = [
 ] as const;
 export type Unit = (typeof UNITS)[number];
 export type UnitCode = Unit['code'];
+
+// The kinds of a period (ADR-005 §1, ADR-003 §14): the accounting month and the VAT month, locked separately.
+export const PERIOD_KINDS = ['accounting', 'vat'] as const;
+export type PeriodKind = (typeof PERIOD_KINDS)[number];
+
+// The status of a fiscal year (ADR-003 §3): closed after the approved annual statement.
+export const FISCAL_YEAR_STATUSES = ['open', 'closed'] as const;
+export type FiscalYearStatus = (typeof FISCAL_YEAR_STATUSES)[number];
+
+// The kind of an account for SAF-T (ADR-003 §9, ADR-012 §1 т. 1): active, passive or both („двойна“).
+export const CHART_ACCOUNT_TYPES = ['active', 'passive', 'bifunctional'] as const;
+export type ChartAccountType = (typeof CHART_ACCOUNT_TYPES)[number];
+
+// What an account is kept by, besides its code (ADR-003 §9 `analytics`).
+export const CHART_ANALYTICS = ['counterparty', 'employee', 'vehicle', 'none'] as const;
+export type ChartAnalytics = (typeof CHART_ANALYTICS)[number];

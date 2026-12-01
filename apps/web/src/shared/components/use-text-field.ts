@@ -27,6 +27,9 @@ interface Options<V> {
   readonly format: (value: V) => string;
   readonly describedBy?: string | undefined;
   readonly ariaInvalid?: boolean | 'true' | 'false' | undefined;
+  // Told whether the text is a value or empty (true) or not a value (false), on every change: both give the form null,
+  // so a form that must stop on a wrong text (INV-83 К9) learns it here.
+  readonly onTextValidity?: ((valid: boolean) => void) | undefined;
 }
 
 /**
@@ -59,6 +62,7 @@ export function useTextField<V>(options: Options<V>) {
     const next = event.target.value;
     setText(next);
     const parsed = parse(next);
+    options.onTextValidity?.(parsed.ok);
     if (parsed.ok) {
       setMessage(null);
       emit(parsed.value);
@@ -79,6 +83,7 @@ export function useTextField<V>(options: Options<V>) {
   const setValue = (next: V) => {
     setText(format(next));
     setMessage(null);
+    options.onTextValidity?.(true);
     emit(next);
   };
 

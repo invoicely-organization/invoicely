@@ -65,6 +65,12 @@ export function formatDate(iso: string): string {
   return p === null ? iso : `${pad2(p.day)}.${pad2(p.month)}.${String(p.year).padStart(4, '0')}`;
 }
 
+/** "2026-10" as "10.2026", the period in a table (ADR-001 §7). A text that is not a period is returned as it is. */
+export function formatPeriod(period: string): string {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
+  return m === null ? period : `${m[2] ?? ''}.${m[1] ?? ''}`;
+}
+
 /** "2026-10" plus `n` months: addMonths("2026-10", 1) is "2026-11", addMonths("2026-01", -1) is "2025-12". */
 export function addMonths(period: string, n: number): string {
   const m = /^(\d{4})-(\d{2})$/.exec(period);

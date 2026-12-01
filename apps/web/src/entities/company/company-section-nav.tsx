@@ -1,0 +1,32 @@
+import { Link } from '@tanstack/react-router';
+import { Button } from '../../shared/ui/button';
+import { companyTexts } from './texts';
+
+export type CompanySectionKey = keyof typeof companyTexts.sections;
+
+const SECTIONS = [
+  { key: 'data', to: '/c/$companyId' },
+  { key: 'periods', to: '/c/$companyId/periods' },
+  { key: 'chart', to: '/c/$companyId/chart-accounts' },
+] as const satisfies readonly { key: CompanySectionKey; to: string }[];
+
+interface CompanySectionNavProps {
+  readonly companyId: string;
+  readonly current: CompanySectionKey;
+}
+
+// The sections of the card of a company (INV-83): its data, „Периоди“ and „Сметкоплан“, each at its own address under
+// /c/$companyId (ADR-001 §3). The current one is marked for the eye and for a screen reader.
+export function CompanySectionNav({ companyId, current }: CompanySectionNavProps) {
+  return (
+    <nav aria-label={companyTexts.sectionsLabel} className="flex flex-wrap gap-2">
+      {SECTIONS.map((section) => (
+        <Button key={section.key} asChild size="sm" variant={section.key === current ? 'inverse' : 'outline'}>
+          <Link to={section.to} params={{ companyId }} aria-current={section.key === current ? 'page' : undefined}>
+            {companyTexts.sections[section.key]}
+          </Link>
+        </Button>
+      ))}
+    </nav>
+  );
+}
