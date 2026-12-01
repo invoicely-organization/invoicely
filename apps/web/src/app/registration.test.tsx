@@ -7,8 +7,9 @@
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - the app reads VITE_API_URL, VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (as on main) and registers with
 //   supabase-js `signUp` (POST /auth/v1/signup), sending the name typed into "Име" in the user's metadata (`data`);
-// - on the login screen a link or button "Регистрация"; the registration form has fields labelled "Име", "Имейл",
-//   "Парола" and the button "Регистрирай се"; an error under a field is tied to it with aria-describedby (ADR-001 §16);
+// - on the login screen a link or button "Създай профил"; the registration form has fields labelled "Име", "Имейл",
+//   "Парола" and the button "Създай профил" (INV-211 К1 renamed "Регистрация" and "Регистрирай се"); an error under a
+//   field is tied to it with aria-describedby (ADR-001 §16);
 // - GET /api/v1/me -> 200 { id, email, fullName, workspaces: [{ id, name, role }] } (ADR-002 §9: "потребителят,
 //   канторите му и ролята във всяка"; ADR-001 §3: workspaceId comes from GET /me);
 // - GET /api/v1/workspaces/{workspaceId} -> 200 { id, name, version, updatedAt };
@@ -42,8 +43,8 @@ const WORKSPACE_ID = '0193a2c4-7b1e-7c3d-9a40-1f2e3d4c5b80';
 
 // Texts from the criteria, exactly as written there.
 const T = {
-  register: 'Регистрация', // К1
-  registerSubmit: 'Регистрирай се', // К1
+  register: 'Създай профил', // К1; INV-211 К1 (was "Регистрация")
+  registerSubmit: 'Създай профил', // К1; INV-211 К1 (was "Регистрирай се")
   name: 'Име', // the table: "Име (регистрация)"
   email: 'Имейл', // the table: "Имейл (регистрация)"; INV-68 К1
   password: 'Парола', // the table: "Парола (регистрация)"; INV-68 К1
@@ -56,6 +57,8 @@ const T = {
   confirmFirst: 'Първо потвърди имейла си. Пратихме ти писмо.', // К3
   workspaceOf: (name: string) => `Кантора: ${name}`, // К4, К10, К15
   noCompanies: 'Още нямаш фирми', // К4
+  firstCompany: 'Добави първата си фирма', // INV-211 К3: the first screen of a workspace without companies
+  toDashboard: 'Към таблото', // INV-211 К5, К8
   workspaceScreen: 'Кантора', // "Какво правим": екран „Кантора“
   workspaceName: 'Име на кантората', // the table: "Име на кантората (екран „Кантора“)"
   save: 'Запиши', // S-02 step 6
@@ -398,7 +401,7 @@ async function loggedInAsMaria(workspaceName = MARIA.fullName): Promise<void> {
 
 describe('INV-80: registration and the workspace in the web app', { timeout: 30_000 }, () => {
   // К1 -----------------------------------------------------------------------------------------------------------
-  test('К1: "Регистрация" with "Мария Тестова", a new email and an 8+ character password shows "Пратихме ти писмо на {имейл}. Потвърди имейла и влез."', async () => {
+  test('К1: "Създай профил" with "Мария Тестова", a new email and an 8+ character password shows "Пратихме ти писмо на {имейл}. Потвърди имейла и влез."', async () => {
     await openApp();
     await openRegistration();
     await register(MARIA.fullName, MARIA.email, MARIA.password);
@@ -459,9 +462,13 @@ describe('INV-80: registration and the workspace in the web app', { timeout: 30_
   });
 
   // К4 -----------------------------------------------------------------------------------------------------------
-  test('К4: after the confirmation and the login the top bar shows "Кантора: Мария Тестова" and below it "Още нямаш фирми"', async () => {
+  // INV-211 К3, К8: a workspace without companies opens on "Добави първата си фирма"; "Към таблото" leads to the
+  // dashboard with "Още нямаш фирми".
+  test('К4: after the confirmation and the login the top bar shows "Кантора: Мария Тестова"; after "Добави първата си фирма" and "Към таблото", "Още нямаш фирми"', async () => {
     await loggedInAsMaria();
     await topBarShows(T.workspaceOf('Мария Тестова')); // К4
+    await waitFor(() => expect(screen.getByRole('heading', { name: T.firstCompany })).toBeTruthy(), WAIT); // INV-211 К3
+    fireEvent.click(screen.getByRole('link', { name: T.toDashboard })); // INV-211 К8
     await waitFor(() => expect(screen.getByText(T.noCompanies)).toBeTruthy(), WAIT); // К4
   });
 

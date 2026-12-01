@@ -43,7 +43,7 @@ export function AppLayout() {
             </Link>
           )}
           <div className="flex-1" data-slot="company-switcher" />
-          <UserMenu onLoggedOut={toLogin} />
+          <UserMenu name={me.data?.fullName} onLoggedOut={toLogin} />
         </div>
       </header>
       <main className="mx-auto max-w-content px-4 pt-7 pb-16">

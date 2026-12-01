@@ -13,6 +13,7 @@ import { isLocal, web } from '../support/env';
 import { query } from '../support/db';
 import { getAuthUser, newPassword, signUp, uniqueEmail } from '../support/kantora';
 import { sofia } from '../support/clock';
+import { toDashboard } from '../support/companies';
 import {
   accessToken, api, MARIA_NAME, NEW_WORKSPACE_NAME, openRegistration, openWorkspaceScreen, R, register,
   registrationForm, topBar, workspacesOf,
@@ -91,11 +92,14 @@ test('К3: a login before the email is confirmed shows "Първо потвър�
   await expect(loggedIn(page)).toHaveCount(0); // К3: "не влизам"
 });
 
-test('К4: after the confirmation and the login the top bar shows "Кантора: Мария Тестова" and below it "Още нямаш фирми"', async ({ page, mail }) => {
+// INV-211 К3, К8: the login of a workspace without companies opens on "Добави първата си фирма"; "Към таблото" leads to
+// the dashboard with "Още нямаш фирми".
+test('К4: after the confirmation and the login the top bar shows "Кантора: Мария Тестова"; after "Към таблото" below it "Още нямаш фирми"', async ({ page, mail }) => {
   const m = await registeredAndConfirmed(mail.confirmationLink);
   await page.goto(web('/'));
   await logIn(page, m);
   await expect(topBar(page)).toContainText(R.workspaceOf(MARIA_NAME)); // К4
+  await toDashboard(page); // INV-211 К8
   await expect(page.getByText(R.noCompanies)).toBeVisible(); // К4
 });
 

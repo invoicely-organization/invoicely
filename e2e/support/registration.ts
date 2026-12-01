@@ -6,8 +6,8 @@ import { query } from './db';
 import { anonKey, apiUrl, supabaseUrl } from './env';
 
 export const R = {
-  register: 'Регистрация', // К1
-  registerSubmit: 'Регистрирай се', // К1
+  register: 'Създай профил', // К1; INV-211 К1: the link of the login (was "Регистрация")
+  registerSubmit: 'Създай профил', // К1; INV-211 К1: the button of the form (was "Регистрирай се")
   name: 'Име', // the table "Име (регистрация)"
   email: 'Имейл', // the table "Имейл (регистрация)"
   password: 'Парола', // the table "Парола (регистрация)"
@@ -18,6 +18,7 @@ export const R = {
   confirmFirst: 'Първо потвърди имейла си. Пратихме ти писмо.', // К3
   workspaceOf: (name: string) => `Кантора: ${name}`, // К4, К10, К15
   noCompanies: 'Още нямаш фирми', // К4
+  firstCompany: 'Добави първата си фирма', // INV-211 К3: the first screen of a workspace without companies
   workspaceScreen: 'Кантора', // "Какво правим": екран „Кантора“
   workspaceName: 'Име на кантората', // the table "Име на кантората (екран „Кантора“)"
   save: 'Запиши', // S-02 step 6
@@ -93,7 +94,7 @@ export function registrationForm(page: Page) {
   };
 }
 
-// On the login screen: "Регистрация" (a link or a button).
+// On the login screen: "Създай профил" (a link or a button; INV-211 К1).
 export async function openRegistration(page: Page): Promise<void> {
   await page
     .getByRole('link', { name: R.register, exact: true })
