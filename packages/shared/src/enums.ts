@@ -149,3 +149,9 @@ export type ChartAccountType = (typeof CHART_ACCOUNT_TYPES)[number];
 // What an account is kept by, besides its code (ADR-003 §9 `analytics`).
 export const CHART_ANALYTICS = ['counterparty', 'employee', 'vehicle', 'none'] as const;
 export type ChartAnalytics = (typeof CHART_ANALYTICS)[number];
+
+// The status of a request to move a company into another workspace (ADR-003 §3 `company_transfers.status`; ADR-004
+// S12): one pending request per company, then accepted by a member of the other workspace, declined by him or cancelled
+// by a member of the workspace of the company (INV-87).
+export const COMPANY_TRANSFER_STATUSES = ['pending', 'accepted', 'declined', 'cancelled'] as const;
+export type CompanyTransferStatus = (typeof COMPANY_TRANSFER_STATUSES)[number];

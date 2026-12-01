@@ -225,6 +225,11 @@ const apiHandlers = [
     }
     return HttpResponse.json({ companies: { items: [], nextCursor: null } });
   }),
+  // INV-87: "/" also reads the requests to move a company into the workspace; a new workspace has none.
+  http.get(`${API_URL}/api/v1/workspaces/:workspaceId/transfers`, ({ request }) => {
+    if (!userOf(request) || !state.workspace) return unauthenticated();
+    return HttpResponse.json({ items: [], nextCursor: null });
+  }),
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId`, ({ request, params }) => {
     if (!userOf(request) || !state.workspace) return unauthenticated();
     if (params['workspaceId'] !== state.workspace.id) {

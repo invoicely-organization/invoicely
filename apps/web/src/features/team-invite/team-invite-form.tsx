@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
+import { emailSchema } from '@invoicely/shared';
 import { teamKeys } from '../../entities/team';
 import { ApiError, apiFetch, useIntent } from '../../shared/api';
 import { FormField } from '../../shared/components';
@@ -11,13 +11,7 @@ import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
 import { teamInviteTexts } from './texts';
 
-// INV-85, the table "Поле": the email is required and valid (the api checks the same).
-const emailSchema = z
-  .string()
-  .trim()
-  .min(1, { error: teamInviteTexts.required })
-  .pipe(z.email({ error: teamInviteTexts.invalidEmail }));
-
+// INV-85, the table "Поле": the email is required and valid; `emailSchema` of the contract, the one the api checks.
 interface CreatedInvitation {
   readonly id: string;
   readonly email: string;
