@@ -11,3 +11,5 @@
 # - 116588a…: the squash commit of INV-106 on main; the full-history scan of every PR finds the value there.
 4be65bcc7e6618cadf8bcb921691d64d8948ccec:e2e/contract-foundation.test.mjs:generic-api-key:46
 116588a5456cce185a426cb313ec3125bb93ca9a:e2e/contract-foundation.test.mjs:generic-api-key:46
+# INV-150: измислена стойност в по-ранен commit на клона; редът е нужен само докато клонът се слее със squash.
+2ff5fcdade0c5605bb29fff8556324c2332bdd35:apps/web/src/shared/api/mocks/products.test.ts:generic-api-key:23
