@@ -8,6 +8,15 @@ const SETTLE_MS = 2_000;
 // What the person does to scroll by themselves: from then on the page is theirs.
 const PERSON_SCROLLS = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
 
+// The id of the anchor; a broken one (`#%E0`) is no anchor, never an error of the frame.
+function anchorId(hash: string): string {
+  try {
+    return decodeURIComponent(hash.replace(/^#/, ''));
+  } catch {
+    return '';
+  }
+}
+
 // INV-109 К15: an address with an anchor (/c/{companyId}#bank-accounts, the row „Банкови сметки“ of „Още“) shows the
 // element of that id at the top of the window, without a scroll of the person. The screen draws it only after its data
 // has come, so the frame waits for it; until the parts above it have loaded too, it keeps it in sight, unless the person
@@ -16,7 +25,7 @@ export function useScrollToAnchor(): void {
   const { pathname, hash } = useLocation({ select: (location) => ({ pathname: location.pathname, hash: location.hash }) });
 
   useEffect(() => {
-    const id = decodeURIComponent(hash.replace(/^#/, ''));
+    const id = anchorId(hash);
     if (id === '') return undefined;
     let foundAt: number | null = null;
     let stopped = false;

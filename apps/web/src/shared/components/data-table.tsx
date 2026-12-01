@@ -201,7 +201,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
     body = (
       <Card>
         <CardContent>
-          <Table ref={tableRef} aria-label={label} aria-rowcount={virtual ? tableRows.length + 1 : undefined}>
+          <Table ref={tableRef} aria-label={label} aria-rowcount={virtual ? tableRows.length + 1 + (totals === undefined ? 0 : 1) : undefined}>
             {head}
             <TableBody ref={bodyRef}>
               {virtual && before > 0 && (

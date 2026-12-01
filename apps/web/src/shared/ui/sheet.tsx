@@ -1,6 +1,8 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { XIcon } from 'lucide-react';
+import { DialogOverlay } from './dialog';
+import { IconButton } from './icon-button';
 import { cn } from './utils';
 import { uiTexts } from './texts';
 
@@ -9,7 +11,7 @@ import { uiTexts } from './texts';
 // edge, never wider than the window less a strip of the page; the page behind is dimmed, and a click on it or Esc closes
 // the panel. ADR-001 §16: the focus stays inside while it is open and goes back when it closes (Radix does both; a
 // panel opened without SheetTrigger gives it back through `onCloseAutoFocus`). It slides in and out, unless the person
-// asks for less motion.
+// asks for less motion. The dimmed page is the one of Dialog; the close button is IconButton on the white panel.
 function Sheet(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="sheet" {...props} />;
 }
@@ -22,8 +24,9 @@ function SheetClose(props: React.ComponentProps<typeof DialogPrimitive.Close>) {
   return <DialogPrimitive.Close data-slot="sheet-close" {...props} />;
 }
 
-function SheetOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
-  return <DialogPrimitive.Overlay data-slot="sheet-overlay" className={cn('fixed inset-0 z-50 bg-foreground/40', className)} {...props} />;
+// The dimmed page behind the panel: the one of Dialog.
+function SheetOverlay(props: React.ComponentProps<typeof DialogOverlay>) {
+  return <DialogOverlay data-slot="sheet-overlay" {...props} />;
 }
 
 function SheetContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
@@ -40,9 +43,8 @@ function SheetContent({ className, children, ...props }: React.ComponentProps<ty
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-full bg-muted text-foreground outline-none hover:bg-chip focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&_svg]:size-4">
-          <XIcon aria-hidden="true" />
-          <span className="sr-only">{uiTexts.close}</span>
+        <DialogPrimitive.Close asChild>
+          <IconButton tone="secondary" icon={XIcon} label={uiTexts.close} className="absolute top-4 right-4" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
