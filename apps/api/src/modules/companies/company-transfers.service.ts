@@ -8,7 +8,7 @@ import {
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
-import { Database, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
+import { Database, isUniqueViolation, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { operationsQueries } from '../../common/jobs/index.js';
@@ -57,12 +57,6 @@ function conflict(code: 'TRANSFER_ALREADY_PENDING' | 'TRANSFER_NOT_PENDING' | 'C
 
 function notFound(): AppError {
   return new AppError({ code: 'NOT_FOUND', status: 404, message: TRANSFER_MESSAGES.notFound });
-}
-
-// A unique violation of Postgres on the constraint `name`.
-function isUniqueViolation(error: unknown, name: string): boolean {
-  if (error === null || typeof error !== 'object') return false;
-  return Reflect.get(error, 'code') === '23505' && Reflect.get(error, 'constraint') === name;
 }
 
 // Two requests at the same time, or a company with the ЕИК made in the other workspace meanwhile: the constraint of the

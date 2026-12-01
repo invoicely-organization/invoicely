@@ -5,7 +5,7 @@ import type { InvitationRole } from '@invoicely/db/workspaces';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { WEB_ORIGIN } from '../../common/config/index.js';
-import { Database, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
+import { Database, isUniqueViolation, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { noCompanyAccess, noWorkspaceAccess } from './access-errors.js';
 import * as queries from './workspaces.queries.js';
@@ -86,12 +86,6 @@ function tokenHashOf(token: string): string {
 
 function invitationView(row: repository.InvitationRow): InvitationView {
   return { id: row.id, email: row.email, role: row.role, expiresAt: row.expiresAt.toISOString() };
-}
-
-// A unique violation of Postgres on the constraint `name`.
-function isUniqueViolation(error: unknown, name: string): boolean {
-  if (error === null || typeof error !== 'object') return false;
-  return Reflect.get(error, 'code') === '23505' && Reflect.get(error, 'constraint') === name;
 }
 
 // The longest name of a workspace (INV-80, the table "Име на кантората": до 200 знака).

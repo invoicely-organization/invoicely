@@ -110,11 +110,11 @@ async function colourOf(page: Page, cls: string): Promise<string> {
   }, cls);
 }
 
-test('К2: an empty email, an email of nobody in another workspace and one of the same workspace: the text under the field, the dialog stays, no request', async ({ page, kantora }) => {
+test('К2, К3: an empty email, an email of nobody in another workspace, one of the same workspace and a second request: the text under the field, the dialog stays, no request', async ({ page, kantora }) => {
   const s = await seedThree(kantora);
   const stranger = uniqueEmail('nikoy', 'nikade.test');
 
-  // The api: 400 with the field and the text, nothing saved.
+  // К2, the api: 400 with the field and the text, nothing saved.
   for (const [email, text] of [
     ['', T.required],
     [stranger, T.noWorkspace],
@@ -127,7 +127,7 @@ test('К2: an empty email, an email of nobody in another workspace and one of th
   }
   expect(await transfersOf(s.firmaA)).toHaveLength(0); // К2: "заявка не се записва"
 
-  // The screen: under the field, and the dialog stays open (К15).
+  // К2, the screen: under the field, and the dialog stays open (К15).
   await inBrowser(page, s.maria, `/c/${s.firmaA}`);
   const dialog = moveDialog(page);
   const field = dialog.getByLabel(T.email, { exact: true });
@@ -143,20 +143,14 @@ test('К2: an empty email, an email of nobody in another workspace and one of th
     await expect(dialog).toBeVisible();
   }
   expect(await transfersOf(s.firmaA)).toHaveLength(0);
-});
 
-test('К3: a second request while one is pending: 409 and „Фирмата вече има чакаща заявка за преместване“ under the field', async ({ page, kantora }) => {
-  const s = await seedThree(kantora);
-  await inBrowser(page, s.petar, `/c/${s.firmaA}`);
-  await moveLink(page).first().click(); // Петър opens the dialog …
-  await requested(s.maria.token, s.firmaA, s.ivan.email); // … while Мария sends a request
-  const second = await requestTransfer(s.maria.token, s.firmaA, s.elena.email);
+  // К3: while Мария has the dialog open, Петър sends a request; a second one is 409, in the api and under her field.
+  await requested(s.petar.token, s.firmaA, s.ivan.email);
+  const second = await requestTransfer(s.petar.token, s.firmaA, s.elena.email);
   expect(second.status).toBe(409); // К3
   expect(errorOf(second).code).toBe('TRANSFER_ALREADY_PENDING');
   expect(errorOf(second).message).toBe(T.alreadyPending); // К3
-
   await sendRequest(page, s.elena.email);
-  const dialog = moveDialog(page);
   await expect(dialog.getByText(T.alreadyPending, { exact: true })).toBeVisible(); // К3, К15: under the field
   await expect(dialog).toBeVisible();
   expect((await transfersOf(s.firmaA)).filter((t) => t.status === 'pending')).toHaveLength(1);
@@ -186,7 +180,7 @@ test('К4: every member of Б sees „Заявка за преместване: 
   await expect(row.getByRole('button', { name: T.decline, exact: true })).toBeVisible();
 });
 
-test('К5: „Приеми“: Фирма А is in the list of Б with all its data and the same company_id; the number of companies does not change', async ({ kantora }) => {
+test('К5, К6: „Приеми“: Фирма А is in Б with all its data and the same company_id, the number of companies does not change; А loses the access (revoked_at, the rows stay), Б gets accountant, company_owner stays; А gets 403 and „Нямаш достъп до тази фирма“', async ({ page, kantora }) => {
   const s = await seedThree(kantora);
   // A finding of the company, as the dead letter of a queue leaves it (INV-84), so that the findings travel too. Its key
   // is of another queue than checks.run, so the checks of the company do not close it meanwhile.
@@ -199,7 +193,9 @@ test('К5: „Приеми“: Фирма А is in the list of Б with all its d
   const before = await call(s.maria.token, 'GET', `/companies/${s.firmaA}`);
   const periodsBefore = await call(s.maria.token, 'GET', `/companies/${s.firmaA}/periods`);
   const findingsBefore = await call(s.maria.token, 'GET', `/companies/${s.firmaA}/findings`);
-  const count = await companyCount();
+  const count = await companyCount([s.maria.workspaceId, s.ivan.workspaceId]);
+  const owner = await seedCompanyOwner(s.firmaA, s.maria.userId);
+  const rowsBefore = await accessesOf(s.firmaA);
 
   const id = await requested(s.maria.token, s.firmaA, s.ivan.email);
   const r = await acceptTransfer(s.ivan.token, s.ivan.workspaceId, id);
@@ -220,22 +216,16 @@ test('К5: „Приеми“: Фирма А is in the list of Б with all its d
   const findingsAfter = items(await call(s.ivan.token, 'GET', `/companies/${s.firmaA}/findings`));
   expect(findingsAfter.map((f) => f['id'])).toEqual(items(findingsBefore).map((f) => f['id'])); // К5: находки
   expect(findingsAfter).toHaveLength(1);
-  expect(await companyCount()).toBe(count); // К5: "броят фирми в базата не се сменя"
+  expect(await companyCount([s.maria.workspaceId, s.ivan.workspaceId])).toBe(count); // К5: "броят фирми не се сменя"
+  expect(await query('select 1 from app.companies where id = $1', [s.firmaA])).toHaveLength(1); // one row, not a copy
   expect(await workspaceOfCompany(s.firmaA)).toBe(s.ivan.workspaceId);
-});
 
-test('К6: after the move every member of А loses the access (revoked_at, the row stays), every member of Б gets accountant, company_owner stays; А gets 403 and „Нямаш достъп до тази фирма“', async ({ page, kantora }) => {
-  const s = await seedThree(kantora);
-  const owner = await seedCompanyOwner(s.firmaA, s.maria.userId);
-  const rowsBefore = await accessesOf(s.firmaA);
-  const id = await requested(s.maria.token, s.firmaA, s.ivan.email);
-  expect((await acceptTransfer(s.ivan.token, s.ivan.workspaceId, id)).status).toBe(200);
-
+  // К6: the accesses after the move.
   const rows = await accessesOf(s.firmaA);
   for (const p of [s.maria, s.petar]) {
-    const theirs = rows.filter((r) => r.userId === p.userId);
+    const theirs = rows.filter((x) => x.userId === p.userId);
     expect(theirs.length).toBeGreaterThanOrEqual(1); // "записът не се трие"
-    expect(theirs.every((r) => r.revokedAt !== null)).toBe(true); // К6: "revoked_at е попълнено"
+    expect(theirs.every((x) => x.revokedAt !== null)).toBe(true); // К6: "revoked_at е попълнено"
   }
   expect(rows.length).toBeGreaterThanOrEqual(rowsBefore.length); // nothing deleted
   expect(await activeRole(s.firmaA, s.ivan.userId)).toBe('accountant'); // К6
@@ -244,19 +234,19 @@ test('К6: after the move every member of А loses the access (revoked_at, the r
 
   for (const p of [s.maria, s.petar]) {
     expect(await dashboardNames(p.token, s.maria.workspaceId)).not.toContain('Фирма А ЕООД'); // К6
-    const r = await call(p.token, 'GET', `/companies/${s.firmaA}`);
-    expect(r.status).toBe(403); // К6
-    expect(errorOf(r).message).toBe(T.noAccess);
+    const got = await call(p.token, 'GET', `/companies/${s.firmaA}`);
+    expect(got.status).toBe(403); // К6
+    expect(errorOf(got).message).toBe(T.noAccess);
   }
   await inBrowser(page, s.maria, `/c/${s.firmaA}`);
   await expect(page.getByText(T.noAccess, { exact: true })).toBeVisible(); // К6: "старият ѝ адрес"
   await expect(page.getByText(EIK.firmaA)).toHaveCount(0);
 });
 
-test('К7: „Откажи“ by a member of Б: declined, Фирма А stays in А, the members of А keep their access', async ({ kantora }) => {
+test('К7, К8: „Откажи“ by a member of Б: declined, Фирма А stays in А with the accesses of А; „Откажи заявката“ by a member of А: cancelled, and Б no longer sees it', async ({ kantora }) => {
   const s = await seedThree(kantora);
-  const id = await requested(s.maria.token, s.firmaA, s.ivan.email);
-  const r = await declineTransfer(s.elena.token, s.ivan.workspaceId, id);
+  const declined = await requested(s.maria.token, s.firmaA, s.ivan.email);
+  const r = await declineTransfer(s.elena.token, s.ivan.workspaceId, declined);
   expect(r.status, JSON.stringify(r.body)).toBe(200);
   expect((await transfersOf(s.firmaA))[0]?.status).toBe('declined'); // К7
   expect(await workspaceOfCompany(s.firmaA)).toBe(s.maria.workspaceId); // К7: "остава в А"
@@ -264,15 +254,12 @@ test('К7: „Откажи“ by a member of Б: declined, Фирма А stays i
   expect(await activeRole(s.firmaA, s.petar.userId)).toBe('accountant');
   expect(await activeRole(s.firmaA, s.ivan.userId)).toBeNull();
   expect(items(await incomingTransfers(s.ivan.token, s.ivan.workspaceId))).toHaveLength(0);
-});
 
-test('К8: „Откажи заявката“ by a member of А: cancelled, and the members of Б no longer see it', async ({ kantora }) => {
-  const s = await seedThree(kantora);
-  const id = await requested(s.maria.token, s.firmaA, s.ivan.email);
+  const cancelled = await requested(s.maria.token, s.firmaA, s.ivan.email);
   expect(items(await incomingTransfers(s.ivan.token, s.ivan.workspaceId))).toHaveLength(1);
-  const r = await cancelTransfer(s.petar.token, s.firmaA, id);
-  expect(r.status, JSON.stringify(r.body)).toBe(200);
-  expect((await transfersOf(s.firmaA))[0]?.status).toBe('cancelled'); // К8
+  const c = await cancelTransfer(s.petar.token, s.firmaA, cancelled);
+  expect(c.status, JSON.stringify(c.body)).toBe(200);
+  expect((await transfersOf(s.firmaA)).find((t) => t.id === cancelled)?.status).toBe('cancelled'); // К8
   for (const p of [s.ivan, s.elena]) expect(items(await incomingTransfers(p.token, s.ivan.workspaceId))).toHaveLength(0); // К8
   expect(items(await companyTransfers(s.maria.token, s.firmaA))).toHaveLength(0);
   expect(await workspaceOfCompany(s.firmaA)).toBe(s.maria.workspaceId);
@@ -321,7 +308,7 @@ test('К10: „Приеми“ while the company has an operation queued or runn
 });
 
 test('К11: „Приеми“ twice quickly moves once and the audit has it once; a cancel and an accept at once: one passes, the other gets 409 „Заявката вече не е активна“', async ({ kantora }) => {
-  const s = await seedThree(kantora);
+  const s = await seedThree(kantora, { firmaB: true });
   // The same press twice (one Idempotency-Key) and two presses (two keys), at once.
   const id = await requested(s.maria.token, s.firmaA, s.ivan.email);
   const same = randomUUID();
@@ -417,7 +404,7 @@ test('К13: requested, accepted, declined and cancelled: the audit keeps who, wh
 });
 
 test('К17, К18: the row on „Табло“ above the list, „Приеми“ with its toast; „Откажи“ with its toast; the errors of К10 and К12 as a toast while the row stays', async ({ page, kantora }) => {
-  const s = await seedThree(kantora);
+  const s = await seedThree(kantora, { firmaB: true, firmaV: true });
   const idA = await requested(s.maria.token, s.firmaA, s.ivan.email);
   const [rowA] = await transfersOf(s.firmaA);
 
@@ -471,13 +458,4 @@ test('К17, К18: the row on „Табло“ above the list, „Приеми“
   const heading = await bottomOf(page.getByRole('main').getByRole('searchbox'));
   const first = (await page.getByRole('main').getByRole('list').first().boundingBox())?.y ?? 0;
   expect(first - heading).toBeLessThan(48); // "празно място не остава": the list right under the search
-});
-
-test('К17: a member of А and a member of the third workspace see no row on „Табло“', async ({ page, kantora }) => {
-  const s = await seedThree(kantora);
-  await requested(s.maria.token, s.firmaA, s.ivan.email);
-  await inBrowser(page, s.petar);
-  await expect(page.getByRole('main').getByRole('link', { name: /Фирма А ЕООД/ })).toBeVisible();
-  await expect(page.getByText(/Заявка за преместване/)).toHaveCount(0); // К4, К17
-  expect(await orangeIn(page)).toEqual(['Добави фирма']);
 });

@@ -70,17 +70,24 @@ export interface Person extends Kantora {
 }
 
 export interface Seed {
-  // Кантора А: Мария (creator) and Петър (an invited colleague), with Фирма А ЕООД and Фирма Б ООД.
+  // Кантора А: Мария (creator) and Петър (an invited colleague), with Фирма А ЕООД (and Фирма Б ООД).
   maria: Person;
   petar: Person;
-  // Кантора Б: Иван (creator) and Елена (a colleague), with Фирма В ЕООД.
+  // Кантора Б: Иван (creator) and Елена (a colleague) (with Фирма В ЕООД).
   ivan: Person;
   elena: Person;
   // The third workspace: Георги.
   georgi: Person;
   firmaA: string;
+  // Фирма Б ООД in А and Фирма В ЕООД in Б only when a test asks for them (a company costs its chart and months):
+  // empty otherwise.
   firmaB: string;
   firmaV: string;
+}
+
+export interface SeedOptions {
+  readonly firmaB?: boolean;
+  readonly firmaV?: boolean;
 }
 
 type KantoraFixture = (o?: { name?: string; fullName?: string; emailLocal?: string; emailDomain?: string }) => Promise<Kantora>;
@@ -91,7 +98,7 @@ async function withToken(k: Kantora): Promise<Person> {
 
 // The seeds "Кантора А" and "Кантора Б" of the doc, each with a second member, and a third workspace. The colleagues
 // are members before the companies are made, so the creation of a company gives them their accesses (ADR-004 т. 3).
-export async function seedThree(kantora: KantoraFixture): Promise<Seed> {
+export async function seedThree(kantora: KantoraFixture, options: SeedOptions = {}): Promise<Seed> {
   const a = await kantora({ name: 'Кантора А', fullName: PEOPLE.maria, emailLocal: 'maria', emailDomain: 'kantora-a.test' });
   const b = await kantora({ name: 'Кантора Б', fullName: PEOPLE.ivan, emailLocal: 'ivan', emailDomain: 'kantora-b.test' });
   const c = await kantora({ name: 'Кантора Трета', fullName: PEOPLE.georgi, emailLocal: 'georgi', emailDomain: 'kantora-v.test' });
@@ -104,8 +111,8 @@ export async function seedThree(kantora: KantoraFixture): Promise<Seed> {
   ]);
   const [firmaA, firmaB, firmaV] = await Promise.all([
     createCompany(maria.token, maria.workspaceId, FIRMA_A),
-    createCompany(maria.token, maria.workspaceId, FIRMA_B),
-    createCompany(ivan.token, ivan.workspaceId, FIRMA_V),
+    options.firmaB === true ? createCompany(maria.token, maria.workspaceId, FIRMA_B) : Promise.resolve(''),
+    options.firmaV === true ? createCompany(ivan.token, ivan.workspaceId, FIRMA_V) : Promise.resolve(''),
   ]);
   return { maria, petar, ivan, elena, georgi, firmaA, firmaB, firmaV };
 }
@@ -197,8 +204,12 @@ export async function workspaceOfCompany(companyId: string): Promise<string | nu
   return r?.w ?? null;
 }
 
-export async function companyCount(): Promise<number> {
-  const [r] = await query<{ n: number }>('select count(*)::int as n from app.companies');
+// The companies of the given workspaces (К5: "броят фирми не се сменя"; other scenarios add companies of their own at
+// the same time, so the count is of the workspaces of the move).
+export async function companyCount(workspaceIds: readonly string[]): Promise<number> {
+  const [r] = await query<{ n: number }>('select count(*)::int as n from app.companies where workspace_id = any($1::uuid[])', [
+    [...workspaceIds],
+  ]);
   return r?.n ?? 0;
 }
 
