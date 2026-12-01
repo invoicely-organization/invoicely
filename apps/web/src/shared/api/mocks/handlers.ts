@@ -5,12 +5,14 @@ import { bankAccountsHandlers } from './bank-accounts.mocks';
 import { categoriesHandlers } from './categories';
 import { chartAccountsHandlers } from './chart-accounts.mocks';
 import { companyMemoryHandlers } from './company-memory';
+import { counterpartiesHandlers } from './counterparties';
 import { dashboardHandlers } from './dashboard.mocks';
 import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
 import { periodsHandlers } from './periods.mocks';
 import { fxRatesHandlers } from './fx-rates.mocks';
 import { productsHandlers } from './products';
+import { registryHandlers } from './registry.mocks';
 import { sequencesHandlers } from './sequences.mocks';
 import { tasksHandlers } from './tasks.mocks';
 import { transfersHandlers } from './transfers.mocks';
@@ -42,6 +44,10 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   tasks: tasksHandlers,
   // INV-87: the move of a company into another workspace.
   transfers: transfersHandlers,
+  // INV-132: the counterparties of a company (mocks/counterparties.ts, the name the task gives) and GET
+  // /registry/eik/{eik} of INV-82.
+  counterparties: counterpartiesHandlers,
+  registry: registryHandlers,
   // INV-88: the dashboard „Табло“.
   dashboard: dashboardHandlers,
 };

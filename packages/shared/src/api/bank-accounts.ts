@@ -6,6 +6,7 @@ import {
   companyParamsSchema,
   listOf,
   momentSchema,
+  requiredOr,
   uuidSchema,
   versionSchema,
 } from './primitives.ts';
@@ -27,11 +28,6 @@ export const BANK_ACCOUNT_CURRENCY_MESSAGE = 'Избери валута от с�
 
 // EUR unless chosen otherwise: the euro is the currency of Bulgaria from 01.01.2026 (INV-92, the table).
 export const DEFAULT_BANK_ACCOUNT_CURRENCY = 'EUR';
-
-// "Задължително поле" for a missing field, else the message of the field.
-function requiredOr(message: string) {
-  return (issue: { input?: unknown }) => (issue.input === undefined ? REQUIRED_FIELD_MESSAGE : message);
-}
 
 // The IBAN as typed ("bg21 stsa 9300 0012 3456 78") is kept without spaces and in capitals, and must pass ISO 13616.
 export const ibanInputSchema = z

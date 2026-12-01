@@ -15,7 +15,7 @@
 /* global document, getComputedStyle, window */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStorybook, removeStorybookBuild, serveStorybook } from './support/storybook.mjs';
+import { buildStorybook, removeStorybookBuild, sameColour, serveStorybook } from './support/storybook.mjs';
 
 // К13: a story for every variant, with the words of the criterion next to each name.
 const STORIES = {
@@ -56,14 +56,9 @@ const PANEL_RADIUS = 20;
 const PHONE = { width: 375, height: 812 }; // ADR-001 §17
 const DESKTOP = { width: 1280, height: 800 };
 
-const rgbOf = (css) => (/rgba?\(([^)]+)\)/.exec(css)?.[1] ?? '').split(',').slice(0, 3).map((v) => Number.parseFloat(v));
-// HSL tokens round to a channel ±1 of the hex of the prototype.
+// HSL tokens round to a channel ±1 of the hex of the prototype (sameColour).
 function assertColor(css, expected, what) {
-  const got = rgbOf(css);
-  assert.ok(
-    got.length === 3 && got.every((v, i) => Math.abs(v - expected[i]) <= 1),
-    `${what}: ${css} is not rgb(${expected.join(', ')})`,
-  );
+  assert.ok(sameColour(css, expected), `${what}: ${css} is not rgb(${expected.join(', ')})`);
 }
 
 const box = (locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON());

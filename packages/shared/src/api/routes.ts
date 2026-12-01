@@ -2,6 +2,13 @@ import { createBankAccount, listBankAccounts, removeBankAccount, updateBankAccou
 import { listChartAccounts } from './chart.ts';
 import { getDashboard } from './dashboard.ts';
 import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
+import {
+  checkCounterpartyVies,
+  createCounterparty,
+  getCounterparty,
+  listCounterparties,
+  updateCounterparty,
+} from './counterparties.ts';
 import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
 import { getJob } from './jobs.ts';
 import {
@@ -15,6 +22,7 @@ import {
 import { listPeriods } from './periods.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
+import { lookupEik } from './registry.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
 import { getCompanyState, listDeadlines, listTasks, refreshCompany } from './tasks.ts';
@@ -80,6 +88,14 @@ export const routes: readonly ApiRoute[] = [
   listWorkspaceTransfers,
   acceptCompanyTransfer,
   declineCompanyTransfer,
+  // INV-132: the counterparties of a company and the check of a VAT number in VIES; GET /registry/eik/{eik} of INV-82
+  // (outside the company), described here unchanged.
+  listCounterparties,
+  createCounterparty,
+  getCounterparty,
+  updateCounterparty,
+  checkCounterpartyVies,
+  lookupEik,
   // INV-88: the dashboard "Всички фирми", the only read across the companies of a workspace (ADR-002 §5).
   getDashboard,
 ];

@@ -18,6 +18,15 @@ export function validationFailed(fields: readonly FieldError[]) {
   return errorAnswer(400, 'VALIDATION_FAILED', VALIDATION_FAILED_MESSAGE, { fields });
 }
 
+// The JSON body of a request; undefined when it has none or it is not JSON (the schema of the route then refuses it).
+export async function jsonBody(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    return undefined;
+  }
+}
+
 // ADR-002 §8: a POST that changes data asks for Idempotency-Key. The answer of a request without it, else null.
 export function withoutKey(request: Request) {
   if (request.headers.get('Idempotency-Key')) return null;

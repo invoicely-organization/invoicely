@@ -19,6 +19,8 @@ export { FormErrorSummary } from './form-error-summary';
 export { applyApiErrors } from './apply-api-errors';
 export type { ApiFieldError } from './apply-api-errors';
 export { ConfirmDialog } from './confirm-dialog';
+// INV-90 К6: a form with changes not saved asks before its page is left (ADR-001 §3).
+export { UnsavedChangesGuard } from './unsaved-changes-guard';
 // The foot of a dialog with an action; a form in a dialog uses it for its submit button (INV-92), and one run of the
 // action at a time (INV-87).
 export { DialogActions, useRunOnce } from './dialog-actions';

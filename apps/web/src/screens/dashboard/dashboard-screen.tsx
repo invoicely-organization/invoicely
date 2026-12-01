@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { Link } from '@tanstack/react-router';
-import { type DashboardFilter, type DashboardState, useDashboardPages } from '../../entities/company';
-import { currentWorkspace, useMe } from '../../entities/workspace';
+import { companyTexts, type DashboardFilter, type DashboardState, useDashboardPages } from '../../entities/company';
+import { useCurrentWorkspace } from '../../entities/workspace';
 import { IncomingTransfers } from '../../features/company-transfer';
 import { PageState } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
@@ -36,8 +36,7 @@ interface DashboardScreenProps {
 // server every 60 s and when the tab is shown again (К14). The search and the filter are of the list only, and are kept
 // in the address (the route of "/").
 export function DashboardScreen({ search, onSearchChange }: DashboardScreenProps) {
-  const me = useMe();
-  const workspaceId = currentWorkspace(me.data)?.id;
+  const { me, workspaceId, noWorkspace } = useCurrentWorkspace();
   const q = search.q ?? '';
   const filter = search.state;
   const dashboard = useDashboardPages(workspaceId, { q, state: filter });
@@ -66,21 +65,20 @@ export function DashboardScreen({ search, onSearchChange }: DashboardScreenProps
     setFilter(filter === next ? undefined : next);
   }
 
-  // A user without a workspace yet (GET /me without `workspaces`) has no firms.
-  const noWorkspace = me.data !== undefined && workspaceId === undefined;
+  // A user without a workspace yet has no firms.
   const first = dashboard.data?.pages[0];
   const companies = noWorkspace ? [] : dashboard.data?.pages.flatMap((p) => p.companies.items);
   const counts = first?.counts ?? NO_COUNTS;
 
   let body;
   if (me.isError || dashboard.isError) {
-    body = <PageState kind="error" title={t.loadError} onRetry={retry} />;
+    body = <PageState kind="error" title={companyTexts.list.loadError} onRetry={retry} />;
   } else if (companies === undefined) {
     body = <PageState kind="loading" />;
   } else {
     const list =
       companies.length === 0 ? (
-        <PageState kind="empty" title={q === '' && filter === undefined ? t.empty : t.noMatch} />
+        <PageState kind="empty" title={q === '' && filter === undefined ? companyTexts.list.empty : companyTexts.list.noMatch} />
       ) : (
         <CompanyTable companies={companies} onNearEnd={nextPage} />
       );

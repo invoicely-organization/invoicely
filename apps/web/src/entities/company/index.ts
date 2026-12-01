@@ -16,6 +16,8 @@ export type {
   ViesResult,
 } from './company-queries';
 export { CompanyStateBadge, companyStateLabel } from './company-state';
+// The firm of the address (ADR-001 §3), for the parts around the screens (INV-90: the switcher of the top bar).
+export { useCompanyId } from './use-company-id';
 // The sections of the card (INV-83): the links between them and the frame of a read-only section.
 export { CompanySection } from './company-section';
 // The answer 403 on a screen of a company (ADR-001 §11).

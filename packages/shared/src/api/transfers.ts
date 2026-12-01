@@ -9,6 +9,7 @@ import {
   versionSchema,
   workspaceParamsSchema,
 } from './primitives.ts';
+import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import type { ApiRoute } from './route.ts';
 
 // The move of a company into another workspace (INV-87; ADR-004 S12; ADR-003 §3 `company_transfers`). A member of the
@@ -64,8 +65,6 @@ export const companyTransferListQuerySchema = z.object({ status: z.enum(COMPANY_
 
 export const companyTransferParamsSchema = companyParamsSchema.extend({ transferId: uuidSchema });
 export const workspaceTransferParamsSchema = workspaceParamsSchema.extend({ transferId: uuidSchema });
-
-const IDEMPOTENCY_ERRORS = ['IDEMPOTENCY_KEY_REQUIRED', 'IDEMPOTENCY_KEY_REUSED'] as const;
 
 // "Премести в друга кантора" (К1): a pending request to the workspace of the member with the email. The company has one
 // pending request at a time (409 TRANSFER_ALREADY_PENDING).

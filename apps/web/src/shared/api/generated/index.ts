@@ -1,5 +1,6 @@
 export * from './chart/chart.ts';
 export * from './companies/companies.ts';
+export * from './counterparties/counterparties.ts';
 export * from './dashboard/dashboard.ts';
 export * from './documents/documents.ts';
 export * from './files/files.ts';

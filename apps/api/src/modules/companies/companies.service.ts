@@ -1,6 +1,12 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { FieldError } from '@invoicely/shared';
-import { checkStartDate, START_DATE_ISSUES, VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
+import type { EikLookup, FieldError } from '@invoicely/shared';
+import {
+  BG_POSTAL_CODE,
+  BG_POSTAL_CODE_MESSAGE,
+  checkStartDate,
+  START_DATE_ISSUES,
+  VALIDATION_FAILED_MESSAGE,
+} from '@invoicely/shared';
 import { firstFiscalYear, sofiaDate } from '@invoicely/domain/calendar';
 import { isValidEik, vatNumberOf } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
@@ -41,18 +47,9 @@ export interface CompanyView extends CompanyFields {
 }
 
 // GET /registry/eik/{eik} (ADR-002 §9): the check digit and the data of VIES. `vies` is null for an invalid ЕИК (VIES is
-// not asked); `vatNumber` is BG + ЕИК when VIES knows the company (INV-82 К2).
-export interface EikLookup {
-  readonly eik: string;
-  readonly valid: boolean;
-  readonly vatNumber: string | null;
-  readonly vies:
-    | { readonly status: 'found'; readonly name: string | null; readonly address: string | null }
-    | { readonly status: 'not_found' | 'unavailable' }
-    | null;
-}
-
-const POSTAL_CODE_BG = /^\d{4}$/;
+// not asked); `vatNumber` is BG + ЕИК when VIES knows the company (INV-82 К2). The form of the answer is the schema of
+// the route in the registry of packages/shared (INV-132).
+export type { EikLookup };
 
 // К7: the ЕИК is already a company of the workspace: 409 ("дубликат", ADR-002 §8) in the error format of the contract,
 // with the company in details.companyId for the link. The routes of companies are M1 routes outside the registry; the
@@ -98,8 +95,8 @@ function checkFields(eik: string, fields: Pick<CompanyFields, 'vatNumber' | 'pos
   if (fields.vatNumber !== null && fields.vatNumber !== vatNumberOf(eik)) {
     wrong.push({ path: 'vatNumber', code: 'VAT_NUMBER_NOT_BG_EIK', message: 'ДДС номерът е BG и ЕИК-ът' });
   }
-  if (fields.country === 'BG' && fields.postalCode !== null && !POSTAL_CODE_BG.test(fields.postalCode)) {
-    wrong.push({ path: 'postalCode', code: 'INVALID_POSTAL_CODE', message: 'Пощенският код е 4 цифри' });
+  if (fields.country === 'BG' && fields.postalCode !== null && !BG_POSTAL_CODE.test(fields.postalCode)) {
+    wrong.push({ path: 'postalCode', code: 'INVALID_POSTAL_CODE', message: BG_POSTAL_CODE_MESSAGE });
   }
   if (wrong.length > 0) {
     throw new AppError({ code: 'VALIDATION_FAILED', status: 400, message: VALIDATION_FAILED_MESSAGE, details: { fields: wrong } });

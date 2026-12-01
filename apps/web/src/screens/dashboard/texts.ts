@@ -15,7 +15,6 @@ export const dashboardTexts = {
   addCompany: 'Добави фирма',
   search: 'Търси фирма или ЕИК',
   clearSearch: 'Изчисти търсенето',
-  loadError: 'Таблото не се зареди',
   // К1, К24: the three tiles, their label and the line under the number.
   tilesLabel: 'Състояние на фирмите',
   tiles: {
@@ -57,10 +56,8 @@ export const dashboardTexts = {
     nssi_appendix_9: 'НОИ',
     annual_financial_statements: null,
   } satisfies Record<UpcomingRuleCode, string | null>,
-  // К26: the list; К12: its empty states.
+  // К26: the list. Its empty, no-match and error texts are entities/company `companyTexts.list` (К12; INV-90 К10).
   listLabel: 'Всички фирми',
-  empty: 'Още нямаш фирми',
-  noMatch: 'Няма фирми по търсенето',
   firm: 'Фирма',
   left: 'Какво остава',
   eik: (eik: string) => `ЕИК ${eik}`,

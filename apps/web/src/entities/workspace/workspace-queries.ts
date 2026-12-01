@@ -42,6 +42,14 @@ export function currentWorkspace(me: Me | undefined): MeWorkspace | undefined {
   return me?.workspaces?.[0];
 }
 
+// The workspace of the user and whether he has none yet (GET /me answered without `workspaces`): then the dashboard and
+// the switcher of the firm show no firms rather than wait for them (INV-88; one check for both, the review of INV-90).
+export function useCurrentWorkspace() {
+  const me = useMe();
+  const workspaceId = currentWorkspace(me.data)?.id;
+  return { me, workspaceId, noWorkspace: me.data !== undefined && workspaceId === undefined };
+}
+
 export function useWorkspace(workspaceId: string | undefined) {
   return useQuery({
     queryKey: workspaceKeys.workspace(workspaceId ?? ''),

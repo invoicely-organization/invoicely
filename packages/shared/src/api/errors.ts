@@ -60,6 +60,11 @@ export const ERROR_CODES = [
   'TRANSFER_NOT_PENDING',
   'COMPANY_HAS_RUNNING_JOBS',
   'EIK_ALREADY_IN_WORKSPACE',
+  // INV-132: the company has a counterparty with the same ЕИК or VAT number (with `details.existingId`); the
+  // counterparty has no VAT number to check in VIES; VIES did not answer in 5 seconds or answered with an error.
+  'COUNTERPARTY_EXISTS',
+  'VAT_NUMBER_MISSING',
+  'VIES_UNAVAILABLE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -91,6 +96,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   TRANSFER_NOT_PENDING: 409,
   COMPANY_HAS_RUNNING_JOBS: 409,
   EIK_ALREADY_IN_WORKSPACE: 409,
+  COUNTERPARTY_EXISTS: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,
@@ -101,10 +107,12 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   FILE_NOT_UPLOADED: 422,
   START_DATE_LOCKED: 422,
   BANK_ACCOUNT_FIELD_LOCKED: 422,
+  VAT_NUMBER_MISSING: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,
   STORAGE_NOT_CONFIGURED: 503,
+  VIES_UNAVAILABLE: 503,
 };
 
 // The codes every route may answer with, whatever its `errors` say: the login and the database of M1 and an unknown
@@ -116,6 +124,13 @@ export const EVERY_ROUTE_ERRORS: readonly ErrorCode[] = [
   'INTERNAL_ERROR',
   'REQUEST_REJECTED',
 ];
+
+// The codes of a route that asks for Idempotency-Key (ADR-002 §8 "Ключ за повторение"): no key; the same key with
+// another body.
+export const IDEMPOTENCY_ERRORS = [
+  'IDEMPOTENCY_KEY_REQUIRED',
+  'IDEMPOTENCY_KEY_REUSED',
+] as const satisfies readonly ErrorCode[];
 
 // The codes that keep the 4xx of the HTTP layer (INV-193 К2): the check accepts them with every 4xx, and OpenAPI
 // describes them under the range key "4XX".
