@@ -49,9 +49,6 @@
   --warning: 36.6 83.1% 30.2%;
   --warning-foreground: 0 0% 100%;
   --warning-soft: 42.6 79.2% 90.6%;
-  /* The gradient of the one "hot" tile. Darker than the prototype's, so that white text on it is at least 4.5:1. */
-  --hot-from: 19.4 76.6% 43.5%;
-  --hot-to: 18.4 76.9% 39%;
   /* --border is the hairline between rows and the outline of pills. */
   --border: 225 15.4% 89.8%;
   /* The edge of a field: darker than the prototype's line (1.28:1), to reach 3:1 on white. */
@@ -91,8 +88,6 @@
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
   --color-warning-soft: hsl(var(--warning-soft));
-  --color-hot-from: hsl(var(--hot-from));
-  --color-hot-to: hsl(var(--hot-to));
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
