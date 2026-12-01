@@ -11,7 +11,7 @@
 //   retryBackoff: true, "Лимит на опит" is expireInSeconds.
 // - The pg-boss defaults of that page: retryLimit 2, retryDelay 0, retryBackoff false, expireInSeconds 900 (15 min).
 import { describe, expect, test } from 'vitest';
-import { QUEUES } from './queues.ts';
+import { QUEUES, WORKERS } from './queues.ts';
 
 const PG_BOSS_DEFAULTS = { retryLimit: 2, retryDelay: 0, retryBackoff: false, expireInSeconds: 900 };
 
@@ -61,6 +61,18 @@ describe('К14: the four queues of INV-84 with the settings of the task table', 
       const allDefault = Object.entries(PG_BOSS_DEFAULTS).every(([k, v]) => q[k] === v);
       expect(allDefault, `${name} is not the pg-boss defaults`).toBe(false); // К14
     }
+  });
+
+  test('ADR-002 §6: every queue says how it is taken (no pg-boss default of one job per poll every 2 s); checks.run takes several jobs at once, so the check of one company does not wait behind the checks of all the others (INV-84 К1 "до минута")', () => {
+    expect(Object.keys(WORKERS).sort()).toEqual(Object.keys(QUEUES).sort());
+    for (const [name, w] of Object.entries(WORKERS)) {
+      expect(w.localConcurrency, `${name}.localConcurrency`).toBeGreaterThanOrEqual(1);
+      expect(w.pollingIntervalSeconds, `${name}.pollingIntervalSeconds`).toBeGreaterThanOrEqual(0.5); // the pg-boss minimum
+    }
+    const run = WORKERS['checks.run'];
+    expect(run.localConcurrency / run.pollingIntervalSeconds).toBeGreaterThan(1 / 2); // more than the default 0.5 jobs/s
+    // The jobs of the clock and the dead letters stay one at a time: two runs of the same schedule never overlap.
+    for (const name of ['checks.dead-letter', 'audit.partitions', 'jobs.cleanup'] as const) expect(WORKERS[name].localConcurrency).toBe(1);
   });
 
   test('the queue names start with the name of their owner (ADR-011 "Тест на опашките")', () => {

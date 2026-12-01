@@ -59,8 +59,8 @@ comes from, it names the ADR by its title.
     process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
     (default `true`; `false` sends jobs but takes none) says whether this process takes them, `CHECKS_DEBOUNCE_SECONDS`
     (default 30; only the test runs shorten it) when `checks.run` starts after a change; the queues and their
-    settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
-    the api listens and `Jobs.stop` on SIGTERM; `Jobs.enqueueChecks(tx, period, reason)` is the only sender of
+    settings, and how many jobs of each the process takes at once (`WORKERS`), are in `queues.ts`; a module gives its
+    handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before the api listens and `Jobs.stop` on SIGTERM; `Jobs.enqueueChecks(tx, period, reason)` is the only sender of
     `checks.run`, in the transaction of the change. A job works in `Database.withSystemCompanyTx` (one company, no
     user) or `withSystemTx`. `common/clock` is the one source of
     "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the

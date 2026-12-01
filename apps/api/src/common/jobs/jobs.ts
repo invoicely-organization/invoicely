@@ -10,7 +10,12 @@ import {
   SCHEDULE_TIME_ZONE,
   SCHEDULES,
   STOP_TIMEOUT_MS,
+  WORKERS,
+  type WorkerSettings,
 } from './queues.js';
+
+// The settings of the worker of each queue, by its name (queues.ts WORKERS).
+const WORKER_OF: ReadonlyMap<string, WorkerSettings> = new Map(Object.entries(WORKERS));
 
 export interface JobsOptions {
   // The address of the database for pg-boss: the session pooler, port 5432, never the transaction pooler
@@ -110,7 +115,9 @@ export class Jobs {
       await boss.send(queue, null);
     }
     for (const [queue, handler] of this.handlers) {
-      await boss.work(queue, { includeMetadata: true }, async ([job]) => {
+      const worker = WORKER_OF.get(queue);
+      if (worker === undefined) throw new Error(`The queue ${queue} has no worker settings in queues.ts`);
+      await boss.work(queue, { includeMetadata: true, ...worker }, async ([job]) => {
         if (job === undefined) return;
         try {
           await handler({ id: job.id, data: job.data, sourceQueue: job.sourceName });

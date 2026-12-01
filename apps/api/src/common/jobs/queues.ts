@@ -55,6 +55,25 @@ export const QUEUES = {
 
 export type QueueName = keyof typeof QUEUES;
 
+// How this process takes the jobs of each queue: pg-boss's `work` options, explicit as the queues (ADR-002 §6). The
+// default of pg-boss is one job per poll every 2 s, so at most 0.5 jobs a second for the whole api. checks.run is sent
+// on every change of every company: with the default, the check of a new company waited behind the others for more
+// than its minute (INV-84 К1) whenever many companies changed at once (the E2E run of 01.12.2026: INV-84 К1 took 52 s
+// and S-08 failed; with this setting 12 s and passed). Four jobs at once, a poll every second; `stately` still runs
+// at most one job per key, so a company is never checked twice at the same time. The other queues take one job at a
+// time: their jobs are few, and two runs of a schedule must not overlap.
+export interface WorkerSettings {
+  readonly localConcurrency: number;
+  readonly pollingIntervalSeconds: number;
+}
+
+export const WORKERS = {
+  'checks.dead-letter': { localConcurrency: 1, pollingIntervalSeconds: 2 },
+  'checks.run': { localConcurrency: 4, pollingIntervalSeconds: 1 },
+  'audit.partitions': { localConcurrency: 1, pollingIntervalSeconds: 2 },
+  'jobs.cleanup': { localConcurrency: 1, pollingIntervalSeconds: 2 },
+} as const satisfies Readonly<Record<QueueName, WorkerSettings>>;
+
 // The queues that run by the clock, Sofia time. While the api sleeps (the free plan, ADR-013) a run is missed; the
 // schedule then sends one job for the gap when the api wakes, and Jobs.start sends one at every start too.
 export const SCHEDULES: readonly { readonly queue: QueueName; readonly cron: string }[] = [
