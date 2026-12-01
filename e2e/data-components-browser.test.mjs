@@ -24,8 +24,9 @@
 /* global document, getComputedStyle, window */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AxeBuilder } from '@axe-core/playwright';
-import { buildStorybook, removeStorybookBuild, serveStorybook } from './support/storybook.mjs';
+import {
+  box, buildStorybook, focusIsVisible, hash, keyboardAndAxeProblems, pageScrollsSideways, removeStorybookBuild, serveStorybook, storyId,
+} from './support/storybook.mjs';
 
 const WIDE = { width: 1280, height: 800 };
 const PHONE = { width: 375, height: 812 }; // К4, К7, К9
@@ -48,45 +49,9 @@ const STORIES = {
 };
 const NARROW = new Set(['shared/ui/KpiTile:Narrow', 'shared/ui/KeyValueList:Narrow']);
 
-// The id Storybook gives the export `name` of the file with the title `title` (as in e2e/shell-components-browser.test.mjs).
-const sanitize = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-const storyId = (title, name) => `${sanitize(title)}--${sanitize(name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'))}`;
-
-// ADR-001 §16 "Фокусът се вижда": the focused element matches :focus-visible and looks different from itself without
-// the focus (its outline or its box-shadow, where the ring of the theme is drawn).
-async function focusIsVisible(page) {
-  const look = () =>
-    page.evaluate(() => {
-      const el = document.activeElement;
-      if (!el || el === document.body) return null;
-      const cs = getComputedStyle(el);
-      return {
-        sig: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow].join('|'),
-        visible: el.matches(':focus-visible'),
-        what: `<${el.tagName.toLowerCase()}> ${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40) ?? ''}`,
-      };
-    });
-  const focused = await look();
-  if (focused === null) return { ok: false, what: 'the focus is on <body>' };
-  const handle = await page.evaluateHandle(() => document.activeElement);
-  await handle.evaluate((el) => el.blur());
-  const unfocused = await handle.evaluate((el) => {
-    const cs = getComputedStyle(el);
-    return [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow].join('|');
-  });
-  await handle.evaluate((el) => el.focus());
-  return { ok: focused.visible && focused.sig !== unfocused, what: focused.what };
-}
-
 const active = (page) => page.evaluate(() => ({ tag: document.activeElement?.tagName, text: document.activeElement?.textContent?.trim() ?? '' }));
-const box = (locator) => locator.evaluate((el) => {
-  const r = el.getBoundingClientRect();
-  return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
-});
 const style = (locator, prop) => locator.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 const px = async (locator, prop) => Number.parseFloat(await style(locator, prop));
-const pageScrollsSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-const hash = (page) => page.evaluate(() => window.location.hash);
 const near = (a, b, d = 1) => Math.abs(a - b) <= d;
 
 // WCAG 2.1, "contrast ratio" and "relative luminance", of two "rgb(r, g, b)".
@@ -495,21 +460,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
         const viewport = NARROW.has(`${title}:${name}`) ? PHONE : WIDE;
         const page = await open(title, name, viewport);
         try {
-          const where = `${title} › ${name}`;
-          const stops = await page.locator('#storybook-root').evaluate(
-            (el) => el.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])').length,
-          );
-          for (let i = 0; i < stops; i += 1) {
-            await page.keyboard.press('Tab');
-            const focus = await focusIsVisible(page);
-            if (!focus.ok) problems.push(`${where}: no visible focus on ${focus.what}`);
-          }
-          const { violations } = await new AxeBuilder({ page }).include('#storybook-root').analyze();
-          for (const v of violations) {
-            if (v.impact === 'serious' || v.impact === 'critical') {
-              problems.push(`${where}: ${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
-            }
-          }
+          problems.push(...(await keyboardAndAxeProblems(page, `${title} › ${name}`)));
         } finally {
           await page.close();
         }

@@ -1,8 +1,8 @@
 // The built Storybook of apps/web in a real browser, for the node:test files that check the stories (INV-212
 // e2e/storybook.test.mjs, INV-213 e2e/shell-components-browser.test.mjs). Each file builds its own copy into a temp
 // folder and serves it on a free port, so two files never race over one folder or one port.
-// The functions passed to page.evaluate run in the browser, where `document` exists:
-/* global document */
+// The functions passed to page.evaluate run in the browser, where these globals exist:
+/* global document, getComputedStyle, window */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright';
 
 const { fetch } = globalThis;
@@ -166,3 +167,64 @@ export async function serveStorybook(outDir) {
 
   return { base, index, context, stories, storiesOf, openStory, close };
 }
+
+// --- what the browser tests of the shared parts check in a story (INV-213, INV-214) ---------------------------------
+
+// The id Storybook gives the export `name` of the file with the title `title`: its `sanitize` of the title, and of the
+// name of the story, which `storyNameFromExport` makes from the export by splitting it at the capitals.
+const sanitize = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+export const storyId = (title, name) => `${sanitize(title)}--${sanitize(name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'))}`;
+
+// ADR-001 §16 "Фокусът се вижда": the focused element matches :focus-visible and looks different from itself without
+// the focus (its outline or its box-shadow, where the ring of the theme is drawn).
+export async function focusIsVisible(page) {
+  const look = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const cs = getComputedStyle(el);
+      return {
+        sig: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow].join('|'),
+        visible: el.matches(':focus-visible'),
+        what: `<${el.tagName.toLowerCase()}> ${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40) ?? ''}`,
+      };
+    });
+  const focused = await look();
+  if (focused === null) return { ok: false, what: 'the focus is on <body>' };
+  const handle = await page.evaluateHandle(() => document.activeElement);
+  await handle.evaluate((el) => el.blur());
+  const unfocused = await handle.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow].join('|');
+  });
+  await handle.evaluate((el) => el.focus());
+  return { ok: focused.visible && focused.sig !== unfocused, what: focused.what };
+}
+
+// ADR-001 §16, the story `where` open in `page` with the keyboard only: Tab goes to every element that takes a click,
+// and the focus must show on each; then axe (with the contrast) over the story. One line for each problem.
+export async function keyboardAndAxeProblems(page, where) {
+  const problems = [];
+  const stops = await page.locator('#storybook-root').evaluate(
+    (el) => el.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])').length,
+  );
+  for (let i = 0; i < stops; i += 1) {
+    await page.keyboard.press('Tab');
+    const focus = await focusIsVisible(page);
+    if (!focus.ok) problems.push(`${where}: no visible focus on ${focus.what}`);
+  }
+  const { violations } = await new AxeBuilder({ page }).include('#storybook-root').analyze();
+  for (const v of violations) {
+    if (v.impact === 'serious' || v.impact === 'critical') {
+      problems.push(`${where}: ${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
+    }
+  }
+  return problems;
+}
+
+export const box = (locator) => locator.evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+});
+export const pageScrollsSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+export const hash = (page) => page.evaluate(() => window.location.hash);
