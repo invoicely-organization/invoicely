@@ -13,7 +13,8 @@
 //   -> 409 VERSION_CONFLICT (ADR-002 §8).
 // - Tables app.companies (id, workspace_id, eik, name, phone, start_date, ...) and app.company_access (company_id,
 //   user_id, role, revoked_at), as ADR-003 §3 names them.
-// - The screens: "Добави фирма" on "/" opens the form; the card of a company is at /c/{companyId} (ADR-001 §3); every
+// - The screens: "Добави фирма" on "/" opens the page of two steps (INV-210): the field "ЕИК" with "Намери", then what
+//   VIES gave and the other fields with "Запиши"; the card of a company is at /c/{companyId} (ADR-001 §3); every
 //   text field is a textbox labelled as in the table (DateInput is a textbox, ADR-001 §6, INV-111); the search of the
 //   list on "/" is a search field (role "searchbox").
 import { randomUUID } from 'node:crypto';
@@ -35,7 +36,12 @@ export const EIK = {
 } as const;
 
 export const C = {
-  addCompany: 'Добави фирма', // the form "Добави фирма"
+  addCompany: 'Добави фирма', // the page "Добави фирма"
+  find: 'Намери', // INV-210 К1
+  otherEik: 'Друг ЕИК', // INV-210 К4
+  found: 'Намерихме фирмата във VIES.', // INV-210 К3
+  vatRegistered: 'регистрирана по ЗДДС', // INV-210 К3
+  added: (name: string) => `${name} е добавена.`, // INV-210 К6
   save: 'Запиши',
   eik: 'ЕИК',
   name: 'Име',
@@ -197,11 +203,26 @@ export async function openAddCompany(page: Page): Promise<void> {
   await box(page, C.eik).waitFor();
 }
 
-// Types the ЕИК and leaves the field, as a person does.
+export function findButton(page: Page) {
+  return page.getByRole('button', { name: C.find, exact: true });
+}
+
+// Types the ЕИК and leaves the field, as a person does (the step "ЕИК" of INV-210).
 export async function typeEik(page: Page, eik: string): Promise<void> {
   const f = box(page, C.eik);
   await f.fill(eik);
   await f.press('Tab');
+}
+
+// Types the ЕИК and presses "Намери" (INV-210 К3, К5): the step "Данни" follows when VIES has answered.
+export async function findEik(page: Page, eik: string): Promise<void> {
+  await box(page, C.eik).fill(eik);
+  await findButton(page).click();
+}
+
+// The value next to a label in what VIES gave: "Фирма: Фирма Г ЕООД" is the term "Фирма" and its definition (INV-210 К3).
+export function foundValue(page: Page, label: string) {
+  return page.locator('dt', { hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::dd[1]');
 }
 
 // A date typed into a DateInput as "дд.мм.гггг" (ADR-001 §6).

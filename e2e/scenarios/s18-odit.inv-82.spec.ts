@@ -6,7 +6,7 @@
 import { expect, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import {
-  box, C, CARD_URL, companiesOf, companyIdFromUrl, EIK, openAddCompany, saveButton, typeDate, typeEik,
+  box, C, CARD_URL, companiesOf, companyIdFromUrl, EIK, findEik, openAddCompany, saveButton, typeDate,
 } from '../support/companies';
 
 test.skip(!isLocal, 'local stack only: the audit is read from the database');
@@ -19,7 +19,7 @@ test('S-18 Одитът пази ключовите действия: стъпк
     await page.goto(web('/'));
     await logIn(page, maria);
     await openAddCompany(page);
-    await typeEik(page, EIK.firmaG); // with VAT registration (the fake VIES, S-03)
+    await findEik(page, EIK.firmaG); // with VAT registration (the fake VIES, S-03)
     await expect(box(page, C.vatNumber)).toHaveValue(`BG${EIK.firmaG}`);
     await typeDate(page, C.vatRegisteredFrom, '01.03.2024');
     await typeDate(page, C.startDate, '01.09.2026'); // S-18 step 3
