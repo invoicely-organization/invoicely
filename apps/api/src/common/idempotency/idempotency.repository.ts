@@ -44,7 +44,7 @@ export async function insertAnswer(
 
 // jobs.cleanup (ADR-002 §6; ADR-003 §18: "Пази се 7 дни"): deletes the keys written before `before` and returns how
 // many. The table shows a role only the keys of its own user, so the delete goes through the function of migration
-// 0012, in a transaction of the system.
+// 0016, in a transaction of the system.
 export async function deleteKeysBefore(tx: Pick<IdempotencyTx, 'query'>, before: Date): Promise<number> {
   const rows = await tx.query<{ deleted: number }>('select app.delete_idempotency_keys_before($1) as deleted', [before]);
   return rows[0]?.deleted ?? 0;

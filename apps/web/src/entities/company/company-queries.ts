@@ -24,6 +24,10 @@ export interface Company extends CompanyFieldsValues {
   readonly workspaceId: string;
   readonly eik: string;
   readonly startDate: string;
+  // "Регистрирана на" (INV-83): optional, for a brand new company.
+  readonly registeredOn: string | null;
+  // The company has records, so its start date does not change (INV-83 К8).
+  readonly startDateLocked: boolean;
   readonly version: number;
   readonly role: string | null;
   readonly updatedAt: string;

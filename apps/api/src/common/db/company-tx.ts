@@ -41,7 +41,7 @@ export class WorkspaceReadTx {
 
 // The transaction of a background job on one company (ADR-002 §5: "Нощните задачи вървят по една на фирма"): only
 // Database.withSystemCompanyTx creates it. It has set app.company_id and app.actor_kind = 'system' and no app.user_id,
-// so RLS shows only this company (the policies of the system, migration 0012) and the audit says the system acted.
+// so RLS shows only this company (the policies of the system, migration 0016) and the audit says the system acted.
 export class SystemCompanyTx {
   constructor(
     private readonly client: PoolClient,

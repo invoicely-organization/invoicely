@@ -23,14 +23,18 @@ export interface CompanyRow extends CompanyFields {
   readonly workspaceId: string;
   readonly eik: string;
   readonly startDate: string;
+  readonly registeredOn: string | null;
   readonly version: number;
   readonly updatedAt: Date;
   readonly updatedById: string;
   readonly updatedByName: string | null;
 }
 
+// What a change may set: the fields a person enters and the start date (while the company has no records, INV-83 К7).
+export type CompanyChange = Partial<CompanyFields> & { readonly startDate?: string };
+
 // The column of each field that a change may set.
-const COLUMN_OF: Readonly<Record<keyof CompanyFields, string>> = {
+const COLUMN_OF: Readonly<Record<keyof CompanyChange, string>> = {
   name: 'name',
   vatNumber: 'vat_number',
   vatRegisteredFrom: 'vat_registered_from',
@@ -42,12 +46,14 @@ const COLUMN_OF: Readonly<Record<keyof CompanyFields, string>> = {
   country: 'country',
   phone: 'phone',
   email: 'email',
+  startDate: 'start_date',
 };
 
 // Dates as text 'YYYY-MM-DD' (ADR-002 §11), never a JavaScript Date.
 const COMPANY_COLUMNS = `c.id::text as id, c.workspace_id::text as "workspaceId", c.eik, c.name,
   c.vat_number as "vatNumber", c.vat_registered_from::text as "vatRegisteredFrom", c.street, c.street_no as "streetNo",
   c.city, c.postal_code as "postalCode", c.region, c.country, c.phone, c.email, c.start_date::text as "startDate",
+  c.registered_on::text as "registeredOn",
   c.version, c.updated_at as "updatedAt", coalesce(c.updated_by, c.created_by)::text as "updatedById",
   (select u.full_name from app.users u where u.id = coalesce(c.updated_by, c.created_by)) as "updatedByName"`;
 
@@ -69,12 +75,19 @@ export async function findIdByEik(tx: WorkspaceTx, workspaceId: string, eik: str
 
 export async function insertCompany(
   tx: WorkspaceTx,
-  company: CompanyFields & { id: string; workspaceId: string; eik: string; startDate: string; at: Date },
+  company: CompanyFields & {
+    id: string;
+    workspaceId: string;
+    eik: string;
+    startDate: string;
+    registeredOn: string | null;
+    at: Date;
+  },
 ): Promise<void> {
   await tx.query(
     `insert into app.companies (id, workspace_id, eik, name, vat_number, vat_registered_from, street, street_no, city,
-       postal_code, region, country, phone, email, start_date, created_at, created_by, updated_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $16)`,
+       postal_code, region, country, phone, email, start_date, created_at, created_by, updated_at, registered_on)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $16, $18)`,
     [
       company.id,
       company.workspaceId,
@@ -93,6 +106,7 @@ export async function insertCompany(
       company.startDate,
       company.at,
       tx.userId,
+      company.registeredOn,
     ],
   );
 }
@@ -106,11 +120,11 @@ export async function findCompany(tx: WorkspaceTx | CompanyTx, companyId: string
 // when the version is another one.
 export async function updateCompany(
   tx: CompanyTx,
-  change: { fields: Partial<CompanyFields>; version: number; at: Date },
+  change: { fields: CompanyChange; version: number; at: Date },
 ): Promise<boolean> {
   const sets: string[] = [];
   const values: unknown[] = [tx.companyId, change.version, change.at, tx.userId];
-  for (const [field, column] of Object.entries(COLUMN_OF) as [keyof CompanyFields, string][]) {
+  for (const [field, column] of Object.entries(COLUMN_OF) as [keyof CompanyChange, string][]) {
     if (!(field in change.fields)) continue;
     values.push(change.fields[field] ?? null);
     sets.push(`${column} = $${String(values.length)}`);

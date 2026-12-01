@@ -1,6 +1,6 @@
 {
-  "id": "ff5460d3-02c3-4a54-afb6-3bb9a7441060",
-  "prevId": "8c3b2764-1aa8-41ec-8288-c0e716da5dc7",
+  "id": "fe4bb805-cc72-4375-9b28-232855b1d1e6",
+  "prevId": "829b1da3-05ba-4bec-9ef3-52c04ae82a0e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -670,6 +670,99 @@
       },
       "isRLSEnabled": false
     },
+    "app.fiscal_years": {
+      "name": "fiscal_years",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "year": {
+          "name": "year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_by": {
+          "name": "closed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "fiscal_years_company_id_year_key": {
+          "name": "fiscal_years_company_id_year_key",
+          "columns": [
+            "company_id",
+            "year"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "fiscal_years_status_check": {
+          "name": "fiscal_years_status_check",
+          "value": "\"status\" in ('open', 'closed')"
+        },
+        "fiscal_years_dates_check": {
+          "name": "fiscal_years_dates_check",
+          "value": "\"start_date\" <= \"end_date\" and extract(year from \"start_date\") = \"year\" and extract(year from \"end_date\") = \"year\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "app.holidays": {
       "name": "holidays",
       "schema": "app",
@@ -757,6 +850,345 @@
         "holidays_code_check": {
           "name": "holidays_code_check",
           "value": "\"code\" = to_char(\"date\", 'YYYY-MM-DD')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.periods": {
+      "name": "periods",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locked_at": {
+          "name": "locked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked_by": {
+          "name": "locked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "periods_company_id_kind_period_key": {
+          "name": "periods_company_id_kind_period_key",
+          "columns": [
+            "company_id",
+            "kind",
+            "period"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "periods_kind_check": {
+          "name": "periods_kind_check",
+          "value": "\"kind\" in ('accounting', 'vat')"
+        },
+        "periods_period_check": {
+          "name": "periods_period_check",
+          "value": "\"period\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.chart_accounts": {
+      "name": "chart_accounts",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "account_type": {
+          "name": "account_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nap_account_code": {
+          "name": "nap_account_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "analytics": {
+          "name": "analytics",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "is_technical": {
+          "name": "is_technical",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "chart_accounts_parent_id_idx": {
+          "name": "chart_accounts_parent_id_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "chart_accounts_company_id_code_key": {
+          "name": "chart_accounts_company_id_code_key",
+          "columns": [
+            "company_id",
+            "code"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chart_accounts_account_type_check": {
+          "name": "chart_accounts_account_type_check",
+          "value": "\"account_type\" in ('active', 'passive', 'bifunctional')"
+        },
+        "chart_accounts_analytics_check": {
+          "name": "chart_accounts_analytics_check",
+          "value": "\"analytics\" in ('counterparty', 'employee', 'vehicle', 'none')"
+        },
+        "chart_accounts_nap_account_code_check": {
+          "name": "chart_accounts_nap_account_code_check",
+          "value": "\"nap_account_code\" ~ '^[0-9]{3,5}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.chart_templates": {
+      "name": "chart_templates",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_to": {
+          "name": "valid_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "supersedes_id": {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "superseded_by_id": {
+          "name": "superseded_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_code": {
+          "name": "parent_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "account_type": {
+          "name": "account_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nap_account_code": {
+          "name": "nap_account_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "analytics": {
+          "name": "analytics",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chart_templates_account_type_check": {
+          "name": "chart_templates_account_type_check",
+          "value": "\"account_type\" in ('active', 'passive', 'bifunctional')"
+        },
+        "chart_templates_analytics_check": {
+          "name": "chart_templates_analytics_check",
+          "value": "\"analytics\" in ('counterparty', 'employee', 'vehicle', 'none')"
+        },
+        "chart_templates_nap_account_code_check": {
+          "name": "chart_templates_nap_account_code_check",
+          "value": "\"nap_account_code\" ~ '^[0-9]{3,5}$'"
         }
       },
       "isRLSEnabled": false
@@ -888,6 +1320,12 @@
           "type": "date",
           "primaryKey": false,
           "notNull": true
+        },
+        "registered_on": {
+          "name": "registered_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -943,6 +1381,10 @@
         "companies_country_check": {
           "name": "companies_country_check",
           "value": "\"country\" ~ '^[A-Z]{2}$'"
+        },
+        "companies_registered_on_check": {
+          "name": "companies_registered_on_check",
+          "value": "\"registered_on\" <= \"start_date\""
         },
         "companies_name_check": {
           "name": "companies_name_check",
@@ -1020,225 +1462,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "app.findings": {
-      "name": "findings",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "check_code": {
-          "name": "check_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fingerprint": {
-          "name": "fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_type": {
-          "name": "entity_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period": {
-          "name": "period",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "severity": {
-          "name": "severity",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "details": {
-          "name": "details",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "resolved_by": {
-          "name": "resolved_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dismiss_reason": {
-          "name": "dismiss_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ai_extraction_id": {
-          "name": "ai_extraction_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "findings_company_id_check_code_fingerprint_key": {
-          "name": "findings_company_id_check_code_fingerprint_key",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "check_code",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "fingerprint",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "status = 'open'",
-          "concurrently": false
-        },
-        "findings_company_id_status_severity_idx": {
-          "name": "findings_company_id_status_severity_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "severity",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "findings_severity_check": {
-          "name": "findings_severity_check",
-          "value": "\"severity\" in ('blocking', 'critical', 'warning', 'info')"
-        },
-        "findings_source_check": {
-          "name": "findings_source_check",
-          "value": "\"source\" in ('rule', 'ai')"
-        },
-        "findings_status_check": {
-          "name": "findings_status_check",
-          "value": "\"status\" in ('open', 'resolved', 'dismissed', 'auto_closed')"
-        },
-        "findings_period_check": {
-          "name": "findings_period_check",
-          "value": "\"period\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
-        },
-        "findings_ai_severity_check": {
-          "name": "findings_ai_severity_check",
-          "value": "\"source\" <> 'ai' or \"severity\" in ('warning', 'info')"
-        },
-        "findings_dismissed_check": {
-          "name": "findings_dismissed_check",
-          "value": "\"status\" <> 'dismissed' or (coalesce(length(btrim(\"dismiss_reason\")), 0) > 0 and \"resolved_by\" is not null and \"resolved_at\" is not null)"
-        }
-      },
       "isRLSEnabled": false
     }
   },

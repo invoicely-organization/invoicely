@@ -77,7 +77,7 @@ export class Jobs {
     this.handlers.set(queue, handler);
   }
 
-  // Creates the tables of pg-boss when they are missing (in the schema of migration 0012), gives every queue its
+  // Creates the tables of pg-boss when they are missing (in the schema of migration 0016), gives every queue its
   // settings, and with `enabled` starts the schedules and the workers. An error here stops the start of the api.
   async start(): Promise<void> {
     const { enabled } = this.options;

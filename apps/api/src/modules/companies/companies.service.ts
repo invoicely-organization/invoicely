@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { FieldError } from '@invoicely/shared';
-import { VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
+import { checkStartDate, START_DATE_ISSUES, VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
+import { firstFiscalYear, sofiaDate } from '@invoicely/domain/calendar';
 import { isValidEik, vatNumberOf } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
@@ -9,14 +10,20 @@ import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { Jobs } from '../../common/jobs/index.js';
 import { ViesClient } from '../../common/registry/index.js';
+import { ChartService } from '../chart/index.js';
+import { PeriodsService } from '../periods/index.js';
 import { type CompanyAccessRole, noCompanyAccess, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
+import { CompanyRecords } from './companies.records.js';
 import * as repository from './companies.repository.js';
 
 export type CompanyFields = repository.CompanyFields;
+export type CompanyChange = repository.CompanyChange;
 
 export interface NewCompany extends CompanyFields {
   readonly eik: string;
   readonly startDate: string;
+  // "Регистрирана на" (INV-83): optional, for a brand new company; not after the start date.
+  readonly registeredOn: string | null;
 }
 
 export interface CompanyView extends CompanyFields {
@@ -24,6 +31,9 @@ export interface CompanyView extends CompanyFields {
   readonly workspaceId: string;
   readonly eik: string;
   readonly startDate: string;
+  readonly registeredOn: string | null;
+  // The company has records, so its start date does not change (INV-83 К8).
+  readonly startDateLocked: boolean;
   readonly version: number;
   readonly role: CompanyAccessRole | null;
   readonly updatedAt: string;
@@ -54,7 +64,7 @@ function alreadyInWorkspace(companyId: string): ConflictException {
   });
 }
 
-function view(row: repository.CompanyRow, role: CompanyAccessRole | null): CompanyView {
+function view(row: repository.CompanyRow, role: CompanyAccessRole | null, startDateLocked: boolean): CompanyView {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
@@ -71,6 +81,8 @@ function view(row: repository.CompanyRow, role: CompanyAccessRole | null): Compa
     phone: row.phone,
     email: row.email,
     startDate: row.startDate,
+    registeredOn: row.registeredOn,
+    startDateLocked,
     version: row.version,
     role,
     updatedAt: row.updatedAt.toISOString(),
@@ -93,6 +105,24 @@ function checkFields(eik: string, fields: Pick<CompanyFields, 'vatNumber' | 'pos
   }
 }
 
+// The rules of "Дата на старт" and "Регистрирана на" (INV-83 К8, К9, К10; packages/shared company-start): a company
+// with records keeps its start date (422 START_DATE_LOCKED; ADR-005 §1, ADR-002 §9); a date against the limits is 400
+// VALIDATION_FAILED with the field and the text of the screen.
+function checkStart(input: Parameters<typeof checkStartDate>[0]): void {
+  const issues = checkStartDate(input);
+  if (issues.includes('START_DATE_LOCKED')) {
+    throw new AppError({ code: 'START_DATE_LOCKED', status: 422, message: START_DATE_ISSUES.START_DATE_LOCKED.message });
+  }
+  if (issues.length > 0) {
+    const fields: FieldError[] = issues.map((code) => ({
+      path: START_DATE_ISSUES[code].field,
+      code,
+      message: START_DATE_ISSUES[code].message,
+    }));
+    throw new AppError({ code: 'VALIDATION_FAILED', status: 400, message: VALIDATION_FAILED_MESSAGE, details: { fields } });
+  }
+}
+
 @Injectable()
 export class CompaniesService {
   constructor(
@@ -100,15 +130,21 @@ export class CompaniesService {
     private readonly clock: Clock,
     private readonly workspaces: WorkspacesService,
     private readonly vies: ViesClient,
+    private readonly chart: ChartService,
+    private readonly periods: PeriodsService,
+    private readonly records: CompanyRecords,
     private readonly jobs: Jobs,
   ) {}
 
   // POST /workspaces/{workspaceId}/companies (ADR-002 §5, §8): in one transaction the company and the accesses of the
-  // creator and every member (ADR-004 т. 3). The ЕИК once in the workspace (К7: 409 with the company); the same key and
-  // body return the first answer (К11). Only a member of the workspace creates (403).
+  // creator and every member (ADR-004 т. 3), then, in the context of the new company, its chart of accounts from the
+  // template, its months from the start date and its fiscal year (INV-83; ADR-005 §1): when one of them fails, the
+  // company is not created. The ЕИК once in the workspace (К7: 409 with the company); the same key and body return
+  // the first answer (К11). Only a member of the workspace creates (403).
   async create(user: AuthUser, workspaceId: string, input: NewCompany, key: string): Promise<unknown> {
     checkFields(input.eik, input);
     const at = this.clock.now();
+    checkStart({ startDate: input.startDate, registeredOn: input.registeredOn, today: sofiaDate(at) });
     return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
       await this.workspaces.assertMember(tx, workspaceId);
       const action = `POST /workspaces/${workspaceId}/companies`;
@@ -120,14 +156,20 @@ export class CompaniesService {
         }
         const id = uuidV7(at.getTime());
         // ADR-002 §5: the rows of the new company and their audit are in its context.
-        await tx.enterCompany(id);
+        const companyTx = await tx.enterCompany(id);
         await repository.insertCompany(tx, { ...input, id, workspaceId, at });
         await this.workspaces.grantAccessToNewCompany(tx, { id, workspaceId }, at);
+        await this.chart.createForCompany(companyTx);
+        await this.periods.createForCompany(
+          companyTx,
+          input.startDate,
+          firstFiscalYear(input.startDate, input.registeredOn).startDate,
+        );
         // INV-84: the checks of the new company, sent in the transaction that creates it (ADR-010).
-        await this.jobs.enqueueChecks({ companyId: id, query: (text, values) => tx.query(text, values) }, null, 'company.created');
+        await this.jobs.enqueueChecks(companyTx, null, 'company.created');
         const row = await repository.findCompany(tx, id);
         if (row === null) throw noCompanyAccess();
-        return view(row, 'accountant');
+        return view(row, 'accountant', false);
       });
     });
   }
@@ -137,22 +179,35 @@ export class CompaniesService {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const row = await repository.findCompany(tx, companyId);
       if (row === null) throw noCompanyAccess();
-      return view(row, await workspacesQueries.companyRole(tx, companyId));
+      return view(row, await workspacesQueries.companyRole(tx, companyId), await this.records.exist(tx));
     });
   }
 
   // PATCH /companies/{companyId}: the changed fields with the version the user saw (ADR-002 §8). Another version is 409
   // VERSION_CONFLICT with the company as it is now, and who changed it when (К10); nothing of the colleague is lost.
+  // A new start date (INV-83 К7, К8, К12; ADR-005 §1) is taken only while the company has no records (else 422); the
+  // months and the fiscal year are then made again in the same transaction, after the change of the row has passed the
+  // version check, so of two changes at once only one makes them.
   async update(
     user: AuthUser,
     companyId: string,
-    change: { fields: Partial<CompanyFields>; version: number },
+    change: { fields: CompanyChange; version: number },
   ): Promise<CompanyView> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const before = await repository.findCompany(tx, companyId);
       if (before === null) throw noCompanyAccess();
       checkFields(before.eik, { ...before, ...change.fields });
-      const updated = await repository.updateCompany(tx, { ...change, at: this.clock.now() });
+      const at = this.clock.now();
+      const hasRecords = await this.records.exist(tx);
+      const startDate = change.fields.startDate;
+      const newStart = startDate !== undefined && startDate !== before.startDate;
+      if (newStart) {
+        checkStart({ startDate, registeredOn: before.registeredOn, today: sofiaDate(at), hasRecords });
+      }
+      const updated = await repository.updateCompany(tx, { ...change, at });
+      if (updated && newStart) {
+        await this.periods.recreateForCompany(tx, startDate, firstFiscalYear(startDate, before.registeredOn).startDate);
+      }
       const row = await repository.findCompany(tx, companyId);
       if (row === null) throw noCompanyAccess();
       const role = await workspacesQueries.companyRole(tx, companyId);
@@ -161,12 +216,12 @@ export class CompaniesService {
           code: 'VERSION_CONFLICT',
           status: 409,
           message: 'Фирмата е променена от друг. Твоите промени не са записани.',
-          details: { current: view(row, role) },
+          details: { current: view(row, role, hasRecords) },
         });
       }
       // INV-84: the checks of the company after the change, in its transaction; a refused save leaves no job (ADR-010).
       await this.jobs.enqueueChecks(tx, null, 'company.updated');
-      return view(row, role);
+      return view(row, role, hasRecords);
     });
   }
 

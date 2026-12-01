@@ -1,5 +1,5 @@
 -- Findings and the background jobs (INV-84): the foreign key, the grants, RLS and the audit trigger of findings (the
--- table of 0011), the schema of pg-boss, and the two functions the queues audit.partitions and jobs.cleanup call
+-- table of 0015), the schema of pg-boss, and the two functions the queues audit.partitions and jobs.cleanup call
 -- (ADR-003 §2, §17, §18, §19; ADR-010; ADR-013 "В разработката: безплатният план на Render"). Runs as app_owner.
 
 -- findings.company_id points to the company (the table of module companies; the schema of checks does not import it,

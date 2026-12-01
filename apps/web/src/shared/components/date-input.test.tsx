@@ -131,3 +131,15 @@ describe.each(ZONES)('DateInput in $tz', ({ tz, offsetOn31Oct }) => {
     expect(submitted?.issueDate).toBe('2026-10-25'); // К7: същото за 25.10.2026
   });
 });
+
+// INV-83 К9: a wrong text and an empty one both give the form null; `onTextValidity` tells them apart, so the form can
+// keep "Запиши" inactive on "31.11.2026" while an empty field still gets "Задължително поле" on "Запиши".
+test('INV-83 К9: onTextValidity is false for a text that is not a date, true for a date and for an empty field', () => {
+  const seen: boolean[] = [];
+  render(<DateInput value={null} onChange={() => undefined} onTextValidity={(valid) => seen.push(valid)} />);
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: '31.11.2026' } });
+  fireEvent.change(input, { target: { value: '01.12.2026' } });
+  fireEvent.change(input, { target: { value: '' } });
+  expect(seen).toEqual([false, true, true]);
+});
