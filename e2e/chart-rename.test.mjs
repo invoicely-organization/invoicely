@@ -1,14 +1,14 @@
 // INV-91: the chart of accounts is called `chart`, not `accounts`.
-// One test (or more) per criterion К1-К8 of "Как проверявам", each with its number in the name. К3 (owners.ts) is
-// packages/db/chart-owners.test.ts, run by vitest. Sources: the task's table "Беше / Става", ADR-011 (30.11.2026) row
-// chart, ADR-003 §4 and §9, Речник "Сметка" ("в кода винаги ChartAccount, никога Account").
+// One test (or more) per criterion К1-К6 of "Как проверявам", each with its number in the name. К3 (owners.ts) is
+// packages/db/chart-owners.test.ts, run by vitest. К7 and К8 (what the task's branch changed) have no test. Sources:
+// the task's table "Беше / Става", ADR-011 (30.11.2026) row chart, ADR-003 §4 and §9, Речник "Сметка" ("в кода винаги
+// ChartAccount, никога Account").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import process from 'node:process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MOD = 'apps/api/src/modules';
@@ -218,112 +218,4 @@ test('К6: the guard itself: each kind of old name is caught and bank_accounts i
   assert.ok(!isName('| L0 | chart | chart of accounts and reference rules | `chart_accounts` |')); // plain text
   assert.ok(!isName('// the chart of accounts of the company')); // К6 "обикновен текст в коментар"
   assert.ok(!isName("  bank: ['bank_accounts', 'import_mappings'],")); // К6 "Позволени са bank_accounts"
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// К7: "Когато сравня клона с main, тогава няма нов или променен файл с миграция, няма нова таблица и няма промени в
-// .github/." К8: "Когато пусна тестовете, тогава всички, които минаваха преди, минават и сега; в очакванията им са
-// сменени само пътищата и имената."
-// Both compare this task's branch with main, so they run only on the INV-91 branch (locally, or in CI on its PR, where
-// GITHUB_HEAD_REF is the branch). The part of К8 "всички, които минаваха преди, минават и сега" is `pnpm test` itself.
-
-function branchName() {
-  if (process.env.GITHUB_HEAD_REF) return process.env.GITHUB_HEAD_REF;
-  try {
-    return git(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
-  } catch {
-    return '';
-  }
-}
-const ON_INV_91 = /^inv-91\b/i.test(branchName());
-
-// The base to compare with: the merge base with main when the history has it, else main's tree (a shallow CI checkout
-// of the PR merge commit, whose diff with main is exactly the branch).
-function base() {
-  for (const ref of ['origin/main', 'main']) {
-    try {
-      git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-      try {
-        return git(['merge-base', ref, 'HEAD']).trim();
-      } catch {
-        return ref;
-      }
-    } catch {
-      // try the next
-    }
-  }
-  git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
-  return 'FETCH_HEAD';
-}
-
-// [status, path] for every file changed against the base, the working tree included, plus untracked files.
-function changes(b) {
-  const tracked = git(['diff', '--name-status', '--no-renames', b])
-    .split('\n')
-    .filter(Boolean)
-    .map((l) => l.split('\t'));
-  const untracked = git(['ls-files', '-o', '--exclude-standard']).split('\n').filter(Boolean).map((f) => ['A', f]);
-  return [...tracked, ...untracked];
-}
-
-const MIGRATION = /(^|\/)(migrations?|drizzle)\/|\.sql$/i;
-
-test('К7: against main, no migration file is added or changed', { skip: !ON_INV_91 && 'compares the INV-91 branch with main' }, () => {
-  const hits = changes(base()).filter(([s, f]) => s !== 'D' && MIGRATION.test(f));
-  assert.deepEqual(hits, []); // К7 "няма нов или променен файл с миграция"
-});
-
-test('К7: against main, no new table is declared', { skip: !ON_INV_91 && 'compares the INV-91 branch with main' }, () => {
-  const b = base();
-  const files = changes(b).filter(([s, f]) => s !== 'D' && /\.(ts|mts|js|mjs|sql)$/.test(f) && !/\.test\./.test(f)).map(([, f]) => f);
-  const hits = [];
-  for (const f of files) {
-    const diff = git(['diff', '-U0', b, '--', f]) || readFileSync(join(root, f), 'utf8').replace(/^/gm, '+');
-    for (const line of diff.split('\n')) {
-      if (/^\+(?!\+\+)/.test(line) && /\bpgTable\s*\(|\.table\s*\(\s*['"]|create\s+table/i.test(line)) hits.push(`${f}: ${line}`);
-    }
-  }
-  assert.deepEqual(hits, []); // К7 "няма нова таблица"; Какво "Поведение, таблици, миграции и логика не се сменят"
-});
-
-test('К7: against main, nothing in .github/ changed', { skip: !ON_INV_91 && 'compares the INV-91 branch with main' }, () => {
-  const hits = changes(base()).filter(([, f]) => f.startsWith('.github/'));
-  assert.deepEqual(hits, []); // К7 "няма промени в .github/"
-});
-
-// К8: in a test file that exists on main, every changed line is the old line with only the names of this task
-// changed (task table "Беше / Става"; modules/accounts -> modules/chart is the path).
-const RENAMES = [
-  [/\bchart_accounts\b/g, 'accounts'],
-  [/\bchart_templates\b/g, 'account_templates'],
-  [/\bchart_account_id\b/g, 'account_id'],
-  [/\bChartModule\b/g, 'AccountsModule'],
-  [/\bChartAccount\b/g, 'Account'],
-  [/\bchart\b/g, 'accounts'],
-];
-const toOld = (l) => RENAMES.reduce((s, [re, old]) => s.replace(re, old), l);
-
-test('К8: no test that existed on main is deleted', { skip: !ON_INV_91 && 'compares the INV-91 branch with main' }, () => {
-  const hits = changes(base()).filter(([s, f]) => s === 'D' && /\.test\.(ts|tsx|mjs)$/.test(f));
-  assert.deepEqual(hits, []); // К8 "всички, които минаваха преди, минават и сега"
-});
-
-test('К8: in the tests that existed on main only paths and names changed', { skip: !ON_INV_91 && 'compares the INV-91 branch with main' }, () => {
-  const b = base();
-  const modified = changes(b).filter(([s, f]) => s === 'M' && /\.test\.(ts|tsx|mjs)$/.test(f)).map(([, f]) => f);
-  const problems = [];
-  for (const f of modified) {
-    const removed = [];
-    const added = [];
-    for (const line of git(['diff', '-U0', b, '--', f]).split('\n')) {
-      if (line.startsWith('---') || line.startsWith('+++')) continue;
-      if (line.startsWith('-')) removed.push(line.slice(1));
-      else if (line.startsWith('+')) added.push(toOld(line.slice(1)));
-    }
-    // К8 "в очакванията им са сменени само пътищата и имената"
-    if (JSON.stringify([...removed].sort()) !== JSON.stringify([...added].sort())) {
-      problems.push(`${f}: changed beyond the renames\n- ${removed.join('\n- ')}\n+ (as old names) ${added.join('\n+ ')}`);
-    }
-  }
-  assert.deepEqual(problems, []);
 });

@@ -1,6 +1,6 @@
 // INV-77: the draft of the БАЛАНС chart of accounts with its mapping to the chart of НАП,
 // packages/db/reference/chart_templates.csv. One test (or more) per criterion К1-К9, each with its number in the name.
-// К10 is the task summary (no test); К11 is e2e/chart-templates-draft.test.mjs (git diff against main).
+// К10 is the task summary and К11 is what the task's branch changed (no test for either).
 //
 // Sources: the task's criteria, its column table ("Какво правим"), the list "Сметкопланът на БАЛАНС" (217 accounts,
 // balans.bg, version 180, read on 01.12.2026), the list "Сметкопланът на НАП" (packages/db/test/nra-nom-accounts.ts),

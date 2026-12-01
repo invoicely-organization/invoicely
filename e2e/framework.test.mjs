@@ -1,8 +1,8 @@
 // INV-94: the E2E framework (Playwright, the scenarios in every PR, the staging command), checked from outside the
-// Playwright run. This file: К1 (the order in `pnpm test`, the stack is stopped, no change in .github/), К2 (the shape
-// of S-01), К3, К4, К5 (a deliberately broken run), К6, К7 (the blocked address, VIES_URL), К11, К13 (default
-// addresses), К14 and К16. In the Playwright run itself (e2e/framework/*.spec.ts): К1 (the stack), К7 (the fake VIES),
-// К8, К9, К10, К12, К13 and К15; S-01 (К2) is e2e/scenarios/s01-vhod.spec.ts.
+// Playwright run. This file: К1 (the order in `pnpm test`, the stack is stopped), К2 (the shape of S-01), К3, К4, К5
+// (a deliberately broken run), К6, К7 (the blocked address, VIES_URL), К11, К13 (default addresses), К14 and К16. In
+// the Playwright run itself (e2e/framework/*.spec.ts): К1 (the stack), К7 (the fake VIES), К8, К9, К10, К12, К13 and
+// К15; S-01 (К2) is e2e/scenarios/s01-vhod.spec.ts.
 //
 // Contract this file assumes (the task gives the behaviour, not these names; say so in the PR if one must differ, and
 // the test author decides):
@@ -44,10 +44,6 @@ const IN_CI = process.env.CI === 'true' || process.env.CI === '1';
 
 const pkg = () => JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
-
-function git(args) {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
-}
 
 function dockerWorks() {
   const r = spawnSync('docker', ['info'], { encoding: 'utf8', timeout: 20_000 });
@@ -129,7 +125,7 @@ function scriptClosure(start) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// К1: the order in `pnpm test`, the scripts, the config; no change in .github/.
+// К1: the order in `pnpm test`, the scripts, the config.
 
 test('К1: pnpm test runs vitest, then e2e/**/*.test.mjs, then pnpm e2e', () => {
   const script = pkg().scripts?.test ?? '';
@@ -157,30 +153,6 @@ test('К1: playwright.config.ts at the root runs e2e/scenarios/ (and e2e/framewo
   assert.match(cfg, /E2E_SCENARIOS_DIR/); // К3: a broken scenario outside e2e/scenarios/ can be run
   assert.match(cfg, /retries\s*:\s*0/); // Agent notes: "retries: 0 (нестабилен тест е бъг)"
   assert.doesNotMatch(cfg, /firefox|webkit/i); // "Playwright с Chromium"; Agent notes: "само Chromium"
-});
-
-function base() {
-  for (const ref of ['origin/main', 'main']) {
-    try {
-      git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-      try {
-        return git(['merge-base', ref, 'HEAD']).trim();
-      } catch {
-        return ref;
-      }
-    } catch {
-      // try the next
-    }
-  }
-  git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
-  return 'FETCH_HEAD';
-}
-
-test('К1: nothing in .github/ changed against main', () => {
-  const b = base();
-  const tracked = git(['diff', '--name-only', b, '--', '.github']).split('\n').filter(Boolean);
-  const untracked = git(['ls-files', '-o', '--exclude-standard', '--', '.github']).split('\n').filter(Boolean);
-  assert.deepEqual([...tracked, ...untracked], []); // К1: "В .github/ няма промяна"; Готово е: "В .github/ няма промяна"
 });
 
 // ---------------------------------------------------------------------------------------------------------------

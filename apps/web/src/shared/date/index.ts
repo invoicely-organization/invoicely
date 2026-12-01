@@ -6,6 +6,7 @@ export {
   dateParts,
   daysInMonth,
   formatDate,
+  formatDateSofia,
   formatTimeSofia,
   isLeapYear,
   parseDateInput,

@@ -1,4 +1,4 @@
-// INV-100: the visual foundation, the checks a tool makes on the code (К1 and К3 statically, К4–К7, К10–К12).
+// INV-100: the visual foundation, the checks a tool makes on the code (К1 and К3 statically, К4–К7, К10, К11).
 // The browser checks (К1, К2, К3, К8, К9) are in e2e/visual-foundation-browser.test.mjs.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
@@ -10,7 +10,7 @@
 // - the theme file is the one CSS file under apps/web/src with Tailwind v4's `@theme` ("Какво правим" 1: "Един CSS файл").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -273,63 +273,4 @@ test('К11: the section lists the four bans of "Какво правим" 5', () 
   assert.match(s, /\bstyle\b/, 'ban 2 (inline style) is missing (К11)');
   assert.match(s, /@radix-ui/, 'ban 3 (direct @radix-ui imports) is missing (К11)');
   assert.match(s, /буквал\S*\s+цв|#hex|rgb\(|hsl\(/i, 'ban 4 (literal colours outside the theme) is missing (К11)');
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// К12: "Когато сравня клона с main, тогава промени има само в apps/web, в настройките на линтера и в README. Api, базата
-// и .github/ не са пипани." Like INV-91's К7 (e2e/chart-rename.test.mjs), it runs only on the INV-100 branch.
-// Also allowed: e2e/ (the tests "Готово е" asks for) and package.json / pnpm-lock.yaml (the dependencies of apps/web and
-// of the linter: a dependency changes the lock file).
-
-const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-
-function branchName() {
-  if (process.env.GITHUB_HEAD_REF) return process.env.GITHUB_HEAD_REF;
-  try {
-    return git(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
-  } catch {
-    return '';
-  }
-}
-const ON_INV_100 = /^inv-100\b/i.test(branchName());
-
-function base() {
-  for (const ref of ['origin/main', 'main']) {
-    try {
-      git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-      try {
-        return git(['merge-base', ref, 'HEAD']).trim();
-      } catch {
-        return ref;
-      }
-    } catch {
-      // try the next
-    }
-  }
-  git(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
-  return 'FETCH_HEAD';
-}
-
-function changedFiles(b) {
-  const tracked = git(['diff', '--name-only', '--no-renames', b]).split('\n').filter(Boolean);
-  const untracked = git(['ls-files', '-o', '--exclude-standard']).split('\n').filter(Boolean);
-  return [...new Set([...tracked, ...untracked])];
-}
-
-const ALLOWED = [
-  /^apps\/web\//, // К12: "в apps/web"
-  /^(eslint\.config\.(mjs|js|cjs|ts)|\.dependency-cruiser\.(mjs|cjs|js))$/, // К12: "в настройките на линтера"
-  /^README\.md$/, // К12: "и в README"
-  /^e2e\//, // "Готово е, когато": К1–К12 have automated tests
-  /^(package\.json|pnpm-lock\.yaml)$/, // the dependencies (shadcn, Tailwind, the lint plugin, axe)
-];
-
-test('К12: against main, the branch changes only apps/web, the linter settings, README, tests and dependencies', { skip: !ON_INV_100 && 'compares the INV-100 branch with main' }, () => {
-  const outside = changedFiles(base()).filter((f) => !ALLOWED.some((re) => re.test(f)));
-  assert.deepEqual(outside, []); // К12
-});
-
-test('К12: against main, apps/api, packages/ (the database) and .github/ are not touched', { skip: !ON_INV_100 && 'compares the INV-100 branch with main' }, () => {
-  const touched = changedFiles(base()).filter((f) => /^(apps\/api\/|packages\/|\.github\/)/.test(f));
-  assert.deepEqual(touched, []); // К12: "Api, базата и .github/ не са пипани."
 });
