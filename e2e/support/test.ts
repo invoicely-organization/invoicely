@@ -136,19 +136,19 @@ export function loggedIn(page: Page) {
   return loginForm(page).logout.or(avatarMenu(page)).first();
 }
 
-// "Изход": open the avatar menu, then choose "Изход" (or click it directly if it is on the page). A screen that comes
-// while the menu is open takes the focus to its field (INV-210 К11; INV-211 К3: "Добави първата си фирма" right after
-// the login), and the menu closes when the focus leaves it; then the menu is opened again, as a person would.
+// "Изход": open the avatar menu, then choose "Изход" (or click it directly if it is on the page). As a person does, it
+// first waits for the screen under the top bar to show its title: a screen that comes takes the focus to its field
+// (INV-210 К11; INV-211 К3: "Добави първата си фирма" right after the login), and an open menu closes when the focus
+// leaves it.
 export async function logOut(page: Page): Promise<void> {
   const direct = loginForm(page).logout;
   if (await direct.first().isVisible()) {
     await direct.first().click();
     return;
   }
-  await expect(async () => {
-    if (!(await page.getByRole('menu').isVisible())) await avatarMenu(page).first().click();
-    await page.getByRole('menuitem', { name: T.logout, exact: true }).click({ timeout: 2_000 });
-  }).toPass();
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await avatarMenu(page).first().click();
+  await page.getByRole('menuitem', { name: T.logout, exact: true }).click();
 }
 
 export async function logIn(page: Page, account: LoginCredentials): Promise<void> {
