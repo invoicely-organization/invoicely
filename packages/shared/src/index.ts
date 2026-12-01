@@ -12,3 +12,8 @@ export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];
 // What happened, in the audit log (ADR-003 §19): a row changed, or an event without a row change (a login, ...).
 export const AUDIT_ACTIONS = ['insert', 'update', 'delete', 'event'] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+// Whom a legal deadline rule (deadline_rules.applies_to) concerns: a VAT-registered company, an employer, or every
+// company (ADR-003 §4; the reminders of ЗКПО and ЗСч).
+export const DEADLINE_APPLIES_TO = ['vat_registered', 'employer', 'all_companies'] as const;
+export type DeadlineAppliesTo = (typeof DEADLINE_APPLIES_TO)[number];
