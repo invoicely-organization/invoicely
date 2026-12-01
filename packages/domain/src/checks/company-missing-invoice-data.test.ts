@@ -12,6 +12,20 @@
 //   details.missingFields the missing fields as the field names above, in the order of the task's table:
 //   name, eik, street, city, postalCode, country, vatNumber. The words on the card ("град, пощенски код") are made by
 //   the web from this list (texts.ts, ADR-001 §14) and are checked in the browser (e2e/scenarios/inv84-*.spec.ts).
+//   `message` is the text of the finding (ADR-003 §17 `findings.message`; ADR-010 правило 1 "обновява съобщението"):
+//   the task's "Текстът на картата". The api stores and returns it, the card shows it as it is, so the api and the
+//   screen cannot drift apart.
+//
+// The law behind the list of fields: ЗДДС чл. 114, ал. 1 (https://lex.bg/laws/ldoc/2135533201, read 01.12.2026):
+//   т. 4 "име и адрес на доставчика";
+//   т. 5 "идентификационен номер по чл. 94, ал. 2 ... на доставчика, съответно номера по чл. 84 от
+//        Данъчно-осигурителния процесуален кодекс - когато доставчикът е нерегистрирано по този закон лице";
+//   т. 7 "име и адрес на получателя по доставката";
+//   т. 8 "идентификационен номер по чл. 94, ал. 2 ... на получателя, съответно номера по чл. 84 от
+//        Данъчно-осигурителния процесуален кодекс - когато получателят е нерегистрирано по този закон лице".
+// The company is the supplier on what it issues (т. 4, 5) and the recipient on what it receives (т. 7, 8): its name,
+// its address (street, city, postal code, country), its ЕИК (the number of чл. 84 ДОПК) and, when it is registered
+// for VAT, its VAT number (the number of чл. 94, ал. 2).
 import { describe, expect, test } from 'vitest';
 import { companyMissingInvoiceData } from './index.ts';
 
@@ -63,6 +77,25 @@ describe('company.missing-invoice-data', () => {
     expect(drafts).toHaveLength(1); // К2 "Липсва ДДС номер"
     expect(drafts[0]?.details).toEqual({ missingFields: ['vatNumber'] }); // К2
     expect(drafts[0]?.fingerprint).toBe(COMPANY_ID);
+  });
+
+  test('К1, К3, К7: the text is "Липсват данни за фактура: " and the missing fields in the order of the table', () => {
+    // Task "Какво правим": the column "В текста" of the table of the fields.
+    expect(run({ city: null, postalCode: '' })[0]?.message).toBe('Липсват данни за фактура: град, пощенски код'); // К1
+    expect(run({ postalCode: null })[0]?.message).toBe('Липсват данни за фактура: пощенски код'); // К3
+    expect(run({ city: '' })[0]?.message).toBe('Липсват данни за фактура: град'); // К7
+    const all = run({ name: '', eik: '', street: '', city: '', postalCode: '', country: '', vatNumber: null, vatRegisteredFrom: '2024-03-01' });
+    expect(all[0]?.message).toBe('Липсват данни за фактура: име, ЕИК, улица, град, пощенски код, държава, ДДС номер');
+  });
+
+  test('К2: when only the VAT number is missing the text is "Липсва ДДС номер"', () => {
+    expect(run({ vatRegisteredFrom: '2024-03-01', vatNumber: null })[0]?.message).toBe('Липсва ДДС номер'); // К2
+    // With another field missing too, the VAT number is one of the list.
+    expect(run({ vatRegisteredFrom: '2024-03-01', vatNumber: '', city: null })[0]?.message).toBe('Липсват данни за фактура: град, ДДС номер');
+  });
+
+  test('a field of spaces only is empty', () => {
+    expect(run({ city: '   ' })[0]?.details).toEqual({ missingFields: ['city'] }); // table: "е празно"
   });
 
   test('К2: no VAT registration and no VAT number: no finding', () => {

@@ -281,11 +281,12 @@ test('К12: "Наред е" clicked twice quickly in the dialog dismisses the fi
   await expectNoWarning(page, 15_000);
   await expect.poll(async () => (await findingsOf(id)).map((x) => [x.id, x.status])).toEqual([[f.id, 'dismissed']]); // К12 "веднъж"
   await new Promise((r) => setTimeout(r, 2_000));
+  // The audit of the finding itself (ADR-003 §19: the trigger writes the changed fields of the row). The answer kept
+  // for the Idempotency-Key is another table and not a second dismissal.
   const audit = await query<{ actor: string | null; at: string | null; text: string }>(
     `select actor_user_id::text as actor, at::text as at, coalesce(changes::text, '') as text from app.audit_log
-      where (row_id = $1 or coalesce(changes::text, '') like $2)
-        and (coalesce(changes::text, '') like '%dismissed%' or coalesce(changes::text, '') like $3)`,
-    [f.id, `%${f.id}%`, `%${F.reason}%`],
+      where table_name = 'findings' and row_id = $1 and action = 'update' and changes -> 'status' ->> 1 = 'dismissed'`,
+    [f.id],
   );
   expect(audit).toHaveLength(1); // К12: "одитът има един запис"
   expect(audit[0]?.actor).toBe(maria.userId); // К12: "кой"

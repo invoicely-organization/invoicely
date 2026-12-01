@@ -4,6 +4,8 @@
 // Contract assumed (the task gives the behaviour, not the name; the test author decided it, see the PR):
 // - the environment variable JOBS_ENABLED, "true" or "false", read by readConfig into `jobsEnabled: boolean`;
 //   another value stops the start with ConfigError naming the variable (ADR-002 §11: config checked with zod).
+//   Without the variable the jobs are on: until the worker is split off (after M1) the api is the only process that
+//   can take them, so a deploy without the variable still runs the checks.
 // - render.yaml sets JOBS_ENABLED=true on the api (staging step 5: "фоновите задачи са тръгнали"); the E2E stack
 //   (tools/e2e/stack.mjs) sets it too.
 import { describe, expect, test } from 'vitest';
@@ -21,6 +23,11 @@ describe('К14: the setting that turns the background jobs on in the api', () =>
 
   test('К14: JOBS_ENABLED=false turns them off', () => {
     expect(readConfig({ ...BASE, JOBS_ENABLED: 'false' })).toMatchObject({ jobsEnabled: false }); // К14 "с изключена настройка"
+  });
+
+  test('К14: without the variable the jobs are on, so a deploy needs no manual step', () => {
+    expect(readConfig({ ...BASE })).toMatchObject({ jobsEnabled: true });
+    expect(readConfig({ ...BASE, JOBS_ENABLED: '' })).toMatchObject({ jobsEnabled: true });
   });
 
   test('К14: another value stops the start and names the variable', () => {
