@@ -61,7 +61,20 @@ const noArbitraryTailwindValues = {
 
 export default tseslint.config(
   // `.e2e-*`: the temporary api builds of the e2e tests (inside apps/api, at the depth of dist).
-  { ignores: ['**/dist/**', '**/.e2e-*/**', '**/node_modules/**', 'fixtures/**', '.claude/**'] },
+  // `generated/`: the Orval client of `pnpm contract:build`, never edited or formatted by hand (INV-106).
+  // `e2e-results`, `test-results`: the files of the Playwright runs (INV-94).
+  {
+    ignores: [
+      '**/dist/**',
+      '**/.e2e-*/**',
+      '**/node_modules/**',
+      'fixtures/**',
+      '.claude/**',
+      'apps/web/src/shared/api/generated/**',
+      'e2e-results/**',
+      'test-results/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

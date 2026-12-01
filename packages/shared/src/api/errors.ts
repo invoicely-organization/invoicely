@@ -1,0 +1,71 @@
+import { z } from 'zod';
+
+// The error codes of the API (ADR-002 §8 "Грешки": "кодовете са изброими стойности в shared"). A "Договор" task adds
+// the codes of its routes here; there is no second list.
+export const ERROR_CODES = [
+  'VALIDATION_FAILED',
+  'VERSION_CONFLICT',
+  'IDEMPOTENCY_KEY_REQUIRED',
+  'IDEMPOTENCY_KEY_REUSED',
+  'PERIOD_LOCKED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'INTERNAL_ERROR',
+  // M1: the auth guard answers with these on every route that needs a login (INV-188 К5).
+  'UNAUTHENTICATED',
+  'AUTH_UNAVAILABLE',
+  'DATABASE_UNAVAILABLE',
+  // A 4xx of the HTTP layer the contract has no own code for (a wrong method, a body too large, too many requests);
+  // the answer keeps the HTTP status it had (INV-188 К1).
+  'REQUEST_REJECTED',
+] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+// The HTTP status of each code (ADR-002 §8 "HTTP кодове"). REQUEST_REJECTED is 400 here; its answer keeps the 4xx of
+// the HTTP layer.
+export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
+  VALIDATION_FAILED: 400,
+  IDEMPOTENCY_KEY_REQUIRED: 400,
+  REQUEST_REJECTED: 400,
+  UNAUTHENTICATED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  VERSION_CONFLICT: 409,
+  IDEMPOTENCY_KEY_REUSED: 409,
+  PERIOD_LOCKED: 422,
+  INTERNAL_ERROR: 500,
+  AUTH_UNAVAILABLE: 503,
+  DATABASE_UNAVAILABLE: 503,
+};
+
+// The codes every route may answer with, whatever its `errors` say: the login and the database of M1 and an unknown
+// error (INV-188 К5). The check of an answer accepts them and OpenAPI describes them on every route.
+export const EVERY_ROUTE_ERRORS: readonly ErrorCode[] = [
+  'UNAUTHENTICATED',
+  'AUTH_UNAVAILABLE',
+  'DATABASE_UNAVAILABLE',
+  'INTERNAL_ERROR',
+];
+
+// The message of VALIDATION_FAILED (К5) and of an unknown error (К6: no details out).
+export const VALIDATION_FAILED_MESSAGE = 'Има грешки във формата';
+export const INTERNAL_ERROR_MESSAGE = 'Нещо се обърка при нас. Опитай пак след малко.';
+
+// One wrong field of a form (ADR-001 §11): `path` is the dotted name of the field, e.g. "lines.0.vatRateBp".
+export const fieldErrorSchema = z.object({
+  path: z.string(),
+  code: z.string(),
+  message: z.string(),
+});
+export type FieldError = z.infer<typeof fieldErrorSchema>;
+
+// The body of every error answer (ADR-002 §8): { "error": { "code", "message", "details"? } }. `code` is a string, not
+// the enum: a client shows the message of a code it does not know yet as it is.
+export const apiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    details: z.record(z.string(), z.unknown()).optional(),
+  }),
+});
+export type ApiErrorBody = z.infer<typeof apiErrorSchema>;

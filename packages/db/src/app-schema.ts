@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { type AnyPgColumn, integer, pgSchema, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, date, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Every table of the product is in schema `app`; `public` has no tables (ADR-003 §2, ADR-013 "Затворен Supabase").
 export const app = pgSchema('app');
@@ -20,6 +20,26 @@ export function editableRowColumns() {
     ...rowColumns(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     version: integer('version').notNull().default(1),
+  };
+}
+
+// ADR-006 §2: the common columns of every reference table. One row is one version of a code; a row is never changed
+// except valid_to and superseded_by_id, once each, from empty. The constraints, the EXCLUDE, the trigger, the grants and
+// the read-only policy come from `CALL app.make_reference_table('<table>')` in a hand-written migration
+// (migrations/0003_reference_framework.sql); a new reference table is listed in src/reference-tables.ts.
+// created_at is when the seed migration wrote the row; there is no created_by: only migrations write these tables.
+export function referenceColumns() {
+  return {
+    id: uuid('id').primaryKey(),
+    code: text('code').notNull(),
+    version: integer('version').notNull(),
+    validFrom: date('valid_from', { mode: 'string' }).notNull(),
+    validTo: date('valid_to', { mode: 'string' }),
+    supersedesId: uuid('supersedes_id'),
+    supersededById: uuid('superseded_by_id'),
+    source: text('source').notNull(),
+    approvedBy: text('approved_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   };
 }
 

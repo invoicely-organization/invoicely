@@ -10,14 +10,28 @@ const databaseUrl = z
   .min(1, { error: 'is missing' })
   .refine((v) => /^postgres(ql)?:\/\//.test(v), { error: 'is not a postgresql:// address' });
 
+// The deployed commit (INV-98): Render sets RENDER_GIT_COMMIT itself; locally and in CI it is missing, so "unknown".
+const commit = z
+  .string()
+  .optional()
+  .transform((v) => (v === undefined || v.trim() === '' ? 'unknown' : v.trim()));
+
 const schema = z.object({
   MIGRATIONS_DATABASE_URL: databaseUrl,
   DATABASE_URL: databaseUrl,
+  RENDER_GIT_COMMIT: commit,
+  // INV-94 К11: the setting of the local E2E stack (tools/e2e). Only "true" turns it on; staging and production never
+  // set it, and no request can change it.
+  INVOICELY_TEST_STACK: z.enum(['true', 'false'], { error: 'must be "true" or "false"' }).optional(),
 });
 
 export interface AppConfig {
   readonly migrationsDatabaseUrl: string;
   readonly databaseUrl: string;
+  /** The commit the api runs, from RENDER_GIT_COMMIT, or "unknown". GET /health shows it. */
+  readonly commit: string;
+  // The api runs in the local E2E stack: the test clock and its test-only routes (common/clock).
+  readonly testStack: boolean;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -29,5 +43,10 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     const problems = result.error.issues.map((issue) => `${issue.path.map(String).join('.')} ${issue.message}`);
     throw new ConfigError(`The configuration is not valid: ${problems.join('; ')}`);
   }
-  return { migrationsDatabaseUrl: result.data.MIGRATIONS_DATABASE_URL, databaseUrl: result.data.DATABASE_URL };
+  return {
+    migrationsDatabaseUrl: result.data.MIGRATIONS_DATABASE_URL,
+    databaseUrl: result.data.DATABASE_URL,
+    commit: result.data.RENDER_GIT_COMMIT,
+    testStack: result.data.INVOICELY_TEST_STACK === 'true',
+  };
 }

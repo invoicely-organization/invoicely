@@ -3,15 +3,26 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/app';
 import { apiBaseUrl } from './config';
 
-const container = document.getElementById('root');
-if (container === null) {
-  throw new Error('index.html has no #root element');
-}
-// Shows in the page which api this build talks to, so a deploy can be checked without devtools.
-container.dataset['apiUrl'] = apiBaseUrl;
+async function start(): Promise<void> {
+  const container = document.getElementById('root');
+  if (container === null) {
+    throw new Error('index.html has no #root element');
+  }
+  // Shows in the page which api this build talks to, so a deploy can be checked without devtools.
+  container.dataset['apiUrl'] = apiBaseUrl;
 
-createRoot(container).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+  // `pnpm dev:mock` (Vite in the mode "mock"): the resources of shared/api/mocks/enabled.ts answer from MSW. In every
+  // other mode the condition is false at build time and the bundle has no MSW.
+  if (import.meta.env.MODE === 'mock') {
+    const { startMocks } = await import('./shared/api/mocks/browser');
+    await startMocks();
+  }
+
+  createRoot(container).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
+
+void start();

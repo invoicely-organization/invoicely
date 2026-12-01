@@ -15,18 +15,41 @@ comes from, it names the ADR by its title.
   - `apps/api/src/common/`: infrastructure (`auth`, `db`, `jobs`, `idempotency`, `mail`, `registry`, `health`, ...). It
     never imports a module. `common/auth` checks the Supabase JWT (JWKS of `SUPABASE_URL`) on every route; a route
     without login is marked `@Public()`; the first request of a new session writes the login into the audit through
-    `common/db`. `common/config` checks the env with zod at start (`MIGRATIONS_DATABASE_URL`, `DATABASE_URL`).
+    `common/db`. `common/config` checks the env with zod at start (`MIGRATIONS_DATABASE_URL`, `DATABASE_URL`; optional
+    `RENDER_GIT_COMMIT`, which `GET /health` shows as `commit`, else `"unknown"`).
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
-    `app_api`; `GET /health/ready` is 200 while the database answers, else 503.
-- `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O.
+    `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `common/clock` is the one source of
+    "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
+    test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).
+- `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O. Each area is imported
+  as `@invoicely/domain/<area>`; `calendar` gives the legal deadline (`dueDate(rule, 'YYYY-MM', holidays)`).
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
   setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на
   данните)
-- `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes.
-- `e2e/`: repo-level tests, run by `pnpm test`.
+  - Reference tables (ADR-006 Справочни данни с дати; today `deadline_rules`, `holidays` in `@invoicely/db/periods`):
+    the common columns from `referenceColumns()`, a line in `src/reference-tables.ts`, and in the migration
+    `CALL app.make_reference_table('<table>')` (the trigger that allows only `valid_to` and `superseded_by_id` once
+    from empty, the EXCLUDE on btree_gist, SELECT only for `app_api` and `app_worker`, a read-only policy, the audit
+    trigger). The rows with fixed ids are in `packages/db/reference/<table>.json` and come in by numbered seed
+    migrations, never by UPDATE of a value or DELETE. Checks: `check:reference` (the tables against the files, on a
+    migrated database) and `check:reference-migrations` (static, in `pnpm test`).
+- `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes. The route registry is in
+  `src/api/` (`routes.ts`); `pnpm contract:build` writes `openapi.json` and the Orval client
+  `apps/web/src/shared/api/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
+  in "Договор" tasks (README, "Договор").
+- `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, through
+  nestjs-zod), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`, `M1_ROUTES`).
+- `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client; `mocks/` holds
+  the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
+- `e2e/`: repo-level tests, run by `pnpm test`: `*.test.mjs` on `node --test`; the Playwright scenarios in
+  `e2e/scenarios/` (one `*.spec.ts` per scenario, `@smoke` for staging), the framework checks in `e2e/framework/`, the
+  helpers in `e2e/support/`, the fake answers in `e2e/fixtures/`.
+- `tools/e2e/`: the E2E framework: `pnpm e2e` starts the local stack (Postgres, Auth and Mailpit in Docker, the api and
+  web built from the code, the fake VIES), runs Playwright (`playwright.config.ts`) and stops the stack;
+  `pnpm e2e:staging` runs the `@smoke` scenarios against staging. Failure files go to `e2e-results/` (git-ignored).
 - `fixtures/etalons/`: the accountant's reference outputs. Locked.
 
 Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain` only `shared`; `db` only `shared`;
@@ -39,7 +62,9 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 - `pnpm build`: build every package.
 - `pnpm typecheck`: `tsc` in every workspace.
 - `pnpm lint`: ESLint and dependency-cruiser (`.dependency-cruiser.mjs`); both run, either one makes it red.
-- `pnpm test`: `vitest run` over `packages/**` and `apps/**`, then the `e2e/` suite on `node --test`.
+- `pnpm test`: `vitest run` over `packages/**` and `apps/**`, then Chromium (`pnpm e2e:chromium`), the `e2e/` suite
+  on `node --test`, then `pnpm e2e` (needs Docker; outside CI without Docker the scenarios are skipped).
+- `pnpm e2e`: the Playwright scenarios against the local stack; `pnpm e2e:staging`: the `@smoke` ones against staging.
 - CI runs `pnpm typecheck`, `pnpm lint` and `pnpm test`; all three must pass on every PR.
 
 ## Modules and data ownership (ADR-011 Модули и собственост на данните)
@@ -98,6 +123,10 @@ its queues and its table exports. Routes use the words of the Речник. A se
 - Strict TypeScript: no `any`, no `@ts-ignore`, no non-null assertions.
 - `.github/` belongs to Yoan; agents do not change it.
 - Add a dependency only when a task or ADR needs it.
+- Secret scan (gitleaks): when it flags a made-up value in a test, put the comment `gitleaks:allow` on the same line;
+  it survives the squash merge. Do not add a fingerprint of a branch commit to `.gitleaksignore`: after the squash
+  the commit on main is another one and the fingerprint no longer matches. Do not name made-up values in tests
+  `*_KEY`, `*_TOKEN` or `*_SECRET` when another name works.
 
 ADRs referred to: ADR-001 Frontend архитектура, ADR-002 Backend и API, ADR-003 Модел на данните, ADR-011 Модули и
 собственост на данните.

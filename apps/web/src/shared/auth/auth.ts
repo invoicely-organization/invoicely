@@ -11,6 +11,15 @@ export async function hasSession(): Promise<boolean> {
   return error === null && data.session !== null;
 }
 
+// The access token of the session for the requests to the api (shared/api); null without a session.
+export async function accessToken(): Promise<string | null> {
+  const sb = supabase();
+  if (sb === null) return null;
+  const { data, error } = await sb.auth.getSession();
+  if (error !== null) return null;
+  return data.session?.access_token ?? null;
+}
+
 // The email of the logged-in user, for the menu of the avatar in the top bar; null without a session.
 export async function sessionEmail(): Promise<string | null> {
   const sb = supabase();
