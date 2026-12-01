@@ -434,6 +434,34 @@ test('К15: an owner of Фирма А (company_owner) invited through the api se
   ]); // ADR-004 "Покани": only company_access with role company_owner
 });
 
+test('К15: an owner of a company is invited only by an accountant of that company, in the workspace of the company: for a company of another workspace the answer is 403 and no invitation is made', async ({ kantora }) => {
+  const maria = await mariaOf(kantora);
+  const ivan = await ivanOf(kantora);
+  const a = await createCompany(await tokenFor(maria), maria.workspaceId, FIRMA_A);
+  const email = uniqueEmail('petya', 'firma-a.test');
+  // ADR-004 "Достъпът е запис на ниво фирма": Иван is a member of Кантора Б and has no access to Фирма А of Кантора А.
+  const r = await call(await tokenFor(ivan), 'POST', `/workspaces/${ivan.workspaceId}/invitations`, { email, role: 'company_owner', companyId: a });
+  expect(r.status).toBe(403);
+  expect(errorOf(r).message).toBe(E.noAccess);
+  expect(await invitationsFor(ivan.workspaceId, email)).toHaveLength(0);
+});
+
+test('К12: the invitations a removed member made and nobody accepted are cancelled with him: their link shows "Поканата е отменена" and he cannot come back through it', async ({ kantora }) => {
+  const maria = await mariaOf(kantora);
+  const mariaToken = await tokenFor(maria);
+  const { georgi, georgiToken } = await georgiAccepted(maria);
+  // Георги invites a second email of his own before he is removed.
+  const other = await personWithoutWorkspace(GEORGI, 'georgi.vtori');
+  const inv = await invite(georgiToken, maria.workspaceId, { email: other.email });
+  expect((await call(mariaToken, 'DELETE', `/workspaces/${maria.workspaceId}/members/${georgi.userId}`)).status).toBeLessThan(300);
+  const pending = itemsOf(await call(mariaToken, 'GET', `/workspaces/${maria.workspaceId}/invitations`));
+  expect(pending.map((i) => i['id'])).not.toContain(inv.id);
+  const r = await accept(await tokenFor(other), inv.token);
+  expect(r.status).toBe(409);
+  expect(errorOf(r).message).toBe(E.cancelled);
+  expect((await membershipsOf(other.userId)).filter((m) => m.workspaceId === maria.workspaceId)).toHaveLength(0);
+});
+
 interface Audit {
   at: string;
   actorUserId: string | null;

@@ -140,6 +140,12 @@ transaction pooler-а на порт 6543: `postgresql://<роля>.<project ref>
 `STAGING_SUPABASE_PUBLISHABLE_KEY` (публичният ключ на staging проекта) в средата или в `~/.invoicely/staging-test.env`;
 без тях се прескача със съобщение.
 
+Поканите в екипа („Кантора“ → „Екип“) разчитат на две настройки на Supabase Auth, които са в проекта, не в кода:
+потвърждението на имейла е включено (Authentication → Sign In / Providers → Email → „Confirm email“), защото поканата
+се приема само с вход със същия, потвърден имейл; и адресът на web е „Site URL“ (Authentication → URL Configuration),
+защото писмото за потвърждение на поканения води към `/login?redirect=/invitations/…` на същия адрес. Линка на
+поканата го копира и праща този, който кани; api не праща писма.
+
 ## E2E сценарии
 
 Сценариите от документа „Регресионни сценарии (E2E)“ вървят в Chromium с Playwright. Всеки е файл в `e2e/scenarios/`
