@@ -1,6 +1,7 @@
 import { formatDate, formatPeriod } from '../../shared/date';
 import type { Deadline, DeadlineRuleCode, Reminder, Task } from './task-queries';
 import { taskTexts as t } from './texts';
+import { monthTitle } from '../../shared/components';
 
 // The words of a deadline, a reminder and a task (INV-86 К1–К3, К7, К17, К22, К23). Pure: the days come from the
 // server (ADR-001 §6), the dates are text and formatted by shared/date.
@@ -35,9 +36,9 @@ export function reminderLine(reminder: Reminder): string {
   return reminder.dueDate === null ? t.appendix9Due : t.due(formatDate(reminder.dueDate));
 }
 
-// „Октомври 2026“ for '2026-10': the month of a due date, the label of its group.
+// „Октомври 2026“ for '2026-10': the month of a due date, the label of its group (К22).
 export function monthLabel(month: string): string {
-  return t.monthOf(t.months[Number(month.slice(5, 7)) - 1] ?? '', month.slice(0, 4));
+  return monthTitle(Number(month.slice(0, 4)), Number(month.slice(5, 7)), true);
 }
 
 // The title and the muted line of a task: a deadline as on „Срокове“; a finding by its own text, with „находка“.

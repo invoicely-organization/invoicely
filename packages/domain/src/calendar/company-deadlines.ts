@@ -7,7 +7,13 @@
 //   payments by ЗКПО (cit_quarterly_advance), and Приложение 9 (nssi_appendix_9) with employees, whose date depends on
 //   the sick leave (M9), so it has none here.
 // The ЗДДФЛ tax (pit_tax) is declared with обр. 6 on the same date and is not a deadline of its own here.
-import { DEADLINE_RULE_CODES, type DeadlineRuleCode, REMINDER_RULE_CODES, type ReminderRuleCode } from '@invoicely/shared';
+import {
+  DEADLINE_RULE_CODES,
+  type DeadlineRuleCode,
+  type DeadlineUrgency,
+  REMINDER_RULE_CODES,
+  type ReminderRuleCode,
+} from '@invoicely/shared';
 import {
   addMonthsToDate,
   daysBetween,
@@ -76,7 +82,7 @@ export function daysUntil(today: LocalDate, due: LocalDate): number {
 
 // ADR-010 "Приоритет по законовия срок": red when the deadline is passed (`overdue`) or today or in up to 3 days
 // (`due_soon`).
-export function deadlineUrgency(daysLeft: number): 'overdue' | 'due_soon' | null {
+export function deadlineUrgency(daysLeft: number): DeadlineUrgency | null {
   if (daysLeft < 0) return 'overdue';
   if (daysLeft <= 3) return 'due_soon';
   return null;

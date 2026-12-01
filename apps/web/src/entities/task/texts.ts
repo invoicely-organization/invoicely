@@ -34,20 +34,4 @@ export const taskTexts = {
   reminder: 'напомняне',
   // The muted line of a task from a finding (К23).
   finding: 'находка',
-  // The label of a group: the month of the due date, „Октомври 2026“ (К22).
-  months: [
-    'Януари',
-    'Февруари',
-    'Март',
-    'Април',
-    'Май',
-    'Юни',
-    'Юли',
-    'Август',
-    'Септември',
-    'Октомври',
-    'Ноември',
-    'Декември',
-  ],
-  monthOf: (month: string, year: string) => `${month} ${year}`,
 } as const;

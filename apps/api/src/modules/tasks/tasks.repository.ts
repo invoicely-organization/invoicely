@@ -1,4 +1,5 @@
-import { DEADLINE_RULE_CODES, type DeadlineRuleCode, type FindingSeverity } from '@invoicely/shared';
+import { DEADLINE_RULE_CODES, type DeadlineRuleCode, type FindingSeverity, type TaskKind, type TaskPriority } from '@invoicely/shared';
+import type { DeadlineStatus, TaskClosedReason } from '@invoicely/db/tasks';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module tasks on its tables deadlines, tasks and company_states (ADR-011; ADR-003 §17), private to the
@@ -23,7 +24,7 @@ export interface DeadlineRow {
   readonly ruleCode: string;
   readonly period: string;
   readonly dueDate: string;
-  readonly status: 'open' | 'submitted' | 'dropped';
+  readonly status: DeadlineStatus;
 }
 
 // The deadlines that apply now: one row per company, rule and month; a dropped one that applies again is open again;
@@ -85,7 +86,7 @@ export interface OpenTaskCause {
   readonly causeId: string;
 }
 
-export async function openTasks(tx: Tx, kind: 'deadline' | 'finding'): Promise<OpenTaskCause[]> {
+export async function openTasks(tx: Tx, kind: TaskKind): Promise<OpenTaskCause[]> {
   return tx.query<OpenTaskCause>(
     `select id::text as id, coalesce(deadline_id, finding_id)::text as "causeId"
        from app.tasks where company_id = $1 and kind = $2 and status = 'open'`,
@@ -95,11 +96,11 @@ export async function openTasks(tx: Tx, kind: 'deadline' | 'finding'): Promise<O
 
 export interface NewTask {
   readonly id: string;
-  readonly kind: 'deadline' | 'finding';
+  readonly kind: TaskKind;
   readonly period: string | null;
   readonly title: string | null;
   readonly dueDate: string | null;
-  readonly priority: 'high' | 'medium' | 'low';
+  readonly priority: TaskPriority;
   readonly severity: FindingSeverity | null;
   readonly checkCode: string | null;
   readonly deadlineId: string | null;
@@ -130,7 +131,7 @@ export async function insertTask(tx: Tx, task: NewTask, at: Date): Promise<void>
   );
 }
 
-export async function closeTasks(tx: Tx, ids: readonly string[], reason: string, at: Date): Promise<void> {
+export async function closeTasks(tx: Tx, ids: readonly string[], reason: TaskClosedReason, at: Date): Promise<void> {
   if (ids.length === 0) return;
   await tx.query(
     `update app.tasks set status = 'closed', closed_reason = $3, closed_at = $4, updated_at = $4, version = version + 1
@@ -153,7 +154,7 @@ export async function syncDeadlineTaskDates(tx: Tx, at: Date): Promise<void> {
 export async function syncFindingTask(
   tx: Tx,
   findingId: string,
-  f: { readonly title: string; readonly severity: FindingSeverity; readonly priority: 'high' | 'medium' | 'low' },
+  f: { readonly title: string; readonly severity: FindingSeverity; readonly priority: TaskPriority },
   at: Date,
 ): Promise<void> {
   await tx.query(
@@ -166,8 +167,8 @@ export async function syncFindingTask(
 
 export interface TaskRow {
   readonly id: string;
-  readonly kind: 'deadline' | 'finding';
-  readonly priority: 'high' | 'medium' | 'low';
+  readonly kind: TaskKind;
+  readonly priority: TaskPriority;
   readonly period: string | null;
   readonly dueDate: string | null;
   readonly title: string | null;

@@ -1,3 +1,4 @@
+import type { JobProgress, JobStatus } from '@invoicely/shared';
 import type { QueryResultRow } from 'pg';
 import type { OperationError } from './operations.js';
 
@@ -11,8 +12,8 @@ export interface OperationTx {
 export interface OperationRow {
   readonly id: string;
   readonly kind: string;
-  readonly status: 'queued' | 'running' | 'succeeded' | 'failed';
-  readonly progress: { done: number; total: number } | null;
+  readonly status: JobStatus;
+  readonly progress: JobProgress | null;
   readonly result: Record<string, unknown> | null;
   readonly error: OperationError | null;
 }

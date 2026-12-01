@@ -2,9 +2,11 @@
 // cause is gone is closed ("причината изчезна"), never deleted; a cause that comes back gets a new task. Pure: the plan
 // of a refresh, written by tasks.service.
 
+import type { TaskClosedReason } from '@invoicely/db/tasks';
+
 // The reason of a task closed because its cause is gone: the deadline no longer applies, or the finding was closed,
-// resolved or dismissed.
-export const CLOSED_REASON_CAUSE_GONE = 'cause_gone';
+// resolved or dismissed (one of TASK_CLOSED_REASONS of the table).
+export const CLOSED_REASON_CAUSE_GONE: TaskClosedReason = 'cause_gone';
 
 export interface OpenCauseTask {
   readonly id: string;
