@@ -24,7 +24,7 @@ const COMPANY_K4 = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f11';
 const COMPANY_K5 = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f12';
 const COMPANY_K5_GET = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f13';
 const COMPANY_K6 = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f14';
-const COMPANY_KEY = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f15';
+const COMPANY_K1 = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f15'; // gitleaks:allow (a made-up company, not a secret)
 
 // "Текстовете на грешките", START_NUMBER_ALREADY_SET.
 const ALREADY_SET_MESSAGE = 'Началният номер вече е зададен на 01.12.2026 и не се сменя';
@@ -168,7 +168,7 @@ describe('К1: the query key of the generated hook of GET /sequences', () => {
     const fnName = `get${r.name.charAt(0).toUpperCase()}${r.name.slice(1)}QueryKey`;
     const fn: unknown = Object.entries(generated).find(([name]) => name === fnName)?.[1];
     if (typeof fn !== 'function') throw new Error(`generated/ has no key function ${fnName} for ${r.path}`);
-    const key: unknown = Reflect.apply(fn, undefined, [COMPANY_KEY]);
-    expect(Array.isArray(key) ? key.slice(0, 3) : key).toEqual(['company', COMPANY_KEY, 'sequences']); // К1; ADR-001 §4
+    const key: unknown = Reflect.apply(fn, undefined, [COMPANY_K1]);
+    expect(Array.isArray(key) ? key.slice(0, 3) : key).toEqual(['company', COMPANY_K1, 'sequences']); // К1; ADR-001 §4
   });
 });
