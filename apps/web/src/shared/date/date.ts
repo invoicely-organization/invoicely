@@ -123,6 +123,20 @@ export function formatTimeSofia(moment: string): string {
   }).format(at);
 }
 
+/** The day of a moment in Bulgaria: "01.12.2026" for "2026-11-30T22:30:00Z" (ADR-001 §7). A text that is not a moment
+ * is returned as it is. */
+export function formatDateSofia(moment: string): string {
+  const at = new Date(moment);
+  if (Number.isNaN(at.getTime())) return moment;
+  const iso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Sofia',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+  return formatDate(iso);
+}
+
 /** Today in Bulgaria as "YYYY-MM-DD", whatever the time zone of the browser. */
 export function todaySofia(): string {
   return new Intl.DateTimeFormat('en-CA', {
