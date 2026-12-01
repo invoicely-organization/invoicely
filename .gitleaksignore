@@ -11,3 +11,12 @@
 # - 116588a…: the squash commit of INV-106 on main; the full-history scan of every PR finds the value there.
 4be65bcc7e6618cadf8bcb921691d64d8948ccec:e2e/contract-foundation.test.mjs:generic-api-key:46
 116588a5456cce185a426cb313ec3125bb93ca9a:e2e/contract-foundation.test.mjs:generic-api-key:46
+#
+# INV-197: the CI scan reads every branch on origin (`gitleaks git` = `git log --all` on a checkout with fetch-depth: 0),
+# so a made-up value in a test commit of another open branch fails the scan of every PR and of main. Two such commits
+# of 01.12.2026, a made-up UUID named *_KEY, read by generic-api-key as an API key; the later commits of those branches
+# rename the constant, but these commits stay. Needed until the branches of INV-150 and INV-160 are merged and deleted.
+# - 2ff5fcd…: INV-150 "tests from the task's criteria", REQUEST_KEY in the mocks test of the products.
+# - 2813e4a…: INV-160 "tests from the task's criteria", COMPANY_KEY in the mocks test of the sequences.
+2ff5fcdade0c5605bb29fff8556324c2332bdd35:apps/web/src/shared/api/mocks/products.test.ts:generic-api-key:23
+2813e4a530e19d217959020e678e9136c7894360:apps/web/src/shared/api/mocks/sequences.test.ts:generic-api-key:27
