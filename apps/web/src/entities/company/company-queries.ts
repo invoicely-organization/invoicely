@@ -98,8 +98,11 @@ export function useDashboard(workspaceId: string | undefined, q: string) {
 }
 
 // The dashboard follows the server while it is open (INV-88 К14; ADR-001 §8): every 60 s, and at once when the tab is
-// shown again, whatever the age of the data. TanStack Query does not ask while the tab is hidden.
+// shown again, whatever the age of the data. TanStack Query does not ask while the tab is hidden. An answer younger than
+// 10 s is not asked again when "/" mounts it a second time (the choice of the first screen and the dashboard read the
+// same first page: one request, ADR-001 §8); a change of the user (a new firm) invalidates it at once.
 const DASHBOARD_REFRESH_MS = 60_000;
+const DASHBOARD_FRESH_MS = 10_000;
 
 // „Табло“ (INV-88): the dashboard by the filters of the list, page after page (ADR-001 §15: pages of 100, the next one
 // near the end of the list). The first page carries the counts, „Днес“ and the days; the next ones only add companies.
@@ -116,6 +119,7 @@ export function useDashboardPages(workspaceId: string | undefined, filters: Dash
     getNextPageParam: (last) => last.companies.nextCursor,
     enabled: workspaceId !== undefined,
     placeholderData: keepPreviousData,
+    staleTime: DASHBOARD_FRESH_MS,
     refetchInterval: DASHBOARD_REFRESH_MS,
     refetchOnWindowFocus: 'always',
   });

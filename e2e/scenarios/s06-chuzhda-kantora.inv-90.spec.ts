@@ -2,6 +2,7 @@
 // Its own file, as the doc asks for a step added by a later task. Data: seed "Кантора А" with Фирма А ЕООД; seed
 // "Кантора Б" with Фирма В ЕООД.
 import { expect, logIn, test } from '../support/test';
+import { firmRow as dashboardRow } from '../support/dashboard';
 import { isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
 import { companyIdFromUrl, createCompany, EIK, FIRMA_A, FIRMA_V } from '../support/companies';
@@ -16,7 +17,11 @@ test('S-06 Чужда кантора вижда „Нямаш достъп до 
   const firmaV = await createCompany(await accessToken(ivan.email, ivan.password), ivan.workspaceId, FIRMA_V);
   await page.goto(web('/'));
   await logIn(page, ivan);
-  await page.getByRole('main').getByText(FIRMA_V.name, { exact: true }).first().click();
+  // INV-88 К26: the row of the firm in the list „Всички фирми“ opens its „Задачи“; its card is opened by its address
+  // until the menu of the firm (INV-109) is on the screens of a firm.
+  await dashboardRow(page, FIRMA_V.name).getByText(FIRMA_V.name, { exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${firmaV}/tasks$`));
+  await page.goto(web(`/c/${firmaV}`));
   await expect(page).toHaveURL(new RegExp(`/c/${firmaV}$`));
   expect(companyIdFromUrl(page.url())).toBe(firmaV);
   await expect(switcher(page)).toHaveText(FIRMA_V.name);

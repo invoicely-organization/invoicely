@@ -28,9 +28,10 @@ const buttonVariants = cva(
         sm: 'h-8 px-3.5 text-xs',
         lg: 'h-12 px-5.5 text-lg',
         icon: 'size-10',
-        // A link inside a line of text (with `link`): no height and no padding of its own, e.g. the names of the firms in
+        // A link inside a line of text (with `link`): no height and no padding of its own, and it wraps with the line (a
+        // long name on a phone), e.g. the names of the firms in
         // „12 фирми: Фирма А ЕООД, Фирма Б ООД и др.“ on „Табло“ (INV-88; the prototype's `.link`).
-        inline: 'h-auto px-0 align-baseline',
+        inline: 'h-auto whitespace-normal px-0 align-baseline',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

@@ -28,10 +28,10 @@ interface VirtualTableBodyProps<Item> {
   readonly className?: string;
 }
 
-// A row of the prototype's table is about 68 px high (A1-tablo.png); 10 rows more on each side keep a fast scroll from
-// showing empty space.
+// A row of the prototype's table is about 68 px high (A1-tablo.png); 20 rows more on each side keep a fast scroll from
+// showing empty space, and a list of up to 20 rows below the window is in the page whole.
 const ROW_HEIGHT = 68;
-const OVERSCAN = 10;
+const OVERSCAN = 20;
 
 function VirtualTableBody<Item>({
   items,

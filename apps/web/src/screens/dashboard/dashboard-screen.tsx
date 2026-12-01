@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { Link } from '@tanstack/react-router';
+import { Plus } from 'lucide-react';
 import { companyTexts, type DashboardFilter, type DashboardState, useDashboardPages } from '../../entities/company';
 import { useCurrentWorkspace } from '../../entities/workspace';
 import { IncomingTransfers } from '../../features/company-transfer';
@@ -8,7 +9,7 @@ import { Button } from '../../shared/ui/button';
 import { PageHeader } from '../../shared/ui/page-header';
 import { SearchField } from '../../shared/ui/search-field';
 import { CompanyTable } from './company-table';
-import { DashboardTiles } from './dashboard-tiles';
+import { DashboardTiles, isPressed } from './dashboard-tiles';
 import { dashboardTexts as t } from './texts';
 import { TodayCard } from './today-card';
 import { UpcomingCard } from './upcoming-card';
@@ -60,9 +61,9 @@ export function DashboardScreen({ search, onSearchChange }: DashboardScreenProps
     onSearchChange({ ...(filter === undefined ? {} : { state: filter }), ...(trimmed === '' ? {} : { q: trimmed }) });
   }
 
-  // К21: the same tile a second time removes its filter.
-  function filterBy(next: DashboardFilter): void {
-    setFilter(filter === next ? undefined : next);
+  // К21: a pressed tile a second time removes its filter.
+  function filterBy(next: DashboardState): void {
+    setFilter(isPressed(filter, next) ? undefined : next);
   }
 
   // A user without a workspace yet has no firms.
@@ -84,7 +85,7 @@ export function DashboardScreen({ search, onSearchChange }: DashboardScreenProps
       );
     body = (
       <>
-        <DashboardTiles counts={counts} filter={filter} onFilter={(state: DashboardState) => filterBy(state)} />
+        <DashboardTiles counts={counts} filter={filter} onFilter={filterBy} />
         <TodayCard companies={first?.today ?? []} total={counts.red + counts.yellow} onSeeAll={() => setFilter('red_yellow')} />
         <UpcomingCard week={first?.week ?? []} later={first?.later ?? []} />
         {list}
@@ -101,7 +102,10 @@ export function DashboardScreen({ search, onSearchChange }: DashboardScreenProps
           <>
             <SearchField label={t.search} clearLabel={t.clearSearch} defaultValue={q} onSearch={setQ} />
             <Button asChild>
-              <Link to="/companies/new">{t.addCompany}</Link>
+              <Link to="/companies/new">
+                <Plus aria-hidden="true" />
+                {t.addCompany}
+              </Link>
             </Button>
           </>
         }

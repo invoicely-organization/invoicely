@@ -547,6 +547,8 @@ test('К14: while the dashboard is open a state changed on the server shows with
   await expect(tile(page, B.green, 1)).toBeVisible();
   await expect(tile(page, B.red, 0)).toBeVisible();
   await page.evaluate(() => Object.assign(window, { inv88SamePage: true }));
+  // The 60 s are counted from the last answer: the first requests of the screen have ended.
+  await page.waitForLoadState('networkidle');
 
   await setState(id, 'red');
   await page.clock.fastForward(60_000); // "до 60 s"

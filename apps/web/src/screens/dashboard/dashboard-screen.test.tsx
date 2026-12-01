@@ -279,12 +279,13 @@ describe('К1, К21, К24: the three tiles', () => {
     await waitFor(() => expect(lastQuery()?.get('state')).toBe('red'), WAIT);
     await waitFor(() => expect(within(table()).queryByText(MOCK_DASHBOARD_GREEN.companyName)).toBeNull(), WAIT);
     expect(within(table()).getByText(MOCK_DASHBOARD_RED.companyName)).toBeTruthy();
+    expect(window.location.search).toBe('?state=red'); // ADR-001 §2: the filter is in the address
     expect(tile(T.red).getAttribute('aria-pressed')).toBe('true');
     expect(tile(T.yellow).getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.click(tile(T.red)); // К21
     await waitFor(() => expect(within(table()).getByText(MOCK_DASHBOARD_GREEN.companyName)).toBeTruthy(), WAIT);
-    expect(lastQuery()?.get('state') ?? null).toBeNull();
+    expect(window.location.search).toBe(''); // the filter is gone from the address too (ADR-001 §2)
     expect(tile(T.red).getAttribute('aria-pressed')).toBe('false');
   });
 
@@ -320,9 +321,13 @@ describe('К2, К3, К4, К26: the list „Всички фирми“', () => {
   test('К26: „Отвори“ at the end of each row is a dark button to „Задачи“ of the company; a click on the row does the same', async () => {
     await openDashboard();
     const red = tableRow(MOCK_DASHBOARD_RED.companyName);
-    const open = within(red).getByRole('link', { name: T.open });
-    expect(open.getAttribute('href')).toBe(`/c/${MOCK_DASHBOARD_IDS.red}/tasks`);
-    expect(open.className).toContain('bg-inverse');
+    // One in the last column, one under the next action on a phone (the other is hidden by the width; jsdom has both).
+    const opens = within(red).getAllByRole('link', { name: T.open });
+    expect(opens.length).toBeGreaterThan(0);
+    for (const open of opens) {
+      expect(open.getAttribute('href')).toBe(`/c/${MOCK_DASHBOARD_IDS.red}/tasks`);
+      expect(open.className).toContain('bg-inverse');
+    }
     fireEvent.click(within(tableRow(MOCK_DASHBOARD_GREEN.companyName)).getByText(MOCK_DASHBOARD_GREEN.companyName));
     await waitFor(() => expect(window.location.pathname).toBe(`/c/${MOCK_DASHBOARD_IDS.green}/tasks`), WAIT);
   });
@@ -358,6 +363,10 @@ describe('К7, К8, К12: „Днес“', () => {
     fireEvent.click(within(today).getByRole('button', { name: T.seeAll(12) }));
     await waitFor(() => expect(lastQuery()?.get('state')).toBe('red_yellow'), WAIT);
     await waitFor(() => expect(within(table()).queryByText(MOCK_DASHBOARD_GREEN.companyName)).toBeNull(), WAIT);
+    // The filter shows on the tiles: „Спешно“ and „Има работа“ are pressed; a click on one of them removes it (К21).
+    expect([tile(T.red), tile(T.yellow), tile(T.green)].map((x) => x.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
+    fireEvent.click(tile(T.yellow));
+    await waitFor(() => expect(within(table()).getByText(MOCK_DASHBOARD_GREEN.companyName)).toBeTruthy(), WAIT);
   });
 
   test('К8: „Отвори“ of a row of „Днес“ opens the deadlines of the company', async () => {

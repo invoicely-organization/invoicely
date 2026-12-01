@@ -7,10 +7,11 @@
 // of a later list are dropped in the same way.
 import type { Page } from '@playwright/test';
 import { expect, logIn, test } from '../support/test';
+import { firmRow as dashboardRow } from '../support/dashboard';
 import { seriousOrCritical, focusIsVisible, scrollsSideways } from '../support/a11y';
 import { isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
-import { C, createCompany, EIK, FIRMA_A, FIRMA_B, type CompanyInput } from '../support/companies';
+import { C, companyIdFromUrl, createCompany, EIK, FIRMA_A, FIRMA_B, type CompanyInput } from '../support/companies';
 import { accept, call, invite, personWithoutWorkspace, tokenFor } from '../support/team';
 import {
   allFirmsRow, firmRow, group, menu, MORE_FIRMS, menuSearch, namesIn, openMenu, S, switcher, unsavedQuestion,
@@ -21,8 +22,12 @@ test.skip(!isLocal, 'local stack only');
 const A = FIRMA_A.name;
 const B = FIRMA_B.name;
 
+// INV-88 К26: the row of the firm in the list „Всички фирми“ opens its „Задачи“; its card is opened by its address until
+// the menu of the firm (INV-109) is on the screens of a firm.
 async function openCard(page: Page, name: string): Promise<void> {
-  await page.getByRole('main').getByText(name, { exact: true }).first().click();
+  await dashboardRow(page, name).getByText(name, { exact: true }).click();
+  await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}\/tasks$/);
+  await page.goto(web(`/c/${companyIdFromUrl(page.url())}`));
   await expect(page.getByRole('main').getByRole('heading', { level: 1, name })).toBeVisible();
 }
 

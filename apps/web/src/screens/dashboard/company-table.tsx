@@ -7,6 +7,17 @@ import { VirtualTableBody } from '../../shared/ui/virtual-table-body';
 import { nextActionText } from './labels';
 import { dashboardTexts as t } from './texts';
 
+// „Отвори“: the dark button to „Задачи“ of the firm; the click is its own, not also the row's.
+function OpenLink({ companyId }: { readonly companyId: string }) {
+  return (
+    <Button asChild variant="inverse" size="sm">
+      <Link to="/c/$companyId/tasks" params={{ companyId }} onClick={(event) => event.stopPropagation()}>
+        {t.open}
+      </Link>
+    </Button>
+  );
+}
+
 interface CompanyTableProps {
   readonly companies: readonly DashboardCompany[];
   // Near the end of the loaded rows: the next page of 100 (ADR-001 §15).
@@ -26,7 +37,7 @@ export function CompanyTable({ companies, onNearEnd }: CompanyTableProps) {
           <TableRow className="hover:bg-transparent">
             <TableHead>{t.firm}</TableHead>
             <TableHead>{t.left}</TableHead>
-            <TableHead>
+            <TableHead className="hidden md:table-cell">
               <span className="sr-only">{t.open}</span>
             </TableHead>
           </TableRow>
@@ -49,19 +60,15 @@ export function CompanyTable({ companies, onNearEnd }: CompanyTableProps) {
               <TableCell className="whitespace-normal">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <CompanyStateBadge state={c.state} />
-                  {c.nextAction !== null && <span className="text-sm">{nextActionText(c.nextAction)}</span>}
+                  {c.nextAction !== null && <span className="text-sm normal-nums">{nextActionText(c.nextAction)}</span>}
+                </div>
+                {/* On a phone the column of „Отвори“ does not fit: the button stands under the next action. */}
+                <div className="mt-2 md:hidden">
+                  <OpenLink companyId={c.companyId} />
                 </div>
               </TableCell>
-              <TableCell className="text-right">
-                <Button asChild variant="inverse" size="sm">
-                  <Link
-                    to="/c/$companyId/tasks"
-                    params={{ companyId: c.companyId }}
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    {t.open}
-                  </Link>
-                </Button>
+              <TableCell className="hidden text-right md:table-cell">
+                <OpenLink companyId={c.companyId} />
               </TableCell>
             </TableRow>
           )}
