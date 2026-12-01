@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PERIOD_KINDS, type PeriodList } from '@invoicely/shared';
-import { companyPeriods, parseLocalDate, sofiaDate } from '@invoicely/domain/calendar';
+import { companyPeriods, firstFiscalYear, sofiaDate } from '@invoicely/domain/calendar';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
@@ -16,19 +16,14 @@ export class PeriodsService {
   ) {}
 
   // The months of a new company, from the month of `startDate` to the month after the current one, one row per kind,
-  // all open, and the fiscal year of the start date, from `fiscalYearStart` to 31.12 (ADR-005 §1; ADR-003 §3). In the
-  // transaction that creates the company.
+  // all open, and the fiscal year of the start date from `fiscalYearStart` (ADR-005 §1: `createForCompany(tx,
+  // startDate, fiscalYearStart)`; ADR-003 §3). The year, its start and its end are the rule of domain (firstFiscalYear):
+  // `fiscalYearStart` is in the year of the start date, so the rule gives it back as the start. In the transaction that
+  // creates the company.
   async createForCompany(tx: CompanyTx, startDate: string, fiscalYearStart: string): Promise<void> {
     const at = this.clock.now();
     await this.insertMonths(tx, companyPeriods(startDate, sofiaDate(at)), at);
-    const { year } = parseLocalDate(startDate);
-    await repository.insertFiscalYear(tx, {
-      id: uuidV7(at.getTime()),
-      year,
-      startDate: fiscalYearStart,
-      endDate: `${String(year)}-12-31`,
-      at,
-    });
+    await repository.insertFiscalYear(tx, { id: uuidV7(at.getTime()), ...firstFiscalYear(startDate, fiscalYearStart), at });
   }
 
   // The start date changed while the company has no records: its months and its fiscal year are made again, in the

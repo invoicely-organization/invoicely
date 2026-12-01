@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
-import { CircleAlertIcon } from 'lucide-react';
 import { ApiError } from '../../shared/api';
 import { PageState } from '../../shared/components';
-import { Alert, AlertDescription } from '../../shared/ui/alert';
+import { CompanyNoAccess } from './company-no-access';
 import { type CompanySectionKey, CompanySectionNav } from './company-section-nav';
 import { useCompany } from './company-queries';
 import { companyTexts } from './texts';
@@ -42,17 +40,7 @@ export function CompanySection<T>(props: CompanySectionProps<T>) {
   const company = useCompany(companyId);
 
   if (isForbidden(company.error) || isForbidden(query.error)) {
-    return (
-      <Alert variant="destructive">
-        <CircleAlertIcon aria-hidden="true" />
-        <AlertDescription>
-          <p>{companyTexts.noAccess}</p>
-          <Link to="/" className="font-medium underline underline-offset-4 hover:no-underline">
-            {companyTexts.toDashboard}
-          </Link>
-        </AlertDescription>
-      </Alert>
-    );
+    return <CompanyNoAccess />;
   }
 
   let body: ReactNode;

@@ -48,7 +48,7 @@ describe('PeriodsService', () => {
     expect(written.years).toEqual([[2026, '2026-01-01', '2026-12-31']]); // К3: year, start, end
   });
 
-  test('К4: "Регистрирана на" 15.03.2026 with start 15.03.2026 gives the year from 15.03.2026, the first month 03.2026', async () => {
+  test('К4: with the fiscal year start 15.03.2026 (from "Регистрирана на", firstFiscalYear) and the start 15.03.2026 the year is written from 15.03.2026, the first month 03.2026', async () => {
     const { periods, tx, written } = service(TODAY);
     await periods.createForCompany(tx, '2026-03-15', '2026-03-15');
     expect(written.periods[0]).toBe('2026-03 accounting'); // К4
