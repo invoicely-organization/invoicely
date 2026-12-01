@@ -27,8 +27,9 @@ function segmentsOf(url: string): string[] {
 
 // `args` are the arguments of the generated function ({ companyId, params, ... }); only the query (`params`) goes into
 // the key, the path parameters are already in `url`. A hook passes its `queryOptions` next to `url`; they are not part
-// of the key.
-export function queryKey(args: unknown, { url }: { readonly url: string; readonly queryOptions?: unknown }): unknown[] {
+// of the key. Not named `queryKey`: a generated hook calls it to set its own local `const queryKey`, and a function of
+// the same name would be shadowed there (TS2448, a ReferenceError at run time).
+export function buildQueryKey(args: unknown, { url }: { readonly url: string; readonly queryOptions?: unknown }): unknown[] {
   const params = isRecord(args) ? args['params'] : undefined;
   const query = isRecord(params) && Object.values(params).some((v) => v !== undefined) ? [params] : [];
   return [...segmentsOf(url), ...query];

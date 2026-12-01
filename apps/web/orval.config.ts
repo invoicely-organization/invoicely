@@ -26,7 +26,7 @@ export default defineConfig({
         // ADR-001 §4: the key of every hook comes from shared/api/query-key.ts and starts with ["company", companyId]
         // under /companies/{companyId}; the key functions (getXxxQueryKey) stay exported for invalidation.
         query: {
-          queryKey: { path: './src/shared/api/query-key.ts', name: 'queryKey' },
+          queryKey: { path: './src/shared/api/query-key.ts', name: 'buildQueryKey' },
           shouldExportKeys: true,
         },
       },

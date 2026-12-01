@@ -18,5 +18,8 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const DEADLINE_APPLIES_TO = ['vat_registered', 'employer', 'all_companies'] as const;
 export type DeadlineAppliesTo = (typeof DEADLINE_APPLIES_TO)[number];
 
+// Documents, sequences, rates, currencies and units (INV-115).
+export * from './enums.ts';
+
 // The API contract: the route registry, the bricks of the routes and the error codes (INV-106).
 export * from './api/index.ts';
