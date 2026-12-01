@@ -169,15 +169,17 @@ test('К5: the module header comments and owners.ts comments use chart, not acco
 // от връщане на старото име."
 // A match of the word `accounts` is a name (not plain text) when it is quoted, a path segment, an object key, a
 // module with its level, a cell of a markdown table, or an item of a comma list. bank_accounts and chart_accounts are
-// one word for `git grep -w`, so they never match.
+// one word for `git grep -w`, so they never match. The address segments bank-accounts and chart-accounts (ADR-002 §9)
+// are two words for `git grep -w`, so `accounts` after a hyphen is not a name either (INV-92: the address of one bank
+// account is /companies/{companyId}/bank-accounts/{bankAccountId}).
 
 const NAME_USES = [
   { why: 'quoted', re: /['"`]accounts['"`]/ },
-  { why: 'path segment', re: /\/accounts\b|\baccounts\// },
-  { why: 'object key', re: /\baccounts\s*:(?!\/)/ },
-  { why: 'module with level', re: /\baccounts\s*\(L\d\)/ },
+  { why: 'path segment', re: /\/accounts\b|(?<!-)\baccounts\// },
+  { why: 'object key', re: /(?<!-)\baccounts\s*:(?!\/)/ },
+  { why: 'module with level', re: /(?<!-)\baccounts\s*\(L\d\)/ },
   { why: 'markdown table cell', re: /\|\s*`?accounts`?\s*\|/ },
-  { why: 'item of a list of names', re: /,\s*accounts\b|(?<!of )\baccounts\s*,/ },
+  { why: 'item of a list of names', re: /,\s*accounts\b|(?<!of |-)\baccounts\s*,/ },
 ];
 
 test('К6: git grep -nw accounts finds no module or table name accounts in the code', () => {
@@ -218,4 +220,8 @@ test('К6: the guard itself: each kind of old name is caught and bank_accounts i
   assert.ok(!isName('| L0 | chart | chart of accounts and reference rules | `chart_accounts` |')); // plain text
   assert.ok(!isName('// the chart of accounts of the company')); // К6 "обикновен текст в коментар"
   assert.ok(!isName("  bank: ['bank_accounts', 'import_mappings'],")); // К6 "Позволени са bank_accounts"
+  // INV-92: the addresses of ADR-002 §9 with a hyphen are allowed; a segment `accounts` of its own is still a name.
+  assert.ok(!isName("  path: '/companies/{companyId}/bank-accounts/{bankAccountId}',"));
+  assert.ok(!isName('    `/api/v1/companies/${companyId}/chart-accounts/${id}`,'));
+  assert.ok(isName("  path: '/companies/{companyId}/accounts/{accountId}',"));
 });

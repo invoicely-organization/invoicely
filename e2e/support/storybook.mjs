@@ -1,6 +1,7 @@
 // The built Storybook of apps/web in a real browser, for the node:test files that check the stories (INV-212
-// e2e/storybook.test.mjs, INV-213 e2e/shell-components-browser.test.mjs). Each file builds its own copy into a temp
-// folder and serves it on a free port, so two files never race over one folder or one port.
+// e2e/storybook.test.mjs, INV-213 e2e/shell-components-browser.test.mjs, INV-215 e2e/filter-components-browser.test.mjs).
+// Each file builds its own copy into a temp folder and serves it on a free port, so two files never race over one
+// folder or one port.
 // The functions passed to page.evaluate run in the browser, where `document` exists:
 /* global document */
 import assert from 'node:assert/strict';

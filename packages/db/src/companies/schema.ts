@@ -1,9 +1,12 @@
-// The tables of module companies (ADR-011): so far `companies` (INV-82). Columns: ADR-003 §3 and §21, ADR-012 §1 т. 4
-// (the address in parts, phone and email for SAF-T). The other tables of the module (vehicles, bank_accounts,
-// company_vat_regimes, company_transfers) come with their tasks. RLS, the grants and the audit trigger are in the SQL migrations.
+// The tables of module companies (ADR-011): so far `companies` (INV-82) and `bank_accounts` (INV-92). Columns: ADR-003
+// §3 and §21, ADR-012 §1 т. 4 (the address in parts, phone and email for SAF-T). The other tables of the module
+// (vehicles, company_vat_regimes, company_transfers) come with their tasks. RLS, the grants and the audit trigger are in
+// the SQL migrations.
+import { CURRENCIES } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
-import { check, date, index, jsonb, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { app, editableRowColumns } from '../app-schema.js';
+import { boolean, check, date, index, jsonb, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { app, editableRowColumns, oneOf } from '../app-schema.js';
+import { chartAccounts } from '../chart/schema.js';
 import { workspaces } from '../workspaces/schema.js';
 
 // "Фирма" (Речник): the client company whose books the workspace keeps. One ЕИК once in a workspace; the same ЕИК in
@@ -53,5 +56,42 @@ export const companies = app.table(
       'companies_vat_deregistered_at_check',
       sql`${sql.identifier(t.vatDeregisteredAt.name)} is null or ${sql.identifier(t.vatDeregisteredAt.name)} >= ${sql.identifier(t.vatRegisteredFrom.name)}`,
     ),
+  ],
+);
+
+// "Банкова сметка" (Речник; in the code BankAccount): an account of the company in a bank (INV-92; ADR-003 §3). The IBAN
+// without spaces and in capitals, once in a company; it and the currency do not change after the save. Each account
+// points to its own sub-account of 503 (euro) or 504 (another currency) in the chart of the company. Exactly one
+// account of a company is the default when it has any: the partial unique index keeps "at most one", the service of
+// companies keeps "one" (the first account is the default; the removal of the default gives it to the oldest).
+export const bankAccounts = app.table(
+  'bank_accounts',
+  {
+    ...editableRowColumns(),
+    // Who made the last change; with updated_at it is the "кой и кога" of a 409 VERSION_CONFLICT (ADR-001 §11).
+    updatedBy: uuid('updated_by'),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id),
+    iban: text('iban').notNull(),
+    currency: text('currency').notNull().default('EUR'),
+    chartAccountId: uuid('chart_account_id')
+      .notNull()
+      .references(() => chartAccounts.id),
+    // The code of the bank of a Bulgarian IBAN (characters 5 to 8); empty for a foreign IBAN.
+    bankCode: text('bank_code'),
+    // The name of the bank: from the code for BG, typed by hand otherwise, changed later (ADR-003 §3 has no column for
+    // it; the task asks for one).
+    bankName: text('bank_name').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+  },
+  (t) => [
+    unique('bank_accounts_company_id_iban_key').on(t.companyId, t.iban),
+    unique('bank_accounts_chart_account_id_key').on(t.chartAccountId),
+    uniqueIndex('bank_accounts_one_default_idx').on(t.companyId).where(sql`${sql.identifier(t.isDefault.name)}`),
+    check('bank_accounts_iban_check', sql`${sql.identifier(t.iban.name)} ~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$'`),
+    check('bank_accounts_currency_check', oneOf(t.currency, CURRENCIES)),
+    check('bank_accounts_bank_code_check', sql`${sql.identifier(t.bankCode.name)} ~ '^[A-Z]{4}$'`),
+    check('bank_accounts_bank_name_check', sql`length(${sql.identifier(t.bankName.name)}) between 1 and 200`),
   ],
 );

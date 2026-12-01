@@ -1,5 +1,5 @@
 -- The deadlines, the tasks, the state of a company and the long operations (INV-86): the foreign keys, the grants, RLS
--- and the audit triggers of the tables of 0017 (ADR-003 §2, §17, §19; ADR-010; ADR-011: deadlines, tasks and
+-- and the audit triggers of the tables of 0019 (ADR-003 §2, §17, §19; ADR-010; ADR-011: deadlines, tasks and
 -- company_states belong to module tasks, operations to common/jobs), the policies of the system for periods (the refresh
 -- makes the next month, ADR-005 §1), and the companies of the night (tasks.nightly). Runs as app_owner.
 
