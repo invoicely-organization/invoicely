@@ -66,6 +66,10 @@ function assertColor(css, expected, what) {
 
 const box = (locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON());
 
+// Radix starts to listen for a press outside the panel one task after it opens (a person cannot click sooner); this
+// waits for that task in the page.
+const settle = (page) => page.evaluate(() => new Promise((res) => window.setTimeout(res, 0)));
+
 describe('INV-215: the filter components in the built Storybook', () => {
   let sb;
   const open = (title, name, viewport) => openStory(sb, title, name, viewport);
@@ -244,7 +248,15 @@ describe('INV-215: the filter components in the built Storybook', () => {
     const input = page.getByRole('searchbox');
     const clear = page.getByRole('button', { name: 'Изчисти търсенето' });
     const [field, button] = [await box(input), await box(clear)];
-    const native = await input.evaluate((el) => getComputedStyle(el, '::-webkit-search-cancel-button').appearance);
+    // Chromium draws its own clear button inside a field type="search" unless a style hides it; getComputedStyle does
+    // not read that part of the field, so the test looks for the rule in the styles of the page.
+    const native = await page.evaluate(() => {
+      const rules = (list) => [...list].flatMap((r) => [r, ...(r.cssRules ? rules(r.cssRules) : [])]);
+      const hide = [...document.styleSheets]
+        .flatMap((sheet) => rules(sheet.cssRules))
+        .find((r) => r.selectorText?.includes('::-webkit-search-cancel-button'));
+      return hide ? hide.style.getPropertyValue('appearance') || hide.style.getPropertyValue('-webkit-appearance') : 'auto';
+    });
     await clear.click();
     assert.equal(await input.inputValue(), '');
     assert.ok(await input.evaluate((el) => el === document.activeElement), 'the focus is not back in the field (К8)');
@@ -272,15 +284,33 @@ describe('INV-215: the filter components in the built Storybook', () => {
     assert.notEqual(css.shadow, 'none', 'the panel has no shadow (К9)');
     assert.ok(css.inside, 'the focus did not go into the panel (К9)');
     assert.ok(p.top >= t.bottom, 'the panel is not under its button (К9)');
+    await close(page);
+  });
 
-    // К10 in a real browser: Esc closes and gives the focus back; a click outside closes.
-    await page.keyboard.press('Escape');
-    assert.equal(await page.getByRole('dialog').count(), 0, 'Esc does not close the panel (К10)');
-    assert.ok(await trigger.evaluate((el) => el === document.activeElement), 'Esc does not give the focus back (К10)');
+  test('К10: Esc closes the panel and gives the focus back; a click inside keeps it open, a click outside closes it', async () => {
+    const page = await open('shared/ui/Popover', 'Closed');
+    const trigger = page.locator('#storybook-root button[aria-haspopup="dialog"]');
+    const panel = page.getByRole('dialog');
     await trigger.click();
     await panel.waitFor();
-    await page.mouse.click(5, 790);
+    await page.keyboard.press('Escape');
+    assert.equal(await panel.count(), 0, 'Esc does not close the panel (К10)');
+    // Radix gives the focus back a tick after the panel is gone.
+    const back = await page
+      .waitForFunction(() => document.activeElement?.getAttribute('aria-haspopup') === 'dialog', null, { timeout: 2000 })
+      .then(() => true, () => false);
+    assert.ok(back, 'Esc does not give the focus back to the button (К10)');
+
+    await trigger.click();
+    await panel.waitFor();
+    await settle(page);
+    const p = await box(panel);
+    await page.mouse.click(p.left + 10, p.bottom - 10);
+    assert.equal(await panel.count(), 1, 'a click inside closed the panel (К10)');
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+    await page.mouse.click(p.right + 40, p.bottom + 40);
     await panel.waitFor({ state: 'detached' });
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false', 'a click outside does not close the panel (К10)');
     await close(page);
   });
 
@@ -332,9 +362,12 @@ describe('INV-215: the filter components in the built Storybook', () => {
       for (const name of names) {
         const page = await open(title, name);
         // The look of every element that takes a click (and of the pill around it) before it has the focus. A
-        // visible focus is a change of the outline or of the ring (box-shadow) of the element or of its pill.
+        // visible focus is a change of the outline or of the ring (box-shadow) of the element or of its pill. An open
+        // panel has the focus inside it from the start; it gets it back after the look is taken, so that Tab walks on
+        // inside it (a Tab from the top of the page would leave the panel, and that closes it).
         await page.evaluate(() => {
-          document.activeElement?.blur?.();
+          const start = document.activeElement;
+          start?.blur?.();
           const look = (el) => {
             const s = getComputedStyle(el);
             return `${s.boxShadow}|${s.outlineStyle}|${s.outlineWidth}`;
@@ -343,6 +376,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
             el.dataset.inv215Id = String(i);
             el.dataset.inv215Blur = `${look(el)}#${look(el.parentElement)}`;
           });
+          if (start?.closest('[role="dialog"]')) start.focus();
         });
         const seen = new Set();
         for (let i = 0; i < 20; i += 1) {
@@ -350,6 +384,8 @@ describe('INV-215: the filter components in the built Storybook', () => {
           const focused = await page.evaluate(() => {
             const el = document.activeElement;
             if (!el || el === document.body) return null;
+            // The invisible guards Radix puts at the edges of the page while a panel is open take no click.
+            if (el.hasAttribute('data-radix-focus-guard')) return { id: el.dataset.inv215Id, guard: true };
             const look = (x) => {
               const s = getComputedStyle(x);
               return `${s.boxShadow}|${s.outlineStyle}|${s.outlineWidth}`;
@@ -363,6 +399,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
           });
           if (!focused || seen.has(focused.id)) break;
           seen.add(focused.id);
+          if (focused.guard) continue;
           if (focused.blur === undefined || focused.blur === focused.focus) lines.push(`${title} › ${name}: no visible focus on ${focused.what}`);
         }
         if (seen.size === 0) lines.push(`${title} › ${name}: Tab reaches nothing`);
