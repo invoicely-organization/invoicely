@@ -1,9 +1,13 @@
 import { Suspense } from 'react';
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 import { DashboardScreen } from '../screens/dashboard';
-import { FirstCompanyScreen, useHomeScreen } from '../screens/first-company';
+import { useHomeScreen } from '../screens/home';
 import { PageState } from '../shared/components';
 import { appRoute } from './app';
+
+// The first screen is loaded only when it is shown (ADR-001 §15): it brings the form of "Добави фирма", which a
+// workspace with companies never needs on "/".
+const FirstCompanyScreen = lazyRouteComponent(() => import('../screens/first-company'), 'FirstCompanyScreen');
 
 // "/": the dashboard of the workspace (ADR-001 "3."). INV-211 К3–К6: a workspace without companies opens on the first
 // screen "Добави първата си фирма" instead, until "Към таблото". It is a screen of its own, not a part of the dashboard

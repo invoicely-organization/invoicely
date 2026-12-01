@@ -8,7 +8,7 @@ export function chooseDashboard(): void {
   try {
     window.localStorage.setItem(DASHBOARD_CHOSEN, '1');
   } catch {
-    // The storage is off: the choice holds until the page is left.
+    // The storage is off: the choice holds only while "/" stays open (screens/home).
   }
 }
 
