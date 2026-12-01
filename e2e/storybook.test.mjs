@@ -97,18 +97,11 @@ function luminance(hex) {
 }
 const contrastWithWhite = (hex) => 1.05 / (luminance(hex) + 0.05);
 
-// A token of the theme ("H S% L%" in :root of theme.css) as the rgb(...) a browser reports for it.
-function themeRgb(token) {
-  const css = readFileSync(join(webSrc, 'shared/ui/theme.css'), 'utf8');
-  const m = new RegExp(`--${token}:\\s*([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%`).exec(css);
-  assert.ok(m, `theme.css has no --${token} in the form "H S% L%"`);
-  const [h, s, l] = [Number(m[1]), Number(m[2]) / 100, Number(m[3]) / 100];
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const base = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h / 60) % 6];
-  return `rgb(${base.map((v) => Math.round((v + l - c / 2) * 255)).join(', ')})`;
-}
-
+// К2: the look of the prototype, from its values and not from theme.css, so a change of the theme cannot pass unseen:
+// invoicely-knowledge, prototype/invoicly-ui/src/tokens/tokens.css, line 13 (--color-bg-canvas, the grey page) and
+// line 33 (--color-accent-btn, the main button, as „Вход“ on L0).
+const CANVAS = '#eceef2';
+const MAIN_BUTTON = '#c4511a';
 // К6: the eight colours of the firms, light theme: invoicely-knowledge, prototype/invoicly-ui/src/tokens/tokens.css,
 // lines 59–66 (--color-firm-1 … --color-firm-8).
 const FIRM = ['#ab413e', '#9a5600', '#687100', '#00804c', '#007e8f', '#116bb5', '#7055b0', '#9b4382'];
@@ -233,12 +226,12 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
       };
     });
     await page.close();
-    assert.equal(seen.canvas, themeRgb('canvas'), 'the story is not on bg-canvas (К2)');
+    assert.equal(seen.canvas, cssRgb(CANVAS), `the story is not on the grey ${CANVAS} of the app (К2)`);
     assert.match(seen.font, /^"?Onest"?,/, 'the story is not in the font of the app (К2)');
     assert.ok(seen.fontLoaded, 'the font file of Onest did not load in Storybook (К2)');
     assert.equal(seen.lang, 'bg', 'the page of a story is not lang="bg", as index.html of the app is');
     assert.ok(seen.main, 'the first story of Button has no main (bg-primary) button (К2)');
-    assert.equal(seen.main.background, themeRgb('primary'), 'the main button is not the orange of --primary (К2)');
+    assert.equal(seen.main.background, cssRgb(MAIN_BUTTON), `the main button is not the orange ${MAIN_BUTTON} of „Вход“ (К2)`);
     assert.equal(seen.main.color, 'rgb(255, 255, 255)', 'the text of the main button is not white (К2)');
     assert.ok(seen.main.radius >= seen.main.height / 2, 'the main button is not a pill (К2)');
   });

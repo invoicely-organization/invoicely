@@ -121,7 +121,7 @@
   --color-hot-to: hsl(var(--hot-to));
 
   /*
-   * The fonts (imported in app/app.tsx): Onest for the text, Manrope for headings and big numbers (font-display),
+   * The fonts (their files are imported in shared/ui/fonts.ts): Onest for the text, Manrope for headings and big numbers (font-display),
    * JetBrains Mono for identifiers such as ЕИК, document numbers and IBAN (font-mono).
    */
   --font-sans: 'Onest', 'Segoe UI', system-ui, sans-serif;
