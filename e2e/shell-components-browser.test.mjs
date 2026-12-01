@@ -33,9 +33,10 @@ const STORIES = {
 };
 const NARROW = new Set(['shared/ui/NavPills:Narrow', 'shared/ui/PageHeader:Narrow']);
 
-// The id Storybook gives the export `name` of the file with the title `title` (its sanitize + storyNameFromExport).
-const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/[^A-Za-z0-9]+/g, '-').toLowerCase();
-const storyId = (title, name) => `${kebab(title)}--${kebab(name)}`;
+// The id Storybook gives the export `name` of the file with the title `title`: its `sanitize` of the title, and of the
+// name of the story, which `storyNameFromExport` makes from the export by splitting it at the capitals.
+const sanitize = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const storyId = (title, name) => `${sanitize(title)}--${sanitize(name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'))}`;
 
 // ADR-001 §16 "Фокусът се вижда": the focused element matches :focus-visible and looks different from itself without
 // the focus (its outline or its box-shadow, where the ring of the theme is drawn).
@@ -332,7 +333,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   test('К11: a big title, the muted line under it, the button to the right at the height of the title, one h1', async () => {
     const page = await open('shared/ui/PageHeader', 'WithAction');
     try {
-      assert.equal(await page.locator('h1').count(), 1, 'the title is not the only h1 (К11)');
+      assert.equal(await page.locator('#storybook-root h1').count(), 1, 'the title is not the only h1 (К11)');
       const title = page.getByRole('heading', { level: 1, name: 'Табло' });
       const line = page.getByText('Всички фирми', { exact: true });
       const button = page.getByRole('button', { name: 'Добави клиент' });
@@ -357,7 +358,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
     const alone = await open('shared/ui/PageHeader', 'TitleOnly');
     try {
       const back = page.getByRole('link', { name: 'Табло' });
-      const [link, arrow, title] = await Promise.all([box(back), box(back.locator('svg')), box(page.locator('h1'))]);
+      const [link, arrow, title] = await Promise.all([box(back), box(back.locator('svg')), box(page.locator('#storybook-root h1'))]);
       assert.ok(link.bottom <= title.top, 'the link back is not above the title (К12)');
       assert.ok(arrow.right <= link.right && arrow.left <= link.left + 1, 'the arrow is not on the left of the link (К12)');
       await page.keyboard.press('Tab');
@@ -366,7 +367,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
       assert.equal(await hash(page), '#dashboard', 'Enter does not open the link back (К12)');
 
       const root = alone.locator('#storybook-root');
-      assert.equal(await root.locator('h1').count(), 1);
+      assert.equal(await root.locator('h1').count(), 1, 'the header has no title or more than one (К12)');
       assert.equal(await root.locator('a, p, button, svg').count(), 0, 'the header without a link and a line shows more than the title (К12)');
     } finally {
       await page.close();
@@ -378,7 +379,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
     for (const viewport of [PHONE, { width: 767, height: 800 }]) {
       const page = await open('shared/ui/PageHeader', 'Narrow', viewport);
       try {
-        const [title, actions] = await Promise.all([box(page.locator('h1')), box(page.getByRole('button').last())]);
+        const [title, actions] = await Promise.all([box(page.locator('#storybook-root h1')), box(page.getByRole('button').last())]);
         assert.ok(actions.top >= title.bottom, `at ${viewport.width} px the actions are not under the title (К13)`);
         assert.equal(await pageScrollsSideways(page), false, `the page scrolls sideways at ${viewport.width} px (К13)`);
       } finally {
@@ -387,7 +388,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
     }
     const wide = await open('shared/ui/PageHeader', 'Narrow', { width: 768, height: 800 });
     try {
-      const [title, actions] = await Promise.all([box(wide.locator('h1')), box(wide.getByRole('button').last())]);
+      const [title, actions] = await Promise.all([box(wide.locator('#storybook-root h1')), box(wide.getByRole('button').last())]);
       assert.ok(actions.top < title.bottom && actions.left > title.left, 'at 768 px the actions are not to the right of the title (К13)');
     } finally {
       await wide.close();

@@ -55,7 +55,9 @@ describe('the stories of apps/web/src', () => {
     }
   });
 
-  test('К4: every story of every *.stories.tsx is shown and axe finds nothing serious or critical', async () => {
+  // One run of axe per story, so the time grows with every new story (with the stories of INV-213 about 2.5 s on a fast
+  // machine): the default 5 s of vitest would fail it on a loaded or slower one.
+  test('К4: every story of every *.stories.tsx is shown and axe finds nothing serious or critical', { timeout: 60_000 }, async () => {
     expect(await storyViolations(storyFiles)).toEqual([]);
   });
 });
