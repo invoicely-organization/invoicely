@@ -6,22 +6,29 @@
  * OpenAPI spec version: 1
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   ApiError,
+  CreateFileUploadUrl200,
+  CreateFileUploadUrlBody,
+  CreateFileUploadUrlHeaders,
   GetFileDownloadUrl200
 } from '../model';
 
@@ -32,6 +39,26 @@ import { buildQueryKey } from '../../query-key.ts';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -147,3 +174,72 @@ export function useGetFileDownloadUrl<TData = Awaited<ReturnType<typeof getFileD
 
 
 
+export const getCreateFileUploadUrlUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/files/upload-url`
+}
+
+export const createFileUploadUrl = async (companyId: string,
+    createFileUploadUrlBody: CreateFileUploadUrlBody,
+    headers: CreateFileUploadUrlHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<CreateFileUploadUrl200> => {
+
+  return apiFetch<CreateFileUploadUrl200>(getCreateFileUploadUrlUrl(companyId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(createFileUploadUrlBody)
+  }
+);}
+
+
+
+
+
+export const getCreateFileUploadUrlMutationKey = () => ['createFileUploadUrl'] as const;
+
+export const getCreateFileUploadUrlMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFileUploadUrl>>, TError,CreateFileUploadUrlMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFileUploadUrl>>, TError,CreateFileUploadUrlMutationVariables, TContext> => {
+
+const mutationKey = getCreateFileUploadUrlMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFileUploadUrl>>, CreateFileUploadUrlMutationVariables> = (props) => {
+          const {companyId,data,headers} = props ?? {};
+
+          return  createFileUploadUrl(companyId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFileUploadUrlMutationResult = NonNullable<Awaited<ReturnType<typeof createFileUploadUrl>>>
+    export type CreateFileUploadUrlMutationBody = CreateFileUploadUrlBody
+    export type CreateFileUploadUrlMutationError = ErrorType<ApiError>
+    export type CreateFileUploadUrlMutationVariables = {companyId: string;data: CreateFileUploadUrlBody;headers: CreateFileUploadUrlHeaders}
+
+    export const useCreateFileUploadUrl = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFileUploadUrl>>, TError,CreateFileUploadUrlMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createFileUploadUrl>>,
+        TError,
+        CreateFileUploadUrlMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateFileUploadUrlMutationOptions(options), queryClient);
+    }

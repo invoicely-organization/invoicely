@@ -29,6 +29,12 @@ import type {
   ConfirmDocument200,
   ConfirmDocumentBody,
   ConfirmDocumentHeaders,
+  CreateDocument202,
+  CreateDocumentBody,
+  CreateDocumentHeaders,
+  CreateManualDocument201,
+  CreateManualDocumentBody,
+  CreateManualDocumentHeaders,
   CreateProduct201,
   CreateProductBody,
   CreateProductHeaders,
@@ -267,6 +273,75 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getForgetCompanyMemoryMutationOptions(options), queryClient);
+    }
+    export const getCreateDocumentUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/documents`
+}
+
+export const createDocument = async (companyId: string,
+    createDocumentBody: CreateDocumentBody,
+    headers: CreateDocumentHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<CreateDocument202> => {
+
+  return apiFetch<CreateDocument202>(getCreateDocumentUrl(companyId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(createDocumentBody)
+  }
+);}
+
+
+
+
+
+export const getCreateDocumentMutationKey = () => ['createDocument'] as const;
+
+export const getCreateDocumentMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDocument>>, TError,CreateDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDocument>>, TError,CreateDocumentMutationVariables, TContext> => {
+
+const mutationKey = getCreateDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDocument>>, CreateDocumentMutationVariables> = (props) => {
+          const {companyId,data,headers} = props ?? {};
+
+          return  createDocument(companyId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof createDocument>>>
+    export type CreateDocumentMutationBody = CreateDocumentBody
+    export type CreateDocumentMutationError = ErrorType<ApiError>
+    export type CreateDocumentMutationVariables = {companyId: string;data: CreateDocumentBody;headers: CreateDocumentHeaders}
+
+    export const useCreateDocument = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDocument>>, TError,CreateDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createDocument>>,
+        TError,
+        CreateDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateDocumentMutationOptions(options), queryClient);
     }
     export const getGetDocumentUrl = (companyId: string,
     documentId: string,) => {
@@ -690,6 +765,75 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getVoidDocumentMutationOptions(options), queryClient);
+    }
+    export const getCreateManualDocumentUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/documents/manual`
+}
+
+export const createManualDocument = async (companyId: string,
+    createManualDocumentBody: CreateManualDocumentBody,
+    headers: CreateManualDocumentHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<CreateManualDocument201> => {
+
+  return apiFetch<CreateManualDocument201>(getCreateManualDocumentUrl(companyId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(createManualDocumentBody)
+  }
+);}
+
+
+
+
+
+export const getCreateManualDocumentMutationKey = () => ['createManualDocument'] as const;
+
+export const getCreateManualDocumentMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createManualDocument>>, TError,CreateManualDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createManualDocument>>, TError,CreateManualDocumentMutationVariables, TContext> => {
+
+const mutationKey = getCreateManualDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createManualDocument>>, CreateManualDocumentMutationVariables> = (props) => {
+          const {companyId,data,headers} = props ?? {};
+
+          return  createManualDocument(companyId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateManualDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof createManualDocument>>>
+    export type CreateManualDocumentMutationBody = CreateManualDocumentBody
+    export type CreateManualDocumentMutationError = ErrorType<ApiError>
+    export type CreateManualDocumentMutationVariables = {companyId: string;data: CreateManualDocumentBody;headers: CreateManualDocumentHeaders}
+
+    export const useCreateManualDocument = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createManualDocument>>, TError,CreateManualDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createManualDocument>>,
+        TError,
+        CreateManualDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateManualDocumentMutationOptions(options), queryClient);
     }
     export const getListProductsUrl = (companyId: string,
     params?: ListProductsParams,) => {

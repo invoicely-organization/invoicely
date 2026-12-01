@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { REQUIRED_FIELD_MESSAGE } from './primitives.ts';
 
 // The error codes of the API (ADR-002 §8 "Грешки": "кодовете са изброими стойности в shared"). A "Договор" task adds
 // the codes of its routes here; there is no second list.
@@ -32,6 +33,15 @@ export const ERROR_CODES = [
   'START_NUMBER_ALREADY_SET',
   'START_NUMBER_TOO_LOW',
   'START_NUMBER_REQUIRED',
+  // INV-133: the upload of a document. The first five are field codes, in `details.fields` of VALIDATION_FAILED; the
+  // file is not in Storage yet; the file already has a document (with `details.documentId`).
+  'UNSUPPORTED_FILE_TYPE',
+  'FILE_TOO_LARGE',
+  'FILE_EMPTY',
+  'DATE_IN_FUTURE',
+  'DESCRIPTION_TOO_SHORT',
+  'FILE_NOT_UPLOADED',
+  'FILE_ALREADY_HAS_DOCUMENT',
   // INV-116: no such document in the company.
   'DOCUMENT_NOT_FOUND',
   // INV-135: no such remembered category in the company.
@@ -45,6 +55,11 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 // here is only the status it has when nothing else gives one.
 export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   VALIDATION_FAILED: 400,
+  UNSUPPORTED_FILE_TYPE: 400,
+  FILE_TOO_LARGE: 400,
+  FILE_EMPTY: 400,
+  DATE_IN_FUTURE: 400,
+  DESCRIPTION_TOO_SHORT: 400,
   IDEMPOTENCY_KEY_REQUIRED: 400,
   REQUEST_REJECTED: 400,
   UNAUTHENTICATED: 401,
@@ -57,6 +72,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   IDEMPOTENCY_KEY_REUSED: 409,
   EXTRACTION_IN_PROGRESS: 409,
   START_NUMBER_ALREADY_SET: 409,
+  FILE_ALREADY_HAS_DOCUMENT: 409,
   PRODUCT_CODE_EXISTS: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
@@ -65,6 +81,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   AI_OFF: 422,
   START_NUMBER_TOO_LOW: 422,
   START_NUMBER_REQUIRED: 422,
+  FILE_NOT_UPLOADED: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,
@@ -96,6 +113,10 @@ export function isStatusOf(code: ErrorCode, status: number): boolean {
 export const VALIDATION_FAILED_MESSAGE = 'Има грешки във формата';
 export const INTERNAL_ERROR_MESSAGE = 'Нещо се обърка при нас. Опитай пак след малко.';
 export const UNAUTHENTICATED_MESSAGE = 'Нужен е вход';
+// IDEMPOTENCY_KEY_REQUIRED (400): a POST that changes data came without the header (ADR-002 §8).
+export const IDEMPOTENCY_KEY_REQUIRED_MESSAGE = 'Липсва заглавката Idempotency-Key';
+// STORAGE_NOT_CONFIGURED (503): the api has no Storage set up; a possible answer of every route of the files.
+export const STORAGE_NOT_CONFIGURED_MESSAGE = 'Файловете не са настроени. Опитай по-късно.';
 
 // One wrong field of a form (ADR-001 §11): `path` is the dotted name of the field, e.g. "lines.0.vatRateBp".
 export const fieldErrorSchema = z.object({
@@ -104,6 +125,42 @@ export const fieldErrorSchema = z.object({
   message: z.string(),
 });
 export type FieldError = z.infer<typeof fieldErrorSchema>;
+
+function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
+  return path.reduce<unknown>((v, key) => (v !== null && typeof v === 'object' ? Reflect.get(v, key) : undefined), input);
+}
+
+// Is the field at `path` of `schema` required, that is, does its own schema refuse a missing value? A path the walk
+// cannot follow (a union, a record) answers false.
+function isRequiredAt(schema: z.ZodType, path: readonly PropertyKey[]): boolean {
+  let at: unknown = schema;
+  for (const key of path) {
+    while (at instanceof z.ZodOptional || at instanceof z.ZodNullable || at instanceof z.ZodDefault) at = at.unwrap();
+    if (at instanceof z.ZodObject) at = Reflect.get(at.shape, key);
+    else if (at instanceof z.ZodArray) at = at.element;
+    else return false;
+  }
+  return at instanceof z.ZodType && !at.safeParse(undefined).success;
+}
+
+// The field errors of a failed parse of `input` by `schema`, for `details.fields`: the code of the contract that a
+// check gives in `params.code` (UNSUPPORTED_FILE_TYPE, ...); REQUIRED with „Задължително поле“ for a required field
+// that is missing, null or blank in `input`; else the code of zod, as the validation pipe of the api gives it.
+export function fieldErrorsOf(schema: z.ZodType, issues: readonly z.core.$ZodIssue[], input: unknown): FieldError[] {
+  return issues.map((issue) => {
+    const path = issue.path.map(String).join('.');
+    const params: unknown = 'params' in issue ? issue.params : undefined;
+    const own = params !== null && typeof params === 'object' && 'code' in params ? params.code : undefined;
+    if (typeof own === 'string') return { path, code: own, message: issue.message };
+    const value = valueAt(input, issue.path);
+    const empty = value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+    // A missing key is refused only for a required field; null and blank also for an optional one, so ask the schema.
+    if (empty && (value === undefined || isRequiredAt(schema, issue.path))) {
+      return { path, code: 'REQUIRED', message: REQUIRED_FIELD_MESSAGE };
+    }
+    return { path, code: issue.code, message: issue.message };
+  });
+}
 
 // The body of every error answer (ADR-002 §8): { "error": { "code", "message", "details"? } }. `code` is a string, not
 // the enum: a client shows the message of a code it does not know yet as it is.

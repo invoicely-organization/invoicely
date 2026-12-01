@@ -1,4 +1,6 @@
 import type { HttpHandler } from 'msw';
+import { documentManualHandlers } from './document-manual.mocks';
+import { documentUploadHandlers } from './document-upload.mocks';
 import { categoriesHandlers } from './categories';
 import { companyMemoryHandlers } from './company-memory';
 import { documentHandlers } from './document';
@@ -17,6 +19,8 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   files: filesHandlers,
   products: productsHandlers,
   sequences: sequencesHandlers,
+  'document-upload': documentUploadHandlers,
+  'document-manual': documentManualHandlers,
   // INV-116: the document of the work screen and the categories (mocks/document.ts and mocks/categories.ts, the names
   // the task gives).
   document: documentHandlers,
