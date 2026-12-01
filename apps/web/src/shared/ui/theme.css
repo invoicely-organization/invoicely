@@ -53,6 +53,24 @@
   --border: 225 15.4% 89.8%;
   /* The edge of a field: darker than the prototype's line (1.28:1), to reach 3:1 on white. */
   --input: 222.4 7.8% 57.5%;
+  /*
+   * The eight colours of the firms (the small square next to a firm's name, bg-firm-1 … bg-firm-8): the prototype's
+   * --color-firm-1 … -8, eight hues 45° apart. White on each is at least 4.79:1.
+   */
+  --firm-1: 1.7 46.8% 45.7%;
+  --firm-2: 33.5 100% 30.2%;
+  --firm-3: 64.8 100% 22.2%;
+  --firm-4: 155.6 100% 25.1%;
+  --firm-5: 187.1 100% 28%;
+  --firm-6: 207.1 82.8% 38.8%;
+  --firm-7: 257.8 36.5% 51.2%;
+  --firm-8: 317 39.6% 43.5%;
+  /*
+   * The "hot" KPI tile (bg-hot): a gradient darker than the prototype's, on which white text is 2.86:1 at the light
+   * end. Here it is 4.63:1 at the start and 5.62:1 at the end.
+   */
+  --hot-from: 19.4 76.6% 43.5%;
+  --hot-to: 18.4 76.9% 39%;
   /* The focus ring follows the main colour (3.98:1 on the canvas, 4.63:1 on white): changing --primary changes it too. */
   --ring: var(--primary);
 }
@@ -91,6 +109,16 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+  --color-firm-1: hsl(var(--firm-1));
+  --color-firm-2: hsl(var(--firm-2));
+  --color-firm-3: hsl(var(--firm-3));
+  --color-firm-4: hsl(var(--firm-4));
+  --color-firm-5: hsl(var(--firm-5));
+  --color-firm-6: hsl(var(--firm-6));
+  --color-firm-7: hsl(var(--firm-7));
+  --color-firm-8: hsl(var(--firm-8));
+  --color-hot-from: hsl(var(--hot-from));
+  --color-hot-to: hsl(var(--hot-to));
 
   /*
    * The fonts (imported in app/app.tsx): Onest for the text, Manrope for headings and big numbers (font-display),
@@ -169,6 +197,11 @@
   /* The padding of a card (p-card) and the space between cards (gap-stack). */
   --spacing-card: 1.375rem;
   --spacing-stack: 0.875rem;
+}
+
+/* INV-212: the background of the "hot" KPI tile, at the angle of the prototype (.kpi.hot). Its text is white. */
+@utility bg-hot {
+  background-image: linear-gradient(150deg, var(--color-hot-from), var(--color-hot-to));
 }
 
 /*

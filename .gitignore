@@ -10,3 +10,6 @@ e2e-results/
 test-results/
 .env
 .env.*
+
+# INV-212: the static Storybook of `pnpm --filter @invoicely/web build-storybook`.
+storybook-static/

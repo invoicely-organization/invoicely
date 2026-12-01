@@ -58,6 +58,12 @@ comes from, it names the ADR by its title.
   nestjs-zod), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`, `M1_ROUTES`).
 - `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client; `mocks/` holds
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
+- `apps/web/.storybook` (INV-212): Storybook of the shared components, drawn by the theme and the fonts of the app
+  (`shared/ui/theme.css`, `shared/ui/fonts.ts`). A component of `shared/ui` is one file with its stories next to it
+  (`<name>.stories.tsx`, title `shared/ui/<Name>`; the pattern is `button.stories.tsx`); `shared/ui` has no common
+  `index`. `apps/web/src/stories.test.tsx` shows every story of every `*.stories.tsx` and runs axe on it (a new file is
+  in it by itself); `e2e/storybook.test.mjs` builds Storybook and runs axe with the contrast in Chromium. The app never
+  imports a story.
 - `e2e/`: repo-level tests, run by `pnpm test`: `*.test.mjs` on `node --test`; the Playwright scenarios in
   `e2e/scenarios/` (one `*.spec.ts` per scenario, `@smoke` for staging), the framework checks in `e2e/framework/`, the
   helpers in `e2e/support/`, the fake answers in `e2e/fixtures/`.
@@ -74,6 +80,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 - `pnpm install`: install everything (CI uses `--frozen-lockfile`).
 - `pnpm dev`: start web (Vite, http://localhost:5173) and api (NestJS, port 3000; `GET /health`, routes under `/api/v1`).
 - `pnpm build`: build every package.
+- `pnpm --filter @invoicely/web storybook`: Storybook on http://localhost:6006; `pnpm --filter @invoicely/web
+  build-storybook` builds it into `apps/web/storybook-static` (git-ignored; `pnpm test` runs the build).
 - `pnpm typecheck`: `tsc` in every workspace.
 - `pnpm lint`: ESLint and dependency-cruiser (`.dependency-cruiser.mjs`); both run, either one makes it red.
 - `pnpm test`: `vitest run` over `packages/**` and `apps/**`, then Chromium (`pnpm e2e:chromium`), the `e2e/` suite
