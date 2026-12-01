@@ -182,12 +182,13 @@ describe('„Сметкоплан“', { timeout: 30_000 }, () => {
     expect(within(rowOf('601', 'Разходи за материали')).getByText('60105')).toBeTruthy(); // the code by НАП of 601
     expect(screen.getByRole('columnheader', { name: 'Код по НАП' })).toBeTruthy(); // К5
     // К14: the only controls are the links of the sections and of the shell; nothing adds, changes, hides or archives.
+    // INV-217: the link back „Табло“ of the start of the screen (PageHeader) comes first.
     const main = screen.getByRole('main');
     expect(within(main).queryAllByRole('button')).toEqual([]);
     expect(within(main).queryAllByRole('textbox')).toEqual([]);
     const links = within(main).getAllByRole('link').map((l) => l.textContent);
     // INV-86 К19: the sections lead to „Задачи“ and „Срокове“ too.
-    expect(links).toEqual(['Данни на фирмата', T.periods, T.chart, 'Задачи', 'Срокове']);
+    expect(links).toEqual(['Табло', 'Данни на фирмата', T.periods, T.chart, 'Задачи', 'Срокове']);
   });
 
   test('К15: without an access only „Нямаш достъп до тази фирма“ is shown', async () => {

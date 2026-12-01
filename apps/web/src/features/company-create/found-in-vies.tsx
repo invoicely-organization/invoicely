@@ -1,9 +1,11 @@
+import { KeyValue, KeyValueList } from '../../shared/ui/key-value-list';
 import type { EikFound } from './eik-step';
 import { companyCreateTexts as t } from './texts';
 
 // What "Намери" gave, at the top of the step "Данни" (INV-210, the table of "Какво правим"; К3, К5, К13): for a found
-// company the line "Намерихме фирмата във VIES." and under it a column of pairs with a muted label; else the line that
-// says the data is typed by hand.
+// company the line "Намерихме фирмата във VIES." and under it a column of pairs with a muted label in a column of one
+// width (KeyValueList, INV-217 К6); a pair VIES did not give is left out; else the line that says the data is typed by
+// hand.
 export function FoundInVies({ vies }: { readonly vies: EikFound['vies'] }) {
   if (vies.status !== 'found') {
     return <p className="text-sm text-muted-foreground">{vies.status === 'not_found' ? t.viesNoData : t.viesDown}</p>;
@@ -16,16 +18,15 @@ export function FoundInVies({ vies }: { readonly vies: EikFound['vies'] }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">{t.found}</p>
-      <dl className="flex flex-col gap-2">
+      <KeyValueList>
         {pairs.map(([label, value]) =>
           value === null ? null : (
-            <div key={label} className="flex gap-4">
-              <dt className="w-32 shrink-0 text-sm text-muted-foreground">{label}</dt>
-              <dd className="min-w-0 break-words">{value}</dd>
-            </div>
+            <KeyValue key={label} label={label}>
+              {value}
+            </KeyValue>
           ),
         )}
-      </dl>
+      </KeyValueList>
     </div>
   );
 }

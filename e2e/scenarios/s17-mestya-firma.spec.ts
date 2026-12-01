@@ -52,13 +52,15 @@ test('S-17 Местя фирма в друга кантора', async ({ page, k
     await expect(row.getByRole('button', { name: T.decline, exact: true })).toBeVisible();
   });
 
-  await test.step('4. Иван натиска „Приеми“: Фирма А ЕООД е в списъка му; картата е със същите име, ЕИК, адрес и телефон, на същия адрес', async () => {
+  await test.step('4. Иван натиска „Приеми“: Фирма А ЕООД е в списъка му; картата „Данни на фирмата“ е със същите име и ЕИК в реда под заглавието, същите адрес и телефон, на същия адрес', async () => {
     await requestRow(page, 'Фирма А ЕООД', 'Кантора А').getByRole('button', { name: T.accept, exact: true }).click();
     await expect(toast(page, T.accepted('Фирма А ЕООД'))).toBeVisible(); // К18
     await page.getByRole('main').getByRole('link', { name: /Фирма А ЕООД/ }).click();
     await expect(page).toHaveURL(new RegExp(`/c/${firmaA}$`)); // К5: "на същия адрес"
-    await expect(page.getByRole('heading', { level: 1, name: 'Фирма А ЕООД' })).toBeVisible();
-    await expect(page.getByText(`ЕИК ${EIK.firmaA}`)).toBeVisible();
+    // INV-217 К1, К11: the title of the card is „Данни на фирмата“; the name and the ЕИК are in the line under it.
+    await expect(page.getByRole('heading', { level: 1, name: 'Данни на фирмата', exact: true })).toBeVisible();
+    const line = page.getByRole('main').locator('p').filter({ hasText: /^Фирма А ЕООД · / });
+    await expect(line).toContainText(`ЕИК ${EIK.firmaA}`);
     for (const [label, value] of [
       [C.street, FIRMA_A.street],
       [C.city, FIRMA_A.city],
