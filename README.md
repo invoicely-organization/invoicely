@@ -93,9 +93,9 @@ pnpm --filter @invoicely/api samples:generate
   Тестът `apps/api/scripts/samples/samples.test.ts` ги прави наново във временна папка и пада, ако sha256 на някой файл се
   различава от записания. С `SAMPLES_OUT_DIR=<абсолютна папка>` файловете отиват там.
 - `samples.json` минава през zod схемата `apps/api/scripts/samples/schema.ts`; сумите са в цели центове.
-- Шрифтът с кирилица е DejaVu Sans (`DejaVuSans.ttf` и `DejaVuSans-Bold.ttf`) от npm пакета `dejavu-fonts-ttf`
-  (devDependency на `apps/api`, взима се от `node_modules` след `pnpm install`), с лиценз DejaVu Fonts License,
-  производен на Bitstream Vera (свободен; текстът е в `LICENSE` на пакета). Двоичен файл на шрифт в repo-то няма.
+- Шрифтът с кирилица е DejaVu Sans 2.37 (`DejaVuSans.ttf` и `DejaVuSans-Bold.ttf`, от npm пакета `dejavu-fonts-ttf`),
+  записан в `apps/api/scripts/samples/fonts/` с лиценза си `LICENSE`: DejaVu Fonts License, производен на Bitstream
+  Vera (свободен за копиране и разпространение).
 
 ## Staging
 

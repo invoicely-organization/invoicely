@@ -3,7 +3,6 @@
 // script, not part of the api process. The output is the same byte for byte on every run (К2, К3): fixed dates, no
 // random values. The files are never edited by hand; change data.ts and run the command again.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SAMPLES, type SampleDocument, type SampleFonts } from './data.ts';
@@ -12,9 +11,9 @@ import { receiptPng } from './receipt.ts';
 import { samplesManifestSchema, type Sample } from './schema.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// The Cyrillic font: DejaVu Sans from the npm package dejavu-fonts-ttf (a devDependency of apps/api; DejaVu Fonts
-// License, derived from the Bitstream Vera license), latin and Cyrillic in one file.
-const FONT_DIR = join(dirname(createRequire(import.meta.url).resolve('dejavu-fonts-ttf/package.json')), 'ttf');
+// The Cyrillic font: DejaVu Sans 2.37 (Latin and Cyrillic in one file), in fonts/ with its LICENSE (DejaVu Fonts
+// License, derived from the Bitstream Vera license; free to copy and redistribute).
+const FONT_DIR = join(here, 'fonts');
 const FONTS: SampleFonts = { regular: join(FONT_DIR, 'DejaVuSans.ttf'), bold: join(FONT_DIR, 'DejaVuSans-Bold.ttf') };
 const DEFAULT_OUT_DIR = resolve(here, '../../fixtures/documents/samples');
 
@@ -63,7 +62,7 @@ async function main(): Promise<void> {
   if (env !== undefined && !isAbsolute(env)) throw new Error(`SAMPLES_OUT_DIR must be an absolute folder: ${env}`);
   const outDir = env ?? DEFAULT_OUT_DIR;
   for (const font of [FONTS.regular, FONTS.bold]) {
-    if (!existsSync(font)) throw new Error(`the font is missing: ${font} (run pnpm install; package dejavu-fonts-ttf)`);
+    if (!existsSync(font)) throw new Error(`the font is missing: ${font} (DejaVu Sans, apps/api/scripts/samples/fonts)`);
   }
   mkdirSync(outDir, { recursive: true });
 
