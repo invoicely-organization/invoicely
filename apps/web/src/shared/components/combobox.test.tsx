@@ -10,9 +10,11 @@
 // - The text field has role "combobox"; the suggestions have role "option" (WAI-ARIA combobox with a listbox).
 // - The search is called 300 ms after the last letter (as the preview in ADR-001 §5), not when the field gets focus.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { createRef, useEffect, useState } from 'react';
+import { Controller, useForm, type UseFormReturn } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { Combobox, type ComboboxOption } from './index';
+import { Input } from '../ui/input';
+import { applyApiErrors, Combobox, type ComboboxOption } from './index';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -147,5 +149,62 @@ describe('К11: Combobox', () => {
       fireEvent.click(addNew);
     });
     expect(onAddNew).toHaveBeenCalledTimes(1); // "Какво правим": действие „Добави нов“
+  });
+});
+
+// INV-192 К2 (review warning on INV-111, combobox.tsx:14): Combobox takes `ref?: Ref<HTMLInputElement>` and passes it to
+// its text field, as MoneyInput and DateInput do, so that it works as a controlled field of react-hook-form (INV-111
+// Agent notes) and applyApiErrors can focus it when the API returns an error for `counterpartyId` (INV-111 К9).
+interface CounterpartyForm {
+  counterpartyId: string | null;
+}
+
+const COUNTERPARTIES: readonly ComboboxOption[] = [KLIMATEH, KLINIKA, KLIVIA];
+
+function CounterpartyFormHarness(props: { readonly onForm: (form: UseFormReturn<CounterpartyForm>) => void }) {
+  const form = useForm<CounterpartyForm>({ defaultValues: { counterpartyId: KLIMATEH.value } });
+  const { onForm } = props;
+  useEffect(() => {
+    onForm(form);
+  }, [form, onForm]);
+  return (
+    <form noValidate>
+      <Input aria-label="Номер на фактурата" defaultValue="0000000419" />
+      <Controller
+        control={form.control}
+        name="counterpartyId"
+        render={({ field }) => (
+          <Combobox
+            ref={field.ref}
+            value={COUNTERPARTIES.find((c) => c.value === field.value) ?? null}
+            onChange={(option) => field.onChange(option?.value ?? null)}
+            search={async () => COUNTERPARTIES}
+          />
+        )}
+      />
+    </form>
+  );
+}
+
+describe('К2 (INV-192): Combobox passes its ref to the text field', () => {
+  test('К2: a ref given to Combobox points to its text field (role "combobox")', () => {
+    const ref = createRef<HTMLInputElement>();
+    render(<Combobox ref={ref} value={null} onChange={vi.fn()} search={async () => []} />);
+    expect(ref.current).not.toBeNull(); // К2: ref се подава на Input
+    expect(ref.current).toBe(screen.getByRole('combobox')); // К2: ref е текстовото поле
+  });
+
+  test('К2: applyApiErrors with an error for "counterpartyId" focuses the Combobox in react-hook-form', async () => {
+    let current: UseFormReturn<CounterpartyForm> | undefined;
+    render(<CounterpartyFormHarness onForm={(f) => (current = f)} />);
+    if (current === undefined) throw new Error('the harness gave no form');
+    const form = current;
+    screen.getByLabelText('Номер на фактурата').focus();
+    await act(async () => {
+      applyApiErrors(form, [{ path: 'counterpartyId', message: 'Контрагентът не е намерен' }]);
+    });
+    await wait(0);
+    expect(form.getFieldState('counterpartyId').error?.message).toBe('Контрагентът не е намерен'); // К2
+    expect(document.activeElement).toBe(screen.getByRole('combobox')); // К2 (INV-111 К9): фокусът е там
   });
 });
