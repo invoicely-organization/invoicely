@@ -538,7 +538,8 @@ describe('К13: size, font and README', () => {
       const licences = readdirSync(dirname(font)).filter((f) => /ofl|licen[cs]e/i.test(f));
       expect(licences.length, `no licence next to ${basename(font)}`).toBeGreaterThan(0); // К13: с лиценза си
       const text = licences.map((f) => readFileSync(join(dirname(font), f), 'utf8')).join('\n');
-      expect(text).toMatch(/SIL Open Font License|Apache License/); // К13: свободен, например SIL OFL
+      // К13: свободен, например SIL OFL; also the free DejaVu licence (Bitstream Vera derivative) or Apache 2.0
+      expect(text).toMatch(/SIL Open Font License|Apache License|Bitstream Vera Fonts Copyright/);
     }
   });
 
