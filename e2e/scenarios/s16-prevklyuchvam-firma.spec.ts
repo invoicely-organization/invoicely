@@ -75,8 +75,9 @@ test('S-16 Превключвам фирма от менюто горе', { tag:
   });
 
   await test.step('6. В картата на Фирма Б ООД пиша в телефона, без да записвам, и избирам Фирма А ЕООД: въпросът; „Остани“ ме оставя; „Откажи промените“ отваря Фирма А', async () => {
-    await openSection(page, S.data);
-    await expect(page).toHaveURL(new RegExp(`/c/${idB}$`));
+    // „Срокове“ (INV-86) leads back to „Задачи“, not to the card: the card is opened by its address.
+    await page.goto(web(`/c/${idB}`));
+    await expect(switcher(page)).toHaveText(B);
     const phone = page.getByRole('textbox', { name: C.phone, exact: true });
     await expect(phone).not.toHaveValue('');
     const typed = '+359 2 111 1111';
