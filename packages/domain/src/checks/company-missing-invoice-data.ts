@@ -1,4 +1,4 @@
-import type { Check, FindingDraft } from './check.js';
+import type { Check, FindingDraft } from './check.ts';
 
 // The first check (INV-84): the data of the company an invoice must carry.
 //
@@ -72,6 +72,8 @@ function messageOf(missing: readonly CompanyInvoiceField[]): string {
 // details of the same finding, not its key (ADR-010 правило 1).
 export const companyMissingInvoiceData: Check<CompanyMissingInvoiceDataInput, MissingInvoiceDataDetails> = {
   code: COMPANY_MISSING_INVOICE_DATA,
+  // The data an invoice must carry by ЗДДС чл. 114.
+  stream: 'vat',
   run({ companyId, company }): FindingDraft<MissingInvoiceDataDetails>[] {
     const missingFields = FIELDS.map(([field]) => field).filter((field) => isMissing(field, company));
     if (missingFields.length === 0) return [];

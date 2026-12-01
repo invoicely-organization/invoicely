@@ -1,5 +1,6 @@
 # The image of the api (ADR-013 Хостинг, данни и операции), built from the root of the monorepo (dockerContext: .).
-# The start command is the CMD, not the ENTRYPOINT: the worker will run the same image with `node dist/worker.js`.
+# The start command is the CMD, not the ENTRYPOINT. The api takes the background jobs itself (JOBS_ENABLED, INV-84); a
+# worker of its own will run the same image and command, with the setting on there and off in the api.
 
 FROM node:22-slim AS build
 # pnpm comes from corepack, at the version pinned in package.json "packageManager".

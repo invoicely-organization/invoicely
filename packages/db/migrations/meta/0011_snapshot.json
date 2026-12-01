@@ -1181,8 +1181,8 @@
           "method": "btree",
           "with": {}
         },
-        "findings_company_id_status_idx": {
-          "name": "findings_company_id_status_idx",
+        "findings_company_id_status_severity_idx": {
+          "name": "findings_company_id_status_severity_idx",
           "columns": [
             {
               "expression": "company_id",
@@ -1192,6 +1192,12 @@
             },
             {
               "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "severity",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

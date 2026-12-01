@@ -1,6 +1,6 @@
 // shared/components: the components built on shared/ui that every screen uses (ADR-001 "2. Слоеве"): PageState; the
 // common parts of the forms (INV-111): MoneyInput, DecimalInput, DateInput, FormField, FormErrorSummary,
-// applyApiErrors, ConfirmDialog, VersionConflictDialog and Combobox; the file organisms (INV-105): FileViewer (shows one file; pdf.js is loaded
+// applyApiErrors, ConfirmDialog, ReasonDialog (INV-84), VersionConflictDialog and Combobox; the file organisms (INV-105): FileViewer (shows one file; pdf.js is loaded
 // only when it shows a PDF) and FileDropzone (takes files and says which are accepted; it uploads nothing).
 export { PageState } from './page-state';
 export type { PageStateProps } from './page-state';
@@ -17,6 +17,8 @@ export { applyApiErrors } from './apply-api-errors';
 export type { ApiFieldError } from './apply-api-errors';
 export { ConfirmDialog } from './confirm-dialog';
 export type { ConfirmDialogProps } from './confirm-dialog';
+export { ReasonDialog } from './reason-dialog';
+export type { ReasonDialogProps } from './reason-dialog';
 export { VersionConflictDialog } from './version-conflict-dialog';
 export type { VersionConflictDialogProps } from './version-conflict-dialog';
 export { versionConflictOf } from './version-conflict';

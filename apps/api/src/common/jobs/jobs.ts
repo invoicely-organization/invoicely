@@ -68,7 +68,8 @@ export function checksRunDataOf(data: unknown): ChecksRunData | null {
 @Injectable()
 export class Jobs {
   private boss: PgBoss | null = null;
-  private readonly handlers = new Map<QueueName, JobHandler>();
+  // By the name of the queue; only `register` adds one, with a QueueName.
+  private readonly handlers = new Map<string, JobHandler>();
 
   constructor(private readonly options: JobsOptions) {}
 
@@ -82,6 +83,9 @@ export class Jobs {
   // settings, and with `enabled` starts the schedules and the workers. An error here stops the start of the api.
   async start(): Promise<void> {
     const { enabled } = this.options;
+    // Every queue has its owner's handler before the jobs start (ADR-011): a queue nobody takes would only fill up.
+    const unhandled = Object.keys(QUEUES).filter((queue) => !this.handlers.has(queue));
+    if (enabled && unhandled.length > 0) throw new Error(`No handler for the queues ${unhandled.join(', ')}`);
     const boss = new PgBoss({
       connectionString: this.options.databaseUrl,
       schema: 'pgboss',

@@ -32,11 +32,22 @@ comes from, it names the ADR by its title.
     `DELETE .../members/{userId}`, `GET, POST /workspaces/{workspaceId}/invitations`, `DELETE .../invitations/{id}`,
     `POST /invitations/{token}/accept` (only the hash of the token is kept; the link is `WEB_ORIGIN/invitations/<token>`,
     `WEB_ORIGIN` of `common/config`); these are M1 routes, listed in
-    `M1_ROUTES` of `common/contract` until they move to the registry. `common/clock` is the one source of
+    `M1_ROUTES` of `common/contract` until they move to the registry. `modules/checks` (INV-84): `GET
+    /companies/{companyId}/findings` (the open findings) and `POST .../findings/{findingId}/dismiss` (with a reason and
+    `version`), and the handlers of `checks.run` (the checks of `@invoicely/domain/checks`, reconciled with the stored
+    findings by the four rules of ADR-010 in `findings-reconcile.ts`) and `checks.dead-letter` (the finding `job.failed`
+    and the error line in the log); `modules/audit`: the handler of `audit.partitions`. `common/jobs` is pg-boss in the
+    process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
+    (default `true`; `false` sends jobs but takes none) says whether this process takes them; the queues and their
+    settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
+    the api listens and `Jobs.stop` on SIGTERM; `Jobs.enqueueChecks(tx, period, reason)` is the only sender of
+    `checks.run`, in the transaction of the change. A job works in `Database.withSystemCompanyTx` (one company, no
+    user) or `withSystemTx`. `common/clock` is the one source of
     "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
     test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O. Each area is imported
-  as `@invoicely/domain/<area>`; `calendar` gives the legal deadline (`dueDate(rule, 'YYYY-MM', holidays)`).
+  as `@invoicely/domain/<area>`; `calendar` gives the legal deadline (`dueDate(rule, 'YYYY-MM', holidays)`); `checks` holds
+  the checks as pure functions that return findings (`companyMissingInvoiceData`, ЗДДС чл. 114).
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is

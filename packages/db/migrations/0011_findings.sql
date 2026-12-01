@@ -28,4 +28,4 @@ CREATE TABLE "app"."findings" (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX "findings_company_id_check_code_fingerprint_key" ON "app"."findings" USING btree ("company_id","check_code","fingerprint") WHERE status = 'open';--> statement-breakpoint
-CREATE INDEX "findings_company_id_status_idx" ON "app"."findings" USING btree ("company_id","status");
+CREATE INDEX "findings_company_id_status_severity_idx" ON "app"."findings" USING btree ("company_id","status","severity");

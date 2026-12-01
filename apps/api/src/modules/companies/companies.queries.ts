@@ -1,3 +1,4 @@
+import type { CompanyInvoiceData } from '@invoicely/domain/checks';
 import type { CompanyTx, SystemCompanyTx, WorkspaceReadTx } from '../../common/db/index.js';
 
 // The read-only queries of module companies for other modules (ADR-011): ready objects, not rows of its table.
@@ -18,18 +19,8 @@ export async function listInWorkspace(tx: WorkspaceReadTx, workspaceId: string):
 }
 
 // The data of the company an invoice carries (ЗДДС чл. 114, ал. 1, т. 4, 5, 7 and 8), for the check
-// company.missing-invoice-data of module checks. The company of the transaction; null when it is not there.
-export interface CompanyInvoiceData {
-  readonly name: string;
-  readonly eik: string;
-  readonly street: string | null;
-  readonly city: string | null;
-  readonly postalCode: string | null;
-  readonly country: string;
-  readonly vatNumber: string | null;
-  readonly vatRegisteredFrom: string | null;
-}
-
+// company.missing-invoice-data of module checks: the input of that check of packages/domain. The company of the
+// transaction; null when it is not there.
 export async function invoiceData(tx: CompanyTx | SystemCompanyTx): Promise<CompanyInvoiceData | null> {
   const rows = await tx.query<CompanyInvoiceData>(
     `select name, eik, street, city, postal_code as "postalCode", country, vat_number as "vatNumber",

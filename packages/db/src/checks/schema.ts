@@ -52,7 +52,8 @@ export const findings = app.table(
     uniqueIndex('findings_company_id_check_code_fingerprint_key')
       .on(t.companyId, t.checkCode, t.fingerprint)
       .where(sql`status = 'open'`),
-    index('findings_company_id_status_idx').on(t.companyId, t.status),
+    // ADR-003 "Индекси": findings (company_id, status, severity).
+    index('findings_company_id_status_severity_idx').on(t.companyId, t.status, t.severity),
     check('findings_severity_check', oneOf(t.severity, FINDING_SEVERITIES)),
     check('findings_source_check', oneOf(t.source, FINDING_SOURCES)),
     check('findings_status_check', oneOf(t.status, FINDING_STATUSES)),

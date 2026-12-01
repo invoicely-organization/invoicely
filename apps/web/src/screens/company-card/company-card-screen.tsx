@@ -4,6 +4,7 @@ import { ApiError } from '../../shared/api';
 import { PageState } from '../../shared/components';
 import { formatDate } from '../../shared/date';
 import { Card, CardContent } from '../../shared/ui/card';
+import { CompanyFindings } from './company-findings';
 import { companyCardTexts } from './texts';
 
 interface CompanyCardScreenProps {
@@ -35,6 +36,8 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
         <p className="font-mono text-sm tabular-nums text-muted-foreground">{companyCardTexts.eik(c.eik)}</p>
         <p className="text-sm">{companyCardTexts.keptSince(formatDate(c.startDate))}</p>
       </div>
+      {/* INV-84: the open findings of the checks of the company. */}
+      <CompanyFindings companyId={c.id} />
       <Card>
         <CardContent>
           <CompanyEditForm company={c} />

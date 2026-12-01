@@ -43,6 +43,8 @@ async function bootstrap(): Promise<void> {
 
   // INV-84: pg-boss starts before the api takes requests (a request may send a job). With JOBS_ENABLED this process
   // also takes the jobs (ADR-013 "В разработката"). A failure here stops the start, as a failed migration does.
+  // app.init() first: the modules give the handlers of their queues in onModuleInit (app.listen would do it only later).
+  await app.init();
   const jobs = app.get(Jobs);
   try {
     await jobs.start();
