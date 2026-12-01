@@ -15,6 +15,7 @@ import { createProduct, getNextProductCode, getProduct, listProducts, updateProd
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
+import { getCompanyState, listDeadlines, listTasks, refreshCompany } from './tasks.ts';
 
 // The registry of the routes ("Договор", INV-106). Every route of the API under /api/v1 is one record here: a "Договор"
 // task adds its routes, then runs `pnpm contract:build`. The M1 routes (GET /me) move here in a later task; until then
@@ -52,4 +53,9 @@ export const routes: readonly ApiRoute[] = [
   // INV-83: the months, the fiscal years and the chart of accounts of a company, read only.
   listPeriods,
   listChartAccounts,
+  // INV-86: the deadlines, the tasks and the state of a company, and „Провери сега“.
+  listDeadlines,
+  listTasks,
+  getCompanyState,
+  refreshCompany,
 ];
