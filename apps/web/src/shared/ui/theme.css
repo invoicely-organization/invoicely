@@ -189,15 +189,24 @@
   --inset-shadow-line-pressed: inset 0 0 0 2px var(--color-foreground);
   --inset-shadow-line-brand: inset 0 0 0 1.5px var(--color-brand);
 
-  /* The widths: the content (max-w-content), the narrow column of a form, a dialog and a floating panel. */
+  /*
+   * The widths: the content (max-w-content), the narrow column of a form, a dialog and a floating panel. The panel
+   * (w-popover) is 360px, but on a phone never wider than the window less the page gutter of 1rem on both sides (the
+   * prototype's .pop: min(360px, 100vw - 32px)).
+   */
   --container-content: 77.5rem;
   --container-narrow: 42.5rem;
   --container-dialog: 33.75rem;
-  --container-popover: 22.5rem;
+  --container-popover: min(22.5rem, 100vw - 2rem);
 
   /* The padding of a card (p-card) and the space between cards (gap-stack). */
   --spacing-card: 1.375rem;
   --spacing-stack: 0.875rem;
+}
+
+/* INV-215: a row that scrolls sideways without showing a scrollbar (the tabs of Segmented; the prototype's .tabs). */
+@utility scrollbar-none {
+  scrollbar-width: none;
 }
 
 /* INV-212: the background of the "hot" KPI tile, at the angle of the prototype (.kpi.hot). Its text is white. */
@@ -242,5 +251,13 @@
     font-family: var(--font-display);
     font-feature-settings: var(--font-display--font-feature-settings);
     text-wrap: balance;
+  }
+
+  /*
+   * INV-215: SearchField draws its own clear button, so the browser does not add a second one to its type="search".
+   * Only in SearchField: another search field keeps the browser's button until it moves to SearchField.
+   */
+  [data-slot='search-field'] input[type='search']::-webkit-search-cancel-button {
+    appearance: none;
   }
 }
