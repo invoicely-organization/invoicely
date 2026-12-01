@@ -25,7 +25,14 @@ comes from, it names the ADR by its title.
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
   setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на
   данните)
-- `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes.
+- `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes. The route registry is in
+  `src/api/` (`routes.ts`); `pnpm contract:build` writes `openapi.json` and the Orval client
+  `apps/web/src/shared/api/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
+  in "Договор" tasks (README, "Договор").
+- `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, through
+  nestjs-zod), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`, `M1_ROUTES`).
+- `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client; `mocks/` holds
+  the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
 - `e2e/`: repo-level tests, run by `pnpm test`.
 - `fixtures/etalons/`: the accountant's reference outputs. Locked.
 

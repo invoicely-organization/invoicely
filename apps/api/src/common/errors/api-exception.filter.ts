@@ -1,0 +1,70 @@
+import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import type { ErrorCode } from '@invoicely/shared';
+import { AppError } from './app-error.js';
+
+interface ErrorBody {
+  readonly error: { readonly code: string; readonly message: string; readonly details?: Readonly<Record<string, unknown>> };
+}
+
+interface HttpReply {
+  status(code: number): { json(body: ErrorBody): unknown };
+}
+
+// The message of an unknown error: nothing of the error itself goes out (К6).
+const INTERNAL_ERROR_MESSAGE = 'Нещо се обърка при нас. Опитай пак след малко.';
+
+// The code and message of an HttpException of Nest that does not carry the error format (a route that does not exist,
+// a body that is not JSON).
+const HTTP_ERRORS: Readonly<Partial<Record<number, { code: ErrorCode; message: string }>>> = {
+  [HttpStatus.BAD_REQUEST]: { code: 'VALIDATION_FAILED', message: 'Има грешки във формата' },
+  [HttpStatus.FORBIDDEN]: { code: 'FORBIDDEN', message: 'Нямаш достъп до тази фирма' },
+  [HttpStatus.NOT_FOUND]: { code: 'NOT_FOUND', message: 'Няма такъв запис' },
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// A body that already has the error format ({ error: { code, message } }), as the M1 guards throw it.
+function contractBody(value: unknown): ErrorBody | null {
+  if (!isRecord(value) || !isRecord(value['error'])) return null;
+  const { code, message, details } = value['error'];
+  if (typeof code !== 'string' || typeof message !== 'string') return null;
+  return { error: { code, message, ...(isRecord(details) ? { details } : {}) } };
+}
+
+function bodyOf(exception: unknown): { status: number; body: ErrorBody } | null {
+  if (exception instanceof AppError) {
+    const { code, message, details } = exception;
+    return { status: exception.status, body: { error: { code, message, ...(details ? { details } : {}) } } };
+  }
+  if (exception instanceof HttpException) {
+    const status = exception.getStatus();
+    const own = contractBody(exception.getResponse());
+    if (own !== null) return { status, body: own };
+    const known = HTTP_ERRORS[status];
+    if (known !== undefined) return { status, body: { error: known } };
+  }
+  return null;
+}
+
+// The one exception filter of the api (ADR-002 §3, §8): every error leaves in the format of the contract,
+// { "error": { "code", "message", "details"? } }. An unknown error is 500 INTERNAL_ERROR without details; it goes only
+// into the log.
+@Catch()
+export class ApiExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger('ApiExceptionFilter');
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const reply = host.switchToHttp().getResponse<HttpReply>();
+    const known = bodyOf(exception);
+    if (known !== null) {
+      reply.status(known.status).json(known.body);
+      return;
+    }
+    this.logger.error(exception instanceof Error ? (exception.stack ?? exception.message) : String(exception));
+    reply
+      .status(HttpStatus.INTERNAL_SERVER_ERROR)
+      .json({ error: { code: 'INTERNAL_ERROR', message: INTERNAL_ERROR_MESSAGE } });
+  }
+}

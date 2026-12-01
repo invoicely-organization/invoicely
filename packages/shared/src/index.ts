@@ -12,3 +12,6 @@ export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];
 // What happened, in the audit log (ADR-003 §19): a row changed, or an event without a row change (a login, ...).
 export const AUDIT_ACTIONS = ['insert', 'update', 'delete', 'event'] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+// The API contract: the route registry, the bricks of the routes and the error codes (INV-106).
+export * from './api/index.ts';

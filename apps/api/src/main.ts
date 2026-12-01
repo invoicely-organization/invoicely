@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { type AppConfig, ConfigError, readConfig } from './common/config/index.js';
 import { runMigrations } from './common/db/index.js';
+import { ApiExceptionFilter } from './common/errors/index.js';
 
 const KEEP_ALIVE_MS = 120_000;
 
@@ -29,6 +30,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule.forRoot(config));
   // ADR-002 "8. Конвенции на API": every route is under /api/v1; only the health checks are outside it.
   app.setGlobalPrefix('api/v1', { exclude: ['health', 'health/ready'] });
+  // ADR-002 §3, §8: every error leaves through one filter, in the error format of the contract.
+  app.useGlobalFilters(new ApiExceptionFilter());
   // CORS allows only the web origin; on staging render.yaml gives it in WEB_ORIGIN, locally it is Vite of `pnpm dev`.
   app.enableCors({ origin: [process.env['WEB_ORIGIN'] ?? 'http://localhost:5173'] });
   // Node closes an idle keep-alive connection after 5 s; a proxy (Render) or client that reuses it just then gets a

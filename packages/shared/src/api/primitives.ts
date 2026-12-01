@@ -1,0 +1,60 @@
+import { z } from 'zod';
+
+// The bricks of every route (ADR-002 §8 "Конвенции на API").
+
+// Money: integer euro cents, never a fractional number ("amountCents": 116000).
+export const centsSchema = z.int();
+
+// The currency of an amount: ISO 4217 ("EUR").
+export const currencySchema = z.string().regex(/^[A-Z]{3}$/);
+
+// An accounting date: text YYYY-MM-DD, never a JavaScript Date (ADR-001 §6).
+export const localDateSchema = z.iso.date();
+
+// A period: text YYYY-MM.
+export const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+// A moment: ISO 8601 with the time zone ("2026-11-25T12:05:00Z").
+export const momentSchema = z.iso.datetime({ offset: true });
+
+// An identifier: a UUID (v7 for the records the api creates).
+export const uuidSchema = z.uuid();
+
+// An exchange rate: text with a decimal point, units of the currency for 1 euro ("1.083000").
+export const fxRateSchema = z.string().regex(/^\d+\.\d{1,6}$/);
+
+// A VAT rate in basis points: 2000 is 20%.
+export const vatRateBpSchema = z.int().min(0).max(10000);
+
+// The version of a record with state (ADR-002 §8 "Версия").
+export const versionSchema = z.int().min(1);
+
+// The path parameter of every route under /companies/{companyId}.
+export const companyParamsSchema = z.object({ companyId: uuidSchema });
+
+// The cursor of the next page; null on the last page.
+export const nextCursorSchema = z.string().nullable();
+
+// The query of a list: the cursor of the page to read.
+export const listQuerySchema = z.object({ cursor: z.string().optional() });
+
+// A list: { items, nextCursor } (ADR-002 §8 "Списъци").
+export function listOf<Item extends z.ZodType>(item: Item) {
+  return z.object({ items: z.array(item), nextCursor: nextCursorSchema });
+}
+
+// A list with amounts: { items, nextCursor, totals }; `totals` is for the whole filter, not for the page.
+export function listWithTotalsOf<Item extends z.ZodType, Totals extends z.ZodType>(item: Item, totals: Totals) {
+  return z.object({ items: z.array(item), nextCursor: nextCursorSchema, totals });
+}
+
+// The usual totals of a list with amounts, in euro cents.
+export const amountTotalsSchema = z.object({
+  count: z.int().min(0),
+  netCents: centsSchema,
+  vatCents: centsSchema,
+  grossCents: centsSchema,
+});
+
+// A long operation accepted (202): { "jobId": "..." }.
+export const jobAcceptedSchema = z.object({ jobId: uuidSchema });
