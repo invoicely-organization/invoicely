@@ -3,6 +3,7 @@ import { CompanyEditForm } from '../../features/company-edit';
 import { ApiError } from '../../shared/api';
 import { PageState } from '../../shared/components';
 import { formatDate } from '../../shared/date';
+import { Card, CardContent } from '../../shared/ui/card';
 import { companyCardTexts } from './texts';
 
 interface CompanyCardScreenProps {
@@ -30,11 +31,15 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
   return (
     <section key={c.id} className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
-        <p className="text-sm tabular-nums text-muted-foreground">{companyCardTexts.eik(c.eik)}</p>
+        <h1 className="text-display font-bold tracking-tight">{c.name}</h1>
+        <p className="font-mono text-sm tabular-nums text-muted-foreground">{companyCardTexts.eik(c.eik)}</p>
         <p className="text-sm">{companyCardTexts.keptSince(formatDate(c.startDate))}</p>
       </div>
-      <CompanyEditForm company={c} />
+      <Card>
+        <CardContent>
+          <CompanyEditForm company={c} />
+        </CardContent>
+      </Card>
     </section>
   );
 }

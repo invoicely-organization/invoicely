@@ -205,7 +205,7 @@ export function CompanyCreateForm({ workspaceId }: CompanyCreateFormProps) {
         <DateInput value={vatRegisteredFrom} onChange={setVatRegisteredFrom} />
       </FormField>
       {viesAddress !== null && (
-        <div className="flex flex-col gap-1 rounded-md border bg-muted p-3 text-sm">
+        <div className="flex flex-col gap-1 rounded-lg bg-muted px-3.5 py-3 text-sm">
           <p className="text-muted-foreground">{t.viesAddress}</p>
           <p>{viesAddress}</p>
         </div>

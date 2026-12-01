@@ -321,7 +321,9 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
   function assertNoBrowserDefault(controls, why) {
     assert.ok(controls.length > 0, `no controls found (${why})`);
     for (const c of controls) {
-      assert.match(c.font, /manrope/i, `<${c.tag}> "${c.name}" is not in Manrope: ${c.font} (${why})`); // К1: "шрифтът е Manrope"
+      // К1: "шрифтът" is the one of the theme. Since the look follows the prototype (decided on 01.12.2026) the text is
+      // in Onest; Manrope stays for the headings.
+      assert.match(c.font, /onest/i, `<${c.tag}> "${c.name}" is not in Onest: ${c.font} (${why})`);
       // К1: "Бутон или поле с вида по подразбиране на браузъра няма": Chromium's defaults are outset/inset borders and the
       // grey ButtonFace background rgb(239, 239, 239).
       assert.ok(!['outset', 'inset'].includes(c.border), `<${c.tag}> "${c.name}" has the browser's default ${c.border} border (${why})`);
@@ -330,21 +332,27 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
   }
 
   // К1 / staging step 1 --------------------------------------------------------------------------------------------
-  test('К1: the login is in Manrope, its fields and button are not browser defaults, and "Вход" is bg-primary in orange', { timeout: 60_000 }, async () => {
+  test('К1: the login is in Onest with a Manrope heading, its fields and button are not browser defaults, and "Вход" is bg-primary in orange', { timeout: 60_000 }, async () => {
     const { context, page } = await open('/');
     try {
       const l = loc(page);
       await seen(l.login, `button "${T.login}"`);
-      // К1: "шрифтът е Manrope": the page font, and the font face really loaded (not a fallback).
+      // К1: the fonts of the theme, as in the prototype: Onest for the text of the page and Manrope for the heading, and
+      // both font faces really loaded (not a fallback).
       const font = await page.evaluate(async () => {
         await document.fonts.ready;
+        const loaded = (name) => [...document.fonts].some((f) => name.test(f.family) && f.status === 'loaded');
         return {
           body: getComputedStyle(document.body).fontFamily,
-          loaded: [...document.fonts].some((f) => /manrope/i.test(f.family) && f.status === 'loaded'),
+          heading: getComputedStyle(document.querySelector('h1')).fontFamily,
+          onest: loaded(/onest/i),
+          manrope: loaded(/manrope/i),
         };
       });
-      assert.match(font.body, /manrope/i, `the page font is ${font.body}, not Manrope (К1)`);
-      assert.ok(font.loaded, 'no Manrope font face is loaded on the login, so the browser shows a fallback font (К1)');
+      assert.match(font.body, /onest/i, `the page font is ${font.body}, not Onest (К1)`);
+      assert.match(font.heading, /manrope/i, `the heading font is ${font.heading}, not Manrope (К1)`);
+      assert.ok(font.onest, 'no Onest font face is loaded on the login, so the browser shows a fallback font (К1)');
+      assert.ok(font.manrope, 'no Manrope font face is loaded on the login, so the heading shows a fallback font (К1)');
       assertNoBrowserDefault(await looks(page.locator('button, input, select, textarea')), 'К1: the login');
       // К1: "бутонът „Вход“ е в основния цвят (bg-primary)"
       const cls = await l.login.getAttribute('class');
@@ -434,17 +442,26 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
       await logIn(page);
       // К3: "„Фирми“ показва заглавие"
       await seen(page.getByRole('heading', { name: T.companies, exact: true }), `the heading "${T.companies}" (К3)`);
-      // К3: "PageState с „Още нямаш фирми“ в карта, а не голия текст": an ancestor with a border and rounded corners.
+      // К3: "PageState с „Още нямаш фирми“ в карта, а не голия текст". A card of the prototype has no border: it is a
+      // rounded box whose surface differs from the page under it (white on the grey canvas).
       const card = await page.getByText(T.noCompanies).first().evaluate((el) => {
+        const clear = 'rgba(0, 0, 0, 0)';
+        const under = (from) => {
+          for (let n = from; n; n = n.parentElement) {
+            const bg = getComputedStyle(n).backgroundColor;
+            if (bg !== clear) return bg;
+          }
+          return clear;
+        };
         for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
           const cs = getComputedStyle(n);
-          if (parseFloat(cs.borderTopWidth) >= 1 && cs.borderTopStyle !== 'none' && parseFloat(cs.borderTopLeftRadius) > 0) {
+          if (cs.backgroundColor !== clear && parseFloat(cs.borderTopLeftRadius) > 0 && cs.backgroundColor !== under(n.parentElement)) {
             return { tag: n.tagName.toLowerCase(), radius: cs.borderTopLeftRadius };
           }
         }
         return null;
       });
-      assert.ok(card, `"${T.noCompanies}" is not inside a card (a bordered, rounded box) (К3)`);
+      assert.ok(card, `"${T.noCompanies}" is not inside a card (a rounded box on its own surface) (К3)`);
       assertNoBrowserDefault(await looks(page.locator('button, input, select, textarea')), 'К3: "Фирми"');
     } finally {
       await context.close();

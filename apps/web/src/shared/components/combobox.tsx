@@ -168,7 +168,7 @@ export function Combobox(props: ComboboxProps) {
           id={listId}
           role="listbox"
           aria-label={formTexts.suggestions}
-          className="absolute top-full left-0 z-50 mt-1 flex max-h-80 w-full flex-col overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+          className="absolute top-full left-0 z-50 mt-1 flex max-h-80 w-full flex-col overflow-y-auto rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg"
         >
           {options.map((option, i) => (
             <li
@@ -179,7 +179,7 @@ export function Combobox(props: ComboboxProps) {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(option)}
               className={cn(
-                'flex cursor-pointer flex-col rounded-sm px-2 py-1.5 text-sm',
+                'flex cursor-pointer flex-col rounded-md px-2.5 py-2.5 text-base',
                 i === active ? 'bg-accent text-accent-foreground ring-2 ring-ring' : 'hover:bg-accent',
               )}
             >
@@ -194,8 +194,8 @@ export function Combobox(props: ComboboxProps) {
         </ul>
       )}
       {(results.kind === 'none' || results.kind === 'failed') && (
-        <div className="absolute top-full left-0 z-50 mt-1 flex w-full flex-col gap-1 rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md">
-          <p role="status" className="px-1 text-muted-foreground">
+        <div className="absolute top-full left-0 z-50 mt-1 flex w-full flex-col gap-1 rounded-2xl border bg-popover p-2 text-base text-popover-foreground shadow-lg">
+          <p role="status" className="px-2.5 py-1.5 text-muted-foreground">
             {results.kind === 'none' ? formTexts.noResults : formTexts.searchFailed}
           </p>
           {results.kind === 'none' && onAddNew !== undefined && (

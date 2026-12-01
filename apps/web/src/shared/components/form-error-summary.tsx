@@ -43,8 +43,8 @@ export function FormErrorSummary<T extends FieldValues>(props: { readonly errors
   const withoutField = items.filter((i) => i.path === null);
   const withField = items.filter((i) => i.path !== null);
   return (
-    <div role="alert" className="flex flex-col gap-2 rounded-lg border border-destructive bg-background p-4 text-sm">
-      <p className="flex items-center gap-2 font-medium text-destructive">
+    <div role="alert" className="flex flex-col gap-2 rounded-xl bg-destructive-soft px-4.5 py-3.5 text-base">
+      <p className="flex items-center gap-2 font-semibold text-destructive">
         <CircleAlertIcon className="size-4" aria-hidden="true" />
         {formTexts.errorCount(items.length)}
       </p>
@@ -60,7 +60,7 @@ export function FormErrorSummary<T extends FieldValues>(props: { readonly errors
                 <a
                   href={`#${id}`}
                   onClick={(e) => focusField(e, id)}
-                  className="rounded-sm text-destructive underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  className="rounded-xs text-destructive underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-destructive-soft"
                 >
                   {i.message}
                 </a>

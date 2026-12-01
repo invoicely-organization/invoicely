@@ -102,7 +102,7 @@ function OpenFile({ file, zoomLimits, className }: { readonly file: FileViewerFi
         role="region"
         aria-label={file.name}
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-auto rounded-md bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-h-0 flex-1 overflow-auto rounded-lg bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {status === 'loading' && showSkeleton && <PageState kind="loading" />}
         {status === 'error' && <PageState kind="error" title={fileViewerTexts.loadFailed} onRetry={retry} />}
