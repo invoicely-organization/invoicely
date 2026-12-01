@@ -100,12 +100,8 @@ const NOT_NRA_CODES: readonly string[] = [
   '985',
 ];
 
-// К2 and К8: the numbers that are a НАП code but whose НАП name means another account (the two lists of the task):
-// 221 дъщерни / НАП смесени, 223 смесени / НАП имоти, 224 имоти / НАП държани до падеж, 225 държани до падеж / НАП
-// по амортизируема стойност, 228 на разположение за продажба / НАП държани за търгуване, 456 акцизи / НАП данъци върху
-// разходите, 457 митници / НАП акцизи. Decision of test-author: these cannot be linked unambiguously (К8), so each keeps
-// its own number (К2) or gets another НАП code and is listed as disputed (К8).
-const NUMBER_VS_MEANING: readonly string[] = ['221', '223', '224', '225', '228', '456', '457'];
+// К2 has no exception: every БАЛАНС number that is a НАП code maps to that same number, also where the НАП name differs
+// (221, 223, 224, 225, 228, 456, 457). Such a difference is a question for Константин in INV-72 (К8), not a different code.
 
 // К3 and the saft-bridge rule: the groups that are not НАП codes, and the "other" code under each.
 const K3_OTHER: Readonly<Record<string, string>> = {
@@ -368,21 +364,10 @@ describe('К2: an account whose number is a NAP code has that same code', () => 
     expect(notSameNumber(readRows(), ['401', '411', '501', '503', '604', '702'])).toEqual([]); // К2 "пример: 401, 411, 501, 503, 604, 702"
   });
 
-  test('К2: every БАЛАНС account whose number is a NAP code maps 1:1 (except the 7 whose NAP name means another account)', () => {
-    const accounts = BALANS_CODES.filter((c) => NRA.has(c) && !NUMBER_VS_MEANING.includes(c));
-    expect(accounts).toHaveLength(180); // 187 - 7
-    expect(notSameNumber(readRows(), accounts)).toEqual([]); // К2; saft-bridge "1:1 по номер, където кодът съществува"
-  });
-
-  test('К2/К8: 221, 223, 224, 225, 228, 456, 457 keep their number or are listed as disputed', () => {
-    const rows = readRows();
-    const codes = byCode(rows);
-    const listed = new Set((disputed(readReport()) ?? []).map((d) => d.account));
-    const wrong = NUMBER_VS_MEANING.map((a) => [a, codes.get(a)] as const)
-      .map(([a, r]) => [a, r ? napOf(r, codes) : '(missing)'] as const)
-      .filter(([a, nap]) => nap !== a && !listed.has(a))
-      .map(([a, nap]) => `${a} -> "${nap}", not in the disputed list`);
-    expect(wrong).toEqual([]); // К2 (same number) or К8 (disputed, in the report)
+  test('К2: every БАЛАНС account whose number is a NAP code maps 1:1 (all 187, no exception)', () => {
+    const accounts = BALANS_CODES.filter((c) => NRA.has(c));
+    expect(accounts).toHaveLength(187); // 217 - 30, the two lists of the task
+    expect(notSameNumber(readRows(), accounts)).toEqual([]); // К2 "кодът ѝ по НАП е същият номер"; saft-bridge "1:1 по номер, където кодът съществува"
   });
 });
 
