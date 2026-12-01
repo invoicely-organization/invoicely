@@ -15,8 +15,8 @@ interface BankAccountsSectionProps {
 }
 
 // „Банкови сметки“ on the card of a company (INV-92 К1, К18, К20): the title with „Добави сметка“ on its right, then
-// the accounts, the oldest first, each with „Промени“, „Направи по подразбиране“ (not on the default) and „Махни“; the
-// four states of ADR-001 §13. The list is white rows on the grey canvas, as the lists of „Екип“.
+// every account, the oldest first, with „Промени“, „Направи по подразбиране“ (not on the default) and „Махни“; the four
+// states of ADR-001 §13. The list is white rows on the grey canvas, as the lists of „Екип“.
 export function BankAccountsSection({ companyId }: BankAccountsSectionProps) {
   const accounts = useBankAccounts(companyId);
   const headingId = useId();
