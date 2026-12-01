@@ -32,16 +32,22 @@ import type {
   CancelCompanyTransfer200,
   CancelCompanyTransferBody,
   CancelCompanyTransferHeaders,
+  CreateBankAccount201,
+  CreateBankAccountBody,
+  CreateBankAccountHeaders,
   CreateCompanyTransfer201,
   CreateCompanyTransferBody,
   CreateCompanyTransferHeaders,
   DeclineCompanyTransfer200,
   DeclineCompanyTransferBody,
   DeclineCompanyTransferHeaders,
+  ListBankAccounts200,
   ListCompanyTransfers200,
   ListCompanyTransfersParams,
   ListWorkspaceTransfers200,
-  ListWorkspaceTransfersParams
+  ListWorkspaceTransfersParams,
+  UpdateBankAccount200,
+  UpdateBankAccountBody
 } from '../model';
 
 import { apiFetch } from '../../api-fetch.ts';
@@ -88,7 +94,305 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getCreateCompanyTransferUrl = (companyId: string,) => {
+export const getListBankAccountsUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/bank-accounts`
+}
+
+export const listBankAccounts = async (companyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ListBankAccounts200> => {
+
+  return apiFetch<ListBankAccounts200>(getListBankAccountsUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBankAccountsQueryKey = (companyId: string,) =>
+    buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}/bank-accounts` });
+
+
+export const useListBankAccountsQueryOptions = <TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<ApiError>>(companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}/bank-accounts`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBankAccounts>>> = ({ signal }) => listBankAccounts(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListBankAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof listBankAccounts>>>
+export type ListBankAccountsQueryError = ErrorType<ApiError>
+
+
+export function useListBankAccounts<TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<ApiError>>(
+ companyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBankAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listBankAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListBankAccounts<TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBankAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listBankAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListBankAccounts<TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListBankAccounts<TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useListBankAccountsQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getCreateBankAccountUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/bank-accounts`
+}
+
+export const createBankAccount = async (companyId: string,
+    createBankAccountBody: CreateBankAccountBody,
+    headers: CreateBankAccountHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<CreateBankAccount201> => {
+
+  return apiFetch<CreateBankAccount201>(getCreateBankAccountUrl(companyId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(createBankAccountBody)
+  }
+);}
+
+
+
+
+
+export const getCreateBankAccountMutationKey = () => ['createBankAccount'] as const;
+
+export const getCreateBankAccountMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBankAccount>>, TError,CreateBankAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBankAccount>>, TError,CreateBankAccountMutationVariables, TContext> => {
+
+const mutationKey = getCreateBankAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBankAccount>>, CreateBankAccountMutationVariables> = (props) => {
+          const {companyId,data,headers} = props ?? {};
+
+          return  createBankAccount(companyId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBankAccountMutationResult = NonNullable<Awaited<ReturnType<typeof createBankAccount>>>
+    export type CreateBankAccountMutationBody = CreateBankAccountBody
+    export type CreateBankAccountMutationError = ErrorType<ApiError>
+    export type CreateBankAccountMutationVariables = {companyId: string;data: CreateBankAccountBody;headers: CreateBankAccountHeaders}
+
+    export const useCreateBankAccount = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBankAccount>>, TError,CreateBankAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createBankAccount>>,
+        TError,
+        CreateBankAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateBankAccountMutationOptions(options), queryClient);
+    }
+    export const getUpdateBankAccountUrl = (companyId: string,
+    bankAccountId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/bank-accounts/${bankAccountId}`
+}
+
+export const updateBankAccount = async (companyId: string,
+    bankAccountId: string,
+    updateBankAccountBody: UpdateBankAccountBody, options?: Parameters<typeof apiFetch>[1]): Promise<UpdateBankAccount200> => {
+
+  return apiFetch<UpdateBankAccount200>(getUpdateBankAccountUrl(companyId,bankAccountId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateBankAccountBody)
+  }
+);}
+
+
+
+
+
+export const getUpdateBankAccountMutationKey = () => ['updateBankAccount'] as const;
+
+export const getUpdateBankAccountMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBankAccount>>, TError,UpdateBankAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBankAccount>>, TError,UpdateBankAccountMutationVariables, TContext> => {
+
+const mutationKey = getUpdateBankAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBankAccount>>, UpdateBankAccountMutationVariables> = (props) => {
+          const {companyId,bankAccountId,data} = props ?? {};
+
+          return  updateBankAccount(companyId,bankAccountId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBankAccountMutationResult = NonNullable<Awaited<ReturnType<typeof updateBankAccount>>>
+    export type UpdateBankAccountMutationBody = UpdateBankAccountBody
+    export type UpdateBankAccountMutationError = ErrorType<ApiError>
+    export type UpdateBankAccountMutationVariables = {companyId: string;bankAccountId: string;data: UpdateBankAccountBody}
+
+    export const useUpdateBankAccount = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBankAccount>>, TError,UpdateBankAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateBankAccount>>,
+        TError,
+        UpdateBankAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateBankAccountMutationOptions(options), queryClient);
+    }
+    export const getRemoveBankAccountUrl = (companyId: string,
+    bankAccountId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/bank-accounts/${bankAccountId}`
+}
+
+export const removeBankAccount = async (companyId: string,
+    bankAccountId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRemoveBankAccountUrl(companyId,bankAccountId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveBankAccountMutationKey = () => ['removeBankAccount'] as const;
+
+export const getRemoveBankAccountMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBankAccount>>, TError,RemoveBankAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeBankAccount>>, TError,RemoveBankAccountMutationVariables, TContext> => {
+
+const mutationKey = getRemoveBankAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeBankAccount>>, RemoveBankAccountMutationVariables> = (props) => {
+          const {companyId,bankAccountId} = props ?? {};
+
+          return  removeBankAccount(companyId,bankAccountId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveBankAccountMutationResult = NonNullable<Awaited<ReturnType<typeof removeBankAccount>>>
+
+    export type RemoveBankAccountMutationError = ErrorType<ApiError>
+    export type RemoveBankAccountMutationVariables = {companyId: string;bankAccountId: string}
+
+    export const useRemoveBankAccount = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBankAccount>>, TError,RemoveBankAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeBankAccount>>,
+        TError,
+        RemoveBankAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveBankAccountMutationOptions(options), queryClient);
+    }
+    export const getCreateCompanyTransferUrl = (companyId: string,) => {
 
 
 

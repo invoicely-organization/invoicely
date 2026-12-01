@@ -1,10 +1,10 @@
 // shared/components: the components built on shared/ui that every screen uses (ADR-001 "2. Слоеве"): PageState; the
 // common parts of the forms (INV-111): MoneyInput, DecimalInput, DateInput, FormField, FormErrorSummary,
 // applyApiErrors, ConfirmDialog, ReasonDialog (INV-84), DialogActions and useRunOnce (the foot of a dialog with an
-// action and one run of it at a time), VersionConflictDialog and Combobox; the file organisms (INV-105): FileViewer
-// (shows one file; pdf.js is loaded only when it shows a PDF) and FileDropzone (takes files and says which are
-// accepted; it uploads nothing); the points of the menu of a company (company-nav-items.ts: INV-109 builds the menu
-// from them, INV-210 reads "Документи").
+// action and one run of it at a time), VersionConflictDialog and Combobox; the choice of a currency (INV-92:
+// CurrencySelect); the file organisms (INV-105): FileViewer (shows one file; pdf.js is loaded only when it shows a PDF)
+// and FileDropzone (takes files and says which are accepted; it uploads nothing); the points of the menu of a company
+// (company-nav-items.ts: INV-109 builds the menu from them, INV-210 reads "Документи").
 export { PageState } from './page-state';
 export type { PageStateProps } from './page-state';
 export { MoneyInput } from './money-input';
@@ -19,15 +19,19 @@ export { FormErrorSummary } from './form-error-summary';
 export { applyApiErrors } from './apply-api-errors';
 export type { ApiFieldError } from './apply-api-errors';
 export { ConfirmDialog } from './confirm-dialog';
+// The foot of a dialog with an action; a form in a dialog uses it for its submit button (INV-92), and one run of the
+// action at a time (INV-87).
+export { DialogActions, useRunOnce } from './dialog-actions';
 export type { ConfirmDialogProps } from './confirm-dialog';
 export { ReasonDialog } from './reason-dialog';
-export { DialogActions, useRunOnce } from './dialog-actions';
 export type { ReasonDialogProps } from './reason-dialog';
 export { VersionConflictDialog } from './version-conflict-dialog';
 export type { VersionConflictDialogProps } from './version-conflict-dialog';
 export { versionConflictOf } from './version-conflict';
 export type { VersionConflict } from './version-conflict';
 export { Combobox } from './combobox';
+export { CurrencySelect } from './currency-select';
+export type { CurrencySelectProps } from './currency-select';
 export type { ComboboxOption, ComboboxProps } from './combobox';
 export { FileViewer } from './file-viewer';
 export type { FileViewerProps } from './file-viewer';

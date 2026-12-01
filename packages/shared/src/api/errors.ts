@@ -50,6 +50,9 @@ export const ERROR_CODES = [
   'PRODUCT_CODE_EXISTS',
   // INV-83: the company has records, so its start date does not change (ADR-005 §1, ADR-002 §9).
   'START_DATE_LOCKED',
+  // INV-92: the IBAN is already a bank account of the company; the IBAN and the currency of an account do not change.
+  'BANK_ACCOUNT_EXISTS',
+  'BANK_ACCOUNT_FIELD_LOCKED',
   // INV-87: the move of a company into another workspace (ADR-004 S12; ADR-002 §9). The company has a pending request
   // already; the request is not pending any more (accepted, declined or cancelled meanwhile); the company has an
   // operation queued or running; the other workspace has a company with the same ЕИК.
@@ -83,6 +86,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   START_NUMBER_ALREADY_SET: 409,
   FILE_ALREADY_HAS_DOCUMENT: 409,
   PRODUCT_CODE_EXISTS: 409,
+  BANK_ACCOUNT_EXISTS: 409,
   TRANSFER_ALREADY_PENDING: 409,
   TRANSFER_NOT_PENDING: 409,
   COMPANY_HAS_RUNNING_JOBS: 409,
@@ -96,6 +100,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   START_NUMBER_REQUIRED: 422,
   FILE_NOT_UPLOADED: 422,
   START_DATE_LOCKED: 422,
+  BANK_ACCOUNT_FIELD_LOCKED: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,

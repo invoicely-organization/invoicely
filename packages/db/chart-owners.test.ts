@@ -46,8 +46,9 @@ describe('К3: owners.ts gives the chart of accounts to module chart', () => {
     expect(ownersOf('account_templates')).toEqual([]); // К3: "... и account_templates няма"
   });
 
-  test('К3: bank_accounts keeps its owner (the rename does not touch bank accounts)', () => {
-    // Какво: "bank_accounts | остава същото"; moving it to companies is INV-92, out of scope.
-    expect(ownersOf('bank_accounts')).toEqual(['bank']);
+  test('К3: bank_accounts keeps its name (the rename does not touch bank accounts)', () => {
+    // Какво: "bank_accounts | остава същото". Its owner moved to companies with INV-92 (ADR-011, 30.11.2026: "Банковите
+    // сметки на фирмата са в companies (L0)").
+    expect(ownersOf('bank_accounts')).toEqual(['companies']);
   });
 });

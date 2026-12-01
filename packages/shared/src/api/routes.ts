@@ -1,3 +1,4 @@
+import { createBankAccount, listBankAccounts, removeBankAccount, updateBankAccount } from './bank-accounts.ts';
 import { listChartAccounts } from './chart.ts';
 import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
 import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
@@ -60,6 +61,11 @@ export const routes: readonly ApiRoute[] = [
   // INV-83: the months, the fiscal years and the chart of accounts of a company, read only.
   listPeriods,
   listChartAccounts,
+  // INV-92: the bank accounts of a company and their sub-accounts on 503 and 504.
+  listBankAccounts,
+  createBankAccount,
+  updateBankAccount,
+  removeBankAccount,
   // INV-87: the move of a company into another workspace: the request, its cancel, the lists, the accept and decline.
   createCompanyTransfer,
   listCompanyTransfers,

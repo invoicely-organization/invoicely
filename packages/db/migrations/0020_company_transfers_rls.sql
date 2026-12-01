@@ -1,5 +1,5 @@
 -- The move of a company into another workspace and the operations (INV-87; ADR-004 S12; ADR-003 §2, §3, §19): the
--- foreign key, the grants, RLS and the audit triggers of the tables of 0017, the steps of the move that the policies of
+-- foreign key, the grants, RLS and the audit triggers of the tables of 0019, the steps of the move that the policies of
 -- 0008 and 0010 do not allow, the guard of companies.workspace_id and the reads across the two workspaces. Runs as
 -- app_owner.
 

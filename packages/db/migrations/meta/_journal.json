@@ -124,15 +124,29 @@
     {
       "idx": 17,
       "version": "7",
-      "when": 1796148278071,
-      "tag": "0017_company_transfers_operations",
+      "when": 1796147431716,
+      "tag": "0017_bank_accounts",
       "breakpoints": true
     },
     {
       "idx": 18,
       "version": "7",
-      "when": 1796148309238,
-      "tag": "0018_company_transfers_rls",
+      "when": 1796147439595,
+      "tag": "0018_bank_accounts_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796150016018,
+      "tag": "0019_company_transfers_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796150019492,
+      "tag": "0020_company_transfers_rls",
       "breakpoints": true
     }
   ]
