@@ -6,7 +6,7 @@ import { notFoundTexts } from './texts';
 export function NotFoundScreen() {
   return (
     <section className="flex flex-col items-start gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{notFoundTexts.title}</h1>
+      <h1 className="text-display font-bold tracking-tight">{notFoundTexts.title}</h1>
       <Button asChild variant="link" className="px-0">
         <Link to="/">{notFoundTexts.toCompanies}</Link>
       </Button>

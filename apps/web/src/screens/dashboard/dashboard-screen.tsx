@@ -6,7 +6,7 @@ import { dashboardTexts } from './texts';
 export function DashboardScreen() {
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{dashboardTexts.title}</h1>
+      <h1 className="text-display font-bold tracking-tight">{dashboardTexts.title}</h1>
       <PageState kind="empty" title={dashboardTexts.empty} />
     </section>
   );
