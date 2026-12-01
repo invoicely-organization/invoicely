@@ -7,12 +7,15 @@
     ".": "./src/index.ts",
     "./workspaces": "./src/workspaces/schema.ts",
     "./audit": "./src/audit/schema.ts",
+    "./periods": "./src/periods/schema.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "generate": "drizzle-kit generate",
-    "check:roles": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/check-roles.ts"
+    "check:roles": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/check-roles.ts",
+    "check:reference": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/check-reference.ts",
+    "check:reference-migrations": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/check-reference-migrations.ts"
   },
   "dependencies": {
     "@invoicely/shared": "workspace:*",

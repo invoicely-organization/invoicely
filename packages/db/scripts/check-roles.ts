@@ -4,6 +4,7 @@
 // violation (what and in which table or role) when red; 2 when the check could not run.
 import pg from 'pg';
 import type { Client } from 'pg';
+import { REFERENCE_TABLES } from '../src/reference-tables.ts';
 
 const OWNER = 'app_owner';
 // audit_log and its monthly parts belong to audit_writer (ADR-003 §19); every other table to app_owner.
@@ -51,17 +52,43 @@ async function check(client: Client): Promise<string[]> {
     if (t.owner !== allowedOwner) violations.push(`app.${t.name}: owned by role ${t.owner}; only ${allowedOwner} may own it`);
   }
 
-  // No policy is plain true.
-  const openPolicies = await client.query<{ name: string; policy: string }>(
-    `select tablename as name, policyname as policy from pg_policies
-     where schemaname = 'app' and (btrim(coalesce(qual, '')) in ('true', '(true)') or btrim(coalesce(with_check, '')) in ('true', '(true)'))
-     order by 1, 2`,
-  );
-  for (const p of openPolicies.rows) violations.push(`app.${p.name}: policy ${p.policy} is true (it returns every row)`);
-
   const existing = new Set(
     (await client.query<{ name: string }>(`select rolname as name from pg_roles`)).rows.map((r) => r.name),
   );
+
+  // No policy is plain true; only a SELECT policy of a reference table, whose rows every company reads (ADR-006 §2).
+  const openPolicies = await client.query<{ name: string; policy: string; cmd: string }>(
+    `select tablename as name, policyname as policy, cmd from pg_policies
+     where schemaname = 'app' and (btrim(coalesce(qual, '')) in ('true', '(true)') or btrim(coalesce(with_check, '')) in ('true', '(true)'))
+     order by 1, 2`,
+  );
+  const reference = new Set<string>(REFERENCE_TABLES);
+  for (const p of openPolicies.rows) {
+    if (reference.has(p.name) && p.cmd === 'SELECT') continue;
+    violations.push(`app.${p.name}: policy ${p.policy} is true (it returns every row)`);
+  }
+
+  // A reference table (src/reference-tables.ts): the guard trigger, the EXCLUDE against overlapping versions, and
+  // nothing but SELECT for app_api and app_worker (ADR-006 §2; app.make_reference_table gives all three).
+  for (const t of tables.rows.filter((x) => reference.has(x.name))) {
+    const guard = await client.query<{ n: number }>(
+      `select count(*)::int as n from pg_trigger
+       where tgrelid = $1::oid and not tgisinternal and tgfoid = 'app.reference_row_guard()'::regprocedure`,
+      [t.oid],
+    );
+    if ((guard.rows[0]?.n ?? 0) < 2) violations.push(`app.${t.name}: a reference table without the triggers of app.reference_row_guard()`);
+    const exclusion = await client.query<{ n: number }>(
+      `select count(*)::int as n from pg_constraint where conrelid = $1::oid and contype = 'x'`,
+      [t.oid],
+    );
+    if ((exclusion.rows[0]?.n ?? 0) === 0) violations.push(`app.${t.name}: a reference table without the EXCLUDE against overlapping versions`);
+    for (const role of APP_ROLES.filter((r) => existing.has(r))) {
+      for (const priv of TABLE_PRIVILEGES.filter((p) => p !== 'SELECT')) {
+        const r = await client.query<{ ok: boolean }>(`select has_table_privilege($1::name, $2::oid, $3::text) as ok`, [role, t.oid, priv]);
+        if (r.rows[0]?.ok === true) violations.push(`app.${t.name}: role ${role} has ${priv} on a reference table (only SELECT)`);
+      }
+    }
+  }
 
   // anon and authenticated have no right in app: the schema, its tables, their columns, its functions.
   for (const role of SUPABASE_CLIENT_ROLES.filter((r) => existing.has(r))) {
