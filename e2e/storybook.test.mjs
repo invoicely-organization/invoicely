@@ -110,7 +110,7 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
   test('К1: `pnpm --filter @invoicely/web storybook` starts Storybook with the group "shared/ui" holding Button and Badge', async () => {
     const port = await freePort();
     // The last --port wins over the one in the script; --ci opens no browser and asks nothing.
-    const dev = await serve([...WEB, 'storybook', '--ci', '--port', String(port)], root, `http://127.0.0.1:${port}/index.json`);
+    const { child: dev } = await serve([...WEB, 'storybook', '--ci', '--port', String(port)], root, `http://127.0.0.1:${port}/index.json`);
     try {
       const manager = await fetch(`http://127.0.0.1:${port}/`);
       assert.equal(manager.status, 200, 'Storybook does not open'); // К1 "Storybook се отваря"
