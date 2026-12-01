@@ -4,6 +4,7 @@ import { companyMemoryHandlers } from './company-memory';
 import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
 import { fxRatesHandlers } from './fx-rates.mocks';
+import { productsHandlers } from './products';
 import { sequencesHandlers } from './sequences.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
 
@@ -14,6 +15,7 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   'vat-treatments': vatTreatmentsHandlers,
   'fx-rates': fxRatesHandlers,
   files: filesHandlers,
+  products: productsHandlers,
   sequences: sequencesHandlers,
   // INV-116: the document of the work screen and the categories (mocks/document.ts and mocks/categories.ts, the names
   // the task gives).

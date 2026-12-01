@@ -10,6 +10,7 @@ import {
 } from '../enums.ts';
 import { fieldSourcesSchema, findingCountsSchema } from './document-bricks.ts';
 import {
+  REQUIRED_FIELD_MESSAGE,
   centsSchema,
   companyParamsSchema,
   fxRateSchema,
@@ -32,7 +33,7 @@ import type { ApiRoute } from './route.ts';
 // `message`; the api turns them into `details.fields[]` of VALIDATION_FAILED (INV-128).
 
 export const DOCUMENT_FIELD_ERROR_MESSAGES = {
-  REQUIRED: 'Задължително поле',
+  REQUIRED: REQUIRED_FIELD_MESSAGE,
   INVALID_DATE: 'Невалидна дата',
   INVALID_VAT_NUMBER: 'Невалиден ДДС номер',
   UNKNOWN_CATEGORY: 'Непозната категория',
