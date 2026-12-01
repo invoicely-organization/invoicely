@@ -1,5 +1,6 @@
 // S-17 Местя фирма в друга кантора (doc "Регресионни сценарии (E2E)"; INV-87 К14). Data: seed "Кантора А" with Фирма
 // А ЕООД and Фирма Б ООД; seed "Кантора Б" with Иван Тестов. Not @smoke: it moves a company.
+import type { Page } from '@playwright/test';
 import { expect, loggedIn, logIn, logOut, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { C, createCompany, EIK, FIRMA_A, FIRMA_B } from '../support/companies';
@@ -7,6 +8,15 @@ import { accessToken } from '../support/registration';
 import { moveDialog, PEOPLE, requestRow, sendRequest, T, toast, transfersOf } from '../support/transfers';
 
 test.skip(!isLocal, 'local stack only');
+
+// Out, and in as another person, once the login form is there for good (the logout lands on /login).
+async function switchTo(page: Page, who: { email: string; password: string }): Promise<void> {
+  await logOut(page);
+  await expect(page).toHaveURL(/\/login/);
+  await expect(loggedIn(page)).toHaveCount(0);
+  await logIn(page, who);
+  await expect(loggedIn(page)).toBeVisible();
+}
 
 test('S-17 Местя фирма в друга кантора', async ({ page, kantora }) => {
   const maria = await kantora({ name: 'Кантора А', fullName: PEOPLE.maria, emailLocal: 'maria', emailDomain: 'kantora-a.test' });
@@ -35,9 +45,7 @@ test('S-17 Местя фирма в друга кантора', async ({ page, k
   });
 
   await test.step('3. Влизам като Иван: „Заявка за преместване: Фирма А ЕООД от Кантора А“ с „Приеми“ и „Откажи“', async () => {
-    await logOut(page);
-    await expect(loggedIn(page)).toHaveCount(0);
-    await logIn(page, ivan);
+    await switchTo(page, ivan);
     const row = requestRow(page, 'Фирма А ЕООД', 'Кантора А');
     await expect(row).toBeVisible(); // К4
     await expect(row.getByRole('button', { name: T.accept, exact: true })).toBeVisible();
@@ -62,8 +70,7 @@ test('S-17 Местя фирма в друга кантора', async ({ page, k
   });
 
   await test.step('5. Влизам като Мария: Фирма А ЕООД я няма; старият ѝ адрес показва „Нямаш достъп до тази фирма“', async () => {
-    await logOut(page);
-    await logIn(page, maria);
+    await switchTo(page, maria);
     await expect(page.getByText('Фирма Б ООД').first()).toBeVisible();
     await expect(page.getByText('Фирма А ЕООД')).toHaveCount(0); // К6
     await page.goto(web(`/c/${firmaA}`));
@@ -74,14 +81,12 @@ test('S-17 Местя фирма в друга кантора', async ({ page, k
     await page.goto(web(`/c/${firmaB}`));
     await sendRequest(page, ivan.email);
     await expect(page.getByText(T.waiting(ivan.email), { exact: true })).toBeVisible();
-    await logOut(page);
-    await logIn(page, ivan);
+    await switchTo(page, ivan);
     const row = requestRow(page, 'Фирма Б ООД', 'Кантора А');
     await row.getByRole('button', { name: T.decline, exact: true }).click();
     await expect(toast(page, T.declined)).toBeVisible(); // К18
     await expect(row).toHaveCount(0);
-    await logOut(page);
-    await logIn(page, maria);
+    await switchTo(page, maria);
     await expect(page.getByText('Фирма Б ООД').first()).toBeVisible(); // К7
     expect((await transfersOf(firmaB))[0]?.status).toBe('declined');
   });

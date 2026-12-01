@@ -7,7 +7,7 @@
 // Made-up emails on `.test` and made-up ЕИК (doc "Регресионни сценарии (E2E)", "Данните").
 import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { expect, logIn, test } from '../support/test';
+import { expect, loggedIn, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { call, createCompany, EIK } from '../support/companies';
 import { query } from '../support/db';
@@ -15,8 +15,8 @@ import { uniqueEmail } from '../support/kantora';
 import {
   acceptTransfer, accessesOf, activeRole, cancelTransfer, companyAuditRows, companyCount, companyTransfers, dashboardNames,
   declineTransfer, errorOf, expectOutlined, FIRMA_A, finishOperation, incomingTransfers, items, moveDialog, moveLink,
-  openCard, operationOf, orangeIn, requested, requestRow, requestTransfer, seedCompanyOwner, seedThree, sendRequest,
-  sofiaDateTime, T, toast, transferEvents, transfersOf, workspaceOfCompany, type Person,
+  operationOf, orangeIn, requested, requestRow, requestTransfer, seedCompanyOwner, seedThree, sendRequest,
+  sofiaDateTime, T, toast, transferEvents, transfersOf, whileRowLocked, workspaceOfCompany, type Person,
 } from '../support/transfers';
 
 test.skip(!isLocal, 'local stack only');
@@ -24,7 +24,7 @@ test.skip(!isLocal, 'local stack only');
 async function inBrowser(page: Page, who: Person, path = '/'): Promise<void> {
   await page.goto(web('/'));
   await logIn(page, who);
-  await expect(page.getByRole('main').getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(loggedIn(page)).toBeVisible();
   if (path !== '/') await page.goto(web(path));
 }
 
@@ -325,13 +325,16 @@ test('К11: „Приеми“ twice quickly moves once and the audit has it onc
   // The same press twice (one Idempotency-Key) and two presses (two keys), at once.
   const id = await requested(s.maria.token, s.firmaA, s.ivan.email);
   const same = randomUUID();
-  const answers = await Promise.all([
-    acceptTransfer(s.ivan.token, s.ivan.workspaceId, id, 1, same),
-    acceptTransfer(s.ivan.token, s.ivan.workspaceId, id, 1, same),
-    acceptTransfer(s.ivan.token, s.ivan.workspaceId, id, 1),
-  ]);
-  const ok = answers.filter((a) => a.status === 200);
-  expect(ok.length).toBeGreaterThanOrEqual(1);
+  const answers = await whileRowLocked(id, () =>
+    Promise.all([
+      acceptTransfer(s.ivan.token, s.ivan.workspaceId, id, 1, same),
+      acceptTransfer(s.ivan.token, s.ivan.workspaceId, id, 1, same),
+      acceptTransfer(s.ivan.token, s.ivan.workspaceId, id, 1),
+    ]),
+  );
+  // One of the two presses moves the company; the same key twice answers the same; the other press gets 409.
+  expect(answers[0]?.status).toBe(answers[1]?.status);
+  expect(answers.map((a) => a.status).sort()).toEqual(answers[2]?.status === 200 ? [200, 409, 409] : [200, 200, 409]);
   for (const a of answers.filter((x) => x.status !== 200)) {
     expect(a.status).toBe(409);
     expect(errorOf(a).message).toBe(T.notPending); // К11
@@ -342,10 +345,9 @@ test('К11: „Приеми“ twice quickly moves once and the audit has it onc
 
   // А cancels while Б accepts (Фирма Б ООД).
   const id2 = await requested(s.maria.token, s.firmaB, s.ivan.email);
-  const [cancel, accept] = await Promise.all([
-    cancelTransfer(s.maria.token, s.firmaB, id2),
-    acceptTransfer(s.ivan.token, s.ivan.workspaceId, id2),
-  ]);
+  const [cancel, accept] = await whileRowLocked(id2, () =>
+    Promise.all([cancelTransfer(s.maria.token, s.firmaB, id2), acceptTransfer(s.ivan.token, s.ivan.workspaceId, id2)]),
+  );
   expect([cancel.status, accept.status].sort()).toEqual([200, 409]); // К11: "минава само едното действие"
   const loser = cancel.status === 409 ? cancel : accept;
   expect(errorOf(loser).code).toBe('TRANSFER_NOT_PENDING');
@@ -408,7 +410,9 @@ test('К13: requested, accepted, declined and cancelled: the audit keeps who, wh
   expect(revoked).toHaveLength(2); // Мария and Петър
   expect(granted.map((r) => r.changes['user_id']).sort()).toEqual([s.ivan.userId, s.elena.userId].sort()); // Иван and Елена
   // The move of the company itself: workspace_id from А to Б.
-  const move = (await companyAuditRows(s.firmaA)).find((r) => r.tableName === 'companies' && 'workspace_id' in r.changes);
+  const move = (await companyAuditRows(s.firmaA)).find(
+    (r) => r.tableName === 'companies' && r.action === 'update' && 'workspace_id' in r.changes,
+  );
   expect(move?.changes['workspace_id']).toEqual([s.maria.workspaceId, s.ivan.workspaceId]);
 });
 
@@ -465,7 +469,7 @@ test('К17, К18: the row on „Табло“ above the list, „Приеми“
   // К17: without a pending request there is no row and no empty place.
   await expect(page.locator('[data-slot="card"]', { hasText: 'Заявка за преместване' })).toHaveCount(0);
   const heading = await bottomOf(page.getByRole('main').getByRole('searchbox'));
-  const first = (await page.getByRole('main').getByRole('link', { name: /Фирма В ЕООД|Фирма А ЕООД/ }).first().boundingBox())?.y ?? 0;
+  const first = (await page.getByRole('main').getByRole('list').first().boundingBox())?.y ?? 0;
   expect(first - heading).toBeLessThan(48); // "празно място не остава": the list right under the search
 });
 

@@ -10,6 +10,7 @@ import { periodsHandlers } from './periods.mocks';
 import { fxRatesHandlers } from './fx-rates.mocks';
 import { productsHandlers } from './products';
 import { sequencesHandlers } from './sequences.mocks';
+import { transfersHandlers } from './transfers.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
 
 // The MSW handlers (ADR-001 §13, §18): one file per resource of the registry (`<resource>.mocks.ts`, hand-written,
@@ -32,6 +33,8 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   // INV-83: the months, the fiscal years and the chart of accounts of a company.
   periods: periodsHandlers,
   'chart-accounts': chartAccountsHandlers,
+  // INV-87: the move of a company into another workspace.
+  transfers: transfersHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.

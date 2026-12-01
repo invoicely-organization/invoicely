@@ -115,6 +115,40 @@ export async function insertCompanyAccess(
   );
 }
 
+// An accountant access for a member of the workspace a company moves into, granted by the user who accepted the move
+// (ADR-004 S12 т. 3; the policy company_access_insert_transfer of migration 0018).
+export async function insertTransferAccess(
+  tx: WorkspaceTx,
+  access: { id: string; companyId: string; userId: string; at: Date },
+): Promise<void> {
+  await tx.query(
+    `insert into app.company_access (id, company_id, user_id, role, granted_by, created_at, created_by, updated_at)
+     values ($1, $2, $3, 'accountant', $4, $5, $4, $5)`,
+    [access.id, access.companyId, access.userId, tx.userId, access.at],
+  );
+}
+
+// The users with an active access to a company; RLS shows them only to a user with an access to it.
+export async function activeAccessUserIds(tx: WorkspaceTx, companyId: string): Promise<string[]> {
+  const rows = await tx.query<{ userId: string }>(
+    'select user_id::text as "userId" from app.company_access where company_id = $1 and revoked_at is null',
+    [companyId],
+  );
+  return rows.map((r) => r.userId);
+}
+
+// Takes away the accountant accesses to a company that moved into `workspaceId` of everybody who is not a member of
+// that workspace: the members of the old one (ADR-004 S12 т. 3). The rows stay with revoked_at; company_owner stays.
+export async function revokeAccessOutside(tx: WorkspaceTx, companyId: string, workspaceId: string, at: Date): Promise<void> {
+  await tx.query(
+    `update app.company_access
+        set revoked_at = $3, updated_at = $3, version = version + 1
+      where company_id = $1 and role = 'accountant' and revoked_at is null
+        and user_id not in (select m.user_id from app.workspace_members m where m.workspace_id = $2)`,
+    [companyId, workspaceId, at],
+  );
+}
+
 // Renames the workspace when its version is still `version` (ADR-003 §1: every change raises the version by 1); false
 // when the version is another one or the workspace is not the user's.
 export async function renameWorkspace(

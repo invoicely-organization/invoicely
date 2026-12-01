@@ -1,10 +1,12 @@
-// The tables of module companies (ADR-011): so far `companies` (INV-82). Columns: ADR-003 §3 and §21, ADR-012 §1 т. 4
-// (the address in parts, phone and email for SAF-T). The other tables of the module (vehicles, bank_accounts,
-// company_vat_regimes, company_transfers) come with their tasks. RLS, the grants and the audit trigger are in the SQL migrations.
+// The tables of module companies (ADR-011): so far `companies` (INV-82) and `company_transfers` (INV-87). Columns:
+// ADR-003 §3 and §21, ADR-012 §1 т. 4 (the address in parts, phone and email for SAF-T). The other tables of the module
+// (vehicles, bank_accounts, company_vat_regimes) come with their tasks. RLS, the grants and the audit trigger are in the
+// SQL migrations.
+import { COMPANY_TRANSFER_STATUSES } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
-import { check, date, index, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { app, editableRowColumns } from '../app-schema.js';
-import { workspaces } from '../workspaces/schema.js';
+import { check, date, index, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { app, editableRowColumns, oneOf } from '../app-schema.js';
+import { users, workspaces } from '../workspaces/schema.js';
 
 // "Фирма" (Речник): the client company whose books the workspace keeps. One ЕИК once in a workspace; the same ЕИК in
 // another workspace is allowed (INV-82 К7, К8).
@@ -43,5 +45,51 @@ export const companies = app.table(
     check('companies_country_check', sql`${sql.identifier(t.country.name)} ~ '^[A-Z]{2}$'`),
     check('companies_registered_on_check', sql`${sql.identifier(t.registeredOn.name)} <= ${sql.identifier(t.startDate.name)}`),
     check('companies_name_check', sql`length(${sql.identifier(t.name.name)}) between 1 and 200`),
+  ],
+);
+
+// "Преместване на фирма" (Речник; ADR-004 S12; ADR-003 §3): the request of a member of the workspace of the company to
+// move it into the workspace of the member with `to_email`, and its answer. One pending request per company (ADR-003
+// "Ограничения"); a request is never deleted, so the history of the moves stays. `to_email` is the email as it was
+// typed: the screen shows it ("Чака приемане от …", INV-87 К1). Who declined or cancelled, and when, is updated_by and
+// updated_at; who accepted is accepted_by and accepted_at.
+export const companyTransfers = app.table(
+  'company_transfers',
+  {
+    ...editableRowColumns(),
+    updatedBy: uuid('updated_by'),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id),
+    fromWorkspaceId: uuid('from_workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    toWorkspaceId: uuid('to_workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    toEmail: text('to_email').notNull(),
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => users.id),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+    acceptedBy: uuid('accepted_by').references(() => users.id),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    status: text('status', { enum: COMPANY_TRANSFER_STATUSES }).notNull().default('pending'),
+  },
+  (t) => [
+    uniqueIndex('company_transfers_company_id_pending_key').on(t.companyId).where(sql`status = 'pending'`),
+    index('company_transfers_company_id_idx').on(t.companyId),
+    index('company_transfers_to_workspace_id_status_idx').on(t.toWorkspaceId, t.status),
+    check('company_transfers_status_check', oneOf(t.status, COMPANY_TRANSFER_STATUSES)),
+    check(
+      'company_transfers_other_workspace_check',
+      sql`${sql.identifier(t.fromWorkspaceId.name)} <> ${sql.identifier(t.toWorkspaceId.name)}`,
+    ),
+    check('company_transfers_to_email_check', sql`length(${sql.identifier(t.toEmail.name)}) between 3 and 254`),
+    // Only an accepted request has who accepted it and when.
+    check(
+      'company_transfers_accepted_check',
+      sql`(${sql.identifier(t.status.name)} = 'accepted') = (${sql.identifier(t.acceptedBy.name)} is not null and ${sql.identifier(t.acceptedAt.name)} is not null)`,
+    ),
   ],
 );

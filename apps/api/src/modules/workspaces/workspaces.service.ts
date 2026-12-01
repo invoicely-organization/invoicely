@@ -200,6 +200,27 @@ export class WorkspacesService {
     }
   }
 
+  // The move of a company into the workspace of the transaction (INV-87; ADR-004 S12 т. 3), in its transaction. First,
+  // while the company is still in its old workspace: an accountant access for the one who accepts, then for the creator
+  // and every member with "всички фирми" (in v1 every member) who has no active access. Until he has an access, the
+  // policies show him none of the company, so his own comes first.
+  async grantAccessOnTransfer(tx: WorkspaceTx, companyId: string, workspaceId: string, at: Date): Promise<void> {
+    if ((await queries.companyRole(tx, companyId)) === null) {
+      await repository.insertTransferAccess(tx, { id: uuidV7(at.getTime()), companyId, userId: tx.userId, at });
+    }
+    const active = new Set(await repository.activeAccessUserIds(tx, companyId));
+    for (const userId of await repository.membersForNewCompany(tx, workspaceId)) {
+      if (active.has(userId)) continue;
+      await repository.insertTransferAccess(tx, { id: uuidV7(at.getTime()), companyId, userId, at });
+    }
+  }
+
+  // Then, once the company is in the workspace: the accountant accesses of the members of the old one are taken away
+  // (revoked_at; the guard reads them on every request); the company_owner access stays.
+  async revokeAccessAfterTransfer(tx: WorkspaceTx, companyId: string, workspaceId: string, at: Date): Promise<void> {
+    await repository.revokeAccessOutside(tx, companyId, workspaceId, at);
+  }
+
   // PATCH /workspaces/{workspaceId}: the new name with the version the user saw (ADR-002 §8). Another version is 409
   // VERSION_CONFLICT with the workspace as it is now, and who changed it when (К12); not a member is 403 (К13).
   async rename(

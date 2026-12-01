@@ -255,6 +255,30 @@ export async function seedCompanyOwner(companyId: string, grantedBy: string): Pr
   });
 }
 
+// Holds the row of a request locked while `actions` start, as a slow first action would: the actions sent meanwhile all
+// reach the row before any of them changes it, so "at the same time" does not depend on the speed of the machine (К11).
+export async function whileRowLocked<T>(transferId: string, actions: () => Promise<T>, holdMs = 1000): Promise<T> {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((r) => {
+    release = r;
+  });
+  let locked: () => void = () => undefined;
+  const isLocked = new Promise<void>((r) => {
+    locked = r;
+  });
+  const holder = inTx(async (c) => {
+    await c.query('select id from app.company_transfers where id = $1 for update', [transferId]);
+    locked();
+    await released;
+  });
+  await isLocked;
+  const running = actions();
+  await new Promise((r) => setTimeout(r, holdMs));
+  release();
+  await holder;
+  return running;
+}
+
 export interface TransferEvent {
   at: string;
   actorUserId: string | null;

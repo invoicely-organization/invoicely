@@ -120,6 +120,20 @@
       "when": 1796144059080,
       "tag": "0016_findings_jobs_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796148278071,
+      "tag": "0017_company_transfers_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796148309238,
+      "tag": "0018_company_transfers_rls",
+      "breakpoints": true
     }
   ]
 }

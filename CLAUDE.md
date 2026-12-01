@@ -29,7 +29,15 @@ comes from, it names the ADR by its title.
     from `chart_templates`), the months and the fiscal year (`modules/periods`, `createForCompany`), and a new start
     date makes the months and the year again while the company has no records, else 422 `START_DATE_LOCKED` (INV-83);
     `GET /companies/{companyId}/periods` and `GET /companies/{companyId}/chart-accounts` read them (registry routes; no
-    route writes the chart); `modules/dashboard`: `GET /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
+    route writes the chart); the move of a company into another workspace (INV-87, `company_transfers`, registry routes
+    of `packages/shared` `transfers.ts`): `POST, GET /companies/{companyId}/transfers`, `POST
+    .../transfers/{transferId}/cancel`, `GET /workspaces/{workspaceId}/transfers` (the requests into it), `POST
+    /workspaces/{workspaceId}/transfers/{transferId}/accept` and `.../decline`; the accept moves the company in one
+    transaction (the accesses through `WorkspacesService`, 409 while `operations` has one queued or running, 409 for an
+    ЕИК already in the workspace); migration 0018 holds its policies, the trigger that lets `companies.workspace_id`
+    change only by an accepted request, and the reads across the two workspaces (`app.company_transfer_views`,
+    `app.open_workspace_ids_of_email`); every action is an audit event `company_transfer.*`; `modules/dashboard`: `GET
+    /workspaces/{workspaceId}/dashboard?q=` (name, ЕИК, role).
     `modules/workspaces`: `GET /me` (the first request after the registration creates the user, his workspace
     and the owner membership in one transaction; a user left with no workspace and no access gets a new one),
     `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
@@ -143,7 +151,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 | L3 | onboarding | onboarding and back import | `onboarding_imports`, `import_consents` | `onboarding.import` | |
 | L3 | dashboard | the dashboard; the only read across companies | | | tasks |
 
-Infrastructure (`apps/api/src/common`, not a module): `common/jobs` owns `operations` and the queue `jobs.cleanup`;
+Infrastructure (`apps/api/src/common`, not a module): `common/jobs` owns `operations` (INV-87 made the table and
+reads it through `operationsQueries`; the first long operation writes it) and the queue `jobs.cleanup`;
 `common/idempotency` owns `idempotency_keys`; `common/mail` owns the queue `mail.send`; `common/db` is the database
 client and the transactions. `checks.run` belongs to `checks` but is enqueued only through `enqueueChecks` in
 `common/jobs`.
