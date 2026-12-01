@@ -136,13 +136,19 @@ CREATE POLICY workspace_members_delete ON app.workspace_members FOR DELETE TO ap
 --> statement-breakpoint
 
 -- company_access. The members of the workspace of a company see every access to it and take one away (revoked_at): a
--- removed member loses his accesses (ADR-004 "Достъпът е запис на ниво фирма"). 0008 gave no policy for UPDATE.
+-- removed member loses his accesses (ADR-004 "Достъпът е запис на ниво фирма"). 0008 gave no policy for UPDATE, and its
+-- grant was for every column: of an access only the revocation changes, so the user, the company and the role stay as
+-- they were written, and a revoked access is never given back (a new one is a new row).
 CREATE POLICY company_access_select_member ON app.company_access FOR SELECT TO app_api
   USING (app.company_workspace_id(company_id) IN (SELECT app.member_workspace_ids()));
 --> statement-breakpoint
+REVOKE UPDATE ON app.company_access FROM app_api, app_worker;
+--> statement-breakpoint
+GRANT UPDATE (revoked_at, updated_at, version) ON app.company_access TO app_api;
+--> statement-breakpoint
 CREATE POLICY company_access_update ON app.company_access FOR UPDATE TO app_api
-  USING (app.company_workspace_id(company_id) IN (SELECT app.member_workspace_ids()))
-  WITH CHECK (app.company_workspace_id(company_id) IN (SELECT app.member_workspace_ids()));
+  USING (app.company_workspace_id(company_id) IN (SELECT app.member_workspace_ids()) AND revoked_at IS NULL)
+  WITH CHECK (app.company_workspace_id(company_id) IN (SELECT app.member_workspace_ids()) AND revoked_at IS NOT NULL);
 --> statement-breakpoint
 -- The invitee to the team gets, as granted by the one who invited him, an accountant access to a company of the
 -- workspace of his open invitation; the owner of a company gets only the company_owner access to the one company of
