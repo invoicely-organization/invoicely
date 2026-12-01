@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { CompanyAccessRole } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Database } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { companiesQueries } from '../companies/index.js';
-import { workspacesQueries } from '../workspaces/index.js';
+import { type CompanyAccessRole, workspacesQueries } from '../workspaces/index.js';
 
 // One row of the list on "/" (INV-82: the name, the ЕИК and the role, without the state; ADR-001 §8).
 export interface DashboardCompany {

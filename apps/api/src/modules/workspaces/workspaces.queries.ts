@@ -1,4 +1,6 @@
-import type { CompanyAccessRole } from '@invoicely/shared';
+import type { CompanyAccessRole } from '@invoicely/db/workspaces';
+
+export type { CompanyAccessRole };
 import type { CompanyTx, WorkspaceReadTx, WorkspaceTx } from '../../common/db/index.js';
 
 // The read-only queries of module workspaces for other modules (ADR-011): ready objects, not rows of its tables.

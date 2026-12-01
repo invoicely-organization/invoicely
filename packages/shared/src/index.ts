@@ -5,11 +5,6 @@
 export const WORKSPACE_MEMBER_ROLES = ['workspace_owner', 'accountant'] as const;
 export type WorkspaceMemberRole = (typeof WORKSPACE_MEMBER_ROLES)[number];
 
-// The role of a user in one company, `company_access.role` (ADR-004 "Роли"): `accountant` works with the company,
-// `company_owner` only views his own company (the screen is after v1).
-export const COMPANY_ACCESS_ROLES = ['accountant', 'company_owner'] as const;
-export type CompanyAccessRole = (typeof COMPANY_ACCESS_ROLES)[number];
-
 // Who acted, in the audit log (ADR-003 §19).
 export const AUDIT_ACTOR_KINDS = ['user', 'system', 'ai'] as const;
 export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];

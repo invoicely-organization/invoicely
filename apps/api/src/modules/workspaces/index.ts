@@ -10,3 +10,4 @@ export { CompanyAccessGuard } from './company-access.guard.js';
 export * as workspacesQueries from './workspaces.queries.js';
 export type { MeResponse } from './workspaces.controller.js';
 export type { Me, WorkspaceView } from './workspaces.service.js';
+export type { CompanyAccessRole } from './workspaces.queries.js';

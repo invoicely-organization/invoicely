@@ -1,4 +1,5 @@
-import type { WorkspaceMemberRole, CompanyAccessRole } from '@invoicely/shared';
+import type { WorkspaceMemberRole } from '@invoicely/shared';
+import type { CompanyAccessRole } from '@invoicely/db/workspaces';
 import type { WorkspaceTx } from '../../common/db/index.js';
 
 // The queries of module workspaces on its tables (ADR-011), private to the module. Every query runs in the transaction

@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import type { FieldError, CompanyAccessRole } from '@invoicely/shared';
+import { ConflictException, Injectable } from '@nestjs/common';
+import type { FieldError } from '@invoicely/shared';
 import { VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
 import { isValidEik, vatNumberOf } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
@@ -8,7 +8,7 @@ import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { ViesClient } from '../../common/registry/index.js';
-import { WorkspacesService, workspacesQueries } from '../workspaces/index.js';
+import { type CompanyAccessRole, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
 import * as repository from './companies.repository.js';
 
 export type CompanyFields = repository.CompanyFields;
@@ -42,6 +42,16 @@ export interface EikLookup {
 }
 
 const POSTAL_CODE_BG = /^\d{4}$/;
+
+// К7: the ЕИК is already a company of the workspace: 409 ("дубликат", ADR-002 §8) in the error format of the contract,
+// with the company in details.companyId for the link. The routes of companies are M1 routes outside the registry; the
+// code of this answer goes into ERROR_CODES with the "Договор" task that registers them, so packages/shared is not
+// changed here. The web reads the status and details.companyId, not the code.
+function alreadyInWorkspace(companyId: string): ConflictException {
+  return new ConflictException({
+    error: { code: 'COMPANY_ALREADY_IN_WORKSPACE', message: 'Фирмата вече е в кантората', details: { companyId } },
+  });
+}
 
 function noAccess(): AppError {
   return new AppError({ code: 'FORBIDDEN', status: 403, message: 'Нямаш достъп до тази фирма' });
@@ -108,12 +118,7 @@ export class CompaniesService {
         await repository.lockEik(tx, workspaceId, input.eik);
         const existing = await repository.findIdByEik(tx, workspaceId, input.eik);
         if (existing !== null) {
-          throw new AppError({
-            code: 'COMPANY_ALREADY_IN_WORKSPACE',
-            status: 409,
-            message: 'Фирмата вече е в кантората',
-            details: { companyId: existing },
-          });
+          throw alreadyInWorkspace(existing);
         }
         const id = uuidV7(at.getTime());
         // ADR-002 §5: the rows of the new company and their audit are in its context.

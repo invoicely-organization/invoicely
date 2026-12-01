@@ -82,6 +82,15 @@ export function CompanyCreateForm({ workspaceId }: CompanyCreateFormProps) {
     if (v === asked.current) return;
     asked.current = v;
     setViesAddress(null);
+    // A new ЕИК drops what VIES gave for the old one, unless the user changed it since: a VAT number of the old ЕИК
+    // would be refused on "Запиши" (BG + ЕИК, the table of "Какво правим").
+    const previous = fromVies;
+    setText((prev) => ({
+      ...prev,
+      name: previous.name !== null && prev.name === previous.name ? '' : prev.name,
+      vatNumber: previous.vatNumber !== null && prev.vatNumber === previous.vatNumber ? '' : prev.vatNumber,
+    }));
+    setFromVies({ name: null, vatNumber: null });
     if (v === '') {
       setEikState('idle');
       return;
@@ -112,11 +121,8 @@ export function CompanyCreateForm({ workspaceId }: CompanyCreateFormProps) {
     setViesAddress(vies.address);
     setText((prev) => ({
       ...prev,
-      name: vies.name !== null && (prev.name === '' || prev.name === fromVies.name) ? vies.name : prev.name,
-      vatNumber:
-        answer.vatNumber !== null && (prev.vatNumber === '' || prev.vatNumber === fromVies.vatNumber)
-          ? answer.vatNumber
-          : prev.vatNumber,
+      name: vies.name !== null && prev.name === '' ? vies.name : prev.name,
+      vatNumber: answer.vatNumber !== null && prev.vatNumber === '' ? answer.vatNumber : prev.vatNumber,
     }));
     setFromVies({ name: vies.name, vatNumber: answer.vatNumber });
   }
@@ -149,9 +155,10 @@ export function CompanyCreateForm({ workspaceId }: CompanyCreateFormProps) {
       void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(workspaceId) });
       await navigate({ to: '/c/$companyId', params: { companyId: created.id } });
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'COMPANY_ALREADY_IN_WORKSPACE') {
-        const id = error.details['companyId'];
-        setDuplicateId(typeof id === 'string' ? id : null);
+      // К7: 409 with the company already in the workspace (details.companyId); the code is not in the contract yet.
+      const existing = error instanceof ApiError && error.status === 409 ? error.details['companyId'] : undefined;
+      if (typeof existing === 'string') {
+        setDuplicateId(existing);
         setFormError(t.duplicate);
       } else if (error instanceof ApiError && error.fields.length > 0) {
         setErrors(Object.fromEntries(error.fields.map((f) => [f.path, f.message])));

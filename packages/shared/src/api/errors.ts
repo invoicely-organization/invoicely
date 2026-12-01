@@ -21,8 +21,6 @@ export const ERROR_CODES = [
   // INV-115: no rate of the source up to the date; the file storage has no key on this server.
   'FX_RATE_NOT_FOUND',
   'STORAGE_NOT_CONFIGURED',
-  // INV-82: the ЕИК is already a company of the workspace (ADR-002 §8: 409 "дубликат"); details.companyId is that company.
-  'COMPANY_ALREADY_IN_WORKSPACE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -38,7 +36,6 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   FX_RATE_NOT_FOUND: 404,
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
-  COMPANY_ALREADY_IN_WORKSPACE: 409,
   PERIOD_LOCKED: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,

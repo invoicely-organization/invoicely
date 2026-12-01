@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { WorkspaceMemberRole, CompanyAccessRole } from '@invoicely/shared';
+import type { WorkspaceMemberRole } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { Database, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import * as queries from './workspaces.queries.js';
+import type { CompanyAccessRole } from './workspaces.queries.js';
 import * as repository from './workspaces.repository.js';
 
 // The longest name of a workspace (INV-80, the table "Име на кантората": до 200 знака).

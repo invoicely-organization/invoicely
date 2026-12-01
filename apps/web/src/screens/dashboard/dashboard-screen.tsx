@@ -20,9 +20,11 @@ export function DashboardScreen() {
     void dashboard.refetch();
   }
 
-  const items = dashboard.data?.companies.items;
+  // A user without a workspace yet (GET /me without `workspaces`) has no companies.
+  const noWorkspace = me.data !== undefined && workspaceId === undefined;
+  const items = noWorkspace ? [] : dashboard.data?.companies.items;
   let body;
-  if (me.isError || dashboard.isError || (me.data !== undefined && workspaceId === undefined)) {
+  if (me.isError || dashboard.isError) {
     body = <PageState kind="error" title={dashboardTexts.loadError} onRetry={retry} />;
   } else if (items === undefined) {
     body = <PageState kind="loading" />;

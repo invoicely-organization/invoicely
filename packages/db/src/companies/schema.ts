@@ -1,6 +1,6 @@
 // The tables of module companies (ADR-011): so far `companies` (INV-82). Columns: ADR-003 §3 and §21, ADR-012 §1 т. 4
-// (the address in parts, phone and email for SAF-T). vehicles, bank accounts, VAT regimes, transfers and "Регистрирана
-// на" (registered_on, INV-83) come with their tasks. RLS, the grants and the audit trigger are in the SQL migrations.
+// (the address in parts, phone and email for SAF-T). The other tables of the module (vehicles, bank_accounts,
+// company_vat_regimes, company_transfers) and "Регистрирана на" (registered_on, INV-83) come with their tasks. RLS, the grants and the audit trigger are in the SQL migrations.
 import { sql } from 'drizzle-orm';
 import { check, date, index, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns } from '../app-schema.js';
