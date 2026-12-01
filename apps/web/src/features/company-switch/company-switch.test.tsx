@@ -332,6 +332,14 @@ test('К6: with a change in the card of Фирма А not saved, choosing Фир
   expect(screen.getByRole('textbox', { name: T.name })).toHaveProperty('value', FIRMA_B.companyName);
 });
 
+test('К6: the card of a firm without changes does not make the browser ask on a reload or when the tab is closed', async () => {
+  await openApp(card(FIRMA_A));
+  await onCard(FIRMA_A);
+  const leave = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(leave);
+  expect(leave.defaultPrevented).toBe(false);
+});
+
 test('К6: without a change the choice of another firm does not ask', async () => {
   await openApp(card(FIRMA_A));
   await onCard(FIRMA_A);

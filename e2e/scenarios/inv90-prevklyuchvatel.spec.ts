@@ -13,7 +13,7 @@ import { accessToken } from '../support/registration';
 import { C, createCompany, EIK, FIRMA_A, FIRMA_B, type CompanyInput } from '../support/companies';
 import { accept, call, invite, personWithoutWorkspace, tokenFor } from '../support/team';
 import {
-  allFirmsRow, firmRow, group, madeUpEik, menu, menuSearch, namesIn, openMenu, S, switcher, unsavedQuestion,
+  allFirmsRow, firmRow, group, menu, MORE_FIRMS, menuSearch, namesIn, openMenu, S, switcher, unsavedQuestion,
 } from '../support/switcher';
 
 test.skip(!isLocal, 'local stack only');
@@ -61,9 +61,7 @@ test('К8, К16, К17: клавиатура, видим фокус и axe; па�
   await createCompany(token, maria.workspaceId, FIRMA_A);
   await createCompany(token, maria.workspaceId, FIRMA_B);
   // More firms than the panel holds (К17: the list scrolls inside it).
-  const more: CompanyInput[] = ['В', 'Г', 'Д', 'Е', 'Ж', 'З'].map((x, i) => ({
-    name: `Фирма ${x} ЕООД`, eik: madeUpEik(`3012345${i}`), startDate: '2026-11-01',
-  }));
+  const more: CompanyInput[] = MORE_FIRMS.map((f) => ({ ...f, startDate: '2026-11-01' }));
   for (const f of more) await createCompany(token, maria.workspaceId, f);
   await page.goto(web('/'));
   await logIn(page, maria);

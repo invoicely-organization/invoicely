@@ -72,12 +72,13 @@ export function unsavedQuestion(page: Page): Locator {
   return page.getByRole('dialog', { name: S.unsaved });
 }
 
-// A made-up 9-digit ЕИК with its check digit (the rule of the БУЛСТАТ number: the weights 1 to 8 modulo 11; when that
-// gives 10, the weights 3 to 10; when that gives 10 again, 0). 203456783 (Фирма А ЕООД of the seeds) is one.
-export function madeUpEik(first8: string): string {
-  const digits = [...first8].map(Number);
-  const rest = (from: number) => digits.reduce((sum, d, i) => sum + d * (from + i), 0) % 11;
-  let check = rest(1);
-  if (check === 10) check = rest(3) % 10;
-  return `${first8}${check}`;
-}
+// More made-up firms for a list longer than the panel (К17), each ЕИК with a valid check digit (isValidEik of
+// packages/domain/src/vat; the api refuses any other).
+export const MORE_FIRMS = [
+  { name: 'Фирма В ЕООД', eik: '301234500' },
+  { name: 'Фирма Г ЕООД', eik: '301234518' },
+  { name: 'Фирма Д ЕООД', eik: '301234525' },
+  { name: 'Фирма Е ЕООД', eik: '301234532' },
+  { name: 'Фирма Ж ЕООД', eik: '301234540' },
+  { name: 'Фирма З ЕООД', eik: '301234557' },
+] as const;
