@@ -35,16 +35,9 @@ function requiredError(issue: { input?: unknown }): string | undefined {
   return issue.input === undefined || issue.input === null ? REQUIRED_FIELD_MESSAGE : undefined;
 }
 
-// Today in Sofia as YYYY-MM-DD (ADR-001 §6: the accounting date is text, never a JavaScript Date).
-function todaySofia(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Sofia',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const part = (type: 'year' | 'month' | 'day') => parts.find((p) => p.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
+// An optional field may come empty: missing, null or "" all mean "no value" (a form sends "" for an untouched field).
+function optionalField<S extends z.ZodType>(schema: S) {
+  return z.union([schema, z.literal(''), z.null()]).optional();
 }
 
 // A field error with a code of ERROR_CODES carries it in `params.code` (zod has no free issue codes); `fieldErrorsOf`
@@ -94,7 +87,7 @@ export type FileUploadUrl = z.infer<typeof fileUploadUrlSchema>;
 // by who the buyer is („Разпознай сам“).
 export const createDocumentRequestSchema = z.object({
   fileId: uuidSchema,
-  direction: z.enum(DOCUMENT_DIRECTIONS).optional(),
+  direction: optionalField(z.enum(DOCUMENT_DIRECTIONS)),
 });
 export type CreateDocumentRequest = z.infer<typeof createDocumentRequestSchema>;
 
@@ -102,12 +95,11 @@ export type CreateDocumentRequest = z.infer<typeof createDocumentRequestSchema>;
 export const documentAcceptedSchema = z.object({ documentId: uuidSchema, jobId: uuidSchema });
 export type DocumentAccepted = z.infer<typeof documentAcceptedSchema>;
 
-// The request of POST /documents/manual: an expense without a document. `issueDate` is not after today in Sofia;
-// `description` is 10 to 500 characters after trimming the ends; the amount is in euro cents, euro only.
+// The request of POST /documents/manual: an expense without a document. `description` is 10 to 500 characters after
+// trimming the ends; the amount is in euro cents, euro only. This is the shape, which the registry and openapi.json
+// describe; the rule that needs "today" is in manualDocumentRequestSchemaFor.
 export const manualDocumentRequestSchema = z.object({
-  issueDate: z.iso
-    .date({ error: requiredError })
-    .refine((value) => value <= todaySofia(), { message: DATE_IN_FUTURE_MESSAGE, params: { code: 'DATE_IN_FUTURE' } }),
+  issueDate: z.iso.date({ error: requiredError }),
   grossCents: z.int({ error: requiredError }).min(1),
   currency: z.literal('EUR', { error: requiredError }),
   description: z
@@ -121,9 +113,21 @@ export const manualDocumentRequestSchema = z.object({
     })
     .max(MAX_DESCRIPTION_LENGTH),
   paymentMethod: z.enum(PAYMENT_METHODS, { error: requiredError }),
-  fileId: uuidSchema.optional(),
+  fileId: optionalField(uuidSchema),
 });
 export type ManualDocumentRequest = z.infer<typeof manualDocumentRequestSchema>;
+
+// The request with the rule "`issueDate` is not in the future". `today` is the date in Sofia as YYYY-MM-DD, given by
+// the caller from its one source of "now": the api from `common/clock`, the screen from `todaySofia` of shared/date.
+// The schema itself never reads the system clock. The api and the screen check the input with this one.
+export function manualDocumentRequestSchemaFor(today: string) {
+  return manualDocumentRequestSchema.extend({
+    issueDate: manualDocumentRequestSchema.shape.issueDate.refine((value) => value <= today, {
+      message: DATE_IN_FUTURE_MESSAGE,
+      params: { code: 'DATE_IN_FUTURE' },
+    }),
+  });
+}
 
 // The answer of POST /documents/manual (201): only the id; the document itself is GET /documents/{id} (INV-116).
 export const manualDocumentCreatedSchema = z.object({ documentId: uuidSchema });

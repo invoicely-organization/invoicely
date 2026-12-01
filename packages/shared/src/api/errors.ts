@@ -113,6 +113,8 @@ export function isStatusOf(code: ErrorCode, status: number): boolean {
 export const VALIDATION_FAILED_MESSAGE = 'Има грешки във формата';
 export const INTERNAL_ERROR_MESSAGE = 'Нещо се обърка при нас. Опитай пак след малко.';
 export const UNAUTHENTICATED_MESSAGE = 'Нужен е вход';
+// IDEMPOTENCY_KEY_REQUIRED (400): a POST that changes data came without the header (ADR-002 §8).
+export const IDEMPOTENCY_KEY_REQUIRED_MESSAGE = 'Липсва заглавката Idempotency-Key';
 // STORAGE_NOT_CONFIGURED (503): the api has no Storage set up; a possible answer of every route of the files.
 export const STORAGE_NOT_CONFIGURED_MESSAGE = 'Файловете не са настроени. Опитай по-късно.';
 
@@ -128,10 +130,23 @@ function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
   return path.reduce<unknown>((v, key) => (v !== null && typeof v === 'object' ? Reflect.get(v, key) : undefined), input);
 }
 
-// The field errors of a failed parse of `input`, for `details.fields`: the code of the contract that a check gives in
-// `params.code` (UNSUPPORTED_FILE_TYPE, ...); REQUIRED with „Задължително поле“ for a field that is missing, null or
-// blank in `input`; else the code of zod, as the validation pipe of the api gives it.
-export function fieldErrorsOf(issues: readonly z.core.$ZodIssue[], input: unknown): FieldError[] {
+// Is the field at `path` of `schema` required, that is, does its own schema refuse a missing value? A path the walk
+// cannot follow (a union, a record) answers false.
+function isRequiredAt(schema: z.ZodType, path: readonly PropertyKey[]): boolean {
+  let at: unknown = schema;
+  for (const key of path) {
+    while (at instanceof z.ZodOptional || at instanceof z.ZodNullable || at instanceof z.ZodDefault) at = at.unwrap();
+    if (at instanceof z.ZodObject) at = Reflect.get(at.shape, key);
+    else if (at instanceof z.ZodArray) at = at.element;
+    else return false;
+  }
+  return at instanceof z.ZodType && !at.safeParse(undefined).success;
+}
+
+// The field errors of a failed parse of `input` by `schema`, for `details.fields`: the code of the contract that a
+// check gives in `params.code` (UNSUPPORTED_FILE_TYPE, ...); REQUIRED with „Задължително поле“ for a required field
+// that is missing, null or blank in `input`; else the code of zod, as the validation pipe of the api gives it.
+export function fieldErrorsOf(schema: z.ZodType, issues: readonly z.core.$ZodIssue[], input: unknown): FieldError[] {
   return issues.map((issue) => {
     const path = issue.path.map(String).join('.');
     const params: unknown = 'params' in issue ? issue.params : undefined;
@@ -139,7 +154,10 @@ export function fieldErrorsOf(issues: readonly z.core.$ZodIssue[], input: unknow
     if (typeof own === 'string') return { path, code: own, message: issue.message };
     const value = valueAt(input, issue.path);
     const empty = value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
-    if (empty) return { path, code: 'REQUIRED', message: REQUIRED_FIELD_MESSAGE };
+    // A missing key is refused only for a required field; null and blank also for an optional one, so ask the schema.
+    if (empty && (value === undefined || isRequiredAt(schema, issue.path))) {
+      return { path, code: 'REQUIRED', message: REQUIRED_FIELD_MESSAGE };
+    }
     return { path, code: issue.code, message: issue.message };
   });
 }

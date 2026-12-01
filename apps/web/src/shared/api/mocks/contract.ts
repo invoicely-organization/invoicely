@@ -1,7 +1,7 @@
 import { type ApiRoute, describeIssues, fullPath, responseIssues } from '@invoicely/shared';
 import { getResponse, type HttpHandler } from 'msw';
 import { apiBaseUrl } from '../../../config';
-import { STORAGE_ORIGIN } from './document-upload.mocks';
+import { STORAGE_ORIGIN } from './common';
 
 // Sample values for the path parameters: the first one that passes the schema of the parameter.
 const SAMPLE_VALUES = ['0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c5d', '2026-10', '2026-10-31', '204567893', 'sample'];

@@ -109,6 +109,25 @@ describe('an empty required field of POST /documents/manual', () => {
     expect(responseIssues(route(), answer.status, answer.body)).toEqual([]);
   });
 
+  test.each([[null], ['']])('an empty optional fileId (%j) is not an error: 201', async (fileId) => {
+    const answer = await createManual({ ...MANUAL_EXAMPLE, fileId });
+    expect(answer.status).toBe(201);
+  });
+
+  test('a wrong optional fileId is refused with the code of the check, not REQUIRED', async () => {
+    const answer = await createManual({ ...MANUAL_EXAMPLE, fileId: 'faktura-telekom.pdf' });
+    expect(answer.status).toBe(400);
+    const fields = fieldsOf(answer.body).map((f) => asRecord(f));
+    expect(fields.map((f) => f['path'])).toEqual(['fileId']);
+    expect(fields[0]?.['code']).not.toBe('REQUIRED');
+  });
+
+  test('the date after today in Sofia answers DATE_IN_FUTURE without a variant', async () => {
+    const answer = await createManual({ ...MANUAL_EXAMPLE, issueDate: '2999-01-01' });
+    expect(answer.status).toBe(400);
+    expect(fieldsOf(answer.body)).toEqual([{ path: 'issueDate', code: 'DATE_IN_FUTURE', message: MSG_DATE_IN_FUTURE }]);
+  });
+
   test('a description of spaces only answers REQUIRED on description', async () => {
     const answer = await createManual({ ...MANUAL_EXAMPLE, description: '   ' });
     expect(answer.status).toBe(400);

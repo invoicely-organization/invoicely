@@ -9,6 +9,7 @@ import {
 import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
 import { categoryMockIds } from './categories';
+import { errorAnswer as error } from './common';
 import { documentMockIds } from './document';
 
 // The mocks of the company memory (INV-135): GET /company-memory and DELETE /company-memory/{memoryId} under
@@ -64,10 +65,6 @@ const forgotten = new Set<string>();
 const byName = (a: CompanyMemory, b: CompanyMemory) => a.counterparty.name.localeCompare(b.counterparty.name, 'en');
 
 const DEFAULT_LIMIT = 50;
-
-function error(status: number, code: string, message: string, details?: Record<string, unknown>) {
-  return HttpResponse.json({ error: { code, message, ...(details === undefined ? {} : { details }) } }, { status });
-}
 
 function validationFailed(issues: readonly z.core.$ZodIssue[]) {
   const fields = issues.map((i) => ({ path: i.path.map(String).join('.'), code: i.code.toUpperCase(), message: i.message }));

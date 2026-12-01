@@ -15,8 +15,8 @@
 //   The request schema of a POST is `route.body`.
 // - A field error of a request schema carries its code (UNSUPPORTED_FILE_TYPE, ...) as the zod issue's `params.code`
 //   (zod has no free issue codes), or as the issue `code` itself; its `message` is the text of the task's table.
-// - "днес" of `issueDate` is the date in Sofia (ADR-001 §6 `todaySofia`; CLAUDE.md `common/clock`) read from the system
-//   clock when the schema parses, so the test sets the clock with vi.setSystemTime.
+// - "днес" of `issueDate` is given to `manualDocumentRequestSchemaFor(today)` as the date in Sofia (YYYY-MM-DD) by the
+//   caller (the api from `common/clock`, CLAUDE.md); the schema never reads the system clock.
 // - The limits (20 MB, the three file types, 50 files) are exported from @invoicely/shared under names the implementer
 //   picks; the test finds them by value.
 import { spawnSync } from 'node:child_process';
@@ -24,10 +24,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { z } from 'zod';
 import * as shared from '../index.ts';
 import { DOCUMENT_DIRECTIONS } from '../enums.ts';
+import { manualDocumentRequestSchemaFor } from './document-upload.ts';
 import { ERROR_CODES, ERROR_STATUS } from './errors.ts';
 import type { ApiRoute } from './route.ts';
 import { routes } from './routes.ts';
@@ -68,8 +69,8 @@ const MANUAL_EXAMPLE = {
   paymentMethod: 'card',
 };
 
-// К3: "днес 01.12.2026", 10:00 Sofia time (as the clock of the E2E stack, CLAUDE.md).
-const TODAY_SOFIA_MORNING = '2026-12-01T10:00:00+02:00';
+// К3: "днес 01.12.2026", the date in Sofia the caller takes from its clock.
+const TODAY = '2026-12-01';
 
 function registryRoute(method: ApiRoute['method'], path: string): ApiRoute {
   const found = routes.find((r) => r.method === method && r.path === path);
@@ -87,7 +88,7 @@ function bodyOf(method: ApiRoute['method'], path: string): z.ZodType {
 
 const uploadUrlSchema = () => bodyOf('POST', UPLOAD_URL_PATH);
 const documentsSchema = () => bodyOf('POST', DOCUMENTS_PATH);
-const manualSchema = () => bodyOf('POST', MANUAL_PATH);
+const manualSchema = (today: string = TODAY) => manualDocumentRequestSchemaFor(today);
 
 interface FieldIssue {
   readonly codes: readonly string[];
@@ -141,10 +142,6 @@ function filesUnder(dir: string): string[] {
 }
 
 const capitalized = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 // ---------------------------------------------------------------------------------------------------------------
 // К1
@@ -257,8 +254,10 @@ describe('К1: the routes, PAYMENT_METHODS, the codes and the limits in packages
     }
     expect(documentsSchema().safeParse({ fileId: FILE_ID, direction: 'purchase' }).success).toBe(false);
     expect(documentsSchema().safeParse({ fileId: FILE_ID, direction: 'INCOMING' }).success).toBe(false);
-    // "или празно („Разпознай сам“)": without direction it passes
-    expect(documentsSchema().safeParse({ fileId: FILE_ID }).success).toBe(true);
+    // "или празно („Разпознай сам“)": without direction, with null or with "" it passes
+    for (const direction of [undefined, null, '']) {
+      expect(documentsSchema().safeParse({ fileId: FILE_ID, direction }).success, String(direction)).toBe(true);
+    }
     // no export other than DOCUMENT_DIRECTIONS is exactly ['incoming', 'outgoing']
     const lists = Object.entries(shared).filter(
       ([, v]) => Array.isArray(v) && v.length === 2 && v.includes('incoming') && v.includes('outgoing'),
@@ -327,54 +326,55 @@ describe('К2: the request schema of POST /files/upload-url', () => {
 // К3
 
 describe('К3: the request schema of POST /documents/manual, with today 01.12.2026', () => {
-  function today(moment: string): void {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(moment));
-  }
-
   test('К3: the valid example of the table passes', () => {
-    today(TODAY_SOFIA_MORNING);
     expect(manualSchema().safeParse(MANUAL_EXAMPLE).success).toBe(true); // К3 "Валидният пример от таблицата минава"
     expect(manualSchema().safeParse({ ...MANUAL_EXAMPLE, fileId: FILE_ID }).success).toBe(true); // "fileId | по избор за manual"
   });
 
   test('К3: description „Кафе“ (4 characters) gives DESCRIPTION_TOO_SHORT', () => {
-    today(TODAY_SOFIA_MORNING);
     const value = { ...MANUAL_EXAMPLE, description: 'Кафе' }; // К3
     expectFieldError(manualSchema(), value, 'description', 'DESCRIPTION_TOO_SHORT', MSG_DESCRIPTION_SHORT); // К3; the table of codes
   });
 
   test('К3: issue date 2026-12-02 gives DATE_IN_FUTURE', () => {
-    today(TODAY_SOFIA_MORNING);
     const value = { ...MANUAL_EXAMPLE, issueDate: '2026-12-02' }; // К3 "дата 02.12.2026 при днес 01.12.2026"
     expectFieldError(manualSchema(), value, 'issueDate', 'DATE_IN_FUTURE', MSG_DATE_IN_FUTURE); // К3
   });
 
   test('К3: without grossCents the schema answers „Задължително поле“ for the amount', () => {
-    today(TODAY_SOFIA_MORNING);
     const value = Object.fromEntries(Object.entries(MANUAL_EXAMPLE).filter(([k]) => k !== 'grossCents')); // К3 "без сума"
     expect(fieldIssues(manualSchema(), value, 'grossCents').map((i) => i.message)).toContain(MSG_REQUIRED); // К3
   });
 
   test('К3: a null grossCents also answers „Задължително поле“', () => {
-    today(TODAY_SOFIA_MORNING);
     const value = { ...MANUAL_EXAMPLE, grossCents: null };
     expect(fieldIssues(manualSchema(), value, 'grossCents').map((i) => i.message)).toEqual([MSG_REQUIRED]);
   });
 
-  test('К3: today is the date in Sofia: at 00:30 on 01.12.2026 Sofia time (22:30 UTC on 30.11) 2026-12-01 passes', () => {
-    today('2026-11-30T22:30:00Z'); // ADR-001 §6 todaySofia: 01.12.2026, 00:30 in Sofia
-    expect(manualSchema().safeParse({ ...MANUAL_EXAMPLE, issueDate: '2026-12-01' }).success).toBe(true); // "не в бъдещето"
-    expectFieldError(manualSchema(), { ...MANUAL_EXAMPLE, issueDate: '2026-12-02' }, 'issueDate', 'DATE_IN_FUTURE', MSG_DATE_IN_FUTURE);
+  test('К3: "today" is the date the caller gives: the same date passes on its day and is refused the day before', () => {
+    const value = { ...MANUAL_EXAMPLE, issueDate: '2026-12-01' };
+    expect(manualSchema('2026-12-01').safeParse(value).success).toBe(true); // "не в бъдещето": today itself passes
+    expectFieldError(manualSchema('2026-11-30'), value, 'issueDate', 'DATE_IN_FUTURE', MSG_DATE_IN_FUTURE);
   });
 
-  test('К3: today is the date in Sofia: at 23:30 on 01.12.2026 Sofia time 2026-12-02 is still in the future', () => {
-    today('2026-12-01T21:30:00Z'); // 01.12.2026, 23:30 in Sofia
-    expectFieldError(manualSchema(), { ...MANUAL_EXAMPLE, issueDate: '2026-12-02' }, 'issueDate', 'DATE_IN_FUTURE', MSG_DATE_IN_FUTURE);
+  test('К3: the schema does not read the system clock: a date after the real today passes when the given today is later', () => {
+    expect(manualSchema('2999-01-01').safeParse({ ...MANUAL_EXAMPLE, issueDate: '2998-12-31' }).success).toBe(true);
+  });
+
+  test('К3: the schema of the registry has the same fields and refuses the same shape', () => {
+    const registry = bodyOf('POST', MANUAL_PATH);
+    expect(registry.safeParse(MANUAL_EXAMPLE).success).toBe(true);
+    expectFieldError(registry, { ...MANUAL_EXAMPLE, description: 'Кафе' }, 'description', 'DESCRIPTION_TOO_SHORT', MSG_DESCRIPTION_SHORT);
+  });
+
+  test('Полета: an empty optional fileId (missing, null or "") is not an error; a wrong one is', () => {
+    for (const fileId of [undefined, null, '']) {
+      expect(manualSchema().safeParse({ ...MANUAL_EXAMPLE, fileId }).success, String(fileId)).toBe(true);
+    }
+    expect(manualSchema().safeParse({ ...MANUAL_EXAMPLE, fileId: 'faktura-telekom.pdf' }).success).toBe(false);
   });
 
   test('Полета: description is 10 to 500 characters after trimming the ends', () => {
-    today(TODAY_SOFIA_MORNING);
     // "10 до 500 знака след махане на интервалите в краищата"
     expectFieldError(manualSchema(), { ...MANUAL_EXAMPLE, description: '     Кафе      ' }, 'description', 'DESCRIPTION_TOO_SHORT', MSG_DESCRIPTION_SHORT);
     expect(manualSchema().safeParse({ ...MANUAL_EXAMPLE, description: 'Кафе и вода' }).success).toBe(true); // 11 characters
@@ -383,7 +383,6 @@ describe('К3: the request schema of POST /documents/manual, with today 01.12.20
   });
 
   test('Полета: grossCents is a whole number above 0, the currency only EUR, paymentMethod card, cash or bank', () => {
-    today(TODAY_SOFIA_MORNING);
     expect(manualSchema().safeParse({ ...MANUAL_EXAMPLE, grossCents: 0 }).success).toBe(false); // "цяло число над 0"
     expect(manualSchema().safeParse({ ...MANUAL_EXAMPLE, grossCents: -2793 }).success).toBe(false);
     expect(manualSchema().safeParse({ ...MANUAL_EXAMPLE, grossCents: 27.93 }).success).toBe(false); // ADR-002 §8 cents

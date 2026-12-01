@@ -38,7 +38,6 @@ export * from './confirmDocumentBody.ts';
 export * from './confirmDocumentHeaders.ts';
 export * from './createDocument202.ts';
 export * from './createDocumentBody.ts';
-export * from './createDocumentBodyDirection.ts';
 export * from './createDocumentHeaders.ts';
 export * from './createFileUploadUrl200.ts';
 export * from './createFileUploadUrlBody.ts';

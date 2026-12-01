@@ -8,13 +8,13 @@ import {
   type JobStatus,
   STORAGE_NOT_CONFIGURED_MESSAGE,
   UNSUPPORTED_FILE_TYPE_MESSAGE,
-  VALIDATION_FAILED_MESSAGE,
   createDocumentRequestSchema,
   fieldErrorsOf,
   fileUploadUrlRequestSchema,
   jobParamsSchema,
 } from '@invoicely/shared';
 import { http, HttpResponse, type HttpHandler } from 'msw';
+import { STORAGE_ORIGIN, errorAnswer, validationFailed, withoutKey } from './common';
 import { documentMockIds } from './document';
 
 // The mocks of the upload of a document (INV-133): POST /files/upload-url, the PUT of the file on the signed address,
@@ -26,7 +26,6 @@ import { documentMockIds } from './document';
 // from `documentUploadVariants` and puts it in front of the common list (`mockServer.use(...variant)`).
 
 // The made-up signed address of Storage (ADR-002 §13); the PUT of the browser goes here, not to the api.
-export const STORAGE_ORIGIN = 'https://storage.example.supabase.co/';
 const STORAGE_UPLOAD = `${STORAGE_ORIGIN}storage/v1/object/upload/sign/files`;
 
 // The document of the invoice of „Телеком Тест ЕАД“ (mocks/document.ts, INV-116), which the file of the variants
@@ -51,20 +50,6 @@ const UPLOAD_URL = '*/api/v1/companies/:companyId/files/upload-url';
 const DOCUMENTS = '*/api/v1/companies/:companyId/documents';
 const JOB = '*/api/v1/companies/:companyId/jobs/:jobId';
 
-function errorAnswer(status: number, code: string, message: string, details?: Record<string, unknown>) {
-  return HttpResponse.json({ error: { code, message, ...(details === undefined ? {} : { details }) } }, { status });
-}
-
-export function validationFailed(fields: readonly FieldError[]) {
-  return errorAnswer(400, 'VALIDATION_FAILED', VALIDATION_FAILED_MESSAGE, { fields });
-}
-
-// ADR-002 §8: every POST of these routes asks for Idempotency-Key. Also used by document-manual.mocks.ts.
-export function withoutKey(request: Request) {
-  if (request.headers.get('Idempotency-Key')) return null;
-  return errorAnswer(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Липсва заглавката Idempotency-Key');
-}
-
 async function bodyOf(request: Request): Promise<unknown> {
   return request.json().catch(() => null);
 }
@@ -86,7 +71,7 @@ function documentsHandler(statuses: readonly JobStatus[]) {
     if (missing !== null) return missing;
     const body = await bodyOf(request);
     const input = createDocumentRequestSchema.safeParse(body);
-    if (!input.success) return validationFailed(fieldErrorsOf(input.error.issues, body));
+    if (!input.success) return validationFailed(fieldErrorsOf(createDocumentRequestSchema, input.error.issues, body));
     return HttpResponse.json(createJob(crypto.randomUUID(), statuses), { status: 202 });
   });
 }
@@ -111,7 +96,7 @@ export const documentUploadHandlers: readonly HttpHandler[] = [
     if (missing !== null) return missing;
     const body = await bodyOf(request);
     const input = fileUploadUrlRequestSchema.safeParse(body);
-    if (!input.success) return validationFailed(fieldErrorsOf(input.error.issues, body));
+    if (!input.success) return validationFailed(fieldErrorsOf(fileUploadUrlRequestSchema, input.error.issues, body));
     const fileId = crypto.randomUUID();
     const companyId = encodeURIComponent(String(params['companyId']));
     return uploadAnswer({
@@ -129,7 +114,7 @@ export const documentUploadHandlers: readonly HttpHandler[] = [
 
   http.get(JOB, ({ params }) => {
     const path = jobParamsSchema.safeParse(params);
-    if (!path.success) return validationFailed(fieldErrorsOf(path.error.issues, params));
+    if (!path.success) return validationFailed(fieldErrorsOf(jobParamsSchema, path.error.issues, params));
     const job = jobs.get(path.data.jobId);
     if (job === undefined) return errorAnswer(404, 'NOT_FOUND', 'Операцията не е намерена');
     const status = job.statuses[Math.min(job.reads, job.statuses.length - 1)] ?? 'queued';

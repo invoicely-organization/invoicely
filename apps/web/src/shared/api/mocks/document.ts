@@ -15,13 +15,13 @@ import {
   type FieldSources,
   nextDocumentQuerySchema,
   PERIOD_LOCKED_MESSAGE,
-  VALIDATION_FAILED_MESSAGE,
   fieldErrorsOf,
   voidDocumentSchema,
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
 import { categoryMockIds } from './categories';
+import { errorAnswer as error, validationFailed as fieldsRefused, withoutKey } from './common';
 
 // The mocks of the document of the work screen (INV-116): GET, PATCH, confirm, next and void under
 // /companies/{companyId}/documents/{documentId}. One document for each case of the screen, the same for every company
@@ -440,14 +440,10 @@ const documents = new Map<string, DocumentDto>(SEED.map((d) => [d.id, d]));
 // ---------------------------------------------------------------------------------------------------------------
 // The answers.
 
-function error(status: number, code: string, message: string, details?: Record<string, unknown>) {
-  return HttpResponse.json({ error: { code, message, ...(details === undefined ? {} : { details }) } }, { status });
-}
-
 // 400 VALIDATION_FAILED with a field error for every issue (ADR-001 §11), by `fieldErrorsOf` of the contract: the code
 // the schema gives (`params.code`), REQUIRED for an empty field.
-function validationFailed(issues: readonly z.core.$ZodIssue[], input: unknown) {
-  return error(400, 'VALIDATION_FAILED', VALIDATION_FAILED_MESSAGE, { fields: fieldErrorsOf(issues, input) });
+function validationFailed(schema: z.ZodType, issues: readonly z.core.$ZodIssue[], input: unknown) {
+  return fieldsRefused(fieldErrorsOf(schema, issues, input));
 }
 
 const notFound = () => error(404, 'DOCUMENT_NOT_FOUND', DOCUMENT_NOT_FOUND_MESSAGE);
@@ -543,15 +539,14 @@ async function readAction<S extends z.ZodType>(
   schema: S,
   run: (doc: DocumentDto | undefined, body: z.infer<S>) => Response | DocumentDto,
 ) {
-  const key = request.headers.get('Idempotency-Key');
-  if (key === null || key === '') {
-    return error(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Липсва заглавката Idempotency-Key');
-  }
+  const missing = withoutKey(request);
+  if (missing !== null) return missing;
+  const key = request.headers.get('Idempotency-Key') ?? '';
   const path = documentParamsSchema.safeParse(params);
   const raw: unknown = await request.json().catch(() => null);
   const body = schema.safeParse(raw);
-  if (!path.success) return validationFailed(path.error.issues, params);
-  if (!body.success) return validationFailed(body.error.issues, raw);
+  if (!path.success) return validationFailed(documentParamsSchema, path.error.issues, params);
+  if (!body.success) return validationFailed(schema, body.error.issues, raw);
   const replayed = replay(key, raw);
   if (replayed instanceof Response) return replayed;
   const answer = replayed ?? run(documents.get(path.data.documentId), body.data);
@@ -590,7 +585,7 @@ function matches(doc: DocumentDto, filters: z.infer<typeof nextDocumentQuerySche
 export const documentHandlers = [
   http.get('*/api/v1/companies/:companyId/documents/:documentId', ({ params }) => {
     const path = documentParamsSchema.safeParse(params);
-    if (!path.success) return validationFailed(path.error.issues, params);
+    if (!path.success) return validationFailed(documentParamsSchema, path.error.issues, params);
     const doc = documents.get(path.data.documentId);
     return doc === undefined ? notFound() : HttpResponse.json(doc);
   }),
@@ -599,8 +594,8 @@ export const documentHandlers = [
     const path = documentParamsSchema.safeParse(params);
     const raw: unknown = await request.json().catch(() => null);
     const body = documentPatchSchema.safeParse(raw);
-    if (!path.success) return validationFailed(path.error.issues, params);
-    if (!body.success) return validationFailed(body.error.issues, raw);
+    if (!path.success) return validationFailed(documentParamsSchema, path.error.issues, params);
+    if (!body.success) return validationFailed(documentPatchSchema, body.error.issues, raw);
     const doc = documents.get(path.data.documentId);
     const refused = refusal(doc, body.data.version);
     if (refused !== null || doc === undefined) return refused ?? notFound();
@@ -617,8 +612,8 @@ export const documentHandlers = [
     const path = documentParamsSchema.safeParse(params);
     const raw = Object.fromEntries(new URL(request.url).searchParams);
     const query = nextDocumentQuerySchema.safeParse(raw);
-    if (!path.success) return validationFailed(path.error.issues, params);
-    if (!query.success) return validationFailed(query.error.issues, raw);
+    if (!path.success) return validationFailed(documentParamsSchema, path.error.issues, params);
+    if (!query.success) return validationFailed(nextDocumentQuerySchema, query.error.issues, raw);
     const order = [...documents.values()];
     const at = order.findIndex((d) => d.id === path.data.documentId);
     if (at === -1) return notFound();
