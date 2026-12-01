@@ -6,6 +6,7 @@ import { ApiError, apiFetch } from '../../shared/api';
 import { DateInput, FormField, type VersionConflict, VersionConflictDialog, versionConflictOf } from '../../shared/components';
 import { formatDate, formatTimeSofia } from '../../shared/date';
 import { Button } from '../../shared/ui/button';
+import { Checkbox } from '../../shared/ui/checkbox';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
 import { StartDateField, startDateError } from './start-date-field';
@@ -15,7 +16,10 @@ type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postal
 // The dates of the form: "ДДС регистрация от" and "Дата на старт" (INV-83 К7: changed while the company has no records).
 type DateField = 'vatRegisteredFrom' | 'startDate';
 type Field = TextField | DateField;
-type Values = Record<Field, string>;
+// The text fields and „Има служители“ (INV-86 К6), a yes or no.
+type Values = Record<Field, string> & { hasEmployees: boolean };
+// What the PATCH sends: the changed fields (empty is null) and „Има служители“ when it changed.
+type Changes = Partial<Record<Field, string | null>> & { hasEmployees?: boolean };
 
 const TEXT_FIELDS: readonly TextField[] = ['name', 'vatNumber', 'street', 'streetNo', 'city', 'postalCode', 'region', 'country', 'phone', 'email'];
 const FIELDS: readonly Field[] = [...TEXT_FIELDS, 'vatRegisteredFrom', 'startDate'];
@@ -34,15 +38,29 @@ function valuesOf(c: Company): Values {
     phone: c.phone ?? '',
     email: c.email ?? '',
     startDate: c.startDate,
+    // On by default (INV-86 К6), also for a company the api sent before the setting was there.
+    hasEmployees: c.hasEmployees !== false,
   };
 }
 
 // The fields the user changed against the version he opened, as the api takes them (empty is null).
-function changes(base: Values, mine: Values): Partial<Record<Field, string | null>> {
-  const out: Partial<Record<Field, string | null>> = {};
+function changes(base: Values, mine: Values): Changes {
+  const out: Changes = {};
   for (const f of FIELDS) {
     if (mine[f].trim() !== base[f].trim()) out[f] = mine[f].trim() === '' ? null : mine[f].trim();
   }
+  if (mine.hasEmployees !== base.hasEmployees) out.hasEmployees = mine.hasEmployees;
+  return out;
+}
+
+// `values` with `changed` put over them (an empty field is '' in the form).
+function withChanges(values: Values, changed: Changes): Values {
+  const out: Values = { ...values };
+  for (const f of FIELDS) {
+    const v = changed[f];
+    if (v !== undefined) out[f] = v ?? '';
+  }
+  if (changed.hasEmployees !== undefined) out.hasEmployees = changed.hasEmployees;
   return out;
 }
 
@@ -69,6 +87,7 @@ function currentOf(conflict: VersionConflict): Company {
     startDate: text('startDate') ?? '',
     registeredOn: text('registeredOn'),
     startDateLocked: c['startDateLocked'] === true,
+    hasEmployees: c['hasEmployees'] !== false,
     version: conflict.version,
     role: text('role'),
     updatedAt: conflict.updatedAt,
@@ -102,6 +121,10 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
     setValues((prev) => ({ ...prev, [field]: value }));
   }
 
+  function setHasEmployees(value: boolean): void {
+    setValues((prev) => ({ ...prev, hasEmployees: value }));
+  }
+
   async function save(from: Company): Promise<void> {
     const changed = changes(valuesOf(from), values);
     if (inFlight.current) return;
@@ -120,8 +143,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
   // "Запиши моите промени върху новата версия": my changes against the version I opened, on the new version.
   function keepMine(): void {
     if (conflict === null) return;
-    const mine = changes(valuesOf(base), values);
-    const next = { ...valuesOf(conflict), ...Object.fromEntries(Object.entries(mine).map(([k, v]) => [k, v ?? ''])) };
+    const next = withChanges(valuesOf(conflict), changes(valuesOf(base), values));
     setBase(conflict);
     setValues(next);
     void (async () => {
@@ -131,7 +153,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
     })();
   }
 
-  async function saveValues(from: Company, changed: Partial<Record<Field, string | null>>): Promise<void> {
+  async function saveValues(from: Company, changed: Changes): Promise<void> {
     inFlight.current = true;
     setPending(true);
     setErrors({});
@@ -192,6 +214,12 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
           const theirs = valuesOf(conflict)[f];
           return values[f] !== valuesOf(base)[f] && theirs !== valuesOf(base)[f] && theirs !== values[f];
         });
+  // „Има служители“ changed by both, to different values.
+  const employeesAgainstTheirs =
+    conflict !== null &&
+    values.hasEmployees !== valuesOf(base).hasEmployees &&
+    valuesOf(conflict).hasEmployees !== valuesOf(base).hasEmployees &&
+    valuesOf(conflict).hasEmployees !== values.hasEmployees;
 
   return (
     <form className="flex max-w-xl flex-col gap-4" noValidate onSubmit={onSubmit}>
@@ -217,6 +245,12 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
         error={startIssue ?? errors['startDate']}
         onChange={(v) => set('startDate', v)}
       />
+      <Checkbox
+        label={t.hasEmployees}
+        name="hasEmployees"
+        checked={values.hasEmployees}
+        onChange={(e) => setHasEmployees(e.target.checked)}
+      />
       {formError !== null && (
         <p role="alert" className="text-sm text-destructive">
           {formError}
@@ -241,6 +275,9 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
               {t.conflictField(t[f], shown(f, valuesOf(conflict)[f]), shown(f, values[f]))}
             </p>
           ))}
+        {conflict !== null && employeesAgainstTheirs && (
+          <p className="text-sm">{t.conflictField(t.hasEmployees, t.yesNo(conflict.hasEmployees), t.yesNo(values.hasEmployees))}</p>
+        )}
       </VersionConflictDialog>
     </form>
   );

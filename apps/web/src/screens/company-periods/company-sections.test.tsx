@@ -187,7 +187,8 @@ describe('„Сметкоплан“', { timeout: 30_000 }, () => {
     expect(within(main).queryAllByRole('button')).toEqual([]);
     expect(within(main).queryAllByRole('textbox')).toEqual([]);
     const links = within(main).getAllByRole('link').map((l) => l.textContent);
-    expect(links).toEqual(['Табло', 'Данни на фирмата', T.periods, T.chart]);
+    // INV-86 К19: the sections lead to „Задачи“ and „Срокове“ too.
+    expect(links).toEqual(['Табло', 'Данни на фирмата', T.periods, T.chart, 'Задачи', 'Срокове']);
   });
 
   test('К15: without an access only „Нямаш достъп до тази фирма“ is shown', async () => {

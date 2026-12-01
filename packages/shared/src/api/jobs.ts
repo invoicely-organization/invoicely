@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DOCUMENT_STATUSES } from '../enums.ts';
-import { companyParamsSchema, uuidSchema } from './primitives.ts';
+import { companyParamsSchema, momentSchema, uuidSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
 // The status of a long operation (ADR-002 §8 "Дълги операции"; the `operations` of common/jobs, ADR-003 §19). A route
@@ -21,9 +21,15 @@ export const extractionResultSchema = z.object({
 });
 export type ExtractionResult = z.infer<typeof extractionResultSchema>;
 
+// The result of the refresh of a company (POST /companies/{companyId}/refresh, INV-86): the new time of
+// company_states.refreshed_at, the "Последна проверка" of the screen.
+export const refreshResultSchema = z.object({ refreshedAt: momentSchema });
+export type RefreshResult = z.infer<typeof refreshResultSchema>;
+
 // The result of a succeeded operation, one form per kind of operation; null until it succeeds. A route that answers 202
-// adds its form as a new member of this union, so the forms already here do not change. Today: the extraction.
-export const jobResultSchema = z.union([extractionResultSchema]);
+// adds its form as a new member of this union, so the forms already here do not change. Today: the extraction and the
+// refresh of a company.
+export const jobResultSchema = z.union([extractionResultSchema, refreshResultSchema]);
 export type JobResult = z.infer<typeof jobResultSchema>;
 
 // The error of a failed operation: a code and a message in Bulgarian, as in the error answers (ADR-002 §8).

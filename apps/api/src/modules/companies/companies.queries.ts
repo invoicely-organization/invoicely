@@ -1,5 +1,6 @@
+import type { CompanyDeadlineFacts } from '@invoicely/domain/calendar';
 import type { CompanyInvoiceData } from '@invoicely/domain/checks';
-import type { CompanyTx, SystemCompanyTx, WorkspaceReadTx } from '../../common/db/index.js';
+import type { CompanyTx, SystemCompanyTx, SystemTx, WorkspaceReadTx } from '../../common/db/index.js';
 
 // The read-only queries of module companies for other modules (ADR-011): ready objects, not rows of its table.
 
@@ -29,4 +30,23 @@ export async function invoiceData(tx: CompanyTx | SystemCompanyTx): Promise<Comp
     [tx.companyId],
   );
   return rows[0] ?? null;
+}
+
+// What decides the legal deadlines of the company (INV-86; the input of companyDeadlines of packages/domain): the start
+// date, the VAT registration and "Има служители". The company of the transaction; null when it is not there.
+export async function deadlineFacts(tx: CompanyTx | SystemCompanyTx): Promise<CompanyDeadlineFacts | null> {
+  const rows = await tx.query<CompanyDeadlineFacts>(
+    `select start_date::text as "startDate", vat_registered_from::text as "vatRegisteredFrom",
+            vat_deregistered_at::text as "vatDeregisteredAt", (settings ->> 'hasEmployees')::boolean as "hasEmployees"
+       from app.companies where id = $1`,
+    [tx.companyId],
+  );
+  return rows[0] ?? null;
+}
+
+// The ids of every company, for the jobs of the night (tasks.nightly, INV-86): only a transaction of the system, through
+// the function of migration 0022 (RLS shows the system no company without app.company_id).
+export async function idsForJobs(tx: SystemTx): Promise<string[]> {
+  const rows = await tx.query<{ id: string }>('select id::text as id from app.company_ids_for_jobs() as id');
+  return rows.map((r) => r.id);
 }

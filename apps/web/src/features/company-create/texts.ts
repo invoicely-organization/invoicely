@@ -25,6 +25,8 @@ export const companyCreateTexts = {
   // INV-83: optional, for a brand new company; the first fiscal year starts on it when it is in the year of the start.
   registeredOn: 'Регистрирана на',
   registeredOnHint: 'По избор, за чисто нова фирма',
+  // INV-86 К6: on by default; the deadlines of обр. 1 и обр. 6 come from it.
+  hasEmployees: 'Има служители',
   save: 'Запиши',
   added: (name: string) => `${name} е добавена.`,
   required: 'Задължително поле',

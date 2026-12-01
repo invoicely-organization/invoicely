@@ -12,6 +12,9 @@ export const companyEditTexts = {
   phone: 'Телефон',
   email: 'Имейл',
   startDate: 'Дата на старт',
+  // INV-86 К6: the deadlines of обр. 1 и обр. 6 and the reminder of Приложение 9 come from it.
+  hasEmployees: 'Има служители',
+  yesNo: (on: boolean) => (on ? 'да' : 'не'),
   startDateBeforeRegistered: (date: string) => `Датата на старт не може да е преди „Регистрирана на“ (${date})`,
   save: 'Запиши',
   // INV-217 К2: the toast after a save.

@@ -82,9 +82,11 @@ export const fileDropzoneTexts = {
   tooMany: (max: number): string => `Най-много ${String(max)} файла наведнъж`,
 } as const;
 
-/** "октомври 2026" for the header of the calendar. */
-export function monthTitle(year: number, month: number): string {
-  return `${formTexts.months[month - 1] ?? ''} ${String(year)}`;
+/** "октомври 2026" for the header of the calendar; with `capital`, "Октомври 2026" for the label of a group of rows
+ * (INV-86 К22). */
+export function monthTitle(year: number, month: number, capital = false): string {
+  const name = formTexts.months[month - 1] ?? '';
+  return `${capital ? `${name.charAt(0).toUpperCase()}${name.slice(1)}` : name} ${String(year)}`;
 }
 
 /** "31 октомври 2026, събота": what a screen reader hears on a day of the calendar. */

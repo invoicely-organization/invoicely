@@ -4,12 +4,13 @@ import { ClockModule } from './common/clock/index.js';
 import { type AppConfig, ConfigModule, DEFAULT_VIES_URL, DEFAULT_WEB_ORIGIN } from './common/config/index.js';
 import { DbModule } from './common/db/index.js';
 import { HealthModule } from './common/health/health.module.js';
-import { CHECKS_DEBOUNCE_SECONDS, JobsModule } from './common/jobs/index.js';
+import { CHECKS_DEBOUNCE_SECONDS, JOBS_POLLING_SECONDS, JobsModule } from './common/jobs/index.js';
 import { RegistryModule } from './common/registry/index.js';
 import { AuditModule } from './modules/audit/index.js';
 import { ChecksModule } from './modules/checks/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
 import { DashboardModule } from './modules/dashboard/index.js';
+import { TasksModule } from './modules/tasks/index.js';
 import { WorkspacesModule } from './modules/workspaces/index.js';
 
 // The root module, built from the checked configuration. Feature modules (src/modules, ADR-011) are added here as tasks
@@ -19,8 +20,15 @@ import { WorkspacesModule } from './modules/workspaces/index.js';
 // Without `viesUrl` the registry client asks the real VIES; without `webOrigin` the links of the invitations point to
 // the web of `pnpm dev`. Without `jobsEnabled` the app takes no background job; pg-boss connects only when main.ts
 // calls Jobs.start, so such a test still needs no database; without `checksDebounceSeconds` checks.run starts 30 s
-// after a change.
-type OptionalConfig = 'commit' | 'testStack' | 'viesUrl' | 'webOrigin' | 'jobsEnabled' | 'checksDebounceSeconds';
+// after a change; without `jobsPollingSeconds` a worker asks for jobs every 2 s.
+type OptionalConfig =
+  | 'commit'
+  | 'testStack'
+  | 'viesUrl'
+  | 'webOrigin'
+  | 'jobsEnabled'
+  | 'checksDebounceSeconds'
+  | 'jobsPollingSeconds';
 type AppModuleConfig = Omit<AppConfig, OptionalConfig> & Partial<Pick<AppConfig, OptionalConfig>>;
 
 @Module({})
@@ -39,10 +47,13 @@ export class AppModule {
           databaseUrl: config.databaseUrl,
           enabled: config.jobsEnabled ?? false,
           checksDebounceSeconds: config.checksDebounceSeconds ?? CHECKS_DEBOUNCE_SECONDS,
+          pollingSeconds: config.jobsPollingSeconds ?? JOBS_POLLING_SECONDS,
+          testStack: config.testStack ?? false,
         }),
         WorkspacesModule,
         AuditModule,
         CompaniesModule,
+        TasksModule,
         ChecksModule,
         DashboardModule,
       ],

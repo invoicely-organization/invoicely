@@ -28,11 +28,11 @@ interface CompanySectionProps<T> {
   readonly children: (data: T) => ReactNode;
 }
 
-// A read-only section of the card of a company (INV-83: „Периоди“, „Сметкоплан“): the start of the screen (PageHeader,
-// INV-217: „Табло“, the title, under it one muted line „{фирма} · {описание}“ as the screens of the prototype,
-// D1-dokumenti.png), the sections and the data, with the four states of ADR-001 §13. Without an access the api answers
-// 403 and nothing of the company is shown, only „Нямаш достъп до тази фирма“ with the link to the dashboard (ADR-001
-// §11), as on „Данни на фирмата“ and „Номерация“.
+// A read-only section of the card of a company (INV-83: „Периоди“, „Сметкоплан“; INV-86: „Задачи“, „Срокове“): the
+// start of the screen (PageHeader, INV-217: „Табло“, the title, under it one muted line „{фирма} · {описание}“ as the
+// screens of the prototype, D1-dokumenti.png), the sections and the data, with the four states of ADR-001 §13. Without
+// an access the api answers 403 and nothing of the company is shown, only „Нямаш достъп до тази фирма“ with the link to
+// the dashboard (ADR-001 §11), as on „Данни на фирмата“ and „Номерация“.
 export function CompanySection<T>(props: CompanySectionProps<T>) {
   const { companyId, section, title, description, query, loadError, empty, isEmpty, children } = props;
   const company = useCompany(companyId);
