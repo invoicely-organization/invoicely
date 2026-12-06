@@ -20,6 +20,7 @@
 //   the "Кантора: …" in the top bar), and has the field "Име на кантората" and the button "Запиши".
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { dashboardOf } from '../shared/api/mocks/dashboard.mocks';
 import { setupServer } from 'msw/node';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { Buffer } from 'node:buffer';
@@ -223,7 +224,7 @@ const apiHandlers = [
     if (params['workspaceId'] !== state.workspace.id) {
       return HttpResponse.json({ error: { code: 'FORBIDDEN', message: 'Нямаш достъп' } }, { status: 403 });
     }
-    return HttpResponse.json({ companies: { items: [], nextCursor: null } });
+    return HttpResponse.json(dashboardOf([]));
   }),
   // INV-87: "/" also reads the requests to move a company into the workspace; a new workspace has none.
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/transfers`, ({ request }) => {

@@ -19,6 +19,23 @@ export async function listInWorkspace(tx: WorkspaceReadTx, workspaceId: string):
   );
 }
 
+export interface CompanyFactsItem extends CompanyDeadlineFacts {
+  readonly id: string;
+}
+
+// The columns of CompanyDeadlineFacts, one list for the read of one company and of the whole workspace.
+const DEADLINE_FACT_COLUMNS = `start_date::text as "startDate", vat_registered_from::text as "vatRegisteredFrom",
+  vat_deregistered_at::text as "vatDeregisteredAt", (settings ->> 'hasEmployees')::boolean as "hasEmployees"`;
+
+// What decides the legal deadlines and the reminders of every company of the workspace the user has an access to
+// (RLS), for „Следващите 7 дни“ of the dashboard (INV-88; the read of ADR-002 §5, without app.company_id).
+export async function deadlineFactsInWorkspace(tx: WorkspaceReadTx, workspaceId: string): Promise<CompanyFactsItem[]> {
+  return tx.query<CompanyFactsItem>(
+    `select id::text as id, ${DEADLINE_FACT_COLUMNS} from app.companies where workspace_id = $1`,
+    [workspaceId],
+  );
+}
+
 // The data of the company an invoice carries (ЗДДС чл. 114, ал. 1, т. 4, 5, 7 and 8), for the check
 // company.missing-invoice-data of module checks: the input of that check of packages/domain. The company of the
 // transaction; null when it is not there.
@@ -36,9 +53,7 @@ export async function invoiceData(tx: CompanyTx | SystemCompanyTx): Promise<Comp
 // date, the VAT registration and "Има служители". The company of the transaction; null when it is not there.
 export async function deadlineFacts(tx: CompanyTx | SystemCompanyTx): Promise<CompanyDeadlineFacts | null> {
   const rows = await tx.query<CompanyDeadlineFacts>(
-    `select start_date::text as "startDate", vat_registered_from::text as "vatRegisteredFrom",
-            vat_deregistered_at::text as "vatDeregisteredAt", (settings ->> 'hasEmployees')::boolean as "hasEmployees"
-       from app.companies where id = $1`,
+    `select ${DEADLINE_FACT_COLUMNS} from app.companies where id = $1`,
     [tx.companyId],
   );
   return rows[0] ?? null;

@@ -10,6 +10,6 @@ export const companySwitchTexts = {
   // К16: the labels over the groups.
   recent: 'Последно отворени',
   firms: 'Фирми',
-  // К13: under the name of a firm.
-  eik: (eik: string) => `ЕИК ${eik}`,
+  // К13: under the name of a firm; INV-88 К27: with its state, in the words of the dashboard.
+  eikAndState: (eik: string, state: string) => `ЕИК ${eik} · ${state}`,
 } as const;

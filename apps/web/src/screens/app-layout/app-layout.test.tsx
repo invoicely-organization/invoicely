@@ -15,6 +15,7 @@ import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { handlers } from '../../shared/api/mocks/handlers';
+import { dashboardOf } from '../../shared/api/mocks/dashboard.mocks';
 
 vi.mock('../../shared/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../shared/auth')>();
@@ -34,8 +35,8 @@ const ME = {
 };
 
 // Made-up firms with ЕИК of a valid check digit (e2e/support/companies.ts).
-const FIRMA_A = { companyId: '0193e5a2-7b3c-7d4e-8f50-6a7b8c9d9101', companyName: 'Фирма А ЕООД', eik: '203456783', role: 'workspace_owner' };
-const FIRMA_B = { companyId: '0193e5a2-7b3c-7d4e-8f50-6a7b8c9d9102', companyName: 'Фирма Б ООД', eik: '204561239', role: 'workspace_owner' };
+const FIRMA_A = { companyId: '0193e5a2-7b3c-7d4e-8f50-6a7b8c9d9101', companyName: 'Фирма А ЕООД', eik: '203456783', role: 'accountant' as const };
+const FIRMA_B = { companyId: '0193e5a2-7b3c-7d4e-8f50-6a7b8c9d9102', companyName: 'Фирма Б ООД', eik: '204561239', role: 'accountant' as const };
 const FIRMS = [FIRMA_A, FIRMA_B];
 
 // The texts of the task, exactly as written there.
@@ -70,7 +71,7 @@ const server = setupServer(
   http.get(`${API_URL}/api/v1/workspaces/:workspaceId/dashboard`, ({ request }) => {
     const q = (new URL(request.url).searchParams.get('q') ?? '').trim().toLocaleLowerCase('bg');
     const items = FIRMS.filter((f) => q === '' || f.companyName.toLocaleLowerCase('bg').includes(q) || f.eik.includes(q));
-    return HttpResponse.json({ companies: { items, nextCursor: null } });
+    return HttpResponse.json(dashboardOf(items)); // the answer of INV-88 (counts, „Днес“, the days, the firms)
   }),
   http.get(`${API_URL}/api/v1/companies/:companyId`, ({ params }) => {
     const f = FIRMS.find((c) => c.companyId === params['companyId']);
@@ -138,8 +139,12 @@ async function chooseInSwitcher(name: string): Promise<void> {
   await act(async () => {
     fireEvent.click(await switcher());
   });
-  const panel = (await screen.findByRole('searchbox', { name: T.search }, WAIT)).closest<HTMLElement>('[role="dialog"]');
-  if (panel === null) throw new Error('the switcher has no panel');
+  // „Табло“ has its own field with the same name (INV-88 К11), so the field of the switcher is the one in its panel.
+  const panel = await waitFor(() => {
+    const found = screen.getAllByRole('searchbox', { name: T.search }).map((f) => f.closest<HTMLElement>('[role="dialog"]')).find((d) => d !== null);
+    if (found === undefined || found === null) throw new Error('the switcher has no panel');
+    return found;
+  }, WAIT);
   const row = await within(panel).findByRole('button', { name: new RegExp(name) }, WAIT);
   await act(async () => {
     fireEvent.click(row);

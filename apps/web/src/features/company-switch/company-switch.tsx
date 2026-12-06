@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { companyTexts, type DashboardCompany, useCompanyId, useDashboard } from '../../entities/company';
-import { currentWorkspace, useMe } from '../../entities/workspace';
+import { companyStateLabel, companyTexts, type DashboardCompany, useCompanyId, useDashboard } from '../../entities/company';
+import { useCurrentWorkspace } from '../../entities/workspace';
 import { PageState } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { FirmDot } from '../../shared/ui/firm-dot';
@@ -37,7 +37,8 @@ interface FirmGroupProps {
   readonly onChoose: (firm: DashboardCompany) => void;
 }
 
-// К16: a group of firms under its label, each with its square (the same as in the pill), its name and its ЕИК (К13).
+// К16: a group of firms under its label, each with its square (the same as in the pill), its name and its ЕИК (К13)
+// with the state of the firm in the words of the dashboard (INV-88 К27): „ЕИК 175074752 · спешно“.
 function FirmGroup({ label, firms, currentId, onChoose }: FirmGroupProps) {
   const labelId = useId();
   return (
@@ -58,7 +59,7 @@ function FirmGroup({ label, firms, currentId, onChoose }: FirmGroupProps) {
               onClick={() => onChoose(firm)}
             >
               <FirmDot name={firm.companyName} />
-              <RowText name={firm.companyName} line={t.eik(firm.eik)} />
+              <RowText name={firm.companyName} line={t.eikAndState(firm.eik, companyStateLabel(firm.state))} />
             </Button>
           </li>
         ))}
@@ -89,16 +90,16 @@ export function CompanySwitch() {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const companyId = useCompanyId();
-  const me = useMe();
+  const { me, workspaceId, noWorkspace } = useCurrentWorkspace();
   const userId = me.data?.id;
-  const workspaceId = currentWorkspace(me.data)?.id;
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const all = useDashboard(workspaceId, '');
-  const found = useDashboard(workspaceId, q.trim());
+  // Every firm is read when the menu opens, or on a page of a firm (its name is on the pill, also past the hundredth).
+  // On „Табло“ with the menu closed nothing is read, so the list there takes its pages only near its end (INV-88 К13).
+  const all = useDashboard(workspaceId, '', { enabled: open || companyId !== undefined });
+  const found = useDashboard(workspaceId, q.trim(), { enabled: open });
 
-  // A user without a workspace yet (GET /me without `workspaces`) has no firms.
-  const noWorkspace = me.data !== undefined && workspaceId === undefined;
+  // A user without a workspace yet has no firms.
   const firms = noWorkspace ? [] : all.data?.companies.items;
   const current = firms?.find((firm) => firm.companyId === companyId);
   const currentId = current?.companyId;

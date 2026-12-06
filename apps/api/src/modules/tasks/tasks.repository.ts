@@ -1,5 +1,6 @@
 import { DEADLINE_RULE_CODES, type DeadlineRuleCode, type FindingSeverity, type TaskKind, type TaskPriority } from '@invoicely/shared';
 import type { DeadlineStatus, TaskClosedReason } from '@invoicely/db/tasks';
+import type { CompanySummary, FindingCounts, OpenDeadline } from '@invoicely/domain/tasks';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module tasks on its tables deadlines, tasks and company_states (ADR-011; ADR-003 §17), private to the
@@ -189,12 +190,74 @@ export async function listOpenTasks(tx: Tx): Promise<TaskRow[]> {
   );
 }
 
-// The time of the last refresh of the company (company_states.refreshed_at, the "Последна проверка" of the screens).
-export async function touchRefreshed(tx: Tx, at: Date): Promise<void> {
+// What the state of the company for the dashboard is counted from (INV-88; ADR-001 §8): its legal deadlines without a
+// submission, and its open finding tasks by severity (ADR-010 "Задачи" т. 2: blocking, critical, warning).
+export async function openDeadlines(tx: Tx): Promise<OpenDeadline[]> {
+  return tx.query<OpenDeadline>(
+    `select rule_code as "ruleCode", period, due_date::text as "dueDate"
+       from app.deadlines where company_id = $1 and status = 'open'`,
+    [tx.companyId],
+  );
+}
+
+export async function openFindingCounts(tx: Tx): Promise<FindingCounts> {
+  const rows = await tx.query<FindingCounts>(
+    `select count(*) filter (where severity = 'blocking')::int as blocking,
+            count(*) filter (where severity = 'critical')::int as critical,
+            count(*) filter (where severity = 'warning')::int as warning
+       from app.tasks where company_id = $1 and kind = 'finding' and status = 'open'`,
+    [tx.companyId],
+  );
+  return rows[0] ?? { blocking: 0, critical: 0, warning: 0 };
+}
+
+function stateValues(tx: Tx, s: CompanySummary, at: Date): unknown[] {
+  return [
+    tx.companyId,
+    at,
+    s.state,
+    s.nextAction?.kind ?? null,
+    s.nextAction?.period ?? null,
+    s.nextDueDate,
+    s.blockingFindings,
+    s.criticalFindings,
+    s.warningFindings,
+    s.documentsToReview,
+  ];
+}
+
+const STATE_COLUMNS = `state, next_action_kind, next_action_period, next_due_date, blocking_findings, critical_findings,
+  warning_findings, documents_to_review`;
+const STATE_UPDATES = `state = excluded.state, next_action_kind = excluded.next_action_kind,
+  next_action_period = excluded.next_action_period, next_due_date = excluded.next_due_date,
+  blocking_findings = excluded.blocking_findings, critical_findings = excluded.critical_findings,
+  warning_findings = excluded.warning_findings, documents_to_review = excluded.documents_to_review`;
+
+// The end of a refresh (tasks.refresh): the time of the last refresh of the company (company_states.refreshed_at, the
+// "Последна проверка" of the screens) and its state for the dashboard, in one write.
+export async function touchRefreshed(tx: Tx, at: Date, summary: CompanySummary): Promise<void> {
   await tx.query(
-    `insert into app.company_states (company_id, refreshed_at, updated_at) values ($1, $2, $2)
-     on conflict (company_id) do update set refreshed_at = excluded.refreshed_at, updated_at = excluded.updated_at`,
-    [tx.companyId, at],
+    `insert into app.company_states (company_id, updated_at, ${STATE_COLUMNS}, refreshed_at)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $2)
+     on conflict (company_id) do update set refreshed_at = excluded.refreshed_at, updated_at = excluded.updated_at,
+       ${STATE_UPDATES}`,
+    stateValues(tx, summary, at),
+  );
+}
+
+// The state of the company for the dashboard after a change of its findings (a run of the checks, „Наред е“): written
+// only when it changed; the time of the last refresh stays.
+export async function writeState(tx: Tx, at: Date, summary: CompanySummary): Promise<void> {
+  await tx.query(
+    `insert into app.company_states (company_id, updated_at, ${STATE_COLUMNS})
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     on conflict (company_id) do update set updated_at = excluded.updated_at, ${STATE_UPDATES}
+     where (app.company_states.state, app.company_states.next_action_kind, app.company_states.next_action_period,
+            app.company_states.next_due_date, app.company_states.blocking_findings, app.company_states.critical_findings,
+            app.company_states.warning_findings, app.company_states.documents_to_review)
+       is distinct from (excluded.state, excluded.next_action_kind, excluded.next_action_period, excluded.next_due_date,
+            excluded.blocking_findings, excluded.critical_findings, excluded.warning_findings, excluded.documents_to_review)`,
+    stateValues(tx, summary, at),
   );
 }
 

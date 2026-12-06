@@ -4,7 +4,12 @@
 // of periods and @invoicely/domain/calendar), one task per open deadline and per open finding (checks hands the
 // findings over with applyFindings), company_states.refreshed_at, the handlers of tasks.refresh (sent only through
 // Jobs.enqueueCompanyRefresh of common/jobs) and tasks.nightly, and GET /companies/{companyId}/deadlines, /tasks,
-// /state and POST /companies/{companyId}/refresh („Провери сега“). Import it only through this file.
+// /state and POST /companies/{companyId}/refresh („Провери сега“). INV-88: company_states also holds the state of the
+// company for the dashboard (written at the end of every refresh and of every handover of findings), and tasksQueries
+// gives the dashboard the states and the deadlines and reminders of the next days across the companies of a workspace.
+// Import it only through this file.
 export { TasksModule } from './tasks.module.js';
+export * as tasksQueries from './tasks.queries.js';
+export type { CompanyStateView, UpcomingGroup } from './tasks.queries.js';
 export { TasksService } from './tasks.service.js';
 export type { OpenFinding } from './tasks.service.js';

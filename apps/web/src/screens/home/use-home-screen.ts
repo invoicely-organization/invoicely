@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDashboard } from '../../entities/company';
+import { useDashboardPages } from '../../entities/company';
 import { usePendingTransfersInto } from '../../entities/company-transfer';
 import { currentWorkspace, useMe } from '../../entities/workspace';
 import { chooseDashboard, dashboardChosen } from '../../shared/auth';
@@ -14,13 +14,14 @@ type Shown = Exclude<HomeScreen['kind'], 'loading'>;
 // INV-211 К3, К5, К6: the screen of "/". A workspace without companies (and without a request to move one into it,
 // INV-87 К4) opens on "Добави първата си фирма" until "Към таблото", which holds for the session (shared/auth). A workspace with a company gets the dashboard, as before; so do
 // a user without a workspace yet and an error (the dashboard shows it with "Опитай пак"). The list is the first page of
-// the dashboard without a search, the same request (and cache) as the dashboard's. The answer stays while "/" is open:
+// the dashboard without a search or a filter, the same request (and cache) as the dashboard's (INV-88). The answer
+// stays while "/" is open:
 // a new answer of the list (after the first company is saved, or on the focus of the window) does not change the
 // screen under the hands of the user.
 export function useHomeScreen(): HomeScreen {
   const me = useMe();
   const workspaceId = currentWorkspace(me.data)?.id;
-  const dashboard = useDashboard(workspaceId, '');
+  const dashboard = useDashboardPages(workspaceId, { q: '', state: undefined });
   const transfers = usePendingTransfersInto(workspaceId);
   const [shown, setShown] = useState<Shown | null>(null);
 
@@ -33,7 +34,7 @@ export function useHomeScreen(): HomeScreen {
     now = 'loading';
   } else {
     // INV-87 К4: a request to move a company into the workspace is on "Табло", so a workspace with one gets it too.
-    const empty = dashboard.data.companies.items.length === 0 && (transfers.data?.items.length ?? 0) === 0;
+    const empty = (dashboard.data.pages[0]?.counts.total ?? 0) === 0 && (transfers.data?.items.length ?? 0) === 0;
     now = empty ? 'first-company' : 'dashboard';
   }
   // Kept from the first answer on (React: "storing information from previous renders").

@@ -1,6 +1,7 @@
 // Texts of a company shared by its screens (ADR-001 "14. Текстове и език"): the sections of the card (INV-83), the
 // answer of a company the user has no access to (ADR-001 §11) and the states of the list of the firms of the workspace,
-// on the dashboard (INV-82 К14) and in the switcher of the top bar (INV-90 К10).
+// on the dashboard (INV-82 К14) and in the switcher of the top bar (INV-90 К10), and the words of the state of a
+// company (INV-88).
 export const companyTexts = {
   sectionsLabel: 'Раздели на фирмата',
   sections: {
@@ -24,4 +25,6 @@ export const companyTexts = {
     noMatch: 'Няма фирми по търсенето',
     loadError: 'Фирмите не се заредиха',
   },
+  // INV-88 К2–К5: the state of a company, always with its word (ADR-001 §8).
+  states: { red: 'спешно', yellow: 'има работа', green: 'наред' },
 } as const;

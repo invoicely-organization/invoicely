@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, loggedIn, logIn, test } from '../support/test';
 import { isLocal, web } from '../support/env';
 import { call, createCompany, EIK } from '../support/companies';
+import { firmRow } from '../support/dashboard';
 import { query } from '../support/db';
 import { uniqueEmail } from '../support/kantora';
 import {
@@ -412,7 +413,8 @@ test('К17, К18: the row on „Табло“ above the list, „Приеми“
   const row = requestRow(page, 'Фирма А ЕООД', 'Кантора А');
   await expect(row).toBeVisible();
   // К17: the outlined card above the list, the muted "поискана на …", the chip and the two white buttons.
-  const list = page.getByRole('main').getByRole('link', { name: /Фирма В ЕООД/ }).first();
+  // INV-88: the list „Всички фирми“ is a table whose rows open „Задачи“ with „Отвори“ (К26), not a link of the name.
+  const list = firmRow(page, 'Фирма В ЕООД');
   expect(await bottomOf(row)).toBeLessThanOrEqual((await list.boundingBox())?.y ?? 0);
   await expect(row).toHaveAttribute('class', /inset-shadow-line/);
   const when = row.getByText(T.requestedAt(sofiaDateTime(rowA?.requestedAt ?? '')), { exact: true });
@@ -441,7 +443,7 @@ test('К17, К18: the row on „Табло“ above the list, „Приеми“
   await expect(toast(page, T.accepted('Фирма А ЕООД'))).toBeVisible();
   await expect(row).toHaveCount(0);
   await expect(page).toHaveURL(web('/'));
-  await expect(page.getByRole('main').getByRole('link', { name: /Фирма А ЕООД/ })).toBeVisible();
+  await expect(firmRow(page, 'Фирма А ЕООД')).toBeVisible();
   expect((await transfersOf(s.firmaA))[0]?.id).toBe(idA);
 
   // К18: „Откажи“: the toast and the row goes.
@@ -455,7 +457,8 @@ test('К17, К18: the row on „Табло“ above the list, „Приеми“
 
   // К17: without a pending request there is no row and no empty place.
   await expect(page.locator('[data-slot="card"]', { hasText: 'Заявка за преместване' })).toHaveCount(0);
+  // INV-88: under the header of „Табло“ (the title, the search) come the tiles, then „Днес“ and the list.
   const heading = await bottomOf(page.getByRole('main').getByRole('searchbox'));
-  const first = (await page.getByRole('main').getByRole('list').first().boundingBox())?.y ?? 0;
-  expect(first - heading).toBeLessThan(48); // "празно място не остава": the list right under the search
+  const first = (await page.getByRole('main').locator('[data-slot="kpi-tiles"]').boundingBox())?.y ?? 0;
+  expect(first - heading).toBeLessThan(48); // "празно място не остава": the tiles right under the search
 });

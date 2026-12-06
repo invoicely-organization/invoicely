@@ -6,6 +6,7 @@ import { categoriesHandlers } from './categories';
 import { chartAccountsHandlers } from './chart-accounts.mocks';
 import { companyMemoryHandlers } from './company-memory';
 import { counterpartiesHandlers } from './counterparties';
+import { dashboardHandlers } from './dashboard.mocks';
 import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
 import { periodsHandlers } from './periods.mocks';
@@ -47,6 +48,8 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   // /registry/eik/{eik} of INV-82.
   counterparties: counterpartiesHandlers,
   registry: registryHandlers,
+  // INV-88: the dashboard „Табло“.
+  dashboard: dashboardHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.

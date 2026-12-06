@@ -96,7 +96,7 @@ export function deadlineWindowEnd(today: LocalDate): LocalDate {
 
 // The version of a rule in force on the first day of the period (ADR-006 §3: a record keeps the version it used; the
 // period of the obligation picks it, as the month of the payroll picks its parameters). None: no deadline.
-function versionFor(rules: readonly DeadlineRuleVersion[], code: string, period: YearMonth): DeadlineRuleVersion | null {
+export function ruleVersionFor(rules: readonly DeadlineRuleVersion[], code: string, period: YearMonth): DeadlineRuleVersion | null {
   const on = `${period}-01`;
   return rules.find((r) => r.code === code && r.validFrom <= on && (r.validTo === null || r.validTo >= on)) ?? null;
 }
@@ -127,7 +127,7 @@ export function companyDeadlines({ company, rules, holidays, today }: DeadlinesI
     const last = monthIndex(end.slice(0, 7)) - 1;
     for (let i = monthIndex(company.startDate.slice(0, 7)); i <= last; i += 1) {
       const period = monthOfIndex(i);
-      const rule = versionFor(rules, code, period);
+      const rule = ruleVersionFor(rules, code, period);
       if (rule === null || !applies(code, company, period)) continue;
       const due = dueDate(rule, period, off);
       if (due <= end) out.push({ ruleCode: code, ruleId: rule.id, period, dueDate: due });
@@ -157,14 +157,14 @@ export function companyReminders({ company, rules, holidays, today }: DeadlinesI
   const out: CompanyReminder[] = [];
   for (const code of REMINDER_CODES) {
     if (code === 'nssi_appendix_9') {
-      const rule = versionFor(rules, code, today.slice(0, 7));
+      const rule = ruleVersionFor(rules, code, today.slice(0, 7));
       if (company.hasEmployees && rule !== null) out.push({ ruleCode: code, ruleId: rule.id, period: null, dueDate: null });
       continue;
     }
     // Ten years of periods are more than enough to reach a date after today.
     for (let i = first; i < first + 120; i += 1) {
       const period = monthOfIndex(i);
-      const rule = versionFor(rules, code, period);
+      const rule = ruleVersionFor(rules, code, period);
       if (rule === null || !isPeriodOf(rule, i)) continue;
       const due = dueDate(rule, period, off);
       if (due >= today) {

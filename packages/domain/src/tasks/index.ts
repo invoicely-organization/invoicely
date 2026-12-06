@@ -1,5 +1,6 @@
-// tasks (domain; ADR-010 "Задачи", "Приоритет по законовия срок"): the priority of a task, which findings make a task,
-// and the order of the list of tasks. Pure: no database and no network.
+// tasks (domain; ADR-010 "Задачи", "Приоритет по законовия срок"; ADR-001 §8): the priority of a task, which findings
+// make a task, the order of the list of tasks, and the state of a company for the dashboard (INV-88). Pure: no database
+// and no network.
 import { FINDING_SEVERITIES, type FindingSeverity, TASK_PRIORITIES, type TaskKind, type TaskPriority } from '@invoicely/shared';
 
 export type { TaskKind, TaskPriority };
@@ -40,3 +41,6 @@ export function compareTasks(a: OrderedTask, b: OrderedTask): number {
   if (bySeverity !== 0) return bySeverity;
   return a.rank - b.rank;
 }
+
+// INV-88: the state of a company for the dashboard, its next action and the order of „Днес“ and of the list.
+export * from './company-summary.ts';
