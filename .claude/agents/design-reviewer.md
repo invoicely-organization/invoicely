@@ -108,7 +108,7 @@ Built: apps/web/src/screens/company-new/company-new-screen.tsx, texts.ts; ням
 Findings
 - critical [design] apps/web/src/screens/company-new/company-new-screen.tsx:63 - намерената фирма се отваря в диалог, а в прототипа е карта на същата страница под полето; потребителят губи ЕИК-а от поглед. Fix: покажи резултата като карта под полето, без диалог. Evidence: A0-dobavi-klient--eik-namerena.png. Owner: session.
 - critical [design] apps/web/src/screens/company-new/company-new-screen.tsx:78 - два запълнени бутона един до друг, няма едно основно действие. Fix: само „Добави фирмата“ остава основен, другият става вторичен (variant outline от shared/ui/button.tsx). Evidence: A0-dobavi-klient--eik-namerena.png; flow-sketches.md, „оранжево = основното действие (едно на екран)“. Owner: session.
-- critical [design] apps/web/src/screens/company-new/company-new-screen.tsx:41 - произволна стойност и буквален цвят вместо токени. Fix: `mt-4 text-destructive`. Evidence: правило 2 на ролята frontend; токенът --destructive в темата. Owner: session.
+- critical [design] apps/web/src/screens/company-new/company-new-screen.tsx:41 - произволна стойност и буквален цвят вместо токени. Fix: `mt-4 text-destructive`. Evidence: токенът --destructive в темата (apps/web/src/shared/ui/theme.css). Owner: session.
 - nit-now [design] apps/web/src/screens/company-new/company-new-screen.tsx:52 - грешката за невалиден ЕИК е toast, а в прототипа е текст под полето. Fix: покажи я с FieldMessage под полето. Evidence: A0-dobavi-klient--eik-greshka.png; shared/components/field-message.tsx.</response>
 </example>
 <example name="bad">

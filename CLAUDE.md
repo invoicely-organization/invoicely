@@ -49,8 +49,10 @@ merge.
    the CI reviewer would flag. The aim is a review that passes on the first push.
 5. PR in Bulgarian, title „INV-NNN: <the task's title>“. The description starts with the task from Linear as it is
    (what, the criteria, out of scope): the CI reviewer sees only the PR, not Linear. Then: what the user sees on
-   staging after the merge, criterion by criterion the test that covers it, the pictures compared, the decisions with
-   their source.
+   staging after the merge, criterion by criterion the test that covers it, the decisions with their source. A screen:
+   the line "Дизайн: сверено с прототипа (<the pictures>), оценка 0,NN" from the design-reviewer, or the heading
+   "Дизайн: отворени бележки" with the findings left open; without one of them the CI reviewer flags the screen as
+   not compared.
 6. CI and the review job: read the review
    (`gh api repos/invoicely-organization/invoicely/pulls/N/reviews --paginate`) and the inline comments
    (`.../pulls/N/comments`). Fix every real finding in the same PR. A finding that is wrong gets a one-line reply in
@@ -59,6 +61,7 @@ merge.
 8. At the end of a feature, update the E2E scenarios in Linear in one pass.
 
 Cost: a small edit is done in the session, never by a separate agent; at most 3 sessions build at once on this Mac.
+Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, straight quotes (").
 
 ## Map
 
