@@ -2,8 +2,66 @@
 
 Accounting and invoicing for Bulgarian accountants. pnpm monorepo, strict TypeScript, Node 22, pnpm 10.34.9.
 
-The ADRs and the Речник live in Linear and are not copied here; the runner gives them to each task. Where a rule below
-comes from, it names the ADR by its title.
+Where a rule below comes from, it names the ADR by its title.
+
+## Where everything is
+
+The sources live outside this public repo, on Yoan's Mac. Grep them, then read the lines you need; never copy them into
+the repo.
+
+| What | Where |
+| --- | --- |
+| The tasks: what to build, the criteria, what is out of scope | Linear, team INV (`get_issue INV-NNN`) |
+| Discovery 1–5, „Етапите на v1“, ADR-001…013, the Речник, Konstantin's answers, the E2E scenarios M1–M3 | Linear documents; a copy to grep in `~/projects/invoicely-knowledge/linear/` (refresh it: `node ~/projects/invoicely-agents/factory/factory.mjs knowledge`) |
+| The flow sketches: the screens А1–А5 and Д1–Д2, their steps and rules | `~/projects/invoicely-knowledge/prototype/sketches/flow-sketches.md` |
+| Every screen and state of the prototype as a picture, the main paths as ordered pictures, what is NOT in v1 | `~/projects/invoicely-knowledge/prototype/screens/INDEX.md`, the PNGs next to it (Read shows a PNG as a picture) |
+| The Storybook prototype: tokens, components, shell, screens | `~/projects/invoicely-knowledge/prototype/invoicly-ui/` |
+| The clickable prototype and its screen map | `~/projects/invoicely-knowledge/prototype/html/` |
+| Where the prototype, the tasks and what is built differ | `~/projects/invoicely-knowledge/reports/` |
+| The VAT rules (cells, rates, documents) | `~/projects/invoicely-agents/skills/bg-vat/` |
+| What the CI reviewer fails a PR for | `~/projects/invoicely-agents/agents/reviewer.md` |
+| The design check of a screen against the prototype | the agent `design-reviewer` in `.claude/agents/` |
+
+## Which source wins
+
+1. What is built and for whom: the task, then Discovery and „Етапите на v1“, then the ADRs. What only the prototype
+   shows (INDEX.md, "NOT in v1") is not built.
+2. How a screen looks and how the user moves through it: the flow sketches and the prototype's pictures, wherever the
+   task is silent. Follow them closely: the same steps in the same order, page or dialog as drawn, one main action per
+   screen, the button texts as drawn. `invoicly-ui` is newer than `html`.
+3. Accounting and tax: Konstantin's answers in Linear (`Източници`), then the law.
+4. Two sources still disagree: take the later document and say in the PR what you chose and from where.
+
+## How we work
+
+There is no runner. Yoan asks in a Claude Code session, and the session does the task itself, from the task to the
+merge.
+
+1. Read the task in Linear and the sources it needs. A criterion that contradicts a source, or something the user will
+   see with no criterion: stop and tell Yoan, with the fix you propose. A small gap a source settles: settle it and
+   write it in the PR.
+2. A screen: find it and its path in `INDEX.md` and `flow-sketches.md` and read the pictures before writing code.
+3. Work in a git worktree on a branch from `origin/main`. Tests first, one per criterion with its number in the name
+   (К1, К2, ...), written from the task and the law, not from the code; commit them; then the code until they pass.
+4. Before every push: `pnpm typecheck`, `pnpm lint`, the unit tests, the build and the E2E scenarios the task touches.
+   A screen: run the `design-reviewer` agent and fix its critical and nit-now findings. Then go through the diff along
+   the six dimensions of `reviewer.md` (correctness, security, scope, code-quality, test-quality, design) and fix what
+   the CI reviewer would flag. The aim is a review that passes on the first push.
+5. PR in Bulgarian, title „INV-NNN: <the task's title>“. The description starts with the task from Linear as it is
+   (what, the criteria, out of scope): the CI reviewer sees only the PR, not Linear. Then: what the user sees on
+   staging after the merge, criterion by criterion the test that covers it, the decisions with their source. A screen:
+   the line "Дизайн: сверено с прототипа (<its Screens>), оценка <its Score>" from the design-reviewer, or the heading
+   "Дизайн: отворени бележки" with the findings left open; without one of them the CI reviewer flags the screen as
+   not compared.
+6. CI and the review job: read the review
+   (`gh api repos/invoicely-organization/invoicely/pulls/N/reviews --paginate`) and the inline comments
+   (`.../pulls/N/comments`). Fix every real finding in the same PR. A finding that is wrong gets a one-line reply in
+   its thread with the source; the reviewer reads the threads on the next round.
+7. Green CI and review PASS: squash-merge with `--match-head-commit`, then watch main's CI; main deploys to staging.
+8. At the end of a feature, update the E2E scenarios in Linear in one pass.
+
+Cost: a small edit is done in the session, never by a separate agent; at most 3 sessions build at once on this Mac.
+Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, straight quotes (").
 
 ## Map
 
