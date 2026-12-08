@@ -143,8 +143,9 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
     process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
     (default `true`; `false` sends jobs but takes none) says whether this process takes them, `CHECKS_DEBOUNCE_SECONDS`
     (default 30; only the test runs shorten it) when `checks.run` starts after a change, `JOBS_POLLING_SECONDS` (default
-    2, the pg-boss default; the E2E stack gives 0.5) how often a worker asks for jobs; the queues and their
-    settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
+    2, the pg-boss default; the E2E stack gives 0.5) how often a worker asks for jobs; a worker takes up to 10 jobs
+    of its queue at a time (`JOBS_BATCH_SIZE`), each with its own outcome, and asks again at once after a full batch;
+    the queues and their settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
     the api listens and `Jobs.stop` on SIGTERM; the start sends no job (INV-221): `DailyWork` starts the work of the
     day at the first `GET /me` of the day, without delaying the answer: `Jobs.sendDaily` (one `jobs.cleanup` and one
     `audit.partitions` a day for the whole server) and, for each workspace of the user, what a module gave with
