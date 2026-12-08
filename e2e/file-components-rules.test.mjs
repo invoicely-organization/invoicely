@@ -56,13 +56,12 @@ function eachLine(files, re) {
   return hits;
 }
 
-test('К12: FileViewer and FileDropzone are defined in apps/web/src/components and exported from its index.ts', () => {
+test('К12: FileViewer and FileDropzone are defined in apps/web/src/components, which has no index.ts', () => {
   const all = sources(componentsDir);
   assert.notDeepEqual(all.filter(defines('FileViewer')), [], 'FileViewer is not defined in apps/web/src/components'); // ADR-001 §2
   assert.notDeepEqual(all.filter(defines('FileDropzone')), [], 'FileDropzone is not defined in apps/web/src/components');
-  const index = readFileSync(join(componentsDir, 'index.ts'), 'utf8');
-  assert.match(index, /\bFileViewer\b/, 'index.ts does not export FileViewer');
-  assert.match(index, /\bFileDropzone\b/, 'index.ts does not export FileDropzone');
+  // INV-220: a folder has no index.ts; a screen imports the file of the component.
+  assert.ok(!existsSync(join(componentsDir, 'index.ts')), 'components has an index.ts again');
 });
 
 test('К12: no inline style and no arbitrary Tailwind values in the two components', () => {

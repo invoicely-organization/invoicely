@@ -12,7 +12,7 @@
 // addresses are made up too (https://files.invoicely.test/...) and answered by Playwright's route.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
-// - apps/web/src/components/index.ts exports `FileViewer` and `FileDropzone` with the props in the unit tests next
+// - apps/web/src/components/file-viewer.tsx and file-dropzone.tsx (no index.ts since INV-220) export `FileViewer` and `FileDropzone` with the props in the unit tests next
 //   to them (file-viewer.test.tsx, file-dropzone.test.tsx): `<FileViewer file={{ name, mimeType, getUrl } | null} />`,
 //   `<FileDropzone onFiles={(results) => ...} />`.
 // - FileViewer shows the page or the image as the largest <canvas> or <img> inside it. „По ширина“ fits the width of the
@@ -115,7 +115,8 @@ const HARNESS_CSS = `@import '../src/components/theme.css';
 
 const HARNESS_TSX = `import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { FileDropzone, FileViewer } from '../src/components';
+import { FileDropzone } from '../src/components/file-dropzone';
+import { FileViewer } from '../src/components/file-viewer';
 import './harness.css';
 
 const kase = new URLSearchParams(window.location.search).get('case') ?? 'pdf3';
@@ -242,7 +243,7 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
         timeout: 300_000,
       });
     } catch (e) {
-      assert.fail(`the page with the components does not build (are FileViewer and FileDropzone exported from components?):\n${String(e.stderr ?? e).slice(-3000)}`);
+      assert.fail(`the page with the components does not build (are FileViewer and FileDropzone in components?):\n${String(e.stderr ?? e).slice(-3000)}`);
     }
     ({ child: preview, base } = await servePreview(outDir));
     browser = await (await loadPlaywright()).launch();

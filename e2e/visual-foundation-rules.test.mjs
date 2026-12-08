@@ -116,8 +116,10 @@ for (const cls of ['w-[13px]', 'mt-[7px]', 'bg-[#f97316]']) {
   });
 }
 
-test('К4: an arbitrary value in a screen and in components fails the lint too (outside components)', { timeout: 200_000 }, () => {
-  for (const path of [`apps/web/src/screens/${PROBE}/probe.tsx`, `apps/web/src/components/${PROBE}.tsx`]) {
+// INV-220: the shared components and the shadcn files are one folder, components, which the rule leaves out (the test
+// below); every other folder with JSX keeps it.
+test('К4: an arbitrary value in a screen and in app fails the lint too (outside components)', { timeout: 200_000 }, () => {
+  for (const path of [`apps/web/src/screens/${PROBE}/probe.tsx`, `apps/web/src/app/${PROBE}.tsx`]) {
     const r = eslintProbe(path, component('className="w-[13px]"'));
     assert.ok(r.errors.length > 0, `ESLint passed className="w-[13px]" in ${path} (К4)`);
   }
