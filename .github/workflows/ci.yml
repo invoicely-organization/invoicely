@@ -43,9 +43,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      # node --test gives each of the two jobs its half of the files of e2e/.
+      # With TEST_SHARD the script gives `node --test` the option --test-shard before the files, and node gives each of
+      # the two jobs its half of the files of e2e/. After the files the option would be read as one more file.
       - name: Chromium and the tests of e2e/
-        run: pnpm test:repo --test-shard=${{ matrix.part }}/2
+        env:
+          TEST_SHARD: ${{ matrix.part }}/2
+        run: pnpm test:repo
 
   scenarios:
     name: scenarios ${{ matrix.name }}

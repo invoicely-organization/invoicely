@@ -17,7 +17,7 @@
     "lint:deps": "depcruise apps packages --config .dependency-cruiser.mjs --output-type err",
     "test": "pnpm test:unit && pnpm test:repo && pnpm test:scenarios",
     "test:unit": "vitest run",
-    "test:repo": "pnpm e2e:chromium && node --test \"e2e/**/*.test.mjs\"",
+    "test:repo": "pnpm e2e:chromium && node --test ${TEST_SHARD:+--test-shard=$TEST_SHARD} \"e2e/**/*.test.mjs\"",
     "test:scenarios": "pnpm e2e:chromium && pnpm e2e",
     "e2e": "node tools/e2e/run.mjs",
     "e2e:chromium": "node tools/e2e/chromium.mjs",

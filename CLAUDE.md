@@ -334,7 +334,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 - `pnpm typecheck`: `tsc` in every workspace.
 - `pnpm lint`: ESLint and dependency-cruiser (`.dependency-cruiser.mjs`); both run, either one makes it red.
 - `pnpm test`: three scripts one after another: `pnpm test:unit` (`vitest run` over `packages/**` and `apps/**`),
-  `pnpm test:repo` (Chromium, `pnpm e2e:chromium`, then the `e2e/` suite on `node --test`) and `pnpm test:scenarios`
+  `pnpm test:repo` (Chromium, `pnpm e2e:chromium`, then the `e2e/` suite on `node --test`; all of it, or with
+  `TEST_SHARD=1/2` the first half of its files) and `pnpm test:scenarios`
   (Chromium, then `pnpm e2e`; needs Docker; outside CI without Docker the scenarios are skipped).
 - `pnpm e2e`: the Playwright scenarios against the local stack; `pnpm e2e:staging`: the `@smoke` ones against staging.
 - `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" with the companies "Фирма А
@@ -342,7 +343,7 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
   (`tools/staging/seed.mjs`; idempotent; without the account in the environment or `~/.invoicely/staging-test.env` it
   skips).
 - CI runs `pnpm typecheck`, `pnpm lint` and the three scripts of `pnpm test`, as jobs side by side: types, lint and
-  `test:unit`; `test:repo` in two jobs (`--test-shard`); `test:scenarios` in three (the scenarios in two parts with
+  `test:unit`; `test:repo` in two jobs (`TEST_SHARD=1/2` and `2/2`, which the script gives to `node --test`); `test:scenarios` in three (the scenarios in two parts with
   `--shard`, the `@clock` ones in a job of their own). All must pass on every PR.
 
 ## Modules and data ownership (ADR-011 Модули и собственост на данните)

@@ -131,7 +131,8 @@ function scriptClosure(start) {
 test('К1: pnpm test runs vitest, then e2e/**/*.test.mjs, then pnpm e2e', () => {
   const script = testScript(pkg().scripts ?? {});
   const vitest = script.indexOf('vitest run');
-  const nodeTest = script.search(/node --test "e2e\/\*\*\/\*\.test\.mjs"/);
+  // Between `--test` and the files there may be the part CI asks for (TEST_SHARD); without it every file runs.
+  const nodeTest = script.search(/node --test (?:\$\{TEST_SHARD:\+--test-shard=\$TEST_SHARD\} )?"e2e\/\*\*\/\*\.test\.mjs"/);
   const e2e = script.search(/pnpm (run )?e2e(?![\w:-])/);
   assert.ok(vitest >= 0, `no "vitest run" in the test script: ${script}`); // К1: "след vitest"
   assert.ok(nodeTest > vitest, `no node --test "e2e/**/*.test.mjs" after vitest: ${script}`); // К1: "и e2e/**/*.test.mjs"
