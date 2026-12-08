@@ -1,10 +1,10 @@
 # CI of the product (INV-64): types, lint and tests on every PR and on main, and a secret scan.
 # Agents cannot change workflows (the bot has no Workflows permission and the role guard locks .github/), so this file
-# is the contract the code must meet: Node 22, pnpm 10.34.9 (pinned here, so CI does not change by itself), a
-# pnpm-lock.yaml, and the root scripts typecheck, lint and test.
+# is the contract the code must meet: Node 22 and pnpm 10.34.9 (pinned in .github/actions/setup, so CI does not change
+# by itself), a pnpm-lock.yaml, and the root scripts typecheck, lint, test:unit, test:repo and test:scenarios.
 # The tests run as three jobs side by side (08.12.2026, Yoan): one job took 16 to 20 minutes, of which the unit tests
 # 1.5, the repo-level tests of e2e/ 6 and the Playwright scenarios 8.5; side by side the wait is the longest of them.
-# Together the three jobs run exactly what `pnpm test` runs.
+# `pnpm test` is the same three scripts one after another, so a step added to one of them runs here too.
 name: CI
 
 on:
@@ -23,19 +23,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install pnpm and the dependencies
-        run: |
-          npm install -g pnpm@10.34.9
-          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - name: Types
         run: pnpm typecheck
       - name: Lint
         run: pnpm lint
       - name: Unit tests
-        run: pnpm exec vitest run
+        run: pnpm test:unit
 
   repo-tests:
     name: repo tests
@@ -43,17 +37,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install pnpm and the dependencies
-        run: |
-          npm install -g pnpm@10.34.9
-          pnpm install --frozen-lockfile
-      - name: Chromium
-        run: pnpm e2e:chromium
-      - name: Tests of e2e/
-        run: node --test "e2e/**/*.test.mjs"
+      - uses: ./.github/actions/setup
+      - name: Chromium and the tests of e2e/
+        run: pnpm test:repo
 
   scenarios:
     name: scenarios
@@ -62,15 +48,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install pnpm and the dependencies
-        run: |
-          npm install -g pnpm@10.34.9
-          pnpm install --frozen-lockfile
-      - name: Playwright scenarios against the local stack
-        run: pnpm e2e
+      - uses: ./.github/actions/setup
+      - name: Chromium and the Playwright scenarios against the local stack
+        run: pnpm test:scenarios
 
   secrets:
     name: secret scan

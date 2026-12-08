@@ -1,0 +1,15 @@
+# The preparation every job of CI needs: Node 22, pnpm 10.34.9 and the dependencies from pnpm-lock.yaml.
+# The versions are pinned here, in one place, so the jobs cannot drift apart and CI does not change by itself.
+name: Setup
+description: Node 22, pnpm 10.34.9 and the dependencies of the lockfile
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Install pnpm and the dependencies
+      shell: bash
+      run: |
+        npm install -g pnpm@10.34.9
+        pnpm install --frozen-lockfile
