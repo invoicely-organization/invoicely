@@ -2,7 +2,9 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { emailSchema } from '@invoicely/shared';
 import { teamKeys } from '../../entities/team';
-import { ApiError, apiFetch, useIntent } from '../../shared/api';
+import { ApiError, useIntent } from '../../shared/api';
+import { createInvitation } from '../../shared/api/generated';
+import type { CreateInvitation201 } from '../../shared/api/generated/model';
 import { FormField } from '../../shared/components';
 import { formatDateSofia } from '../../shared/date';
 import { Alert, AlertDescription, AlertTitle } from '../../shared/ui/alert';
@@ -12,12 +14,7 @@ import { toast } from '../../shared/ui/sonner';
 import { teamInviteTexts } from './texts';
 
 // INV-85, the table "Поле": the email is required and valid; `emailSchema` of the contract, the one the api checks.
-interface CreatedInvitation {
-  readonly id: string;
-  readonly email: string;
-  readonly expiresAt: string;
-  readonly link: string;
-}
+type CreatedInvitation = CreateInvitation201;
 
 interface TeamInviteFormProps {
   readonly workspaceId: string;
@@ -48,11 +45,7 @@ export function TeamInviteForm({ workspaceId }: TeamInviteFormProps) {
     setPending(true);
     setError(undefined);
     try {
-      const answer = await apiFetch<CreatedInvitation>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/invitations`, {
-        method: 'POST',
-        headers: { 'Idempotency-Key': intent.key },
-        body: JSON.stringify({ email: parsed.data }),
-      });
+      const answer = await createInvitation(workspaceId, { email: parsed.data }, { 'Idempotency-Key': intent.key });
       setCreated(answer);
       setEmail('');
       intent.complete();

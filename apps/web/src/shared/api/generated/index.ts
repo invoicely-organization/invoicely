@@ -1,4 +1,5 @@
 export * from './chart/chart.ts';
+export * from './checks/checks.ts';
 export * from './companies/companies.ts';
 export * from './counterparties/counterparties.ts';
 export * from './dashboard/dashboard.ts';
@@ -9,3 +10,4 @@ export * from './invoicing/invoicing.ts';
 export * from './jobs/jobs.ts';
 export * from './periods/periods.ts';
 export * from './tasks/tasks.ts';
+export * from './workspaces/workspaces.ts';

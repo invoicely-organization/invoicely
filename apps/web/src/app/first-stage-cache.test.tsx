@@ -116,7 +116,7 @@ const server = setupServer(
 
 beforeAll(() => {
   vi.stubEnv('VITE_API_URL', API_URL);
-  server.listen({ onUnhandledRequest: 'bypass' });
+  server.listen();
 });
 
 afterAll(() => {

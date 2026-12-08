@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Finding } from '@invoicely/shared';
 import { COMPANY_MISSING_INVOICE_DATA, companyMissingInvoiceData } from '@invoicely/domain/checks';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
@@ -13,21 +14,7 @@ import { type Reconciliation, reconcileFindings } from './findings-reconcile.js'
 
 // A finding as the api returns it (ADR-002 §9 "Находки"). `message` is the text the screen shows as it is; `severity`
 // is shown next to it in words (ADR-001 §16).
-export interface FindingView {
-  readonly id: string;
-  readonly checkCode: string;
-  readonly severity: repository.FindingRow['severity'];
-  readonly source: repository.FindingRow['source'];
-  readonly status: repository.FindingRow['status'];
-  readonly message: string;
-  readonly details: Readonly<Record<string, unknown>>;
-  readonly entityType: string;
-  readonly entityId: string;
-  readonly period: string | null;
-  readonly version: number;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
+export type FindingView = Finding;
 
 // The checks on the level of the company (an empty period). Every stage adds its checks, here or for a period.
 const COMPANY_CHECK_CODES: readonly string[] = [COMPANY_MISSING_INVOICE_DATA];

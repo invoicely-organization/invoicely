@@ -1,10 +1,6 @@
 // Types and contracts shared by apps/web and apps/api: enums whose values are also CHECKs in the database
 // (ADR-003 §1: "Статусите са текст с CHECK от масивите в packages/shared").
 
-// The role of a member of a workspace (Речник, "Кантора и достъп").
-export const WORKSPACE_MEMBER_ROLES = ['workspace_owner', 'accountant'] as const;
-export type WorkspaceMemberRole = (typeof WORKSPACE_MEMBER_ROLES)[number];
-
 // Who acted, in the audit log (ADR-003 §19).
 export const AUDIT_ACTOR_KINDS = ['user', 'system', 'ai'] as const;
 export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];

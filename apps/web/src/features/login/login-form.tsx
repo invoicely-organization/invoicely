@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { apiFetch } from '../../shared/api';
+import { getMe } from '../../shared/api/generated';
 import { signIn } from '../../shared/auth';
 import { FormField } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
@@ -50,7 +50,7 @@ export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
       // The first request of a new session to the api writes the login into the audit (INV-76 К16), so right after
       // the login the web asks GET /api/v1/me once, through shared/api (ADR-001 §2). It does not wait for the answer:
       // the login never depends on the api.
-      if (askMe) apiFetch('/api/v1/me').catch(() => undefined);
+      if (askMe) getMe().catch(() => undefined);
       onLoggedIn();
       return;
     }

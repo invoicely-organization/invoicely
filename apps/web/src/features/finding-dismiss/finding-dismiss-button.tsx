@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Finding, type FindingsList, findingKeys } from '../../entities/finding';
-import { ApiError, apiFetch, useIntent } from '../../shared/api';
+import { ApiError, useIntent } from '../../shared/api';
+import { dismissFinding } from '../../shared/api/generated';
 import { ReasonDialog } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
@@ -28,14 +29,7 @@ export function FindingDismissButton({ companyId, finding }: FindingDismissButto
 
   async function dismiss(trimmed: string): Promise<void> {
     try {
-      await apiFetch<unknown>(
-        `/api/v1/companies/${encodeURIComponent(companyId)}/findings/${encodeURIComponent(finding.id)}/dismiss`,
-        {
-          method: 'POST',
-          headers: { 'Idempotency-Key': intent.key },
-          body: JSON.stringify({ reason: trimmed, version: finding.version }),
-        },
-      );
+      await dismissFinding(companyId, finding.id, { reason: trimmed, version: finding.version }, { 'Idempotency-Key': intent.key });
     } catch (error) {
       if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
         void queryClient.invalidateQueries({ queryKey: findingKeys.open(companyId) });

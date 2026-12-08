@@ -22,7 +22,7 @@ const FIRMA_B_NO_CITY = { ...FIRMA_B, city: undefined, postalCode: undefined };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const NO_WORKSPACE_ACCESS = { error: { code: 'FORBIDDEN', message: 'Нямаш достъп до тази кантора' } };
 const NO_COMPANY_ACCESS = { error: { code: 'FORBIDDEN', message: 'Нямаш достъп до тази фирма' } };
-const NO_KEY = { error: { code: 'IDEMPOTENCY_KEY_REQUIRED', message: 'Липсва заглавката Idempotency-Key' } };
+const NO_KEY = { error: { code: 'IDEMPOTENCY_KEY_REQUIRED', message: 'Липсва ключ за повторение (Idempotency-Key)' } };
 
 type KantoraFixture = (o?: KantoraOptions) => Promise<Kantora>;
 
@@ -121,7 +121,7 @@ test('К2: the routes of the team answer with the same status and body, by their
   const again = await call(georgiToken, 'POST', `/invitations/${encodeURIComponent(tokenOf(String(fieldOf(second, 'link'))))}/accept`, undefined, key());
   expect(again.status).toBe(409);
   expectContract('acceptInvitation', again);
-  expect(again.body).toEqual({ error: { code: 'ALREADY_MEMBER', message: `${georgi.email} вече е в екипа` } });
+  expect(again.body).toEqual({ error: { code: 'INVITATION_UNAVAILABLE', message: 'Поканата вече е използвана' } });
 
   const removed = await call(m.token, 'DELETE', `${path}/members/${georgi.userId}`);
   expect(removed.status).toBe(204);
@@ -246,7 +246,7 @@ test('К3: an invitation for "не-е-имейл" and a workspace renamed to an 
     error: {
       code: 'VALIDATION_FAILED',
       message: 'Има грешки във формата',
-      details: { fields: [{ path: 'email', code: 'invalid_format', message: 'Невалиден имейл' }] },
+      details: { fields: [{ path: 'email', code: 'custom', message: 'Невалиден имейл' }] },
     },
   });
   expect(await invitationsFor(m.workspaceId, 'не-е-имейл')).toEqual([]);

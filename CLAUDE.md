@@ -126,8 +126,8 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
     `GET, PATCH /workspaces/{workspaceId}`, and the team (INV-85): `GET /workspaces/{workspaceId}/members`,
     `DELETE .../members/{userId}`, `GET, POST /workspaces/{workspaceId}/invitations`, `DELETE .../invitations/{id}`,
     `POST /invitations/{token}/accept` (only the hash of the token is kept; the link is `WEB_ORIGIN/invitations/<token>`,
-    `WEB_ORIGIN` of `common/config`); these are M1 routes, listed in
-    `M1_ROUTES` of `common/contract` until they move to the registry. `modules/checks` (INV-84): `GET
+    `WEB_ORIGIN` of `common/config`); they are in the registry of `packages/shared` since INV-222 (`workspaces.ts`,
+    `team.ts`), as the routes of a company (`companies.ts`) and of its findings (`findings.ts`). `modules/checks` (INV-84): `GET
     /companies/{companyId}/findings` (the open findings) and `POST .../findings/{findingId}/dismiss` (with a reason and
     `version`), and the handlers of `checks.run` (the checks of `@invoicely/domain/checks`, reconciled with the stored
     findings by the four rules of ADR-010 in `findings-reconcile.ts`; a run, a dismissal and `job.failed` hand the open
@@ -193,8 +193,8 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
 - `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, a thin pipe
   over the zod schema; its 400 is `validationFailedOf`, whose `details.fields` are `fieldErrorsOf` of the contract, as
   the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a
-  service that checks a value itself uses it too), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`,
-  `M1_ROUTES`).
+  service that checks a value itself uses it too), `common/contract` (`expectMatchesContract`, and `unregisteredRoutes`:
+  every route under `/api/v1` is in the registry, with no list of exceptions, INV-222).
 - `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client,
   `useKeepApiAwake` (INV-221: the frame after login asks `GET /health` every 10 minutes while the tab is visible, so the
   api does not fall asleep; `apps/web/index.html` asks it once at once, before the app loads); `mocks/` holds

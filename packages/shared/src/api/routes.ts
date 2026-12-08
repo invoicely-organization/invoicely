@@ -1,5 +1,6 @@
 import { createBankAccount, listBankAccounts, removeBankAccount, updateBankAccount } from './bank-accounts.ts';
 import { listChartAccounts } from './chart.ts';
+import { createCompany, getCompany, updateCompany } from './companies.ts';
 import { getDashboard } from './dashboard.ts';
 import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
 import {
@@ -10,6 +11,7 @@ import {
   updateCounterparty,
 } from './counterparties.ts';
 import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
+import { dismissFinding, listFindings } from './findings.ts';
 import { getJob } from './jobs.ts';
 import {
   confirmDocument,
@@ -27,6 +29,14 @@ import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
 import { getCompanyState, listDeadlines, listTasks, refreshCompany } from './tasks.ts';
 import {
+  acceptInvitation,
+  cancelInvitation,
+  createInvitation,
+  listInvitations,
+  listMembers,
+  removeMember,
+} from './team.ts';
+import {
   acceptCompanyTransfer,
   cancelCompanyTransfer,
   createCompanyTransfer,
@@ -34,11 +44,27 @@ import {
   listCompanyTransfers,
   listWorkspaceTransfers,
 } from './transfers.ts';
+import { getMe, getWorkspace, renameWorkspace } from './workspaces.ts';
 
 // The registry of the routes ("Договор", INV-106). Every route of the API under /api/v1 is one record here: a "Договор"
-// task adds its routes, then runs `pnpm contract:build`. The M1 routes (GET /me) move here in a later task; until then
-// apps/api/src/common/contract lists them as exceptions.
+// task adds its routes, then runs `pnpm contract:build`.
 export const routes: readonly ApiRoute[] = [
+  // INV-222: the routes of the first stage (INV-80, INV-82, INV-84, INV-85): the user and his workspace, the team and
+  // its invitations, a company, its findings.
+  getMe,
+  getWorkspace,
+  renameWorkspace,
+  listMembers,
+  removeMember,
+  listInvitations,
+  createInvitation,
+  cancelInvitation,
+  acceptInvitation,
+  createCompany,
+  getCompany,
+  updateCompany,
+  listFindings,
+  dismissFinding,
   // INV-115: the read-only reference routes of a company.
   listVatTreatments,
   getFxRate,

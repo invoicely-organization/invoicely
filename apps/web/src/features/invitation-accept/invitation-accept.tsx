@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleAlertIcon } from 'lucide-react';
-import { ApiError, apiFetch, useIntent } from '../../shared/api';
+import { ApiError, useIntent } from '../../shared/api';
+import { acceptInvitation } from '../../shared/api/generated';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
 import { invitationAcceptTexts } from './texts';
 
@@ -24,10 +25,8 @@ export function InvitationAccept({ token, onAccepted, onRefused }: InvitationAcc
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    apiFetch<unknown>(`/api/v1/invitations/${encodeURIComponent(token)}/accept`, {
-      method: 'POST',
-      headers: { 'Idempotency-Key': intent.key },
-    }).then(
+    // The token comes from the address as it was typed, so it is encoded for the path.
+    acceptInvitation(encodeURIComponent(token), { 'Idempotency-Key': intent.key }).then(
       () => onAccepted(),
       (error: unknown) => {
         setState({

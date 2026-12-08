@@ -74,8 +74,8 @@ Web и API стъпват на един договор между тях (ADR-00
   под `/companies/{companyId}` започва с `["company", companyId]`). Генерираният код не се пипа на ръка.
 - **Проверките** (в `pnpm test`): `pnpm contract:check` пада с „Договорът е променен: пусни pnpm
   contract:build“, ако `openapi.json` или клиентът не са актуални; всеки mock минава през схемата на отговора си; маршрут
-  в api под `/api/v1`, който не е в регистъра, чупи теста (маршрутите на M1 са в списъка `M1_ROUTES` в
-  `apps/api/src/common/contract`). В тестовете на api `expectMatchesContract(route, response)` проверява отговора.
+  в api под `/api/v1`, който не е в регистъра, чупи теста и казва кой е адресът. В тестовете на api
+  `expectMatchesContract(route, response)` проверява отговора.
 - **Грешка по поле с код** (`INVALID_DATE`, `REASON_REQUIRED`, ...): схемата го дава като `.refine(..., { error:
   "<текстът>", params: { code: "<кодът>" } })`, а api го слага в `details.fields[].code` на `VALIDATION_FAILED`.
 - **В api** входът се проверява със схемата от регистъра (`ZodValidationPipe` от `apps/api/src/common/validation`), а

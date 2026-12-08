@@ -1,5 +1,5 @@
-import { ConflictException, Injectable } from '@nestjs/common';
-import type { EikLookup, FieldError } from '@invoicely/shared';
+import { Injectable } from '@nestjs/common';
+import type { Company, EikLookup, FieldError } from '@invoicely/shared';
 import {
   BG_POSTAL_CODE,
   BG_POSTAL_CODE_MESSAGE,
@@ -32,32 +32,22 @@ export interface NewCompany extends CompanyFields {
   readonly registeredOn: string | null;
 }
 
-export interface CompanyView extends CompanyFields {
-  readonly id: string;
-  readonly workspaceId: string;
-  readonly eik: string;
-  readonly startDate: string;
-  readonly registeredOn: string | null;
-  // The company has records, so its start date does not change (INV-83 К8).
-  readonly startDateLocked: boolean;
-  readonly version: number;
-  readonly role: CompanyAccessRole | null;
-  readonly updatedAt: string;
-  readonly updatedBy: { readonly id: string; readonly fullName: string };
-}
+// The answer of a company, by its schema of the contract (packages/shared, companies.ts).
+export type CompanyView = Company;
 
 // GET /registry/eik/{eik} (ADR-002 §9): the check digit and the data of VIES. `vies` is null for an invalid ЕИК (VIES is
 // not asked); `vatNumber` is BG + ЕИК when VIES knows the company (INV-82 К2). The form of the answer is the schema of
 // the route in the registry of packages/shared (INV-132).
 export type { EikLookup };
 
-// К7: the ЕИК is already a company of the workspace: 409 ("дубликат", ADR-002 §8) in the error format of the contract,
-// with the company in details.companyId for the link. The routes of companies are M1 routes outside the registry; the
-// code of this answer goes into ERROR_CODES with the "Договор" task that registers them, so packages/shared is not
-// changed here. The web reads the status and details.companyId, not the code.
-function alreadyInWorkspace(companyId: string): ConflictException {
-  return new ConflictException({
-    error: { code: 'COMPANY_ALREADY_IN_WORKSPACE', message: 'Фирмата вече е в кантората', details: { companyId } },
+// К7: the ЕИК is already a company of the workspace: 409 ("дубликат", ADR-002 §8) with the company in details.companyId
+// for the link.
+function alreadyInWorkspace(companyId: string): AppError {
+  return new AppError({
+    code: 'COMPANY_ALREADY_IN_WORKSPACE',
+    status: 409,
+    message: 'Фирмата вече е в кантората',
+    details: { companyId },
   });
 }
 

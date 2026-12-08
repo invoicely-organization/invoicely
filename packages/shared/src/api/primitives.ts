@@ -30,6 +30,9 @@ export const vatRateBpSchema = z.int().min(0).max(10000);
 // The version of a record with state (ADR-002 §8 "Версия").
 export const versionSchema = z.int().min(1);
 
+// Who made the last change of a record: the "кой и кога" of a 409 VERSION_CONFLICT, with `updatedAt` (ADR-001 §11).
+export const updatedBySchema = z.object({ id: uuidSchema, fullName: z.string() });
+
 // The path parameter of every route under /companies/{companyId}.
 export const companyParamsSchema = z.object({ companyId: uuidSchema });
 

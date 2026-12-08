@@ -1,6 +1,12 @@
 // The tables of module workspaces (ADR-011): users, workspaces, workspace_members, invitations, company_access. Columns:
 // ADR-003 §3. RLS, the grants and the audit triggers of these tables are in the SQL migrations (ADR-003 §23).
-import { COMPANY_ACCESS_ROLES, type CompanyAccessRole, WORKSPACE_MEMBER_ROLES } from '@invoicely/shared';
+import {
+  COMPANY_ACCESS_ROLES,
+  type CompanyAccessRole,
+  INVITATION_ROLES,
+  type InvitationRole,
+  WORKSPACE_MEMBER_ROLES,
+} from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns, oneOf } from '../app-schema.js';
@@ -47,11 +53,9 @@ export const workspaceMembers = app.table(
   ],
 );
 
-// The kind of an invitation (ADR-004 "Покани"): to the team (`accountant`, in v1 always with all companies and the
-// rights of the one who invites) or as the owner of exactly one company (`company_owner`). Kept here, not in
-// packages/shared (COMPANY_ACCESS_ROLES is there since INV-88).
-export const INVITATION_ROLES = ['accountant', 'company_owner'] as const;
-export type InvitationRole = (typeof INVITATION_ROLES)[number];
+// The kind of an invitation (ADR-004 "Покани"). The list is of the contract (packages/shared, since INV-222).
+export { INVITATION_ROLES };
+export type { InvitationRole };
 
 // "Покана" (Речник; ADR-004 "Покани", ADR-003 §3): to the team (role accountant, in v1 always with all companies) or as
 // the owner of one company (role company_owner with company_id). Only the hash of the token is kept, so the link cannot

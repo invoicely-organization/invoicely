@@ -7,6 +7,7 @@ import {
   listOf,
   momentSchema,
   requiredOr,
+  updatedBySchema,
   uuidSchema,
   versionSchema,
 } from './primitives.ts';
@@ -63,7 +64,7 @@ export const bankAccountSchema = z.object({
   createdAt: momentSchema,
   updatedAt: momentSchema,
   // Who made the last change and when: the "кой и кога" of a 409 VERSION_CONFLICT (ADR-001 §11; К14).
-  updatedBy: z.object({ id: uuidSchema, fullName: z.string() }),
+  updatedBy: updatedBySchema,
 });
 export type BankAccount = z.infer<typeof bankAccountSchema>;
 

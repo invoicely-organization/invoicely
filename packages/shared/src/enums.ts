@@ -43,14 +43,34 @@ export const VERIFIED_BY = [
 ] as const;
 export type VerifiedBy = (typeof VERIFIED_BY)[number];
 
+// The role of a member of a workspace (Речник, "Кантора и достъп"). Here since INV-222, so the schemas of the contract
+// (GET /me, the members of a workspace) use it.
+export const WORKSPACE_MEMBER_ROLES = ['workspace_owner', 'accountant'] as const;
+export type WorkspaceMemberRole = (typeof WORKSPACE_MEMBER_ROLES)[number];
+
 // The role of a user in one company (ADR-004 "Роли"): `accountant` works with the company, `company_owner` only views his
 // own (after v1). In the contract since INV-88 (the role of a firm on the dashboard); the table company_access keeps it.
 export const COMPANY_ACCESS_ROLES = ['accountant', 'company_owner'] as const;
 export type CompanyAccessRole = (typeof COMPANY_ACCESS_ROLES)[number];
 
+// The kind of an invitation (ADR-004 "Покани"): to the team (`accountant`, in v1 always with all companies and the
+// rights of the one who invites) or as the owner of exactly one company (`company_owner`). In the contract since
+// INV-222 (the invitations of a workspace); the table invitations keeps it.
+export const INVITATION_ROLES = ['accountant', 'company_owner'] as const;
+export type InvitationRole = (typeof INVITATION_ROLES)[number];
+
 // The severity of a finding (ADR-003 §17). An AI finding is never `blocking` or `critical` (ADR-010).
 export const FINDING_SEVERITIES = ['blocking', 'critical', 'warning', 'info'] as const;
 export type FindingSeverity = (typeof FINDING_SEVERITIES)[number];
+
+// The life of a finding (ADR-010 "Лог и затваряне"): open, resolved by a person, dismissed with a reason, or closed by
+// the check itself when the problem is gone. In the contract since INV-222 (the findings of a company).
+export const FINDING_STATUSES = ['open', 'resolved', 'dismissed', 'auto_closed'] as const;
+export type FindingStatus = (typeof FINDING_STATUSES)[number];
+
+// Where a finding comes from: a deterministic rule or the AI (ADR-010 "AI находките").
+export const FINDING_SOURCES = ['rule', 'ai'] as const;
+export type FindingSource = (typeof FINDING_SOURCES)[number];
 
 // The group of a category (ADR-003 §4 `categories.group`).
 export const CATEGORY_GROUPS = ['expense', 'income', 'movement'] as const;

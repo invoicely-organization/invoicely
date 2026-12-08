@@ -4,19 +4,23 @@ import { documentUploadHandlers } from './document-upload.mocks';
 import { bankAccountsHandlers } from './bank-accounts.mocks';
 import { categoriesHandlers } from './categories';
 import { chartAccountsHandlers } from './chart-accounts.mocks';
+import { companiesHandlers } from './companies.mocks';
 import { companyMemoryHandlers } from './company-memory';
 import { counterpartiesHandlers } from './counterparties';
 import { dashboardHandlers } from './dashboard.mocks';
 import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
+import { findingsHandlers } from './findings.mocks';
 import { periodsHandlers } from './periods.mocks';
 import { fxRatesHandlers } from './fx-rates.mocks';
 import { productsHandlers } from './products';
 import { registryHandlers } from './registry.mocks';
 import { sequencesHandlers } from './sequences.mocks';
 import { tasksHandlers } from './tasks.mocks';
+import { teamHandlers } from './team.mocks';
 import { transfersHandlers } from './transfers.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
+import { workspacesHandlers } from './workspaces.mocks';
 
 // The MSW handlers (ADR-001 §13, §18): one file per resource of the registry (`<resource>.mocks.ts`, hand-written,
 // plausible data, no faker), each listed here under its name. `checkMocks` (contract.ts) checks every answer by the
@@ -50,6 +54,11 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   registry: registryHandlers,
   // INV-88: the dashboard „Табло“.
   dashboard: dashboardHandlers,
+  // INV-222: the routes of the first stage: the user and his workspace, the team, a company, its findings.
+  workspaces: workspacesHandlers,
+  team: teamHandlers,
+  companies: companiesHandlers,
+  findings: findingsHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.
