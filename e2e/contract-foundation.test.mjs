@@ -441,9 +441,19 @@ describe('К11: MSW only in pnpm dev:mock', () => {
 // ---------------------------------------------------------------------------------------------------------------
 // К12: pnpm test still runs everything.
 
+// `pnpm test` with the root scripts `test:*` it calls put in their place, in order: CI runs those three as jobs side by
+// side, and `pnpm test` runs them one after another.
+function testScript(scripts) {
+  const inline = (body, seen) =>
+    String(body ?? '').replace(/\bpnpm\s+(?:run\s+)?(test:[\w:.-]+)/g, (whole, name) =>
+      seen.has(name) || typeof scripts[name] !== 'string' ? whole : inline(scripts[name], new Set([...seen, name])),
+    );
+  return inline(scripts.test, new Set(['test']));
+}
+
 test('К12: pnpm test still runs the whole vitest suite and every E2E scenario of e2e/', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const script = String(pkg.scripts?.test ?? '');
+  const script = testScript(pkg.scripts ?? {});
   assert.match(script, /\bvitest run\b/, 'pnpm test no longer runs vitest'); // К12
   assert.match(script, /node --test "?e2e\/\*\*\/\*\.test\.mjs"?/, 'pnpm test no longer runs every e2e/ file'); // К12
 });
