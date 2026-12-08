@@ -35,6 +35,8 @@ export const queryClient = createQueryClient();
 
 // Brings the data of a key into the cache ahead of its screen; nothing is asked while the cache has it fresh. A failure
 // is left for the screen, which asks again and shows it.
-export function prefetch<T>(queryKey: QueryKey, read: (signal: AbortSignal) => Promise<T>): void {
-  void queryClient.prefetchQuery({ queryKey, queryFn: ({ signal }) => read(signal), retry: false });
+// A list that is fresh longer than the default (the chart, the reference lists) gives its freshness, else a link
+// pointed at would ask it again after a minute.
+export function prefetch<T>(queryKey: QueryKey, read: (signal: AbortSignal) => Promise<T>, staleTime: number = FRESH_MS): void {
+  void queryClient.prefetchQuery({ queryKey, queryFn: ({ signal }) => read(signal), retry: false, staleTime });
 }

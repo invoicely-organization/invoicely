@@ -52,9 +52,10 @@ Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и
 
 Четирите забрани (нарушението прави `pnpm lint` или `pnpm test` червен):
 
-1. Без произволни стойности в класовете на Tailwind извън `components` (`w-[13px]`, `mt-[7px]`, `bg-[#f97316]`): ESLint
+1. Без произволни стойности в класовете на Tailwind извън базовите части на темата (списъкът `themeParts` в
+   `eslint.config.mjs`: компонентите на shadcn/ui и частите до тях) (`w-[13px]`, `mt-[7px]`, `bg-[#f97316]`): ESLint
    правило `invoicely/no-arbitrary-tailwind-values`, което казва да се ползва токен от темата.
-2. Без inline `style={{…}}` извън `components`: ESLint (`no-restricted-syntax`).
+2. Без inline `style={{…}}` извън същите базови части: ESLint (`no-restricted-syntax`).
 3. Без директен внос на `@radix-ui/*` извън `components`; компонентът се взима от `components`: ESLint
    (`no-restricted-imports`).
 4. Без буквален цвят (`#hex`, `rgb()`, `hsl()`) в `apps/web/src` извън файла на темата: тестът

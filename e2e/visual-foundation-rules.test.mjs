@@ -116,10 +116,11 @@ for (const cls of ['w-[13px]', 'mt-[7px]', 'bg-[#f97316]']) {
   });
 }
 
-// INV-220: the shared components and the shadcn files are one folder, components, which the rule leaves out (the test
-// below); every other folder with JSX keeps it.
-test('К4: an arbitrary value in a screen and in app fails the lint too (outside components)', { timeout: 200_000 }, () => {
-  for (const path of [`apps/web/src/screens/${PROBE}/probe.tsx`, `apps/web/src/app/${PROBE}.tsx`]) {
+// INV-220: the shared components and the shadcn files are one folder, components. The rule leaves out only the base
+// parts of the theme (the list themeParts of eslint.config.mjs, the test below); a shared part that is not one of them
+// and every other folder with JSX keep it.
+test('К4: an arbitrary value in a screen, in app and in a shared part of components fails the lint too', { timeout: 200_000 }, () => {
+  for (const path of [`apps/web/src/screens/${PROBE}/probe.tsx`, `apps/web/src/app/${PROBE}.tsx`, `apps/web/src/components/${PROBE}.tsx`]) {
     const r = eslintProbe(path, component('className="w-[13px]"'));
     assert.ok(r.errors.length > 0, `ESLint passed className="w-[13px]" in ${path} (К4)`);
   }
@@ -132,7 +133,7 @@ test('К4: the same probe with scale and token classes (w-4 mt-2 bg-primary) lin
 
 test('К4: shadcn files in components may have arbitrary values (Agent notes: var(--radix-…))', { timeout: 200_000 }, () => {
   const r = eslintProbe(
-    `apps/web/src/components/${PROBE}.tsx`,
+    'apps/web/src/components/dropdown-menu.tsx',
     component('className="w-[13px] max-h-[var(--radix-dropdown-menu-content-available-height)]"'),
   );
   assert.deepEqual(r.errors, [], `ESLint refuses an arbitrary value inside components:\n${r.text}`); // Agent notes: "там правилото не важи"
@@ -154,8 +155,11 @@ test('К5: style={{…}} in a screen fails the lint', { timeout: 200_000 }, () =
 test('К5: the same probe without style lints clean (control), and components may use style ("Какво правим" 5)', { timeout: 200_000 }, () => {
   const control = eslintProbe(`apps/web/src/fragments/${PROBE}/probe.tsx`, component('className="mt-2"'));
   assert.deepEqual(control.errors, [], 'the control probe fails the lint, so the К5 failure may have another reason');
-  const ui = eslintProbe(`apps/web/src/components/${PROBE}.tsx`, component('style={{ marginTop: 7 }}'));
-  assert.deepEqual(ui.errors, [], `ESLint refuses style inside components ("Извън components важат три забрани"):\n${ui.text}`);
+  // INV-220: of components only the base parts of the theme (themeParts of eslint.config.mjs) may use style.
+  const ui = eslintProbe('apps/web/src/components/dropdown-menu.tsx', component('style={{ marginTop: 7 }}'));
+  assert.deepEqual(ui.errors, [], `ESLint refuses style inside a base part of the theme ("Извън components важат три забрани"):\n${ui.text}`);
+  const shared = eslintProbe(`apps/web/src/components/${PROBE}.tsx`, component('style={{ marginTop: 7 }}'));
+  assert.ok(shared.errors.length > 0, 'ESLint passed an inline style in a shared part of components that is not a base part of the theme');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

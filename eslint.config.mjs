@@ -135,10 +135,47 @@ const tokensOnlyRules = {
     {
       selector: "JSXAttribute[name.name='style']",
       message:
-        'No inline style outside the components of apps/web/src/components: use Tailwind classes with the tokens of the theme (apps/web/src/components/theme.css), or a component of components (INV-100).',
+        'No inline style outside the base parts of the theme (themeParts in eslint.config.mjs): use Tailwind classes with the tokens of the theme (apps/web/src/components/theme.css), or a component of components (INV-100).',
     },
   ],
 };
+
+// The base parts of the theme in apps/web/src/components: the only files that may hold an arbitrary Tailwind value or
+// an inline style (INV-100). A new one is added here by the task that brings it.
+const themeParts = [
+  'ai-box',
+  'ai-line',
+  'alert',
+  'avatar',
+  'badge',
+  'button',
+  'card',
+  'checkbox',
+  'modal',
+  'dropdown-menu',
+  'filter-chip',
+  'firm-dot',
+  'firm-pill',
+  'icon-button',
+  'input',
+  'key-value-list',
+  'kpi-tile',
+  'label',
+  'list-row',
+  'logo',
+  'nav-pills',
+  'page-header',
+  'popover',
+  'search-field',
+  'section-label',
+  'segmented',
+  'select',
+  'sheet',
+  'skeleton',
+  'sonner',
+  'table',
+  'virtual-table-body',
+];
 
 export default tseslint.config(
   // `.e2e-*`: the temporary api builds of the e2e tests (inside apps/api, at the depth of dist).
@@ -215,10 +252,12 @@ export default tseslint.config(
     plugins: { invoicely: invoicelyPlugin },
     rules: { 'invoicely/no-bulgarian-text': 'error' },
   },
-  // INV-100 "Вид и компоненти": outside apps/web/src/components no arbitrary Tailwind values and no inline style.
+  // INV-100 "Вид и компоненти": no arbitrary Tailwind values and no inline style, except in the base parts of the
+  // theme (the shadcn/ui components and the parts drawn next to them, the former shared/ui). The other shared parts of
+  // components (DataTable, Section, the forms) keep the rule, as before INV-220.
   {
     files: ['apps/web/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
-    ignores: ['apps/web/src/components/**'],
+    ignores: themeParts.map((name) => `apps/web/src/components/${name}.tsx`),
     plugins: { invoicely: invoicelyPlugin },
     rules: tokensOnlyRules,
   },

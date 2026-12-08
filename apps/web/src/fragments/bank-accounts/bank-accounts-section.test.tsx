@@ -395,6 +395,27 @@ describe('„Банкови сметки“ on the card of a company', { timeout
     expect(window.location.pathname).toBe(`/c/${COMPANY_ID}`); // К21
   });
 
+  // INV-220 (ADR-001 §13): a refresh in the background that fails keeps the list already shown.
+  test('INV-220 К3: a failed refresh of the list keeps the accounts on the screen, without „Банковите сметки не се заредиха“', async () => {
+    accounts = [account(DSK, 'Банка ДСК', 'EUR', true)];
+    const region = await openCard();
+    await waitFor(() => rowOf(region, 'BG21 STSA 9300 0012 3456 78'), WAIT);
+    let asked = 0;
+    server.use(
+      http.get(LIST_URL, () => {
+        asked += 1;
+        return HttpResponse.json({ error: { code: 'INTERNAL', message: 'x' } }, { status: 500 });
+      }),
+    );
+    const { queryClient } = await import('../../services/query-client');
+    await act(async () => {
+      await queryClient.invalidateQueries();
+    });
+    await waitFor(() => expect(asked).toBeGreaterThan(0), WAIT);
+    expect(rowOf(region, 'BG21 STSA 9300 0012 3456 78')).toBeTruthy();
+    expect(within(region).queryByText('Банковите сметки не се заредиха')).toBeNull();
+  });
+
   test('К15: without an access to the company the card says „Нямаш достъп до тази фирма“ and shows no bank account', async () => {
     forbidden = true;
     accounts = [account(DSK, 'Банка ДСК', 'EUR', true)];

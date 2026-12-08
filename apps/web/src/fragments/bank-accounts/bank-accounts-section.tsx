@@ -20,10 +20,12 @@ interface BankAccountsSectionProps {
 // states of ADR-001 §13. The list is white rows on the grey canvas, as the lists of „Екип“.
 export function BankAccountsSection({ companyId }: BankAccountsSectionProps) {
   const accounts = useBankAccounts(companyId);
-  const state: SectionState = accounts.isError
-    ? { kind: 'error', text: t('companyCard.bankAccountsLoadError'), onRetry: () => void accounts.refetch() }
-    : accounts.data === undefined
-      ? { kind: 'loading' }
+  // A refresh in the background that fails keeps the list already shown (ADR-001 §13): the error is for a first load.
+  const state: SectionState =
+    accounts.data === undefined
+      ? accounts.isError
+        ? { kind: 'error', text: t('companyCard.bankAccountsLoadError'), onRetry: () => void accounts.refetch() }
+        : { kind: 'loading' }
       : accounts.data.items.length === 0
         ? { kind: 'empty', text: t('companyCard.noBankAccounts') }
         : { kind: 'data' };

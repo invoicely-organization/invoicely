@@ -20,5 +20,5 @@ export function useChartAccounts(companyId: string) {
 }
 
 export function prefetchChartAccounts(companyId: string): void {
-  prefetch(chartAccountKeys.list(companyId), (signal) => listChartAccounts(companyId, { signal }));
+  prefetch(chartAccountKeys.list(companyId), (signal) => listChartAccounts(companyId, { signal }), REFERENCE_FRESH_MS);
 }
