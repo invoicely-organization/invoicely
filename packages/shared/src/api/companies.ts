@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { COMPANY_ACCESS_ROLES } from '../enums.ts';
 import { isValidEik } from './eik.ts';
 import {
+  emptyAsNull,
+  isLocalDate,
   localDateSchema,
   momentSchema,
   REQUIRED_FIELD_MESSAGE,
@@ -17,16 +19,6 @@ import type { ApiRoute } from './route.ts';
 const TEXT_MAX = 200;
 const TEXT_MAX_MESSAGE = 'До 200 знака';
 const INVALID_DATE_MESSAGE = 'Невалидна дата';
-
-function isLocalDate(value: string): boolean {
-  return localDateSchema.safeParse(value).success;
-}
-
-// What an optional text field of a form means: missing stays missing (a PATCH leaves the field as it is); null, empty
-// or spaces is null.
-function emptyAsNull(value: string | null | undefined): string | null | undefined {
-  return value === undefined ? undefined : value === null || value === '' ? null : value;
-}
 
 const optionalText = z.string().trim().max(TEXT_MAX, { error: TEXT_MAX_MESSAGE }).nullable().optional().transform(emptyAsNull);
 

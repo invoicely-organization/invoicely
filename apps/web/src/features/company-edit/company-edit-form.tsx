@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Company, companyKeys } from '../../entities/company';
 import { periodKeys } from '../../entities/period';
+import { COMPANY_ACCESS_ROLES } from '@invoicely/shared';
 import { ApiError } from '../../shared/api';
 import { updateCompany } from '../../shared/api/generated';
 import type { UpdateCompanyBody } from '../../shared/api/generated/model';
@@ -107,7 +108,7 @@ function currentOf(conflict: VersionConflict): Company {
     startDateLocked: c['startDateLocked'] === true,
     hasEmployees: c['hasEmployees'] !== false,
     version: conflict.version,
-    role: role === 'accountant' || role === 'company_owner' ? role : null,
+    role: COMPANY_ACCESS_ROLES.find((known) => known === role) ?? null,
     updatedAt: conflict.updatedAt,
     updatedBy: conflict.updatedBy,
   };

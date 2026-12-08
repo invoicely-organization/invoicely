@@ -1,18 +1,15 @@
-import { companyParamsSchema, type DismissFindingInput, dismissFindingSchema, findingParamsSchema } from '@invoicely/shared';
+import { companyParamsSchema, type DismissFindingInput, dismissFindingSchema, findingParamsSchema, type listFindings } from '@invoicely/shared';
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
 import type { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
 import { requireIdempotencyKey } from '../../common/idempotency/index.js';
 import { ZodValidationPipe } from '../../common/validation/index.js';
 import { CompanyAccessGuard } from '../workspaces/index.js';
-import { ChecksService, type FindingView } from './checks.service.js';
+import { ChecksService } from './checks.service.js';
 
 // The input of the routes of the findings (ADR-002 §9 "Находки") is checked by their schemas of the registry of
 // packages/shared (findings.ts; INV-222).
-export interface FindingsList {
-  readonly items: FindingView[];
-  readonly nextCursor: string | null;
-}
+export type FindingsList = z.infer<typeof listFindings.response>;
 
 // Thin handlers (ADR-002 §3): check the input, call ChecksService, return its answer. Every route is under
 // /companies/{companyId}, behind the access guard: without an access to the company the answer is 403.
