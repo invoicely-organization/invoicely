@@ -36,6 +36,7 @@ import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { freePort } from './support/serve.mjs';
+import { testScript } from './support/scripts.mjs';
 
 const { fetch } = globalThis;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -126,16 +127,6 @@ function scriptClosure(start) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // К1: the order in `pnpm test`, the scripts, the config.
-
-// `pnpm test` with the root scripts `test:*` it calls put in their place, in order: CI runs those three as jobs side by
-// side, and `pnpm test` runs them one after another.
-function testScript(scripts) {
-  const inline = (body, seen) =>
-    String(body ?? '').replace(/\bpnpm\s+(?:run\s+)?(test:[\w:.-]+)/g, (whole, name) =>
-      seen.has(name) || typeof scripts[name] !== 'string' ? whole : inline(scripts[name], new Set([...seen, name])),
-    );
-  return inline(scripts.test, new Set(['test']));
-}
 
 test('К1: pnpm test runs vitest, then e2e/**/*.test.mjs, then pnpm e2e', () => {
   const script = testScript(pkg().scripts ?? {});

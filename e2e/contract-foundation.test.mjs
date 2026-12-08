@@ -31,6 +31,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { testScript } from './support/scripts.mjs';
 import { freePort } from './support/serve.mjs';
 
 const { fetch } = globalThis;
@@ -440,16 +441,6 @@ describe('К11: MSW only in pnpm dev:mock', () => {
 
 // ---------------------------------------------------------------------------------------------------------------
 // К12: pnpm test still runs everything.
-
-// `pnpm test` with the root scripts `test:*` it calls put in their place, in order: CI runs those three as jobs side by
-// side, and `pnpm test` runs them one after another.
-function testScript(scripts) {
-  const inline = (body, seen) =>
-    String(body ?? '').replace(/\bpnpm\s+(?:run\s+)?(test:[\w:.-]+)/g, (whole, name) =>
-      seen.has(name) || typeof scripts[name] !== 'string' ? whole : inline(scripts[name], new Set([...seen, name])),
-    );
-  return inline(scripts.test, new Set(['test']));
-}
 
 test('К12: pnpm test still runs the whole vitest suite and every E2E scenario of e2e/', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
