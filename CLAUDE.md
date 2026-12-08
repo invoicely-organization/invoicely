@@ -181,7 +181,13 @@ the habits that keep a review to one round.
     `counterpartySearchTerms`; one ЕИК and one VAT number once in a company, 409 `COUNTERPARTY_EXISTS`; a PATCH is
     checked on the record after the change; `ibans` is the whole list), `vies-check` (VIES outside the transaction,
     503 `VIES_UNAVAILABLE` keeps nothing, the answer is a row of `vies_checks`, which app_api may only add), and
-    `counterpartiesQueries.getForSnapshot`, `exists`. `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
+    `counterpartiesQueries.getForSnapshot`, `exists`. `modules/documents` (INV-156, L1): the five routes of the
+    products of a company under `/companies/{companyId}/products` (the contract of INV-150, `products.ts`; the list by
+    code, the numbers by size and then the other codes with the collation `app.bg`, 100 a page, the cursor is the id of
+    the last one; `q` in the code and the name; one code once in a company, 409 `PRODUCT_CODE_EXISTS`; a PATCH is
+    checked on the product after the change, a service always has `cn8_code` `00000000`; `next-code` is the largest
+    number among the codes plus 1; the price is `numeric(18,4)` and text in the api, never a float; no DELETE, a
+    product is stopped with `isActive`), and `documentsQueries.getProduct`, `listProductsByIds`. `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
     `GET /registry/eik/{eik}` (in the registry of `packages/shared` since INV-132, `registry.ts`, unchanged); the
     creation of a company makes in its transaction the chart of accounts (`modules/chart`, from `chart_templates`), the
@@ -255,8 +261,8 @@ the habits that keep a review to one round.
   them on, INV-132).
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`,
-  `@invoicely/db/counterparties` (its foreign keys between its tables are by `(company_id, id)`, ADR-003 §1), and
-  `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
+  `@invoicely/db/counterparties` (its foreign keys between its tables are by `(company_id, id)`, ADR-003 §1),
+  `@invoicely/db/documents` (`products`, INV-156), and `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
   setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на

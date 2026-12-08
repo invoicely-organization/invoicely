@@ -1,0 +1,149 @@
+import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
+import {
+  type NewProduct,
+  type NextProductCode,
+  PRODUCTS_PAGE_SIZE,
+  type Product,
+  type ProductChanges,
+  createProductSchema,
+  productCodeExistsMessage,
+  uuidSchema,
+} from '@invoicely/shared';
+import type { AuthUser } from '../../common/auth/index.js';
+import { Clock } from '../../common/clock/index.js';
+import { Database, uuidV7 } from '../../common/db/index.js';
+import { AppError } from '../../common/errors/index.js';
+import { withIdempotency } from '../../common/idempotency/index.js';
+import { validationFailedOf } from '../../common/validation/index.js';
+import * as repository from './documents.repository.js';
+
+// The texts of 404 and of 409 VERSION_CONFLICT, the ones the mocks of the contract answer with (INV-150).
+const PRODUCT_NOT_FOUND_MESSAGE = 'Няма такъв продукт';
+const PRODUCT_VERSION_CONFLICT_MESSAGE = 'Някой друг е сменил продукта. Отвори го наново.';
+
+function notFound(): AppError {
+  return new AppError({ code: 'NOT_FOUND', status: 404, message: PRODUCT_NOT_FOUND_MESSAGE });
+}
+
+// INV-156 К4: the company has a product with the code.
+function codeExists(code: string): AppError {
+  return new AppError({ code: 'PRODUCT_CODE_EXISTS', status: 409, message: productCodeExistsMessage(code) });
+}
+
+// The cursor of the next page (ADR-002 §8 "Списъци"): the id of the last product of the page; the next page starts
+// after it in the order of the list. A cursor that is not an id is 400 VALIDATION_FAILED on the field `cursor`.
+const cursorSchema = z.object({ cursor: uuidSchema });
+
+function afterIdOf(cursor: string | undefined): string | null {
+  if (cursor === undefined) return null;
+  const parsed = cursorSchema.safeParse({ cursor });
+  if (!parsed.success) throw validationFailedOf(cursorSchema, parsed.error, { cursor });
+  return parsed.data.cursor;
+}
+
+// The stored product with the changes of a PATCH, as a body for `createProductSchema`, which then holds the rules
+// between the fields (INV-150, the comment of `updateProductSchema`): a service takes no code by the Combined
+// Nomenclature but "00000000" and always gets it (К9); a service that becomes goods without a new code does not keep
+// "00000000". A field that is not sent stays; the unit stays too when the kind changes.
+function productAfterChanges(stored: Product, changes: ProductChanges): Record<string, unknown> {
+  const kind = changes.kind ?? stored.kind;
+  const keptCn8Code = kind === 'service' || stored.kind === 'service' ? null : stored.cn8Code;
+  const cn8Code = changes.cn8Code === undefined ? keptCn8Code : changes.cn8Code;
+  const defaultUnitPrice = changes.defaultUnitPrice === undefined ? stored.defaultUnitPrice : changes.defaultUnitPrice;
+  return {
+    code: changes.code ?? stored.code,
+    name: changes.name ?? stored.name,
+    kind,
+    unitCode: changes.unitCode ?? stored.unitCode,
+    isActive: changes.isActive ?? stored.isActive,
+    ...(cn8Code === null ? {} : { cn8Code }),
+    ...(defaultUnitPrice === null ? {} : { defaultUnitPrice }),
+  };
+}
+
+// The products of a company (INV-156; ADR-003 §5; the contract of INV-150): the only writer of products (ADR-011). Each
+// scenario is one transaction of the company (ADR-002 §5); every write first waits for the one before it on the same
+// company, so one code stays once (К4). The rules of the fields are those of the contract, the same the mocks of the
+// web use.
+@Injectable()
+export class DocumentsService {
+  constructor(
+    private readonly db: Database,
+    private readonly clock: Clock,
+  ) {}
+
+  // GET /companies/{companyId}/products: by code, 100 a page (К6); `q` in the code and the name, without regard to
+  // capital letters; `active=true` gives only the active ones.
+  async listProducts(
+    user: AuthUser,
+    companyId: string,
+    query: { q?: string | undefined; active?: 'true' | undefined; cursor?: string | undefined },
+  ): Promise<{ items: Product[]; nextCursor: string | null }> {
+    const afterId = afterIdOf(query.cursor);
+    const q = (query.q ?? '').toLocaleLowerCase('bg');
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const rows = await repository.listProducts(tx, { q, activeOnly: query.active === 'true', afterId, limit: PRODUCTS_PAGE_SIZE + 1 });
+      const items = rows.slice(0, PRODUCTS_PAGE_SIZE);
+      const last = items.at(-1);
+      return { items, nextCursor: rows.length > PRODUCTS_PAGE_SIZE && last !== undefined ? last.id : null };
+    });
+  }
+
+  // GET /companies/{companyId}/products/next-code (К7).
+  async nextProductCode(user: AuthUser, companyId: string): Promise<NextProductCode> {
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => ({ code: await repository.nextProductCode(tx) }));
+  }
+
+  async getProduct(user: AuthUser, companyId: string, id: string): Promise<Product> {
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const product = await repository.findProduct(tx, id);
+      if (product === null) throw notFound();
+      return product;
+    });
+  }
+
+  // POST /companies/{companyId}/products with Idempotency-Key (ADR-002 §8; К3); a code the company has is 409 (К4).
+  async createProduct(user: AuthUser, companyId: string, input: NewProduct, key: string): Promise<unknown> {
+    const at = this.clock.now();
+    return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
+      withIdempotency(tx, { key, action: `POST /companies/${companyId}/products`, body: input, companyId, at }, 201, async () => {
+        await repository.lockProducts(tx);
+        if (await repository.codeTaken(tx, input.code, null)) throw codeExists(input.code);
+        const id = uuidV7(at.getTime());
+        await repository.insertProduct(tx, { id, at, product: input });
+        const product = await repository.findProduct(tx, id);
+        if (product === null) throw notFound();
+        return product;
+      }),
+    );
+  }
+
+  // PATCH /companies/{companyId}/products/{productId} with the version the user saw (ADR-002 §8): another version is
+  // 409 VERSION_CONFLICT with the product as it is now (К8). The rules between the fields are checked on the product
+  // after the change (`productAfterChanges`; К9); `isActive` false stops the product.
+  async updateProduct(user: AuthUser, companyId: string, id: string, changes: ProductChanges): Promise<Product> {
+    const at = this.clock.now();
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      await repository.lockProducts(tx);
+      const before = await repository.findProduct(tx, id);
+      if (before === null) throw notFound();
+      if (before.version !== changes.version) {
+        throw new AppError({
+          code: 'VERSION_CONFLICT',
+          status: 409,
+          message: PRODUCT_VERSION_CONFLICT_MESSAGE,
+          details: { current: before },
+        });
+      }
+      const after = productAfterChanges(before, changes);
+      const parsed = createProductSchema.safeParse(after);
+      if (!parsed.success) throw validationFailedOf(createProductSchema, parsed.error, after);
+      if (await repository.codeTaken(tx, parsed.data.code, id)) throw codeExists(parsed.data.code);
+      if (!(await repository.updateProduct(tx, { id, version: changes.version, at, product: parsed.data }))) throw notFound();
+      const product = await repository.findProduct(tx, id);
+      if (product === null) throw notFound();
+      return product;
+    });
+  }
+}
