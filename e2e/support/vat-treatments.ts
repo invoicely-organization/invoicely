@@ -8,8 +8,11 @@
 //   legal_basis, rate_bp, credit, cells, requires_protocol_117, requires_vat_number, vies_kind, saft_tax_code), each
 //   with the common columns of a reference table. `direction` is incoming, outgoing or both; `cells` is a JSON object
 //   with the cell of the base (`base`) and of the tax (`vat`), empty when the row writes nothing in the VAT return.
+import type * as ChartQueriesFile from '../../apps/api/src/modules/chart/chart.queries.ts';
+import type * as DocumentsQueriesFile from '../../apps/api/src/modules/documents/documents.queries.ts';
 import { call, type Answer } from './companies';
 import { query } from './db';
+import { apiBuild } from './sequences';
 
 export interface VatTreatmentAnswer {
   id: string;
@@ -125,3 +128,8 @@ export function documentKindRows(): Promise<DocumentKindRow[]> {
        from app.document_kinds order by code`,
   );
 }
+
+// The queries of chart and documents for the other modules, as a module of the api holds them: from the build of the
+// code of the PR the stack runs (their files reach common/db, whose decorators Playwright does not read from the source).
+export const chartQueries = (): typeof ChartQueriesFile => apiBuild<typeof ChartQueriesFile>('modules/chart/chart.queries.js');
+export const documentsQueries = (): typeof DocumentsQueriesFile => apiBuild<typeof DocumentsQueriesFile>('modules/documents/documents.queries.js');

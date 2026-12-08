@@ -1,6 +1,8 @@
 import { salesTreatmentCodes } from '@invoicely/domain/vat';
 import type { DocumentKind, ViesKind } from '@invoicely/shared';
+import type { VatCredit } from '@invoicely/db/chart';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
+import { inForceOn } from '../../common/reference/index.js';
 
 // The read-only queries of module chart for other modules (ADR-011): ready objects, not rows of its tables. The
 // reference table vat_treatments is the same for every company and read by every role (ADR-006 §2; migration 0003).
@@ -13,7 +15,7 @@ export interface VatTreatmentVersion {
   readonly title: string;
   readonly legalBasis: string | null;
   readonly rateBp: number | null;
-  readonly credit: 'full' | 'none' | 'partial';
+  readonly credit: VatCredit;
   readonly cells: { readonly base?: number; readonly vat?: number };
   readonly requiresProtocol117: boolean;
   readonly requiresVatNumber: boolean;
@@ -39,15 +41,14 @@ export interface SalesTreatmentsFilter {
 }
 
 // The treatments a sale document of this kind may carry (salesTreatmentCodes of packages/domain), each in the version
-// in force on the date and not corrected (ADR-006 §2), in the order of the rule.
+// in force on the date (ADR-006 §2), in the order of the rule.
 export async function listSalesTreatments(tx: CompanyTx | SystemCompanyTx, filter: SalesTreatmentsFilter): Promise<VatTreatmentVersion[]> {
   const codes = salesTreatmentCodes(filter.documentKind, filter.vatRegistered);
   if (codes.length === 0) return [];
   return tx.query<VatTreatmentVersion>(
     `select ${VAT_TREATMENT_COLUMNS}
        from app.vat_treatments
-      where code = any($1::text[]) and superseded_by_id is null
-        and valid_from <= $2::date and (valid_to is null or valid_to >= $2::date)
+      where code = any($1::text[]) and ${inForceOn('$2')}
       order by array_position($1::text[], code)`,
     [codes, filter.date],
   );

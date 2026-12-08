@@ -1,5 +1,7 @@
 import { type DocumentKind, type NewProduct, PRODUCT_CODE_MAX_LENGTH, type Product } from '@invoicely/shared';
+import type { DocumentKindDirection } from '@invoicely/db/documents';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
+import { inForceOn } from '../../common/reference/index.js';
 
 // The queries of module documents on its table products (INV-156; ADR-003 §5; ADR-011), private to the module. RLS shows
 // the rows of the company of the transaction only, and only to a user with an access to it; every query also names the
@@ -117,16 +119,16 @@ export interface DocumentKindVersion {
   readonly id: string;
   readonly code: DocumentKind;
   readonly title: string;
-  readonly direction: 'incoming' | 'outgoing' | 'both';
+  readonly direction: DocumentKindDirection;
   readonly napDocTypeCode: string;
 }
 
-// The version of the kind in force on `date` ('YYYY-MM-DD') and not corrected (ADR-006 §2, §3).
+// The version of the kind in force on `date` ('YYYY-MM-DD'; ADR-006 §2, §3).
 export async function findDocumentKind(tx: CompanyTx | SystemCompanyTx, code: DocumentKind, date: string): Promise<DocumentKindVersion | null> {
   const rows = await tx.query<DocumentKindVersion>(
     `select id::text as id, code, title, direction, nap_doc_type_code as "napDocTypeCode"
        from app.document_kinds
-      where code = $1 and superseded_by_id is null and valid_from <= $2::date and (valid_to is null or valid_to >= $2::date)`,
+      where code = $1 and ${inForceOn('$2')}`,
     [code, date],
   );
   return rows[0] ?? null;

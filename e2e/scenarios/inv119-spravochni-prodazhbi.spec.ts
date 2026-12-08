@@ -12,10 +12,9 @@ import { accessToken } from '../support/registration';
 import { createCompany, FIRMA_A, FIRMA_B, FIRMA_V } from '../support/companies';
 import { errorOf, expectContract, inCompanyTx } from '../support/counterparties';
 import {
-  CELLS, codesOf, DOCUMENT_KIND_ROWS, documentKindRows, FOR_INVOICE, getVatTreatments, TREATMENTS, treatmentsOf, vatTreatmentRows,
+  CELLS, chartQueries, codesOf, DOCUMENT_KIND_ROWS, documentKindRows, documentsQueries, FOR_INVOICE, getVatTreatments, TREATMENTS,
+  treatmentsOf, vatTreatmentRows,
 } from '../support/vat-treatments';
-import * as chartQueries from '../../apps/api/src/modules/chart/chart.queries.ts';
-import * as documentsQueries from '../../apps/api/src/modules/documents/documents.queries.ts';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -250,16 +249,18 @@ test('Какво правим т. 4: chartQueries.getVatTreatment and listSalesT
   const answered = treatmentsOf(await getVatTreatments(m.token, m.firmaA, INVOICE_ON_1_DEC));
   const standard = answered.find((t) => t.code === 'sale_standard_20');
 
+  const chart = chartQueries();
+  const documents = documentsQueries();
   const result = await inCompanyTx(m.userId, m.firmaA, async (tx) => ({
-    one: await chartQueries.getVatTreatment(tx, standard?.id ?? ''),
-    none: await chartQueries.getVatTreatment(tx, '019b0000-0000-7000-8000-0000000fa119'),
-    registered: await chartQueries.listSalesTreatments(tx, { documentKind: 'invoice', date: '2026-12-01', vatRegistered: true }),
-    notRegistered: await chartQueries.listSalesTreatments(tx, { documentKind: 'invoice', date: '2026-12-01', vatRegistered: false }),
-    beforeTheRows: await chartQueries.listSalesTreatments(tx, { documentKind: 'invoice', date: '2025-12-31', vatRegistered: true }),
-    invoice: await documentsQueries.getDocumentKind(tx, 'invoice', '2026-12-01'),
-    report: await documentsQueries.getDocumentKind(tx, 'sales_report', '2026-12-01'),
-    beforeTheKinds: await documentsQueries.getDocumentKind(tx, 'invoice', '2025-12-31'),
-    unknown: await documentsQueries.getDocumentKind(tx, 'receipt', '2026-12-01'),
+    one: await chart.getVatTreatment(tx, standard?.id ?? ''),
+    none: await chart.getVatTreatment(tx, '019b0000-0000-7000-8000-0000000fa119'),
+    registered: await chart.listSalesTreatments(tx, { documentKind: 'invoice', date: '2026-12-01', vatRegistered: true }),
+    notRegistered: await chart.listSalesTreatments(tx, { documentKind: 'invoice', date: '2026-12-01', vatRegistered: false }),
+    beforeTheRows: await chart.listSalesTreatments(tx, { documentKind: 'invoice', date: '2025-12-31', vatRegistered: true }),
+    invoice: await documents.getDocumentKind(tx, 'invoice', '2026-12-01'),
+    report: await documents.getDocumentKind(tx, 'sales_report', '2026-12-01'),
+    beforeTheKinds: await documents.getDocumentKind(tx, 'invoice', '2025-12-31'),
+    unknown: await documents.getDocumentKind(tx, 'receipt', '2026-12-01'),
   }));
 
   expect(result.one).toMatchObject({

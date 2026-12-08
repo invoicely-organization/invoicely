@@ -59,6 +59,7 @@ export const chartAccounts = app.table(
 
 // The right to a tax credit a treatment gives (ADR-003 §4 `credit`); `none` for every sale.
 export const VAT_CREDITS = ['full', 'none', 'partial'] as const;
+export type VatCredit = (typeof VAT_CREDITS)[number];
 
 // "ДДС третиране" (ADR-003 §4; ADR-006 §1): the rate, the ground printed on the document and where the line goes in the
 // VAT return. `rate_bp` is in basis points, empty when the document carries no rate (without VAT or exempt) and 0 for a

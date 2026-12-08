@@ -408,7 +408,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 Infrastructure (`apps/api/src/common`, not a module): `common/jobs` owns `operations` (INV-87 made the table and
 reads it through `operationsQueries`; INV-86 writes it for `tasks.refresh`, migration 0022) and the queue `jobs.cleanup`;
 `common/idempotency` owns `idempotency_keys`; `common/mail` owns the queue `mail.send`; `common/db` is the database
-client and the transactions. `checks.run` belongs to `checks` but is enqueued only through `enqueueChecks` in
+client and the transactions; `common/reference` (INV-119) gives `inForceOn`, the one condition "this row of a
+reference table is in force on a date" for the queries of the modules. `checks.run` belongs to `checks` but is enqueued only through `enqueueChecks` in
 `common/jobs`.
 
 **Ownership.** Every table and every queue has exactly one owner; only the owner writes the table and handles the queue.

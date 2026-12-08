@@ -45,6 +45,7 @@ export const products = app.table(
 
 // Which documents a kind is for: the purchases, the sales, or both (an invoice is received and issued).
 export const DOCUMENT_KIND_DIRECTIONS = [...DOCUMENT_DIRECTIONS, 'both'] as const;
+export type DocumentKindDirection = (typeof DOCUMENT_KIND_DIRECTIONS)[number];
 
 // "Вид документ" (ADR-003 §4; ADR-006 §1): a kind of DOCUMENT_KINDS of packages/shared with its title and the code of
 // the column „Вид на документа“ of the VAT journals (ППЗДДС: 01 фактура, 03 кредитно известие). A document keeps the
