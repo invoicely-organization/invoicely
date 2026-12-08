@@ -43,7 +43,7 @@ merge.
 2. A screen: find it and its path in `INDEX.md` and `flow-sketches.md` and read the pictures before writing code.
 3. Work in a git worktree on a branch from `origin/main`. Tests first, one per criterion with its number in the name
    (К1, К2, ...), written from the task and the law, not from the code; commit them; then the code until they pass.
-4. Before every push: `pnpm typecheck`, `pnpm lint`, the unit tests (`pnpm exec vitest run`), the build and the tests
+4. Before every push: `pnpm typecheck`, `pnpm lint`, the unit tests (`pnpm test:unit`), the build and the tests
    the task touches. Docker is started only for those. A test of `e2e/*.test.mjs` that starts a database
    (`node --test e2e/<file>.test.mjs`): when the task changes the database, a migration, the start of the api, a
    handler of a queue or `common/jobs`, or `tools/e2e/`. A scenario (`pnpm e2e e2e/scenarios/<file>.spec.ts`; the
@@ -254,14 +254,16 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
   build-storybook` builds it into `apps/web/storybook-static` (git-ignored; `pnpm test` runs the build).
 - `pnpm typecheck`: `tsc` in every workspace.
 - `pnpm lint`: ESLint and dependency-cruiser (`.dependency-cruiser.mjs`); both run, either one makes it red.
-- `pnpm test`: `vitest run` over `packages/**` and `apps/**`, then Chromium (`pnpm e2e:chromium`), the `e2e/` suite
-  on `node --test`, then `pnpm e2e` (needs Docker; outside CI without Docker the scenarios are skipped).
+- `pnpm test`: three scripts one after another: `pnpm test:unit` (`vitest run` over `packages/**` and `apps/**`),
+  `pnpm test:repo` (Chromium, `pnpm e2e:chromium`, then the `e2e/` suite on `node --test`) and `pnpm test:scenarios`
+  (Chromium, then `pnpm e2e`; needs Docker; outside CI without Docker the scenarios are skipped).
 - `pnpm e2e`: the Playwright scenarios against the local stack; `pnpm e2e:staging`: the `@smoke` ones against staging.
 - `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" with the companies "Фирма А
   ЕООД" and "Фирма Б ООД" (made-up ЕИК) through the api
   (`tools/staging/seed.mjs`; idempotent; without the account in the environment or `~/.invoicely/staging-test.env` it
   skips).
-- CI runs `pnpm typecheck`, `pnpm lint` and `pnpm test`; all three must pass on every PR.
+- CI runs `pnpm typecheck`, `pnpm lint` and the three scripts of `pnpm test`, as three jobs side by side (types, lint
+  and `test:unit`; `test:repo`; `test:scenarios`); all must pass on every PR.
 
 ## Modules and data ownership (ADR-011 Модули и собственост на данните)
 

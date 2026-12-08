@@ -36,6 +36,7 @@ import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { freePort } from './support/serve.mjs';
+import { testScript } from './support/scripts.mjs';
 
 const { fetch } = globalThis;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -128,7 +129,7 @@ function scriptClosure(start) {
 // К1: the order in `pnpm test`, the scripts, the config.
 
 test('К1: pnpm test runs vitest, then e2e/**/*.test.mjs, then pnpm e2e', () => {
-  const script = pkg().scripts?.test ?? '';
+  const script = testScript(pkg().scripts ?? {});
   const vitest = script.indexOf('vitest run');
   const nodeTest = script.search(/node --test "e2e\/\*\*\/\*\.test\.mjs"/);
   const e2e = script.search(/pnpm (run )?e2e(?![\w:-])/);

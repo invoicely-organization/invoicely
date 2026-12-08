@@ -31,6 +31,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { testScript } from './support/scripts.mjs';
 import { freePort } from './support/serve.mjs';
 
 const { fetch } = globalThis;
@@ -443,7 +444,7 @@ describe('К11: MSW only in pnpm dev:mock', () => {
 
 test('К12: pnpm test still runs the whole vitest suite and every E2E scenario of e2e/', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const script = String(pkg.scripts?.test ?? '');
+  const script = testScript(pkg.scripts ?? {});
   assert.match(script, /\bvitest run\b/, 'pnpm test no longer runs vitest'); // К12
   assert.match(script, /node --test "?e2e\/\*\*\/\*\.test\.mjs"?/, 'pnpm test no longer runs every e2e/ file'); // К12
 });

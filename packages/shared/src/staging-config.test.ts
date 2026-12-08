@@ -99,7 +99,7 @@ const ALLOWED = [
 // check is the same on every checkout.
 const INV_115_COMMIT = 'e216e0ea31dfbc2092b8cac2f1a3932619f89936'; // PR #23, merged into main
 
-// INV-200 К1: the CI job "types, lint and tests" checks out one commit (actions/checkout@v4 without fetch-depth: 0),
+// INV-200 К1: the CI job "types, lint and unit tests" checks out one commit (actions/checkout@v4 without fetch-depth: 0),
 // so the commit and its parent may be missing. Then the test fetches them from origin; it never skips, and when they
 // still cannot be read it fails.
 function ensureCommitWithParent(sha: string): boolean {

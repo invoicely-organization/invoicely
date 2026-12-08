@@ -1,8 +1,10 @@
 # CI of the product (INV-64): types, lint and tests on every PR and on main, and a secret scan.
 # Agents cannot change workflows (the bot has no Workflows permission and the role guard locks .github/), so this file
-# is the contract the code must meet: Node 22, pnpm 10.34.9 (pinned here, so CI does not change by itself), a
-# pnpm-lock.yaml, and the root scripts typecheck, lint and test.
-# Until the skeleton (package.json) is in, only the secret scan does anything.
+# is the contract the code must meet: Node 22 and pnpm 10.34.9 (pinned in .github/actions/setup, so CI does not change
+# by itself), a pnpm-lock.yaml, and the root scripts typecheck, lint, test:unit, test:repo and test:scenarios.
+# The tests run as three jobs side by side (08.12.2026, Yoan): one job took 16 to 20 minutes, of which the unit tests
+# 1.5, the repo-level tests of e2e/ 6 and the Playwright scenarios 8.5; side by side the wait is the longest of them.
+# `pnpm test` is the same three scripts one after another, so a step added to one of them runs here too.
 name: CI
 
 on:
@@ -16,35 +18,39 @@ concurrency:
 
 jobs:
   checks:
-    name: types, lint and tests
+    name: types, lint and unit tests
     runs-on: ubuntu-latest
-    # 30, not 15: on 01.12.2026 the job took 14.6 minutes (PR #60, 149 Playwright scenarios in 6.2 minutes, up from 116
-    # in 4.7), so the next PR with new scenarios would have hit the limit with nothing wrong in its code.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Types
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test:unit
+
+  repo-tests:
+    name: repo tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Chromium and the tests of e2e/
+        run: pnpm test:repo
+
+  scenarios:
+    name: scenarios
+    runs-on: ubuntu-latest
+    # 30, not 15: on 01.12.2026 the Playwright scenarios took 6.2 minutes (149 of them) and on 07.12.2026 8.4 (221).
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Is the app there yet?
-        id: app
-        run: |
-          if [ -f package.json ]; then echo "present=yes" >> "$GITHUB_OUTPUT"; else echo "present=no" >> "$GITHUB_OUTPUT"; echo "No package.json yet: nothing to check."; fi
-      - uses: actions/setup-node@v4
-        if: steps.app.outputs.present == 'yes'
-        with:
-          node-version: 22
-      - name: Install pnpm and the dependencies
-        if: steps.app.outputs.present == 'yes'
-        run: |
-          npm install -g pnpm@10.34.9
-          pnpm install --frozen-lockfile
-      - name: Types
-        if: steps.app.outputs.present == 'yes'
-        run: pnpm typecheck
-      - name: Lint
-        if: steps.app.outputs.present == 'yes'
-        run: pnpm lint
-      - name: Tests
-        if: steps.app.outputs.present == 'yes'
-        run: pnpm test
+      - uses: ./.github/actions/setup
+      - name: Chromium and the Playwright scenarios against the local stack
+        run: pnpm test:scenarios
 
   secrets:
     name: secret scan
