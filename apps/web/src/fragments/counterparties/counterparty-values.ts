@@ -86,6 +86,11 @@ function relatedDates(related: boolean): Pick<CreateCounterpartyBody, 'relatedPa
   return { relatedPartyFrom: related ? todaySofia() : null, relatedPartyTo: null };
 }
 
+/** Nothing is typed yet in the form of a new counterparty (the type alone is not something to lose). */
+export function isUntouched(values: CounterpartyValues): boolean {
+  return JSON.stringify(values) === JSON.stringify(emptyValues(values.type));
+}
+
 /** The body of POST /counterparties: the type, the name and every field that has a value. */
 export function newCounterpartyOf(values: CounterpartyValues): CreateCounterpartyBody {
   const body: CreateCounterpartyBody = { type: values.type, name: values.name.trim(), ibans: [...values.ibans] };

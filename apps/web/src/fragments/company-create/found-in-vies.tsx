@@ -1,5 +1,5 @@
 import { KeyValue, KeyValueList } from '../../components/key-value-list';
-import type { EikFound } from './eik-step';
+import type { EikFound } from '../../services/companies';
 import { t } from '../../i18n/t';
 
 // What "Намери" gave, at the top of the step "Данни" (INV-210, the table of "Какво правим"; К3, К5, К13): for a found

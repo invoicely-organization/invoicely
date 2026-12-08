@@ -22,7 +22,7 @@ async function orangeButtons(page: import('@playwright/test').Page): Promise<str
   });
 }
 
-test('К1: „Контрагенти“ на staging: от „Още“ се отваря списъкът или „Още няма контрагенти“, с „Добави контрагент“', { tag: '@smoke' }, async ({ page, account }) => {
+test('К1 на staging, „Контрагенти“: от „Още“ се отваря списъкът или „Още няма контрагенти“, с „Добави контрагент“', { tag: '@smoke' }, async ({ page, account }) => {
   test.setTimeout(120_000);
   if (isLocal) {
     const token = await accessToken(account.email, account.password);

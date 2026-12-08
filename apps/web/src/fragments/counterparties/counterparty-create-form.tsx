@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleAlertIcon } from 'lucide-react';
@@ -9,8 +10,10 @@ import { FilterChip } from '../../components/filter-chip';
 import { Label } from '../../components/label';
 import { StatusBadge } from '../../components/status-badge';
 import { toast } from '../../components/toast';
+import { UnsavedChangesGuard } from '../../components/unsaved-changes-guard';
 import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
+import type { EikFound } from '../../services/companies';
 import { counterpartyKeys, type CounterpartyType } from '../../services/counterparties';
 import { createCounterparty } from '../../services/generated';
 import { useIntent } from '../../services/use-intent';
@@ -18,10 +21,9 @@ import { CounterpartyDetailsSummary } from './counterparty-details-summary';
 import { CounterpartyAddressFields, CounterpartyIdFields, CounterpartyTextField, RelatedPartyCheckbox } from './counterparty-fields';
 import { CounterpartyFormFooter, showSaveError } from './counterparty-form-footer';
 import { CounterpartyIbans } from './counterparty-ibans';
-import { emptyValues, fieldErrorsOfValues, newCounterpartyOf } from './counterparty-values';
+import { emptyValues, fieldErrorsOfValues, isUntouched, newCounterpartyOf } from './counterparty-values';
 import { useCounterpartyForm } from './use-counterparty-form';
 import { useEikLookup } from './use-eik-lookup';
-import type { EikFound } from '../company-create/eik-step';
 
 // The fields on the page while the details are collapsed; an error of any other field opens the details.
 const ALWAYS_SHOWN: readonly string[] = ['eik', 'street', 'streetNumber', 'city', 'postalCode'];
@@ -46,6 +48,7 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
   const intent = useIntent(newCounterpartyOf(values));
   const [existingId, setExistingId] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
   const typeLabelId = useId();
   const eikField = useRef<HTMLInputElement>(null);
@@ -108,6 +111,7 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
       queryClient.setQueryData(counterpartyKeys.one(companyId, created.id), created);
       void queryClient.invalidateQueries({ queryKey: counterpartyKeys.lists(companyId) });
       toast(t('counterparties.added', { name: created.name }));
+      flushSync(() => setSaved(true)); // the page is left for the card: nothing typed is lost, so no question
       await navigate({ to: '/c/$companyId/counterparties/$counterpartyId', params: { companyId, counterpartyId: created.id } });
     } catch (error) {
       const existing = error instanceof ApiError && error.code === 'COUNTERPARTY_EXISTS' ? counterpartyExistsDetailsSchema.safeParse(error.details) : null;
@@ -225,6 +229,8 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
         </>
       )}
 
+      {/* What is typed and not saved asks before the page is left (ADR-001 §3). */}
+      <UnsavedChangesGuard dirty={!saved && !isUntouched(values)} />
       <CounterpartyFormFooter form={form} pending={pending} disabled={!started} />
     </form>
   );

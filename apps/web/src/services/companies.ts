@@ -106,3 +106,15 @@ export function useDashboardPages(workspaceId: string | undefined, filters: Dash
 export function prefetchCompany(companyId: string): void {
   prefetch(companyKeys.company(companyId), (signal) => getCompany(companyId, { signal }), READ_ONCE);
 }
+
+/** What the lookup gave for an ЕИК with a right check digit: the VAT number and what VIES knows. */
+export interface EikFound {
+  readonly eik: string;
+  readonly vatNumber: string | null;
+  readonly vies: { readonly status: 'found'; readonly name: string | null; readonly address: string | null } | { readonly status: 'not_found' | 'unavailable' };
+}
+
+// An api that does not answer is the same for the user as a VIES that does not: the data is typed by hand (INV-82 К4).
+export function foundOf(eik: string, answer: EikLookup | null): EikFound {
+  return { eik, vatNumber: answer?.vatNumber ?? null, vies: answer?.vies ?? { status: 'unavailable' } };
+}

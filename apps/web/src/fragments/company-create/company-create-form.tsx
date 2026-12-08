@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CompanyDataStep } from './company-data-step';
-import { type EikFound, EikStep } from './eik-step';
+import type { EikFound } from '../../services/companies';
+import { EikStep } from './eik-step';
 
 interface CompanyCreateFormProps {
   readonly workspaceId: string;

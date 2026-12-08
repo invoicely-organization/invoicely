@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { FormField } from '../../components/form-field';
 import { toast } from '../../components/toast';
+import { UnsavedChangesGuard } from '../../components/unsaved-changes-guard';
 import { ApiError } from '../../helpers/api-error';
 import { formatTimeSofia } from '../../helpers/date';
 import { t } from '../../i18n/t';
@@ -138,6 +139,8 @@ export function CounterpartyEditForm({ companyId, counterparty }: CounterpartyEd
           </AlertDescription>
         </Alert>
       )}
+      {/* A change not saved asks before the card is left (ADR-001 §3). */}
+      <UnsavedChangesGuard dirty={Object.keys(changesOf(base, values)).length > 0} />
       <CounterpartyFormFooter form={form} pending={pending} />
     </form>
   );

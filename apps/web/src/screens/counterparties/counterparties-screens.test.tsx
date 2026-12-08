@@ -722,6 +722,27 @@ describe('Картата на контрагент', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  // ADR-001 §3: a form with changes not saved asks before its page is left.
+  test('a change not saved on the card asks „Имаш незаписани промени. Да ги откажа ли?“ before the page is left; „Остани“ keeps it', async () => {
+    await openCard(ID.edno, 'Клиент Едно ООД');
+    type(field(T.city), 'Варна');
+    await click(main().getByRole('link', { name: T.title }));
+    await waitFor(() => expect(screen.getByText('Имаш незаписани промени. Да ги откажа ли?')).toBeTruthy(), WAIT);
+    await click(screen.getByRole('button', { name: 'Остани' }));
+    expect(window.location.pathname).toBe(cardPath(ID.edno));
+    expect((field(T.city) as HTMLInputElement).value).toBe('Варна');
+  });
+
+  test('what is typed on „Нов контрагент“ asks before the page is left; an empty form does not', async () => {
+    await openNew();
+    type(field(T.eik), '9990');
+    await click(main().getByRole('link', { name: T.title }));
+    await waitFor(() => expect(screen.getByText('Имаш незаписани промени. Да ги откажа ли?')).toBeTruthy(), WAIT);
+    await click(screen.getByRole('button', { name: 'Откажи промените' }));
+    await waitFor(() => expect(window.location.pathname).toBe(listPath()), WAIT);
+    expect(screen.queryByText('Имаш незаписани промени. Да ги откажа ли?')).toBeNull();
+  });
+
   test('the four states of the card: loading, not found (empty), error with „Опитай пак“, data', async () => {
     let fails = true;
     server.use(

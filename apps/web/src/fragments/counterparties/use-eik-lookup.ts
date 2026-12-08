@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { EIK_FORMAT, isValidEik } from '@invoicely/shared';
 import { lookupEik } from '../../services/generated';
-import { foundOf, type EikFound } from '../company-create/eik-step';
+import { foundOf, type EikFound } from '../../services/companies';
 
 interface EikLookupState {
   /** The answer for the ЕИК that is in the field now; null before one, while it is asked and for a wrong ЕИК. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { EikLookup } from '../../services/companies';
+import { foundOf, type EikFound, type EikLookup } from '../../services/companies';
 import { lookupEik } from '../../services/generated';
 import { FormField } from '../../components/form-field';
 import { Button } from '../../components/button';
@@ -12,18 +12,6 @@ const EIK_FORMAT = /^\d{9}(\d{4})?$/;
 // "Намери", К2).
 type EikError = 'required' | 'invalid';
 const ERROR_TEXT: Readonly<Record<EikError, string>> = { required: t('companyCreate.required'), invalid: t('companyCreate.invalidEik') };
-
-/** What "Намери" gave for an ЕИК with a right check digit: the VAT number and what VIES knows. */
-export interface EikFound {
-  readonly eik: string;
-  readonly vatNumber: string | null;
-  readonly vies: { readonly status: 'found'; readonly name: string | null; readonly address: string | null } | { readonly status: 'not_found' | 'unavailable' };
-}
-
-// An api that does not answer is the same for the user as a VIES that does not: the data is typed by hand (INV-82 К4).
-export function foundOf(eik: string, answer: EikLookup | null): EikFound {
-  return { eik, vatNumber: answer?.vatNumber ?? null, vies: answer?.vies ?? { status: 'unavailable' } };
-}
 
 interface EikStepProps {
   readonly onFound: (found: EikFound) => void;
