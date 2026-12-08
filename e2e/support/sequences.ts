@@ -11,13 +11,16 @@
 //   of INV-161 is built on answer 1 for a sequence with no start number; so does the api (the task's К1 and К2 say 0,
 //   which the schema of the contract refuses).
 // - InvoicingService.takeNumber(tx, kind) and invoicingQueries.getSequence, lastIssued take the CompanyTx of the caller.
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import process from 'node:process';
 import { expect } from '@playwright/test';
-import { Clock } from '../../apps/api/src/common/clock/clock.ts';
-import { Database } from '../../apps/api/src/common/db/database.ts';
-import { InvoicingService } from '../../apps/api/src/modules/invoicing/invoicing.service.ts';
+import type * as ClockFile from '../../apps/api/src/common/clock/clock.ts';
+import type * as DatabaseFile from '../../apps/api/src/common/db/database.ts';
+import type * as InvoicingServiceFile from '../../apps/api/src/modules/invoicing/invoicing.service.ts';
 import { call, type Answer } from './companies';
 import { query } from './db';
-import { dbUrl } from './env';
+import { dbUrl, repoRoot } from './env';
 
 // The texts of the task (К3, К4, К7) and of the contract of INV-160 (К5).
 export const SEQ = {
@@ -123,9 +126,20 @@ export async function issuedNumbersOf(companyId: string): Promise<number[]> {
   return rows.map((r) => r.number);
 }
 
+// A file of the api the stack runs: the build of the code of the PR (tools/e2e/stack.mjs builds it into
+// apps/api/.e2e-api-<run>). The classes of Nest are loaded from there, as the api itself loads them: Playwright does
+// not read their decorators from the source.
+function apiBuild<T>(file: string): T {
+  const dir = join(repoRoot(), 'apps/api', `.e2e-api-${process.env.E2E_RUN_ID ?? ''}`);
+  return createRequire(join(repoRoot(), 'apps/api/package.json'))(join(dir, file)) as T;
+}
+
 // The service of module invoicing as the issuing of INV-167 will hold it. `takeNumber` works in the CompanyTx it is
 // given, so the Database of the service opens no connection here.
-export function invoicingService(): InvoicingService {
+export function invoicingService(): InvoicingServiceFile.InvoicingService {
+  const { InvoicingService } = apiBuild<typeof InvoicingServiceFile>('modules/invoicing/invoicing.service.js');
+  const { Database } = apiBuild<typeof DatabaseFile>('common/db/database.js');
+  const { Clock } = apiBuild<typeof ClockFile>('common/clock/clock.js');
   return new InvoicingService(new Database(dbUrl(), 0), new Clock(false));
 }
 
