@@ -314,6 +314,16 @@ the habits that keep a review to one round.
 - The menu of a firm (INV-109): every point and row is in `fragments/company-nav/company-nav-items.ts` (label, address,
   place `bar`, `more` or `phone`, sentence, `enabled`, `phone`); the task that connects a section turns its row on.
   „Още“ and „Меню“ are panels from the right (`components/sheet`). A firm opens on „Задачи“ (`companyHomePath`).
+- The counterparties of a firm (INV-223, against the api of INV-143; the row „Контрагенти“ of „Още“): three pages,
+  `screens/counterparties` (the list at `/c/$companyId/counterparties`, the search in the address as `?q=`),
+  `screens/counterparty-new` (`.../new`) and `screens/counterparty-card` (`.../$counterpartyId`), routes in
+  `app/routes/counterparties.tsx`, requests and cache keys in `services/counterparties.ts`. Their parts are in
+  `fragments/counterparties`: the two forms share the state (`use-counterparty-form.ts`), the fields
+  (`counterparty-fields.tsx`, `counterparty-ibans.tsx`, the collapsed line `counterparty-details-summary.tsx`) and
+  `counterparty-values.ts`, which asks the rules of the contract (`createCounterpartySchema`) and makes the body of the
+  POST and the changed fields of the PATCH; `use-eik-lookup.ts` is the lookup by ЕИК, `counterparty-vies-check.tsx` the
+  check in VIES of the card. `CounterpartyPicker` (`counterparty-picker.tsx`) is the choice of a counterparty for the
+  forms of the documents („Нова фактура“). The names of the countries are in `helpers/countries.ts`.
 - The parts of the lists (INV-109, `components`): `DataTable` (TanStack Table; `empty` required; the skeleton
   after 200 ms; the error with the number of the request; virtual over 100 rows, `onLoadMore` near the end; the row
   „Общо“ from `totals` of the server; a row opens with a click or Enter; the search is `SearchField`), `MoneyCell` and

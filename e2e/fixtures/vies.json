@@ -1,5 +1,5 @@
 {
-  "_comment": "INV-94 К7: the answers of the fake VIES, by VAT number (the prefix of the member state and the number: BG + ЕИК, DE + ...); \"*\" answers every other number. The fake answers GET {VIES_URL}/rest-api/ms/{prefix}/vat/{number} (the VIES REST shape) with the record's status and body. Made-up data only: 204567893 is Фирма Г (doc \"Регресионни сценарии (E2E)\", S-03), with a valid check digit. INV-82: 207345613 is Фирма Д (no data, S-04 step 1), 208456125 is Фирма Е (an error, S-04 step 3), 209234565 answers only after `delayMs` (INV-82 К4: VIES does not answer within 5 seconds; the fake waits delayMs before it answers). INV-143: DE999000138 is Kunde GmbH (valid, К9), DE999000152 is not valid (К9), DE999000161 answers with an error and DE999000179 only after `delayMs` (К10: VIES does not answer within 5 seconds).",
+  "_comment": "INV-94 К7: the answers of the fake VIES, by VAT number (the prefix of the member state and the number: BG + ЕИК, DE + ...); \"*\" answers every other number. The fake answers GET {VIES_URL}/rest-api/ms/{prefix}/vat/{number} (the VIES REST shape) with the record's status and body. Made-up data only: 204567893 is Фирма Г (doc \"Регресионни сценарии (E2E)\", S-03), with a valid check digit. INV-82: 207345613 is Фирма Д (no data, S-04 step 1), 208456125 is Фирма Е (an error, S-04 step 3), 209234565 answers only after `delayMs` (INV-82 К4: VIES does not answer within 5 seconds; the fake waits delayMs before it answers). INV-143: DE999000138 is Kunde GmbH (valid, К9), DE999000152 is not valid (К9), DE999000161 answers with an error and DE999000179 only after `delayMs` (К10: VIES does not answer within 5 seconds). INV-223: 999000113 is Клиент Едно ООД (S-30 step 3); 999000145 has no record, so \"*\" answers it as not valid (S-30 step 6).",
   "BG207345613": {
     "status": 200,
     "body": {
@@ -41,6 +41,19 @@
       "address": "ул. Тестова 1, 1000 София",
       "requestIdentifier": "",
       "vatNumber": "204567893",
+      "viesApproximate": { "name": "---", "street": "---", "postalCode": "---", "city": "---", "companyType": "---", "matchName": 3, "matchStreet": 3, "matchPostalCode": 3, "matchCity": 3, "matchCompanyType": 3 }
+    }
+  },
+  "BG999000113": {
+    "status": 200,
+    "body": {
+      "isValid": true,
+      "requestDate": "2026-11-30T08:00:00.000Z",
+      "userError": "VALID",
+      "name": "Клиент Едно ООД",
+      "address": "ул. Тестова 5, 1000 София",
+      "requestIdentifier": "",
+      "vatNumber": "999000113",
       "viesApproximate": { "name": "---", "street": "---", "postalCode": "---", "city": "---", "companyType": "---", "matchName": 3, "matchStreet": 3, "matchPostalCode": 3, "matchCity": 3, "matchCompanyType": 3 }
     }
   },

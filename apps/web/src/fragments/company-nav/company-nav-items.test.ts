@@ -1,6 +1,6 @@
 // INV-109: the points and rows of the menu of a company, all in one file (company-nav-items.ts). Each has a label, an
 // address, a place (`bar`, `more` or `phone`), a sentence (the rows of a panel), `enabled` and `phone`. On are „Табло“,
-// „Задачи“ and the rows marked "тук" in the task; „Документи“, „Продажби“, „Контрагенти“ and „Продукти и услуги“ are
+// „Задачи“ and the rows marked "тук" in the task; „Документи“, „Продажби“ and „Продукти и услуги“ are
 // described, but off. The menu itself (К10, К11, К14, К15, К19, К23) is tested in
 // apps/web/src/screens/app-layout/app-layout.test.tsx.
 //
@@ -22,7 +22,7 @@ const BAR = [
 const MORE = [
   ['Данни на фирмата', 'Име, ЕИК, ДДС и адрес', '/c/$companyId', true],
   ['Срокове', 'Законовите срокове и напомнянията', '/c/$companyId/deadlines', true],
-  ['Контрагенти', 'Клиенти и доставчици', '/c/$companyId/counterparties', false],
+  ['Контрагенти', 'Клиенти и доставчици', '/c/$companyId/counterparties', true], // INV-223 К1
   ['Продукти и услуги', 'Какво продава фирмата и на каква цена', '/c/$companyId/products', false],
   ['Номерация', 'Началните номера на фактурите и протоколите', '/c/$companyId/numbering', true],
   ['Банкови сметки', 'Сметките, които излизат във фактурите', '/c/$companyId#bank-accounts', true],
@@ -36,7 +36,7 @@ test('К10, К11: the points of the bar, in their order, with their addresses; �
   expect(of('bar').map((item) => [item.label, item.to, item.enabled])).toEqual(BAR.map((row) => [...row]));
 });
 
-test('К14, К15: the rows of „Още“, in their order, each with its sentence and address; „Контрагенти“ and „Продукти и услуги“ are off', () => {
+test('К14, К15: the rows of „Още“, in their order, each with its sentence and address; „Продукти и услуги“ is off', () => {
   expect(of('more').map((item) => [item.label, item.hint, item.to, item.enabled])).toEqual(MORE.map((row) => [...row]));
 });
 

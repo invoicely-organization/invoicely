@@ -5,7 +5,7 @@
 // INV-116: the api has no document routes and no /categories yet (INV-128).
 // INV-135: the api has no /company-memory yet (INV-145).
 // INV-150: the api has no products routes yet (INV-156).
-// INV-132: the api has no counterparties routes yet (INV-143); GET /registry/eik/{eik} is answered by the api (INV-82).
+// INV-223: the counterparties are connected (the api of INV-143 answers them, and GET /registry/eik/{eik} since INV-82).
 export const enabledResources: readonly string[] = [
   'vat-treatments',
   'fx-rates',
@@ -16,5 +16,4 @@ export const enabledResources: readonly string[] = [
   'categories',
   'company-memory',
   'products',
-  'counterparties',
 ];
