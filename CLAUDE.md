@@ -187,7 +187,9 @@ the habits that keep a review to one round.
     the last one; `q` in the code and the name; one code once in a company, 409 `PRODUCT_CODE_EXISTS`; a PATCH is
     checked on the product after the change, a service always has `cn8_code` `00000000`; `next-code` is the largest
     number among the codes plus 1; the price is `numeric(18,4)` and text in the api, never a float; no DELETE, a
-    product is stopped with `isActive`), and `documentsQueries.getProduct`, `listProductsByIds`.
+    product is stopped with `isActive`), and `documentsQueries.getProduct`, `listProductsByIds`, and, INV-119,
+    `getDocumentKind(tx, code, date)` (the kind of a document in the version of that date, with its code in the VAT
+    journals, from the reference table `document_kinds`).
     `modules/invoicing` (INV-162, L1; ADR-009): the routes
     `listSequences` and `setSequenceStartNumber` under `/companies/{companyId}/sequences` (the three sequences of
     `SEQUENCE_KINDS`; a sequence has a row in `number_sequences` only once its start number is set or it knows a
@@ -204,7 +206,14 @@ the habits that keep a review to one round.
     months and the fiscal year (`modules/periods`, `createForCompany`), and a new start date makes the months and the
     year again while the company has no records, else 422 `START_DATE_LOCKED` (INV-83);
     `GET /companies/{companyId}/periods` and `GET /companies/{companyId}/chart-accounts` read them (registry routes; no
-    route writes the chart). The bank accounts of a company (INV-92, `bank_accounts` of `modules/companies`,
+    route writes the chart). The VAT treatments of the sales (INV-119, `modules/chart`, the reference table
+    `vat_treatments` with the rate, the ground and the cells of the VAT return): the registry route `listVatTreatments`,
+    `GET /companies/{companyId}/vat-treatments?documentKind=&date=` (what a document of this kind may carry on this
+    date: the rule `salesTreatmentCodes` of `@invoicely/domain/vat`, the version in force on the date; a company not
+    registered for VAT that day gets only `sale_not_registered` for an invoice and a note and nothing for a protocol
+    and a report), and `chartQueries.getVatTreatment`, `listSalesTreatments`; chart may not import companies, so
+    `CompaniesModule` gives it the reader of the VAT registration at start (`ChartService.useCompanyVatRegistration`,
+    `companiesQueries.vatRegistration`). The bank accounts of a company (INV-92, `bank_accounts` of `modules/companies`,
     `BankAccountsService`): the registry routes `listBankAccounts`, `createBankAccount` (Idempotency-Key),
     `updateBankAccount` (the bank and `isDefault`; another IBAN or currency is 422 `BANK_ACCOUNT_FIELD_LOCKED`) and
     `removeBankAccount` under `/companies/{companyId}/bank-accounts`; each account and its sub-account of 503 (EUR) or
@@ -268,19 +277,22 @@ the habits that keep a review to one round.
   „Днес“ (`companySummary`, `compareDashboardCompanies`; INV-88); `calendar.deadlineMove` says why a deadline moved.
   The rules of a start date (`checkStartDate`, `companyStartSchema`) are in `packages/shared`, for the api and the web;
   so are the check of the ЕИК and the Bulgarian VAT number (`eik.ts`, `isValidEik`, `vatNumberOf`; `domain/vat` gives
-  them on, INV-132).
+  them on, INV-132). `vat` also holds the rule of the sales (INV-119): which VAT treatments a kind of document may carry
+  (`SALES_TREATMENT_CODES`, `salesTreatmentCodes(documentKind, vatRegistered)`) and whether a company is registered for
+  VAT on a date (`isVatRegisteredOn`).
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`,
   `@invoicely/db/counterparties` (its foreign keys between its tables are by `(company_id, id)`, ADR-003 §1),
-  `@invoicely/db/documents` (`products`, INV-156),
+  `@invoicely/db/documents` (`products`, INV-156; `document_kinds`, INV-119),
   `@invoicely/db/invoicing` (`number_sequences`, `issued_numbers`; a number is a `bigint`), and
   `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
   setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на
   данните)
-  - Reference tables (ADR-006 Справочни данни с дати; today `deadline_rules`, `holidays` in `@invoicely/db/periods` and
-    `chart_templates` in `@invoicely/db/chart`, whose rows are `reference/chart_templates.csv`, INV-77 and INV-79):
+  - Reference tables (ADR-006 Справочни данни с дати; today `deadline_rules`, `holidays` in `@invoicely/db/periods`,
+    `chart_templates` in `@invoicely/db/chart`, whose rows are `reference/chart_templates.csv`, INV-77 and INV-79, and,
+    INV-119, `vat_treatments` in `@invoicely/db/chart` and `document_kinds` in `@invoicely/db/documents`):
     the common columns from `referenceColumns()`, a line in `src/reference-tables.ts`, and in the migration
     `CALL app.make_reference_table('<table>')` (the trigger that allows only `valid_to` and `superseded_by_id` once
     from empty, the EXCLUDE on btree_gist, SELECT only for `app_api` and `app_worker`, a read-only policy, the audit

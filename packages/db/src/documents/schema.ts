@@ -1,10 +1,11 @@
-// The tables of module documents (ADR-011, L1). Today `products` (INV-156; ADR-003 §5); `documents` and
+// The tables of module documents (ADR-011, L1). Today `products` (INV-156; ADR-003 §5) and the reference table
+// `document_kinds` (INV-119; ADR-003 §4; the rows are packages/db/reference/document_kinds.json); `documents` and
 // `document_lines` come with INV-166. The foreign key to app.companies, RLS, the grants and the audit trigger are in
 // the SQL migration, so this schema does not import the tables of another module.
-import { PRODUCT_CODE_MAX_LENGTH, PRODUCT_KINDS, PRODUCT_NAME_MAX_LENGTH, SERVICE_CN8_CODE, UNITS } from '@invoicely/shared';
+import { DOCUMENT_DIRECTIONS, PRODUCT_CODE_MAX_LENGTH, PRODUCT_KINDS, PRODUCT_NAME_MAX_LENGTH, SERVICE_CN8_CODE, UNITS } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { boolean, check, numeric, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { app, editableRowColumns, oneOf } from '../app-schema.js';
+import { app, editableRowColumns, oneOf, referenceColumns } from '../app-schema.js';
 
 // "Продукт" (ADR-003 §5; ADR-012 §1 т. 6): the goods or the service a line of an issued document points to, with the
 // code and the unit SAF-T asks for. One code once in a company; the same code in another company is allowed (INV-156
@@ -39,5 +40,25 @@ export const products = app.table(
     ),
     check('products_unit_code_check', oneOf(t.unitCode, UNITS.map((u) => u.code))),
     check('products_default_unit_price_check', sql`${sql.identifier(t.defaultUnitPrice.name)} >= 0`),
+  ],
+);
+
+// Which documents a kind is for: the purchases, the sales, or both (an invoice is received and issued).
+export const DOCUMENT_KIND_DIRECTIONS = [...DOCUMENT_DIRECTIONS, 'both'] as const;
+
+// "Вид документ" (ADR-003 §4; ADR-006 §1): a kind of DOCUMENT_KINDS of packages/shared with its title and the code of
+// the column „Вид на документа“ of the VAT journals (ППЗДДС: 01 фактура, 03 кредитно известие). A document keeps the
+// code of the version of its kind (ADR-006 §3).
+export const documentKinds = app.table(
+  'document_kinds',
+  {
+    ...referenceColumns(),
+    title: text('title').notNull(),
+    direction: text('direction', { enum: DOCUMENT_KIND_DIRECTIONS }).notNull(),
+    napDocTypeCode: text('nap_doc_type_code').notNull(),
+  },
+  (t) => [
+    check('document_kinds_direction_check', oneOf(t.direction, DOCUMENT_KIND_DIRECTIONS)),
+    check('document_kinds_nap_doc_type_code_check', sql`${sql.identifier(t.napDocTypeCode.name)} ~ '^[0-9]{2}$'`),
   ],
 );

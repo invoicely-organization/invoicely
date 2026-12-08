@@ -225,6 +225,27 @@
       "when": 1796766578939,
       "tag": "0031_products_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796767538989,
+      "tag": "0032_sales_reference_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796767543994,
+      "tag": "0033_sales_reference_tables_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796767544984,
+      "tag": "0034_ref_document_kinds_vat_treatments",
+      "breakpoints": true
     }
   ]
 }
