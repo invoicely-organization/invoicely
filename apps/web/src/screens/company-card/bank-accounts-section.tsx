@@ -4,7 +4,7 @@ import { MakeDefaultButton } from '../../features/bank-account-default';
 import { AddBankAccountButton, EditBankAccountButton } from '../../features/bank-account-edit';
 import { RemoveBankAccountButton } from '../../features/bank-account-remove';
 import { PageState } from '../../shared/components';
-import { companyCardTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // The anchor of the section: the row „Банкови сметки“ of „Още“ (INV-109) leads to /c/{companyId}#bank-accounts; the
 // section has no address of its own (INV-92 К18).
@@ -23,11 +23,11 @@ export function BankAccountsSection({ companyId }: BankAccountsSectionProps) {
 
   let body;
   if (accounts.isError) {
-    body = <PageState kind="error" title={companyCardTexts.bankAccountsLoadError} onRetry={() => void accounts.refetch()} />;
+    body = <PageState kind="error" title={t('companyCard.bankAccountsLoadError')} onRetry={() => void accounts.refetch()} />;
   } else if (accounts.data === undefined) {
     body = <PageState kind="loading" />;
   } else if (accounts.data.items.length === 0) {
-    body = <PageState kind="empty" title={companyCardTexts.noBankAccounts} />;
+    body = <PageState kind="empty" title={t('companyCard.noBankAccounts')} />;
   } else {
     body = (
       <ul className="flex flex-col divide-y overflow-hidden rounded-3xl bg-card">
@@ -52,7 +52,7 @@ export function BankAccountsSection({ companyId }: BankAccountsSectionProps) {
     <section id={BANK_ACCOUNTS_ANCHOR} aria-labelledby={headingId} className="flex scroll-mt-6 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={headingId} className="font-display text-xl font-bold leading-tight">
-          {companyCardTexts.bankAccounts}
+          {t('companyCard.bankAccounts')}
         </h2>
         <AddBankAccountButton companyId={companyId} />
       </div>

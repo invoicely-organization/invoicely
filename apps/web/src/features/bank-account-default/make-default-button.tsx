@@ -5,7 +5,7 @@ import { ApiError } from '../../shared/api';
 import { useUpdateBankAccount } from '../../shared/api/generated';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
-import { bankAccountDefaultTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface MakeDefaultButtonProps {
   readonly companyId: string;
@@ -27,9 +27,9 @@ export function MakeDefaultButton({ companyId, account }: MakeDefaultButtonProps
     setPending(true);
     try {
       await mutation.mutateAsync({ companyId, bankAccountId: account.id, data: { isDefault: true, version: account.version } });
-      toast(t.done(shortIban(account.iban)));
+      toast(t('bankAccountDefault.done', { shortIban: shortIban(account.iban) }));
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t.notDone);
+      toast.error(error instanceof ApiError ? error.message : t('bankAccountDefault.notDone'));
     } finally {
       await queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) });
       inFlight.current = false;
@@ -39,7 +39,7 @@ export function MakeDefaultButton({ companyId, account }: MakeDefaultButtonProps
 
   return (
     <Button type="button" variant="link" size="sm" className="px-0" aria-busy={pending} onClick={() => void makeDefault()}>
-      {t.makeDefault}
+      {t('bankAccountDefault.makeDefault')}
     </Button>
   );
 }

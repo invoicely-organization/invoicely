@@ -5,14 +5,14 @@ import { Card } from '../../shared/ui/card';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '../../shared/ui/table';
 import { VirtualTableBody } from '../../shared/ui/virtual-table-body';
 import { nextActionText } from './labels';
-import { dashboardTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 // „Отвори“: the dark button to „Задачи“ of the firm; the click is its own, not also the row's.
 function OpenLink({ companyId }: { readonly companyId: string }) {
   return (
     <Button asChild variant="inverse" size="sm">
       <Link to="/c/$companyId/tasks" params={{ companyId }} onClick={(event) => event.stopPropagation()}>
-        {t.open}
+        {t('dashboard.open')}
       </Link>
     </Button>
   );
@@ -32,13 +32,13 @@ export function CompanyTable({ companies, onNearEnd }: CompanyTableProps) {
   const navigate = useNavigate();
   return (
     <Card className="px-card">
-      <Table aria-label={t.listLabel}>
+      <Table aria-label={t('dashboard.listLabel')}>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead>{t.firm}</TableHead>
-            <TableHead>{t.left}</TableHead>
+            <TableHead>{t('dashboard.firm')}</TableHead>
+            <TableHead>{t('dashboard.left')}</TableHead>
             <TableHead className="hidden md:table-cell">
-              <span className="sr-only">{t.open}</span>
+              <span className="sr-only">{t('dashboard.open')}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -55,7 +55,7 @@ export function CompanyTable({ companies, onNearEnd }: CompanyTableProps) {
             >
               <TableCell className="whitespace-normal">
                 <div className="font-semibold wrap-break-word">{c.companyName}</div>
-                <div className="font-mono text-xs text-muted-foreground">{t.eik(c.eik)}</div>
+                <div className="font-mono text-xs text-muted-foreground">{t('dashboard.eik', { eik: c.eik })}</div>
               </TableCell>
               <TableCell className="whitespace-normal">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

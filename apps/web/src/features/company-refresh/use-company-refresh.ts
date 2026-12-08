@@ -4,7 +4,7 @@ import { taskKeys, useCompanyState } from '../../entities/task';
 import { ApiError, jobPollInterval, useIntent } from '../../shared/api';
 import { getGetJobQueryKey, useGetJob, useRefreshCompany } from '../../shared/api/generated';
 import { toast } from '../../shared/ui/sonner';
-import { companyRefreshTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 // Why the last refresh did not pass: the code and the message of the failed job, or of the refused request.
 export interface RefreshFailure {
@@ -64,8 +64,8 @@ export function useCompanyRefresh(companyId: string): CompanyRefresh {
     complete();
     // The new time reads the deadlines and the tasks again (the effect above); a failed job keeps the old one.
     void queryClient.invalidateQueries({ queryKey: taskKeys.state(companyId) });
-    if (status === 'failed') setFailure({ code: jobError?.code ?? '', message: jobError?.message ?? t.failed });
-    else toast(t.checked);
+    if (status === 'failed') setFailure({ code: jobError?.code ?? '', message: jobError?.message ?? t('companyRefresh.failed') });
+    else toast(t('companyRefresh.checked'));
   }, [companyId, complete, jobError, jobId, queryClient, status]);
 
   function start(): void {

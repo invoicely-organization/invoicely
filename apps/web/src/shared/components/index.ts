@@ -53,4 +53,4 @@ export type { DataTableColumn, DataTableEmpty, DataTableError, DataTableProps, D
 export { MoneyCell } from './money-cell';
 export { StatusBadge } from './status-badge';
 export type { StatusTone } from './status-badge';
-export { monthTitle, weekdayName, weekdayShort } from './texts';
+export { monthTitle, weekdayName, weekdayShort } from './calendar-names';

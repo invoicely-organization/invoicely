@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Badge } from '../../shared/ui/badge';
 import type { BankAccount } from './bank-account-queries';
 import { groupedIban } from './iban-text';
-import { bankAccountTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface BankAccountRowProps {
   readonly account: BankAccount;
@@ -19,10 +19,10 @@ export function BankAccountRow({ account, actions }: BankAccountRowProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="font-mono font-semibold tabular-nums">{groupedIban(account.iban)}</span>
         <span className="truncate text-sm text-muted-foreground">
-          {bankAccountTexts.subtitle(account.bankName, account.currency)}
+          {t('bankAccount.subtitle', { bankName: account.bankName, currency: account.currency })}
         </span>
       </div>
-      {account.isDefault && <Badge variant="secondary">{bankAccountTexts.isDefault}</Badge>}
+      {account.isDefault && <Badge variant="secondary">{t('bankAccount.isDefault')}</Badge>}
       {actions !== undefined && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
     </li>
   );

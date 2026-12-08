@@ -9,7 +9,7 @@ import { Button } from '../../shared/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../../shared/ui/dialog';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
-import { companyTransferTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface TransferRequestDialogProps {
   readonly companyId: string;
@@ -50,13 +50,13 @@ export function TransferRequestDialog({ companyId, companyName }: TransferReques
         queryClient.setQueryData(transferKeys.ofCompany(companyId), { items: [created], nextCursor: null });
         void queryClient.invalidateQueries({ queryKey: transferKeys.ofCompany(companyId) });
         onOpenChange(false);
-        toast.success(companyTransferTexts.sent(created.toEmail));
+        toast.success(t('companyTransfer.sent', { email: created.toEmail }));
       } catch (failure) {
         // A message of the api is Bulgarian and shown as it is (ADR-001 §14); anything else (a network failure) gets ours.
         setError(
           failure instanceof ApiError
             ? (failure.fields.find((f) => f.path === 'email')?.message ?? failure.message)
-            : companyTransferTexts.failed,
+            : t('companyTransfer.failed'),
         );
       }
     });
@@ -71,17 +71,17 @@ export function TransferRequestDialog({ companyId, companyName }: TransferReques
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <Button type="button" variant="link" className="self-start px-0">
-          {companyTransferTexts.move}
+          {t('companyTransfer.move')}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{companyTransferTexts.move}</DialogTitle>
-          <DialogDescription>{companyTransferTexts.intro(companyName)}</DialogDescription>
+          <DialogTitle>{t('companyTransfer.move')}</DialogTitle>
+          <DialogDescription>{t('companyTransfer.intro', { company: companyName })}</DialogDescription>
         </DialogHeader>
         <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
           {/* Not "email": the form of the data of the company under the dialog has a field of that name. */}
-          <FormField name="transfer-email" label={companyTransferTexts.email} error={error}>
+          <FormField name="transfer-email" label={t('companyTransfer.email')} error={error}>
             <Input
               type="email"
               autoComplete="off"
@@ -93,8 +93,8 @@ export function TransferRequestDialog({ companyId, companyName }: TransferReques
             />
           </FormField>
           <DialogActions
-            actionLabel={companyTransferTexts.send}
-            cancelLabel={companyTransferTexts.close}
+            actionLabel={t('companyTransfer.send')}
+            cancelLabel={t('companyTransfer.close')}
             pending={once.pending}
             onCancel={() => onOpenChange(false)}
           />

@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { RegistrationForm } from '../../features/registration';
 import { Button } from '../../shared/ui/button';
 import { Card, CardContent, CardHeader } from '../../shared/ui/card';
-import { registrationScreenTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface RegistrationScreenProps {
   // The address to come back to after the confirmation and the login (INV-85: the link of an invitation).
@@ -16,12 +16,12 @@ export function RegistrationScreen({ redirect }: RegistrationScreenProps) {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <h1 className="text-2xl font-extrabold tracking-tight">{registrationScreenTexts.title}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight">{t('registrationScreen.title')}</h1>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <RegistrationForm returnTo={redirect} />
         <Button asChild variant="link" className="self-center px-0">
-          <Link to="/login" search={redirect === undefined ? {} : { redirect }}>{registrationScreenTexts.toLogin}</Link>
+          <Link to="/login" search={redirect === undefined ? {} : { redirect }}>{t('registrationScreen.toLogin')}</Link>
         </Button>
       </CardContent>
     </Card>

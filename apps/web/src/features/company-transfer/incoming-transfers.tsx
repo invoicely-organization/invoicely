@@ -9,7 +9,7 @@ import { Badge } from '../../shared/ui/badge';
 import { Button } from '../../shared/ui/button';
 import { Card, CardContent } from '../../shared/ui/card';
 import { toast } from '../../shared/ui/sonner';
-import { companyTransferTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface IncomingTransfersProps {
   readonly workspaceId: string | undefined;
@@ -21,7 +21,7 @@ interface IncomingTransfersProps {
 export function IncomingTransfers({ workspaceId }: IncomingTransfersProps) {
   const list = usePendingTransfersInto(workspaceId);
   if (list.isError) {
-    return <PageState kind="error" title={companyTransferTexts.requestsLoadError} onRetry={() => void list.refetch()} />;
+    return <PageState kind="error" title={t('companyTransfer.requestsLoadError')} onRetry={() => void list.refetch()} />;
   }
   const items = list.data?.items ?? [];
   if (workspaceId === undefined || items.length === 0) return null;
@@ -57,9 +57,9 @@ function TransferRequestRow({ workspaceId, transfer }: TransferRequestRowProps) 
       try {
         await send(workspaceId, transfer.id, { version: transfer.version }, { 'Idempotency-Key': intent.key });
         intent.complete();
-        toast.success(accepted ? companyTransferTexts.accepted(transfer.companyName) : companyTransferTexts.declined);
+        toast.success(accepted ? t('companyTransfer.accepted', { company: transfer.companyName }) : t('companyTransfer.declined'));
       } catch (failure) {
-        toast.error(failure instanceof ApiError ? failure.message : companyTransferTexts.failed);
+        toast.error(failure instanceof ApiError ? failure.message : t('companyTransfer.failed'));
       }
       // ADR-001 §4: the requests of the workspace and, after a move, the list of its companies.
       await Promise.all([
@@ -73,18 +73,18 @@ function TransferRequestRow({ workspaceId, transfer }: TransferRequestRowProps) 
     <Card variant="outlined">
       <CardContent className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="font-semibold">{companyTransferTexts.rowTitle(transfer.companyName, transfer.fromWorkspaceName)}</p>
+          <p className="font-semibold">{t('companyTransfer.rowTitle', { company: transfer.companyName, workspace: transfer.fromWorkspaceName })}</p>
           <p className="text-sm text-muted-foreground">
-            {companyTransferTexts.requestedAt(formatDateSofia(transfer.requestedAt), formatTimeSofia(transfer.requestedAt))}
+            {t('companyTransfer.requestedAt', { date: formatDateSofia(transfer.requestedAt), time: formatTimeSofia(transfer.requestedAt) })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="warning">{companyTransferTexts.chip}</Badge>
+          <Badge variant="warning">{t('companyTransfer.chip')}</Badge>
           <Button type="button" variant="outline" aria-disabled={once.pending} onClick={() => void answer(true)}>
-            {companyTransferTexts.accept}
+            {t('companyTransfer.accept')}
           </Button>
           <Button type="button" variant="outline" aria-disabled={once.pending} onClick={() => void answer(false)}>
-            {companyTransferTexts.decline}
+            {t('companyTransfer.decline')}
           </Button>
         </div>
       </CardContent>

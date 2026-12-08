@@ -4,7 +4,7 @@ import { XIcon } from 'lucide-react';
 import { DialogOverlay } from './dialog';
 import { IconButton } from './icon-button';
 import { cn } from './utils';
-import { uiTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // The panel that slides in from the right (shadcn/ui Sheet, on the Dialog of Radix; INV-109: „Още“ and „Меню“ of the
 // menu of a company, Yoan's "сгъващо се меню от дясно като drawer"). A white panel of the whole height at the right
@@ -44,7 +44,7 @@ function SheetContent({ className, children, ...props }: React.ComponentProps<ty
       >
         {children}
         <DialogPrimitive.Close asChild>
-          <IconButton tone="secondary" icon={XIcon} label={uiTexts.close} className="absolute top-4 right-4" />
+          <IconButton tone="secondary" icon={XIcon} label={t('ui.close')} className="absolute top-4 right-4" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

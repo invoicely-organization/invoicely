@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { formatDateSofia } from '../../shared/date';
 import type { NumberSequence } from './sequence-queries';
-import { sequenceTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface SequenceStatusProps {
   readonly sequence: NumberSequence;
@@ -17,12 +17,12 @@ export const SequenceStatus = forwardRef<HTMLDivElement, SequenceStatusProps>(fu
       tabIndex={-1}
       className="flex flex-col gap-1 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
-      {sequence.lastNumber !== null && <p className="tabular-nums">{sequenceTexts.lastNumber(sequence.lastNumber)}</p>}
+      {sequence.lastNumber !== null && <p className="tabular-nums">{t('sequence.lastNumber', { n: sequence.lastNumber })}</p>}
       {sequence.nextNumber !== null && (
-        <p className="font-medium tabular-nums">{sequenceTexts.nextNumber(sequence.nextNumber)}</p>
+        <p className="font-medium tabular-nums">{t('sequence.nextNumber', { n: sequence.nextNumber })}</p>
       )}
       {sequence.startNumberSetAt !== null && (
-        <p className="text-muted-foreground">{sequenceTexts.setOn(formatDateSofia(sequence.startNumberSetAt))}</p>
+        <p className="text-muted-foreground">{t('sequence.setOn', { date: formatDateSofia(sequence.startNumberSetAt) })}</p>
       )}
     </div>
   );

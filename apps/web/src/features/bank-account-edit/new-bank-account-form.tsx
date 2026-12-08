@@ -17,7 +17,7 @@ import { useCreateBankAccount } from '../../shared/api/generated';
 import { applyApiErrors, CurrencySelect, DialogActions, FormErrorSummary, FormField } from '../../shared/components';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
-import { bankAccountEditTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface NewBankAccountFormProps {
   readonly companyId: string;
@@ -72,11 +72,11 @@ export function NewBankAccountForm({ companyId, onDone }: NewBankAccountFormProp
         queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) }),
         queryClient.invalidateQueries({ queryKey: chartAccountKeys.list(companyId) }),
       ]);
-      toast(t.added(shortIban(created.iban)));
+      toast(t('bankAccountEdit.added', { shortIban: shortIban(created.iban) }));
       onDone();
     } catch (error) {
       if (error instanceof ApiError && error.fields.length > 0) applyApiErrors(form, error.fields);
-      else form.setError('root.save', { type: 'api', message: error instanceof ApiError ? error.message : t.notSaved });
+      else form.setError('root.save', { type: 'api', message: error instanceof ApiError ? error.message : t('bankAccountEdit.notSaved') });
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -88,7 +88,7 @@ export function NewBankAccountForm({ companyId, onDone }: NewBankAccountFormProp
       <FormErrorSummary errors={formState.errors} />
       <FormField
         name="iban"
-        label={t.iban}
+        label={t('bankAccountEdit.iban')}
         error={ibanLeft && ibanWrong ? INVALID_IBAN_MESSAGE : formState.errors.iban?.message}
       >
         <Input
@@ -102,7 +102,7 @@ export function NewBankAccountForm({ companyId, onDone }: NewBankAccountFormProp
           })}
         />
       </FormField>
-      <FormField name="bankName" label={t.bank} error={formState.errors.bankName?.message}>
+      <FormField name="bankName" label={t('bankAccountEdit.bank')} error={formState.errors.bankName?.message}>
         <Input
           type="text"
           {...register('bankName', {
@@ -116,7 +116,7 @@ export function NewBankAccountForm({ companyId, onDone }: NewBankAccountFormProp
         control={control}
         name="currency"
         render={({ field, fieldState }) => (
-          <FormField name="currency" label={t.currency} error={fieldState.error?.message}>
+          <FormField name="currency" label={t('bankAccountEdit.currency')} error={fieldState.error?.message}>
             <CurrencySelect
               value={field.value ?? DEFAULT_BANK_ACCOUNT_CURRENCY}
               onChange={field.onChange}
@@ -126,8 +126,8 @@ export function NewBankAccountForm({ companyId, onDone }: NewBankAccountFormProp
         )}
       />
       <DialogActions
-        actionLabel={t.save}
-        cancelLabel={t.cancel}
+        actionLabel={t('bankAccountEdit.save')}
+        cancelLabel={t('bankAccountEdit.cancel')}
         pending={pending}
         disabled={ibanWrong}
         onCancel={onDone}

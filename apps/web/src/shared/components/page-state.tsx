@@ -3,7 +3,7 @@ import { CircleAlertIcon } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
-import { sharedComponentsTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // ADR-001 "13. Четирите състояния на страницата": loading, empty and error, each in a card; the data is the screen.
 // The empty state is the one of the prototype: a muted line of text in the card (what this is and how it fills up),
@@ -16,7 +16,7 @@ export type PageStateProps =
 export function PageState(props: PageStateProps) {
   if (props.kind === 'loading') {
     return (
-      <Card role="status" aria-busy="true" aria-label={sharedComponentsTexts.loading}>
+      <Card role="status" aria-busy="true" aria-label={t('sharedComponents.loading')}>
         <CardContent className="flex flex-col gap-3">
           <Skeleton className="h-5 w-1/3" />
           <Skeleton className="h-4 w-2/3" />
@@ -33,10 +33,10 @@ export function PageState(props: PageStateProps) {
           <CircleAlertIcon className="size-6 text-destructive" aria-hidden="true" />
           <p className="font-semibold">{props.title}</p>
           {props.requestId !== undefined && (
-            <p className="text-sm text-muted-foreground">{sharedComponentsTexts.requestId(props.requestId)}</p>
+            <p className="text-sm text-muted-foreground">{t('sharedComponents.requestId', { id: props.requestId })}</p>
           )}
           <Button variant="outline" onClick={props.onRetry}>
-            {sharedComponentsTexts.retry}
+            {t('sharedComponents.retry')}
           </Button>
         </CardContent>
       </Card>

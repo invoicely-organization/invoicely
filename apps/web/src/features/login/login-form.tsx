@@ -7,15 +7,15 @@ import { FormField } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
 import { loginSchema } from './login-schema';
-import { loginTexts } from './texts';
+import { t } from '../../i18n/t';
 
 type FormError = 'invalid-credentials' | 'email-not-confirmed' | 'unavailable' | null;
 
 const formErrorText: Readonly<Record<Exclude<FormError, null>, string>> = {
-  'invalid-credentials': loginTexts.invalidCredentials,
+  'invalid-credentials': t('login.invalidCredentials'),
   // INV-80 К3: a login before the email of the registration is confirmed.
-  'email-not-confirmed': loginTexts.emailNotConfirmed,
-  unavailable: loginTexts.unavailable,
+  'email-not-confirmed': t('login.emailNotConfirmed'),
+  unavailable: t('login.unavailable'),
 };
 
 interface LoginFormProps {
@@ -61,10 +61,10 @@ export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-      <FormField name="email" label={loginTexts.email} error={errors.email?.message}>
+      <FormField name="email" label={t('login.email')} error={errors.email?.message}>
         <Input type="email" autoComplete="username" {...register('email')} />
       </FormField>
-      <FormField name="password" label={loginTexts.password} error={errors.password?.message}>
+      <FormField name="password" label={t('login.password')} error={errors.password?.message}>
         <Input type="password" autoComplete="current-password" {...register('password')} />
       </FormField>
       {formError !== null && (
@@ -73,7 +73,7 @@ export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
         </p>
       )}
       <Button type="submit" size="lg" className="w-full" disabled={pending} aria-busy={pending}>
-        {loginTexts.submit}
+        {t('login.submit')}
       </Button>
     </form>
   );

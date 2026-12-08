@@ -4,7 +4,7 @@ import { CompanyCreateForm } from '../../features/company-create';
 import { PageState } from '../../shared/components';
 import { Card, CardContent } from '../../shared/ui/card';
 import { PageHeader } from '../../shared/ui/page-header';
-import { companyNewTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // "/companies/new": the page "Добави фирма" in the workspace of the user (INV-82; ADR-001 §3: workspaceId from GET
 // /me). INV-210 К12: a page, not a dialog: the link back "Табло", the title, a muted line (PageHeader, INV-217 К6) and
@@ -15,7 +15,7 @@ export function CompanyNewScreen() {
 
   let body;
   if (me.isError || (me.data !== undefined && workspaceId === undefined)) {
-    body = <PageState kind="error" title={companyNewTexts.loadError} onRetry={() => void me.refetch()} />;
+    body = <PageState kind="error" title={t('companyNew.loadError')} onRetry={() => void me.refetch()} />;
   } else if (workspaceId === undefined) {
     body = <PageState kind="loading" />;
   } else {
@@ -31,9 +31,9 @@ export function CompanyNewScreen() {
   return (
     <section className="flex max-w-narrow flex-col gap-6">
       <PageHeader
-        back={<Link to="/">{companyNewTexts.back}</Link>}
-        title={companyNewTexts.title}
-        description={companyNewTexts.lead}
+        back={<Link to="/">{t('companyNew.back')}</Link>}
+        title={t('companyNew.title')}
+        description={t('companyNew.lead')}
       />
       {body}
     </section>

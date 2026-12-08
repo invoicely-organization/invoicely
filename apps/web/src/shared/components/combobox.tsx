@@ -3,7 +3,7 @@ import { PlusIcon } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { cn } from '../ui/utils';
-import { formTexts } from './texts';
+import { t } from '../../i18n/t';
 
 export interface ComboboxOption {
   readonly value: string;
@@ -167,7 +167,7 @@ export function Combobox(props: ComboboxProps) {
         <ul
           id={listId}
           role="listbox"
-          aria-label={formTexts.suggestions}
+          aria-label={t('form.suggestions')}
           className="absolute top-full left-0 z-50 mt-1 flex max-h-80 w-full flex-col overflow-y-auto rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg"
         >
           {options.map((option, i) => (
@@ -196,7 +196,7 @@ export function Combobox(props: ComboboxProps) {
       {(results.kind === 'none' || results.kind === 'failed') && (
         <div className="absolute top-full left-0 z-50 mt-1 flex w-full flex-col gap-1 rounded-2xl border bg-popover p-2 text-base text-popover-foreground shadow-lg">
           <p role="status" className="px-2.5 py-1.5 text-muted-foreground">
-            {results.kind === 'none' ? formTexts.noResults : formTexts.searchFailed}
+            {results.kind === 'none' ? t('form.noResults') : t('form.searchFailed')}
           </p>
           {results.kind === 'none' && onAddNew !== undefined && (
             <Button
@@ -212,7 +212,7 @@ export function Combobox(props: ComboboxProps) {
               }}
             >
               <PlusIcon aria-hidden="true" />
-              {formTexts.addNew}
+              {t('form.addNew')}
             </Button>
           )}
         </div>

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button } from '../ui/button';
 import { DialogFooter } from '../ui/dialog';
-import { formTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // One run of a dialog's action at a time: while the promise of a run is pending, another call does nothing, so a double
 // click runs the action once (ADR-001 §11). `pending` marks the action button.
@@ -41,7 +41,7 @@ export function DialogActions({ actionLabel, cancelLabel, pending, disabled, onC
   return (
     <DialogFooter>
       <Button type="button" variant="outline" onClick={onCancel}>
-        {cancelLabel ?? formTexts.confirmCancel}
+        {cancelLabel ?? t('form.confirmCancel')}
       </Button>
       <Button
         type={onAction === undefined ? 'submit' : 'button'}

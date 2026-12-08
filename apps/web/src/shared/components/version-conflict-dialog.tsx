@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
-import { conflictTexts } from './texts';
+import { t } from '../../i18n/t';
 
 export interface VersionConflictDialogProps {
   readonly open: boolean;
@@ -29,10 +29,10 @@ export function VersionConflictDialog({ open, title, description, children, pend
         {children}
         <DialogFooter>
           <Button type="button" onClick={onKeepMine} disabled={pending}>
-            {conflictTexts.keepMine}
+            {t('conflict.keepMine')}
           </Button>
           <Button type="button" variant="outline" onClick={onDropMine} disabled={pending}>
-            {conflictTexts.dropMine}
+            {t('conflict.dropMine')}
           </Button>
         </DialogFooter>
       </DialogContent>

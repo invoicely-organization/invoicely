@@ -1,6 +1,6 @@
 import { Outlet } from '@tanstack/react-router';
 import { Logo } from '../../shared/ui/logo';
-import { guestLayoutTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // The frame of "Вход" and "Създай профил", as in the prototype (its guest header): on the grey canvas, top left, only
 // the logo, without a menu and an avatar; under it the screen, in the middle (INV-211 К10). The rows of the frame are
@@ -12,7 +12,7 @@ export function GuestLayout() {
     <div className="min-h-screen bg-canvas">
       <header>
         <div className="mx-auto flex max-w-content items-center px-4 pt-4 pb-1">
-          <Logo>{guestLayoutTexts.product}</Logo>
+          <Logo>{t('guestLayout.product')}</Logo>
         </div>
       </header>
       <main className="mx-auto flex max-w-content justify-center px-4 pt-7 pb-16">

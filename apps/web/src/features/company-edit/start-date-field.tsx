@@ -2,14 +2,14 @@ import { START_DATE_ISSUES } from '@invoicely/shared';
 import { startDateIssues } from '../../entities/company';
 import { DateInput, FormField } from '../../shared/components';
 import { formatDate } from '../../shared/date';
-import { companyEditTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 // The text under "Дата на старт" for what stops a new start date (INV-83 К9), undefined when nothing does. On the card
 // "Регистрирана на" is not a field, so a start date before it is said under the start date, with that date.
 export function startDateError(startDate: string, registeredOn: string | null): string | undefined {
   const issues = startDateIssues(startDate, registeredOn);
   if (issues.startDate !== undefined) return issues.startDate;
-  if (issues.registeredOn !== undefined && registeredOn !== null) return t.startDateBeforeRegistered(formatDate(registeredOn));
+  if (issues.registeredOn !== undefined && registeredOn !== null) return t('companyEdit.startDateBeforeRegistered', { date: formatDate(registeredOn) });
   return undefined;
 }
 
@@ -27,7 +27,7 @@ export function StartDateField({ value, locked, error, onChange }: StartDateFiel
   return (
     <FormField
       name="startDate"
-      label={t.startDate}
+      label={t('companyEdit.startDate')}
       hint={locked ? START_DATE_ISSUES.START_DATE_LOCKED.message : undefined}
       error={locked ? undefined : error}
     >

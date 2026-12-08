@@ -6,7 +6,7 @@ import { FormField } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
 import { registrationSchema } from './registration-schema';
-import { registrationTexts } from './texts';
+import { t } from '../../i18n/t';
 
 type State = { kind: 'form' } | { kind: 'unavailable' } | { kind: 'sent'; email: string };
 
@@ -40,29 +40,29 @@ export function RegistrationForm({ returnTo }: { readonly returnTo?: string | un
   if (state.kind === 'sent') {
     return (
       <p role="status" className="text-sm">
-        {registrationTexts.sent(state.email)}
+        {t('registration.sent', { email: state.email })}
       </p>
     );
   }
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-      <FormField name="name" label={registrationTexts.name} error={errors.name?.message}>
+      <FormField name="name" label={t('registration.name')} error={errors.name?.message}>
         <Input type="text" autoComplete="name" {...register('name')} />
       </FormField>
-      <FormField name="email" label={registrationTexts.email} error={errors.email?.message}>
+      <FormField name="email" label={t('registration.email')} error={errors.email?.message}>
         <Input type="email" autoComplete="username" {...register('email')} />
       </FormField>
-      <FormField name="password" label={registrationTexts.password} error={errors.password?.message}>
+      <FormField name="password" label={t('registration.password')} error={errors.password?.message}>
         <Input type="password" autoComplete="new-password" {...register('password')} />
       </FormField>
       {state.kind === 'unavailable' && (
         <p role="alert" className="text-sm text-destructive">
-          {registrationTexts.unavailable}
+          {t('registration.unavailable')}
         </p>
       )}
       <Button type="submit" size="lg" className="w-full" disabled={pending} aria-busy={pending}>
-        {registrationTexts.submit}
+        {t('registration.submit')}
       </Button>
     </form>
   );

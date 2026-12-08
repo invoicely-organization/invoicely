@@ -3,4 +3,3 @@
 export { isStartNumberSet, sequenceKeys, useSequences } from './sequence-queries';
 export type { NumberSequence, SequenceKind, SequenceList } from './sequence-queries';
 export { SequenceStatus } from './sequence-status';
-export { sequenceTexts } from './texts';

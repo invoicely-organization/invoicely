@@ -11,7 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
-import { teamInviteTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // INV-85, the table "Поле": the email is required and valid; `emailSchema` of the contract, the one the api checks.
 type CreatedInvitation = CreateInvitation201;
@@ -38,7 +38,7 @@ export function TeamInviteForm({ workspaceId }: TeamInviteFormProps) {
     if (inFlight.current) return;
     const parsed = emailSchema.safeParse(email);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? teamInviteTexts.invalidEmail);
+      setError(parsed.error.issues[0]?.message ?? t('teamInvite.invalidEmail'));
       return;
     }
     inFlight.current = true;
@@ -56,7 +56,7 @@ export function TeamInviteForm({ workspaceId }: TeamInviteFormProps) {
       if (failure instanceof ApiError) {
         setError(failure.fields.find((f) => f.path === 'email')?.message ?? failure.message);
       } else {
-        setError(teamInviteTexts.notInvited);
+        setError(t('teamInvite.notInvited'));
       }
     } finally {
       inFlight.current = false;
@@ -67,9 +67,9 @@ export function TeamInviteForm({ workspaceId }: TeamInviteFormProps) {
   async function copy(link: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(link);
-      toast.success(teamInviteTexts.copied);
+      toast.success(t('teamInvite.copied'));
     } catch {
-      toast.error(teamInviteTexts.notCopied);
+      toast.error(t('teamInvite.notCopied'));
     }
   }
 
@@ -77,7 +77,7 @@ export function TeamInviteForm({ workspaceId }: TeamInviteFormProps) {
     <div className="flex flex-col gap-4">
       <form className="flex flex-wrap items-start gap-2" noValidate onSubmit={(e) => void submit(e)}>
         <div className="min-w-0 flex-1 basis-64">
-          <FormField name="invite-email" label={teamInviteTexts.email} error={error}>
+          <FormField name="invite-email" label={t('teamInvite.email')} error={error}>
             <Input
               type="email"
               autoComplete="off"
@@ -90,20 +90,20 @@ export function TeamInviteForm({ workspaceId }: TeamInviteFormProps) {
           </FormField>
         </div>
         <Button type="submit" className="mt-6" aria-disabled={pending} aria-busy={pending}>
-          {teamInviteTexts.invite}
+          {t('teamInvite.invite')}
         </Button>
       </form>
       {created !== null && (
         <Alert variant="success" role="status">
-          <AlertTitle className="col-start-1">{teamInviteTexts.linkFor(created.email)}</AlertTitle>
+          <AlertTitle className="col-start-1">{t('teamInvite.linkFor', { email: created.email })}</AlertTitle>
           <AlertDescription className="col-start-1 w-full justify-items-stretch gap-3">
-            <p>{teamInviteTexts.sendYourself}</p>
-            <Input readOnly value={created.link} aria-label={teamInviteTexts.link} onFocus={(e) => e.target.select()} />
+            <p>{t('teamInvite.sendYourself')}</p>
+            <Input readOnly value={created.link} aria-label={t('teamInvite.link')} onFocus={(e) => e.target.select()} />
             <div className="flex flex-wrap items-center gap-3">
               <Button type="button" variant="inverse" onClick={() => void copy(created.link)}>
-                {teamInviteTexts.copyLink}
+                {t('teamInvite.copyLink')}
               </Button>
-              <span className="text-sm">{teamInviteTexts.validUntil(formatDateSofia(created.expiresAt))}</span>
+              <span className="text-sm">{t('teamInvite.validUntil', { date: formatDateSofia(created.expiresAt) })}</span>
             </div>
           </AlertDescription>
         </Alert>

@@ -1,7 +1,7 @@
 import { DASHBOARD_STATES } from '@invoicely/shared';
 import type { Dashboard, DashboardFilter, DashboardState } from '../../entities/company';
 import { KpiTile, KpiTiles } from '../../shared/ui/kpi-tile';
-import { dashboardTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 // The tile of the filter is pressed; after "Виж всички (N)" (the red and the yellow ones) both of their tiles are.
 export function isPressed(filter: DashboardFilter | undefined, state: DashboardState): boolean {
@@ -21,13 +21,13 @@ interface DashboardTilesProps {
 // presses „Спешно“ and „Има работа“, so the list is never filtered without a pressed tile.
 export function DashboardTiles({ counts, filter, onFilter }: DashboardTilesProps) {
   return (
-    <KpiTiles aria-label={t.tilesLabel}>
+    <KpiTiles aria-label={t('dashboard.tilesLabel')}>
       {DASHBOARD_STATES.map((state) => (
         <KpiTile
           key={state}
-          label={t.tiles[state].label}
+          label={t(`dashboard.tiles.${state}.label`)}
           value={counts[state]}
-          description={t.tiles[state].line(counts.total)}
+          description={t(`dashboard.tiles.${state}.line`, { total: counts.total })}
           variant={state === 'red' && counts.red > 0 ? 'hot' : 'default'}
           pressed={isPressed(filter, state)}
           onClick={() => onFilter(state)}

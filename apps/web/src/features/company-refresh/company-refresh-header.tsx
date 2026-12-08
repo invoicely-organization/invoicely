@@ -4,8 +4,8 @@ import { formatDateSofia, formatTimeSofia } from '../../shared/date';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { PageHeader } from '../../shared/ui/page-header';
-import { companyRefreshTexts as t } from './texts';
 import { useCompanyRefresh } from './use-company-refresh';
+import { t } from '../../i18n/t';
 
 interface CompanyRefreshHeaderProps {
   readonly companyId: string;
@@ -31,9 +31,9 @@ export function CompanyRefreshHeader({ companyId, companyName, title, back }: Co
         description={companyName}
         actions={
           <>
-            {at !== null && <p className="text-sm text-muted-foreground">{t.lastCheck(formatDateSofia(at), formatTimeSofia(at))}</p>}
+            {at !== null && <p className="text-sm text-muted-foreground">{t('companyRefresh.lastCheck', { date: formatDateSofia(at), time: formatTimeSofia(at) })}</p>}
             <Button variant="outline" disabled={refresh.running} aria-busy={refresh.running} onClick={refresh.start}>
-              {t.refresh}
+              {t('companyRefresh.refresh')}
             </Button>
           </>
         }
@@ -44,9 +44,9 @@ export function CompanyRefreshHeader({ companyId, companyName, title, back }: Co
           <AlertDescription>
             <p>{refresh.failure.message}</p>
             {/* On the soft red the muted grey is below 4.5:1, so the code is in the text colour, smaller. */}
-            {refresh.failure.code !== '' && <p className="text-sm">{t.code(refresh.failure.code)}</p>}
+            {refresh.failure.code !== '' && <p className="text-sm">{t('companyRefresh.code', { code: refresh.failure.code })}</p>}
             <Button variant="outline" onClick={refresh.start}>
-              {t.retry}
+              {t('companyRefresh.retry')}
             </Button>
           </AlertDescription>
         </Alert>

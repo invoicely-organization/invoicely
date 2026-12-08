@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { CircleAlertIcon } from 'lucide-react';
 import { ApiError } from '../../shared/api';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
-import { companyTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // The answer of the api when the user has no access to the company (ADR-002 §8: 403).
 export function isNoAccess(error: unknown): boolean {
@@ -17,9 +17,9 @@ export function CompanyNoAccess() {
     <Alert variant="destructive">
       <CircleAlertIcon aria-hidden="true" />
       <AlertDescription>
-        <p>{companyTexts.noAccess}</p>
+        <p>{t('company.noAccess')}</p>
         <Link to="/" className="font-medium underline underline-offset-4 hover:no-underline">
-          {companyTexts.toDashboard}
+          {t('company.toDashboard')}
         </Link>
       </AlertDescription>
     </Alert>

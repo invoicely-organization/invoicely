@@ -3,7 +3,7 @@ import type { FindingSeverity } from '@invoicely/shared';
 import { TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '../../shared/ui/alert';
 import type { Finding } from './finding-queries';
-import { findingTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // The tint of the block by the severity (the status block of the prototype, shared/ui/alert).
 const ALERT_VARIANT = {
@@ -25,7 +25,7 @@ export function FindingAlert({ finding, action }: FindingAlertProps) {
   return (
     <Alert variant={ALERT_VARIANT[finding.severity]}>
       <TriangleAlertIcon aria-hidden="true" />
-      <AlertTitle>{findingTexts.severity[finding.severity]}</AlertTitle>
+      <AlertTitle>{t(`finding.severity.${finding.severity}`)}</AlertTitle>
       <AlertDescription className="gap-3">
         <p>{finding.message}</p>
         {action}

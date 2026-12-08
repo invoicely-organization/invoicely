@@ -1,7 +1,7 @@
 import { FindingAlert, useCompanyFindings } from '../../entities/finding';
 import { FindingDismissButton } from '../../features/finding-dismiss';
 import { PageState } from '../../shared/components';
-import { companyCardTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface CompanyFindingsProps {
   readonly companyId: string;
@@ -15,7 +15,7 @@ export function CompanyFindings({ companyId }: CompanyFindingsProps) {
 
   if (findings.data === undefined) {
     if (!findings.isError) return null;
-    return <PageState kind="error" title={companyCardTexts.findingsLoadError} onRetry={() => void findings.refetch()} />;
+    return <PageState kind="error" title={t('companyCard.findingsLoadError')} onRetry={() => void findings.refetch()} />;
   }
   if (findings.data.items.length === 0) return null;
 

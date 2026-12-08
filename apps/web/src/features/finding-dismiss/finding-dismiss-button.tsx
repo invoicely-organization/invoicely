@@ -6,7 +6,7 @@ import { dismissFinding } from '../../shared/api/generated';
 import { ReasonDialog } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
-import { findingDismissTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // The api refuses a reason over 500 characters the same way (modules/checks, ChecksController).
 const REASON_MAX = 500;
@@ -41,19 +41,19 @@ export function FindingDismissButton({ companyId, finding }: FindingDismissButto
       list === undefined ? list : { ...list, items: list.items.filter((f) => f.id !== finding.id) },
     );
     void queryClient.invalidateQueries({ queryKey: findingKeys.open(companyId) });
-    toast.success(findingDismissTexts.dismissed);
+    toast.success(t('findingDismiss.dismissed'));
   }
 
   return (
     <ReasonDialog
       trigger={
         <Button type="button" variant="outline">
-          {findingDismissTexts.ok}
+          {t('findingDismiss.ok')}
         </Button>
       }
-      title={findingDismissTexts.why}
+      title={t('findingDismiss.why')}
       description={finding.message}
-      actionLabel={findingDismissTexts.ok}
+      actionLabel={t('findingDismiss.ok')}
       maxLength={REASON_MAX}
       reason={reason}
       onReasonChange={setReason}

@@ -3,7 +3,7 @@ import type { BankAccount } from '../../entities/bank-account';
 import { Button } from '../../shared/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../shared/ui/dialog';
 import { BankAccountEditForm } from './bank-account-edit-form';
-import { bankAccountEditTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface EditBankAccountButtonProps {
   readonly companyId: string;
@@ -17,12 +17,12 @@ export function EditBankAccountButton({ companyId, account }: EditBankAccountBut
   return (
     <>
       <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setOpen(true)}>
-        {t.edit}
+        {t('bankAccountEdit.edit')}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>{t.editTitle}</DialogTitle>
+            <DialogTitle>{t('bankAccountEdit.editTitle')}</DialogTitle>
           </DialogHeader>
           <BankAccountEditForm companyId={companyId} account={account} onDone={() => setOpen(false)} />
         </DialogContent>

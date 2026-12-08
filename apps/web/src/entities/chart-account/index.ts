@@ -2,4 +2,3 @@
 // GET /chart-accounts and the labels of the kinds.
 export { chartAccountKeys, useChartAccounts } from './chart-account-queries';
 export type { ChartAccount, ChartAccountType } from './chart-account-queries';
-export { chartAccountTexts } from './texts';

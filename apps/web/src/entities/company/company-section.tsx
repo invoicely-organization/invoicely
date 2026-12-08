@@ -5,7 +5,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { CompanyNoAccess, isNoAccess } from './company-no-access';
 import { type CompanySectionKey, CompanySectionNav } from './company-section-nav';
 import { useCompany } from './company-queries';
-import { companyTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // What the section needs of its query: the states of ADR-001 §13.
 interface SectionQuery<T> {
@@ -56,9 +56,9 @@ export function CompanySection<T>(props: CompanySectionProps<T>) {
     <section className="flex flex-col gap-6">
       {/* INV-217: the start of the screen, as on every screen of a company: „Табло“, the title and the muted line. */}
       <PageHeader
-        back={<Link to="/">{companyTexts.back}</Link>}
+        back={<Link to="/">{t('company.back')}</Link>}
         title={title}
-        description={company.data === undefined ? undefined : companyTexts.subtitle(company.data.name, description)}
+        description={company.data === undefined ? undefined : t('company.subtitle', { company: company.data.name, description })}
       />
       <CompanySectionNav companyId={companyId} current={section} />
       {body}

@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { isStartNumberSet, type NumberSequence, SequenceStatus, sequenceTexts } from '../../entities/sequence';
+import { isStartNumberSet, type NumberSequence, SequenceStatus } from '../../entities/sequence';
 import { StartNumberForm } from '../../features/sequence-start';
 import { Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/card';
+import { t } from '../../i18n/t';
 
 interface SequenceRowProps {
   readonly companyId: string;
@@ -27,7 +28,7 @@ export function SequenceRow({ companyId, sequence }: SequenceRowProps) {
         <CardHeader>
           <CardTitle>
             <h2 id={headingId} className="text-base font-semibold">
-              {sequenceTexts.labels[sequence.kind]}
+              {t(`sequence.labels.${sequence.kind}`)}
             </h2>
           </CardTitle>
         </CardHeader>

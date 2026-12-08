@@ -7,7 +7,7 @@ import { useRemoveBankAccount } from '../../shared/api/generated';
 import { ConfirmDialog } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
-import { bankAccountRemoveTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface RemoveBankAccountButtonProps {
   readonly companyId: string;
@@ -27,28 +27,28 @@ export function RemoveBankAccountButton({ companyId, account }: RemoveBankAccoun
     try {
       await mutation.mutateAsync({ companyId, bankAccountId: account.id });
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t.notRemoved);
+      toast.error(error instanceof ApiError ? error.message : t('bankAccountRemove.notRemoved'));
       throw error;
     }
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) }),
       queryClient.invalidateQueries({ queryKey: chartAccountKeys.list(companyId) }),
     ]);
-    toast(t.removed(short));
+    toast(t('bankAccountRemove.removed', { shortIban: short }));
   }
 
   return (
     <>
       <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setOpen(true)}>
-        {t.remove}
+        {t('bankAccountRemove.remove')}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={t.question(short)}
-        description={t.consequence}
-        actionLabel={t.remove}
-        cancelLabel={t.cancel}
+        title={t('bankAccountRemove.question', { shortIban: short })}
+        description={t('bankAccountRemove.consequence')}
+        actionLabel={t('bankAccountRemove.remove')}
+        cancelLabel={t('bankAccountRemove.cancel')}
         onConfirm={remove}
       />
     </>

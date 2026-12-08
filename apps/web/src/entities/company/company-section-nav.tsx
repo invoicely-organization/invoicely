@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../shared/ui/button';
-import { companyTexts } from './texts';
+import { t } from '../../i18n/t';
 
-export type CompanySectionKey = keyof typeof companyTexts.sections;
+export type CompanySectionKey = 'data' | 'periods' | 'chart' | 'tasks' | 'deadlines';
 
 const SECTIONS = [
   { key: 'data', to: '/c/$companyId' },
@@ -22,11 +22,11 @@ interface CompanySectionNavProps {
 // a screen reader.
 export function CompanySectionNav({ companyId, current }: CompanySectionNavProps) {
   return (
-    <nav aria-label={companyTexts.sectionsLabel} className="flex flex-wrap gap-2">
+    <nav aria-label={t('company.sectionsLabel')} className="flex flex-wrap gap-2">
       {SECTIONS.map((section) => (
         <Button key={section.key} asChild size="sm" variant={section.key === current ? 'inverse' : 'outline'}>
           <Link to={section.to} params={{ companyId }} aria-current={section.key === current ? 'page' : undefined}>
-            {companyTexts.sections[section.key]}
+            {t(`company.sections.${section.key}`)}
           </Link>
         </Button>
       ))}

@@ -3,14 +3,14 @@ import { type EikLookup, lookupEik } from '../../entities/company';
 import { FormField } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
-import { companyCreateTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 const EIK_FORMAT = /^\d{9}(\d{4})?$/;
 
 // What is wrong with the ЕИК: nothing typed ("Задължително поле") or not an ЕИК ("Невалиден ЕИК", which also stops
 // "Намери", К2).
 type EikError = 'required' | 'invalid';
-const ERROR_TEXT: Readonly<Record<EikError, string>> = { required: t.required, invalid: t.invalidEik };
+const ERROR_TEXT: Readonly<Record<EikError, string>> = { required: t('companyCreate.required'), invalid: t('companyCreate.invalidEik') };
 
 /** What "Намери" gave for an ЕИК with a right check digit: the VAT number and what VIES knows. */
 export interface EikFound {
@@ -91,11 +91,11 @@ export function EikStep({ onFound }: EikStepProps) {
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-      <FormField name="eik" label={t.eik} hint={pending ? t.checking : undefined} error={error === null ? undefined : ERROR_TEXT[error]}>
+      <FormField name="eik" label={t('companyCreate.eik')} hint={pending ? t('companyCreate.checking') : undefined} error={error === null ? undefined : ERROR_TEXT[error]}>
         <Input ref={field} type="text" inputMode="numeric" autoComplete="off" value={eik} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
       </FormField>
       <Button type="submit" size="lg" disabled={error === 'invalid'} aria-busy={pending}>
-        {t.find}
+        {t('companyCreate.find')}
       </Button>
     </form>
   );

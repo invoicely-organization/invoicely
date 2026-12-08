@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { addDays, addMonths, dateParts, daysInMonth, toIsoDate, weekdayMondayFirst } from '../date';
 import { Button } from '../ui/button';
-import { dayLabel, formTexts, monthTitle } from './texts';
+import { dayLabel, monthTitle, WEEK } from './calendar-names';
+import { t } from '../../i18n/t';
 
 export interface CalendarProps {
   /** The day the calendar opens on and focuses, "YYYY-MM-DD". */
@@ -89,27 +90,27 @@ export function Calendar({ initial, selected, onSelect, onClose }: CalendarProps
     <div
       ref={box}
       role="dialog"
-      aria-label={formTexts.calendar}
+      aria-label={t('form.calendar')}
       onKeyDown={onKeyDown}
       className="absolute top-full left-0 z-50 mt-1 flex flex-col gap-2 rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
     >
       <div className="flex items-center justify-between gap-2">
-        <Button type="button" variant="ghost" size="icon" aria-label={formTexts.previousMonth} onClick={() => showMonth(-1)}>
+        <Button type="button" variant="ghost" size="icon" aria-label={t('form.previousMonth')} onClick={() => showMonth(-1)}>
           <ChevronLeftIcon aria-hidden="true" />
         </Button>
         <p className="text-base font-semibold" aria-live="polite">
           {monthTitle(parts.year, parts.month)}
         </p>
-        <Button type="button" variant="ghost" size="icon" aria-label={formTexts.nextMonth} onClick={() => showMonth(1)}>
+        <Button type="button" variant="ghost" size="icon" aria-label={t('form.nextMonth')} onClick={() => showMonth(1)}>
           <ChevronRightIcon aria-hidden="true" />
         </Button>
       </div>
       <table className="border-collapse">
         <thead>
           <tr>
-            {formTexts.weekdaysShort.map((d, i) => (
-              <th key={d} scope="col" abbr={formTexts.weekdays[i]} className="size-10 text-xs font-normal text-muted-foreground">
-                {d}
+            {WEEK.map((d) => (
+              <th key={d.short} scope="col" abbr={d.name} className="size-10 text-xs font-normal text-muted-foreground">
+                {d.short}
               </th>
             ))}
           </tr>

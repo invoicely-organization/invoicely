@@ -2,4 +2,3 @@
 // key and the labels of the kinds and of the state of a month.
 export { periodKeys, usePeriods } from './period-queries';
 export type { FiscalYear, Period, PeriodKind, PeriodList } from './period-queries';
-export { periodTexts } from './texts';

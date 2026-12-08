@@ -16,7 +16,7 @@ import {
   type FileZoomLimits,
 } from './file-viewer-zoom';
 import { PageState } from './page-state';
-import { fileViewerTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // INV-105, ADR-001 §9: FileViewer shows one file (PDF through pdf.js, JPG, PNG) with zoom, rotation, pages and the
 // download of the original. It knows nothing of documents and calls no API: the screen gives the file and a function
@@ -37,7 +37,7 @@ export function FileViewer({ file, zoomLimits = DEFAULT_ZOOM_LIMITS, className }
   if (file === null) {
     return (
       <div className={cn('flex h-full w-full flex-col', className)}>
-        <PageState kind="empty" title={fileViewerTexts.noFile} />
+        <PageState kind="empty" title={t('fileViewer.noFile')} />
       </div>
     );
   }
@@ -105,7 +105,7 @@ function OpenFile({ file, zoomLimits, className }: { readonly file: FileViewerFi
         className="min-h-0 flex-1 overflow-auto rounded-lg bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {status === 'loading' && showSkeleton && <PageState kind="loading" />}
-        {status === 'error' && <PageState kind="error" title={fileViewerTexts.loadFailed} onRetry={retry} />}
+        {status === 'error' && <PageState kind="error" title={t('fileViewer.loadFailed')} onRetry={retry} />}
         {content.status === 'ready' && layout !== null && (
           <FileViewerStage
             content={content.kind === 'image' ? { kind: 'image', url: content.url } : { kind: 'pdf', pdf: content.pdf, pageNumber: view.page }}

@@ -1,10 +1,10 @@
 import { CompanySection } from '../../entities/company';
-import { periodTexts, usePeriods } from '../../entities/period';
+import { usePeriods } from '../../entities/period';
 import { formatDate, formatPeriod } from '../../shared/date';
 import { Badge } from '../../shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../shared/ui/table';
-import { companyPeriodsTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface CompanyPeriodsScreenProps {
   readonly companyId: string;
@@ -19,50 +19,50 @@ export function CompanyPeriodsScreen({ companyId }: CompanyPeriodsScreenProps) {
     <CompanySection
       companyId={companyId}
       section="periods"
-      title={t.title}
-      description={t.description}
+      title={t('companyPeriods.title')}
+      description={t('companyPeriods.description')}
       query={periods}
-      loadError={t.loadError}
-      empty={t.empty}
+      loadError={t('companyPeriods.loadError')}
+      empty={t('companyPeriods.empty')}
       isEmpty={(data) => data.items.length === 0}
     >
       {(data) => (
         <>
           <Card>
             <CardHeader>
-              <CardTitle>{t.fiscalYears}</CardTitle>
+              <CardTitle>{t('companyPeriods.fiscalYears')}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
               {data.fiscalYears.map((year) => (
                 <p key={year.year} className="tabular-nums">
-                  {t.fiscalYear(year.year, formatDate(year.startDate), formatDate(year.endDate))}
+                  {t('companyPeriods.fiscalYear', { year: year.year, from: formatDate(year.startDate), to: formatDate(year.endDate) })}
                 </p>
               ))}
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>{t.months}</CardTitle>
+              <CardTitle>{t('companyPeriods.months')}</CardTitle>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead scope="col">{t.month}</TableHead>
-                    <TableHead scope="col">{t.kind}</TableHead>
-                    <TableHead scope="col">{t.state}</TableHead>
+                    <TableHead scope="col">{t('companyPeriods.month')}</TableHead>
+                    <TableHead scope="col">{t('companyPeriods.kind')}</TableHead>
+                    <TableHead scope="col">{t('companyPeriods.state')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.items.map((period) => (
                     <TableRow key={`${period.period}-${period.kind}`}>
                       <TableCell>{formatPeriod(period.period)}</TableCell>
-                      <TableCell>{periodTexts.kinds[period.kind]}</TableCell>
+                      <TableCell>{t(`period.kinds.${period.kind}`)}</TableCell>
                       <TableCell>
                         {period.lockedAt === null ? (
-                          <Badge variant="secondary">{periodTexts.open}</Badge>
+                          <Badge variant="secondary">{t('period.open')}</Badge>
                         ) : (
-                          <Badge variant="outline">{periodTexts.locked}</Badge>
+                          <Badge variant="outline">{t('period.locked')}</Badge>
                         )}
                       </TableCell>
                     </TableRow>

@@ -19,7 +19,7 @@ import { Button } from '../../shared/ui/button';
 import { Card, CardContent } from '../../shared/ui/card';
 import { ListRow } from '../../shared/ui/list-row';
 import { SectionLabel } from '../../shared/ui/section-label';
-import { companyDeadlinesTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface CompanyDeadlinesScreenProps {
   readonly companyId: string;
@@ -62,7 +62,7 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
 
   let body: ReactNode;
   if (deadlines.isError) {
-    body = <PageState kind="error" title={t.loadError} onRetry={() => void deadlines.refetch()} />;
+    body = <PageState kind="error" title={t('companyDeadlines.loadError')} onRetry={() => void deadlines.refetch()} />;
   } else if (deadlines.data === undefined) {
     body = <PageState kind="loading" />;
   } else {
@@ -72,10 +72,10 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
         <CardContent className="flex flex-col gap-6">
           {items.length === 0 ? (
             <div className="flex flex-col items-start gap-3">
-              <p className="text-muted-foreground">{t.none}</p>
+              <p className="text-muted-foreground">{t('companyDeadlines.none')}</p>
               <Button asChild>
                 <Link to="/c/$companyId" params={{ companyId }}>
-                  {t.toCompanyData}
+                  {t('companyDeadlines.toCompanyData')}
                 </Link>
               </Button>
             </div>
@@ -95,7 +95,7 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
             ))
           )}
           {reminders.length > 0 && (
-            <Group label={t.reminders}>
+            <Group label={t('companyDeadlines.reminders')}>
               {reminders.map((r) => (
                 <li key={r.ruleCode}>
                   <ListRow title={reminderTitle(r)} description={reminderLine(r)} end={<ReminderBadge />} />
@@ -113,10 +113,10 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
       <CompanyRefreshHeader
         companyId={companyId}
         companyName={company.data?.name}
-        title={t.title}
+        title={t('companyDeadlines.title')}
         back={
           <Link to="/c/$companyId/tasks" params={{ companyId }}>
-            {t.back}
+            {t('companyDeadlines.back')}
           </Link>
         }
       />

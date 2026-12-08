@@ -19,7 +19,7 @@ import { Checkbox } from '../../shared/ui/checkbox';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
 import { StartDateField, startDateError } from './start-date-field';
-import { companyEditTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postalCode' | 'region' | 'country' | 'phone' | 'email';
 // The dates of the form: "ДДС регистрация от" and "Дата на старт" (INV-83 К7: changed while the company has no records).
@@ -113,6 +113,8 @@ function currentOf(conflict: VersionConflict): Company {
   };
 }
 
+const yesNo = (on: boolean): string => t(on ? 'companyEdit.yes' : 'companyEdit.no');
+
 // A value in the text of the conflict dialog: a date as "31.10.2026".
 function shown(field: Field, value: string): string {
   return field === 'vatRegisteredFrom' || field === 'startDate' ? formatDate(value) : value;
@@ -182,7 +184,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       setBase(next);
       setValues(valuesOf(next));
       // INV-217 К2: the toast at the bottom; the user stays on the card.
-      toast(t.saved);
+      toast(t('companyEdit.saved'));
       queryClient.setQueryData(companyKeys.company(next.id), next);
       void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(next.workspaceId) });
       // A new start date makes the months and the fiscal year again (INV-83 К7).
@@ -197,7 +199,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
         const other = error.fields.find((f) => !(FIELDS as readonly string[]).includes(f.path));
         if (other !== undefined) setFormError(other.message);
       } else {
-        setFormError(error instanceof Error ? error.message : t.saveFailed);
+        setFormError(error instanceof Error ? error.message : t('companyEdit.saveFailed'));
       }
     } finally {
       inFlight.current = false;
@@ -239,18 +241,18 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
   return (
     <form className="flex max-w-xl flex-col gap-4" noValidate onSubmit={onSubmit}>
       {TEXT_FIELDS.slice(0, 2).map((f) => (
-        <FormField key={f} name={f} label={t[f]} error={errors[f]}>
+        <FormField key={f} name={f} label={t(`companyEdit.${f}`)} error={errors[f]}>
           <Input type="text" value={values[f]} onChange={(e) => set(f, e.target.value)} />
         </FormField>
       ))}
-      <FormField name="vatRegisteredFrom" label={t.vatRegisteredFrom} error={errors['vatRegisteredFrom']}>
+      <FormField name="vatRegisteredFrom" label={t('companyEdit.vatRegisteredFrom')} error={errors['vatRegisteredFrom']}>
         <DateInput
           value={values.vatRegisteredFrom === '' ? null : values.vatRegisteredFrom}
           onChange={(v) => set('vatRegisteredFrom', v ?? '')}
         />
       </FormField>
       {TEXT_FIELDS.slice(2).map((f) => (
-        <FormField key={f} name={f} label={t[f]} error={errors[f]}>
+        <FormField key={f} name={f} label={t(`companyEdit.${f}`)} error={errors[f]}>
           <Input type="text" value={values[f]} onChange={(e) => set(f, e.target.value)} />
         </FormField>
       ))}
@@ -261,7 +263,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
         onChange={(v) => set('startDate', v)}
       />
       <Checkbox
-        label={t.hasEmployees}
+        label={t('companyEdit.hasEmployees')}
         name="hasEmployees"
         checked={values.hasEmployees}
         onChange={(e) => setHasEmployees(e.target.checked)}
@@ -273,13 +275,13 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       )}
       <div>
         <Button type="submit" disabled={pending || startBlocked} aria-busy={pending}>
-          {t.save}
+          {t('companyEdit.save')}
         </Button>
       </div>
       <VersionConflictDialog
         open={conflict !== null}
-        title={t.conflictTitle}
-        description={conflict === null ? '' : t.conflict(conflict.updatedBy.fullName, formatTimeSofia(conflict.updatedAt))}
+        title={t('companyEdit.conflictTitle')}
+        description={conflict === null ? '' : t('companyEdit.conflict', { who: conflict.updatedBy.fullName, time: formatTimeSofia(conflict.updatedAt) })}
         pending={pending}
         onKeepMine={keepMine}
         onDropMine={dropMine}
@@ -287,11 +289,11 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
         {conflict !== null &&
           mineAgainstTheirs.map((f) => (
             <p key={f} className="text-sm">
-              {t.conflictField(t[f], shown(f, valuesOf(conflict)[f]), shown(f, values[f]))}
+              {t('companyEdit.conflictField', { label: t(`companyEdit.${f}`), theirs: shown(f, valuesOf(conflict)[f]), mine: shown(f, values[f]) })}
             </p>
           ))}
         {conflict !== null && employeesAgainstTheirs && (
-          <p className="text-sm">{t.conflictField(t.hasEmployees, t.yesNo(conflict.hasEmployees), t.yesNo(values.hasEmployees))}</p>
+          <p className="text-sm">{t('companyEdit.conflictField', { label: t('companyEdit.hasEmployees'), theirs: yesNo(conflict.hasEmployees), mine: yesNo(values.hasEmployees) })}</p>
         )}
       </VersionConflictDialog>
       {/* INV-90 К6: a change not saved asks before the card is left (another firm from the switcher, a link). */}

@@ -3,7 +3,7 @@ import { CircleAlertIcon } from 'lucide-react';
 import { ApiError, useIntent } from '../../shared/api';
 import { acceptInvitation } from '../../shared/api/generated';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
-import { invitationAcceptTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface InvitationAcceptProps {
   readonly token: string;
@@ -31,7 +31,7 @@ export function InvitationAccept({ token, onAccepted, onRefused }: InvitationAcc
       (error: unknown) => {
         setState({
           kind: 'failed',
-          message: error instanceof ApiError ? error.message : invitationAcceptTexts.notAccepted,
+          message: error instanceof ApiError ? error.message : t('invitationAccept.notAccepted'),
         });
         onRefused?.();
       },
@@ -41,7 +41,7 @@ export function InvitationAccept({ token, onAccepted, onRefused }: InvitationAcc
   if (state.kind === 'accepting') {
     return (
       <p role="status" className="text-muted-foreground">
-        {invitationAcceptTexts.accepting}
+        {t('invitationAccept.accepting')}
       </p>
     );
   }

@@ -15,7 +15,7 @@ import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
 import type { EikFound } from './eik-step';
 import { FoundInVies } from './found-in-vies';
-import { companyCreateTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postalCode' | 'region' | 'country' | 'phone' | 'email';
 type DateField = 'vatRegisteredFrom' | 'startDate' | 'registeredOn';
@@ -39,7 +39,7 @@ function emptyToNull(value: string): string | null {
 
 // Only the name and the start date are required (INV-82 К5, INV-210 К8).
 function required(value: string | null): true | string {
-  return (value ?? '').trim() !== '' || t.required;
+  return (value ?? '').trim() !== '' || t('companyCreate.required');
 }
 
 // The body of the POST of INV-82, from the values of the form.
@@ -136,7 +136,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       intent.complete();
       queryClient.setQueryData(companyKeys.company(created.id), created);
       void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(workspaceId) });
-      toast(t.added(created.name));
+      toast(t('companyCreate.added', { name: created.name }));
       // К7: "Документи" of the company when that point of its menu is on (company-nav-items.ts), else the card, as before.
       const documents = companyNavItems.find((item) => item.id === 'documents');
       if (documents?.enabled === true) {
@@ -152,7 +152,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       } else if (error instanceof ApiError && error.fields.length > 0) {
         applyApiErrors(form, error.fields);
       } else {
-        form.setError('root.save', { type: 'api', message: error instanceof Error ? error.message : t.saveFailed });
+        form.setError('root.save', { type: 'api', message: error instanceof Error ? error.message : t('companyCreate.saveFailed') });
       }
     } finally {
       inFlight.current = false;
@@ -170,10 +170,10 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
   }
 
   function textField(field: TextField) {
-    const hint = field === 'name' && viesName !== null && values.name === viesName ? t.fromVies : undefined;
+    const hint = field === 'name' && viesName !== null && values.name === viesName ? t('companyCreate.fromVies') : undefined;
     const rules = field === 'name' ? { validate: required } : undefined;
     return (
-      <FormField key={field} name={field} label={t[field]} hint={hint} error={formState.errors[field]?.message}>
+      <FormField key={field} name={field} label={t(`companyCreate.${field}`)} hint={hint} error={formState.errors[field]?.message}>
         <Input type="text" {...register(field, rules)} />
       </FormField>
     );
@@ -192,8 +192,8 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
         render={({ field: props, fieldState }) => (
           <FormField
             name={field}
-            label={t[field]}
-            hint={field === 'registeredOn' ? t.registeredOnHint : undefined}
+            label={t(`companyCreate.${field}`)}
+            hint={field === 'registeredOn' ? t('companyCreate.registeredOnHint') : undefined}
             // While DateInput says "Невалидна дата" under the field, it is the one message there.
             error={field !== 'vatRegisteredFrom' && wrongText[field] === true ? undefined : (live ?? fieldState.error?.message)}
           >
@@ -211,23 +211,23 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
         <Alert ref={duplicateBox} tabIndex={-1} variant="destructive" className="outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <CircleAlertIcon aria-hidden="true" />
           <AlertDescription>
-            <p>{t.duplicate}</p>
+            <p>{t('companyCreate.duplicate')}</p>
             <Link
               to="/c/$companyId"
               params={{ companyId: duplicate.companyId }}
               className="font-medium underline underline-offset-4 hover:no-underline"
             >
-              {t.openExisting}
+              {t('companyCreate.openExisting')}
             </Link>
           </AlertDescription>
         </Alert>
       )}
-      <FormField name="eik" label={t.eik}>
+      <FormField name="eik" label={t('companyCreate.eik')}>
         <Input type="text" value={found.eik} disabled readOnly />
       </FormField>
       <FoundInVies vies={found.vies} />
       <Button type="button" variant="link" size="sm" className="self-start px-0" onClick={onOtherEik}>
-        {t.otherEik}
+        {t('companyCreate.otherEik')}
       </Button>
       {textField('name')}
       {textField('vatNumber')}
@@ -236,9 +236,9 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       {CONTACT_FIELDS.map(textField)}
       {dateField('startDate')}
       {dateField('registeredOn')}
-      <Checkbox label={t.hasEmployees} {...register('hasEmployees')} />
+      <Checkbox label={t('companyCreate.hasEmployees')} {...register('hasEmployees')} />
       <Button type="submit" size="lg" disabled={pending || startBlocked} aria-busy={pending}>
-        {t.save}
+        {t('companyCreate.save')}
       </Button>
     </form>
   );

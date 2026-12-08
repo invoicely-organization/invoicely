@@ -9,14 +9,14 @@ import { formatTimeSofia } from '../../shared/date';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
-import { workspaceRenameTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // INV-80, the table: "Име на кантората" is required and up to 200 characters (the api checks the same).
 const nameSchema = z
   .string()
   .trim()
-  .min(1, { error: workspaceRenameTexts.required })
-  .max(200, { error: workspaceRenameTexts.max200 });
+  .min(1, { error: t('workspaceRename.required') })
+  .max(200, { error: t('workspaceRename.max200') });
 
 // The workspace in details.current of a 409 VERSION_CONFLICT.
 function currentOf(conflict: VersionConflict): Workspace | null {
@@ -50,7 +50,7 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
   async function save(baseVersion: number): Promise<void> {
     const parsed = nameSchema.safeParse(name);
     if (!parsed.success) {
-      setFieldError(parsed.error.issues[0]?.message ?? workspaceRenameTexts.required);
+      setFieldError(parsed.error.issues[0]?.message ?? t('workspaceRename.required'));
       return;
     }
     if (inFlight.current) return;
@@ -65,7 +65,7 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
       setVersion(saved.version);
       show(saved);
       // INV-217 К4: the toast „Записано“ at the bottom; the user stays on „Кантора“.
-      toast(workspaceRenameTexts.saved);
+      toast(t('workspaceRename.saved'));
     } catch (error) {
       const theirs = versionConflictOf(error);
       const current = theirs === null ? null : currentOf(theirs);
@@ -75,7 +75,7 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
       } else if (error instanceof ApiError && error.fields.length > 0) {
         setFieldError(error.fields.find((f) => f.path === 'name')?.message ?? error.message);
       } else {
-        setFormError(error instanceof Error ? error.message : workspaceRenameTexts.saveFailed);
+        setFormError(error instanceof Error ? error.message : t('workspaceRename.saveFailed'));
       }
     } finally {
       inFlight.current = false;
@@ -103,20 +103,20 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
 
   return (
     <form className="flex max-w-md flex-col gap-4" noValidate onSubmit={onSubmit}>
-      <FormField name="name" label={workspaceRenameTexts.name} error={fieldError}>
+      <FormField name="name" label={t('workspaceRename.name')} error={fieldError}>
         <Input type="text" value={name} onChange={(e) => setName(e.target.value)} />
       </FormField>
       <VersionConflictDialog
         open={conflict !== null}
-        title={workspaceRenameTexts.conflictTitle}
+        title={t('workspaceRename.conflictTitle')}
         description={
-          conflict === null ? '' : workspaceRenameTexts.conflict(conflict.updatedBy.fullName, formatTimeSofia(conflict.updatedAt))
+          conflict === null ? '' : t('workspaceRename.conflict', { who: conflict.updatedBy.fullName, time: formatTimeSofia(conflict.updatedAt) })
         }
         pending={pending}
         onKeepMine={keepMine}
         onDropMine={dropMine}
       >
-        {conflict !== null && <p className="text-sm">{workspaceRenameTexts.conflictNames(conflict.name, name)}</p>}
+        {conflict !== null && <p className="text-sm">{t('workspaceRename.conflictNames', { theirs: conflict.name, mine: name })}</p>}
       </VersionConflictDialog>
       {formError !== null && (
         <p role="alert" className="text-sm text-destructive">
@@ -125,7 +125,7 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
       )}
       <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
-          {workspaceRenameTexts.save}
+          {t('workspaceRename.save')}
         </Button>
       </div>
     </form>

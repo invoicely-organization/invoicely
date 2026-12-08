@@ -17,7 +17,7 @@ import { Alert, AlertTitle } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Card, CardContent } from '../../shared/ui/card';
 import { ListRow } from '../../shared/ui/list-row';
-import { companyTasksTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface CompanyTasksScreenProps {
   readonly companyId: string;
@@ -63,7 +63,7 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
 
   let body: ReactNode;
   if (tasks.isError) {
-    body = <PageState kind="error" title={t.loadError} onRetry={() => void tasks.refetch()} />;
+    body = <PageState kind="error" title={t('companyTasks.loadError')} onRetry={() => void tasks.refetch()} />;
   } else if (tasks.data === undefined) {
     body = <PageState kind="loading" />;
   } else {
@@ -74,10 +74,10 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
           {first === undefined ? (
             <NextStep
               tone="success"
-              text={t.allGood}
+              text={t('companyTasks.allGood')}
               action={
                 <Button asChild>
-                  <Link to="/">{t.toDashboard}</Link>
+                  <Link to="/">{t('companyTasks.toDashboard')}</Link>
                 </Button>
               }
             />
@@ -88,7 +88,7 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
               action={
                 <Button asChild>
                   <Link to={targetOf(first)} params={{ companyId }}>
-                    {t.open}
+                    {t('companyTasks.open')}
                   </Link>
                 </Button>
               }
@@ -115,7 +115,7 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
 
   return (
     <section className="flex flex-col gap-6">
-      <CompanyRefreshHeader companyId={companyId} companyName={company.data?.name} title={t.title} back={<Link to="/">{t.back}</Link>} />
+      <CompanyRefreshHeader companyId={companyId} companyName={company.data?.name} title={t('companyTasks.title')} back={<Link to="/">{t('companyTasks.back')}</Link>} />
       {body}
     </section>
   );

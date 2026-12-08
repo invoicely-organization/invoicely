@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '../../shared/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../shared/ui/dialog';
 import { NewBankAccountForm } from './new-bank-account-form';
-import { bankAccountEditTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface AddBankAccountButtonProps {
   readonly companyId: string;
@@ -15,12 +15,12 @@ export function AddBankAccountButton({ companyId }: AddBankAccountButtonProps) {
   return (
     <>
       <Button type="button" variant="outline" onClick={() => setOpen(true)}>
-        {t.add}
+        {t('bankAccountEdit.add')}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>{t.newTitle}</DialogTitle>
+            <DialogTitle>{t('bankAccountEdit.newTitle')}</DialogTitle>
           </DialogHeader>
           <NewBankAccountForm companyId={companyId} onDone={() => setOpen(false)} />
         </DialogContent>

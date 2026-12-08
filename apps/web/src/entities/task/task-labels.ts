@@ -1,39 +1,42 @@
 import { formatDate, formatPeriod } from '../../shared/date';
 import type { Deadline, DeadlineRuleCode, Reminder, Task } from './task-queries';
-import { taskTexts as t } from './texts';
-import { monthTitle } from '../../shared/components';
+import { monthTitle } from '../../shared/components/calendar-names';
+import { t } from '../../i18n/t';
+
+const QUARTERS = ['task.quarters.0', 'task.quarters.1', 'task.quarters.2', 'task.quarters.3'] as const;
 
 // The words of a deadline, a reminder and a task (INV-86 К1–К3, К7, К17, К22, К23). Pure: the days come from the
 // server (ADR-001 §6), the dates are text and formatted by shared/date.
 
 // „ДДС за 09.2026“.
 export function deadlineTitle(ruleCode: DeadlineRuleCode, period: string): string {
-  return t.deadlineTitles[ruleCode](formatPeriod(period));
+  return t(`task.deadlineTitles.${ruleCode}`, { period: formatPeriod(period) });
 }
 
 // „изтекъл преди 47 дни“, „днес“, „утре“, „срок след 14 дни“.
 export function daysText(daysLeft: number): string {
-  if (daysLeft < 0) return t.overdueDays(-daysLeft);
-  if (daysLeft === 0) return t.today;
-  if (daysLeft === 1) return t.tomorrow;
-  return t.daysAhead(daysLeft);
+  if (daysLeft < 0) return t('task.overdueDays', { n: -daysLeft });
+  if (daysLeft === 0) return t('task.today');
+  if (daysLeft === 1) return t('task.tomorrow');
+  return t('task.daysAhead', { n: daysLeft });
 }
 
 // „до 14.10.2026 · изтекъл преди 47 дни“.
 export function deadlineLine(deadline: Pick<Deadline, 'dueDate' | 'daysLeft'>): string {
-  return t.dueWithDays(formatDate(deadline.dueDate), daysText(deadline.daysLeft));
+  return t('task.dueWithDays', { date: formatDate(deadline.dueDate), days: daysText(deadline.daysLeft) });
 }
 
 // „ГДД за 2026“, „Авансова вноска по ЗКПО за I тримесечие на 2027“, „Приложение 9 към НОИ“.
 export function reminderTitle(reminder: Reminder): string {
   const year = reminder.period?.slice(0, 4) ?? '';
-  const quarter = t.quarters[Number(reminder.period?.slice(5, 7) ?? '3') / 3 - 1] ?? '';
-  return t.reminderTitles[reminder.ruleCode](year, quarter);
+  const quarterKey = QUARTERS[Number(reminder.period?.slice(5, 7) ?? '3') / 3 - 1];
+  const quarter = quarterKey === undefined ? '' : t(quarterKey);
+  return t(`task.reminderTitles.${reminder.ruleCode}`, { year, quarter });
 }
 
 // „до 30.06.2027“; Приложение 9 has no date of its own.
 export function reminderLine(reminder: Reminder): string {
-  return reminder.dueDate === null ? t.appendix9Due : t.due(formatDate(reminder.dueDate));
+  return reminder.dueDate === null ? t('task.appendix9Due') : t('task.due', { date: formatDate(reminder.dueDate) });
 }
 
 // „Октомври 2026“ for '2026-10': the month of a due date, the label of its group (К22).
@@ -49,10 +52,10 @@ export function taskTitle(task: Task): string {
 
 export function taskLine(task: Task): string {
   if (task.dueDate !== null && task.daysLeft !== null) return deadlineLine({ dueDate: task.dueDate, daysLeft: task.daysLeft });
-  return t.finding;
+  return t('task.finding');
 }
 
 // The next step of „Задачи“ (К17): „ДДС за 09.2026, изтекъл преди 47 дни“, or the text of the finding.
 export function taskSentence(task: Task): string {
-  return task.daysLeft === null ? taskTitle(task) : t.sentence(taskTitle(task), daysText(task.daysLeft));
+  return task.daysLeft === null ? taskTitle(task) : t('task.sentence', { title: taskTitle(task), days: daysText(task.daysLeft) });
 }

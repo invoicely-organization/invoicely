@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { companyStateLabel, companyTexts, type DashboardCompany, useCompanyId, useDashboard } from '../../entities/company';
+import { companyStateLabel, type DashboardCompany, useCompanyId, useDashboard } from '../../entities/company';
 import { useCurrentWorkspace } from '../../entities/workspace';
 import { PageState } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
@@ -12,7 +12,7 @@ import { SectionLabel } from '../../shared/ui/section-label';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { recentCompanyIds, rememberCompany } from './recent-companies';
 import { switchPath } from './switch-path';
-import { companySwitchTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 // A row of the menu (the prototype's `.fp-row`, A1-tablo--menyu-za-firma.png): the ghost button of shared/ui as a row of
 // the panel, the name over a muted line, grey under the pointer and on the current firm (К16), the ring of the
@@ -59,7 +59,7 @@ function FirmGroup({ label, firms, currentId, onChoose }: FirmGroupProps) {
               onClick={() => onChoose(firm)}
             >
               <FirmDot name={firm.companyName} />
-              <RowText name={firm.companyName} line={t.eikAndState(firm.eik, companyStateLabel(firm.state))} />
+              <RowText name={firm.companyName} line={t('companySwitch.eikAndState', { eik: firm.eik, state: companyStateLabel(firm.state) })} />
             </Button>
           </li>
         ))}
@@ -133,7 +133,7 @@ export function CompanySwitch() {
     body = (
       <PageState
         kind="error"
-        title={companyTexts.list.loadError}
+        title={t('company.list.loadError')}
         onRetry={() => {
           void me.refetch();
           void query.refetch();
@@ -143,12 +143,12 @@ export function CompanySwitch() {
   } else if (listed === undefined || others === undefined) {
     body = <PageState kind="loading" />;
   } else if (listed.length === 0) {
-    body = <PageState kind="empty" title={searching ? companyTexts.list.noMatch : companyTexts.list.empty} />;
+    body = <PageState kind="empty" title={searching ? t('company.list.noMatch') : t('company.list.empty')} />;
   } else {
     body = (
       <>
-        {recent.length > 0 && <FirmGroup label={t.recent} firms={recent} currentId={currentId} onChoose={pick} />}
-        {others.length > 0 && <FirmGroup label={t.firms} firms={others} currentId={currentId} onChoose={pick} />}
+        {recent.length > 0 && <FirmGroup label={t('companySwitch.recent')} firms={recent} currentId={currentId} onChoose={pick} />}
+        {others.length > 0 && <FirmGroup label={t('companySwitch.firms')} firms={others} currentId={currentId} onChoose={pick} />}
       </>
     );
   }
@@ -162,10 +162,10 @@ export function CompanySwitch() {
   return (
     <Popover open={open} onOpenChange={change}>
       <PopoverTrigger asChild>
-        <FirmPill firmName={current?.companyName ?? null} noFirmText={t.allFirms} expanded={open} />
+        <FirmPill firmName={current?.companyName ?? null} noFirmText={t('companySwitch.allFirms')} expanded={open} />
       </PopoverTrigger>
       <PopoverContent
-        label={t.menu}
+        label={t('companySwitch.menu')}
         align="start"
         className="grid gap-0.5"
         onKeyDown={moveFocus}
@@ -175,7 +175,7 @@ export function CompanySwitch() {
           if (event.target instanceof HTMLInputElement && event.target.value !== '') event.preventDefault();
         }}
       >
-        <SearchField label={t.search} clearLabel={t.clearSearch} onSearch={setQ} className="mb-1 bg-muted md:w-full" />
+        <SearchField label={t('companySwitch.search')} clearLabel={t('companySwitch.clearSearch')} onSearch={setQ} className="mb-1 bg-muted md:w-full" />
         <Button
           type="button"
           variant="ghost"
@@ -184,7 +184,7 @@ export function CompanySwitch() {
           className={ROW}
           onClick={() => choose('/')}
         >
-          <RowText name={t.allFirms} line={t.allFirmsHint} />
+          <RowText name={t('companySwitch.allFirms')} line={t('companySwitch.allFirmsHint')} />
         </Button>
         {body}
       </PopoverContent>

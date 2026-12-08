@@ -5,7 +5,7 @@ import { ApiError } from '../../shared/api';
 import { cancelInvitation } from '../../shared/api/generated';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
-import { invitationCancelTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface InvitationCancelButtonProps {
   readonly workspaceId: string;
@@ -26,7 +26,7 @@ export function InvitationCancelButton({ workspaceId, invitation }: InvitationCa
     try {
       await cancelInvitation(workspaceId, invitation.id);
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : invitationCancelTexts.notCancelled);
+      toast.error(e instanceof ApiError ? e.message : t('invitationCancel.notCancelled'));
     } finally {
       await queryClient.invalidateQueries({ queryKey: teamKeys.invitations(workspaceId) });
       inFlight.current = false;
@@ -42,7 +42,7 @@ export function InvitationCancelButton({ workspaceId, invitation }: InvitationCa
       aria-disabled={pending}
       onClick={() => void cancel()}
     >
-      {invitationCancelTexts.cancel}
+      {t('invitationCancel.cancel')}
     </Button>
   );
 }

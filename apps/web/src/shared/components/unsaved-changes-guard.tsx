@@ -1,6 +1,6 @@
 import { useBlocker } from '@tanstack/react-router';
 import { ConfirmDialog } from './confirm-dialog';
-import { unsavedChangesTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface UnsavedChangesGuardProps {
   /** The form has changes that are not saved. */
@@ -26,9 +26,9 @@ export function UnsavedChangesGuard({ dirty }: UnsavedChangesGuardProps) {
       onOpenChange={(open) => {
         if (!open) blocker.reset?.();
       }}
-      title={t.question}
-      actionLabel={t.discard}
-      cancelLabel={t.stay}
+      title={t('unsavedChanges.question')}
+      actionLabel={t('unsavedChanges.discard')}
+      cancelLabel={t('unsavedChanges.stay')}
       onConfirm={() => blocker.proceed?.()}
     />
   );

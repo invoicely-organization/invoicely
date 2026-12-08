@@ -1,9 +1,9 @@
 import { DEADLINE_RULE_CODES, type DeadlineRuleCode, REMINDER_RULE_CODES, type ReminderRuleCode } from '@invoicely/shared';
 import type { NextAction, UpcomingDeadline } from '../../entities/company';
 import { daysText, deadlineTitle, reminderTitle } from '../../entities/task';
-import { weekdayName, weekdayShort } from '../../shared/components';
+import { weekdayName, weekdayShort } from '../../shared/components/calendar-names';
 import { dateParts, formatDayMonth, weekdayMondayFirst } from '../../shared/date';
-import { dashboardTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 // The words of „Табло“ (INV-88): pure, from the kinds and the numbers of the server (ADR-001 §8). The days to a deadline
 // come from the server (ADR-001 §6); here they only become words, as on „Срокове“ (entities/task).
@@ -20,10 +20,10 @@ function isReminder(code: string): code is ReminderRuleCode {
 // преглед“.
 function work(a: NextAction): string[] {
   return [
-    a.blockingFindings > 0 ? t.blocking(a.blockingFindings) : null,
-    a.criticalFindings > 0 ? t.critical(a.criticalFindings) : null,
-    a.documentsToReview > 0 ? t.documents(a.documentsToReview) : null,
-    a.warningFindings > 0 ? t.warnings(a.warningFindings) : null,
+    a.blockingFindings > 0 ? t('dashboard.blocking', { n: a.blockingFindings }) : null,
+    a.criticalFindings > 0 ? t('dashboard.critical', { n: a.criticalFindings }) : null,
+    a.documentsToReview > 0 ? t('dashboard.documents', { n: a.documentsToReview }) : null,
+    a.warningFindings > 0 ? t('dashboard.warnings', { n: a.warningFindings }) : null,
   ].filter((part) => part !== null);
 }
 
@@ -32,9 +32,9 @@ function work(a: NextAction): string[] {
 export function nextActionText(a: NextAction | null): string {
   if (a === null) return '';
   if (isDeadline(a.kind) && a.period !== null && a.daysLeft !== null) {
-    return t.join([`${deadlineTitle(a.kind, a.period)}`, daysText(a.daysLeft), ...work(a)]);
+    return [deadlineTitle(a.kind, a.period), daysText(a.daysLeft), ...work(a)].join(t('dashboard.separator'));
   }
-  return t.join(work(a));
+  return work(a).join(t('dashboard.separator'));
 }
 
 // The title of a deadline or a reminder: „ДДС за 11.2026“, „ГДД за 2026“, „Приложение 9 към НОИ“.
@@ -48,8 +48,9 @@ export function upcomingTitle(d: Pick<UpcomingDeadline, 'ruleCode' | 'period' | 
 export function dayLabel(date: string, daysLeft: number): string {
   const parts = dateParts(date);
   const weekday = parts === null ? '' : weekdayShort(weekdayMondayFirst(parts));
-  const relative = daysLeft === 0 ? t.todayLabel : daysLeft === 1 ? t.tomorrowLabel : null;
-  return t.dayLabel(relative, weekday, formatDayMonth(date));
+  const relative = daysLeft === 0 ? t('dashboard.todayLabel') : daysLeft === 1 ? t('dashboard.tomorrowLabel') : null;
+  const dayMonth = formatDayMonth(date);
+  return relative === null ? t('dashboard.dayLabel', { weekday, dayMonth }) : t('dashboard.dayLabelRelative', { relative, weekday, dayMonth });
 }
 
 // К20: „14.11 е събота“, „25.10 е неделя“ (the name of the day of the rule), „25.12 е почивен ден“; nothing for a
@@ -57,6 +58,6 @@ export function dayLabel(date: string, daysLeft: number): string {
 export function movedText(d: Pick<UpcomingDeadline, 'movedFrom' | 'movedBecause'>): string | null {
   if (d.movedFrom === null || d.movedBecause === null) return null;
   const parts = dateParts(d.movedFrom);
-  const what = d.movedBecause === 'holiday' || parts === null ? t.holiday : weekdayName(weekdayMondayFirst(parts));
-  return t.moved(formatDayMonth(d.movedFrom), what);
+  const what = d.movedBecause === 'holiday' || parts === null ? t('dashboard.holiday') : weekdayName(weekdayMondayFirst(parts));
+  return t('dashboard.moved', { dayMonth: formatDayMonth(d.movedFrom), what });
 }

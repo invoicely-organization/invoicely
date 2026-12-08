@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from '../ui/input';
 import { DialogActions, useRunOnce } from './dialog-actions';
 import { FormField } from './form-field';
-import { formTexts } from './texts';
+import { t } from '../../i18n/t';
 
 export interface ReasonDialogProps {
   /** The button that opens the dialog; the focus goes back to it when the dialog closes. */
@@ -50,11 +50,11 @@ export function ReasonDialog(props: ReasonDialogProps) {
     const parsed = z
       .string()
       .trim()
-      .min(1, { error: formTexts.reasonRequired })
-      .max(maxLength, { error: formTexts.reasonMax(maxLength) })
+      .min(1, { error: t('form.reasonRequired') })
+      .max(maxLength, { error: t('form.reasonMax', { max: maxLength }) })
       .safeParse(reason);
     if (!parsed.success) {
-      setFieldError(parsed.error.issues[0]?.message ?? formTexts.reasonRequired);
+      setFieldError(parsed.error.issues[0]?.message ?? t('form.reasonRequired'));
       return;
     }
     await once.run(async () => {
@@ -66,7 +66,7 @@ export function ReasonDialog(props: ReasonDialogProps) {
       } catch (error) {
         const onField = error instanceof ApiError ? error.fields.find((f) => f.path === 'reason') : undefined;
         if (onField !== undefined) setFieldError(onField.message);
-        else setFormError(error instanceof Error ? error.message : formTexts.actionFailed);
+        else setFormError(error instanceof Error ? error.message : t('form.actionFailed'));
       }
     });
   }
@@ -85,7 +85,7 @@ export function ReasonDialog(props: ReasonDialogProps) {
           {description !== undefined && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-          <FormField name="reason" label={formTexts.reason} error={fieldError}>
+          <FormField name="reason" label={t('form.reason')} error={fieldError}>
             <Input type="text" value={reason} onChange={(e) => onReasonChange(e.target.value)} />
           </FormField>
           {formError !== null && (

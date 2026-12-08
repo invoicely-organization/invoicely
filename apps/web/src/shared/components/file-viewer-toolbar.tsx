@@ -1,6 +1,6 @@
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, RotateCwIcon, ZoomInIcon, ZoomOutIcon } from 'lucide-react';
 import { Button } from '../ui/button';
-import { fileViewerTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // INV-105: the buttons of FileViewer. Every button has its text as its name for a screen reader; a button that cannot act
 // is disabled (on the first page „Предишна“, at 400% „По-голямо“). The page buttons are there only for more than one page.
@@ -26,41 +26,41 @@ export function FileViewerToolbar(props: FileViewerToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       <Button type="button" variant="outline" size="sm" disabled={!ready} onClick={props.onFitWidth}>
-        {fileViewerTexts.fitWidth}
+        {t('fileViewer.fitWidth')}
       </Button>
       <Button type="button" variant="outline" size="sm" disabled={!ready} onClick={props.onActualSize}>
-        {fileViewerTexts.actualSize}
+        {t('fileViewer.actualSize')}
       </Button>
       <Button type="button" variant="outline" size="sm" disabled={!ready || !props.canZoomIn} onClick={props.onZoomIn}>
         <ZoomInIcon aria-hidden="true" />
-        {fileViewerTexts.zoomIn}
+        {t('fileViewer.zoomIn')}
       </Button>
       <Button type="button" variant="outline" size="sm" disabled={!ready || !props.canZoomOut} onClick={props.onZoomOut}>
         <ZoomOutIcon aria-hidden="true" />
-        {fileViewerTexts.zoomOut}
+        {t('fileViewer.zoomOut')}
       </Button>
       <Button type="button" variant="outline" size="sm" disabled={!ready} onClick={props.onRotate}>
         <RotateCwIcon aria-hidden="true" />
-        {fileViewerTexts.rotate}
+        {t('fileViewer.rotate')}
       </Button>
       {pages !== null && (
         <div className="flex items-center gap-1">
           <Button type="button" variant="outline" size="sm" disabled={!ready || pages.current <= 1} onClick={props.onPreviousPage}>
             <ChevronLeftIcon aria-hidden="true" />
-            {fileViewerTexts.previousPage}
+            {t('fileViewer.previousPage')}
           </Button>
           <span className="px-2 text-sm tabular-nums" aria-live="polite">
-            {fileViewerTexts.page(pages.current, pages.count)}
+            {t('fileViewer.page', { n: pages.current, of: pages.count })}
           </span>
           <Button type="button" variant="outline" size="sm" disabled={!ready || pages.current >= pages.count} onClick={props.onNextPage}>
-            {fileViewerTexts.nextPage}
+            {t('fileViewer.nextPage')}
             <ChevronRightIcon aria-hidden="true" />
           </Button>
         </div>
       )}
       <Button type="button" variant="outline" size="sm" className="ml-auto" disabled={!ready} onClick={props.onDownload}>
         <DownloadIcon aria-hidden="true" />
-        {fileViewerTexts.download}
+        {t('fileViewer.download')}
       </Button>
     </div>
   );

@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { CircleAlertIcon } from 'lucide-react';
 import { isStartNumberSet, type NumberSequence } from '../../entities/sequence';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
-import { sequenceStartTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface StartNumberNoticeProps {
   readonly companyId: string;
@@ -17,13 +17,13 @@ export function StartNumberNotice({ companyId, sequence }: StartNumberNoticeProp
     <Alert variant="warning">
       <CircleAlertIcon aria-hidden="true" />
       <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p>{sequenceStartTexts.notice}</p>
+        <p>{t('sequenceStart.notice')}</p>
         <Link
           to="/c/$companyId/numbering"
           params={{ companyId }}
           className="font-medium text-primary underline underline-offset-4 hover:no-underline"
         >
-          {sequenceStartTexts.noticeLink}
+          {t('sequenceStart.noticeLink')}
         </Link>
       </AlertDescription>
     </Alert>

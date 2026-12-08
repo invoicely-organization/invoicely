@@ -6,8 +6,8 @@ import { cancelCompanyTransfer } from '../../shared/api/generated';
 import { PageState, useRunOnce } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
-import { companyTransferTexts } from './texts';
 import { TransferRequestDialog } from './transfer-request-dialog';
+import { t } from '../../i18n/t';
 
 interface CompanyTransferProps {
   readonly company: Company;
@@ -21,7 +21,7 @@ export function CompanyTransfer({ company }: CompanyTransferProps) {
   const requests = usePendingTransferOf(company.id);
   if (company.role !== 'accountant' || requests.isPending) return null;
   if (requests.isError) {
-    return <PageState kind="error" title={companyTransferTexts.loadError} onRetry={() => void requests.refetch()} />;
+    return <PageState kind="error" title={t('companyTransfer.loadError')} onRetry={() => void requests.refetch()} />;
   }
   if (requests.transfer !== undefined) return <PendingTransfer companyId={company.id} transfer={requests.transfer} />;
   return <TransferRequestDialog companyId={company.id} companyName={company.name} />;
@@ -45,9 +45,9 @@ function PendingTransfer({ companyId, transfer }: PendingTransferProps) {
         await cancelCompanyTransfer(companyId, transfer.id, { version: transfer.version }, { 'Idempotency-Key': intent.key });
         intent.complete();
         queryClient.setQueryData(transferKeys.ofCompany(companyId), { items: [], nextCursor: null });
-        toast.success(companyTransferTexts.cancelled);
+        toast.success(t('companyTransfer.cancelled'));
       } catch (failure) {
-        toast.error(failure instanceof ApiError ? failure.message : companyTransferTexts.failed);
+        toast.error(failure instanceof ApiError ? failure.message : t('companyTransfer.failed'));
       }
       await queryClient.invalidateQueries({ queryKey: transferKeys.ofCompany(companyId) });
     });
@@ -55,9 +55,9 @@ function PendingTransfer({ companyId, transfer }: PendingTransferProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <p className="text-sm">{companyTransferTexts.waiting(transfer.toEmail)}</p>
+      <p className="text-sm">{t('companyTransfer.waiting', { email: transfer.toEmail })}</p>
       <Button type="button" variant="outline" aria-disabled={once.pending} aria-busy={once.pending} onClick={() => void cancel()}>
-        {companyTransferTexts.cancel}
+        {t('companyTransfer.cancel')}
       </Button>
     </div>
   );

@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { startNumberSchema } from '@invoicely/shared';
-import { type NumberSequence, type SequenceList, sequenceKeys, sequenceTexts } from '../../entities/sequence';
+import { type NumberSequence, type SequenceList, sequenceKeys } from '../../entities/sequence';
 import { ApiError } from '../../shared/api';
 import { useSetSequenceStartNumber } from '../../shared/api/generated';
 import { ConfirmDialog, FormField } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
-import { sequenceStartTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // The width of a sequence number (ADR-009 §1: 10 digits with leading zeros).
 const NUMBER_DIGITS = 10;
@@ -63,17 +63,17 @@ export function StartNumberForm({ companyId, sequence, onSet }: StartNumberFormP
         await queryClient.invalidateQueries({ queryKey: sequenceKeys.list(companyId) });
       } else {
         // A message of the api is Bulgarian and shown as it is (ADR-001 §14); anything else (a network failure) gets ours.
-        setError(failure instanceof ApiError ? failure.message : sequenceStartTexts.notSet);
+        setError(failure instanceof ApiError ? failure.message : t('sequenceStart.notSet'));
       }
     }
   }
 
   return (
     <form className="flex flex-col gap-3" noValidate onSubmit={onSubmit}>
-      <p className="text-sm text-muted-foreground">{sequenceTexts.notSet}</p>
+      <p className="text-sm text-muted-foreground">{t('sequence.notSet')}</p>
       <div className="flex flex-wrap items-start gap-2">
         <div className="w-48">
-          <FormField name={`${sequence.kind}.startNumber`} label={sequenceStartTexts.field} error={error}>
+          <FormField name={`${sequence.kind}.startNumber`} label={t('sequenceStart.field')} error={error}>
             <Input
               type="text"
               inputMode="numeric"
@@ -88,15 +88,15 @@ export function StartNumberForm({ companyId, sequence, onSet }: StartNumberFormP
           </FormField>
         </div>
         <Button type="submit" className="mt-6">
-          {sequenceStartTexts.set}
+          {t('sequenceStart.set')}
         </Button>
       </div>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={sequenceStartTexts.confirmTitle}
-        description={sequenceStartTexts.confirmDescription(firstNumber)}
-        actionLabel={sequenceStartTexts.set}
+        title={t('sequenceStart.confirmTitle')}
+        description={t('sequenceStart.confirmDescription', { number: firstNumber })}
+        actionLabel={t('sequenceStart.set')}
         onConfirm={confirm}
       />
     </form>

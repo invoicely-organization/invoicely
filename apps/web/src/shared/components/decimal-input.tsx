@@ -3,8 +3,8 @@ import { Input } from '../ui/input';
 import { cn } from '../ui/utils';
 import { formatDecimalText, parseDecimalValue } from './decimal-text';
 import { FieldMessage } from './field-message';
-import { formTexts } from './texts';
 import { useTextField, type ControlledFieldProps, type ParsedText } from './use-text-field';
+import { t } from '../../i18n/t';
 
 export interface DecimalInputProps extends ControlledFieldProps<string> {
   /** False by default. */
@@ -23,13 +23,13 @@ export function DecimalInput({ value, onChange, onBlur, allowNegative = false, c
         case 'value':
           return { ok: true, value: r.value };
         case 'too-many-decimals':
-          return { ok: false, message: formTexts.decimalTooManyDecimals };
+          return { ok: false, message: t('form.decimalTooManyDecimals') };
         case 'negative':
-          return { ok: false, message: formTexts.decimalNegative };
+          return { ok: false, message: t('form.decimalNegative') };
         case 'too-large':
-          return { ok: false, message: formTexts.decimalTooLarge };
+          return { ok: false, message: t('form.decimalTooLarge') };
         case 'invalid':
-          return { ok: false, message: formTexts.decimalInvalid };
+          return { ok: false, message: t('form.decimalInvalid') };
       }
     },
     [allowNegative],

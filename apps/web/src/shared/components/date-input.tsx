@@ -6,8 +6,8 @@ import { Input } from '../ui/input';
 import { cn } from '../ui/utils';
 import { Calendar } from './calendar';
 import { FieldMessage } from './field-message';
-import { formTexts } from './texts';
 import { useTextField, type ControlledFieldProps, type ParsedText } from './use-text-field';
+import { t } from '../../i18n/t';
 
 export type DateInputProps = ControlledFieldProps<string> & {
   // Told on every change whether the text is a date or empty (true) or not a date (false); see useTextField.
@@ -16,7 +16,7 @@ export type DateInputProps = ControlledFieldProps<string> & {
 
 const parse = (text: string): ParsedText<string> => {
   const r = parseDateInput(text);
-  return r === 'invalid' ? { ok: false, message: formTexts.dateInvalid } : { ok: true, value: r };
+  return r === 'invalid' ? { ok: false, message: t('form.dateInvalid') } : { ok: true, value: r };
 };
 
 // ADR-001 §6: the only field for a date. Shows "дд.мм.гггг", has a calendar and gives "2026-10-31"; it works on the
@@ -61,7 +61,7 @@ export function DateInput({ value, onChange, onBlur, onTextValidity, className, 
           type="text"
           inputMode="numeric"
           autoComplete="off"
-          placeholder={formTexts.datePlaceholder}
+          placeholder={t('form.datePlaceholder')}
           className={cn('tabular-nums', className)}
         />
         <Button
@@ -69,7 +69,7 @@ export function DateInput({ value, onChange, onBlur, onTextValidity, className, 
           type="button"
           variant="outline"
           size="icon"
-          aria-label={formTexts.openCalendar}
+          aria-label={t('form.openCalendar')}
           aria-haspopup="dialog"
           aria-expanded={open}
           disabled={rest.disabled}

@@ -7,7 +7,7 @@ import { Skeleton } from '../ui/skeleton';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '../ui/table';
 import { cn } from '../ui/utils';
 import { PageState } from './page-state';
-import { dataTableTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 // ADR-001 §13: the skeleton comes after 200 ms, so a quick answer does not flash.
 const SKELETON_AFTER_MS = 200;
@@ -166,7 +166,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
   let body: ReactNode;
   if (error !== undefined) {
     const { requestId, onRetry } = error;
-    body = <PageState kind="error" title={t.loadError} onRetry={onRetry} {...(requestId === undefined ? {} : { requestId })} />;
+    body = <PageState kind="error" title={t('dataTable.loadError')} onRetry={onRetry} {...(requestId === undefined ? {} : { requestId })} />;
   } else if (rows === undefined) {
     body = slow ? (
       <Card>
@@ -189,7 +189,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
       </Card>
     ) : null;
   } else if (rows.length === 0 && searched.trim() !== '') {
-    body = <PageState kind="empty" title={t.noMatch} />;
+    body = <PageState kind="empty" title={t('dataTable.noMatch')} />;
   } else if (rows.length === 0) {
     body = <PageState kind="empty" title={empty.title} action={empty.action} />;
   } else {
@@ -243,7 +243,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
                 <TableRow className="hover:bg-transparent" aria-rowindex={virtual ? tableRows.length + 2 : undefined}>
                   {columns.map((column, i) => (
                     <TableCell key={column.id} className={cn(column.numeric && 'text-right')}>
-                      {column.total === undefined ? i === 0 && t.total : column.total(totals)}
+                      {column.total === undefined ? i === 0 && t('dataTable.total') : column.total(totals)}
                     </TableCell>
                   ))}
                 </TableRow>

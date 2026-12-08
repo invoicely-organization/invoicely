@@ -10,7 +10,7 @@ import { formatDateSofia } from '../../shared/date';
 import { Badge } from '../../shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/card';
 import { PageHeader } from '../../shared/ui/page-header';
-import { teamScreenTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // A list of the team: white rows on the grey canvas, as the list of the dashboard.
 const LIST = 'flex flex-col divide-y overflow-hidden rounded-3xl bg-card';
@@ -28,7 +28,7 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
     return (
       <PageState
         kind="error"
-        title={teamScreenTexts.loadError}
+        title={t('teamScreen.loadError')}
         onRetry={() => {
           void members.refetch();
           void invitations.refetch();
@@ -43,7 +43,7 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>{teamScreenTexts.invite}</h2>
+            <h2>{t('teamScreen.invite')}</h2>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -52,7 +52,7 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
       </Card>
       <section aria-labelledby={membersId} className="flex flex-col gap-3">
         <h2 id={membersId} className="font-display text-xl font-bold leading-tight">
-          {teamScreenTexts.members}
+          {t('teamScreen.members')}
         </h2>
         <ul className={LIST}>
           {members.data.items.map((m) => (
@@ -61,7 +61,7 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
                 <span className="font-semibold">{m.fullName}</span>
                 <span className="truncate text-sm text-muted-foreground">{m.email}</span>
               </div>
-              {m.isCreator && <Badge variant="secondary">{teamScreenTexts.creator}</Badge>}
+              {m.isCreator && <Badge variant="secondary">{t('teamScreen.creator')}</Badge>}
               {m.canRemove && <MemberRemoveButton workspaceId={workspaceId} member={m} />}
             </li>
           ))}
@@ -69,10 +69,10 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
       </section>
       <section aria-labelledby={pendingId} className="flex flex-col gap-3">
         <h2 id={pendingId} className="font-display text-xl font-bold leading-tight">
-          {teamScreenTexts.pending}
+          {t('teamScreen.pending')}
         </h2>
         {invitations.data.items.length === 0 ? (
-          <PageState kind="empty" title={teamScreenTexts.noPending} />
+          <PageState kind="empty" title={t('teamScreen.noPending')} />
         ) : (
           <ul className={LIST}>
             {invitations.data.items.map((i) => (
@@ -80,7 +80,7 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{i.email}</span>
                   <span className="text-sm text-muted-foreground">
-                    {teamScreenTexts.validUntil(formatDateSofia(i.expiresAt))}
+                    {t('teamScreen.validUntil', { date: formatDateSofia(i.expiresAt) })}
                   </span>
                 </div>
                 <InvitationCancelButton workspaceId={workspaceId} invitation={i} />
@@ -101,7 +101,7 @@ export function TeamScreen() {
 
   let body;
   if (me.isError || (me.data !== undefined && workspaceId === undefined)) {
-    body = <PageState kind="error" title={teamScreenTexts.loadError} onRetry={() => void me.refetch()} />;
+    body = <PageState kind="error" title={t('teamScreen.loadError')} onRetry={() => void me.refetch()} />;
   } else if (workspaceId === undefined) {
     body = <PageState kind="loading" />;
   } else {
@@ -112,9 +112,9 @@ export function TeamScreen() {
     <section className="flex flex-col gap-6">
       {/* INV-217: the start of the screen is PageHeader, as on „Кантора“: the link back to it, the title, the line. */}
       <PageHeader
-        back={<Link to="/workspace">{teamScreenTexts.toWorkspace}</Link>}
-        title={teamScreenTexts.title}
-        description={teamScreenTexts.explanation}
+        back={<Link to="/workspace">{t('teamScreen.toWorkspace')}</Link>}
+        title={t('teamScreen.title')}
+        description={t('teamScreen.explanation')}
       />
       {body}
     </section>

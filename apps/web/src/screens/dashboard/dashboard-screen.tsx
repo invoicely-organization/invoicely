@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { companyTexts, type DashboardFilter, type DashboardState, useDashboardPages } from '../../entities/company';
+import { type DashboardFilter, type DashboardState, useDashboardPages } from '../../entities/company';
 import { useCurrentWorkspace } from '../../entities/workspace';
 import { IncomingTransfers } from '../../features/company-transfer';
 import { PageState } from '../../shared/components';
@@ -10,9 +10,9 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { SearchField } from '../../shared/ui/search-field';
 import { CompanyTable } from './company-table';
 import { DashboardTiles, isPressed } from './dashboard-tiles';
-import { dashboardTexts as t } from './texts';
 import { TodayCard } from './today-card';
 import { UpcomingCard } from './upcoming-card';
+import { t } from '../../i18n/t';
 
 const NO_COUNTS = { red: 0, yellow: 0, green: 0, total: 0 };
 
@@ -73,13 +73,13 @@ export function DashboardScreen({ search, onSearchChange }: DashboardScreenProps
 
   let body;
   if (me.isError || dashboard.isError) {
-    body = <PageState kind="error" title={companyTexts.list.loadError} onRetry={retry} />;
+    body = <PageState kind="error" title={t('company.list.loadError')} onRetry={retry} />;
   } else if (companies === undefined) {
     body = <PageState kind="loading" />;
   } else {
     const list =
       companies.length === 0 ? (
-        <PageState kind="empty" title={q === '' && filter === undefined ? companyTexts.list.empty : companyTexts.list.noMatch} />
+        <PageState kind="empty" title={q === '' && filter === undefined ? t('company.list.empty') : t('company.list.noMatch')} />
       ) : (
         <CompanyTable companies={companies} onNearEnd={nextPage} />
       );
@@ -96,15 +96,15 @@ export function DashboardScreen({ search, onSearchChange }: DashboardScreenProps
   return (
     <section className="flex flex-col gap-stack">
       <PageHeader
-        title={t.title}
-        description={t.subtitle}
+        title={t('dashboard.title')}
+        description={t('dashboard.subtitle')}
         actions={
           <>
-            <SearchField label={t.search} clearLabel={t.clearSearch} defaultValue={q} onSearch={setQ} />
+            <SearchField label={t('dashboard.search')} clearLabel={t('dashboard.clearSearch')} defaultValue={q} onSearch={setQ} />
             <Button asChild>
               <Link to="/companies/new">
                 <Plus aria-hidden="true" />
-                {t.addCompany}
+                {t('dashboard.addCompany')}
               </Link>
             </Button>
           </>

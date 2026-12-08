@@ -18,7 +18,7 @@ import {
 import { formatTimeSofia } from '../../shared/date';
 import { Input } from '../../shared/ui/input';
 import { toast } from '../../shared/ui/sonner';
-import { bankAccountEditTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 // The one field of the dialog, by the rule of the contract for the bank of a PATCH (required here, up to 200 characters).
 const bankNameFormSchema = updateBankAccountSchema.pick({ bankName: true }).required();
@@ -63,13 +63,13 @@ export function BankAccountEditForm({ companyId, account, onDone }: BankAccountE
         queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) }),
         queryClient.invalidateQueries({ queryKey: chartAccountKeys.list(companyId) }),
       ]);
-      toast(t.saved);
+      toast(t('bankAccountEdit.saved'));
       onDone();
     } catch (error) {
       const theirs = theirsOf(error);
       if (theirs !== null) setConflict(theirs);
       else if (error instanceof ApiError && error.fields.length > 0) applyApiErrors(form, error.fields);
-      else form.setError('root.save', { type: 'api', message: error instanceof ApiError ? error.message : t.notSaved });
+      else form.setError('root.save', { type: 'api', message: error instanceof ApiError ? error.message : t('bankAccountEdit.notSaved') });
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -100,31 +100,31 @@ export function BankAccountEditForm({ companyId, account, onDone }: BankAccountE
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={(event) => void save(event)}>
       <FormErrorSummary errors={formState.errors} />
-      <FormField name="iban" label={t.iban}>
+      <FormField name="iban" label={t('bankAccountEdit.iban')}>
         <Input type="text" readOnly tabIndex={-1} value={groupedIban(base.iban)} className="bg-muted font-mono tabular-nums" />
       </FormField>
-      <FormField name="bankName" label={t.bank} error={formState.errors.bankName?.message}>
+      <FormField name="bankName" label={t('bankAccountEdit.bank')} error={formState.errors.bankName?.message}>
         <Input type="text" {...register('bankName')} />
       </FormField>
-      <FormField name="currency" label={t.currency}>
+      <FormField name="currency" label={t('bankAccountEdit.currency')}>
         <Input type="text" readOnly tabIndex={-1} value={base.currency} className="bg-muted" />
       </FormField>
       <DialogActions
-        actionLabel={t.save}
-        cancelLabel={t.cancel}
+        actionLabel={t('bankAccountEdit.save')}
+        cancelLabel={t('bankAccountEdit.cancel')}
         pending={pending}
         onCancel={onDone}
       />
       <VersionConflictDialog
         open={conflict !== null}
-        title={t.conflictTitle}
-        description={conflict === null ? '' : t.conflict(conflict.updatedBy.fullName, formatTimeSofia(conflict.updatedAt))}
+        title={t('bankAccountEdit.conflictTitle')}
+        description={conflict === null ? '' : t('bankAccountEdit.conflict', { who: conflict.updatedBy.fullName, time: formatTimeSofia(conflict.updatedAt) })}
         pending={pending}
         onKeepMine={keepMine}
         onDropMine={dropMine}
       >
         {conflict !== null && conflict.bankName !== base.bankName && (
-          <p className="text-sm">{t.conflictField(t.bank, conflict.bankName, getValues('bankName'))}</p>
+          <p className="text-sm">{t('bankAccountEdit.conflictField', { label: t('bankAccountEdit.bank'), theirs: conflict.bankName, mine: getValues('bankName') })}</p>
         )}
       </VersionConflictDialog>
     </form>

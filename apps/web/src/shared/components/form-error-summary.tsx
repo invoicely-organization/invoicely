@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react';
 import type { FieldErrors, FieldValues } from 'react-hook-form';
 import { CircleAlertIcon } from 'lucide-react';
 import { fieldId } from './form-field';
-import { formTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface SummaryItem {
   /** The name of the field, or null for an error without a field. */
@@ -46,7 +46,7 @@ export function FormErrorSummary<T extends FieldValues>(props: { readonly errors
     <div role="alert" className="flex flex-col gap-2 rounded-xl bg-destructive-soft px-4.5 py-3.5 text-base">
       <p className="flex items-center gap-2 font-semibold text-destructive">
         <CircleAlertIcon className="size-4" aria-hidden="true" />
-        {formTexts.errorCount(items.length)}
+        {t('form.errorCount', { n: items.length })}
       </p>
       {withoutField.map((i) => (
         <p key={`form-${i.message}`}>{i.message}</p>

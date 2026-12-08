@@ -6,7 +6,7 @@ import { removeMember } from '../../shared/api/generated';
 import { ConfirmDialog } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
-import { memberRemoveTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface MemberRemoveButtonProps {
   readonly workspaceId: string;
@@ -25,7 +25,7 @@ export function MemberRemoveButton({ workspaceId, member }: MemberRemoveButtonPr
       await removeMember(workspaceId, member.userId);
     } catch (e) {
       // The dialog stays open (ConfirmDialog); the reason is a notification (ADR-001 §11).
-      toast.error(e instanceof ApiError ? e.message : memberRemoveTexts.notRemoved);
+      toast.error(e instanceof ApiError ? e.message : t('memberRemove.notRemoved'));
       throw e;
     }
     await Promise.all([
@@ -42,13 +42,13 @@ export function MemberRemoveButton({ workspaceId, member }: MemberRemoveButtonPr
         size="sm"
         onClick={() => setOpen(true)}
       >
-        {memberRemoveTexts.remove}
+        {t('memberRemove.remove')}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={memberRemoveTexts.question(member.fullName)}
-        actionLabel={memberRemoveTexts.remove}
+        title={t('memberRemove.question', { name: member.fullName })}
+        actionLabel={t('memberRemove.remove')}
         onConfirm={remove}
       />
     </>

@@ -5,7 +5,7 @@ import { NavPill, NavPills } from '../ui/nav-pills';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet';
 import { cn } from '../ui/utils';
 import { companyNavItems, type CompanyNavItem, companyNavTarget, currentCompanyNavItem } from './company-nav-items';
-import { companyNavTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 // TanStack's own mark of an active link must agree with ours: the same address and anchor, not a part of it.
 const EXACT = { exact: true, includeHash: true } as const;
@@ -100,7 +100,7 @@ export function CompanyNav({ companyId, companyName, items = companyNavItems }: 
 
   return (
     <>
-      <NavPills label={t.label}>
+      <NavPills label={t('companyNav.label')}>
         {bar.map((item) => {
           const target = companyNavTarget(item, companyId);
           return (
@@ -118,10 +118,10 @@ export function CompanyNav({ companyId, companyName, items = companyNavItems }: 
           className="max-md:hidden"
           onClick={() => open('more')}
         >
-          {t.more}
+          {t('companyNav.more')}
         </NavPill>
         <NavPill ref={menuButton} expanded={panel === 'menu'} className="md:hidden" onClick={() => open('menu')}>
-          {t.menu}
+          {t('companyNav.menu')}
         </NavPill>
       </NavPills>
       <Sheet open={panel !== null} onOpenChange={(next) => !next && close()}>
@@ -135,7 +135,7 @@ export function CompanyNav({ companyId, companyName, items = companyNavItems }: 
           }}
         >
           <SheetHeader>
-            <SheetTitle>{shown === 'menu' ? t.menu : t.more}</SheetTitle>
+            <SheetTitle>{shown === 'menu' ? t('companyNav.menu') : t('companyNav.more')}</SheetTitle>
             {companyName !== undefined && <SheetDescription>{companyName}</SheetDescription>}
           </SheetHeader>
           <ul className="grid gap-2">

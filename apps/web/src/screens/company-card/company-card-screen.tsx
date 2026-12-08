@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { Link } from '@tanstack/react-router';
-import { type Company, CompanyNoAccess, CompanySectionNav, companyTexts, isNoAccess, useCompany } from '../../entities/company';
+import { type Company, CompanyNoAccess, CompanySectionNav, isNoAccess, useCompany } from '../../entities/company';
 import { CompanyEditForm } from '../../features/company-edit';
 import { CompanyTransfer } from '../../features/company-transfer';
 import { PageState } from '../../shared/components';
@@ -9,7 +9,7 @@ import { Card, CardContent } from '../../shared/ui/card';
 import { PageHeader } from '../../shared/ui/page-header';
 import { BankAccountsSection } from './bank-accounts-section';
 import { CompanyFindings } from './company-findings';
-import { companyCardTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface CompanyCardScreenProps {
   readonly companyId: string;
@@ -20,16 +20,16 @@ interface CompanyCardScreenProps {
 // on a phone the line breaks only between the parts, except inside a long name.
 function CompanyLine({ company }: { readonly company: Company }) {
   const facts = [
-    companyCardTexts.eik(company.eik),
-    companyCardTexts.keptSince(formatDate(company.startDate)),
-    ...(company.registeredOn === null ? [] : [companyCardTexts.registeredOn(formatDate(company.registeredOn))]),
+    t('companyCard.eik', { eik: company.eik }),
+    t('companyCard.keptSince', { date: formatDate(company.startDate) }),
+    ...(company.registeredOn === null ? [] : [t('companyCard.registeredOn', { date: formatDate(company.registeredOn) })]),
   ];
   return (
     <>
       <span>{company.name}</span>
       {facts.map((fact) => (
         <Fragment key={fact}>
-          {companyCardTexts.separator}
+          {t('companyCard.separator')}
           <span className="whitespace-nowrap">{fact}</span>
         </Fragment>
       ))}
@@ -51,7 +51,7 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
   const c = company.data;
   let body;
   if (company.isError) {
-    body = <PageState kind="error" title={companyCardTexts.loadError} onRetry={() => void company.refetch()} />;
+    body = <PageState kind="error" title={t('companyCard.loadError')} onRetry={() => void company.refetch()} />;
   } else if (c === undefined) {
     body = <PageState kind="loading" />;
   } else {
@@ -74,8 +74,8 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
-        back={<Link to="/">{companyTexts.back}</Link>}
-        title={companyTexts.sections.data}
+        back={<Link to="/">{t('company.back')}</Link>}
+        title={t('company.sections.data')}
         description={c === undefined ? undefined : <CompanyLine company={c} />}
       />
       <CompanySectionNav companyId={companyId} current="data" />

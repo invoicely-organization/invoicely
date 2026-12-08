@@ -4,4 +4,3 @@ export { taskKeys, useCompanyState, useDeadlines, useTasks } from './task-querie
 export type { CompanyState, Deadline, DeadlineList, Reminder, Task, TaskList, Urgency } from './task-queries';
 export { daysText, deadlineLine, deadlineTitle, monthLabel, reminderLine, reminderTitle, taskLine, taskSentence, taskTitle } from './task-labels';
 export { ReminderBadge, UrgencyBadge } from './task-badges';
-export { taskTexts } from './texts';

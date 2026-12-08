@@ -10,7 +10,7 @@ import {
   DEFAULT_MAX_SIZE_BYTES,
   type FileDropzoneResult,
 } from './file-dropzone-check';
-import { fileDropzoneTexts } from './texts';
+import { t } from '../../i18n/t';
 
 // INV-105: FileDropzone takes files (dropped on it, chosen with „Избери файлове“ or the keyboard) and gives the screen,
 // for every file, "accepted" or "rejected" with the reason. It uploads nothing itself. On a phone (under 768 px,
@@ -95,14 +95,14 @@ export function FileDropzone({
       )}
     >
       <UploadIcon className="size-8 text-muted-foreground" aria-hidden="true" />
-      <p className="text-sm text-muted-foreground">{fileDropzoneTexts.prompt}</p>
+      <p className="text-sm text-muted-foreground">{t('fileDropzone.prompt')}</p>
       <Button type="button" variant="outline" className="hidden md:inline-flex" disabled={disabled} onClick={() => chooseRef.current?.click()} onKeyDown={openOnKey(chooseRef)}>
         <UploadIcon aria-hidden="true" />
-        {fileDropzoneTexts.choose}
+        {t('fileDropzone.choose')}
       </Button>
       <Button type="button" variant="outline" className="md:hidden" disabled={disabled} onClick={() => cameraRef.current?.click()} onKeyDown={openOnKey(cameraRef)}>
         <CameraIcon aria-hidden="true" />
-        {fileDropzoneTexts.camera}
+        {t('fileDropzone.camera')}
       </Button>
       <Input ref={chooseRef} type="file" multiple accept={accept.join(',')} tabIndex={-1} className="hidden" disabled={disabled} onChange={onChange} />
       <Input

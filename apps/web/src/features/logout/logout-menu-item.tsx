@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { LogOutIcon } from 'lucide-react';
 import { DropdownMenuItem } from '../../shared/ui/dropdown-menu';
 import { signOut } from '../../shared/auth';
-import { logoutTexts } from './texts';
+import { t } from '../../i18n/t';
 
 interface LogoutMenuItemProps {
   readonly onLoggedOut: () => void;
@@ -22,7 +22,7 @@ export function LogoutMenuItem({ onLoggedOut }: LogoutMenuItemProps) {
   return (
     <DropdownMenuItem disabled={pending} onSelect={() => void logout()}>
       <LogOutIcon aria-hidden="true" />
-      {logoutTexts.logout}
+      {t('logout.logout')}
     </DropdownMenuItem>
   );
 }

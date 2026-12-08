@@ -4,8 +4,8 @@ import { cn } from '../ui/utils';
 import { FieldMessage } from './field-message';
 import { formatMoneyAmount } from '../format';
 import { parseMoneyText } from './money-text';
-import { formTexts } from './texts';
 import { useTextField, type ControlledFieldProps, type ParsedText } from './use-text-field';
+import { t } from '../../i18n/t';
 
 export interface MoneyInputProps extends ControlledFieldProps<number> {
   /** False by default: "-5" is refused with "Сумата не може да е отрицателна". */
@@ -23,11 +23,11 @@ export function MoneyInput({ value, onChange, onBlur, allowNegative = false, cla
         case 'cents':
           return { ok: true, value: r.cents };
         case 'negative':
-          return { ok: false, message: formTexts.moneyNegative };
+          return { ok: false, message: t('form.moneyNegative') };
         case 'too-large':
-          return { ok: false, message: formTexts.moneyTooLarge };
+          return { ok: false, message: t('form.moneyTooLarge') };
         case 'invalid':
-          return { ok: false, message: formTexts.moneyInvalid };
+          return { ok: false, message: t('form.moneyInvalid') };
       }
     },
     [allowNegative],

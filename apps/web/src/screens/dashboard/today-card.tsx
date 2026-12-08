@@ -5,7 +5,7 @@ import { Button } from '../../shared/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '../../shared/ui/card';
 import { ListRow } from '../../shared/ui/list-row';
 import { nextActionText } from './labels';
-import { dashboardTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface TodayCardProps {
   readonly companies: readonly DashboardCompany[];
@@ -23,12 +23,12 @@ export function TodayCard({ companies, total, onSeeAll }: TodayCardProps) {
     <Card role="region" aria-labelledby={titleId}>
       <CardHeader>
         <CardTitle>
-          <h2 id={titleId}>{t.today}</h2>
+          <h2 id={titleId}>{t('dashboard.today')}</h2>
         </CardTitle>
       </CardHeader>
       <CardContent>
         {companies.length === 0 ? (
-          <p className="text-muted-foreground">{t.noToday}</p>
+          <p className="text-muted-foreground">{t('dashboard.noToday')}</p>
         ) : (
           <ul className="grid gap-2">
             {companies.map((c) => (
@@ -41,7 +41,7 @@ export function TodayCard({ companies, total, onSeeAll }: TodayCardProps) {
                       <CompanyStateBadge state={c.state} />
                       <Button asChild variant="inverse" size="sm">
                         <Link to="/c/$companyId/deadlines" params={{ companyId: c.companyId }}>
-                          {t.open}
+                          {t('dashboard.open')}
                         </Link>
                       </Button>
                     </>
@@ -55,7 +55,7 @@ export function TodayCard({ companies, total, onSeeAll }: TodayCardProps) {
       {companies.length > 0 && (
         <CardFooter>
           <Button type="button" variant="link" size="inline" onClick={onSeeAll}>
-            {t.seeAll(total)}
+            {t('dashboard.seeAll', { n: total })}
           </Button>
         </CardFooter>
       )}

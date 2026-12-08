@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/card';
 import { ListRow } from '../../shared/ui/list-row';
 import { SectionLabel } from '../../shared/ui/section-label';
 import { dayLabel, movedText, upcomingTitle } from './labels';
-import { dashboardTexts as t } from './texts';
+import { t } from '../../i18n/t';
 
 interface UpcomingCardProps {
   // Today and the 6 days after it, by date.
@@ -28,10 +28,10 @@ function Firms({ d }: { readonly d: UpcomingDeadline }) {
         only.companyName
       ) : (
         <>
-          {t.firmsCount(d.companyCount)}
+          {t('dashboard.firmsCount', { n: d.companyCount })}
           {d.companies.map((c, i) => (
             <Fragment key={c.companyId}>
-              {i > 0 && t.separator}
+              {i > 0 && t('dashboard.separator')}
               <Button asChild variant="link" size="inline" className="text-xs">
                 <Link to="/c/$companyId/deadlines" params={{ companyId: c.companyId }}>
                   {c.companyName}
@@ -39,10 +39,10 @@ function Firms({ d }: { readonly d: UpcomingDeadline }) {
               </Button>
             </Fragment>
           ))}
-          {d.companyCount > d.companies.length && t.andMore}
+          {d.companyCount > d.companies.length && t('dashboard.andMore')}
         </>
       )}
-      {moved !== null && `${t.dot}${moved}`}
+      {moved !== null && `${t('dashboard.dot')}${moved}`}
     </>
   );
 }
@@ -51,20 +51,21 @@ function Firms({ d }: { readonly d: UpcomingDeadline }) {
 // the institution) and, for one firm, the dark „Отвори“ to its deadlines.
 function UpcomingRow({ d, later }: { readonly d: UpcomingDeadline; readonly later: boolean }) {
   const title = upcomingTitle(d);
-  const institution = t.institutions[d.ruleCode];
+  // ГФО has no institution here: it is published in the Търговски регистър, which the task does not name.
+  const institution = d.ruleCode === 'annual_financial_statements' ? null : t(`dashboard.institutions.${d.ruleCode}`);
   const only = d.companyCount === 1 ? d.companies[0] : undefined;
   return (
     <ListRow
-      title={later ? t.laterTitle(formatDayMonth(d.dueDate), title) : title}
+      title={later ? t('dashboard.laterTitle', { dayMonth: formatDayMonth(d.dueDate), title }) : title}
       description={<Firms d={d} />}
       end={
         <>
-          {d.reminder && <Badge variant="secondary">{t.reminder}</Badge>}
+          {d.reminder && <Badge variant="secondary">{t('dashboard.reminder')}</Badge>}
           {institution !== null && <Badge variant="secondary">{institution}</Badge>}
           {only !== undefined && (
             <Button asChild variant="inverse" size="sm">
               <Link to="/c/$companyId/deadlines" params={{ companyId: only.companyId }}>
-                {t.open}
+                {t('dashboard.open')}
               </Link>
             </Button>
           )}
@@ -95,13 +96,13 @@ export function UpcomingCard({ week, later }: UpcomingCardProps) {
     <Card role="region" aria-labelledby={titleId}>
       <CardHeader className="flex-row items-center justify-between gap-3">
         <CardTitle>
-          <h2 id={titleId}>{t.week}</h2>
+          <h2 id={titleId}>{t('dashboard.week')}</h2>
         </CardTitle>
-        {week.length > 0 && <Badge variant="warning">{t.weekCount(week.length)}</Badge>}
+        {week.length > 0 && <Badge variant="warning">{t('dashboard.weekCount', { n: week.length })}</Badge>}
       </CardHeader>
       <CardContent className="grid gap-4">
         {week.length === 0 ? (
-          <p className="text-muted-foreground">{t.noWeek}</p>
+          <p className="text-muted-foreground">{t('dashboard.noWeek')}</p>
         ) : (
           byDay(week).map((day) => {
             const first = day[0];
@@ -121,7 +122,7 @@ export function UpcomingCard({ week, later }: UpcomingCardProps) {
         {later.length > 0 && (
           <div className="grid gap-2">
             <SectionLabel asChild>
-              <h3>{t.later}</h3>
+              <h3>{t('dashboard.later')}</h3>
             </SectionLabel>
             {later.map((d) => (
               <UpcomingRow key={`${d.ruleCode} ${d.period} ${d.dueDate}`} d={d} later />
