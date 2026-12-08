@@ -284,7 +284,8 @@ the habits that keep a review to one round.
 - `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, a thin pipe
   over the zod schema; its 400 is `validationFailedOf`, whose `details.fields` are `fieldErrorsOf` of the contract, as
   the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a
-  service that checks a value itself uses it too), `common/contract` (`expectMatchesContract`, and `unregisteredRoutes`:
+  service that checks a value itself uses it too; `afterIdOfCursor` reads the cursor of a list, the id of the last
+  record of the page before), `common/contract` (`expectMatchesContract`, and `unregisteredRoutes`:
   every route under `/api/v1` is in the registry, with no list of exceptions, INV-222).
 - `apps/web/src/services`: `apiFetch` (the Orval mutator), `useIntent`, the query client,
   `useKeepApiAwake` (INV-221: the frame after login asks `GET /health` every 10 minutes while the tab is visible, so the

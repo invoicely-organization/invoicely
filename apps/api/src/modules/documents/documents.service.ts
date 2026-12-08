@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { z } from 'zod';
 import {
   type NewProduct,
   type NextProductCode,
@@ -8,14 +7,13 @@ import {
   type ProductChanges,
   createProductSchema,
   productCodeExistsMessage,
-  uuidSchema,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
-import { validationFailedOf } from '../../common/validation/index.js';
+import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
 import * as repository from './documents.repository.js';
 
 // The texts of 404 and of 409 VERSION_CONFLICT, the ones the mocks of the contract answer with (INV-150).
@@ -29,17 +27,6 @@ function notFound(): AppError {
 // INV-156 К4: the company has a product with the code.
 function codeExists(code: string): AppError {
   return new AppError({ code: 'PRODUCT_CODE_EXISTS', status: 409, message: productCodeExistsMessage(code) });
-}
-
-// The cursor of the next page (ADR-002 §8 "Списъци"): the id of the last product of the page; the next page starts
-// after it in the order of the list. A cursor that is not an id is 400 VALIDATION_FAILED on the field `cursor`.
-const cursorSchema = z.object({ cursor: uuidSchema });
-
-function afterIdOf(cursor: string | undefined): string | null {
-  if (cursor === undefined) return null;
-  const parsed = cursorSchema.safeParse({ cursor });
-  if (!parsed.success) throw validationFailedOf(cursorSchema, parsed.error, { cursor });
-  return parsed.data.cursor;
 }
 
 // The stored product with the changes of a PATCH, as a body for `createProductSchema`, which then holds the rules
@@ -80,7 +67,7 @@ export class DocumentsService {
     companyId: string,
     query: { q?: string | undefined; active?: 'true' | undefined; cursor?: string | undefined },
   ): Promise<{ items: Product[]; nextCursor: string | null }> {
-    const afterId = afterIdOf(query.cursor);
+    const afterId = afterIdOfCursor(query.cursor);
     const q = (query.q ?? '').toLocaleLowerCase('bg');
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const rows = await repository.listProducts(tx, { q, activeOnly: query.active === 'true', afterId, limit: PRODUCTS_PAGE_SIZE + 1 });

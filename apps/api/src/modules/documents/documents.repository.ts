@@ -1,4 +1,4 @@
-import type { NewProduct, Product } from '@invoicely/shared';
+import { type NewProduct, PRODUCT_CODE_MAX_LENGTH, type Product } from '@invoicely/shared';
 import type { CompanyTx } from '../../common/db/index.js';
 
 // The queries of module documents on its table products (INV-156; ADR-003 §5; ADR-011), private to the module. RLS shows
@@ -70,12 +70,13 @@ export async function codeTaken(tx: CompanyTx, code: string, exceptId: string | 
 }
 
 // The next number after the largest number among the codes of the company; "1" when no code is a number (INV-156 К7).
-// The sum is made by Postgres on numeric: a code is up to 35 digits.
+// The sum is made by Postgres on numeric, not on a float. A code of 35 digits does not count: the number after it
+// could take 36, more than a code may have (PRODUCT_CODE_MAX_LENGTH).
 export async function nextProductCode(tx: CompanyTx): Promise<string> {
   const rows = await tx.query<{ code: string }>(
     `select (coalesce(max(code::numeric), 0) + 1)::text as code from app.products
-      where company_id = $1 and code ~ '^[0-9]+$'`,
-    [tx.companyId],
+      where company_id = $1 and code ~ '^[0-9]+$' and length(code) < $2`,
+    [tx.companyId, PRODUCT_CODE_MAX_LENGTH],
   );
   return rows[0]?.code ?? '1';
 }

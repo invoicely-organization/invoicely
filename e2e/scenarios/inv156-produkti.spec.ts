@@ -205,6 +205,13 @@ test('К7: with the codes 1, 2 and УСЛ-01 GET /products/next-code gives 3; wi
   // Only codes that are not numbers: still 1.
   await createProduct(m.token, m.firmaB, { code: 'УСЛ-01', name: 'Абонамент', kind: 'service' });
   expect((await getNextCode(m.token, m.firmaB)).body).toEqual({ code: '1' });
+
+  // The number after a code of 35 digits would take 36, more than a code may have: such a code does not count.
+  await createProduct(m.token, m.firmaB, { code: '9'.repeat(35), name: 'Най-дългият код', kind: 'goods' });
+  await createProduct(m.token, m.firmaB, { code: '41', name: 'Четиридесет и едно', kind: 'goods' });
+  const afterLongest = await getNextCode(m.token, m.firmaB);
+  expectContract('getNextProductCode', afterLongest);
+  expect(afterLongest.body).toEqual({ code: '42' });
 });
 
 test('К8: PATCH with a new price and version 1 changes the price and gives version 2; an old version is 409 VERSION_CONFLICT with the current record in details.current; isActive false stops the product', async ({ kantora }) => {
