@@ -2,14 +2,14 @@
 // built Storybook: К6 (a table of 250 rows is virtual and asks for the next page once at its end), К8 (the real Enter
 // on a row) and К12 (the table and the panel that slides in from the right with the keyboard only: the focus shows
 // everywhere, Tab stays in the open panel, axe with the contrast finds nothing "serious" or "critical", and at 375 px
-// the page does not scroll sideways). The unit tests are in apps/web/src/shared/components/data-table.test.tsx and
+// the page does not scroll sideways). The unit tests are in apps/web/src/components/data-table.test.tsx and
 // company-nav.test.tsx; the menu of a company in the app is in e2e/scenarios/inv109-menyu.spec.ts.
 //
 // Contract this test assumes (the stories are the examples of the task, so the test opens them by name):
-// - "shared/components/DataTable": `Rows` (a few rows with the row „Общо“; opening a row sets location.hash to
+// - "components/DataTable": `Rows` (a few rows with the row „Общо“; opening a row sets location.hash to
 //   "#open-<id of the row>"), `Empty`, `Loading`, `Failed` and `Long` (250 rows, more pages on the server: the story
 //   counts the calls of onLoadMore in the attribute `data-load-more` of its root and adds no rows);
-// - "shared/ui/Sheet": `Right`, a button „Отвори панела“ that opens the panel „Още“ with links.
+// - "components/Sheet": `Right`, a button „Отвори панела“ that opens the panel „Още“ with links.
 // The functions passed to page.evaluate run in the browser, where these globals exist:
 /* global document, window */
 import { after, before, describe, test } from 'node:test';
@@ -22,8 +22,8 @@ import {
 const WIDE = { width: 1280, height: 800 };
 const PHONE = { width: 375, height: 812 }; // К12
 
-const TABLE = 'shared/components/DataTable';
-const SHEET = 'shared/ui/Sheet';
+const TABLE = 'components/DataTable';
+const SHEET = 'components/Sheet';
 const STORIES = {
   [TABLE]: ['Rows', 'Empty', 'Loading', 'Failed', 'Long'],
   [SHEET]: ['Right'],

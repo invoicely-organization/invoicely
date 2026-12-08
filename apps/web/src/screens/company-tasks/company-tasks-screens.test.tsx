@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // INV-86 "Сроковете и задачите на всяка фирма": the screens „Задачи“ and „Срокове“, „Провери сега“ and „Има служители“
 // (К6, К7, К8, К11–К14, К17–К25 on the web). The whole app (App) is rendered in jsdom, with the api answered by MSW: the
-// mocks of the contract (shared/api/mocks/tasks.mocks.ts, the example of the task: today 30.11.2026, start 01.09.2026,
+// mocks of the contract (services/mocks/tasks.mocks.ts, the example of the task: today 30.11.2026, start 01.09.2026,
 // a VAT registration and employees) and the company and the job of a refresh of this test. The same criteria against the
 // real api are the E2E tests of INV-86 (e2e/scenarios, S-11, S-12, S-06 step 5).
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -17,10 +17,10 @@ import {
   MOCK_REFRESH_JOB_ID,
   MOCK_TASK_LIST,
   tasksHandlers,
-} from '../../shared/api/mocks/tasks.mocks';
+} from '../../services/mocks/tasks.mocks';
 
-vi.mock('../../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../shared/auth')>();
+vi.mock('../../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../helpers/auth/auth')>();
   return { ...actual, hasSession: async () => true, accessToken: async () => null, sessionEmail: async () => 'maria@kantora-a.test' };
 });
 
@@ -213,7 +213,7 @@ function chipIn(row: HTMLElement, text: string): HTMLElement {
   return within(row).getByText(text, { exact: true });
 }
 
-// The orange buttons of the screen: the main action has the colour of the token `primary` (shared/ui/button `default`).
+// The orange buttons of the screen: the main action has the colour of the token `primary` (components/button `default`).
 function orangeButtons(): string[] {
   return [...document.querySelectorAll<HTMLElement>('main button, main a[data-slot="button"]')]
     .filter((el) => el.className.split(/\s+/).includes('bg-primary'))

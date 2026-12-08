@@ -1,7 +1,7 @@
 // INV-160 "Договор: номерация (поредици и начален номер)": the registry, the schemas and the error codes of
 // packages/shared. К1 (registry, openapi.json, generated hooks), К2 (the request schema), К3 (the response schema), К7
 // (ERROR_CODES), К8 (the params schema). The mocks (К4, К5, К6) and the query key of the generated hook are tested in
-// apps/web/src/shared/api/mocks/sequences.test.ts.
+// apps/web/src/services/mocks/sequences.test.ts.
 //
 // Contract this test assumes (the task names the routes, the fields and the texts, not every shape; say so in the PR
 // if it differs, and the test author decides):
@@ -86,7 +86,7 @@ const UNSET_SEQUENCE = {
 const list = (items: unknown[]) => ({ items, nextCursor: null });
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const generatedDir = join(repoRoot, 'apps/web/src/shared/api/generated');
+const generatedDir = join(repoRoot, 'apps/web/src/services/generated');
 
 function filesUnder(dir: string): string[] {
   const out: string[] = [];
@@ -144,7 +144,7 @@ describe('К1: the two routes in the registry, openapi.json and the generated ho
     expect(paths[patch]?.['patch'], `openapi.json has no PATCH ${patch}`).toBeDefined(); // К1
   });
 
-  // The query key of the GET hook is checked at run time in apps/web/src/shared/api/mocks/sequences.test.ts.
+  // The query key of the GET hook is checked at run time in apps/web/src/services/mocks/sequences.test.ts.
   test('К1: generated/ has a hook for each route', () => {
     const files = filesUnder(generatedDir).filter((f) => /\.tsx?$/.test(f));
     for (const r of [listRoute(), setStartRoute()]) {

@@ -1,14 +1,17 @@
 import { Fragment } from 'react';
 import { Link } from '@tanstack/react-router';
-import { type Company, CompanyNoAccess, CompanySectionNav, isNoAccess, useCompany } from '../../entities/company';
-import { CompanyEditForm } from '../../features/company-edit';
-import { CompanyTransfer } from '../../features/company-transfer';
-import { PageState } from '../../shared/components';
-import { formatDate } from '../../shared/date';
-import { Card, CardContent } from '../../shared/ui/card';
-import { PageHeader } from '../../shared/ui/page-header';
-import { BankAccountsSection } from './bank-accounts-section';
-import { CompanyFindings } from './company-findings';
+import type { Company } from '../../services/companies';
+import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
+import { CompanySectionNav } from '../../fragments/company/company-section-nav';
+import { useCompany } from '../../services/companies';
+import { CompanyEditForm } from '../../fragments/company-edit/company-edit-form';
+import { CompanyTransfer } from '../../fragments/company-transfer/company-transfer';
+import { PageState } from '../../components/page-state';
+import { formatDate } from '../../helpers/date';
+import { Card, CardContent } from '../../components/card';
+import { PageHeader } from '../../components/page-header';
+import { BankAccountsSection } from '../../fragments/bank-accounts/bank-accounts-section';
+import { CompanyFindings } from '../../fragments/findings/company-findings';
 import { t } from '../../i18n/t';
 
 interface CompanyCardScreenProps {

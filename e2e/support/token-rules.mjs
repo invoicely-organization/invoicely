@@ -1,8 +1,8 @@
 // The check of the tokens of the theme on the code of a shared part (INV-213 К16, INV-214 К13): the files of
-// apps/web/src/shared/ui are exempt from the lint rules of a screen (the shadcn files there may use arbitrary values and
+// apps/web/src/components are exempt from the lint rules of a screen (the shadcn files there may use arbitrary values and
 // style), so a test lints the text of such a file as if it were a screen, under a path in apps/web/src/screens; nothing
 // is written into the tree. Only the two rules of the tokens count: `invoicely/no-arbitrary-tailwind-values` and the
-// `style` rule (`no-restricted-syntax`); the rule that keeps @radix-ui inside shared/ui does not apply to a file there.
+// `style` rule (`no-restricted-syntax`); the rule that keeps @radix-ui inside components does not apply to a file there.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { currentWorkspace, useMe, useWorkspace } from '../../entities/workspace';
-import { WorkspaceRenameForm } from '../../features/workspace-rename';
-import { PageState } from '../../shared/components';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent } from '../../shared/ui/card';
-import { PageHeader } from '../../shared/ui/page-header';
+import { currentWorkspace, useMe, useWorkspace } from '../../services/workspaces';
+import { WorkspaceRenameForm } from '../../fragments/workspace/workspace-rename-form';
+import { PageState } from '../../components/page-state';
+import { Button } from '../../components/button';
+import { Card, CardContent } from '../../components/card';
+import { PageHeader } from '../../components/page-header';
 import { t } from '../../i18n/t';
 
 // The screen "Кантора" (INV-80): the name of the workspace of the user, and the way to its team (INV-85: "Кантора" →

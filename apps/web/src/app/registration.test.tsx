@@ -20,7 +20,7 @@
 //   the "Кантора: …" in the top bar), and has the field "Име на кантората" and the button "Запиши".
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { dashboardOf } from '../shared/api/mocks/dashboard.mocks';
+import { dashboardOf } from '../services/mocks/dashboard.mocks';
 import { setupServer } from 'msw/node';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { Buffer } from 'node:buffer';

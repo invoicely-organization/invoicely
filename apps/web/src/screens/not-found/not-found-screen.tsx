@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import { Button } from '../../shared/ui/button';
-import { PageHeader } from '../../shared/ui/page-header';
+import { Button } from '../../components/button';
+import { PageHeader } from '../../components/page-header';
 import { t } from '../../i18n/t';
 
 // An address after login that has no screen (INV-217 К7): PageHeader without a link back, the title „Няма такава

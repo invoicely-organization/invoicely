@@ -1,5 +1,5 @@
 // INV-115 К9 and К10: the secret of Storage in render.yaml and README "Staging", and the paths the branch may change.
-// These are repo-level checks, but К10 allows changes only in packages/shared/**, apps/web/src/shared/api/**,
+// These are repo-level checks, but К10 allows changes only in packages/shared/**, apps/web/src/services/**,
 // render.yaml, README.md and apps/web/orval.config.ts, so this file is in packages/shared and not in e2e/.
 //
 // render.yaml is read as text (no YAML parser has types in packages/shared): the block of the service
@@ -82,7 +82,7 @@ function git(args: string[]): string | null {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-// К10 of INV-115: "промени има само в packages/shared/**, apps/web/src/shared/api/**, render.yaml, README.md и
+// К10 of INV-115: "промени има само в packages/shared/**, apps/web/src/services/**, render.yaml, README.md и
 // apps/web/orval.config.ts". apps/web/orval.config.ts is in К10 by Yoan's decision of 01.12.2026, which extended К10
 // (review of PR #23; INV-200 К2).
 const ALLOWED = [
@@ -125,7 +125,7 @@ describe('К10: the INV-115 change touches only the contract, render.yaml, READM
   );
 
   test(
-    'К10: every file changed by INV-115 is in packages/shared/**, apps/web/src/shared/api/**, render.yaml, README.md or apps/web/orval.config.ts',
+    'К10: every file changed by INV-115 is in packages/shared/**, apps/web/src/services/**, render.yaml, README.md or apps/web/orval.config.ts',
     () => {
       // INV-200 К1: no ctx.skip(); a missing commit is a failure, not a pass.
       expect(ensureCommitWithParent(INV_115_COMMIT), `cannot read commit ${INV_115_COMMIT} and its parent, even after git fetch from origin`).toBe(true);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // INV-88 "Таблото „Всички фирми“ и блокът „Днес“" on the web: the screen of "/" (К1, К7, К8, К10, К12, К14, К17–К26).
 // The whole app (App) is rendered in jsdom, with the api answered by MSW: the mock of the contract
-// (shared/api/mocks/dashboard.mocks.ts, the seed „Кантора Табло“ on 30.11.2026) and the answers of each test. The same
+// (services/mocks/dashboard.mocks.ts, the seed „Кантора Табло“ on 30.11.2026) and the answers of each test. The same
 // criteria against the real api, the background jobs and the browser are e2e/scenarios/inv88-tablo.spec.ts, S-13 and
 // S-14; the state and the order of the companies are counted by the server (packages/domain/src/tasks).
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -16,11 +16,11 @@ import {
   MOCK_DASHBOARD_IDS,
   MOCK_DASHBOARD_RED,
   MOCK_DASHBOARD_YELLOW,
-} from '../../shared/api/mocks/dashboard.mocks';
-import { MOCK_COMPANY_STATE, MOCK_DEADLINE_LIST, MOCK_TASK_LIST } from '../../shared/api/mocks/tasks.mocks';
+} from '../../services/mocks/dashboard.mocks';
+import { MOCK_COMPANY_STATE, MOCK_DEADLINE_LIST, MOCK_TASK_LIST } from '../../services/mocks/tasks.mocks';
 
-vi.mock('../../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../shared/auth')>();
+vi.mock('../../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../helpers/auth/auth')>();
   return { ...actual, hasSession: async () => true, accessToken: async () => null, sessionEmail: async () => 'maria@kantora-tablo.test' };
 });
 

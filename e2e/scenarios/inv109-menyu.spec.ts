@@ -3,7 +3,7 @@
 // axe, no sideways scroll at 375 px), К15 (the anchor of „Банкови сметки“ shows its title without a scroll), К16 (Esc,
 // a click outside), К19 (the panel „Меню“ under 768 px), К20 (one row at 1280 px; nothing else in the top part), К21
 // („Кантора: {име}“ in the menu of the avatar), К22 (rows between 768 and 980 px) and К23 (the switcher opens a company
-// on „Задачи“). The same in jsdom: apps/web/src/shared/components/company-nav.test.tsx and
+// on „Задачи“). The same in jsdom: apps/web/src/components/company-nav.test.tsx and
 // apps/web/src/screens/app-layout/app-layout.test.tsx.
 //
 // Contract this test assumes: the menu of a company is the <nav> „Меню на фирмата“ in the top bar (role "banner"); „Още“

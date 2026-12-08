@@ -22,7 +22,7 @@ services:
       # Read by Vite at build time (apps/web/src/config.ts).
       - key: VITE_API_URL
         value: https://invoicely-api-maco.onrender.com
-      # The staging Supabase project and its publishable key, for the login (apps/web/src/shared/auth). Yoan sets them
+      # The staging Supabase project and its publishable key, for the login (apps/web/src/helpers/auth). Yoan sets them
       # in Render.
       - key: VITE_SUPABASE_URL
         sync: false

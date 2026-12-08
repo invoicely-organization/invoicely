@@ -29,7 +29,7 @@ Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и
 прототип: сив фон (`bg-canvas`), бели карти без рамка и сянка, всичко кликаемо е „хапче“ (`rounded-full`), оранжевото
 е само за едното главно действие на екрана.
 
-- **Темата** е един файл: `apps/web/src/shared/ui/theme.css`. В него са всички токени като CSS променливи и `@theme` на
+- **Темата** е един файл: `apps/web/src/components/theme.css`. В него са всички токени като CSS променливи и `@theme` на
   Tailwind: цветовете (`canvas`, `background`, `foreground`, `primary`, `secondary`, `muted`, `accent`, `chip`, `inverse`,
   `destructive`, `success`, `warning` и меките им `*-soft`, `border`, `input`, `ring`), шрифтовете (Onest за текста,
   Manrope за заглавия през `font-display`, JetBrains Mono за ЕИК и номера през `font-mono`), размерите на текста
@@ -38,24 +38,24 @@ Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и
   `max-w-narrow`, `max-w-dialog`, `max-w-popover`) и отстъпът на картата (`p-card`, `gap-stack`). Екраните ползват
   класовете на токените (`bg-primary`, `text-muted-foreground`, `rounded-lg`); смяна на стойност в темата сменя всеки
   екран. Разстоянията и размерите са от скалата на Tailwind; нов размер или цвят се добавя като токен в темата.
-- **Компонентите** са в `apps/web/src/shared/ui` (button, input, label, card, dialog, dropdown-menu, select, alert,
+- **Компонентите** са в `apps/web/src/components` (button, input, label, card, dialog, dropdown-menu, select, alert,
   avatar, badge, table, skeleton и известията `sonner`), а общите компоненти над тях, като `PageState` (празно,
-  зареждане, грешка), са в `apps/web/src/shared/components`.
-- **Каркасът на екрана** се сглобява от общите части в `shared/ui` (INV-213): `Logo`, `IconButton`, `NavPills` с
+  зареждане, грешка), са в `apps/web/src/components`.
+- **Каркасът на екрана** се сглобява от общите части в `components` (INV-213): `Logo`, `IconButton`, `NavPills` с
   `NavPill`, `FirmDot`, `FirmPill` и `PageHeader` (връзка назад, заглавието `h1`, приглушен ред, действия вдясно).
   Нямат свои текстове и адреси: надписите идват от `texts.ts` на екрана, а връзката е `Link` на рутера, подаден през
   `asChild` (при `PageHeader` през `back`).
 - **Нов компонент от shadcn:** от `apps/web` се пуска `pnpm dlx shadcn@latest add <компонент>`, например
   `pnpm dlx shadcn@latest add tooltip`. Настройките са в `apps/web/components.json` и CLI-то слага файла в
-  `src/shared/ui`. След това: зависимостите `@radix-ui/*` влизат в `apps/web/package.json`, а в кода на компонента не
+  `src/components`. След това: зависимостите `@radix-ui/*` влизат в `apps/web/package.json`, а в кода на компонента не
   остава буквален цвят.
 
 Четирите забрани (нарушението прави `pnpm lint` или `pnpm test` червен):
 
-1. Без произволни стойности в класовете на Tailwind извън `shared/ui` (`w-[13px]`, `mt-[7px]`, `bg-[#f97316]`): ESLint
+1. Без произволни стойности в класовете на Tailwind извън `components` (`w-[13px]`, `mt-[7px]`, `bg-[#f97316]`): ESLint
    правило `invoicely/no-arbitrary-tailwind-values`, което казва да се ползва токен от темата.
-2. Без inline `style={{…}}` извън `shared/ui`: ESLint (`no-restricted-syntax`).
-3. Без директен внос на `@radix-ui/*` извън `shared/ui`; компонентът се взима от `shared/ui`: ESLint
+2. Без inline `style={{…}}` извън `components`: ESLint (`no-restricted-syntax`).
+3. Без директен внос на `@radix-ui/*` извън `components`; компонентът се взима от `components`: ESLint
    (`no-restricted-imports`).
 4. Без буквален цвят (`#hex`, `rgb()`, `hsl()`) в `apps/web/src` извън файла на темата: тестът
    `e2e/visual-foundation-rules.test.mjs` в `pnpm test`.
@@ -70,7 +70,7 @@ Web и API стъпват на един договор между тях (ADR-00
 - **Нов маршрут** е един запис в `routes.ts`: `name` (operationId, например `listDocuments`), `method`, `path` без
   `/api/v1` и с `{param}`, `module`, `access` (`read` или `write`), `idempotencyKey`, схемите `params`, `query`, `body`
   и `response` и възможните `errors`. После се пуска `pnpm contract:build`, който пише `packages/shared/openapi.json` и
-  генерира клиента с Orval в `apps/web/src/shared/api/generated/` (типове и TanStack Query hooks; ключът на всеки маршрут
+  генерира клиента с Orval в `apps/web/src/services/generated/` (типове и TanStack Query hooks; ключът на всеки маршрут
   под `/companies/{companyId}` започва с `["company", companyId]`). Генерираният код не се пипа на ръка.
 - **Проверките** (в `pnpm test`): `pnpm contract:check` пада с „Договорът е променен: пусни pnpm
   contract:build“, ако `openapi.json` или клиентът не са актуални; всеки mock минава през схемата на отговора си; маршрут
@@ -80,9 +80,9 @@ Web и API стъпват на един договор между тях (ADR-00
   "<текстът>", params: { code: "<кодът>" } })`, а api го слага в `details.fields[].code` на `VALIDATION_FAILED`.
 - **В api** входът се проверява със схемата от регистъра (`ZodValidationPipe` от `apps/api/src/common/validation`), а
   грешките са `AppError` и излизат през един филтър във формата `{ "error": { "code", "message", "details" } }`.
-- **В web** заявките минават само през `apps/web/src/shared/api` (`apiFetch`, `ApiError`, `useIntent()` за
+- **В web** заявките минават само през `apps/web/src/services` (`apiFetch`, `ApiError`, `useIntent()` за
   `Idempotency-Key`).
-- **MSW:** `pnpm dev:mock` пуска web с подменени отговори. Handlers са в `apps/web/src/shared/api/mocks/` (по един файл
+- **MSW:** `pnpm dev:mock` пуска web с подменени отговори. Handlers са в `apps/web/src/services/mocks/` (по един файл
   на ресурс, с измислени, но правдоподобни данни); `mocks/enabled.ts` казва кои ресурси са подменени, а задачата
   „Свързване“ на ресурса го маха оттам. Обикновеният `pnpm dev` и production build са без MSW.
 - **Правилото:** `packages/shared` се сменя само в задачи „Договор“; UI и API задачите стъпват на него и не го пипат.

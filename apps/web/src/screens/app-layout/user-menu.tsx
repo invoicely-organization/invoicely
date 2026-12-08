@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Building2Icon, UserIcon } from 'lucide-react';
-import { LogoutMenuItem } from '../../features/logout';
-import { sessionEmail } from '../../shared/auth';
-import { Avatar, AvatarFallback } from '../../shared/ui/avatar';
-import { Button } from '../../shared/ui/button';
+import { LogoutMenuItem } from '../../fragments/auth/logout-menu-item';
+import { sessionEmail } from '../../helpers/auth/auth';
+import { Avatar, AvatarFallback } from '../../components/avatar';
+import { Button } from '../../components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +12,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../../shared/ui/dropdown-menu';
+} from '../../components/dropdown-menu';
 import { t } from '../../i18n/t';
 
 interface UserMenuProps {

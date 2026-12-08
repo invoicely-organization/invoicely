@@ -3,7 +3,7 @@
 import { defineConfig } from 'orval';
 
 const input = process.env['ORVAL_INPUT'] ?? '../../packages/shared/openapi.json';
-const output = process.env['ORVAL_OUTPUT'] ?? './src/shared/api/generated';
+const output = process.env['ORVAL_OUTPUT'] ?? './src/services/generated';
 
 export default defineConfig({
   invoicely: {
@@ -19,14 +19,14 @@ export default defineConfig({
       // for it, so the call does not compile without it (К2).
       headers: true,
       override: {
-        // Every generated function goes through the request wrapper of shared/api (К9); it returns the body of a
+        // Every generated function goes through the request wrapper of services (К9); it returns the body of a
         // success and throws ApiError for an error answer.
-        mutator: { path: './src/shared/api/api-fetch.ts', name: 'apiFetch' },
+        mutator: { path: './src/services/api-fetch.ts', name: 'apiFetch' },
         fetch: { includeHttpResponseReturnType: false },
-        // ADR-001 §4: the key of every hook comes from shared/api/query-key.ts and starts with ["company", companyId]
+        // ADR-001 §4: the key of every hook comes from services/query-key.ts and starts with ["company", companyId]
         // under /companies/{companyId}; the key functions (getXxxQueryKey) stay exported for invalidation.
         query: {
-          queryKey: { path: './src/shared/api/query-key.ts', name: 'buildQueryKey' },
+          queryKey: { path: './src/services/query-key.ts', name: 'buildQueryKey' },
           shouldExportKeys: true,
         },
       },

@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router';
-import { CompanyCreateForm } from '../../features/company-create';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent } from '../../shared/ui/card';
-import { PageHeader } from '../../shared/ui/page-header';
+import { CompanyCreateForm } from '../../fragments/company-create/company-create-form';
+import { Button } from '../../components/button';
+import { Card, CardContent } from '../../components/card';
+import { PageHeader } from '../../components/page-header';
 import { t } from '../../i18n/t';
 
 interface FirstCompanyScreenProps {

@@ -13,7 +13,7 @@ import axe from 'axe-core';
 import { X } from 'lucide-react';
 import { beforeAll, describe, expect, test } from 'vitest';
 import * as previewAnnotations from '../.storybook/preview';
-import { Button } from './shared/ui/button';
+import { Button } from './components/button';
 
 // A file of stories: the default export describes the component, every other export is a story.
 interface StoryFile {
@@ -48,7 +48,7 @@ const storyFiles = import.meta.glob<StoryFile>('./**/*.stories.tsx', { eager: tr
 describe('the stories of apps/web/src', () => {
   test('К4: the test finds the story files by itself, those of Button and Badge among them', () => {
     expect(Object.keys(storyFiles)).toEqual(
-      expect.arrayContaining(['./shared/ui/button.stories.tsx', './shared/ui/badge.stories.tsx']),
+      expect.arrayContaining(['./components/button.stories.tsx', './components/badge.stories.tsx']),
     );
     for (const [path, file] of Object.entries(storyFiles)) {
       expect(Object.keys(composeStories(file)), `${path} has no story`).not.toHaveLength(0);
@@ -65,8 +65,8 @@ describe('the stories of apps/web/src', () => {
 // К5: the probe stories live only in this test; nothing is written into the tree.
 describe('a story with a button without a name', () => {
   const probe = (label: string | undefined): Readonly<Record<string, StoryFile>> => ({
-    './shared/ui/probe.stories.tsx': {
-      default: { title: 'shared/ui/Probe', component: Button },
+    './components/probe.stories.tsx': {
+      default: { title: 'components/Probe', component: Button },
       IconOnly: {
         render: () => (
           <Button size="icon" variant="outline" aria-label={label}>
@@ -80,7 +80,7 @@ describe('a story with a button without a name', () => {
   test('К5: an icon button without aria-label fails the test, and the line names the story', async () => {
     const lines = await storyViolations(probe(undefined));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('./shared/ui/probe.stories.tsx › IconOnly');
+    expect(lines[0]).toContain('./components/probe.stories.tsx › IconOnly');
     expect(lines[0]).toContain('critical button-name');
   });
 

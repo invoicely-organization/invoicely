@@ -3,6 +3,9 @@
 // The module table below is the data of ADR-011 "Нивата и модулите"; change the ADR first, then this table.
 
 const MODULES_DIR = '^apps/api/src/modules';
+// The tests and the stories of apps/web stand next to their files and may reach what the file itself may not (a test
+// of a component answers its requests with the mocks of services).
+const WEB_TESTS = '\\.(test|stories)\\.tsx?$';
 
 // level: L0..L3. alsoUses: the same-level modules from ADR-011's "Ползва още" column.
 const MODULES = {
@@ -99,6 +102,36 @@ export default {
       severity: 'error',
       from: { path: '^apps/web/' },
       to: { path: '^(packages/(domain|db)|apps/api)/' },
+    },
+    // ADR-001 "2. Папки", правило 1: the direction in apps/web/src is one. screens use fragments; fragments use
+    // services, components, helpers and i18n; services use helpers; components and helpers use nothing above them.
+    {
+      name: 'web-fragments-not-screens',
+      comment: 'A fragment does not import a screen or the router of the app. ADR-001 "2. Папки", правило 1.',
+      severity: 'error',
+      from: { path: '^apps/web/src/fragments/', pathNot: WEB_TESTS },
+      to: { path: '^apps/web/src/(screens|app)/' },
+    },
+    {
+      name: 'web-services-nothing-above',
+      comment: 'services use only helpers. ADR-001 "2. Папки", правило 1.',
+      severity: 'error',
+      from: { path: '^apps/web/src/services/', pathNot: WEB_TESTS },
+      to: { path: '^apps/web/src/(screens|app|fragments|components)/' },
+    },
+    {
+      name: 'web-components-nothing-above',
+      comment: 'components import no fragment, service or screen. ADR-001 "2. Папки", правило 1.',
+      severity: 'error',
+      from: { path: '^apps/web/src/components/', pathNot: WEB_TESTS },
+      to: { path: '^apps/web/src/(screens|app|fragments|services)/' },
+    },
+    {
+      name: 'web-helpers-nothing-above',
+      comment: 'helpers import no fragment, service or screen. ADR-001 "2. Папки", правило 1.',
+      severity: 'error',
+      from: { path: '^apps/web/src/helpers/', pathNot: WEB_TESTS },
+      to: { path: '^apps/web/src/(screens|app|fragments|services)/' },
     },
     {
       name: 'packages-not-to-apps',

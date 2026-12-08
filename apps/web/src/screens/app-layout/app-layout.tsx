@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
-import { useCompany, useCompanyId } from '../../entities/company';
-import { currentWorkspace, useMe } from '../../entities/workspace';
-import { CompanySwitch } from '../../features/company-switch';
-import { useKeepApiAwake } from '../../shared/api';
-import { CompanyNav } from '../../shared/components';
-import { Logo } from '../../shared/ui/logo';
+import { useCompany } from '../../services/companies';
+import { useCompanyId } from '../../helpers/use-company-id';
+import { currentWorkspace, useMe } from '../../services/workspaces';
+import { CompanySwitch } from '../../fragments/company-switch/company-switch';
+import { useKeepApiAwake } from '../../services/keep-api-awake';
+import { CompanyNav } from '../../fragments/company-nav/company-nav';
+import { Logo } from '../../components/logo';
 import { UserMenu } from './user-menu';
 import { useScrollToAnchor } from './use-scroll-to-anchor';
 import { t } from '../../i18n/t';

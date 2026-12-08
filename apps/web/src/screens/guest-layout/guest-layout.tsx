@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router';
-import { Logo } from '../../shared/ui/logo';
+import { Logo } from '../../components/logo';
 import { t } from '../../i18n/t';
 
 // The frame of "Вход" and "Създай профил", as in the prototype (its guest header): on the grey canvas, top left, only

@@ -9,14 +9,14 @@
 // ЕИК and the POST of INV-82.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { dashboardOf } from '../../shared/api/mocks/dashboard.mocks';
+import { dashboardOf } from '../../services/mocks/dashboard.mocks';
 import { setupServer } from 'msw/node';
 import { toast as sonnerToast } from 'sonner';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
-vi.mock('../../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../shared/auth')>();
+vi.mock('../../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../helpers/auth/auth')>();
   return { ...actual, hasSession: async () => true, accessToken: async () => null, sessionEmail: async () => 'maria@kantora-test.test' };
 });
 
@@ -128,7 +128,7 @@ async function firstScreen(): Promise<HTMLElement> {
 
 const squash = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
-// The orange buttons and links of the page: the main action has the colour of the token `primary` (shared/ui/button).
+// The orange buttons and links of the page: the main action has the colour of the token `primary` (components/button).
 function orange(): string[] {
   return [...document.querySelectorAll<HTMLElement>('main button, main a')]
     .filter((el) => el.className.split(/\s+/).includes('bg-primary'))
@@ -204,7 +204,7 @@ test('К5: the choice holds until "Изход": after "Изход" the next logi
   const menu = await openAvatarMenu();
   fireEvent.click(within(menu).getByRole('menuitem', { name: T.logout }));
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull(), WAIT); // "Изход" is done
-  await openApp('/'); // the next login (the session is answered by the mock of shared/auth)
+  await openApp('/'); // the next login (the session is answered by the mock of helpers/auth)
   await firstScreen();
 });
 

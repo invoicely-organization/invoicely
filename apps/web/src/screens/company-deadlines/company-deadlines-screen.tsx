@@ -1,24 +1,17 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { CompanyNoAccess, isNoAccess, useCompany } from '../../entities/company';
-import {
-  type Deadline,
-  deadlineLine,
-  deadlineTitle,
-  monthLabel,
-  ReminderBadge,
-  reminderLine,
-  reminderTitle,
-  UrgencyBadge,
-  useCompanyState,
-  useDeadlines,
-} from '../../entities/task';
-import { CompanyRefreshHeader } from '../../features/company-refresh';
-import { PageState } from '../../shared/components';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent } from '../../shared/ui/card';
-import { ListRow } from '../../shared/ui/list-row';
-import { SectionLabel } from '../../shared/ui/section-label';
+import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
+import { useCompany } from '../../services/companies';
+import type { Deadline } from '../../services/tasks';
+import { deadlineLine, deadlineTitle, monthLabel, reminderLine, reminderTitle } from '../../fragments/tasks/task-labels';
+import { ReminderBadge, UrgencyBadge } from '../../fragments/tasks/task-badges';
+import { useCompanyState, useDeadlines } from '../../services/tasks';
+import { CompanyRefreshHeader } from '../../fragments/tasks/company-refresh-header';
+import { PageState } from '../../components/page-state';
+import { Button } from '../../components/button';
+import { Card, CardContent } from '../../components/card';
+import { ListRow } from '../../components/list-row';
+import { SectionLabel } from '../../components/section-label';
 import { t } from '../../i18n/t';
 
 interface CompanyDeadlinesScreenProps {

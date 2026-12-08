@@ -10,8 +10,8 @@ import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-vi.mock('../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../shared/auth')>();
+vi.mock('../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../helpers/auth/auth')>();
   return {
     ...actual,
     hasSession: async () => true,

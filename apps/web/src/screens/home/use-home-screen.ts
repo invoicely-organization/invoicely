@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useDashboardPages } from '../../entities/company';
-import { usePendingTransfersInto } from '../../entities/company-transfer';
-import { currentWorkspace, useMe } from '../../entities/workspace';
-import { chooseDashboard, dashboardChosen } from '../../shared/auth';
+import { useDashboardPages } from '../../services/companies';
+import { usePendingTransfersInto } from '../../services/transfers';
+import { currentWorkspace, useMe } from '../../services/workspaces';
+import { chooseDashboard, dashboardChosen } from '../../helpers/auth/session-choice';
 
 export type HomeScreen =
   | { readonly kind: 'loading' }
@@ -12,7 +12,7 @@ export type HomeScreen =
 type Shown = Exclude<HomeScreen['kind'], 'loading'>;
 
 // INV-211 К3, К5, К6: the screen of "/". A workspace without companies (and without a request to move one into it,
-// INV-87 К4) opens on "Добави първата си фирма" until "Към таблото", which holds for the session (shared/auth). A workspace with a company gets the dashboard, as before; so do
+// INV-87 К4) opens on "Добави първата си фирма" until "Към таблото", which holds for the session (helpers/auth). A workspace with a company gets the dashboard, as before; so do
 // a user without a workspace yet and an error (the dashboard shows it with "Опитай пак"). The list is the first page of
 // the dashboard without a search or a filter, the same request (and cache) as the dashboard's (INV-88). The answer
 // stays while "/" is open:

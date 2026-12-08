@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { CompanyNoAccess, isNoAccess, useCompany } from '../../entities/company';
-import { useSequences } from '../../entities/sequence';
-import { PageState } from '../../shared/components';
-import { PageHeader } from '../../shared/ui/page-header';
-import { SequenceRow } from './sequence-row';
+import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
+import { useCompany } from '../../services/companies';
+import { useSequences } from '../../services/sequences';
+import { PageState } from '../../components/page-state';
+import { PageHeader } from '../../components/page-header';
+import { SequenceRow } from '../../fragments/sequences/sequence-row';
 import { t } from '../../i18n/t';
 
 interface NumberingScreenProps {

@@ -1,10 +1,10 @@
 // INV-105: what a look at the code of FileViewer and FileDropzone checks.
-// - К12: the two components are built only from the atoms of shared/ui and Tailwind classes on the theme tokens (INV-100):
+// - К12: the two components are built only from the atoms of components and Tailwind classes on the theme tokens (INV-100):
 //   no arbitrary values, no inline `style`, no literal colours; no raw <button>/<input>; texts only in texts.ts; they
-//   import nothing from entities, features or shared/api (Agent notes); `pnpm lint` (ESLint) passes on them.
+//   import nothing from entities, features or services (Agent notes); `pnpm lint` (ESLint) passes on them.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides): the sources of the two
-// components are the non-test files under apps/web/src/shared/components whose path has `file-viewer` or
+// components are the non-test files under apps/web/src/components whose path has `file-viewer` or
 // `file-dropzone` (ADR-001 §19, kebab-case), plus the files that define `FileViewer` and `FileDropzone`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const componentsDir = join(root, 'apps/web/src/shared/components');
+const componentsDir = join(root, 'apps/web/src/components');
 const rel = (abs) => relative(root, abs).split(sep).join('/');
 
 function sources(dir) {
@@ -55,10 +55,10 @@ function eachLine(files, re) {
   return hits;
 }
 
-test('К12: FileViewer and FileDropzone are defined in apps/web/src/shared/components and exported from its index.ts', () => {
+test('К12: FileViewer and FileDropzone are defined in apps/web/src/components and exported from its index.ts', () => {
   const all = sources(componentsDir);
-  assert.notDeepEqual(all.filter(defines('FileViewer')), [], 'FileViewer is not defined in apps/web/src/shared/components'); // ADR-001 §2
-  assert.notDeepEqual(all.filter(defines('FileDropzone')), [], 'FileDropzone is not defined in apps/web/src/shared/components');
+  assert.notDeepEqual(all.filter(defines('FileViewer')), [], 'FileViewer is not defined in apps/web/src/components'); // ADR-001 §2
+  assert.notDeepEqual(all.filter(defines('FileDropzone')), [], 'FileDropzone is not defined in apps/web/src/components');
   const index = readFileSync(join(componentsDir, 'index.ts'), 'utf8');
   assert.match(index, /\bFileViewer\b/, 'index.ts does not export FileViewer');
   assert.match(index, /\bFileDropzone\b/, 'index.ts does not export FileDropzone');
@@ -81,16 +81,16 @@ test('К12: no literal colours in the two components (no #hex, rgb(), hsl() and 
   assert.deepEqual(eachLine(files, palette), [], 'palette colours instead of theme tokens (К12)');
 });
 
-test('К12: the two components use the atoms of shared/ui: no raw <button>, <input>, <select> or <textarea>', () => {
+test('К12: the two components use the atoms of components: no raw <button>, <input>, <select> or <textarea>', () => {
   const files = componentFiles();
   assert.ok(files.length > 0, 'no source of FileViewer or FileDropzone was found');
-  assert.deepEqual(eachLine(files, /<(button|input|select|textarea)\b/), [], 'a raw browser control (К12: „само от атомите в shared/ui“)');
+  assert.deepEqual(eachLine(files, /<(button|input|select|textarea)\b/), [], 'a raw browser control (К12: „само от атомите в components“)');
 });
 
-test('К12: the two components import nothing from entities, features, screens, shared/api, @radix-ui or @invoicely', () => {
+test('К12: the two components import nothing from entities, features, screens, services, @radix-ui or @invoicely', () => {
   const files = componentFiles();
   assert.ok(files.length > 0, 'no source of FileViewer or FileDropzone was found');
-  // Agent notes: „Компонентите не внасят нищо от entities, features и shared/api“; ADR-001 §2: shared не импортира нищо над себе си.
+  // Agent notes: „Компонентите не внасят нищо от entities, features и services“; ADR-001 §2: shared не импортира нищо над себе си.
   const banned = /(?:from|import)\s*\(?\s*['"](?:[./@]*\/)?(?:[^'"]*\/)?(?:entities|features|screens|routes|app|api)(?:\/|['"])|['"]@radix-ui\/|['"]@invoicely\//;
   assert.deepEqual(eachLine(files, banned), [], 'a forbidden import');
 });
@@ -101,7 +101,7 @@ test('К12: the texts are in texts.ts: no Cyrillic text in the code of the two c
   assert.deepEqual(eachLine(files, /[Ѐ-ӿ]/), [], 'Bulgarian text outside texts.ts (К12: „Текстовете са в texts.ts“; ADR-001 §14)');
 });
 
-test('К12: the fixed texts of the task are in a texts.ts of shared/components', () => {
+test('К12: the fixed texts of the task are in a texts.ts of components', () => {
   const texts = sources(componentsDir)
     .filter((p) => /(^|[/\\])texts\.ts$/.test(p))
     .map((p) => readFileSync(p, 'utf8'))

@@ -15,7 +15,7 @@
 // - The screen "/" (task "Какво правим", К18–К26): h1 „Табло“ and „Всички фирми“ under it; the searchbox
 //   „Търси фирма или ЕИК“ and the link „Добави фирма“ (hidden under 768 px: the phone is read-only, К15); three tiles,
 //   buttons with aria-pressed whose name starts with „Спешно“, „Има работа“, „Наред“ (KpiTile); the regions (a section
-//   named by its h2) „Днес“ and „Следващите 7 дни“, whose rows are ListRow of shared/ui (data-slot="list-row"); the day
+//   named by its h2) „Днес“ and „Следващите 7 дни“, whose rows are ListRow of components (data-slot="list-row"); the day
 //   labels and „По-късно“ are h3 (SectionLabel); the list is a table named „Всички фирми“ with the columns „Фирма“ and
 //   „Какво остава“.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -404,7 +404,7 @@ export function weekRegion(page: Page): Locator {
   return main(page).getByRole('region', { name: B.week, exact: true });
 }
 
-// The rows (ListRow of shared/ui) of a region.
+// The rows (ListRow of components) of a region.
 export function rowsIn(region: Locator): Locator {
   return region.locator('[data-slot="list-row"]');
 }

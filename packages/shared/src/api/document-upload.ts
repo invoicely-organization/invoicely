@@ -118,7 +118,7 @@ export const manualDocumentRequestSchema = z.object({
 export type ManualDocumentRequest = z.infer<typeof manualDocumentRequestSchema>;
 
 // The request with the rule "`issueDate` is not in the future". `today` is the date in Sofia as YYYY-MM-DD, given by
-// the caller from its one source of "now": the api from `common/clock`, the screen from `todaySofia` of shared/date.
+// the caller from its one source of "now": the api from `common/clock`, the screen from `todaySofia` of helpers/date.
 // The schema itself never reads the system clock. The api and the screen check the input with this one.
 export function manualDocumentRequestSchemaFor(today: string) {
   return manualDocumentRequestSchema.extend({

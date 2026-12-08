@@ -192,7 +192,7 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
     migrated database) and `check:reference-migrations` (static, in `pnpm test`).
 - `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes. The route registry is in
   `src/api/` (`routes.ts`); `pnpm contract:build` writes `openapi.json` and the Orval client
-  `apps/web/src/shared/api/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
+  `apps/web/src/services/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
   in "Договор" tasks (README, "Договор"). The counterparties (INV-132, `counterparties.ts`): the schemas, the rules the
   api and the mock share (`counterpartyAfterChanges` for a PATCH, `counterpartyIdTypeOf`, `counterpartyTypeOf`,
   `counterpartySearchTerms` with the transliteration of `transliteration.ts`), the countries of the EU (`countries.ts`).
@@ -201,30 +201,30 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
   the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a
   service that checks a value itself uses it too), `common/contract` (`expectMatchesContract`, and `unregisteredRoutes`:
   every route under `/api/v1` is in the registry, with no list of exceptions, INV-222).
-- `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client,
+- `apps/web/src/services`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client,
   `useKeepApiAwake` (INV-221: the frame after login asks `GET /health` every 10 minutes while the tab is visible, so the
   api does not fall asleep; `apps/web/index.html` asks it once at once, before the app loads); `mocks/` holds
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
 - `apps/web/src/screens/app-layout`: the frame after login: the logo (a link to `/`), the switcher of the firm
   (`features/company-switch`, INV-90: the pill of the firm of the address, its menu with the search through the
   dashboard, „Всички фирми“ and the last opened firms, kept in the browser per user), on a screen of a firm its menu
-  (`CompanyNav` of `shared/components`, INV-109) and the avatar, whose menu holds the name, the email, „Кантора: {име}“
+  (`CompanyNav` of `components`, INV-109) and the avatar, whose menu holds the name, the email, „Кантора: {име}“
   and „Изход“; one row over 980px, rows below (the `wide:` breakpoint of the theme), only „Меню“ under 768px. An
   address with an anchor shows its element once the screen draws it (`use-scroll-to-anchor.ts`).
   The firm of the address is `useCompanyId()` of `entities/company`. A form with changes not saved asks before its page
-  is left: `UnsavedChangesGuard` of `shared/components` (the card of a firm uses it).
-- The menu of a firm (INV-109): every point and row is in `shared/components/company-nav-items.ts` (label, address,
+  is left: `UnsavedChangesGuard` of `components` (the card of a firm uses it).
+- The menu of a firm (INV-109): every point and row is in `components/company-nav-items.ts` (label, address,
   place `bar`, `more` or `phone`, sentence, `enabled`, `phone`); the task that connects a section turns its row on.
-  „Още“ and „Меню“ are panels from the right (`shared/ui/sheet`). A firm opens on „Задачи“ (`companyHomePath`).
-- The parts of the lists (INV-109, `shared/components`): `DataTable` (TanStack Table; `empty` required; the skeleton
+  „Още“ and „Меню“ are panels from the right (`components/sheet`). A firm opens on „Задачи“ (`companyHomePath`).
+- The parts of the lists (INV-109, `components`): `DataTable` (TanStack Table; `empty` required; the skeleton
   after 200 ms; the error with the number of the request; virtual over 100 rows, `onLoadMore` near the end; the row
   „Общо“ from `totals` of the server; a row opens with a click or Enter; the search is `SearchField`), `MoneyCell` and
-  `StatusBadge`. A sum is shown only through `shared/format` (`formatMoney`, the one place that works on sums).
+  `StatusBadge`. A sum is shown only through `helpers/money` (`formatMoney`, the one place that works on sums).
 - `apps/web/.storybook` (INV-212): Storybook of the shared components, drawn by the theme and the fonts of the app
-  (`shared/ui/theme.css`, `shared/ui/fonts.ts`). A component of `shared/ui` is one file with its stories next to it
-  (`<name>.stories.tsx`, title `shared/ui/<Name>`; the pattern is `button.stories.tsx`); `shared/ui` has no common
+  (`components/theme.css`, `components/fonts.ts`). A component of `components` is one file with its stories next to it
+  (`<name>.stories.tsx`, title `components/<Name>`; the pattern is `button.stories.tsx`); `components` has no common
   `index`. A story keeps the lint rules of a screen (no arbitrary Tailwind value, no inline style), though it sits in
-  `shared/ui`. `apps/web/src/stories.test.tsx` shows every story of every `*.stories.tsx` and runs axe on it (a new
+  `components`. `apps/web/src/stories.test.tsx` shows every story of every `*.stories.tsx` and runs axe on it (a new
   file is in it by itself); `e2e/storybook.test.mjs` builds Storybook and runs axe with the contrast in Chromium
   (`e2e/support/storybook.mjs` builds, serves and opens a story; the browser tests of shared parts over their stories,
   as `e2e/shell-components-browser.test.mjs`, use it too, and in one run of `node --test` they share one build). The

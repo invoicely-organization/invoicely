@@ -1,15 +1,15 @@
 import { useId } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useMembers, usePendingInvitations } from '../../entities/team';
-import { currentWorkspace, useMe } from '../../entities/workspace';
-import { InvitationCancelButton } from '../../features/invitation-cancel';
-import { MemberRemoveButton } from '../../features/member-remove';
-import { TeamInviteForm } from '../../features/team-invite';
-import { PageState } from '../../shared/components';
-import { formatDateSofia } from '../../shared/date';
-import { Badge } from '../../shared/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/card';
-import { PageHeader } from '../../shared/ui/page-header';
+import { useMembers, usePendingInvitations } from '../../services/team';
+import { currentWorkspace, useMe } from '../../services/workspaces';
+import { InvitationCancelButton } from '../../fragments/team/invitation-cancel-button';
+import { MemberRemoveButton } from '../../fragments/team/member-remove-button';
+import { TeamInviteForm } from '../../fragments/team/team-invite-form';
+import { PageState } from '../../components/page-state';
+import { formatDateSofia } from '../../helpers/date';
+import { Badge } from '../../components/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/card';
+import { PageHeader } from '../../components/page-header';
 import { t } from '../../i18n/t';
 
 // A list of the team: white rows on the grey canvas, as the list of the dashboard.

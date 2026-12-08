@@ -1,7 +1,7 @@
 // INV-135 "Памет по доставчик: договор": the registry, the CompanyMemory schema and the error code in packages/shared.
 // К1 (the two routes in the registry and in openapi.json, a second build changes nothing), К4 (the CompanyMemory
 // schema), the error MEMORY_NOT_FOUND. The mocks (К2, К5–К9) and the generated client (К3) are tested in
-// apps/web/src/shared/api/mocks/company-memory.test.ts.
+// apps/web/src/services/mocks/company-memory.test.ts.
 //
 // Contract this test assumes (the task names the routes, the fields and the texts, not every shape; say so in the PR
 // if it differs, and the test author decides):

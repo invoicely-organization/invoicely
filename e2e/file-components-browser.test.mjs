@@ -1,7 +1,7 @@
 // INV-105: FileViewer and FileDropzone in a real browser (Playwright, ADR-001 §9, §13, §15, §16, §17): К1–К7 (pdf.js, the
 // size on the screen, zoom, rotation, download, the expired address, the skeleton, the separate chunk of pdf.js), К10
 // (the phone at 375 px) and К11 (the keyboard, the visible focus, axe). К8 and К9 are unit tests next to the component
-// (apps/web/src/shared/components/file-dropzone.test.tsx); К12 is in e2e/file-components-rules.test.mjs.
+// (apps/web/src/components/file-dropzone.test.tsx); К12 is in e2e/file-components-rules.test.mjs.
 //
 // The components are not on a screen yet (INV-123 and INV-137 put them there), so the test writes a small page that uses
 // them, builds it with the Vite config of apps/web and serves it with `vite preview`. The page lives in
@@ -12,13 +12,13 @@
 // addresses are made up too (https://files.invoicely.test/...) and answered by Playwright's route.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
-// - apps/web/src/shared/components/index.ts exports `FileViewer` and `FileDropzone` with the props in the unit tests next
+// - apps/web/src/components/index.ts exports `FileViewer` and `FileDropzone` with the props in the unit tests next
 //   to them (file-viewer.test.tsx, file-dropzone.test.tsx): `<FileViewer file={{ name, mimeType, getUrl } | null} />`,
 //   `<FileDropzone onFiles={(results) => ...} />`.
 // - FileViewer shows the page or the image as the largest <canvas> or <img> inside it. „По ширина“ fits the width of the
 //   element FileViewer is put in (here 640 px); for an image „100%“ is its natural size (1 image px = 1 CSS px), so 50%
 //   and 400% of the 400 px image are 200 px and 1600 px wide.
-// - The skeleton is the Skeleton of shared/ui (`data-slot="skeleton"`).
+// - The skeleton is the Skeleton of components (`data-slot="skeleton"`).
 // - The buttons have the accessible names „По ширина“, „100%“, „По-голямо“, „По-малко“, „Завърти“, „Предишна“,
 //   „Следваща“, „Свали оригинала“, „Опитай пак“, „Избери файлове“, „Снимай документ“; a button that cannot act is
 //   `disabled` (or `aria-disabled`).
@@ -109,13 +109,13 @@ const HARNESS_HTML = `<!doctype html>
 </html>
 `;
 
-const HARNESS_CSS = `@import '../src/shared/ui/theme.css';
+const HARNESS_CSS = `@import '../src/components/theme.css';
 @source '../src';
 `;
 
 const HARNESS_TSX = `import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { FileDropzone, FileViewer } from '../src/shared/components';
+import { FileDropzone, FileViewer } from '../src/components';
 import './harness.css';
 
 const kase = new URLSearchParams(window.location.search).get('case') ?? 'pdf3';
@@ -242,7 +242,7 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
         timeout: 300_000,
       });
     } catch (e) {
-      assert.fail(`the page with the components does not build (are FileViewer and FileDropzone exported from shared/components?):\n${String(e.stderr ?? e).slice(-3000)}`);
+      assert.fail(`the page with the components does not build (are FileViewer and FileDropzone exported from components?):\n${String(e.stderr ?? e).slice(-3000)}`);
     }
     ({ child: preview, base } = await servePreview(outDir));
     browser = await (await loadPlaywright()).launch();
@@ -605,7 +605,7 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
     try {
       await sleep(1500); // the file is held by the route for 8 s
       const skeletons = await page.locator('[data-testid="panel"] [data-slot="skeleton"]').count();
-      assert.ok(skeletons > 0, 'no Skeleton of shared/ui in FileViewer while the file is downloading'); // К6: „след 200 ms има скелет“
+      assert.ok(skeletons > 0, 'no Skeleton of components in FileViewer while the file is downloading'); // К6: „след 200 ms има скелет“
       const { mountedAt, skeletonAt } = await page.evaluate(() => ({ mountedAt: window.__mountedAt, skeletonAt: window.__skeletonAt }));
       // ADR-001 §13: „се показва след 200 ms, за да не мига“ (150: the margin for the time between the start and the mount)
       assert.ok(skeletonAt - mountedAt >= 150, `the skeleton appeared ${Math.round(skeletonAt - mountedAt)} ms after the start, before 200 ms`);
@@ -648,7 +648,7 @@ describe('INV-105 in a browser: FileViewer and FileDropzone', () => {
     return refs.map((r) => join(outDir, r.replace(/^\//, '')));
   }
 
-  test('К7: in the build, pdf.js is not in the start files of a page that imports shared/components; it is in a separate file', () => {
+  test('К7: in the build, pdf.js is not in the start files of a page that imports components; it is in a separate file', () => {
     const entry = builtEntryFiles();
     assert.ok(entry.length > 0 && entry.every((f) => existsSync(f)), `the start files of the build were not found: ${JSON.stringify(entry)}`);
     const withPdf = entry.filter((f) => PDF_MARKER.test(readFileSync(f, 'utf8')));

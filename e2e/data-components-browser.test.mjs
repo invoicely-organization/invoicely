@@ -1,7 +1,7 @@
 // INV-214: the shared parts for data (KpiTile, ListRow, KeyValueList, SectionLabel) in a real browser (Playwright,
 // ADR-001 §16), over their stories in the built Storybook: the colours, the sizes and the places on the screen, the real
 // Tab, Enter and Space, the visible focus, the widths of 375, 767 and 768 px, and axe with the contrast. The unit tests
-// next to each component (apps/web/src/shared/ui/*.test.tsx) check the same criteria in jsdom where it can; К13 is
+// next to each component (apps/web/src/components/*.test.tsx) check the same criteria in jsdom where it can; К13 is
 // e2e/data-components-rules.test.mjs.
 //
 // The look is compared with the values of the prototype, not with theme.css, so a change of the theme cannot pass
@@ -11,7 +11,7 @@
 // #c4511a → #b04617, darker than the prototype's for the contrast of the white text).
 //
 // Contract this test assumes (the stories are the examples of К12, so the test opens them by name):
-// - the titles are "shared/ui/<Name>" and the stories are the ones in STORIES below;
+// - the titles are "components/<Name>" and the stories are the ones in STORIES below;
 // - KpiTile/Plain shows the tile „Спешно“ · „4“ · „от 300 фирми“ and the same tile without the line;
 //   KpiTile/AsButton one tile that flips `pressed` on its action; KpiTile/Pressed a chosen ordinary tile and a chosen
 //   hot one; KpiTile/ThreeInRow and KpiTile/Narrow the three tiles of A1-tablo.png in KpiTiles;
@@ -41,14 +41,14 @@ const ACCENT_TEXT = 'rgb(176, 70, 23)';
 const WHITE = 'rgb(255, 255, 255)';
 const HOT = ['rgb(196, 81, 26)', 'rgb(176, 70, 23)'];
 
-// К12: "в група „shared/ui“ има история за всеки вариант".
+// К12: "в група „components“ има история за всеки вариант".
 const STORIES = {
-  'shared/ui/KpiTile': ['Plain', 'Hot', 'AsButton', 'Pressed', 'ThreeInRow', 'Narrow'],
-  'shared/ui/ListRow': ['TextOnly', 'WithChipAndButton', 'WholeRowLink', 'WholeRowButton', 'WithLinksInside', 'LongText'],
-  'shared/ui/KeyValueList': ['ThreePairs', 'MissingValue', 'Narrow'],
-  'shared/ui/SectionLabel': ['Plain', 'Accent'],
+  'components/KpiTile': ['Plain', 'Hot', 'AsButton', 'Pressed', 'ThreeInRow', 'Narrow'],
+  'components/ListRow': ['TextOnly', 'WithChipAndButton', 'WholeRowLink', 'WholeRowButton', 'WithLinksInside', 'LongText'],
+  'components/KeyValueList': ['ThreePairs', 'MissingValue', 'Narrow'],
+  'components/SectionLabel': ['Plain', 'Accent'],
 };
-const NARROW = new Set(['shared/ui/KpiTile:Narrow', 'shared/ui/KeyValueList:Narrow']);
+const NARROW = new Set(['components/KpiTile:Narrow', 'components/KeyValueList:Narrow']);
 
 const active = (page) => page.evaluate(() => ({ tag: document.activeElement?.tagName, text: document.activeElement?.textContent?.trim() ?? '' }));
 const px = async (locator, prop) => Number.parseFloat(await style(locator, prop));
@@ -70,7 +70,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
     else if (outDir) removeStorybookBuild(outDir);
   });
 
-  test('К12: the group "shared/ui" has a story for every variant of the four parts', () => {
+  test('К12: the group "components" has a story for every variant of the four parts', () => {
     const ids = new Set(storybook.stories().map((e) => e.id));
     const missing = Object.entries(STORIES).flatMap(([title, names]) =>
       names.map((name) => storyId(title, name)).filter((id) => !ids.has(id)),
@@ -79,7 +79,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К1: a white tile with round corners, the small muted label, the big number in even digits, the small muted line', async () => {
-    const page = await open('shared/ui/KpiTile', 'Plain');
+    const page = await open('components/KpiTile', 'Plain');
     try {
       const tiles = page.locator('#storybook-root [data-slot="kpi-tile"]');
       assert.equal(await tiles.count(), 2, 'the story Plain does not show the tile with and without the line (К1)');
@@ -112,7 +112,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К2: the hot tile is the orange gradient, its label, number and line are white, at least 4.5:1 on both ends', async () => {
-    const page = await open('shared/ui/KpiTile', 'Hot');
+    const page = await open('components/KpiTile', 'Hot');
     try {
       const tile = page.locator('#storybook-root [data-slot="kpi-tile"]').first();
       const image = await style(tile, 'background-image');
@@ -130,7 +130,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К3: with an action the tile is one button: Tab reaches it, the focus shows, Enter and Space call the action', async () => {
-    const page = await open('shared/ui/KpiTile', 'AsButton');
+    const page = await open('components/KpiTile', 'AsButton');
     try {
       assert.equal(await page.locator('#storybook-root button').count(), 1, 'the tile is not one button (К3)');
       await page.keyboard.press('Tab');
@@ -151,7 +151,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К3: a chosen tile has the 2 px outline and aria-pressed="true": black on the white tile, white on the hot one', async () => {
-    const page = await open('shared/ui/KpiTile', 'Pressed');
+    const page = await open('components/KpiTile', 'Pressed');
     try {
       const chosen = page.locator('#storybook-root button[aria-pressed="true"]');
       assert.equal(await chosen.count(), 2, 'the story Pressed does not show a chosen white tile and a chosen hot one (К3)');
@@ -181,7 +181,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К3: without an action the tile is not a button and Tab does not reach it', async () => {
-    const page = await open('shared/ui/KpiTile', 'Plain');
+    const page = await open('components/KpiTile', 'Plain');
     try {
       assert.equal(await page.locator('#storybook-root button, #storybook-root [tabindex]').count(), 0, 'a tile without an action is a button (К3)');
       await page.keyboard.press('Tab');
@@ -192,7 +192,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К4: three tiles side by side are of one height and one width; under 768 px they stand one under another', async () => {
-    const wide = await open('shared/ui/KpiTile', 'ThreeInRow');
+    const wide = await open('components/KpiTile', 'ThreeInRow');
     try {
       const tiles = await wide.locator('#storybook-root [data-slot="kpi-tile"]').evaluateAll((els) =>
         els.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, left: r.left, width: r.width, height: r.height }; }),
@@ -206,7 +206,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
       await wide.close();
     }
     for (const [name, viewport] of [['Narrow', PHONE], ['ThreeInRow', { width: 767, height: 800 }]]) {
-      const page = await open('shared/ui/KpiTile', name, viewport);
+      const page = await open('components/KpiTile', name, viewport);
       try {
         const tiles = await page.locator('#storybook-root [data-slot="kpi-tile"]').evaluateAll((els) =>
           els.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left }; }),
@@ -221,7 +221,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
         await page.close();
       }
     }
-    const at768 = await open('shared/ui/KpiTile', 'Narrow', { width: 768, height: 800 });
+    const at768 = await open('components/KpiTile', 'Narrow', { width: 768, height: 800 });
     try {
       const tops = await at768.locator('#storybook-root [data-slot="kpi-tile"]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
       assert.ok(tops.every((t) => near(t, tops[0], 0.5)), 'at 768 px the tiles are not side by side (К4)');
@@ -231,7 +231,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К5: a grey row with round corners, the title bold, the line muted; the chip and the button on the right, centred in height', async () => {
-    const page = await open('shared/ui/ListRow', 'WithChipAndButton');
+    const page = await open('components/ListRow', 'WithChipAndButton');
     try {
       const row = page.locator('#storybook-root [data-slot="list-row"]').first();
       assert.equal(await style(row, 'background-color'), SURFACE_2, 'the row is not grey (К5)');
@@ -258,7 +258,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К6: with an address the whole row is one link: one Tab stop, the focus shows, an arrow on the right, Enter opens it', async () => {
-    const page = await open('shared/ui/ListRow', 'WholeRowLink');
+    const page = await open('components/ListRow', 'WholeRowLink');
     try {
       const links = page.locator('#storybook-root a');
       assert.equal(await links.count(), 1, 'the row is not one link (К6)');
@@ -283,7 +283,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К6: with an action the whole row is one button: the focus shows, an arrow on the right, Enter and Space call it', async () => {
-    const page = await open('shared/ui/ListRow', 'WholeRowButton');
+    const page = await open('components/ListRow', 'WholeRowButton');
     try {
       const buttons = page.locator('#storybook-root button');
       assert.equal(await buttons.count(), 1, 'the row is not one button (К6)');
@@ -307,7 +307,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К6: with links and a button inside, the row is not a button: Tab reaches each of them, each with a visible focus', async () => {
-    const page = await open('shared/ui/ListRow', 'WithLinksInside');
+    const page = await open('components/ListRow', 'WithLinksInside');
     try {
       const row = page.locator('#storybook-root [data-slot="list-row"]').first();
       assert.equal(await row.evaluate((el) => el.tagName), 'DIV', 'the row with controls inside is itself a control (К6)');
@@ -329,7 +329,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
 
   test('К7: a long title and line break onto new lines and keep the right side inside the row; at 375 px no sideways scroll', async () => {
     for (const viewport of [WIDE, PHONE]) {
-      const page = await open('shared/ui/ListRow', 'LongText', viewport);
+      const page = await open('components/ListRow', 'LongText', viewport);
       try {
         const row = page.locator('#storybook-root [data-slot="list-row"]').first();
         const seen = await row.evaluate((el) => {
@@ -351,7 +351,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К8: three rows: the labels muted, in one column of one width, each value next to its label', async () => {
-    const page = await open('shared/ui/KeyValueList', 'ThreePairs');
+    const page = await open('components/KeyValueList', 'ThreePairs');
     try {
       const list = page.locator('#storybook-root dl');
       assert.equal(await list.count(), 1, 'the pairs are not one <dl> (К8)');
@@ -384,7 +384,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К9: a missing value shows „—“; under 768 px each value goes under its label, from 768 px it is next to it', async () => {
-    const missing = await open('shared/ui/KeyValueList', 'MissingValue');
+    const missing = await open('components/KeyValueList', 'MissingValue');
     try {
       const values = await missing.locator('#storybook-root dd').allTextContents();
       assert.ok(values.includes('—'), `no dash in place of the missing value: ${values.join(' | ')} (К9)`);
@@ -392,7 +392,7 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
       await missing.close();
     }
     for (const viewport of [PHONE, { width: 767, height: 800 }, { width: 768, height: 800 }]) {
-      const page = await open('shared/ui/KeyValueList', 'Narrow', viewport);
+      const page = await open('components/KeyValueList', 'Narrow', viewport);
       try {
         const pairs = await page.locator('#storybook-root dl').evaluate((dl) =>
           [...dl.querySelectorAll('dt')].map((dt) => {
@@ -414,8 +414,8 @@ describe('INV-214: the shared parts for data, in the built Storybook', () => {
   });
 
   test('К10: the label is small, in capitals with wide letters, muted; the accent is the orange for text; the text stays as given', async () => {
-    const plain = await open('shared/ui/SectionLabel', 'Plain');
-    const accent = await open('shared/ui/SectionLabel', 'Accent');
+    const plain = await open('components/SectionLabel', 'Plain');
+    const accent = await open('components/SectionLabel', 'Accent');
     try {
       const look = (page, text) =>
         page.getByText(text, { exact: true }).evaluate((el) => {

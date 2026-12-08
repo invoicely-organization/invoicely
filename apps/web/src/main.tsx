@@ -11,10 +11,10 @@ async function start(): Promise<void> {
   // Shows in the page which api this build talks to, so a deploy can be checked without devtools.
   container.dataset['apiUrl'] = apiBaseUrl;
 
-  // `pnpm dev:mock` (Vite in the mode "mock"): the resources of shared/api/mocks/enabled.ts answer from MSW. In every
+  // `pnpm dev:mock` (Vite in the mode "mock"): the resources of services/mocks/enabled.ts answer from MSW. In every
   // other mode the condition is false at build time and the bundle has no MSW.
   if (import.meta.env.MODE === 'mock') {
-    const { startMocks } = await import('./shared/api/mocks/browser');
+    const { startMocks } = await import('./services/mocks/browser');
     await startMocks();
   }
 

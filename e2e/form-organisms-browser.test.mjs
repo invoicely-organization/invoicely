@@ -8,9 +8,9 @@
 // (git-ignored, ignored by ESLint, removed after the run) so that it resolves the dependencies of apps/web.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
-// - apps/web/src/shared/components/index.ts exports MoneyInput, DecimalInput, DateInput, FormField, FormErrorSummary,
+// - apps/web/src/components/index.ts exports MoneyInput, DecimalInput, DateInput, FormField, FormErrorSummary,
 //   applyApiErrors, ConfirmDialog and Combobox with the props in the unit tests next to them
-//   (apps/web/src/shared/components/*.test.tsx); FormField gives its child `id`, `aria-invalid` and `aria-describedby`,
+//   (apps/web/src/components/*.test.tsx); FormField gives its child `id`, `aria-invalid` and `aria-describedby`,
 //   and every field takes them.
 // - DateInput has one button that opens the calendar; the calendar is a "grid" or is inside a "dialog"; it opens on the
 //   month of the value; each day is a button (or a gridcell) whose text is the day number; Esc closes it.
@@ -58,7 +58,7 @@ const HARNESS_HTML = `<!doctype html>
 </html>
 `;
 
-const HARNESS_CSS = `@import '../src/shared/ui/theme.css';
+const HARNESS_CSS = `@import '../src/components/theme.css';
 @source '../src';
 `;
 
@@ -67,8 +67,8 @@ import { createRoot } from 'react-dom/client';
 import { Controller, useForm } from 'react-hook-form';
 import {
   applyApiErrors, Combobox, ConfirmDialog, DateInput, DecimalInput, FormErrorSummary, FormField, MoneyInput,
-} from '../src/shared/components';
-import { Button } from '../src/shared/ui/button';
+} from '../src/components';
+import { Button } from '../src/components/button';
 import './harness.css';
 
 const PARTIES = [
@@ -176,7 +176,7 @@ describe('INV-111 in a browser: DateInput, ConfirmDialog, Combobox and the keybo
         timeout: 300_000,
       });
     } catch (e) {
-      assert.fail(`the page with the parts does not build (are they exported from shared/components?):\n${String(e.stderr ?? e).slice(-3000)}`);
+      assert.fail(`the page with the parts does not build (are they exported from components?):\n${String(e.stderr ?? e).slice(-3000)}`);
     }
     ({ child: preview, base } = await servePreview(outDir));
     browser = await (await loadPlaywright()).launch();

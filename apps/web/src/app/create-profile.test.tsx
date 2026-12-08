@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // INV-211 "Вход и първи вход: „Създай профил“ и „Добави първата си фирма“": К1, К2 and К10 on the login and the
 // registration, the whole app (App) rendered in jsdom without a session; the request to Supabase Auth is the mock of
-// shared/auth (`signUp`). The same against the real local stack (the real Auth, the mailbox, the places on the screen)
+// helpers/auth (`signUp`). The same against the real local stack (the real Auth, the mailbox, the places on the screen)
 // is in e2e/scenarios/inv211-parvi-vhod.spec.ts; К3–К7 and К11 are in screens/first-company/first-company-screen.test.tsx.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -12,8 +12,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const signUp = vi.fn(async () => ({ kind: 'sent' as const }));
 
-vi.mock('../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../shared/auth')>();
+vi.mock('../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../helpers/auth/auth')>();
   return { ...actual, hasSession: async () => false, accessToken: async () => null, sessionEmail: async () => null, signUp };
 });
 
@@ -83,7 +83,7 @@ async function register(password: string): Promise<void> {
 
 const classes = (el: Element) => el.className.split(/\s+/);
 
-// The buttons of the page that carry the main colour (the token `primary`, shared/ui/button `default`).
+// The buttons of the page that carry the main colour (the token `primary`, components/button `default`).
 function orange(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('main button, main a')].filter((el) => classes(el).includes('bg-primary'));
 }

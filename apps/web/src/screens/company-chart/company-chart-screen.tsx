@@ -1,7 +1,7 @@
-import { useChartAccounts } from '../../entities/chart-account';
-import { CompanySection } from '../../entities/company';
-import { Card, CardContent } from '../../shared/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../shared/ui/table';
+import { useChartAccounts } from '../../services/chart-accounts';
+import { CompanySection } from '../../fragments/company/company-section';
+import { Card, CardContent } from '../../components/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/table';
 import { t } from '../../i18n/t';
 
 interface CompanyChartScreenProps {

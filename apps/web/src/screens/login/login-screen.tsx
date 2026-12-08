@@ -1,8 +1,8 @@
 import { Link, useRouter } from '@tanstack/react-router';
-import { LoginForm } from '../../features/login';
-import { safeReturnPath } from '../../shared/auth';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent, CardHeader } from '../../shared/ui/card';
+import { LoginForm } from '../../fragments/auth/login-form';
+import { safeReturnPath } from '../../helpers/auth/auth';
+import { Button } from '../../components/button';
+import { Card, CardContent, CardHeader } from '../../components/card';
 import { t } from '../../i18n/t';
 
 interface LoginScreenProps {

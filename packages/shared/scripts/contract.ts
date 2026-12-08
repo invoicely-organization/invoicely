@@ -1,6 +1,6 @@
 // `pnpm contract:build` and `pnpm contract:check` (INV-106 "Какво правим" т. 2, 3, 7).
 //   build: writes packages/shared/openapi.json from the route registry, then the Orval client of apps/web
-//          (apps/web/src/shared/api/generated: types and TanStack Query hooks).
+//          (apps/web/src/services/generated: types and TanStack Query hooks).
 //   check: builds both into temporary places and fails with "Договорът е променен: пусни pnpm contract:build" when the
 //          committed files differ (К3; it runs in `pnpm test`).
 // Three environment variables replace the inputs and outputs (the e2e test builds a probe registry with them):
@@ -21,7 +21,7 @@ const webDir = resolve(sharedDir, '../../apps/web');
 
 const registryPath = process.env['CONTRACT_REGISTRY'] ?? join(sharedDir, 'src/api/routes.ts');
 const openapiPath = process.env['CONTRACT_OPENAPI'] ?? join(sharedDir, 'openapi.json');
-const clientDir = process.env['CONTRACT_CLIENT_DIR'] ?? join(webDir, 'src/shared/api/generated');
+const clientDir = process.env['CONTRACT_CLIENT_DIR'] ?? join(webDir, 'src/services/generated');
 
 function isRoute(value: unknown): value is ApiRoute {
   if (value === null || typeof value !== 'object') return false;
@@ -105,7 +105,7 @@ async function check(): Promise<boolean> {
   if (!existsSync(openapiPath) || readFileSync(openapiPath, 'utf8') !== text) stale.push(openapiPath);
 
   const tmp = mkdtempSync(join(tmpdir(), 'invoicely-contract-'));
-  // The probe client sits next to the real one, so its imports of shared/api are the same relative paths.
+  // The probe client sits next to the real one, so its imports of services are the same relative paths.
   const probeDir = join(dirname(clientDir), `.contract-check-${randomBytes(4).toString('hex')}`);
   try {
     const input = join(tmp, 'openapi.json');

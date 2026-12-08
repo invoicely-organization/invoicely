@@ -2,7 +2,7 @@
 // INV-109: the frame of the app after login with the menu of a company, the whole app (App) in jsdom with the api
 // answered by MSW: К10 (the menu between the switcher and the avatar), К18 (back to the dashboard), К20 (nothing else in
 // the top part; no menu outside a company), К21 („Кантора: {име}“ in the menu of the avatar) and К23 (where a company
-// opens from the switcher). The menu alone is in apps/web/src/shared/components/company-nav.test.tsx; the widths, the
+// opens from the switcher). The menu alone is in apps/web/src/components/company-nav.test.tsx; the widths, the
 // places on the screen and axe (К12, К19, К20, К22) in a real browser in e2e/scenarios/inv109-menyu.spec.ts. The part
 // of К23 about the list of the dashboard is INV-88 К26.
 //
@@ -14,11 +14,11 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import { handlers } from '../../shared/api/mocks/handlers';
-import { dashboardOf } from '../../shared/api/mocks/dashboard.mocks';
+import { handlers } from '../../services/mocks/handlers';
+import { dashboardOf } from '../../services/mocks/dashboard.mocks';
 
-vi.mock('../../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../shared/auth')>();
+vi.mock('../../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../helpers/auth/auth')>();
   return { ...actual, hasSession: async () => true, accessToken: async () => null, sessionEmail: async () => 'maria@kantora-test.test' };
 });
 

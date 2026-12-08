@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import { RegistrationForm } from '../../features/registration';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent, CardHeader } from '../../shared/ui/card';
+import { RegistrationForm } from '../../fragments/auth/registration-form';
+import { Button } from '../../components/button';
+import { Card, CardContent, CardHeader } from '../../components/card';
 import { t } from '../../i18n/t';
 
 interface RegistrationScreenProps {

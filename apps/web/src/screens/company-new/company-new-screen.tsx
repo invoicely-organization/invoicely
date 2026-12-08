@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { currentWorkspace, useMe } from '../../entities/workspace';
-import { CompanyCreateForm } from '../../features/company-create';
-import { PageState } from '../../shared/components';
-import { Card, CardContent } from '../../shared/ui/card';
-import { PageHeader } from '../../shared/ui/page-header';
+import { currentWorkspace, useMe } from '../../services/workspaces';
+import { CompanyCreateForm } from '../../fragments/company-create/company-create-form';
+import { PageState } from '../../components/page-state';
+import { Card, CardContent } from '../../components/card';
+import { PageHeader } from '../../components/page-header';
 import { t } from '../../i18n/t';
 
 // "/companies/new": the page "Добави фирма" in the workspace of the user (INV-82; ADR-001 §3: workspaceId from GET

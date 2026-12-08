@@ -9,11 +9,11 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { chartAccountsHandlers } from '../../shared/api/mocks/chart-accounts.mocks';
-import { periodsHandlers } from '../../shared/api/mocks/periods.mocks';
+import { chartAccountsHandlers } from '../../services/mocks/chart-accounts.mocks';
+import { periodsHandlers } from '../../services/mocks/periods.mocks';
 
-vi.mock('../../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../shared/auth')>();
+vi.mock('../../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../helpers/auth/auth')>();
   return {
     ...actual,
     hasSession: async () => true,

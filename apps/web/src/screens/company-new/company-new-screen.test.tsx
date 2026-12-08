@@ -7,14 +7,14 @@
 // The api of INV-82 is not changed: GET /registry/eik/{eik} and POST /workspaces/{workspaceId}/companies.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { dashboardOf } from '../../shared/api/mocks/dashboard.mocks';
+import { dashboardOf } from '../../services/mocks/dashboard.mocks';
 import { setupServer } from 'msw/node';
 import { toast as sonnerToast } from 'sonner';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-vi.mock('../../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../shared/auth')>();
+vi.mock('../../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../helpers/auth/auth')>();
   return { ...actual, hasSession: async () => true, accessToken: async () => null, sessionEmail: async () => 'maria@kantora-a.test' };
 });
 
@@ -125,7 +125,7 @@ afterEach(() => {
   server.resetHandlers();
   cleanup();
   sonnerToast.dismiss(); // sonner keeps its toasts outside the app: the next test must not see this one's message
-  vi.doUnmock('../../shared/components/company-nav-items');
+  vi.doUnmock('../../components/company-nav-items');
 });
 
 // A fresh app at an address: new modules (router, cache). `documentsEnabled` sets the row "Документи" of the menu of the
@@ -135,8 +135,8 @@ async function openApp(path: string, documentsEnabled?: boolean): Promise<void> 
   window.history.replaceState(null, '', path);
   vi.resetModules();
   if (documentsEnabled !== undefined) {
-    vi.doMock('../../shared/components/company-nav-items', async (importOriginal) => {
-      const actual = await importOriginal<typeof import('../../shared/components/company-nav-items')>();
+    vi.doMock('../../fragments/company-nav/company-nav-items', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('../../fragments/company-nav/company-nav-items')>();
       return {
         ...actual,
         companyNavItems: actual.companyNavItems.map((item) => (item.id === 'documents' ? { ...item, enabled: documentsEnabled } : item)),
@@ -182,7 +182,7 @@ function foundValue(label: string): string | null {
   return term?.nextElementSibling?.textContent ?? null;
 }
 
-// The orange buttons of the screen: the main action has the colour of the token `primary` (shared/ui/button, `default`).
+// The orange buttons of the screen: the main action has the colour of the token `primary` (components/button, `default`).
 function orangeButtons(): string[] {
   return [...document.querySelectorAll<HTMLElement>('main button, main a[data-slot="button"]')]
     .filter((el) => el.className.split(/\s+/).includes('bg-primary'))
@@ -318,7 +318,7 @@ test('К7: while "Документи" is not on yet, the save lands on the card 
 
 test('К7: the row "Документи" that the save reads is in company-nav-items.ts, with the address /c/$companyId/documents', async () => {
   vi.resetModules();
-  const { companyNavItems } = await import('../../shared/components/company-nav-items');
+  const { companyNavItems } = await import('../../fragments/company-nav/company-nav-items');
   expect(companyNavItems.find((item) => item.id === 'documents')?.to).toBe('/c/$companyId/documents');
 });
 
@@ -411,7 +411,7 @@ test('К13: the only orange button of the step "ЕИК" is "Намери"; of th
     expect(box(label).compareDocumentPosition(button(T.save)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // under the fields
   }
   const other = screen.getByRole('button', { name: T.otherEik });
-  expect(other.className).toContain('underline'); // the look of a link (shared/ui/button, `link`)
+  expect(other.className).toContain('underline'); // the look of a link (components/button, `link`)
   expect(other.className.split(/\s+/)).not.toContain('bg-primary');
 
   const found = screen.getByText(T.found);

@@ -1,9 +1,9 @@
-import { CompanySection } from '../../entities/company';
-import { usePeriods } from '../../entities/period';
-import { formatDate, formatPeriod } from '../../shared/date';
-import { Badge } from '../../shared/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../shared/ui/table';
+import { CompanySection } from '../../fragments/company/company-section';
+import { usePeriods } from '../../services/periods';
+import { formatDate, formatPeriod } from '../../helpers/date';
+import { Badge } from '../../components/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/table';
 import { t } from '../../i18n/t';
 
 interface CompanyPeriodsScreenProps {

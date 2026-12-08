@@ -9,15 +9,15 @@
 // „Мария Тестова“.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { dashboardOf } from '../shared/api/mocks/dashboard.mocks';
+import { dashboardOf } from '../services/mocks/dashboard.mocks';
 import { setupServer } from 'msw/node';
 import { toast as sonnerToast } from 'sonner';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { sequencesHandlers } from '../shared/api/mocks/sequences.mocks';
+import { sequencesHandlers } from '../services/mocks/sequences.mocks';
 
-vi.mock('../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../shared/auth')>();
+vi.mock('../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../helpers/auth/auth')>();
   return { ...actual, hasSession: async () => true, accessToken: async () => null, sessionEmail: async () => 'maria@kantora-test.test' };
 });
 
@@ -219,7 +219,7 @@ describe('„Данни на фирмата“', { timeout: 30_000 }, () => {
     await expectHeader(T.cardTitle, T.cardLine, true);
     const add = await screen.findByRole('button', { name: T.addAccount }, WAIT);
     expect(orange()).toEqual([T.save]); // К2: "единственият оранжев бутон е „Запиши“"
-    expect(classes(add)).toContain('inset-shadow-line'); // white with an outline (shared/ui/button `outline`)
+    expect(classes(add)).toContain('inset-shadow-line'); // white with an outline (components/button `outline`)
     expect(classes(add)).toContain('bg-background');
   });
 

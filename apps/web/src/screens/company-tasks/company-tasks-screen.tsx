@@ -1,22 +1,18 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CalendarClock, CircleAlertIcon, CircleCheck } from 'lucide-react';
-import { CompanyNoAccess, isNoAccess, useCompany } from '../../entities/company';
-import {
-  type Task,
-  taskLine,
-  taskSentence,
-  taskTitle,
-  UrgencyBadge,
-  useCompanyState,
-  useTasks,
-} from '../../entities/task';
-import { CompanyRefreshHeader } from '../../features/company-refresh';
-import { PageState } from '../../shared/components';
-import { Alert, AlertTitle } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent } from '../../shared/ui/card';
-import { ListRow } from '../../shared/ui/list-row';
+import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
+import { useCompany } from '../../services/companies';
+import type { Task } from '../../services/tasks';
+import { taskLine, taskSentence, taskTitle } from '../../fragments/tasks/task-labels';
+import { UrgencyBadge } from '../../fragments/tasks/task-badges';
+import { useCompanyState, useTasks } from '../../services/tasks';
+import { CompanyRefreshHeader } from '../../fragments/tasks/company-refresh-header';
+import { PageState } from '../../components/page-state';
+import { Alert, AlertTitle } from '../../components/alert';
+import { Button } from '../../components/button';
+import { Card, CardContent } from '../../components/card';
+import { ListRow } from '../../components/list-row';
 import { t } from '../../i18n/t';
 
 interface CompanyTasksScreenProps {
