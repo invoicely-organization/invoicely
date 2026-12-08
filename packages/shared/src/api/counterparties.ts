@@ -16,6 +16,8 @@ import {
   companyParamsSchema,
   listOf,
   listQuerySchema,
+  emptyAsNull,
+  isLocalDate,
   localDateSchema,
   momentSchema,
   requiredOr,
@@ -118,14 +120,9 @@ const EU_VAT_NUMBER = /^[A-Z]{2}[A-Z0-9]{2,12}$/;
 // ---------------------------------------------------------------------------------------------------------------
 // The fields as they come in.
 
-// Missing stays missing (a PATCH leaves the field as it is); null, empty or spaces is null (no value).
-function emptyToNull(value: string | null | undefined): string | null | undefined {
-  return value === '' ? null : value;
-}
-
 // An optional text: trimmed, up to `max` characters.
 function optionalText(max: number) {
-  return z.string().trim().max(max, tooLongMessage(max)).nullable().optional().transform(emptyToNull);
+  return z.string().trim().max(max, tooLongMessage(max)).nullable().optional().transform(emptyAsNull);
 }
 
 // An identifier as typed: without spaces, in capitals ("de 999000138" is "DE999000138").
@@ -134,7 +131,7 @@ const identifierInputSchema = z
   .transform((v) => v.replace(/\s+/g, '').toUpperCase())
   .nullable()
   .optional()
-  .transform(emptyToNull);
+  .transform(emptyAsNull);
 
 // A country: the code of 2 letters, in capitals.
 const countryInputSchema = z
@@ -143,7 +140,7 @@ const countryInputSchema = z
   .toUpperCase()
   .nullable()
   .optional()
-  .transform(emptyToNull)
+  .transform(emptyAsNull)
   .refine((v) => v === null || v === undefined || COUNTRY_CODE.test(v), COUNTERPARTY_MESSAGES.country);
 
 // A date: YYYY-MM-DD.
@@ -152,8 +149,8 @@ const dateInputSchema = z
   .trim()
   .nullable()
   .optional()
-  .transform(emptyToNull)
-  .refine((v) => v === null || v === undefined || localDateSchema.safeParse(v).success, COUNTERPARTY_MESSAGES.invalidDate);
+  .transform(emptyAsNull)
+  .refine((v) => v === null || v === undefined || isLocalDate(v), COUNTERPARTY_MESSAGES.invalidDate);
 
 const typeInputSchema = z.enum(COUNTERPARTY_TYPES, { error: requiredOr(COUNTERPARTY_MESSAGES.type) });
 
