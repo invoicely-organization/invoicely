@@ -1,6 +1,6 @@
 {
-  "id": "060617b1-8d56-425e-ae3c-0ee9d99d6560",
-  "prevId": "81b7ad69-fb9a-45e1-93de-88f6d8e77d9a",
+  "id": "cd4bf536-cd85-436e-9a97-35f94a999abe",
+  "prevId": "6b7bfc96-a85f-4984-a502-c1f623b77fa5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2262,8 +2262,139 @@
       },
       "isRLSEnabled": false
     },
-    "app.products": {
-      "name": "products",
+    "app.issued_numbers": {
+      "name": "issued_numbers",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence_id": {
+          "name": "sequence_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'issued'"
+        },
+        "void_reason": {
+          "name": "void_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "voided_by": {
+          "name": "voided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "voided_at": {
+          "name": "voided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "issued_numbers_sequence_fk": {
+          "name": "issued_numbers_sequence_fk",
+          "tableFrom": "issued_numbers",
+          "columnsFrom": [
+            "company_id",
+            "sequence_id"
+          ],
+          "tableTo": "number_sequences",
+          "schemaTo": "app",
+          "columnsTo": [
+            "company_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "issued_numbers_company_id_sequence_id_number_key": {
+          "name": "issued_numbers_company_id_sequence_id_number_key",
+          "columns": [
+            "company_id",
+            "sequence_id",
+            "number"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "issued_numbers_number_check": {
+          "name": "issued_numbers_number_check",
+          "value": "\"number\" between 1 and 9999999999"
+        },
+        "issued_numbers_origin_check": {
+          "name": "issued_numbers_origin_check",
+          "value": "\"origin\" in ('platform', 'external', 'import')"
+        },
+        "issued_numbers_status_check": {
+          "name": "issued_numbers_status_check",
+          "value": "\"status\" in ('issued', 'void')"
+        },
+        "issued_numbers_void_check": {
+          "name": "issued_numbers_void_check",
+          "value": "(\"status\" = 'void') = (\"void_reason\" is not null and \"voided_by\" is not null and \"voided_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.number_sequences": {
+      "name": "number_sequences",
       "schema": "app",
       "columns": {
         "id": {
@@ -2305,99 +2436,67 @@
           "primaryKey": false,
           "notNull": true
         },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "kind": {
           "name": "kind",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "cn8_code": {
-          "name": "cn8_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unit_code": {
-          "name": "unit_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "default_unit_price": {
-          "name": "default_unit_price",
-          "type": "numeric(18, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_stock": {
-          "name": "is_stock",
-          "type": "boolean",
+        "last_number": {
+          "name": "last_number",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": 0
         },
-        "is_active": {
-          "name": "is_active",
-          "type": "boolean",
+        "width": {
+          "name": "width",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": true
+          "default": 10
+        },
+        "start_number_set_at": {
+          "name": "start_number_set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "products_company_id_code_key": {
-          "name": "products_company_id_code_key",
+        "number_sequences_company_id_kind_key": {
+          "name": "number_sequences_company_id_kind_key",
           "columns": [
             "company_id",
-            "code"
+            "kind"
+          ],
+          "nullsNotDistinct": false
+        },
+        "number_sequences_company_id_id_key": {
+          "name": "number_sequences_company_id_id_key",
+          "columns": [
+            "company_id",
+            "id"
           ],
           "nullsNotDistinct": false
         }
       },
       "policies": {},
       "checkConstraints": {
-        "products_code_check": {
-          "name": "products_code_check",
-          "value": "length(\"code\") between 1 and 35"
+        "number_sequences_kind_check": {
+          "name": "number_sequences_kind_check",
+          "value": "\"kind\" in ('invoice', 'protocol_117', 'sales_report')"
         },
-        "products_name_check": {
-          "name": "products_name_check",
-          "value": "length(\"name\") between 1 and 200"
+        "number_sequences_last_number_check": {
+          "name": "number_sequences_last_number_check",
+          "value": "\"last_number\" between 0 and 9999999999"
         },
-        "products_kind_check": {
-          "name": "products_kind_check",
-          "value": "\"kind\" in ('goods', 'service')"
-        },
-        "products_cn8_code_check": {
-          "name": "products_cn8_code_check",
-          "value": "\"cn8_code\" ~ '^[0-9]{8}$'"
-        },
-        "products_service_cn8_code_check": {
-          "name": "products_service_cn8_code_check",
-          "value": "\"kind\" <> 'service' or coalesce(\"cn8_code\", '') = '00000000'"
-        },
-        "products_unit_code_check": {
-          "name": "products_unit_code_check",
-          "value": "\"unit_code\" in ('H87', 'HUR', 'DAY', 'MON', 'ANN', 'KGM', 'GRM', 'TNE', 'LTR', 'MTR', 'MTK', 'MTQ', 'KMT', 'KWH', 'SET')"
-        },
-        "products_default_unit_price_check": {
-          "name": "products_default_unit_price_check",
-          "value": "\"default_unit_price\" >= 0"
+        "number_sequences_width_check": {
+          "name": "number_sequences_width_check",
+          "value": "\"width\" = 10"
         }
       },
       "isRLSEnabled": false

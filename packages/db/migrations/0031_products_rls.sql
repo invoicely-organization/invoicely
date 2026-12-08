@@ -1,5 +1,5 @@
 -- The products of a company (INV-156): the foreign key to the company, the grants, RLS and the audit trigger of the
--- table of 0028 (ADR-003 §1, §2, §5, §19; ADR-011: owned by documents). Runs as app_owner.
+-- table of 0030 (ADR-003 §1, §2, §5, §19; ADR-011: owned by documents). Runs as app_owner.
 
 -- Every product belongs to a company (ADR-003 §5).
 ALTER TABLE app.products ADD CONSTRAINT products_company_id_companies_id_fk

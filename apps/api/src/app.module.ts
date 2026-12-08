@@ -12,6 +12,7 @@ import { CompaniesModule } from './modules/companies/index.js';
 import { CounterpartiesModule } from './modules/counterparties/index.js';
 import { DashboardModule } from './modules/dashboard/index.js';
 import { DocumentsModule } from './modules/documents/index.js';
+import { InvoicingModule } from './modules/invoicing/index.js';
 import { TasksModule } from './modules/tasks/index.js';
 import { WorkspacesModule } from './modules/workspaces/index.js';
 
@@ -59,6 +60,7 @@ export class AppModule {
         CompaniesModule,
         CounterpartiesModule,
         DocumentsModule,
+        InvoicingModule,
         TasksModule,
         ChecksModule,
         DashboardModule,

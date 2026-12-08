@@ -187,7 +187,17 @@ the habits that keep a review to one round.
     the last one; `q` in the code and the name; one code once in a company, 409 `PRODUCT_CODE_EXISTS`; a PATCH is
     checked on the product after the change, a service always has `cn8_code` `00000000`; `next-code` is the largest
     number among the codes plus 1; the price is `numeric(18,4)` and text in the api, never a float; no DELETE, a
-    product is stopped with `isActive`), and `documentsQueries.getProduct`, `listProductsByIds`. `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
+    product is stopped with `isActive`), and `documentsQueries.getProduct`, `listProductsByIds`.
+    `modules/invoicing` (INV-162, L1; ADR-009): the routes
+    `listSequences` and `setSequenceStartNumber` under `/companies/{companyId}/sequences` (the three sequences of
+    `SEQUENCE_KINDS`; a sequence has a row in `number_sequences` only once its start number is set or it knows a
+    number, and without a row it is answered as not set, version 1; the start number is set once, 409
+    `START_NUMBER_ALREADY_SET`, and above every number of the sequence in `issued_numbers`, 422
+    `START_NUMBER_TOO_LOW`; the audit event `number_sequence.start_number_set`), `InvoicingService.takeNumber(tx,
+    kind)` for the issuing (the next number as 10 digits by `UPDATE ... RETURNING` in the transaction of the caller;
+    422 `START_NUMBER_REQUIRED` without a start number), and `invoicingQueries.getSequence`, `lastIssued`. A row of
+    `issued_numbers` is never deleted: app_api has no DELETE and the trigger `no_delete` of migration 0029 refuses
+    every role. `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
     `GET /registry/eik/{eik}` (in the registry of `packages/shared` since INV-132, `registry.ts`, unchanged); the
     creation of a company makes in its transaction the chart of accounts (`modules/chart`, from `chart_templates`), the
@@ -262,7 +272,9 @@ the habits that keep a review to one round.
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`,
   `@invoicely/db/counterparties` (its foreign keys between its tables are by `(company_id, id)`, ADR-003 §1),
-  `@invoicely/db/documents` (`products`, INV-156), and `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
+  `@invoicely/db/documents` (`products`, INV-156),
+  `@invoicely/db/invoicing` (`number_sequences`, `issued_numbers`; a number is a `bigint`), and
+  `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
   `pnpm --filter @invoicely/db run check:roles`. Every table in schema `app`: ENABLE and FORCE RLS, policies "no
   setting, no rows", explicit grants, the audit trigger `app.audit_row`, a line in `owners.ts`. (ADR-003 Модел на

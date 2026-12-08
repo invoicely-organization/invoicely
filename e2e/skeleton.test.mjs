@@ -312,7 +312,7 @@ for (const app of ['apps/web', 'apps/api']) {
 test('INV-221 К21: apps/api/src/modules has no folder of a module without code, and every folder has a route, a queue or queries for others', () => {
   const dir = join(root, 'apps/api/src/modules');
   const folders = readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory() && committable(`apps/api/src/modules/${name}`).length > 0);
-  for (const gone of ['bank', 'files', 'invoicing', 'onboarding', 'payroll', 'posting', 'reports', 'vat']) {
+  for (const gone of ['bank', 'files', 'onboarding', 'payroll', 'posting', 'reports', 'vat']) {
     assert.ok(!folders.includes(gone), `apps/api/src/modules/${gone} is still there`); // К21
   }
   assert.ok(folders.length > 0);

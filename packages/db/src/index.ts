@@ -3,7 +3,8 @@
 // `@invoicely/db/audit` (audit_log),
 // `@invoicely/db/periods` (the reference tables deadline_rules and holidays), `@invoicely/db/tasks` (deadlines, tasks,
 // company_states), `@invoicely/db/counterparties` (counterparties, counterparty_ibans, vies_checks),
-// `@invoicely/db/documents` (products) and `@invoicely/db/jobs` (operations, of common/jobs). The SQL migrations are in migrations/, the
+// `@invoicely/db/documents` (products), `@invoicely/db/invoicing` (number_sequences, issued_numbers) and
+// `@invoicely/db/jobs` (operations, of common/jobs). The SQL migrations are in migrations/, the
 // rows of the reference tables in reference/, the checks in scripts/ (check-roles, check-reference,
 // check-reference-migrations).
 export {};
