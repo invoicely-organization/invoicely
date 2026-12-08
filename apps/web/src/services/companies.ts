@@ -1,5 +1,4 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { apiFetch } from './api-fetch';
 import { getCompany, getDashboard, getGetCompanyQueryKey, useGetCompany } from './generated';
 import { prefetch } from './query-client';
 import type {
@@ -8,11 +7,12 @@ import type {
   GetDashboard200CompaniesItemsItem,
   GetDashboard200WeekItem,
   GetDashboardState,
+  LookupEik200,
 } from './generated/model';
 
 // A company and the dashboard (ADR-002 §9) through the generated client (ADR-001 §4): GET /companies/{companyId} (in
 // the registry since INV-222) and GET /workspaces/{workspaceId}/dashboard (INV-88). The lookup by ЕИК,
-// GET /registry/eik/{eik}, goes through apiFetch with its types written here, as before.
+// GET /registry/eik/{eik}, is `lookupEik` of the generated client too.
 export type Company = GetCompany200;
 
 // The fields of the card a person enters.
@@ -35,16 +35,8 @@ export interface DashboardFilters {
   readonly state: DashboardFilter | undefined;
 }
 
-export type ViesResult =
-  | { readonly status: 'found'; readonly name: string | null; readonly address: string | null }
-  | { readonly status: 'not_found' | 'unavailable' };
-
-export interface EikLookup {
-  readonly eik: string;
-  readonly valid: boolean;
-  readonly vatNumber: string | null;
-  readonly vies: ViesResult | null;
-}
+// The check digit and the data of VIES for an ЕИК (INV-82 К1–К4), as the contract answers.
+export type EikLookup = LookupEik200;
 
 // ADR-001 §4: the key of a company starts with ["company", companyId]; the dashboard is on the level of the workspace.
 export const companyKeys = {
@@ -108,11 +100,6 @@ export function useDashboardPages(workspaceId: string | undefined, filters: Dash
     refetchInterval: DASHBOARD_REFRESH_MS,
     refetchOnWindowFocus: 'always',
   });
-}
-
-// The check digit and the data of VIES for an ЕИК (INV-82 К1–К4); the api waits for VIES at most 5 seconds.
-export function lookupEik(eik: string): Promise<EikLookup> {
-  return apiFetch<EikLookup>(`/api/v1/registry/eik/${encodeURIComponent(eik)}`);
 }
 
 export function prefetchCompany(companyId: string): void {

@@ -16,11 +16,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = 'apps/web/src';
 const env = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' };
 const KB = 1024;
-// К9 and ADR-001 §15 say 200 KB for the shell, the login and the dashboard together. Measured on 08.12.2026 after
-// the work of INV-220 (auth-js instead of supabase-js, the dashboard, the notifications and the panel „Още“ as files
-// of their own): the login 201 KB, the shell with the dashboard 218 KB; React, the router, the queries, auth-js, zod
-// and react-hook-form alone are 171 KB. The limit here is 220 KB for each first opening, until Yoan decides (the PR of
-// INV-220, „Решения“).
+// К9 and ADR-001 §15 (Yoan, 08.12.2026): 220 KB for each first opening, not 200 KB for the shell, the login and the
+// dashboard together. Measured then: the login 201 KB, the shell with the dashboard 218 KB; React, the router, the
+// queries, auth-js, zod and react-hook-form alone are 171 KB.
 const INITIAL_LIMIT = 220 * KB;
 const SCREEN_LIMIT = 80 * KB;
 

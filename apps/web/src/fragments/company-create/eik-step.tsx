@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { EikLookup } from '../../services/companies';
-import { lookupEik } from '../../services/companies';
+import { lookupEik } from '../../services/generated';
 import { FormField } from '../../components/form-field';
 import { Button } from '../../components/button';
 import { Input } from '../../components/input';
