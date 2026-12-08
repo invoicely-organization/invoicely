@@ -181,7 +181,14 @@ the habits that keep a review to one round.
     `counterpartySearchTerms`; one ЕИК and one VAT number once in a company, 409 `COUNTERPARTY_EXISTS`; a PATCH is
     checked on the record after the change; `ibans` is the whole list), `vies-check` (VIES outside the transaction,
     503 `VIES_UNAVAILABLE` keeps nothing, the answer is a row of `vies_checks`, which app_api may only add), and
-    `counterpartiesQueries.getForSnapshot`, `exists`. `modules/invoicing` (INV-162, L1; ADR-009): the routes
+    `counterpartiesQueries.getForSnapshot`, `exists`. `modules/documents` (INV-156, L1): the five routes of the
+    products of a company under `/companies/{companyId}/products` (the contract of INV-150, `products.ts`; the list by
+    code, the numbers by size and then the other codes with the collation `app.bg`, 100 a page, the cursor is the id of
+    the last one; `q` in the code and the name; one code once in a company, 409 `PRODUCT_CODE_EXISTS`; a PATCH is
+    checked on the product after the change, a service always has `cn8_code` `00000000`; `next-code` is the largest
+    number among the codes plus 1; the price is `numeric(18,4)` and text in the api, never a float; no DELETE, a
+    product is stopped with `isActive`), and `documentsQueries.getProduct`, `listProductsByIds`.
+    `modules/invoicing` (INV-162, L1; ADR-009): the routes
     `listSequences` and `setSequenceStartNumber` under `/companies/{companyId}/sequences` (the three sequences of
     `SEQUENCE_KINDS`; a sequence has a row in `number_sequences` only once its start number is set or it knows a
     number, and without a row it is answered as not set, version 1; the start number is set once, 409
@@ -265,6 +272,7 @@ the habits that keep a review to one round.
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`,
   `@invoicely/db/counterparties` (its foreign keys between its tables are by `(company_id, id)`, ADR-003 §1),
+  `@invoicely/db/documents` (`products`, INV-156),
   `@invoicely/db/invoicing` (`number_sequences`, `issued_numbers`; a number is a `bigint`), and
   `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
@@ -288,7 +296,8 @@ the habits that keep a review to one round.
 - `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, a thin pipe
   over the zod schema; its 400 is `validationFailedOf`, whose `details.fields` are `fieldErrorsOf` of the contract, as
   the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a
-  service that checks a value itself uses it too), `common/contract` (`expectMatchesContract`, and `unregisteredRoutes`:
+  service that checks a value itself uses it too; `afterIdOfCursor` reads the cursor of a list, the id of the last
+  record of the page before), `common/contract` (`expectMatchesContract`, and `unregisteredRoutes`:
   every route under `/api/v1` is in the registry, with no list of exceptions, INV-222).
 - `apps/web/src/services`: `apiFetch` (the Orval mutator), `useIntent`, the query client,
   `useKeepApiAwake` (INV-221: the frame after login asks `GET /health` every 10 minutes while the tab is visible, so the

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { z } from 'zod';
 import {
   COUNTERPARTIES_PAGE_SIZE,
   COUNTERPARTY_MESSAGES,
@@ -12,7 +11,6 @@ import {
   counterpartySearchTerms,
   counterpartyTypeOf,
   createCounterpartySchema,
-  uuidSchema,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
@@ -20,7 +18,7 @@ import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { storedAnswer, withIdempotency } from '../../common/idempotency/index.js';
 import { ViesClient } from '../../common/registry/index.js';
-import { validationFailedOf } from '../../common/validation/index.js';
+import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
 import { workspacesQueries } from '../workspaces/index.js';
 import { lastViesCheckOf } from './counterparties.queries.js';
 import * as repository from './counterparties.repository.js';
@@ -86,17 +84,6 @@ function alreadyExists(existingId: string): AppError {
   return new AppError({ code: 'COUNTERPARTY_EXISTS', status: 409, message: COUNTERPARTY_MESSAGES.exists, details: { existingId } });
 }
 
-// The cursor of the next page (ADR-002 §8 "Списъци"): the id of the last counterparty of the page; the next page
-// starts after it in the order of the list. A cursor that is not an id is 400 VALIDATION_FAILED on the field `cursor`.
-const cursorSchema = z.object({ cursor: uuidSchema });
-
-function afterIdOf(cursor: string | undefined): string | null {
-  if (cursor === undefined) return null;
-  const parsed = cursorSchema.safeParse({ cursor });
-  if (!parsed.success) throw validationFailedOf(cursorSchema, parsed.error, { cursor });
-  return parsed.data.cursor;
-}
-
 // The counterparties of a company (INV-143; ADR-003 §5; ADR-002 §9 "Контрагенти"): the only writer of counterparties,
 // counterparty_ibans and vies_checks (ADR-011). Each scenario is one transaction of the company (ADR-002 §5); every
 // write first waits for the one before it on the same company, so one ЕИК or VAT number stays once (К4). The rules of the
@@ -115,7 +102,7 @@ export class CounterpartiesService {
     companyId: string,
     query: { q?: string | undefined; cursor?: string | undefined },
   ): Promise<{ items: Counterparty[]; nextCursor: string | null }> {
-    const afterId = afterIdOf(query.cursor);
+    const afterId = afterIdOfCursor(query.cursor);
     const terms = counterpartySearchTerms(query.q ?? '');
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const rows = await repository.listCounterparties(tx, { terms, afterId, limit: COUNTERPARTIES_PAGE_SIZE + 1 });

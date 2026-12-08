@@ -1,0 +1,111 @@
+import { type NewProduct, PRODUCT_CODE_MAX_LENGTH, type Product } from '@invoicely/shared';
+import type { CompanyTx } from '../../common/db/index.js';
+
+// The queries of module documents on its table products (INV-156; ADR-003 §5; ADR-011), private to the module. RLS shows
+// the rows of the company of the transaction only, and only to a user with an access to it; every query also names the
+// company (ADR-002 §5).
+
+// A product as the contract gives it (INV-150). The price is numeric(18,4) and leaves the database as text without the
+// zeros at the end ("100.0000" is "100"): it is never a float (ADR-003 §1).
+const COLUMNS = `p.id::text as id, p.code, p.name, p.kind, p.unit_code as "unitCode", p.cn8_code as "cn8Code",
+    trim_scale(p.default_unit_price)::text as "defaultUnitPrice", p.is_active as "isActive", p.version`;
+
+// The order of the list (INV-156 К6): the codes that are numbers first, by size ("2" before "10"), then the other codes
+// by the alphabet of ICU for Bulgarian (the collation app.bg of migration 0024). Two codes of one number ("1", "01")
+// are told apart by the code itself; a code is once in a company, so the order is total.
+const KEYED = `select p.*, p.code !~ '^[0-9]+$' as is_text,
+         case when p.code ~ '^[0-9]+$' then p.code::numeric else 0 end as code_number
+    from app.products p where p.company_id = $1`;
+const ORDER = 'p.is_text, p.code_number, p.code collate app.bg';
+
+// Every change of the products of one company waits here for the one before it, until the end of its transaction: of
+// two products with one code at the same time the second sees the first (INV-156 К4).
+export async function lockProducts(tx: CompanyTx): Promise<void> {
+  await tx.query("select pg_advisory_xact_lock(hashtextextended('app.product:' || $1, 0))", [tx.companyId]);
+}
+
+export async function findProduct(tx: CompanyTx, id: string): Promise<Product | null> {
+  const rows = await tx.query<Product>(`select ${COLUMNS} from app.products p where p.company_id = $1 and p.id = $2`, [tx.companyId, id]);
+  return rows[0] ?? null;
+}
+
+// The products of the company among `ids`, in the order of the list.
+export async function findProductsByIds(tx: CompanyTx, ids: readonly string[]): Promise<Product[]> {
+  return tx.query<Product>(
+    `with keyed as (${KEYED})
+     select ${COLUMNS} from keyed p where p.id = any($2::uuid[]) order by ${ORDER}`,
+    [tx.companyId, ids],
+  );
+}
+
+// One page of the list (INV-156 К6), after the product `afterId`, the last one of the page before. `q` in small letters
+// matches when the code or the name in small letters contains it; `activeOnly` leaves out the stopped products.
+export async function listProducts(
+  tx: CompanyTx,
+  page: { q: string; activeOnly: boolean; afterId: string | null; limit: number },
+): Promise<Product[]> {
+  return tx.query<Product>(
+    `with keyed as (${KEYED})
+     select ${COLUMNS} from keyed p
+      where ($2 = '' or strpos(lower(p.code collate app.bg), $2) > 0 or strpos(lower(p.name collate app.bg), $2) > 0)
+        and (not $3::boolean or p.is_active)
+        and ($4::uuid is null or exists (
+              select 1 from keyed l
+               where l.id = $4::uuid
+                 and (p.is_text, p.code_number, p.code collate app.bg) > (l.is_text, l.code_number, l.code collate app.bg)))
+      order by ${ORDER}
+      limit $5`,
+    [tx.companyId, page.q, page.activeOnly, page.afterId, page.limit],
+  );
+}
+
+// Whether a product of the company, other than `exceptId`, has the code (INV-156 К4).
+export async function codeTaken(tx: CompanyTx, code: string, exceptId: string | null): Promise<boolean> {
+  const rows = await tx.query<{ taken: boolean }>(
+    `select exists (select 1 from app.products
+                     where company_id = $1 and code = $2 and ($3::uuid is null or id <> $3::uuid)) as taken`,
+    [tx.companyId, code, exceptId],
+  );
+  return rows[0]?.taken === true;
+}
+
+// The next number after the largest number among the codes of the company; "1" when no code is a number (INV-156 К7).
+// The sum is made by Postgres on numeric, not on a float. A code of 35 digits does not count: the number after it
+// could take 36, more than a code may have (PRODUCT_CODE_MAX_LENGTH).
+export async function nextProductCode(tx: CompanyTx): Promise<string> {
+  const rows = await tx.query<{ code: string }>(
+    `select (coalesce(max(code::numeric), 0) + 1)::text as code from app.products
+      where company_id = $1 and code ~ '^[0-9]+$' and length(code) < $2`,
+    [tx.companyId, PRODUCT_CODE_MAX_LENGTH],
+  );
+  return rows[0]?.code ?? '1';
+}
+
+function values(p: NewProduct): unknown[] {
+  return [p.code, p.name, p.kind, p.unitCode, p.cn8Code, p.defaultUnitPrice, p.isActive];
+}
+
+export async function insertProduct(tx: CompanyTx, row: { id: string; at: Date; product: NewProduct }): Promise<void> {
+  await tx.query(
+    `insert into app.products (id, created_at, created_by, updated_at, company_id, code, name, kind, unit_code, cn8_code,
+       default_unit_price, is_active)
+     values ($1, $2, $3, $2, $4, $5, $6, $7, $8, $9, $10::numeric, $11)`,
+    [row.id, row.at, tx.userId, tx.companyId, ...values(row.product)],
+  );
+}
+
+// Sets every field when the version is still `version` and raises it by 1 (ADR-003 §1); false when it is another one.
+export async function updateProduct(
+  tx: CompanyTx,
+  change: { id: string; version: number; at: Date; product: NewProduct },
+): Promise<boolean> {
+  const rows = await tx.query<{ id: string }>(
+    `update app.products
+        set code = $4, name = $5, kind = $6, unit_code = $7, cn8_code = $8, default_unit_price = $9::numeric,
+            is_active = $10, version = version + 1, updated_at = $3
+      where company_id = $1 and id = $2 and version = $11
+      returning id::text as id`,
+    [tx.companyId, change.id, change.at, ...values(change.product), change.version],
+  );
+  return rows.length === 1;
+}
