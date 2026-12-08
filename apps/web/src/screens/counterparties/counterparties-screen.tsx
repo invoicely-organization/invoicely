@@ -61,7 +61,13 @@ export function CounterpartiesScreen({ companyId, q, onSearch }: CounterpartiesS
         }
       />
       {withSearch && (
-        <SearchField label={t('counterparties.search')} clearLabel={t('counterparties.clearSearch')} defaultValue={q} onSearch={(text) => onSearch(text.trim())} />
+        <SearchField
+          className="md:self-end"
+          label={t('counterparties.search')}
+          clearLabel={t('counterparties.clearSearch')}
+          defaultValue={q}
+          onSearch={(text) => onSearch(text.trim())}
+        />
       )}
       {nothingFound && q !== '' ? (
         <PageState kind="empty" title={t('counterparties.noMatch')} />

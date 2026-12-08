@@ -45,9 +45,15 @@ test('К1: „Контрагенти“ на staging: от „Още“ се о�
 
 test('К12: a colleague changes the counterparty meanwhile: „Контрагентът е променен от … в …. Твоите промени не са записани.“ and my text stays', async ({ page, kantora }) => {
   test.skip(!isLocal, 'local stack only');
-  const { maria, token, firmaA } = await kantoraProdazhbi(page, kantora);
-  const edno = await createCounterparty(token, firmaA, KLIENT_EDNO);
+  // The colleague is in the workspace before the company is made, so he has access to it.
+  const maria = await kantora({ name: 'Кантора Продажби', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-prodazhbi.test' });
   const georgi = await addColleague(maria, 'Георги Тестов', 'georgi');
+  const token = await accessToken(maria.email, maria.password);
+  const firmaA = await createCompany(token, maria.workspaceId, FIRMA_A);
+  const edno = await createCounterparty(token, firmaA, KLIENT_EDNO);
+  await page.goto(web('/'));
+  await logIn(page, maria);
+  await expect(page.getByText(FIRMA_A.name).first()).toBeVisible();
 
   await page.goto(cardUrl(firmaA, edno.id));
   await expect(title(page, 'Клиент Едно ООД')).toBeVisible();

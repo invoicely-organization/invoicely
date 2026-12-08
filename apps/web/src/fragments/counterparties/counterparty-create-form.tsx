@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleAlertIcon } from 'lucide-react';
@@ -6,6 +6,7 @@ import { COUNTERPARTY_MESSAGES, COUNTERPARTY_TYPES, counterpartyExistsDetailsSch
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { FilterChip } from '../../components/filter-chip';
+import { Label } from '../../components/label';
 import { StatusBadge } from '../../components/status-badge';
 import { toast } from '../../components/toast';
 import { ApiError } from '../../helpers/api-error';
@@ -46,6 +47,7 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
   const [existingId, setExistingId] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
+  const typeLabelId = useId();
   const eikField = useRef<HTMLInputElement>(null);
   const existingBox = useRef<HTMLDivElement>(null);
 
@@ -144,12 +146,17 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
 
       {detailsOpen ? (
         <>
-          <div role="group" aria-label={t('counterparties.type')} className="flex flex-wrap gap-2">
-            {COUNTERPARTY_TYPES.map((type) => (
-              <FilterChip key={type} pressed={values.type === type} onClick={() => chooseType(type)}>
-                {t(`counterparties.typeName.${type}`)}
-              </FilterChip>
-            ))}
+          <div className="flex flex-col gap-2">
+            <Label asChild id={typeLabelId}>
+              <span>{t('counterparties.type')}</span>
+            </Label>
+            <div role="group" aria-labelledby={typeLabelId} className="flex flex-wrap gap-2">
+              {COUNTERPARTY_TYPES.map((type) => (
+                <FilterChip key={type} pressed={values.type === type} onClick={() => chooseType(type)}>
+                  {t(`counterparties.typeName.${type}`)}
+                </FilterChip>
+              ))}
+            </div>
           </div>
           {vies !== null && vies.status !== 'found' && (
             <Alert variant="warning">

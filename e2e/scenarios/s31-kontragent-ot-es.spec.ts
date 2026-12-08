@@ -64,8 +64,9 @@ test('S-31 Контрагент от ЕС и физическо лице; IBAN �
     await addIban(page, 'DE89370400440532013000');
     await expect(main(page).getByText(K.ibanTwice, { exact: true })).toBeVisible(); // К10
     await saveButton(page).click();
+    // The message of the save before may still be on the page: the record itself says when this one is in.
+    await expect.poll(() => ibansOf(firmaA, counterpartyIdFromUrl(page.url()))).toEqual(['DE89370400440532013000']);
     await expect(page.getByText(K.saved, { exact: true }).first()).toBeVisible();
-    expect(await ibansOf(firmaA, counterpartyIdFromUrl(page.url()))).toEqual(['DE89370400440532013000']);
     await page.reload();
     await main(page).getByRole('button', { name: K.changeOnCard, exact: true }).click();
     await expect(main(page).getByText('DE89 3704 0044 0532 0130 00', { exact: true })).toBeVisible(); // it stays after a reload

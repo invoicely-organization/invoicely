@@ -38,7 +38,7 @@ export async function focusedLabel(page: Page): Promise<string> {
     const el = document.activeElement;
     if (!(el instanceof HTMLElement)) return '';
     const id = el.getAttribute('id');
-    const label = id === null ? null : document.querySelector(`label[for="${id}"]`);
+    const label = (id === null ? null : document.querySelector(`label[for="${id}"]`)) ?? el.closest('label');
     return (label?.textContent ?? el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
   });
 }
