@@ -152,7 +152,7 @@ function fakeBackend() {
     if (url.pathname === '/api/v1/me') {
       // К10 and Agent notes: GET /api/v1/me with the id and the email; 401 without the login's token.
       return state.issued.has(token)
-        ? json(route, 200, { id: ACCOUNT.id, email: ACCOUNT.email })
+        ? json(route, 200, { id: ACCOUNT.id, email: ACCOUNT.email, fullName: '', workspaces: [] })
         : json(route, 401, { error: { code: 'UNAUTHENTICATED', message: 'Нужен е вход' } });
     }
     return json(route, 404, { error: { code: 'NOT_FOUND', message: 'Няма такъв адрес' } });
