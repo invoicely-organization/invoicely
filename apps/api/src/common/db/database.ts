@@ -6,6 +6,10 @@ import { WorkspaceTx, type WorkspaceTxContext } from './workspace-tx.js';
 
 const PING_TIMEOUT_MS = 5000;
 
+// The workspace of the company of a CompanyTx goes into app.workspace_id, for the audit of the rows written in it.
+const WORKSPACE_OF_COMPANY_SQL =
+  "set_config('app.workspace_id', coalesce((select c.workspace_id::text from app.companies c where c.id = $1::uuid), ''), true)";
+
 // The client of the api to the database, as the role app_api (DATABASE_URL), through the session pooler of Supabase
 // (ADR-013 "Връзката към базата"): the readiness check, the login in the audit and the transaction of a workspace
 // (withWorkspaceTx, INV-80), the transaction of a company (withCompanyTx) and the read of the dashboard
@@ -89,18 +93,12 @@ export class Database implements OnModuleDestroy {
       const demand = pendingCompanyAccess();
       if (demand !== null && demand.companyId === context.companyId && demand.userId === context.userId) {
         const result = await client.query<{ role: string | null }>(
-          `select set_config('app.workspace_id',
-                  coalesce((select c.workspace_id::text from app.companies c where c.id = $1::uuid), ''), true),
-                  (${COMPANY_ROLE_SQL}) as role`,
+          `select ${WORKSPACE_OF_COMPANY_SQL}, (${COMPANY_ROLE_SQL}) as role`,
           [context.companyId, context.userId],
         );
         assertCompanyRole(demand, result.rows[0]?.role ?? null);
       } else {
-        await client.query(
-          `select set_config('app.workspace_id',
-                  coalesce((select c.workspace_id::text from app.companies c where c.id = $1::uuid), ''), true)`,
-          [context.companyId],
-        );
+        await client.query(`select ${WORKSPACE_OF_COMPANY_SQL}`, [context.companyId]);
         await this.readPendingAccess(client);
       }
       return work(new CompanyTx(client, context.userId, context.companyId));

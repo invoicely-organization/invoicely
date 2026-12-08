@@ -63,6 +63,24 @@ async function activeRefreshes(companyId: string): Promise<number> {
   return rows[0]?.n ?? 0;
 }
 
+// No check and no refresh of these companies still waits or runs: one that ran after the clock moved would refresh its
+// company on the new day, and the first GET /me of that day would find nothing to do.
+async function queuesEmpty(companyIds: readonly string[]): Promise<void> {
+  await expect
+    .poll(
+      async () =>
+        (
+          await query<{ n: number }>(
+            `select count(*)::int as n from pgboss.job
+              where name in ('checks.run', 'tasks.refresh') and state in ('created', 'retry', 'active') and data->>'companyId' = any($1::text[])`,
+            [companyIds],
+          )
+        )[0]?.n ?? -1,
+      { timeout: 60_000 },
+    )
+    .toBe(0);
+}
+
 test('К1: opening the site without a login sends GET /health to the api before the file of the app has run', async ({ page }) => {
   // The file of the app never arrives: what is sent comes from index.html alone.
   await page.route('**/assets/**', (route) => route.abort());
@@ -113,8 +131,8 @@ test('К6, К7, К8, К9, К10, К14: the first GET /me of the day of a workspac
     for (const [token, id] of [[tokenA, a1], [tokenA, a2], [tokenB, b1]] as const) await refreshed(token, id);
     const meBefore = await api(tokenA, 'GET', '/me');
     expect(meBefore.status).toBe(200);
-    // Nothing of the 29th is still on its way.
-    await expect.poll(async () => (await activeRefreshes(a1)) + (await activeRefreshes(a2)) + (await activeRefreshes(b1))).toBe(0);
+    const all = [a1, a2, b1];
+    await queuesEmpty(all); // nothing of the 29th is still on its way
 
     // К6: the first GET /me of 30.11.2026, 10:00.
     await clock.set(sofia('2026-11-30T10:00'));
@@ -147,6 +165,7 @@ test('К6, К7, К8, К9, К10, К14: the first GET /me of the day of a workspac
     await refreshed(tokenB, b1);
 
     // К8 and К9: 01.12.2026, two first requests of the day at the same time.
+    await queuesEmpty(all);
     await clock.set(sofia('2026-12-01T10:00'));
     since = await dbNow();
     let mostAtOnce = 0;
@@ -168,11 +187,13 @@ test('К6, К7, К8, К9, К10, К14: the first GET /me of the day of a workspac
     // К14: the state of the dashboard is the one of the day of the refresh. ДДС за 11.2026 of Фирма А is due on
     // 14.12.2026: 8 days ahead on 06.12 (green), 7 days ahead on 07.12 (yellow, ADR-001 §8: "срок след 4 до 7 дни").
     const firmaA = async () => (await dashboard(tokenA, a.workspaceId)).companies.items.find((c) => c.companyId === a1);
+    await queuesEmpty(all);
     await clock.set(sofia('2026-12-06T10:00'));
     expect((await api(tokenA, 'GET', '/me')).status).toBe(200);
     await waitDashboard(tokenA, a.workspaceId, (d) => d.companies.items.find((c) => c.companyId === a1)?.nextAction?.daysLeft === 8);
     await expect.poll(async () => (await refreshed(tokenA, a1)).slice(0, 10), { timeout: 60_000 }).toBe('2026-12-06');
     expect(await firmaA()).toMatchObject({ state: 'green', nextAction: { dueDate: '2026-12-14', daysLeft: 8 } });
+    await queuesEmpty(all);
     await clock.set(sofia('2026-12-07T10:00'));
     expect((await api(tokenA, 'GET', '/me')).status).toBe(200);
     await expect.poll(async () => (await refreshed(tokenA, a1)).slice(0, 10), { timeout: 60_000 }).toBe('2026-12-07');
