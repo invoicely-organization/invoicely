@@ -197,6 +197,20 @@
       "when": 1796747016827,
       "tag": "0027_audit_spare_part_daily_refresh",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796765150363,
+      "tag": "0028_invoicing_sequences",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796765154250,
+      "tag": "0029_invoicing_sequences_rls",
+      "breakpoints": true
     }
   ]
 }
