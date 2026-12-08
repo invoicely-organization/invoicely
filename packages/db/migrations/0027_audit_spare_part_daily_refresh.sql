@@ -108,24 +108,36 @@ $$;
 RESET ROLE;
 --> statement-breakpoint
 
--- 2. The daily refresh (INV-221 т. 3): the companies of one workspace that were not refreshed on `today` (a day in
--- Sofia time) or never, and nothing else of them, for a transaction of the system only, as app.company_ids_for_jobs of
--- 0022 (RLS shows the system no company without app.company_id).
-CREATE FUNCTION app.stale_company_ids_for_jobs(p_workspace_id uuid, p_today date) RETURNS SETOF uuid
+-- 2. The daily refresh (INV-221 т. 3), for a transaction of the system only, as app.company_ids_for_jobs() of 0022 (RLS
+-- shows the system no company without app.company_id). Each function reads the table of one module (ADR-011).
+-- Module companies: the ids of the companies of one workspace, and nothing else of them.
+CREATE FUNCTION app.company_ids_for_jobs(p_workspace_id uuid) RETURNS SETOF uuid
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF pg_catalog.current_setting('app.actor_kind', true) IS DISTINCT FROM 'system' THEN
-    RAISE EXCEPTION 'app.stale_company_ids_for_jobs: only for a transaction of the system';
+    RAISE EXCEPTION 'app.company_ids_for_jobs: only for a transaction of the system';
   END IF;
-  RETURN QUERY
-    SELECT c.id FROM app.companies AS c
-      LEFT JOIN app.company_states AS s ON s.company_id = c.id
-     WHERE c.workspace_id = p_workspace_id
-       AND (s.refreshed_at IS NULL OR (s.refreshed_at AT TIME ZONE 'Europe/Sofia')::date < p_today)
-     ORDER BY c.id;
+  RETURN QUERY SELECT c.id FROM app.companies AS c WHERE c.workspace_id = p_workspace_id ORDER BY c.id;
 END
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app.stale_company_ids_for_jobs(uuid, date) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.company_ids_for_jobs(uuid) FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION app.stale_company_ids_for_jobs(uuid, date) TO app_api, app_worker;
+GRANT EXECUTE ON FUNCTION app.company_ids_for_jobs(uuid) TO app_api, app_worker;
+--> statement-breakpoint
+-- Module tasks: which of `p_company_ids` were refreshed on `p_today` (a day in Sofia time), from company_states.
+CREATE FUNCTION app.company_ids_refreshed_on(p_company_ids uuid[], p_today date) RETURNS SETOF uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF pg_catalog.current_setting('app.actor_kind', true) IS DISTINCT FROM 'system' THEN
+    RAISE EXCEPTION 'app.company_ids_refreshed_on: only for a transaction of the system';
+  END IF;
+  RETURN QUERY
+    SELECT s.company_id FROM app.company_states AS s
+     WHERE s.company_id = ANY (p_company_ids) AND (s.refreshed_at AT TIME ZONE 'Europe/Sofia')::date = p_today;
+END
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.company_ids_refreshed_on(uuid[], date) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.company_ids_refreshed_on(uuid[], date) TO app_api, app_worker;

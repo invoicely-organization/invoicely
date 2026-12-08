@@ -148,8 +148,7 @@ export class Database implements OnModuleDestroy {
   async assertCompanyAccess(demand: CompanyAccessDemand): Promise<void> {
     await this.inTransaction(async (client) => {
       await client.query("select set_config('app.user_id', $1, true), set_config('app.actor_kind', 'user', true)", [demand.userId]);
-      const result = await client.query<{ role: string }>(COMPANY_ROLE_SQL, [demand.companyId, demand.userId]);
-      assertCompanyRole(demand, result.rows[0]?.role ?? null);
+      await this.readAccess(client, demand);
     });
   }
 
@@ -157,7 +156,10 @@ export class Database implements OnModuleDestroy {
   // asks for before its work, so no route under /companies/{companyId} works without it.
   private async readPendingAccess(client: PoolClient): Promise<void> {
     const demand = pendingCompanyAccess();
-    if (demand === null) return;
+    if (demand !== null) await this.readAccess(client, demand);
+  }
+
+  private async readAccess(client: PoolClient, demand: CompanyAccessDemand): Promise<void> {
     const result = await client.query<{ role: string }>(COMPANY_ROLE_SQL, [demand.companyId, demand.userId]);
     assertCompanyRole(demand, result.rows[0]?.role ?? null);
   }

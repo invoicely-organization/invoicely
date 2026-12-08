@@ -131,7 +131,11 @@ export class TasksService {
   // periods, each company in its own transaction, as the night does. A company whose refresh already waits or runs is
   // left alone, so a second login of the day sends nothing.
   async daily(workspaceId: string, today: string): Promise<void> {
-    const ids = await this.db.withSystemTx((tx: SystemTx) => repository.staleCompanyIds(tx, workspaceId, today));
+    const ids = await this.db.withSystemTx(async (tx: SystemTx) => {
+      const all = await companiesQueries.idsOfWorkspaceForJobs(tx, workspaceId);
+      const done = await repository.refreshedOn(tx, all, today);
+      return all.filter((id) => !done.has(id));
+    });
     for (const companyId of ids) {
       await this.db.withSystemCompanyTx(companyId, async (tx) => {
         if ((await this.jobs.activeOperationId(tx, COMPANY_REFRESH)) !== null) return;

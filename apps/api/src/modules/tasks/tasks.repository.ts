@@ -269,13 +269,12 @@ export async function refreshedAt(tx: Tx): Promise<Date | null> {
   return rows[0]?.refreshedAt ?? null;
 }
 
-// INV-221 т. 3: the companies of a workspace that were not refreshed on `today` (a day in Sofia time) or never; only a
-// transaction of the system, through the function of migration 0027 (RLS shows the system no company without
-// app.company_id).
-export async function staleCompanyIds(tx: SystemTx, workspaceId: string, today: string): Promise<string[]> {
-  const rows = await tx.query<{ id: string }>('select id::text as id from app.stale_company_ids_for_jobs($1::uuid, $2::date) as id', [
-    workspaceId,
+// INV-221 т. 3: which of `companyIds` were refreshed on `today` (a day in Sofia time); only a transaction of the
+// system, through the function of migration 0027 (RLS shows the system no row without app.company_id).
+export async function refreshedOn(tx: SystemTx, companyIds: readonly string[], today: string): Promise<Set<string>> {
+  const rows = await tx.query<{ id: string }>('select id::text as id from app.company_ids_refreshed_on($1::uuid[], $2::date) as id', [
+    [...companyIds],
     today,
   ]);
-  return rows.map((r) => r.id);
+  return new Set(rows.map((r) => r.id));
 }

@@ -65,3 +65,10 @@ export async function idsForJobs(tx: SystemTx): Promise<string[]> {
   const rows = await tx.query<{ id: string }>('select id::text as id from app.company_ids_for_jobs() as id');
   return rows.map((r) => r.id);
 }
+
+// The ids of the companies of one workspace, for its work of the day (INV-221): only a transaction of the system,
+// through the function of migration 0027.
+export async function idsOfWorkspaceForJobs(tx: SystemTx, workspaceId: string): Promise<string[]> {
+  const rows = await tx.query<{ id: string }>('select id::text as id from app.company_ids_for_jobs($1::uuid) as id', [workspaceId]);
+  return rows.map((r) => r.id);
+}
