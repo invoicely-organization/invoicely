@@ -3,7 +3,7 @@
 // Infrastructure: it never imports a module.
 export { Database } from './database.js';
 export { demandCompanyAccess } from './company-access.interceptor.js';
-export { noCompanyAccess } from './company-access.js';
+export { COMPANY_ROLE_SQL, noCompanyAccess } from './company-access.js';
 export { DbModule } from './db.module.js';
 export { runMigrations } from './migrations.js';
 export { isUniqueViolation } from './pg-errors.js';

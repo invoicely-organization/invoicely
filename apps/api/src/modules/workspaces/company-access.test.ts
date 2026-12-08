@@ -70,6 +70,12 @@ class ProbeController {
     });
   }
 
+  // A route written by mistake without any transaction of the user: nothing has read the access.
+  @Get('no-transaction')
+  noTransaction(): { secret: string } {
+    return { secret: 'the data of the company' };
+  }
+
   // A route that does its work outside a transaction of the company (as the check in VIES).
   @Post('outside')
   async outside(@Param('companyId') companyId: string): Promise<{ asked: boolean }> {
@@ -202,6 +208,15 @@ describe('INV-221: the access to a company is read in the transaction of the wor
     expect((await call('GET', `/companies/${COMPANY_ID}/probe`)).status).toBe(200);
     db.role = null;
     expect((await call('GET', `/companies/${COMPANY_ID}/probe`)).status).toBe(403);
+  });
+
+  test('т. 7: a route that answers without a transaction of the user never sends its answer, with or without an access', async () => {
+    for (const role of ['accountant', null]) {
+      db.role = role;
+      const res = await call('GET', `/companies/${COMPANY_ID}/probe/no-transaction`);
+      expect(res.status).toBe(role === null ? 403 : 500);
+      expect(JSON.stringify(res.body)).not.toContain('the data of the company');
+    }
   });
 
   test('К20: a route that works outside a transaction of the company reads the access before that work', async () => {

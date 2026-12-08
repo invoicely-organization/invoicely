@@ -83,11 +83,12 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
     transaction on the level of a workspace (`WorkspaceTx`, with `app.user_id` and `app.workspace_id`); `uuidV7` makes
     the ids; `isUniqueViolation` names the constraint a unique violation of Postgres met;
     `withCompanyTx` (`CompanyTx`, with `app.company_id` and, for the audit, the company's `app.workspace_id`)
-    is the transaction of one company; the access to a company is read in it (INV-221): `CompanyAccessGuard` only
+    is the transaction of one company and `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the
+    dashboard. The access to a company is read in the transaction of the work (INV-221): `CompanyAccessGuard` only
     says which access the request asks for (`demandCompanyAccess`; a companyId that is not a UUID is 403 there), the
-    first transaction of the request reads the role with its settings and answers 403 (`noCompanyAccess`) before any
-    work, and `CompanyAccessInterceptor` reads it for a request that ends before a transaction (a wrong body, no
-    Idempotency-Key), and `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
+    first transaction of the request reads the role with its settings (`COMPANY_ROLE_SQL`, the one query for the
+    role) and answers 403 (`noCompanyAccess`) before any work; `CompanyAccessInterceptor` reads it for a request
+    refused before a transaction (a wrong body, no Idempotency-Key) and fails a route that answers without one. `common/idempotency`
     (`requireIdempotencyKey`, `withIdempotency`, and `storedAnswer` for an action whose work is outside the transaction;
     table `idempotency_keys`) and `common/registry` (`ViesClient`: `lookupBg(eik)` and, INV-143, `lookup(vatNumber)` for
     any member state; `VIES_URL`, 5 s timeout; the log has no number or name). `modules/counterparties` (INV-143, L1):

@@ -45,6 +45,7 @@ export function assertCompanyRole(demand: CompanyAccessDemand, role: string | nu
   demand.checked = true;
 }
 
-// The active access of the user to the company (migration 0006: RLS shows a user his own accesses).
+// The active access of a user ($2) to a company ($1): the one query for the role, for the transaction of the work here
+// and for `workspacesQueries.companyRole` (RLS shows a user his own accesses).
 export const COMPANY_ROLE_SQL =
   'select a.role from app.company_access a where a.company_id = $1::uuid and a.user_id = $2::uuid and a.revoked_at is null';
