@@ -73,7 +73,17 @@ const schema = z.object({
         .min(0.5, { error: 'must be 0.5 to 60 seconds' })
         .max(60, { error: 'must be 0.5 to 60 seconds' }),
     ),
+  // INV-221 т. 6: how many connections to the database the api keeps open while it runs, so a request after a pause
+  // does not pay for a new one (the session pooler of Supabase, ADR-013). 0 lets the pool close them all, as before.
+  DATABASE_POOL_MIN: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? DATABASE_POOL_MIN : Number(v.trim())))
+    .pipe(z.int({ error: 'must be a whole number, 0 to 5' }).min(0, { error: 'must be 0 to 5' }).max(5, { error: 'must be 0 to 5' })),
 });
+
+// The connections the pool of the api keeps open (DATABASE_POOL_MIN).
+export const DATABASE_POOL_MIN = 1;
 
 // The web of `pnpm dev`.
 export const DEFAULT_WEB_ORIGIN = 'http://localhost:5173';
@@ -95,6 +105,8 @@ export interface AppConfig {
   readonly checksDebounceSeconds: number;
   // How often a worker asks for jobs (INV-86, JOBS_POLLING_SECONDS).
   readonly jobsPollingSeconds: number;
+  // The connections to the database the api keeps open (INV-221, DATABASE_POOL_MIN).
+  readonly databasePoolMin: number;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -116,5 +128,6 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     jobsEnabled: result.data.JOBS_ENABLED === 'true',
     checksDebounceSeconds: result.data.CHECKS_DEBOUNCE_SECONDS,
     jobsPollingSeconds: result.data.JOBS_POLLING_SECONDS,
+    databasePoolMin: result.data.DATABASE_POOL_MIN,
   };
 }

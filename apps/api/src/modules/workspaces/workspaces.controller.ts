@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post } 
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
 import { requireIdempotencyKey } from '../../common/idempotency/index.js';
+import { DailyWork } from '../../common/jobs/index.js';
 import { emailSchema, workspaceParamsSchema } from '@invoicely/shared';
 import { ZodValidationPipe } from '../../common/validation/index.js';
 import {
@@ -51,13 +52,19 @@ export type MeResponse = Me;
 // Thin handlers (ADR-002 §3): check the input, call WorkspacesService, return its answer.
 @Controller()
 export class WorkspacesController {
-  constructor(private readonly workspaces: WorkspacesService) {}
+  constructor(
+    private readonly workspaces: WorkspacesService,
+    private readonly daily: DailyWork,
+  ) {}
 
   // GET /api/v1/me (ADR-002 §9, Профил): the user, his workspaces and his role in each; the first request after the
-  // registration creates the workspace (INV-80).
+  // registration creates the workspace (INV-80). The first one of the day also starts the work of the day of his
+  // workspaces and of the server (INV-221 т. 3, т. 4); the answer does not wait for it.
   @Get('me')
-  me(@CurrentUser() user: AuthUser): Promise<MeResponse> {
-    return this.workspaces.me(user);
+  async me(@CurrentUser() user: AuthUser): Promise<MeResponse> {
+    const me = await this.workspaces.me(user);
+    this.daily.start(me.workspaces.map((w) => w.id));
+    return me;
   }
 
   // GET /api/v1/workspaces/{workspaceId} (ADR-002 §9, Кантора).

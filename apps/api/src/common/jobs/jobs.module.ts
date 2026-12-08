@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { Clock } from '../clock/index.js';
 import { Database } from '../db/index.js';
+import { DailyWork } from './daily-work.js';
 import { JobsCleanup } from './jobs-cleanup.js';
 import { JobsController } from './jobs.controller.js';
 import { Jobs, type JobsOptions } from './jobs.js';
@@ -20,8 +21,9 @@ export class JobsModule {
       providers: [
         { provide: Jobs, useFactory: (db: Database, clock: Clock) => new Jobs(options, db, clock), inject: [Database, Clock] },
         JobsCleanup,
+        DailyWork,
       ],
-      exports: [Jobs],
+      exports: [Jobs, DailyWork],
     };
   }
 }

@@ -1,17 +1,14 @@
 import type { CompanyAccessRole } from '@invoicely/db/workspaces';
 
 export type { CompanyAccessRole };
-import type { CompanyTx, WorkspaceReadTx, WorkspaceTx } from '../../common/db/index.js';
+import { COMPANY_ROLE_SQL, type CompanyTx, type WorkspaceReadTx, type WorkspaceTx } from '../../common/db/index.js';
 
 // The read-only queries of module workspaces for other modules (ADR-011): ready objects, not rows of its tables.
 
 // The role of the user of the transaction in one company: his active access (ADR-004 "Достъпът е запис на ниво
 // фирма"); null without one.
 export async function companyRole(tx: WorkspaceTx | CompanyTx, companyId: string): Promise<CompanyAccessRole | null> {
-  const rows = await tx.query<{ role: CompanyAccessRole }>(
-    'select role from app.company_access where company_id = $1 and user_id = $2 and revoked_at is null',
-    [companyId, tx.userId],
-  );
+  const rows = await tx.query<{ role: CompanyAccessRole }>(COMPANY_ROLE_SQL, [companyId, tx.userId]);
   return rows[0]?.role ?? null;
 }
 

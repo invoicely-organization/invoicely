@@ -33,8 +33,8 @@ export const QUEUES = {
     expireInSeconds: 120,
     deadLetter: DEAD_LETTER_QUEUE,
   },
-  // INV-86: the deadlines, the tasks and the state of one company; sent when a company is created, by „Провери сега“
-  // and by tasks.nightly (Jobs.enqueueCompanyRefresh). 3 attempts, 30 s pause, 2 min per attempt. `stately` with the
+  // INV-86: the deadlines, the tasks and the state of one company; sent when a company is created, by „Провери сега“,
+  // by the first login of the day in its workspace (INV-221) and by tasks.nightly (Jobs.enqueueCompanyRefresh). 3 attempts, 30 s pause, 2 min per attempt. `stately` with the
   // key {companyId}:company: one refresh of a company waits at a time (К12).
   'tasks.refresh': {
     policy: 'stately',
@@ -54,7 +54,7 @@ export const QUEUES = {
     expireInSeconds: 300,
     deadLetter: DEAD_LETTER_QUEUE,
   },
-  // Every month: the parts of the audit log 3 months ahead. 3 attempts, 1 h pause, 5 min per attempt.
+  // Every month, and at the first login of a day: the parts of the audit log 3 months ahead. 3 attempts, 1 h pause, 5 min per attempt.
   'audit.partitions': {
     policy: 'standard',
     retryLimit: 2,
@@ -63,7 +63,7 @@ export const QUEUES = {
     expireInSeconds: 300,
     deadLetter: DEAD_LETTER_QUEUE,
   },
-  // Every night: deletes the idempotency keys older than 7 days. 2 attempts, 10 min pause, 5 min per attempt.
+  // Every night, and at the first login of a day: deletes the idempotency keys older than 7 days. 2 attempts, 10 min pause, 5 min per attempt.
   'jobs.cleanup': {
     policy: 'standard',
     retryLimit: 1,
@@ -76,8 +76,9 @@ export const QUEUES = {
 
 export type QueueName = keyof typeof QUEUES;
 
-// The queues that run by the clock, Sofia time. While the api sleeps (the free plan, ADR-013) a run is missed; the
-// schedule then sends one job for the gap when the api wakes, and Jobs.start sends one at every start too.
+// The queues that run by the clock, Sofia time, in a process that does not sleep (a paid plan, ADR-013). While the api
+// sleeps (the free plan) a run is missed and is not made up at the start (INV-221 т. 5): the work of the day starts at
+// the first login of the day (DailyWork).
 export const SCHEDULES: readonly { readonly queue: QueueName; readonly cron: string }[] = [
   { queue: 'audit.partitions', cron: '0 3 1 * *' },
   { queue: 'jobs.cleanup', cron: '30 3 * * *' },
@@ -85,6 +86,10 @@ export const SCHEDULES: readonly { readonly queue: QueueName; readonly cron: str
   { queue: 'tasks.nightly', cron: '0 2 * * *' },
 ];
 export const SCHEDULE_TIME_ZONE = 'Europe/Sofia';
+
+// INV-221 т. 4: the work of the whole server that the first GET /me of the day sends, once a day (Jobs.sendDaily). The
+// refresh of the companies is per workspace (module tasks), not tasks.nightly for every workspace.
+export const DAILY_QUEUES = ['jobs.cleanup', 'audit.partitions'] as const satisfies readonly QueueName[];
 
 // ADR-002 §6 правило 5: checks.run starts 30 s after the first change, so many changes give one run. The default of
 // CHECKS_DEBOUNCE_SECONDS of common/config.
@@ -94,6 +99,9 @@ export const CHECKS_DEBOUNCE_SECONDS = 30;
 // (pollingIntervalSeconds). Only the test runs give a shorter one (JOBS_POLLING_SECONDS of common/config,
 // tools/e2e/stack.mjs: INV-86), so the scenarios do not wait for the jobs of the many companies they make at once.
 export const JOBS_POLLING_SECONDS = 2;
+
+// How many jobs of a queue a worker takes with one question; a full batch makes it ask again at once (INV-221).
+export const JOBS_BATCH_SIZE = 10;
 
 // ADR-013 "Спиране без загуба": on SIGTERM the running jobs are waited for at most this long.
 export const STOP_TIMEOUT_MS = 180_000;

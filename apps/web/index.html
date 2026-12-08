@@ -7,6 +7,20 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- INV-221: the api sleeps without requests and wakes for about a minute. The page asks GET /health at once, before
+         the app loads, so the api wakes while the browser still fetches the app. The answer is not waited for. The
+         address is the one of src/config.ts: VITE_API_URL at build time, else the api of `pnpm dev`. -->
+    <script>
+      (function () {
+        var api = '%VITE_API_URL%';
+        if (api.charAt(0) === '%') api = 'http://localhost:3000';
+        try {
+          fetch(api + '/health', { mode: 'no-cors', cache: 'no-store' }).catch(function () {});
+        } catch (e) {
+          /* a browser without fetch: the app asks the api itself */
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

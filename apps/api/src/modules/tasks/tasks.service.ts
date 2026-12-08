@@ -126,6 +126,24 @@ export class TasksService {
     }
   }
 
+  // The work of the day of one workspace (INV-221 т. 3; DailyWork of common/jobs, at the first GET /me of the day):
+  // for every company of the workspace that was not refreshed today, one tasks.refresh and the checks of its open
+  // periods, each company in its own transaction, as the night does. A company whose refresh already waits or runs is
+  // left alone, so a second login of the day sends nothing.
+  async daily(workspaceId: string, today: string): Promise<void> {
+    const ids = await this.db.withSystemTx(async (tx: SystemTx) => {
+      const all = await companiesQueries.idsOfWorkspaceForJobs(tx, workspaceId);
+      const done = await repository.refreshedOn(tx, all, today);
+      return all.filter((id) => !done.has(id));
+    });
+    for (const companyId of ids) {
+      await this.db.withSystemCompanyTx(companyId, async (tx) => {
+        if ((await this.jobs.activeOperationId(tx, COMPANY_REFRESH)) !== null) return;
+        await this.enqueueAll(tx, null, 'tasks.daily');
+      });
+    }
+  }
+
   // POST /companies/{companyId}/refresh, „Провери сега“ (ADR-002 §9; ADR-010 "Една точка пуска проверките"): the checks
   // of the open periods (and of the company) and the refresh; 202 with the jobId of the refresh, or of the one that is
   // queued or running (К12). The same key and body give back the first answer.
@@ -211,8 +229,11 @@ export class TasksService {
   }
 
   // The checks of the company and of its open periods, and its refresh (ADR-010 "Една точка пуска проверките").
-  private async enqueueAll(tx: Tx, requestedBy: string | null): Promise<string> {
-    const reason = requestedBy === null ? 'tasks.nightly' : 'company.refresh';
+  private async enqueueAll(
+    tx: Tx,
+    requestedBy: string | null,
+    reason: string = requestedBy === null ? 'tasks.nightly' : 'company.refresh',
+  ): Promise<string> {
     await this.jobs.enqueueChecks(tx, null, reason);
     for (const period of await periodsQueries.openPeriods(tx)) await this.jobs.enqueueChecks(tx, period, reason);
     return this.jobs.enqueueCompanyRefresh(tx, requestedBy);

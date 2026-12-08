@@ -3,6 +3,7 @@ import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import { useCompany, useCompanyId } from '../../entities/company';
 import { currentWorkspace, useMe } from '../../entities/workspace';
 import { CompanySwitch } from '../../features/company-switch';
+import { useKeepApiAwake } from '../../shared/api';
 import { CompanyNav } from '../../shared/components';
 import { Logo } from '../../shared/ui/logo';
 import { appLayoutTexts } from './texts';
@@ -21,6 +22,8 @@ import { useScrollToAnchor } from './use-scroll-to-anchor';
 export function AppLayout() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  // INV-221: while the user is in the platform the api does not fall asleep.
+  useKeepApiAwake();
   const me = useMe();
   const workspace = currentWorkspace(me.data);
   const companyId = useCompanyId();

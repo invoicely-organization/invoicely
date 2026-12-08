@@ -1,7 +1,7 @@
 import { DEADLINE_RULE_CODES, type DeadlineRuleCode, type FindingSeverity, type TaskKind, type TaskPriority } from '@invoicely/shared';
 import type { DeadlineStatus, TaskClosedReason } from '@invoicely/db/tasks';
 import type { CompanySummary, FindingCounts, OpenDeadline } from '@invoicely/domain/tasks';
-import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
+import type { CompanyTx, SystemCompanyTx, SystemTx } from '../../common/db/index.js';
 
 // The queries of module tasks on its tables deadlines, tasks and company_states (ADR-011; ADR-003 §17), private to the
 // module. Every query is of the company of the transaction (a user with an access to it, or the system).
@@ -267,4 +267,14 @@ export async function refreshedAt(tx: Tx): Promise<Date | null> {
     [tx.companyId],
   );
   return rows[0]?.refreshedAt ?? null;
+}
+
+// INV-221 т. 3: which of `companyIds` were refreshed on `today` (a day in Sofia time); only a transaction of the
+// system, through the function of migration 0027 (RLS shows the system no row without app.company_id).
+export async function refreshedOn(tx: SystemTx, companyIds: readonly string[], today: string): Promise<Set<string>> {
+  const rows = await tx.query<{ id: string }>('select id::text as id from app.company_ids_refreshed_on($1::uuid[], $2::date) as id', [
+    [...companyIds],
+    today,
+  ]);
+  return new Set(rows.map((r) => r.id));
 }

@@ -1,4 +1,5 @@
 import { periodSchema, uuidSchema } from '@invoicely/shared';
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PgBoss } from 'pg-boss';
 import type { QueryResultRow } from 'pg';
@@ -9,7 +10,9 @@ import { jobLog, safeErrorText } from './job-log.js';
 import { isLastAttempt, operationError } from './operations.js';
 import * as operations from './operations.repository.js';
 import {
+  DAILY_QUEUES,
   DEAD_LETTER_QUEUE,
+  JOBS_BATCH_SIZE,
   JOBS_POLLING_SECONDS,
   type QueueName,
   QUEUES,
@@ -77,6 +80,12 @@ export function operationOf(data: unknown): { readonly companyId: string; readon
   return parsed.success ? parsed.data : null;
 }
 
+// The id of the job of `queue` for the day `today`: the same for every process, in the shape of a UUID.
+export function dailyJobId(queue: string, today: string): string {
+  const hex = createHash('sha256').update(`${queue}:${today}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
 // The kind of the operation that refreshes a company (its queue), INV-86.
 export const COMPANY_REFRESH = 'tasks.refresh';
 
@@ -88,6 +97,8 @@ export class Jobs {
   private boss: PgBoss | null = null;
   // By the name of the queue; only `register` adds one, with a QueueName.
   private readonly handlers = new Map<QueueName, JobHandler>();
+  // The day whose server-wide work this process has sent: only saves the two sends at every next login of the day.
+  private dailySent: string | null = null;
 
   constructor(
     private readonly options: JobsOptions,
@@ -102,7 +113,8 @@ export class Jobs {
   }
 
   // Creates the tables of pg-boss when they are missing (in the schema of migration 0016), gives every queue its
-  // settings, and with `enabled` starts the schedules and the workers. An error here stops the start of the api.
+  // settings, and with `enabled` starts the schedules and the workers. It sends no job. An error here stops the start of
+  // the api.
   async start(): Promise<void> {
     const { enabled } = this.options;
     // Every queue has its owner's handler before the jobs start (ADR-011): a queue nobody takes would only fill up.
@@ -127,37 +139,57 @@ export class Jobs {
     this.boss = boss;
     if (!enabled) return;
 
-    for (const { queue, cron } of SCHEDULES) {
-      await boss.schedule(queue, cron, null, { tz: SCHEDULE_TIME_ZONE, missed: 'once' });
-      // The api sleeps without requests (ADR-013), so a run by the clock can be missed: every start sends one too.
-      // The handlers are idempotent.
-      await boss.send(queue, null);
-    }
+    // By the clock, for a process that does not sleep (a paid plan, ADR-013). The start itself sends nothing, and a run
+    // missed while the api slept is not sent at the start either (INV-221 т. 5): the work of the day starts at the first
+    // login of the day (DailyWork, `sendDaily`).
+    for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron, null, { tz: SCHEDULE_TIME_ZONE });
+    // A worker takes up to JOBS_BATCH_SIZE jobs with one question and asks again at once while it gets a full batch: the
+    // work of the day of a workspace with hundreds of companies (INV-221) is over in seconds and holds no other company.
+    // The jobs of a batch run one after another and each has its own outcome: one that failed is tried again by its
+    // queue's settings, the others are done.
     for (const [queue, handler] of this.handlers) {
-      await boss.work(queue, { includeMetadata: true, pollingIntervalSeconds: this.options.pollingSeconds ?? JOBS_POLLING_SECONDS }, async ([job]) => {
-        if (job === undefined) return;
-        const op = queue === DEAD_LETTER_QUEUE ? null : operationOf(job.data);
-        try {
-          if (queue === DEAD_LETTER_QUEUE) await this.failOperation(job.sourceName ?? '', job.data);
-          if (op !== null) await this.withOperation(op, (tx, at) => operations.markRunning(tx, op.operationId, at));
-          const result = await handler({ id: job.id, data: job.data, sourceQueue: job.sourceName });
-          if (op !== null) {
-            await this.withOperation(op, (tx, at) => operations.finish(tx, op.operationId, { status: 'succeeded', result }, at));
+      await boss.work(
+        queue,
+        {
+          includeMetadata: true,
+          batchSize: JOBS_BATCH_SIZE,
+          perJobResults: true,
+          burstWhenBatchFull: true,
+          pollingIntervalSeconds: this.options.pollingSeconds ?? JOBS_POLLING_SECONDS,
+        },
+        async (jobs) => {
+          const outcomes: { id: string; status: 'completed' | 'failed'; output?: object }[] = [];
+          for (const job of jobs) {
+            const op = queue === DEAD_LETTER_QUEUE ? null : operationOf(job.data);
+            try {
+              if (queue === DEAD_LETTER_QUEUE) await this.failOperation(job.sourceName ?? '', job.data);
+              if (op !== null) await this.withOperation(op, (tx, at) => operations.markRunning(tx, op.operationId, at));
+              const result = await handler({ id: job.id, data: job.data, sourceQueue: job.sourceName });
+              if (op !== null) {
+                await this.withOperation(op, (tx, at) => operations.finish(tx, op.operationId, { status: 'succeeded', result }, at));
+              }
+              outcomes.push({ id: job.id, status: 'completed' });
+            } catch (error) {
+              // INV-86 К13: after the last attempt the operation is failed; before it, the job runs again.
+              try {
+                if (op !== null && isLastAttempt(job.retryCount, QUEUES[queue].retryLimit)) await this.failOperation(queue, job.data);
+              } catch (failError) {
+                jobLog.error({ event: 'jobs.error', error: safeErrorText(failError) });
+              }
+              jobLog.warn({
+                event: 'job.attempt-failed',
+                queue,
+                jobId: job.id,
+                companyId: companyIdOf(job.data),
+                attempt: job.retryCount + 1,
+                error: safeErrorText(error),
+              });
+              outcomes.push({ id: job.id, status: 'failed', output: { message: safeErrorText(error) } });
+            }
           }
-        } catch (error) {
-          // INV-86 К13: after the last attempt the operation is failed; before it, the job runs again.
-          if (op !== null && isLastAttempt(job.retryCount, QUEUES[queue].retryLimit)) await this.failOperation(queue, job.data);
-          jobLog.warn({
-            event: 'job.attempt-failed',
-            queue,
-            jobId: job.id,
-            companyId: companyIdOf(job.data),
-            attempt: job.retryCount + 1,
-            error: safeErrorText(error),
-          });
-          throw error;
-        }
-      });
+          return outcomes;
+        },
+      );
     }
     jobLog.log({ event: 'jobs.started', message: 'Background jobs started', queues: [...this.handlers.keys()] });
   }
@@ -202,6 +234,16 @@ export class Jobs {
   // The operation of `kind` of the company that is queued or running, else null (the state of a company, INV-86 К12).
   async activeOperationId(tx: JobTx, kind: string): Promise<string | null> {
     return operations.activeOperationId(tx, kind);
+  }
+
+  // The work of the day of the whole server (INV-221 т. 4): one jobs.cleanup and one audit.partitions for `today` (a
+  // day in Sofia time), whoever asks first. The id of the job is made of the queue and the day, so a second send of
+  // the day, also by another process or after a restart, adds nothing (pg-boss keeps a finished job for days).
+  async sendDaily(today: string): Promise<void> {
+    if (this.dailySent === today) return;
+    const boss = this.started();
+    for (const queue of DAILY_QUEUES) await boss.send(queue, null, { id: dailyJobId(queue, today) });
+    this.dailySent = today;
   }
 
   // Sends a job of a queue that runs by the clock now, for the routes of the test stack (INV-86 К15: "тестът я вика
