@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 // INV-161: "UI: номерация — началният номер се задава веднъж". This file: the screen of К1–К8 and К10, the whole app
 // (App) rendered in jsdom at /c/{companyId}/numbering, with the api answered by the MSW mocks of the contract of INV-160
-// (`sequencesHandlers` of shared/api/mocks/sequences.mocks.ts); a test replaces only the answer the mocks do not give
-// (403, 422, 500, a delay, issued documents) with `server.use`. К9 (StartNumberNotice) is in features/sequence-start/start-number-notice.test.tsx;
+// (`sequencesHandlers` of services/mocks/sequences.mocks.ts); a test replaces only the answer the mocks do not give
+// (403, 422, 500, a delay, issued documents) with `server.use`. К9 (StartNumberNotice) is in fragments/sequences/start-number-notice.test.tsx;
 // К11 (keyboard and axe in a browser) in e2e/numbering-browser.test.mjs; К12 in e2e/numbering-rules.test.mjs.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - the route /c/$companyId/numbering exists under the logged-in part of the app (routes/, `appRoute`) and shows
-//   `screens/numbering`; the login is replaced here: `hasSession` of shared/auth answers true, `accessToken` null;
+//   `screens/numbering`; the login is replaced here: `hasSession` of helpers/auth answers true, `accessToken` null;
 // - each sequence is a section named after its label (a <section> or role "group" with aria-labelledby/aria-label =
 //   "Фактури и известия", "Протоколи по чл. 117" or "Отчети за продажби");
 // - in a sequence without a start number: one text field (role "textbox"), prefilled with suggestedStartNumber, and the
@@ -20,10 +20,10 @@ import { getResponse, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { sequencesHandlers } from '../../shared/api/mocks/sequences.mocks';
+import { sequencesHandlers } from '../../services/mocks/sequences.mocks';
 
-vi.mock('../../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../shared/auth')>();
+vi.mock('../../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../helpers/auth/auth')>();
   return {
     ...actual,
     hasSession: async () => true,
@@ -311,14 +311,17 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
   });
 
   test('К1: when the sequences do not load, "Опитай пак", and it loads them again', async () => {
-    // The first GET fails; the next one is answered by the mocks.
+    // The GETs fail until „Опитай пак“ (the route asks the data ahead of the screen, INV-220, so the screen is not the
+    // first to ask); the one after it is answered by the mocks.
+    let failing = true;
     server.use(
-      http.get(SEQUENCES, () => apiError(500, 'INTERNAL_ERROR', 'Сървърът не отговори както трябва. Опитай пак.'), {
-        once: true,
-      }),
+      http.get(SEQUENCES, () =>
+        failing ? apiError(500, 'INTERNAL_ERROR', 'Сървърът не отговори както трябва. Опитай пак.') : undefined,
+      ),
     );
     await openScreen();
     const retry = await waitFor(() => screen.getByRole('button', { name: T.retry }), WAIT); // К1: при грешка „Опитай пак“
+    failing = false;
     await act(async () => {
       fireEvent.click(retry);
     });
@@ -334,7 +337,7 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
     await openScreen();
     await waitFor(() => expect(state.gets).toBeGreaterThan(0), WAIT);
     await waitFor(() => expect(document.querySelector('[aria-busy="true"], [data-slot="skeleton"]')).toBeNull(), WAIT);
-    const main = screen.getByRole('main');
+    const main = await screen.findByRole('main', undefined, WAIT); // the skeleton comes only after 200 ms (INV-220 К4)
     await waitFor(() => {
       const rest = squash(main.textContent).replace(squash(T.explanation), '');
       expect(rest.length, 'the empty state shows a message').toBeGreaterThan(0); // ADR-001 §13: PageState with `empty`

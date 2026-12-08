@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
-import { InvitationAccept } from '../../features/invitation-accept';
-import { LoginForm } from '../../features/login';
-import { hasSession, signOut } from '../../shared/auth';
-import { PageState } from '../../shared/components';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent, CardHeader } from '../../shared/ui/card';
-import { invitationScreenTexts } from './texts';
+import { InvitationAccept } from '../../fragments/team/invitation-accept';
+import { LoginForm } from '../../fragments/auth/login-form';
+import { hasSession, signOut } from '../../helpers/auth/auth';
+import { PageState } from '../../components/page-state';
+import { Button } from '../../components/button';
+import { Card, CardContent, CardHeader } from '../../components/card';
+import { t } from '../../i18n/t';
 
 interface InvitationScreenProps {
   readonly token: string;
@@ -58,11 +58,11 @@ export function InvitationScreen({ token }: InvitationScreenProps) {
   } else if (session === 'none') {
     body = (
       <>
-        <p className="text-muted-foreground">{invitationScreenTexts.loginFirst}</p>
+        <p className="text-muted-foreground">{t('invitationScreen.loginFirst')}</p>
         <LoginForm askMe={false} onLoggedIn={() => setSession('present')} />
         <Button asChild variant="link" size="sm" className="self-center px-0">
           <Link to="/register" search={{ redirect: path }}>
-            {invitationScreenTexts.register}
+            {t('invitationScreen.register')}
           </Link>
         </Button>
       </>
@@ -74,10 +74,10 @@ export function InvitationScreen({ token }: InvitationScreenProps) {
         {refused && (
           <div className="flex flex-wrap gap-2">
             <Button asChild>
-              <Link to="/">{invitationScreenTexts.toStart}</Link>
+              <Link to="/">{t('invitationScreen.toStart')}</Link>
             </Button>
             <Button type="button" variant="outline" onClick={() => void logout()}>
-              {invitationScreenTexts.logout}
+              {t('invitationScreen.logout')}
             </Button>
           </div>
         )}
@@ -89,7 +89,7 @@ export function InvitationScreen({ token }: InvitationScreenProps) {
     <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-12">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <h1 className="text-2xl font-extrabold tracking-tight">{invitationScreenTexts.title}</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">{t('invitationScreen.title')}</h1>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">{body}</CardContent>
       </Card>

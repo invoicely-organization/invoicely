@@ -71,6 +71,31 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
 ## Map
 
 - `apps/web`: React SPA built with Vite. Screens only; no business rules, no money math. (ADR-001 Frontend архитектура)
+  - The folders of `apps/web/src` (INV-220; ADR-001 §2): `app/` (the entry, the router, `routes/`), `i18n/` (`bg.json`,
+    `t.ts`), `services/` (the requests, one file per area; the generated client in `services/generated/`), `screens/`
+    (the screens of the menu), `fragments/<theme>/` (parts with behaviour: sections, modals, forms), `components/` (the
+    shared parts without data) and `helpers/` (shared functions: money, dates, IBAN, `auth/`, `api-error.ts`,
+    `use-company-id.ts`). A screen uses fragments; both use services, components, helpers and i18n; services use only
+    helpers; components and helpers use nothing above them (`.dependency-cruiser.mjs`, the rules `web-*`). No folder has
+    an `index.ts`: a file is imported by its own path (ESLint `invoicely/no-folder-index`).
+  - Texts: every Bulgarian text is a flat key of `i18n/bg.json` (`"area.name"`, a place as `{name}`, a count as
+    `{ "one": ..., "other": ... }` with `{n}`), read by `t(key, params)`, typed by the keys. Bulgarian text in JSX or in
+    `aria-label`, `title`, `placeholder`, `alt` fails the lint (`invoicely/no-bulgarian-text`); a key nobody uses fails
+    `i18n/t.test.ts`.
+  - Data (ADR-001 §4, §13; `services/query-client.ts`): fresh 1 minute (`FRESH_MS`), kept 30 minutes (`KEEP_MS`), the
+    chart and the reference lists fresh 1 hour (`REFERENCE_FRESH_MS`), `/me` and the workspace read once (`READ_ONCE`).
+    A link pointed at brings the file of its screen and its data: the router has `defaultPreload: 'intent'` and the
+    route's `loader` calls the `prefetch*` of the services. A skeleton shows only after 200 ms (`useSlow` of
+    `components/use-slow.ts`); a section with a title is `Section` of `components/section.tsx` (loading, empty, error,
+    data).
+  - Size (ADR-001 §15; `e2e/web-structure.test.mjs` builds with the settings of staging and fails over the limits): of
+    Supabase only the login (`@supabase/auth-js`, `helpers/auth/supabase-client.ts`); every screen is a file of its own
+    (`lazyRouteComponent`), the dashboard too; a modal with a form is asked at its opening
+    (`fragments/bank-accounts/lazy-bank-account-modal.tsx`), so are the panel of the menu of a firm
+    (`fragments/company-nav/company-nav-panel.tsx`) and the notifications (`toast` of `components/toast.ts`, never
+    `sonner` itself). A file of the first load takes a constant of the contract from `services/generated/model`, not
+    from `@invoicely/shared`, whose schemas bring zod. `fetch` is allowed only in `services` and `helpers/auth`; Radix
+    only in `components`; no redux, zustand, jotai or mobx (ESLint).
 - `apps/api`: NestJS. Thin handlers: validate, call `packages/domain` and `packages/db`, map the result.
   (ADR-002 Backend и API)
   - `apps/api/src/modules/<module>/`: one folder per module of ADR-011 that has code; another module imports it only
@@ -192,7 +217,7 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
     migrated database) and `check:reference-migrations` (static, in `pnpm test`).
 - `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes. The route registry is in
   `src/api/` (`routes.ts`); `pnpm contract:build` writes `openapi.json` and the Orval client
-  `apps/web/src/shared/api/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
+  `apps/web/src/services/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
   in "Договор" tasks (README, "Договор"). The counterparties (INV-132, `counterparties.ts`): the schemas, the rules the
   api and the mock share (`counterpartyAfterChanges` for a PATCH, `counterpartyIdTypeOf`, `counterpartyTypeOf`,
   `counterpartySearchTerms` with the transliteration of `transliteration.ts`), the countries of the EU (`countries.ts`).
@@ -201,30 +226,30 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
   the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a
   service that checks a value itself uses it too), `common/contract` (`expectMatchesContract`, and `unregisteredRoutes`:
   every route under `/api/v1` is in the registry, with no list of exceptions, INV-222).
-- `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client,
+- `apps/web/src/services`: `apiFetch` (the Orval mutator), `useIntent`, the query client,
   `useKeepApiAwake` (INV-221: the frame after login asks `GET /health` every 10 minutes while the tab is visible, so the
   api does not fall asleep; `apps/web/index.html` asks it once at once, before the app loads); `mocks/` holds
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
 - `apps/web/src/screens/app-layout`: the frame after login: the logo (a link to `/`), the switcher of the firm
-  (`features/company-switch`, INV-90: the pill of the firm of the address, its menu with the search through the
+  (`fragments/company-switch`, INV-90: the pill of the firm of the address, its menu with the search through the
   dashboard, „Всички фирми“ and the last opened firms, kept in the browser per user), on a screen of a firm its menu
-  (`CompanyNav` of `shared/components`, INV-109) and the avatar, whose menu holds the name, the email, „Кантора: {име}“
+  (`CompanyNav` of `fragments/company-nav`, INV-109) and the avatar, whose menu holds the name, the email, „Кантора: {име}“
   and „Изход“; one row over 980px, rows below (the `wide:` breakpoint of the theme), only „Меню“ under 768px. An
   address with an anchor shows its element once the screen draws it (`use-scroll-to-anchor.ts`).
-  The firm of the address is `useCompanyId()` of `entities/company`. A form with changes not saved asks before its page
-  is left: `UnsavedChangesGuard` of `shared/components` (the card of a firm uses it).
-- The menu of a firm (INV-109): every point and row is in `shared/components/company-nav-items.ts` (label, address,
+  The firm of the address is `useCompanyId()` of `helpers/use-company-id.ts`. A form with changes not saved asks before its page
+  is left: `UnsavedChangesGuard` of `components` (the card of a firm uses it).
+- The menu of a firm (INV-109): every point and row is in `fragments/company-nav/company-nav-items.ts` (label, address,
   place `bar`, `more` or `phone`, sentence, `enabled`, `phone`); the task that connects a section turns its row on.
-  „Още“ and „Меню“ are panels from the right (`shared/ui/sheet`). A firm opens on „Задачи“ (`companyHomePath`).
-- The parts of the lists (INV-109, `shared/components`): `DataTable` (TanStack Table; `empty` required; the skeleton
+  „Още“ and „Меню“ are panels from the right (`components/sheet`). A firm opens on „Задачи“ (`companyHomePath`).
+- The parts of the lists (INV-109, `components`): `DataTable` (TanStack Table; `empty` required; the skeleton
   after 200 ms; the error with the number of the request; virtual over 100 rows, `onLoadMore` near the end; the row
   „Общо“ from `totals` of the server; a row opens with a click or Enter; the search is `SearchField`), `MoneyCell` and
-  `StatusBadge`. A sum is shown only through `shared/format` (`formatMoney`, the one place that works on sums).
+  `StatusBadge`. A sum is shown only through `helpers/money` (`formatMoney`, the one place that works on sums).
 - `apps/web/.storybook` (INV-212): Storybook of the shared components, drawn by the theme and the fonts of the app
-  (`shared/ui/theme.css`, `shared/ui/fonts.ts`). A component of `shared/ui` is one file with its stories next to it
-  (`<name>.stories.tsx`, title `shared/ui/<Name>`; the pattern is `button.stories.tsx`); `shared/ui` has no common
+  (`components/theme.css`, `components/fonts.ts`). A component of `components` is one file with its stories next to it
+  (`<name>.stories.tsx`, title `components/<Name>`; the pattern is `button.stories.tsx`); `components` has no common
   `index`. A story keeps the lint rules of a screen (no arbitrary Tailwind value, no inline style), though it sits in
-  `shared/ui`. `apps/web/src/stories.test.tsx` shows every story of every `*.stories.tsx` and runs axe on it (a new
+  `components`. `apps/web/src/stories.test.tsx` shows every story of every `*.stories.tsx` and runs axe on it (a new
   file is in it by itself); `e2e/storybook.test.mjs` builds Storybook and runs axe with the contrast in Chromium
   (`e2e/support/storybook.mjs` builds, serves and opens a story; the browser tests of shared parts over their stories,
   as `e2e/shell-components-browser.test.mjs`, use it too, and in one run of `node --test` they share one build). The

@@ -11,7 +11,7 @@
 // - a FindingDraft: { checkCode, fingerprint, severity, source, entityType, entityId, period, details }, with
 //   details.missingFields the missing fields as the field names above, in the order of the task's table:
 //   name, eik, street, city, postalCode, country, vatNumber. The words on the card ("град, пощенски код") are made by
-//   the web from this list (texts.ts, ADR-001 §14) and are checked in the browser (e2e/scenarios/inv84-*.spec.ts).
+//   the web from this list (i18n/bg.json, ADR-001 §14) and are checked in the browser (e2e/scenarios/inv84-*.spec.ts).
 //   `message` is the text of the finding (ADR-003 §17 `findings.message`; ADR-010 правило 1 "обновява съобщението"):
 //   the task's "Текстът на картата". The api stores and returns it, the card shows it as it is, so the api and the
 //   screen cannot drift apart.

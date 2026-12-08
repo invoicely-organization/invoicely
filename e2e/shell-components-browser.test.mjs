@@ -1,10 +1,10 @@
 // INV-213: the shared parts of the top of the screen (Logo, IconButton, NavPills, FirmDot, FirmPill, PageHeader) in a
 // real browser (Playwright, ADR-001 §16), over their stories in the built Storybook: the real Tab, Enter and Space, the
 // visible focus, the widths of 375, 767 and 768 px, the places on the screen, and axe with the contrast. The unit tests
-// next to each component (apps/web/src/shared/ui/*.test.tsx) check the same criteria in jsdom where it can.
+// next to each component (apps/web/src/components/*.test.tsx) check the same criteria in jsdom where it can.
 //
 // Contract this test assumes (the stories are the examples of К15, so the test opens them by name):
-// - the titles are "shared/ui/<Name>" and the stories are the ones in STORIES below;
+// - the titles are "components/<Name>" and the stories are the ones in STORIES below;
 // - the links of the stories point to "#dashboard" (Logo, the link back of PageHeader) and "#dashboard", "#tasks",
 //   "#documents", "#sales" (the points of NavPills), so Enter on a link shows in location.hash;
 // - in NavPills/WithButton „Още“ and in FirmPill/WithFirm the pill flip `aria-expanded` on their action, so Enter and
@@ -22,16 +22,16 @@ const WIDE = { width: 1280, height: 800 };
 const PHONE = { width: 375, height: 812 }; // К7, К13
 const LONG = 'Много Дълго Име На Една Тестова Фирма За Проверка ЕООД'; // К10
 
-// К15: "в група „shared/ui“ има история за всеки вариант".
+// К15: "в група „components“ има история за всеки вариант".
 const STORIES = {
-  'shared/ui/Logo': ['AsLink', 'Text', 'Compact'],
-  'shared/ui/IconButton': ['Tones', 'WithDot', 'Pressed', 'Disabled'],
-  'shared/ui/NavPills': ['WithCurrent', 'WithButton', 'Narrow'],
-  'shared/ui/FirmDot': ['Colors'],
-  'shared/ui/FirmPill': ['WithFirm', 'AllFirms', 'LongName', 'Open'],
-  'shared/ui/PageHeader': ['TitleOnly', 'WithAction', 'Full', 'Narrow'],
+  'components/Logo': ['AsLink', 'Text', 'Compact'],
+  'components/IconButton': ['Tones', 'WithDot', 'Pressed', 'Disabled'],
+  'components/NavPills': ['WithCurrent', 'WithButton', 'Narrow'],
+  'components/FirmDot': ['Colors'],
+  'components/FirmPill': ['WithFirm', 'AllFirms', 'LongName', 'Open'],
+  'components/PageHeader': ['TitleOnly', 'WithAction', 'Full', 'Narrow'],
 };
-const NARROW = new Set(['shared/ui/NavPills:Narrow', 'shared/ui/PageHeader:Narrow']);
+const NARROW = new Set(['components/NavPills:Narrow', 'components/PageHeader:Narrow']);
 
 const activeText = (page) => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
 
@@ -52,7 +52,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
     else if (outDir) removeStorybookBuild(outDir);
   });
 
-  test('К15: the group "shared/ui" has a story for every variant of the six parts', () => {
+  test('К15: the group "components" has a story for every variant of the six parts', () => {
     const ids = new Set(storybook.stories().map((e) => e.id));
     const missing = Object.entries(STORIES).flatMap(([title, names]) =>
       names.map((name) => storyId(title, name)).filter((id) => !ids.has(id)),
@@ -61,7 +61,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К1: the logo is a white pill, the orange square behind on the top left, the black one in front on the bottom right', async () => {
-    const page = await open('shared/ui/Logo', 'Text');
+    const page = await open('components/Logo', 'Text');
     try {
       const seen = await page.evaluate(() => {
         const logo = document.querySelector('#storybook-root [data-slot="logo"]');
@@ -93,7 +93,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К2: with an address the logo is a link: Tab reaches it, the focus shows, Enter opens it', async () => {
-    const page = await open('shared/ui/Logo', 'AsLink');
+    const page = await open('components/Logo', 'AsLink');
     try {
       await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'A', 'Tab does not reach the logo (К2)');
@@ -108,8 +108,8 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К2: without an address the logo is text that Tab does not reach; the compact one is smaller and narrower', async () => {
-    const page = await open('shared/ui/Logo', 'Text');
-    const compactPage = await open('shared/ui/Logo', 'Compact');
+    const page = await open('components/Logo', 'Text');
+    const compactPage = await open('components/Logo', 'Compact');
     try {
       await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(() => document.activeElement === document.body), true, 'Tab reaches the logo without an address (К2)');
@@ -129,10 +129,10 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К3, К4: IconButton is round, has its name, three backgrounds, the dot top right, black when pressed, faded when off', async () => {
-    const tones = await open('shared/ui/IconButton', 'Tones');
-    const dot = await open('shared/ui/IconButton', 'WithDot');
-    const pressed = await open('shared/ui/IconButton', 'Pressed');
-    const disabled = await open('shared/ui/IconButton', 'Disabled');
+    const tones = await open('components/IconButton', 'Tones');
+    const dot = await open('components/IconButton', 'WithDot');
+    const pressed = await open('components/IconButton', 'Pressed');
+    const disabled = await open('components/IconButton', 'Disabled');
     try {
       const looks = await tones.locator('#storybook-root button').evaluateAll((els) =>
         els.map((el) => ({
@@ -174,7 +174,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К5: the five points in one white pill, „Задачи“ black with white text and aria-current="page"', async () => {
-    const page = await open('shared/ui/NavPills', 'WithCurrent');
+    const page = await open('components/NavPills', 'WithCurrent');
     try {
       const nav = page.getByRole('navigation', { name: 'Меню на фирмата' });
       assert.equal(await nav.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)', 'the menu is not one white pill (К5)');
@@ -194,7 +194,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К6: Tab goes through the points in order with a visible focus; Enter opens a link; Enter and Space work „Още“', async () => {
-    const page = await open('shared/ui/NavPills', 'WithButton');
+    const page = await open('components/NavPills', 'WithButton');
     try {
       const order = [];
       for (let i = 0; i < 5; i += 1) {
@@ -219,7 +219,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К7: at 375 px the pill scrolls inside itself, the page does not scroll sideways, the current point is in sight', async () => {
-    const page = await open('shared/ui/NavPills', 'Narrow', PHONE);
+    const page = await open('components/NavPills', 'Narrow', PHONE);
     try {
       const nav = page.getByRole('navigation');
       const seen = await nav.evaluate((el) => ({ scrolls: el.scrollWidth > el.clientWidth, left: el.scrollLeft }));
@@ -233,7 +233,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К8: the eight dots are small rounded squares in eight different colours', async () => {
-    const page = await open('shared/ui/FirmDot', 'Colors');
+    const page = await open('components/FirmDot', 'Colors');
     try {
       const dots = await page.locator('#storybook-root [data-slot="firm-dot"]').evaluateAll((els) =>
         els.map((el) => ({ bg: getComputedStyle(el).backgroundColor, radius: Number.parseFloat(getComputedStyle(el).borderRadius), w: el.offsetWidth, h: el.offsetHeight, hidden: el.getAttribute('aria-hidden') })),
@@ -247,8 +247,8 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К9: FirmPill with a firm: the dot, the name, the arrow; „Всички фирми“ without the dot; Enter and Space call it', async () => {
-    const page = await open('shared/ui/FirmPill', 'WithFirm');
-    const all = await open('shared/ui/FirmPill', 'AllFirms');
+    const page = await open('components/FirmPill', 'WithFirm');
+    const all = await open('components/FirmPill', 'AllFirms');
     try {
       const pill = page.getByRole('button', { name: 'Фирма А ЕООД' });
       assert.equal(await pill.locator('[data-slot="firm-dot"]').count(), 1, 'no FirmDot in the pill (К9)');
@@ -274,7 +274,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К10: a long name is cut with „…“ on one line, read whole and shown whole on hover', async () => {
-    const page = await open('shared/ui/FirmPill', 'LongName');
+    const page = await open('components/FirmPill', 'LongName');
     try {
       const pill = page.getByRole('button', { name: LONG });
       assert.equal(await pill.count(), 1, 'the screen reader does not read the whole name (К10)');
@@ -294,7 +294,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К11: a big title, the muted line under it, the button to the right at the height of the title, one h1', async () => {
-    const page = await open('shared/ui/PageHeader', 'WithAction');
+    const page = await open('components/PageHeader', 'WithAction');
     try {
       assert.equal(await page.locator('#storybook-root h1').count(), 1, 'the title is not the only h1 (К11)');
       const title = page.getByRole('heading', { level: 1, name: 'Табло' });
@@ -317,8 +317,8 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
   });
 
   test('К12: the link back „Табло“ is above the title, with an arrow to the left, and Enter opens it; alone, only the title', async () => {
-    const page = await open('shared/ui/PageHeader', 'Full');
-    const alone = await open('shared/ui/PageHeader', 'TitleOnly');
+    const page = await open('components/PageHeader', 'Full');
+    const alone = await open('components/PageHeader', 'TitleOnly');
     try {
       const back = page.getByRole('link', { name: 'Табло' });
       const [link, arrow, title] = await Promise.all([box(back), box(back.locator('svg')), box(page.locator('#storybook-root h1'))]);
@@ -340,7 +340,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
 
   test('К13: under 768 px the actions go under the title and the page does not scroll sideways; at 768 px they are to the right', async () => {
     for (const viewport of [PHONE, { width: 767, height: 800 }]) {
-      const page = await open('shared/ui/PageHeader', 'Narrow', viewport);
+      const page = await open('components/PageHeader', 'Narrow', viewport);
       try {
         const [title, actions] = await Promise.all([box(page.locator('#storybook-root h1')), box(page.getByRole('button').last())]);
         assert.ok(actions.top >= title.bottom, `at ${viewport.width} px the actions are not under the title (К13)`);
@@ -349,7 +349,7 @@ describe('INV-213: the shared parts of the top of the screen, in the built Story
         await page.close();
       }
     }
-    const wide = await open('shared/ui/PageHeader', 'Narrow', { width: 768, height: 800 });
+    const wide = await open('components/PageHeader', 'Narrow', { width: 768, height: 800 });
     try {
       const [title, actions] = await Promise.all([box(wide.locator('#storybook-root h1')), box(wide.getByRole('button').last())]);
       assert.ok(actions.top < title.bottom && actions.left > title.left, 'at 768 px the actions are not to the right of the title (К13)');

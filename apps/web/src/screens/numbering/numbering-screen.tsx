@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router';
-import { CompanyNoAccess, companyTexts, isNoAccess, useCompany } from '../../entities/company';
-import { useSequences } from '../../entities/sequence';
-import { PageState } from '../../shared/components';
-import { PageHeader } from '../../shared/ui/page-header';
-import { numberingScreenTexts } from './texts';
-import { SequenceRow } from './sequence-row';
+import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
+import { useCompany } from '../../services/companies';
+import { useSequences } from '../../services/sequences';
+import { PageState } from '../../components/page-state';
+import { PageHeader } from '../../components/page-header';
+import { SequenceRow } from '../../fragments/sequences/sequence-row';
+import { t } from '../../i18n/t';
 
 interface NumberingScreenProps {
   readonly companyId: string;
@@ -22,14 +23,14 @@ export function NumberingScreen({ companyId }: NumberingScreenProps) {
   if (isNoAccess(company.error) || isNoAccess(sequences.error)) return <CompanyNoAccess />;
 
   let body;
-  if (sequences.isError) {
+  if (sequences.isError && sequences.data === undefined) {
     body = (
-      <PageState kind="error" title={numberingScreenTexts.loadError} onRetry={() => void sequences.refetch()} />
+      <PageState kind="error" title={t('numberingScreen.loadError')} onRetry={() => void sequences.refetch()} />
     );
   } else if (sequences.data === undefined) {
     body = <PageState kind="loading" />;
   } else if (sequences.data.items.length === 0) {
-    body = <PageState kind="empty" title={numberingScreenTexts.empty} />;
+    body = <PageState kind="empty" title={t('numberingScreen.empty')} />;
   } else {
     body = (
       <div className="flex flex-col gap-4">
@@ -43,11 +44,11 @@ export function NumberingScreen({ companyId }: NumberingScreenProps) {
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
-        back={<Link to="/">{companyTexts.back}</Link>}
-        title={numberingScreenTexts.title}
+        back={<Link to="/">{t('company.back')}</Link>}
+        title={t('numberingScreen.title')}
         description={company.data?.name}
       />
-      <p className="text-muted-foreground">{numberingScreenTexts.explanation}</p>
+      <p className="text-muted-foreground">{t('numberingScreen.explanation')}</p>
       {body}
     </section>
   );

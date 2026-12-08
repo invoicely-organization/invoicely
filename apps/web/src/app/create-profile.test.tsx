@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // INV-211 "Вход и първи вход: „Създай профил“ и „Добави първата си фирма“": К1, К2 and К10 on the login and the
 // registration, the whole app (App) rendered in jsdom without a session; the request to Supabase Auth is the mock of
-// shared/auth (`signUp`). The same against the real local stack (the real Auth, the mailbox, the places on the screen)
+// helpers/auth (`signUp`). The same against the real local stack (the real Auth, the mailbox, the places on the screen)
 // is in e2e/scenarios/inv211-parvi-vhod.spec.ts; К3–К7 and К11 are in screens/first-company/first-company-screen.test.tsx.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ReactElement } from 'react';
@@ -12,8 +12,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const signUp = vi.fn(async () => ({ kind: 'sent' as const }));
 
-vi.mock('../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../shared/auth')>();
+vi.mock('../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../helpers/auth/auth')>();
   return { ...actual, hasSession: async () => false, accessToken: async () => null, sessionEmail: async () => null, signUp };
 });
 
@@ -83,24 +83,14 @@ async function register(password: string): Promise<void> {
 
 const classes = (el: Element) => el.className.split(/\s+/);
 
-// The buttons of the page that carry the main colour (the token `primary`, shared/ui/button `default`).
+// The buttons of the page that carry the main colour (the token `primary`, components/button `default`).
 function orange(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('main button, main a')].filter((el) => classes(el).includes('bg-primary'));
 }
 
-// The string literals of every texts.ts of apps/web/src (ADR-001 §14: the texts of the screens are there).
+// The texts of the app (ADR-001 §14: they are the values of i18n/bg.json), as written in the file.
 function textsOfTheApp(): string {
-  const src = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const files: string[] = [];
-  const walk = (dir: string) => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, e.name);
-      if (e.isDirectory()) walk(p);
-      else if (e.name === 'texts.ts') files.push(p);
-    }
-  };
-  walk(src);
-  return files.map((f) => readFileSync(f, 'utf8')).join('\n');
+  return readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'i18n', 'bg.json'), 'utf8');
 }
 
 // The frame of К10: on the grey canvas only the logo, no menu and no avatar.
@@ -127,9 +117,9 @@ test('К1: on the login the link to the registration is "Създай профи
 test('К1: "Регистрация" and "Регистрирай се" are nowhere in the texts of the app', () => {
   const texts = textsOfTheApp();
   for (const old of [T.oldLink, T.oldSubmit]) {
-    expect(texts).not.toMatch(new RegExp(`(['"\`])${old}\\1`));
+    expect(texts).not.toContain(`"${old}"`);
   }
-  expect(texts).toMatch(new RegExp(`(['"\`])${T.createProfile}\\1`));
+  expect(texts).toContain(`"${T.createProfile}"`);
 });
 
 test('К2: "Мария Тестова", a new email and a password of 8 characters with "Създай профил" show "Пратихме ти писмо на {имейл}. Потвърди имейла и влез."', async () => {

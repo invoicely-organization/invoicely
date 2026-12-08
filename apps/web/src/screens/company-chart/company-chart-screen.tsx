@@ -1,8 +1,8 @@
-import { chartAccountTexts, useChartAccounts } from '../../entities/chart-account';
-import { CompanySection } from '../../entities/company';
-import { Card, CardContent } from '../../shared/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../shared/ui/table';
-import { companyChartTexts as t } from './texts';
+import { useChartAccounts } from '../../services/chart-accounts';
+import { CompanySection } from '../../fragments/company/company-section';
+import { Card, CardContent } from '../../components/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/table';
+import { t } from '../../i18n/t';
 
 interface CompanyChartScreenProps {
   readonly companyId: string;
@@ -17,11 +17,11 @@ export function CompanyChartScreen({ companyId }: CompanyChartScreenProps) {
     <CompanySection
       companyId={companyId}
       section="chart"
-      title={t.title}
-      description={t.description}
+      title={t('companyChart.title')}
+      description={t('companyChart.description')}
       query={accounts}
-      loadError={t.loadError}
-      empty={t.empty}
+      loadError={t('companyChart.loadError')}
+      empty={t('companyChart.empty')}
       isEmpty={(data) => data.items.length === 0}
     >
       {(data) => (
@@ -30,10 +30,10 @@ export function CompanyChartScreen({ companyId }: CompanyChartScreenProps) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead scope="col">{t.code}</TableHead>
-                  <TableHead scope="col">{t.name}</TableHead>
-                  <TableHead scope="col">{t.type}</TableHead>
-                  <TableHead scope="col">{t.napCode}</TableHead>
+                  <TableHead scope="col">{t('companyChart.code')}</TableHead>
+                  <TableHead scope="col">{t('companyChart.name')}</TableHead>
+                  <TableHead scope="col">{t('companyChart.type')}</TableHead>
+                  <TableHead scope="col">{t('companyChart.napCode')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -41,8 +41,8 @@ export function CompanyChartScreen({ companyId }: CompanyChartScreenProps) {
                   <TableRow key={account.id}>
                     <TableCell className="font-mono">{account.code}</TableCell>
                     <TableCell className="whitespace-normal">{account.name}</TableCell>
-                    <TableCell>{chartAccountTexts.types[account.accountType]}</TableCell>
-                    <TableCell className="font-mono">{account.napAccountCode ?? t.noNapCode}</TableCell>
+                    <TableCell>{t(`chartAccount.types.${account.accountType}`)}</TableCell>
+                    <TableCell className="font-mono">{account.napAccountCode ?? t('companyChart.noNapCode')}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

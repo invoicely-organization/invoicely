@@ -1,13 +1,13 @@
 // INV-215: FilterChip, Segmented, SearchField and Popover in a real browser, over the built Storybook (Playwright,
 // ADR-001 §16, §17): what jsdom cannot see. К1–К11 (the look, the geometry, the real keys and mouse), К12 (every story
 // with the keyboard only) and К13 (the stories). The behaviour is tested next to the components
-// (apps/web/src/shared/ui/*.test.tsx); К14 statically in e2e/filter-components-rules.test.mjs. К12 "axe няма нарушения
+// (apps/web/src/components/*.test.tsx); К14 statically in e2e/filter-components-rules.test.mjs. К12 "axe няма нарушения
 // „serious“ или „critical“ в нито една история" is the common test of every story: К4 of e2e/storybook.test.mjs (in
 // Chromium, with the contrast) and of apps/web/src/stories.test.tsx (jsdom); a new file of stories is in both by itself.
 //
 // Contract this test assumes:
-// - the stories have the titles "shared/ui/FilterChip", "shared/ui/Segmented", "shared/ui/SearchField",
-//   "shared/ui/Popover" and the names in STORIES below (the export names of the story files, as Storybook shows them);
+// - the stories have the titles "components/FilterChip", "components/Segmented", "components/SearchField",
+//   "components/Popover" and the names in STORIES below (the export names of the story files, as Storybook shows them);
 // - the stories keep their state as a screen would: a click on a chip or a part chooses it, the trigger opens the panel;
 // - the stories „Selected“ and „Narrow Screen“ of FilterChip are the filters of Д1 („Всички“, „Приходи“, „Разходи“ …,
 //   one chosen); „Open Left“ and „Open Right“ have the trigger at the left and at the right edge of the page.
@@ -19,25 +19,25 @@ import { buildStorybook, removeStorybookBuild, sameColour, serveStorybook } from
 
 // К13: a story for every variant, with the words of the criterion next to each name.
 const STORIES = {
-  'shared/ui/FilterChip': [
+  'components/FilterChip': [
     'Default', // обикновен
     'With Count', // с брой
     'Selected', // избран
     'Disabled', // изключен
     'Narrow Screen', // няколко на тесен екран
   ],
-  'shared/ui/Segmented': [
+  'components/Segmented': [
     'Two Parts', // две части
     'Three Parts', // три части
     'Tabs', // табове
     'Wide', // широк
     'With Disabled Part', // с изключена част
   ],
-  'shared/ui/SearchField': [
+  'components/SearchField': [
     'Empty', // празно
     'With Text', // с текст и бутон за изчистване
   ],
-  'shared/ui/Popover': [
+  'components/Popover': [
     'Closed', // затворен
     'Open Left', // отворен вляво
     'Open Right', // отворен вдясно
@@ -91,7 +91,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
     else if (outDir) removeStorybookBuild(outDir);
   });
 
-  test('К13: Storybook has a story for every variant of the four components in the group "shared/ui"', () => {
+  test('К13: Storybook has a story for every variant of the four components in the group "components"', () => {
     for (const [title, names] of Object.entries(STORIES)) {
       const shown = sb.storiesOf(title).map((e) => e.name);
       for (const name of names) assert.ok(shown.includes(name), `no story "${name}" in "${title}": ${shown.join(', ')} (К13)`);
@@ -99,7 +99,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К1: the chip „Разходи 14“ is a white pill with the label and the count in digits of one width', async () => {
-    const page = await open('shared/ui/FilterChip', 'With Count');
+    const page = await open('components/FilterChip', 'With Count');
     const chip = page.getByRole('button', { name: /Разходи/ });
     const seen = await chip.evaluate((el) => {
       const css = getComputedStyle(el);
@@ -120,7 +120,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К2: the chosen chip is black with white text; Enter and Space choose a chip', async () => {
-    const page = await open('shared/ui/FilterChip', 'Selected');
+    const page = await open('components/FilterChip', 'Selected');
     const chosen = page.locator('#storybook-root button[aria-pressed="true"]');
     assert.equal(await chosen.count(), 1, 'the story „Selected“ has not exactly one chosen chip');
     const css = await chosen.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
@@ -140,7 +140,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К2: the disabled chip is faded and takes no click', async () => {
-    const page = await open('shared/ui/FilterChip', 'Disabled');
+    const page = await open('components/FilterChip', 'Disabled');
     const chip = page.locator('#storybook-root button[disabled]').first();
     assert.equal(await chip.count(), 1, 'the story „Disabled“ has no disabled chip');
     const before = await chip.getAttribute('aria-pressed');
@@ -152,7 +152,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К3: at 375 px the chips go on to a second row and the page does not scroll sideways', async () => {
-    const page = await open('shared/ui/FilterChip', 'Narrow Screen', PHONE);
+    const page = await open('components/FilterChip', 'Narrow Screen', PHONE);
     const seen = await page.evaluate(() => ({
       tops: [...document.querySelectorAll('#storybook-root button')].map((b) => Math.round(b.getBoundingClientRect().top)),
       rights: [...document.querySelectorAll('#storybook-root button')].map((b) => b.getBoundingClientRect().right),
@@ -167,7 +167,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К4: „Разход“ / „Приход“ is one pill of two parts; the chosen „Разход“ is black with white text', async () => {
-    const page = await open('shared/ui/Segmented', 'Two Parts');
+    const page = await open('components/Segmented', 'Two Parts');
     const group = page.getByRole('group');
     const seen = await group.evaluate((el) => {
       const css = getComputedStyle(el);
@@ -193,7 +193,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К5: the tabs are on grey, and the real arrows, Home and End move the choice and the focus', async () => {
-    const page = await open('shared/ui/Segmented', 'Tabs');
+    const page = await open('components/Segmented', 'Tabs');
     const list = page.getByRole('tablist');
     assertColor(await list.evaluate((el) => getComputedStyle(el).backgroundColor), SURFACE_2, 'the tabs are not on grey (К5)');
     const tabs = page.getByRole('tab');
@@ -216,7 +216,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К6: the wide Segmented takes the whole width and its parts are equal', async () => {
-    const page = await open('shared/ui/Segmented', 'Wide');
+    const page = await open('components/Segmented', 'Wide');
     const seen = await page.getByRole('group').evaluate((el) => ({
       width: el.getBoundingClientRect().width,
       container: el.parentElement.getBoundingClientRect().width,
@@ -229,7 +229,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К7: SearchField is a white pill with the magnifier on the left of the field', async () => {
-    const page = await open('shared/ui/SearchField', 'Empty');
+    const page = await open('components/SearchField', 'Empty');
     const input = page.getByRole('searchbox', { name: 'Търси фирма или ЕИК' });
     const seen = await input.evaluate((el) => {
       const pill = el.parentElement;
@@ -252,7 +252,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К8: with text, the one clear button is on the right (the browser shows no clear button of its own)', async () => {
-    const page = await open('shared/ui/SearchField', 'With Text');
+    const page = await open('components/SearchField', 'With Text');
     const input = page.getByRole('searchbox');
     const clear = page.getByRole('button', { name: 'Изчисти търсенето' });
     const [field, button] = [await box(input), await box(clear)];
@@ -274,7 +274,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К9: the open panel is white, rounded, with a soft shadow, under its button', async () => {
-    const page = await open('shared/ui/Popover', 'Closed');
+    const page = await open('components/Popover', 'Closed');
     const trigger = page.locator('#storybook-root button[aria-haspopup="dialog"]');
     assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
     assert.equal(await page.getByRole('dialog').count(), 0, 'the closed panel is in the page (К9)');
@@ -296,7 +296,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К10: Esc closes the panel and gives the focus back; a click inside keeps it open, a click outside closes it', async () => {
-    const page = await open('shared/ui/Popover', 'Closed');
+    const page = await open('components/Popover', 'Closed');
     const trigger = page.locator('#storybook-root button[aria-haspopup="dialog"]');
     const panel = page.getByRole('dialog');
     await trigger.click();
@@ -324,7 +324,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
 
   test('К11: „вляво“ aligns the left edges, „вдясно“ the right edges', async () => {
     for (const [name, edge] of [['Open Left', 'left'], ['Open Right', 'right']]) {
-      const page = await open('shared/ui/Popover', name);
+      const page = await open('components/Popover', name);
       const trigger = page.locator('#storybook-root button[aria-haspopup="dialog"]');
       const panel = page.getByRole('dialog');
       await panel.waitFor();
@@ -336,7 +336,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
 
   test('К11: at 375 px the panel stays inside the window and the page does not scroll sideways', async () => {
     for (const name of ['Open Left', 'Open Right', 'Long Content']) {
-      const page = await open('shared/ui/Popover', name, PHONE);
+      const page = await open('components/Popover', name, PHONE);
       const panel = page.getByRole('dialog');
       await panel.waitFor();
       const p = await box(panel);
@@ -348,7 +348,7 @@ describe('INV-215: the filter components in the built Storybook', () => {
   });
 
   test('К11: content higher than the panel scrolls inside it', async () => {
-    const page = await open('shared/ui/Popover', 'Long Content');
+    const page = await open('components/Popover', 'Long Content');
     const panel = page.getByRole('dialog');
     await panel.waitFor();
     const seen = await panel.evaluate((el) => ({

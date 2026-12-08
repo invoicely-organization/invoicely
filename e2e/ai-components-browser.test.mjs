@@ -1,7 +1,7 @@
 // INV-216: AiLine and AiBox in a real browser (Playwright, ADR-001 §16, §17), over their stories in the built Storybook:
 // the colours, the sizes and the places on the screen, the wrapping, the widths of 1280 and 375 px, the keyboard, axe
 // with the contrast. К1–К9. The parts, the heading and the variants are also tested next to the components in jsdom
-// (apps/web/src/shared/ui/ai-line.test.tsx, ai-box.test.tsx); К9 on the code is e2e/ai-components-rules.test.mjs.
+// (apps/web/src/components/ai-line.test.tsx, ai-box.test.tsx); К9 on the code is e2e/ai-components-rules.test.mjs.
 //
 // The look is compared with the values of the prototype, not with theme.css, so a change of the theme cannot pass
 // unseen: invoicely-knowledge, prototype/html/invoicly-prototype.html, lines 11–26 (--surface-2 #f4f5f8, --ink
@@ -10,7 +10,7 @@
 // `.warn`: the soft yellow and the heading in --warn).
 //
 // Contract this test assumes:
-// - the stories have the titles "shared/ui/AiLine" and "shared/ui/AiBox" and the export names in STORIES below;
+// - the stories have the titles "components/AiLine" and "components/AiBox" and the export names in STORIES below;
 // - AiLine/Short shows „AI: фирмата е получател, значи е разход“; AiLine/Long one line longer than its column;
 //   AiLine/TwoLines two lines one under the other;
 // - AiBox/Default is the grey box „AI: Необичайна сума“ with „Сумата е 3 пъти над обичайната за този доставчик.“;
@@ -39,14 +39,14 @@ const WARN_SOFT = [250, 239, 212];
 const SMALL_TEXT = 13.5;
 const BOX_RADIUS = 14;
 
-// К8: "в група „shared/ui“ има история за всеки вариант", with the words of the criterion next to each name.
+// К8: "в група „components“ има история за всеки вариант", with the words of the criterion next to each name.
 const STORIES = {
-  'shared/ui/AiLine': [
+  'components/AiLine': [
     'Short', // кратък текст
     'Long', // дълъг текст
     'TwoLines', // два реда един под друг
   ],
-  'shared/ui/AiBox': [
+  'components/AiBox': [
     'Default', // обикновена
     'Signal', // сигнал
     'WithActions', // с бутони
@@ -54,7 +54,7 @@ const STORIES = {
     'NarrowScreen', // тесен екран
   ],
 };
-const NARROW = new Set(['shared/ui/AiBox:NarrowScreen']);
+const NARROW = new Set(['components/AiBox:NarrowScreen']);
 
 // The boxes of the lines of the text inside `locator`, as the browser laid them out.
 const textLines = (locator) =>
@@ -92,7 +92,7 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
     else if (outDir) removeStorybookBuild(outDir);
   });
 
-  test('К8: the group "shared/ui" has a story for every variant of AiLine and AiBox', () => {
+  test('К8: the group "components" has a story for every variant of AiLine and AiBox', () => {
     const ids = new Set(storybook.stories().map((e) => e.id));
     const missing = Object.entries(STORIES).flatMap(([title, names]) =>
       names.map((name) => storyId(title, name)).filter((id) => !ids.has(id)),
@@ -101,7 +101,7 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
   });
 
   test('К1: one line: the orange spark in front, the small muted text next to it, and a screen reader reads only the text', async () => {
-    const page = await open('shared/ui/AiLine', 'Short');
+    const page = await open('components/AiLine', 'Short');
     try {
       const line = page.locator('#storybook-root [data-slot="ai-line"]');
       assert.equal(await line.count(), 1, 'the story Short does not show one AiLine (К1)');
@@ -125,7 +125,7 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
 
   test('К2: a longer text wraps under the start of the text, the spark stays at the top on the left; at 375 px no sideways scroll', async () => {
     for (const viewport of [WIDE, PHONE]) {
-      const page = await open('shared/ui/AiLine', 'Long', viewport);
+      const page = await open('components/AiLine', 'Long', viewport);
       try {
         const line = page.locator('#storybook-root [data-slot="ai-line"]');
         const spark = line.locator('svg');
@@ -151,7 +151,7 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
   test('К3: two lines one under the other: the sparks in one column, the texts in one column, the same gap at any width', async () => {
     const gaps = [];
     for (const viewport of [WIDE, PHONE]) {
-      const page = await open('shared/ui/AiLine', 'TwoLines', viewport);
+      const page = await open('components/AiLine', 'TwoLines', viewport);
       try {
         const lines = page.locator('#storybook-root [data-slot="ai-line"]');
         assert.equal(await lines.count(), 2, 'the story TwoLines does not show two lines (К3)');
@@ -173,7 +173,7 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
   });
 
   test('К4: the ordinary box is grey with rounded corners: the spark, the bold heading „AI: Необичайна сума“ and the text under it', async () => {
-    const page = await open('shared/ui/AiBox', 'Default');
+    const page = await open('components/AiBox', 'Default');
     try {
       const aiBox = page.locator('#storybook-root [data-slot="ai-box"]');
       assert.ok(sameColour(await style(aiBox, 'background-color'), SURFACE_2), `the box is not the grey ${SURFACE_2} (К4)`);
@@ -198,7 +198,7 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
   });
 
   test('К5: the signal is the soft yellow with the heading in the colour of a warning, and the heading starts with words', async () => {
-    const page = await open('shared/ui/AiBox', 'Signal');
+    const page = await open('components/AiBox', 'Signal');
     try {
       const aiBox = page.locator('#storybook-root [data-slot="ai-box"]');
       assert.ok(sameColour(await style(aiBox, 'background-color'), WARN_SOFT), `the signal is not the soft yellow ${WARN_SOFT} (К5)`);
@@ -212,7 +212,7 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
 
   test('К6: „Наред е“ and „Защо е наред?“ are under the text, in one row in their order; at 375 px one under the other', async () => {
     for (const [name, viewport, row] of [['WithActions', WIDE, true], ['WithActions', PHONE, false], ['NarrowScreen', PHONE, false]]) {
-      const page = await open('shared/ui/AiBox', name, viewport);
+      const page = await open('components/AiBox', name, viewport);
       try {
         const aiBox = page.locator('#storybook-root [data-slot="ai-box"]');
         const buttons = aiBox.getByRole('button');
@@ -237,7 +237,7 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
   });
 
   test('К6: without text the box shows only its heading', async () => {
-    const page = await open('shared/ui/AiBox', 'WithoutText');
+    const page = await open('components/AiBox', 'WithoutText');
     try {
       const aiBox = page.locator('#storybook-root [data-slot="ai-box"]');
       assert.equal(await aiBox.getByRole('heading').count(), 1, 'the box without text has no heading (К6)');
@@ -266,14 +266,14 @@ describe('INV-216: AiLine and AiBox in the built Storybook', () => {
 
   test('К7: the muted text is at least 4.5:1 on the grey and on the yellow box, and so are the text and the heading of each', async () => {
     const colours = {};
-    let page = await open('shared/ui/AiLine', 'Short');
+    let page = await open('components/AiLine', 'Short');
     try {
       colours.muted = await style(page.locator('#storybook-root [data-slot="ai-line"]'), 'color');
     } finally {
       await page.close();
     }
     for (const name of ['Default', 'Signal']) {
-      page = await open('shared/ui/AiBox', name);
+      page = await open('components/AiBox', name);
       try {
         const aiBox = page.locator('#storybook-root [data-slot="ai-box"]');
         colours[name] = {

@@ -1,8 +1,8 @@
 // INV-90 „Превключвам фирма от падащо меню горе“: the switcher of the firm in the top bar, for S-16, S-06 step 6 and
 // e2e/scenarios/inv90-prevklyuchvatel.spec.ts. Texts exactly as in the task.
 //
-// Contract these helpers assume: the switcher is the pill of shared/ui FirmPill in the top bar (role "banner"), a
-// button with aria-haspopup="dialog"; its menu is the floating panel of shared/ui Popover (role "dialog") with the
+// Contract these helpers assume: the switcher is the pill of components FirmPill in the top bar (role "banner"), a
+// button with aria-haspopup="dialog"; its menu is the floating panel of components Popover (role "dialog") with the
 // search field „Търси фирма или ЕИК“ (role "searchbox"), the row „Всички фирми“ and a list per group, named by its label
 // („Последно отворени“, „Фирми“), with one button per firm.
 import { expect, type Locator, type Page } from '@playwright/test';

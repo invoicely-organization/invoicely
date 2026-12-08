@@ -6,8 +6,8 @@
 // file; `before` below runs `pnpm --filter @invoicely/web build-storybook` and a failed build fails every test here.
 //
 // Contract this test assumes:
-// - a story has the title "shared/ui/<Name>", so the sidebar has the group "shared/ui";
-// - the classes bg-firm-1 … bg-firm-8 and bg-hot are shown by the stories with the title "shared/ui/Theme" (no
+// - a story has the title "components/<Name>", so the sidebar has the group "components";
+// - the classes bg-firm-1 … bg-firm-8 and bg-hot are shown by the stories with the title "components/Theme" (no
 //   component uses them yet, and Tailwind makes a class only for a name it finds in a file);
 // - the variants of Button and Badge are the keys of `variant` (and `size`) in the cva of button.tsx and badge.tsx.
 // The functions passed to page.evaluate run in the browser, where these globals exist:
@@ -62,9 +62,9 @@ const FIRM = ['#ab413e', '#9a5600', '#687100', '#00804c', '#007e8f', '#116bb5', 
 // К6: "преливка от #c4511a към #b04617".
 const HOT = ['#c4511a', '#b04617'];
 
-// The classes of every choice of a cva group (`variant: { default: '…', … }`) in a component of shared/ui.
+// The classes of every choice of a cva group (`variant: { default: '…', … }`) in a component of components.
 function cvaChoices(file, group) {
-  const src = readFileSync(join(webSrc, 'shared/ui', file), 'utf8');
+  const src = readFileSync(join(webSrc, 'components', file), 'utf8');
   const block = new RegExp(`\\b${group}: \\{([^}]*)\\}`).exec(src);
   assert.ok(block, `${file} has no cva group "${group}"`);
   const choices = [...block[1].matchAll(/(\w+): '([^']*)'/g)].map((m) => ({ name: m[1], classes: m[2].split(/\s+/) }));
@@ -108,7 +108,7 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
     else if (outDir) removeStorybookBuild(outDir);
   });
 
-  test('К1: `pnpm --filter @invoicely/web storybook` starts Storybook with the group "shared/ui" holding Button and Badge', async () => {
+  test('К1: `pnpm --filter @invoicely/web storybook` starts Storybook with the group "components" holding Button and Badge', async () => {
     const port = await freePort();
     // The last --port wins over the one in the script; --ci opens no browser and asks nothing.
     const { child: dev } = await serve([...WEB, 'storybook', '--ci', '--port', String(port)], root, `http://127.0.0.1:${port}/index.json`);
@@ -117,15 +117,15 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
       assert.equal(manager.status, 200, 'Storybook does not open'); // К1 "Storybook се отваря"
       const live = await (await fetch(`http://127.0.0.1:${port}/index.json`)).json();
       const titles = new Set(Object.values(live.entries).map((e) => e.title));
-      assert.ok(titles.has('shared/ui/Button'), `no "Button" in the group "shared/ui": ${[...titles].join(', ')}`); // К1
-      assert.ok(titles.has('shared/ui/Badge'), `no "Badge" in the group "shared/ui": ${[...titles].join(', ')}`); // К1
+      assert.ok(titles.has('components/Button'), `no "Button" in the group "components": ${[...titles].join(', ')}`); // К1
+      assert.ok(titles.has('components/Badge'), `no "Badge" in the group "components": ${[...titles].join(', ')}`); // К1
     } finally {
       stop(dev);
     }
   });
 
   test('К2: the stories of Button show every variant and every size of button.tsx', async () => {
-    const shown = await classListsOf('shared/ui/Button', 'button');
+    const shown = await classListsOf('components/Button', 'button');
     const has = (classes) => shown.some((list) => classes.every((c) => list.includes(c)));
     for (const group of ['variant', 'size']) {
       for (const { name, classes } of cvaChoices('button.tsx', group)) {
@@ -135,8 +135,8 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
   });
 
   test('К2: a story is on the grey canvas of the app, in its font, and the main button is an orange pill', async () => {
-    const [story] = storiesOf('shared/ui/Button');
-    assert.ok(story, 'there is no story with the title "shared/ui/Button"');
+    const [story] = storiesOf('components/Button');
+    assert.ok(story, 'there is no story with the title "components/Button"');
     const page = await openStory(story.id);
     const seen = await page.evaluate(() => {
       const main = document.querySelector('#storybook-root button.bg-primary');
@@ -162,7 +162,7 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
   });
 
   test('К2 (Badge, "Какво правим" 4): the stories of Badge show every variant of badge.tsx', async () => {
-    const shown = await classListsOf('shared/ui/Badge', '[data-slot="badge"]');
+    const shown = await classListsOf('components/Badge', '[data-slot="badge"]');
     for (const { name, classes } of cvaChoices('badge.tsx', 'variant')) {
       assert.ok(shown.some((list) => classes.every((c) => list.includes(c))), `no story of Badge shows variant="${name}"`);
     }
@@ -191,7 +191,7 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
 
   test('К6: bg-firm-1 … bg-firm-8 are the eight colours of the firms of the prototype', async () => {
     const seen = {};
-    for (const story of storiesOf('shared/ui/Theme')) {
+    for (const story of storiesOf('components/Theme')) {
       const page = await openStory(story.id);
       for (let i = 1; i <= 8; i += 1) {
         const el = page.locator(`#storybook-root .bg-firm-${i}`).first();
@@ -207,7 +207,7 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
   test('К6: bg-hot is a gradient from #c4511a to #b04617, and white text on both ends is at least 4.5:1', async () => {
     let image;
     let color;
-    for (const story of storiesOf('shared/ui/Theme')) {
+    for (const story of storiesOf('components/Theme')) {
       const page = await openStory(story.id);
       const el = page.locator('#storybook-root .bg-hot').first();
       if ((await el.count()) > 0) {
@@ -215,7 +215,7 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
       }
       await page.close();
     }
-    assert.ok(image, 'no story with the title "shared/ui/Theme" shows an element with the class bg-hot (К6)');
+    assert.ok(image, 'no story with the title "components/Theme" shows an element with the class bg-hot (К6)');
     const from = image.indexOf(cssRgb(HOT[0]));
     const to = image.indexOf(cssRgb(HOT[1]));
     assert.match(image, /^linear-gradient\(/, `bg-hot is not a gradient: ${image} (К6)`);
@@ -231,10 +231,10 @@ describe('INV-212: Storybook of apps/web, built and opened in a browser', () => 
 
 const STORY_FILE = /\.stories\.tsx?$/;
 
-// ESLint over `code` as if it were a new story file in shared/ui (nothing is written to disk); the ids of the rules
+// ESLint over `code` as if it were a new story file in components (nothing is written to disk); the ids of the rules
 // it breaks.
 function lintProbe(code) {
-  const res = spawnSync('pnpm', ['exec', 'eslint', '--stdin', '--stdin-filename', 'apps/web/src/shared/ui/inv212-probe.stories.tsx', '--format', 'json'], {
+  const res = spawnSync('pnpm', ['exec', 'eslint', '--stdin', '--stdin-filename', 'apps/web/src/components/inv212-probe.stories.tsx', '--format', 'json'], {
     cwd: root, encoding: 'utf8', env: QUIET, timeout: 180_000, input: code,
   });
   assert.ok(res.stdout.trim().startsWith('['), `ESLint did not answer:\n${res.stdout}\n${res.stderr}`);
@@ -284,7 +284,7 @@ describe('INV-212: the stories stay out of the app and inside the checks', () =>
     assert.ok(rules.includes('@typescript-eslint/no-explicit-any'), `ESLint does not check a story file (К8): ${rules.join(', ')}`);
   });
 
-  // Yoan: "въобще да не се пишат някакви рандъм пиксели или рандъм стойности по редовете". A story lives in shared/ui,
+  // Yoan: "въобще да не се пишат някакви рандъм пиксели или рандъм стойности по редовете". A story lives in components,
   // where the shadcn files may use arbitrary values and style; a story is laid out like a screen, so it may not.
   test('К8: in a story file an arbitrary Tailwind value or an inline style fails `pnpm lint`; classes of the theme pass', () => {
     const arbitrary = lintProbe('export const Probe = () => <div className="flex w-[13px] gap-2" />;\n');

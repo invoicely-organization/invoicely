@@ -196,7 +196,7 @@ function hueOf([r, g, b]) {
   return (h * 60 + 360) % 360;
 }
 
-describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboard and axe', () => {
+describe('INV-100 in a browser: theme, components, the top bar, PageState, keyboard and axe', () => {
   let browser;
   let preview;
   let base;
@@ -496,7 +496,7 @@ describe('INV-100 in a browser: theme, shared/ui, the top bar, PageState, keyboa
 
   // К9 / staging step 4 --------------------------------------------------------------------------------------------
   // Remember how every focusable element looks without focus, then Tab through the page and compare. A field whose
-  // frame is its wrapper (the search field of shared/ui, INV-215: the pill with the magnifier turns its outline dark
+  // frame is its wrapper (the search field of components, INV-215: the pill with the magnifier turns its outline dark
   // with `focus-within`) shows the focus on that wrapper, so the look of the parent is remembered too.
   async function snapshotFocusables(page) {
     await page.evaluate(() => {

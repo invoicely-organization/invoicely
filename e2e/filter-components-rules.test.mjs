@@ -1,11 +1,11 @@
 // INV-215 К14: "всеки цвят, отстояние, радиус, размер на текст и сянка идва от токен на темата (theme.css): в тях няма
-// произволни стойности на Tailwind ([...]), inline style и буквални цветове". The components of shared/ui are exempt
+// произволни стойности на Tailwind ([...]), inline style и буквални цветове". The components of components are exempt
 // from the ESLint rule of INV-100 (the shadcn files there may use var(--radix-…)), so this test reads the four files
-// of INV-215 itself. "Какво правим": each component is its own file in apps/web/src/shared/ui with its story next to it.
+// of INV-215 itself. "Какво правим": each component is its own file in apps/web/src/components with its story next to it.
 //
 // Contract this test assumes: the files are filter-chip.tsx, segmented.tsx, search-field.tsx and popover.tsx (kebab-case,
 // ADR-001 §19), each with <name>.stories.tsx next to it; the classes are written out in string literals (cn, cva,
-// className), as in button.tsx; the theme is apps/web/src/shared/ui/theme.css.
+// className), as in button.tsx; the theme is apps/web/src/components/theme.css.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const ui = join(root, 'apps/web/src/shared/ui');
+const ui = join(root, 'apps/web/src/components');
 const COMPONENTS = { FilterChip: 'filter-chip', Segmented: 'segmented', SearchField: 'search-field', Popover: 'popover' };
 
 // The names the theme gives: colours (bg-primary), text sizes (text-sm), radii (rounded-2xl), shadows (shadow-lg),
@@ -103,17 +103,17 @@ describe('К14: the four components take every value from the theme', () => {
   for (const [name, file] of Object.entries(COMPONENTS)) {
     test(`К14: ${file}.tsx (${name}) has no arbitrary value, no inline style, no literal colour, only tokens of the theme`, () => {
       const path = join(ui, `${file}.tsx`);
-      assert.ok(existsSync(path), `apps/web/src/shared/ui/${file}.tsx is missing`);
+      assert.ok(existsSync(path), `apps/web/src/components/${file}.tsx is missing`);
       const code = readFileSync(path, 'utf8');
       assert.match(code, new RegExp(`export\\s*\\{[^}]*\\b${name}\\b|export\\s+function\\s+${name}\\b`), `${file}.tsx does not export ${name}`);
       assert.deepEqual(problems(code, theme), []); // К14
     });
 
-    test(`К14: ${name} has its story next to it, under the title "shared/ui/${name}", kept by the same rule`, () => {
+    test(`К14: ${name} has its story next to it, under the title "components/${name}", kept by the same rule`, () => {
       const path = join(ui, `${file}.stories.tsx`);
-      assert.ok(existsSync(path), `apps/web/src/shared/ui/${file}.stories.tsx is missing`);
+      assert.ok(existsSync(path), `apps/web/src/components/${file}.stories.tsx is missing`);
       const code = readFileSync(path, 'utf8');
-      assert.match(code, new RegExp(`title:\\s*'shared/ui/${name}'`));
+      assert.match(code, new RegExp(`title:\\s*'components/${name}'`));
       assert.deepEqual(problems(code, theme), []);
     });
   }

@@ -2,7 +2,7 @@
 // К1 (registry, PAYMENT_METHODS, ERROR_CODES, the limits), К2 (the schema of POST /files/upload-url), К3 (the schema of
 // POST /documents/manual), К4 (openapi.json, the generated client, a second build changes nothing), К5 (GET /jobs/{jobId}
 // in the registry). The mocks (К5 result, К6–К11) are tested in
-// apps/web/src/shared/api/mocks/document-upload.test.ts and document-manual.test.ts.
+// apps/web/src/services/mocks/document-upload.test.ts and document-manual.test.ts.
 //
 // Contract this test assumes (the task names the routes, the fields, the codes and the texts, not every shape; say so
 // in the PR if it differs, and the test author decides):
@@ -123,7 +123,7 @@ function expectFieldError(schema: z.ZodType, value: unknown, field: string, code
 }
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const generatedDir = join(repoRoot, 'apps/web/src/shared/api/generated');
+const generatedDir = join(repoRoot, 'apps/web/src/services/generated');
 
 function filesUnder(dir: string): string[] {
   const out: string[] = [];
@@ -467,5 +467,5 @@ describe('К5: GET /jobs/{jobId} in the registry', () => {
   });
 
   // The shape of the answer (status, progress, result with documentId and documentStatus, error) is checked against the
-  // answers of the mock in apps/web/src/shared/api/mocks/document-upload.test.ts.
+  // answers of the mock in apps/web/src/services/mocks/document-upload.test.ts.
 });

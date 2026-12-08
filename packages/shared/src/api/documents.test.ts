@@ -2,7 +2,7 @@
 // К1 (registry, openapi.json, Idempotency-Key, a second build changes nothing), К3 (the enums and bricks in one place,
 // the Document schema takes them), К4 (the Document schema), К5 (the PATCH schema), К6 (the void schema), the table
 // "Грешките". The mocks (К7–К11) and the generated client (К2) are tested in
-// apps/web/src/shared/api/mocks/document.test.ts.
+// apps/web/src/services/mocks/document.test.ts.
 //
 // Contract this test assumes (the task names the routes, the fields and the texts, not every shape; say so in the PR
 // if it differs, and the test author decides):

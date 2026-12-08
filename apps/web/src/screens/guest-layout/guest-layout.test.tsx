@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 // INV-217 К8 and К9 on the screens before the login: „Вход“ and „Създай профил“ show on top on the left the logo of the
-// frame after the login (shared/ui/logo: the white pill with the two squares and „Invoicely“), and it is not a link;
+// frame after the login (components/logo: the white pill with the two squares and „Invoicely“), and it is not a link;
 // each screen has one h1, its title. The whole app (App) is rendered in jsdom without a session. The same in a real
 // browser, with the look of the logo against the one after the login, is in e2e/scenarios/inv217-gotovi-ekrani.spec.ts.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 
-vi.mock('../../shared/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../shared/auth')>();
+vi.mock('../../helpers/auth/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../helpers/auth/auth')>();
   return { ...actual, hasSession: async () => false, accessToken: async () => null, sessionEmail: async () => null };
 });
 
@@ -41,7 +41,7 @@ function expectTheLogo(): void {
   const banner = screen.getByRole('banner');
   const name = within(banner).getByText(T.product, { exact: true });
   const logo = name.closest('[data-slot="logo"]');
-  expect(logo).not.toBeNull(); // the shared logo (shared/ui/logo), the one of the frame after the login
+  expect(logo).not.toBeNull(); // the shared logo (components/logo), the one of the frame after the login
   expect(logo?.closest('a')).toBeNull(); // К8: "но не е връзка"
   expect(banner.querySelectorAll('a, button')).toHaveLength(0);
   const mark = logo?.querySelector('[aria-hidden="true"]');

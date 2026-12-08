@@ -1,6 +1,6 @@
 // INV-150 "Договор: продукти и услуги": the registry, openapi.json, the generated hooks and the schemas of the products
 // of a company. К1 (the five routes), К2–К6 (the schema of creation). The mocks
-// (К7, К8, К9) and the query key of the hooks are tested in apps/web/src/shared/api/mocks/products.test.ts.
+// (К7, К8, К9) and the query key of the hooks are tested in apps/web/src/services/mocks/products.test.ts.
 //
 // Contract this test assumes (the task names the routes, the fields and the error texts, not the export names; say so
 // in the PR if it differs, and the test author decides):
@@ -78,7 +78,7 @@ const SERVICE = { code: '1', name: 'Консултантски услуги', ki
 const GOODS = { code: '2', name: 'Лаптоп', kind: 'goods' };
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const generatedDir = join(repoRoot, 'apps/web/src/shared/api/generated');
+const generatedDir = join(repoRoot, 'apps/web/src/services/generated');
 
 function filesUnder(dir: string): string[] {
   let names: string[] = [];
@@ -159,7 +159,7 @@ describe('К1: the five routes in the registry, openapi.json and the generated h
     expect(header?.required).toBe(true); // К1 "иска Idempotency-Key"
   });
 
-  // The query key of each hook runs the generated functions: apps/web/src/shared/api/mocks/products.test.ts.
+  // The query key of each hook runs the generated functions: apps/web/src/services/mocks/products.test.ts.
   test('К1: generated/ has a hook for each of the five routes', () => {
     const files = filesUnder(generatedDir).filter((f) => /\.tsx?$/.test(f));
     const all = [route('GET', LIST), route('POST', LIST), route('GET', ONE), route('PATCH', ONE), route('GET', NEXT_CODE)];

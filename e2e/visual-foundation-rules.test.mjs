@@ -33,7 +33,7 @@ function walk(dir) {
 }
 
 const TEXT_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|css|html|json|svg|md)$/;
-const inSharedUi = (abs) => rel(abs).startsWith('apps/web/src/shared/ui/');
+const inSharedUi = (abs) => rel(abs).startsWith('apps/web/src/components/');
 
 function themeFiles() {
   return walk(webSrc).filter((f) => f.endsWith('.css') && /@theme\b/.test(readFileSync(f, 'utf8')));
@@ -67,9 +67,9 @@ const PROBE = 'inv100-lint-probe';
 const component = (attrs) => `export function Probe() {\n  return <div ${attrs} />;\n}\n`;
 
 // ---------------------------------------------------------------------------------------------------------------
-// К1 (statically): "полетата и бутонът са от shared/ui ... Бутон или поле с вида по подразбиране на браузъра няма."
+// К1 (statically): "полетата и бутонът са от components ... Бутон или поле с вида по подразбиране на браузъра няма."
 
-test('К1: no raw <button>, <input>, <select> or <textarea> in apps/web/src outside shared/ui (they come from shared/ui)', () => {
+test('К1: no raw <button>, <input>, <select> or <textarea> in apps/web/src outside components (they come from components)', () => {
   const hits = [];
   for (const f of walk(webSrc).filter((x) => x.endsWith('.tsx') && !inSharedUi(x))) {
     const lines = readFileSync(f, 'utf8').split('\n');
@@ -77,24 +77,24 @@ test('К1: no raw <button>, <input>, <select> or <textarea> in apps/web/src outs
       if (/<(button|input|select|textarea)\b/.test(line)) hits.push(`${rel(f)}:${i + 1}: ${line.trim()}`);
     });
   }
-  assert.deepEqual(hits, [], 'a screen uses a browser control directly instead of the shared/ui component (К1)');
+  assert.deepEqual(hits, [], 'a screen uses a browser control directly instead of the components component (К1)');
 });
 
-test('К1: shared/ui has the shadcn button, input and label that the login uses', () => {
+test('К1: components has the shadcn button, input and label that the login uses', () => {
   for (const name of ['button', 'input', 'label']) {
-    // "Какво правим" 2: "Компонентите в shared/ui (shadcn/ui ...)"; ADR-001 §19: kebab-case file names.
-    assert.ok(existsSync(join(webSrc, 'shared/ui', `${name}.tsx`)), `apps/web/src/shared/ui/${name}.tsx is missing (К1)`);
+    // "Какво правим" 2: "Компонентите в components (shadcn/ui ...)"; ADR-001 §19: kebab-case file names.
+    assert.ok(existsSync(join(webSrc, 'components', `${name}.tsx`)), `apps/web/src/components/${name}.tsx is missing (К1)`);
   }
 });
 
 // ---------------------------------------------------------------------------------------------------------------
 // К3 (statically): "„Фирми“ показва заглавие и PageState с „Още нямаш фирми“".
 
-test('К3: PageState is exported from apps/web/src/shared/components and the screens use it', () => {
-  const shared = walk(join(webSrc, 'shared/components')).filter((f) => /\.(ts|tsx)$/.test(f));
+test('К3: PageState is exported from apps/web/src/components and the screens use it', () => {
+  const shared = walk(join(webSrc, 'components')).filter((f) => /\.(ts|tsx)$/.test(f));
   assert.ok(
     shared.some((f) => /export\s+(function|const)\s+PageState\b|export\s*\{[^}]*\bPageState\b/.test(readFileSync(f, 'utf8'))),
-    'no file in apps/web/src/shared/components exports PageState ("Какво правим" 2; ADR-001 §2, §13)',
+    'no file in apps/web/src/components exports PageState ("Какво правим" 2; ADR-001 §2, §13)',
   );
   const screens = walk(join(webSrc, 'screens')).filter((f) => /\.(ts|tsx)$/.test(f));
   assert.ok(
@@ -104,44 +104,47 @@ test('К3: PageState is exported from apps/web/src/shared/components and the scr
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// К4: "Когато файл в apps/web/src извън shared/ui има клас с произволна стойност (например className="w-[13px]" или
+// К4: "Когато файл в apps/web/src извън components има клас с произволна стойност (например className="w-[13px]" или
 // bg-[#f97316]), тогава pnpm lint пада с грешка, която казва кой токен да се ползва. Тестът е с примерен файл."
 
 for (const cls of ['w-[13px]', 'mt-[7px]', 'bg-[#f97316]']) {
   test(`К4: className="${cls}" in a feature fails the lint with an error that points to a token`, { timeout: 200_000 }, () => {
-    const r = eslintProbe(`apps/web/src/features/${PROBE}/probe.tsx`, component(`className="${cls}"`));
-    assert.ok(r.errors.length > 0, `ESLint passed className="${cls}" outside shared/ui (К4)`); // К4: "pnpm lint пада"
+    const r = eslintProbe(`apps/web/src/fragments/${PROBE}/probe.tsx`, component(`className="${cls}"`));
+    assert.ok(r.errors.length > 0, `ESLint passed className="${cls}" outside components (К4)`); // К4: "pnpm lint пада"
     // К4: "с грешка, която казва кой токен да се ползва"
     assert.match(r.text, /токен|token|theme|тема/i, `the error for "${cls}" does not say which token to use:\n${r.text}`);
   });
 }
 
-test('К4: an arbitrary value in a screen and in shared/components fails the lint too (outside shared/ui)', { timeout: 200_000 }, () => {
-  for (const path of [`apps/web/src/screens/${PROBE}/probe.tsx`, `apps/web/src/shared/components/${PROBE}.tsx`]) {
+// INV-220: the shared components and the shadcn files are one folder, components. The rule leaves out only the base
+// parts of the theme (the list themeParts of eslint.config.mjs, the test below); a shared part that is not one of them
+// and every other folder with JSX keep it.
+test('К4: an arbitrary value in a screen, in app and in a shared part of components fails the lint too', { timeout: 200_000 }, () => {
+  for (const path of [`apps/web/src/screens/${PROBE}/probe.tsx`, `apps/web/src/app/${PROBE}.tsx`, `apps/web/src/components/${PROBE}.tsx`]) {
     const r = eslintProbe(path, component('className="w-[13px]"'));
     assert.ok(r.errors.length > 0, `ESLint passed className="w-[13px]" in ${path} (К4)`);
   }
 });
 
 test('К4: the same probe with scale and token classes (w-4 mt-2 bg-primary) lints clean (control)', { timeout: 200_000 }, () => {
-  const r = eslintProbe(`apps/web/src/features/${PROBE}/probe.tsx`, component('className="w-4 mt-2 bg-primary"'));
+  const r = eslintProbe(`apps/web/src/fragments/${PROBE}/probe.tsx`, component('className="w-4 mt-2 bg-primary"'));
   assert.deepEqual(r.errors, [], 'the control probe fails the lint, so the К4 failures may have another reason');
 });
 
-test('К4: shadcn files in shared/ui may have arbitrary values (Agent notes: var(--radix-…))', { timeout: 200_000 }, () => {
+test('К4: shadcn files in components may have arbitrary values (Agent notes: var(--radix-…))', { timeout: 200_000 }, () => {
   const r = eslintProbe(
-    `apps/web/src/shared/ui/${PROBE}.tsx`,
+    'apps/web/src/components/dropdown-menu.tsx',
     component('className="w-[13px] max-h-[var(--radix-dropdown-menu-content-available-height)]"'),
   );
-  assert.deepEqual(r.errors, [], `ESLint refuses an arbitrary value inside shared/ui:\n${r.text}`); // Agent notes: "там правилото не важи"
+  assert.deepEqual(r.errors, [], `ESLint refuses an arbitrary value inside components:\n${r.text}`); // Agent notes: "там правилото не важи"
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// К5: "Когато .tsx извън shared/ui има style={{…}}, тогава pnpm lint пада."
+// К5: "Когато .tsx извън components има style={{…}}, тогава pnpm lint пада."
 
 test('К5: style={{…}} in a .tsx feature fails the lint', { timeout: 200_000 }, () => {
-  const r = eslintProbe(`apps/web/src/features/${PROBE}/probe.tsx`, component('style={{ marginTop: 7 }}'));
-  assert.ok(r.errors.length > 0, 'ESLint passed an inline style outside shared/ui (К5)'); // К5: "pnpm lint пада"
+  const r = eslintProbe(`apps/web/src/fragments/${PROBE}/probe.tsx`, component('style={{ marginTop: 7 }}'));
+  assert.ok(r.errors.length > 0, 'ESLint passed an inline style outside components (К5)'); // К5: "pnpm lint пада"
 });
 
 test('К5: style={{…}} in a screen fails the lint', { timeout: 200_000 }, () => {
@@ -149,11 +152,14 @@ test('К5: style={{…}} in a screen fails the lint', { timeout: 200_000 }, () =
   assert.ok(r.errors.length > 0, 'ESLint passed an inline style in a screen (К5)');
 });
 
-test('К5: the same probe without style lints clean (control), and shared/ui may use style ("Какво правим" 5)', { timeout: 200_000 }, () => {
-  const control = eslintProbe(`apps/web/src/features/${PROBE}/probe.tsx`, component('className="mt-2"'));
+test('К5: the same probe without style lints clean (control), and components may use style ("Какво правим" 5)', { timeout: 200_000 }, () => {
+  const control = eslintProbe(`apps/web/src/fragments/${PROBE}/probe.tsx`, component('className="mt-2"'));
   assert.deepEqual(control.errors, [], 'the control probe fails the lint, so the К5 failure may have another reason');
-  const ui = eslintProbe(`apps/web/src/shared/ui/${PROBE}.tsx`, component('style={{ marginTop: 7 }}'));
-  assert.deepEqual(ui.errors, [], `ESLint refuses style inside shared/ui ("Извън shared/ui важат три забрани"):\n${ui.text}`);
+  // INV-220: of components only the base parts of the theme (themeParts of eslint.config.mjs) may use style.
+  const ui = eslintProbe('apps/web/src/components/dropdown-menu.tsx', component('style={{ marginTop: 7 }}'));
+  assert.deepEqual(ui.errors, [], `ESLint refuses style inside a base part of the theme ("Извън components важат три забрани"):\n${ui.text}`);
+  const shared = eslintProbe(`apps/web/src/components/${PROBE}.tsx`, component('style={{ marginTop: 7 }}'));
+  assert.ok(shared.errors.length > 0, 'ESLint passed an inline style in a shared part of components that is not a base part of the theme');
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -197,12 +203,12 @@ test('К6: no file in apps/web/src outside the theme file has a literal colour',
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// К7: "Когато feature вкара @radix-ui/* направо, вместо компонент от shared/ui, тогава pnpm lint пада."
+// К7: "Когато feature вкара @radix-ui/* направо, вместо компонент от components, тогава pnpm lint пада."
 
 const radixImport = "import * as DialogPrimitive from '@radix-ui/react-dialog';\n\nexport const Root = DialogPrimitive.Root;\n";
 
 test('К7: a feature importing @radix-ui/react-dialog directly fails the lint', { timeout: 200_000 }, () => {
-  const r = eslintProbe(`apps/web/src/features/${PROBE}/probe.tsx`, radixImport);
+  const r = eslintProbe(`apps/web/src/fragments/${PROBE}/probe.tsx`, radixImport);
   assert.ok(r.errors.length > 0, 'ESLint passed a direct @radix-ui import in a feature (К7)'); // К7: "pnpm lint пада"
 });
 
@@ -214,26 +220,24 @@ test('К7: a screen importing @radix-ui/react-dropdown-menu directly fails the l
   assert.ok(r.errors.length > 0, 'ESLint passed a direct @radix-ui import in a screen (К7)');
 });
 
-test('К7: importing the component from shared/ui lints clean (control), and shared/ui itself may import @radix-ui', { timeout: 200_000 }, () => {
+test('К7: importing the component from components lints clean (control), and components itself may import @radix-ui', { timeout: 200_000 }, () => {
   const control = eslintProbe(
-    `apps/web/src/features/${PROBE}/probe.tsx`,
-    "import { Dialog } from '../../shared/ui/dialog';\n\nexport const Root = Dialog;\n",
+    `apps/web/src/fragments/${PROBE}/probe.tsx`,
+    "import { Dialog } from '../../components/modal';\n\nexport const Root = Dialog;\n",
   );
   assert.deepEqual(control.errors, [], `the control probe fails the lint, so the К7 failure may have another reason:\n${control.text}`);
-  const ui = eslintProbe(`apps/web/src/shared/ui/${PROBE}.tsx`, radixImport);
-  assert.deepEqual(ui.errors, [], `ESLint refuses @radix-ui inside shared/ui, where shadcn needs it:\n${ui.text}`);
+  const ui = eslintProbe(`apps/web/src/components/${PROBE}.tsx`, radixImport);
+  assert.deepEqual(ui.errors, [], `ESLint refuses @radix-ui inside components, where shadcn needs it:\n${ui.text}`);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
 // К10: "Текстовете „Вход“, „Изход“ и „Още нямаш фирми“ не са сменени." (The INV-68 tests themselves run in `pnpm test`.)
 
 test('К10: the texts "Вход", "Изход" and "Още нямаш фирми" are still in the texts of apps/web', () => {
-  const texts = walk(webSrc)
-    .filter((f) => /(^|[/\\])texts\.ts$/.test(f))
-    .map((f) => readFileSync(f, 'utf8'))
-    .join('\n');
+  // INV-220: the texts are the values of apps/web/src/i18n/bg.json.
+  const texts = Object.values(JSON.parse(readFileSync(join(webSrc, 'i18n/bg.json'), 'utf8')));
   for (const t of ['Вход', 'Изход', 'Още нямаш фирми']) {
-    assert.match(texts, new RegExp(`(['"\`])${t}\\1`), `the text "${t}" is not in any texts.ts (К10; ADR-001 §14)`);
+    assert.ok(texts.includes(t), `the text "${t}" is not in i18n/bg.json (К10; ADR-001 §14)`);
   }
 });
 

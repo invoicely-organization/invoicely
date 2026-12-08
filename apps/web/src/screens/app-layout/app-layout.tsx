@@ -1,14 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
-import { useCompany, useCompanyId } from '../../entities/company';
-import { currentWorkspace, useMe } from '../../entities/workspace';
-import { CompanySwitch } from '../../features/company-switch';
-import { useKeepApiAwake } from '../../shared/api';
-import { CompanyNav } from '../../shared/components';
-import { Logo } from '../../shared/ui/logo';
-import { appLayoutTexts } from './texts';
+import { useCompany } from '../../services/companies';
+import { useCompanyId } from '../../helpers/use-company-id';
+import { currentWorkspace, useMe } from '../../services/workspaces';
+import { CompanySwitch } from '../../fragments/company-switch/company-switch';
+import { useKeepApiAwake } from '../../services/keep-api-awake';
+import { CompanyNav } from '../../fragments/company-nav/company-nav';
+import { Logo } from '../../components/logo';
 import { UserMenu } from './user-menu';
 import { useScrollToAnchor } from './use-scroll-to-anchor';
+import { t } from '../../i18n/t';
 
 // The frame of every screen after login: the top part and the screen under it. The look is the one of the prototype
 // (A1-tablo.png, A2-mesecat--prazna-firma.png): no bar and no line, only white pills straight on the grey canvas.
@@ -40,7 +41,7 @@ export function AppLayout() {
       <header>
         <div className="mx-auto flex max-w-content flex-wrap items-center gap-3 px-4 pt-4 pb-1">
           <Logo asChild className="order-1 wide:order-none">
-            <Link to="/">{appLayoutTexts.product}</Link>
+            <Link to="/">{t('appLayout.product')}</Link>
           </Logo>
           <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-3 wide:contents">
             <div className="flex min-w-0 max-md:flex-1 md:basis-full wide:basis-auto">

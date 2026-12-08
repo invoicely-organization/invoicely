@@ -6,7 +6,7 @@
 // The text of each file is linted as if it were a screen (e2e/support/token-rules.mjs, as for INV-213 and INV-214);
 // the colours in the browser are checked in e2e/ai-components-browser.test.mjs (К9 there).
 //
-// Contract this test assumes: the two components are ai-line.tsx and ai-box.tsx in apps/web/src/shared/ui, each with
+// Contract this test assumes: the two components are ai-line.tsx and ai-box.tsx in apps/web/src/components, each with
 // its stories; the spark is the `Sparkles` of lucide-react in `AiSpark` of ai-line.tsx, which AiBox shows too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { asScreen as screenPath, literalColourLines, tokenRuleBreaks } from './support/token-rules.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sharedUi = join(root, 'apps/web/src/shared/ui');
+const sharedUi = join(root, 'apps/web/src/components');
 const PARTS = ['ai-line', 'ai-box'];
 const FILES = PARTS.flatMap((p) => [`${p}.tsx`, `${p}.stories.tsx`]);
 const asScreen = (file) => screenPath('inv216', file);

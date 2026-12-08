@@ -1,9 +1,9 @@
 import { Link, useRouter } from '@tanstack/react-router';
-import { LoginForm } from '../../features/login';
-import { safeReturnPath } from '../../shared/auth';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent, CardHeader } from '../../shared/ui/card';
-import { loginScreenTexts } from './texts';
+import { LoginForm } from '../../fragments/auth/login-form';
+import { safeReturnPath } from '../../helpers/auth/auth';
+import { Button } from '../../components/button';
+import { Card, CardContent, CardHeader } from '../../components/card';
+import { t } from '../../i18n/t';
 
 interface LoginScreenProps {
   // The address the user opened before the login (К2); "/" when there was none.
@@ -23,14 +23,14 @@ export function LoginScreen({ redirect }: LoginScreenProps) {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <h1 className="text-2xl font-extrabold tracking-tight">{loginScreenTexts.title}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight">{t('loginScreen.title')}</h1>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {/* INV-85: a login on the way back to an invitation does not ask GET /me, which would give the invitee a
             workspace of his own; the page of the invitation makes the first request (the acceptance). */}
         <LoginForm onLoggedIn={goBack} askMe={!safeReturnPath(redirect).startsWith('/invitations/')} />
         <Button asChild variant="link" className="self-center px-0">
-          <Link to="/register">{loginScreenTexts.register}</Link>
+          <Link to="/register">{t('loginScreen.register')}</Link>
         </Button>
       </CardContent>
     </Card>

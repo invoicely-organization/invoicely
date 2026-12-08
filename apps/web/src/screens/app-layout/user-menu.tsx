@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Building2Icon, UserIcon } from 'lucide-react';
-import { LogoutMenuItem } from '../../features/logout';
-import { sessionEmail } from '../../shared/auth';
-import { Avatar, AvatarFallback } from '../../shared/ui/avatar';
-import { Button } from '../../shared/ui/button';
+import { LogoutMenuItem } from '../../fragments/auth/logout-menu-item';
+import { sessionEmail } from '../../helpers/auth/auth';
+import { Avatar, AvatarFallback } from '../../components/avatar';
+import { Button } from '../../components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,8 +12,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../../shared/ui/dropdown-menu';
-import { appLayoutTexts } from './texts';
+} from '../../components/dropdown-menu';
+import { t } from '../../i18n/t';
 
 interface UserMenuProps {
   // The name of the user (GET /me, the name of the registration); none while it loads.
@@ -47,7 +47,7 @@ export function UserMenu({ name, workspaceName, onLoggedOut }: UserMenuProps) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="focus-visible:ring-offset-canvas" aria-label={appLayoutTexts.accountMenu}>
+        <Button variant="ghost" size="icon" className="focus-visible:ring-offset-canvas" aria-label={t('appLayout.accountMenu')}>
           <Avatar>
             <AvatarFallback>{initial === '' ? <UserIcon aria-hidden="true" /> : initial}</AvatarFallback>
           </Avatar>
@@ -67,7 +67,7 @@ export function UserMenu({ name, workspaceName, onLoggedOut }: UserMenuProps) {
           <DropdownMenuItem asChild>
             <Link to="/workspace">
               <Building2Icon aria-hidden="true" />
-              <span className="truncate">{appLayoutTexts.workspace(workspaceName)}</span>
+              <span className="truncate">{t('appLayout.workspace', { name: workspaceName })}</span>
             </Link>
           </DropdownMenuItem>
         )}

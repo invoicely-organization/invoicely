@@ -1,6 +1,6 @@
 // INV-115 "Договор: ДДС третирания, мерни единици, курсове и файлове": the registry, the schemas and the enums of
 // packages/shared. К1 (the registry, openapi.json and the generated hooks), К4 (the query schema of the rate), К5, К7,
-// К8 and the enums of "Какво правим". The mocks (К2, К3, К4, К6) are tested in apps/web/src/shared/api/mocks; К9 and
+// К8 and the enums of "Какво правим". The mocks (К2, К3, К4, К6) are tested in apps/web/src/services/mocks; К9 and
 // К10 in packages/shared/src/staging-config.test.ts.
 //
 // Contract this test assumes (the task names the paths, the fields and the enums, not every shape; say so in the PR if
@@ -50,7 +50,7 @@ function querySchema(route: ApiRoute) {
 }
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const generatedDir = join(repoRoot, 'apps/web/src/shared/api/generated');
+const generatedDir = join(repoRoot, 'apps/web/src/services/generated');
 
 function filesUnder(dir: string): string[] {
   const out: string[] = [];
@@ -107,7 +107,7 @@ describe('К1: the three routes in the registry, openapi.json and the generated 
   });
 
   // The key itself is built at run time by the key function of Orval's configuration (INV-188), so the test that it
-  // starts with ["company", companyId] runs the generated functions: apps/web/src/shared/api/mocks/reference.test.ts.
+  // starts with ["company", companyId] runs the generated functions: apps/web/src/services/mocks/reference.test.ts.
   test('К1: generated/ has a hook for each route', () => {
     const files = filesUnder(generatedDir).filter((f) => /\.tsx?$/.test(f));
     for (const r of [registryRoute(VAT_TREATMENTS_PATH), registryRoute(FX_RATES_PATH), registryRoute(DOWNLOAD_URL_PATH)]) {

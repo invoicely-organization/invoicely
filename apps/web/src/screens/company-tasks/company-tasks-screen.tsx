@@ -1,23 +1,19 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CalendarClock, CircleAlertIcon, CircleCheck } from 'lucide-react';
-import { CompanyNoAccess, isNoAccess, useCompany } from '../../entities/company';
-import {
-  type Task,
-  taskLine,
-  taskSentence,
-  taskTitle,
-  UrgencyBadge,
-  useCompanyState,
-  useTasks,
-} from '../../entities/task';
-import { CompanyRefreshHeader } from '../../features/company-refresh';
-import { PageState } from '../../shared/components';
-import { Alert, AlertTitle } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent } from '../../shared/ui/card';
-import { ListRow } from '../../shared/ui/list-row';
-import { companyTasksTexts as t } from './texts';
+import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
+import { useCompany } from '../../services/companies';
+import type { Task } from '../../services/tasks';
+import { taskLine, taskSentence, taskTitle } from '../../fragments/tasks/task-labels';
+import { UrgencyBadge } from '../../fragments/tasks/task-badges';
+import { useCompanyState, useTasks } from '../../services/tasks';
+import { CompanyRefreshHeader } from '../../fragments/tasks/company-refresh-header';
+import { PageState } from '../../components/page-state';
+import { Alert, AlertTitle } from '../../components/alert';
+import { Button } from '../../components/button';
+import { Card, CardContent } from '../../components/card';
+import { ListRow } from '../../components/list-row';
+import { t } from '../../i18n/t';
 
 interface CompanyTasksScreenProps {
   readonly companyId: string;
@@ -62,8 +58,8 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
   if (isNoAccess(company.error) || isNoAccess(tasks.error) || isNoAccess(state.error)) return <CompanyNoAccess />;
 
   let body: ReactNode;
-  if (tasks.isError) {
-    body = <PageState kind="error" title={t.loadError} onRetry={() => void tasks.refetch()} />;
+  if (tasks.isError && tasks.data === undefined) {
+    body = <PageState kind="error" title={t('companyTasks.loadError')} onRetry={() => void tasks.refetch()} />;
   } else if (tasks.data === undefined) {
     body = <PageState kind="loading" />;
   } else {
@@ -74,10 +70,10 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
           {first === undefined ? (
             <NextStep
               tone="success"
-              text={t.allGood}
+              text={t('companyTasks.allGood')}
               action={
                 <Button asChild>
-                  <Link to="/">{t.toDashboard}</Link>
+                  <Link to="/">{t('companyTasks.toDashboard')}</Link>
                 </Button>
               }
             />
@@ -88,7 +84,7 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
               action={
                 <Button asChild>
                   <Link to={targetOf(first)} params={{ companyId }}>
-                    {t.open}
+                    {t('companyTasks.open')}
                   </Link>
                 </Button>
               }
@@ -115,7 +111,7 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
 
   return (
     <section className="flex flex-col gap-6">
-      <CompanyRefreshHeader companyId={companyId} companyName={company.data?.name} title={t.title} back={<Link to="/">{t.back}</Link>} />
+      <CompanyRefreshHeader companyId={companyId} companyName={company.data?.name} title={t('companyTasks.title')} back={<Link to="/">{t('companyTasks.back')}</Link>} />
       {body}
     </section>
   );

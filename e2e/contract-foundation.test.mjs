@@ -1,5 +1,5 @@
 // INV-106: the contract foundation: the route registry, OpenAPI, the Orval client and MSW. This file: К1, К2, К3, К11,
-// К12, К13 at repo level. К4 and К9–К11 (units) are in apps/web/src/shared/api, К5–К8 in apps/api/src/common.
+// К12, К13 at repo level. К4 and К9–К11 (units) are in apps/web/src/services, К5–К8 in apps/api/src/common.
 //
 // Contract this test assumes (the task names the folders and the commands, not the shapes; say so in the PR if it
 // differs, and the test author decides):
@@ -10,13 +10,13 @@
 //   `response` are zod schemas; `errors` are codes of ERROR_CODES; `name` (camelCase) is the OpenAPI operationId, so
 //   Orval names the function `createSample` and the hook `useListSamples`.
 // - A registry module exports `routes` (an array of such routes). The real one is packages/shared/src/api/.
-// - `pnpm contract:build` writes packages/shared/openapi.json and apps/web/src/shared/api/generated/ from the real
+// - `pnpm contract:build` writes packages/shared/openapi.json and apps/web/src/services/generated/ from the real
 //   registry. `pnpm contract:check` exits non-zero with "Договорът е променен: пусни pnpm contract:build" when those
 //   files differ from what contract:build would write, and 0 when they are current.
 //   К1: "Тестът ползва примерен регистър само за теста": both commands take three environment variables that replace
 //   the registry and the outputs: CONTRACT_REGISTRY (absolute path of a .ts module that exports `routes`),
 //   CONTRACT_OPENAPI (absolute path of the openapi.json) and CONTRACT_CLIENT_DIR (absolute path of the generated folder).
-// - The generated client calls the request wrapper `apiFetch` of apps/web/src/shared/api (the Orval mutator, К9).
+// - The generated client calls the request wrapper `apiFetch` of apps/web/src/services (the Orval mutator, К9).
 // - `pnpm dev:mock` (root) starts the web with MSW and passes extra arguments on to Vite (`--port`, `--strictPort`); the
 //   browser worker is served at /mockServiceWorker.js only then.
 // The probe registry is written under packages/shared (so `zod` resolves from that package) and the probe client under
@@ -218,8 +218,8 @@ describe('К1 and К2: the probe registry through pnpm contract:build', () => {
     const key = generatedQueryKey(probe.webProbeDir, file, 'getListSamplesQueryKey', [COMPANY_ID]);
     assert.ok(Array.isArray(key), `getListSamplesQueryKey did not return a key: ${JSON.stringify(key)}`);
     assert.deepEqual(key.slice(0, 2), ['company', COMPANY_ID], `no query key starting with ["company", companyId]: ${JSON.stringify(key)}`);
-    // К9: the generated functions go through the wrapper of shared/api (the Orval mutator).
-    assert.match(code, /\bapiFetch\b/, 'the generated client does not call apiFetch of shared/api');
+    // К9: the generated functions go through the wrapper of services (the Orval mutator).
+    assert.match(code, /\bapiFetch\b/, 'the generated client does not call apiFetch of services');
   });
 
   test('К2: Idempotency-Key is a required header in openapi.json where the route asks for it, and only there', () => {
@@ -310,7 +310,7 @@ describe('К3: a changed contract without pnpm contract:build', () => {
   test('К3: the committed openapi.json and generated client are current (this runs in pnpm test)', () => {
     // "Какво правим" т. 2 and т. 3: the committed outputs of the real registry.
     assert.ok(existsSync(join(sharedDir, 'openapi.json')), 'packages/shared/openapi.json is missing');
-    assert.ok(existsSync(join(webDir, 'src/shared/api/generated')), 'apps/web/src/shared/api/generated/ is missing');
+    assert.ok(existsSync(join(webDir, 'src/services/generated')), 'apps/web/src/services/generated/ is missing');
     const check = pnpmRun(['contract:check']);
     // On a stale contract `pnpm test` fails here, and the output carries the message of К3.
     assert.equal(check.status, 0, check.output.includes(STALE_MESSAGE) ? STALE_MESSAGE : `contract:check failed:\n${check.output}`);

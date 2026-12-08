@@ -6,7 +6,7 @@ import { DEADLINE_RULE_CODES, REMINDER_RULE_CODES } from './tasks.ts';
 
 // The dashboard "Всички фирми" (INV-88; ADR-001 §8; ADR-002 §5 "Четене през фирми: само таблото", §9; ADR-003 §17;
 // ADR-010 "Приоритет по законовия срок"). The server counts, orders and dates everything; the browser only shows it. It
-// gives kinds and numbers, not text: the words are in apps/web screens/dashboard/texts.ts.
+// gives kinds and numbers, not text: the words are in apps/web/src/i18n/bg.json.
 
 // The state of a company, one per company (ADR-001 §8): `red` "спешно" (a legal deadline passed or in up to 3 days
 // without a submission, or an open blocking or critical finding), `yellow` "има работа" (an open warning, documents to

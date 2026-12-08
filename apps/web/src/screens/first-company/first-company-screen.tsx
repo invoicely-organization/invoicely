@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { CompanyCreateForm } from '../../features/company-create';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent } from '../../shared/ui/card';
-import { PageHeader } from '../../shared/ui/page-header';
-import { firstCompanyTexts as t } from './texts';
+import { CompanyCreateForm } from '../../fragments/company-create/company-create-form';
+import { Button } from '../../components/button';
+import { Card, CardContent } from '../../components/card';
+import { PageHeader } from '../../components/page-header';
+import { t } from '../../i18n/t';
 
 interface FirstCompanyScreenProps {
   readonly workspaceId: string;
@@ -20,12 +20,12 @@ export function FirstCompanyScreen({ workspaceId, onToDashboard }: FirstCompanyS
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
-        title={t.title}
-        description={t.lead}
+        title={t('firstCompany.title')}
+        description={t('firstCompany.lead')}
         actions={
           <Button asChild variant="link" className="px-0">
             <Link to="/" onClick={onToDashboard}>
-              {t.toDashboard}
+              {t('firstCompany.toDashboard')}
             </Link>
           </Button>
         }

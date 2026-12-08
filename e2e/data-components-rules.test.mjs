@@ -5,7 +5,7 @@
 //
 // The text of each file is linted as if it were a screen (e2e/support/token-rules.mjs, as for INV-213 К16).
 //
-// Contract this test assumes: the four parts are the files below in apps/web/src/shared/ui, each with its stories.
+// Contract this test assumes: the four parts are the files below in apps/web/src/components, each with its stories.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { asScreen as screenPath, literalColourLines, tokenRuleBreaks } from './support/token-rules.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sharedUi = join(root, 'apps/web/src/shared/ui');
+const sharedUi = join(root, 'apps/web/src/components');
 const PARTS = ['kpi-tile', 'list-row', 'key-value-list', 'section-label'];
 const FILES = PARTS.flatMap((p) => [`${p}.tsx`, `${p}.stories.tsx`]);
 const asScreen = (file) => screenPath('inv214', file);

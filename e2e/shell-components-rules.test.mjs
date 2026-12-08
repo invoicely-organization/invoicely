@@ -5,7 +5,7 @@
 //
 // The text of each of the six files is linted as if it were a screen (e2e/support/token-rules.mjs).
 //
-// Contract this test assumes: the six parts are the files below in apps/web/src/shared/ui.
+// Contract this test assumes: the six parts are the files below in apps/web/src/components.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { asScreen as screenPath, literalColourLines, tokenRuleBreaks } from './support/token-rules.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sharedUi = join(root, 'apps/web/src/shared/ui');
+const sharedUi = join(root, 'apps/web/src/components');
 const PARTS = ['logo.tsx', 'icon-button.tsx', 'nav-pills.tsx', 'firm-dot.tsx', 'firm-pill.tsx', 'page-header.tsx'];
 const asScreen = (file) => screenPath('inv213', file);
 

@@ -1,6 +1,6 @@
 // INV-132 "Договор: контрагенти": the registry, openapi.json, the generated hooks and the schemas of the counterparties
 // of a company. К1 (the five routes and GET /registry/eik/{eik}), К2–К7 (the schema of creation), К11 (idType). The
-// mocks (К8, К9, К10) and the query keys of the hooks are tested in apps/web/src/shared/api/mocks/counterparties.test.ts;
+// mocks (К8, К9, К10) and the query keys of the hooks are tested in apps/web/src/services/mocks/counterparties.test.ts;
 // the answer of the api of INV-82 by the schema of GET /registry/eik/{eik} in
 // apps/api/src/modules/companies/companies.registry-contract.test.ts.
 //
@@ -103,7 +103,7 @@ const KUNDE = { type: 'eu_company', name: 'Kunde GmbH', country: 'DE', vatNumber
 const IVAN = { type: 'person', name: 'Иван Тестов' };
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const generatedDir = join(repoRoot, 'apps/web/src/shared/api/generated');
+const generatedDir = join(repoRoot, 'apps/web/src/services/generated');
 
 function filesUnder(dir: string): string[] {
   let names: string[] = [];

@@ -1,25 +1,18 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { CompanyNoAccess, isNoAccess, useCompany } from '../../entities/company';
-import {
-  type Deadline,
-  deadlineLine,
-  deadlineTitle,
-  monthLabel,
-  ReminderBadge,
-  reminderLine,
-  reminderTitle,
-  UrgencyBadge,
-  useCompanyState,
-  useDeadlines,
-} from '../../entities/task';
-import { CompanyRefreshHeader } from '../../features/company-refresh';
-import { PageState } from '../../shared/components';
-import { Button } from '../../shared/ui/button';
-import { Card, CardContent } from '../../shared/ui/card';
-import { ListRow } from '../../shared/ui/list-row';
-import { SectionLabel } from '../../shared/ui/section-label';
-import { companyDeadlinesTexts as t } from './texts';
+import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
+import { useCompany } from '../../services/companies';
+import type { Deadline } from '../../services/tasks';
+import { deadlineLine, deadlineTitle, monthLabel, reminderLine, reminderTitle } from '../../fragments/tasks/task-labels';
+import { ReminderBadge, UrgencyBadge } from '../../fragments/tasks/task-badges';
+import { useCompanyState, useDeadlines } from '../../services/tasks';
+import { CompanyRefreshHeader } from '../../fragments/tasks/company-refresh-header';
+import { PageState } from '../../components/page-state';
+import { Button } from '../../components/button';
+import { Card, CardContent } from '../../components/card';
+import { ListRow } from '../../components/list-row';
+import { SectionLabel } from '../../components/section-label';
+import { t } from '../../i18n/t';
 
 interface CompanyDeadlinesScreenProps {
   readonly companyId: string;
@@ -61,8 +54,8 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
   if (isNoAccess(company.error) || isNoAccess(deadlines.error) || isNoAccess(state.error)) return <CompanyNoAccess />;
 
   let body: ReactNode;
-  if (deadlines.isError) {
-    body = <PageState kind="error" title={t.loadError} onRetry={() => void deadlines.refetch()} />;
+  if (deadlines.isError && deadlines.data === undefined) {
+    body = <PageState kind="error" title={t('companyDeadlines.loadError')} onRetry={() => void deadlines.refetch()} />;
   } else if (deadlines.data === undefined) {
     body = <PageState kind="loading" />;
   } else {
@@ -72,10 +65,10 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
         <CardContent className="flex flex-col gap-6">
           {items.length === 0 ? (
             <div className="flex flex-col items-start gap-3">
-              <p className="text-muted-foreground">{t.none}</p>
+              <p className="text-muted-foreground">{t('companyDeadlines.none')}</p>
               <Button asChild>
                 <Link to="/c/$companyId" params={{ companyId }}>
-                  {t.toCompanyData}
+                  {t('companyDeadlines.toCompanyData')}
                 </Link>
               </Button>
             </div>
@@ -95,7 +88,7 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
             ))
           )}
           {reminders.length > 0 && (
-            <Group label={t.reminders}>
+            <Group label={t('companyDeadlines.reminders')}>
               {reminders.map((r) => (
                 <li key={r.ruleCode}>
                   <ListRow title={reminderTitle(r)} description={reminderLine(r)} end={<ReminderBadge />} />
@@ -113,10 +106,10 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
       <CompanyRefreshHeader
         companyId={companyId}
         companyName={company.data?.name}
-        title={t.title}
+        title={t('companyDeadlines.title')}
         back={
           <Link to="/c/$companyId/tasks" params={{ companyId }}>
-            {t.back}
+            {t('companyDeadlines.back')}
           </Link>
         }
       />

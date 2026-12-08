@@ -5,7 +5,7 @@
 // - `playwright` (or `@playwright/test`) is a root devDependency and Chromium is installed for it before `pnpm test`
 //   runs these tests (for example `playwright install chromium` in the root test script);
 // - the web reads the Supabase project address from VITE_SUPABASE_URL and its public key from VITE_SUPABASE_ANON_KEY
-//   or VITE_SUPABASE_PUBLISHABLE_KEY, and logs in with supabase-js (ADR-001 §2: Supabase only in shared/auth). The test
+//   or VITE_SUPABASE_PUBLISHABLE_KEY, and logs in with supabase-js (ADR-001 §2: Supabase only in helpers/auth). The test
 //   sets all three at build time and answers Supabase's Auth endpoints (/auth/v1/*) as Supabase does;
 // - the screens: fields labelled "Имейл" and "Парола", a button "Вход"; after login "Още нямаш фирми" and "Изход".
 // The web is built into a temp folder (so it never races the other e2e files that build apps/web/dist) and served by
