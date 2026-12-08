@@ -1,4 +1,5 @@
-import { getListFindingsQueryKey, useListFindings } from './generated';
+import { getListFindingsQueryKey, listFindings, useListFindings } from './generated';
+import { prefetch } from './query-client';
 import type { ListFindings200, ListFindings200ItemsItem } from './generated/model';
 
 // The open findings of a company (ADR-002 §9 "Находки", INV-84): GET /companies/{companyId}/findings through the
@@ -18,4 +19,8 @@ export const findingKeys = {
 
 export function useCompanyFindings(companyId: string) {
   return useListFindings(companyId, { query: { refetchInterval: REFRESH_MS } });
+}
+
+export function prefetchCompanyFindings(companyId: string): void {
+  prefetch(findingKeys.open(companyId), (signal) => listFindings(companyId, { signal }));
 }

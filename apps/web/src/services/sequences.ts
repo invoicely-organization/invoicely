@@ -1,4 +1,5 @@
-import { getListSequencesQueryKey, useListSequences } from './generated';
+import { getListSequencesQueryKey, listSequences, useListSequences } from './generated';
+import { prefetch } from './query-client';
 import type { ListSequences200, ListSequences200ItemsItem } from './generated/model';
 
 // The number sequences of a company (INV-160; ADR-009 §1): GET /companies/{companyId}/sequences through the generated
@@ -20,4 +21,8 @@ export function useSequences(companyId: string) {
 /** The start number is set: the sequence gives its next number and is never set again (ADR-009 §4). */
 export function isStartNumberSet(sequence: NumberSequence): boolean {
   return sequence.startNumberSetAt !== null;
+}
+
+export function prefetchSequences(companyId: string): void {
+  prefetch(sequenceKeys.list(companyId), (signal) => listSequences(companyId, { signal }));
 }

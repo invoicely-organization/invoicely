@@ -1,4 +1,7 @@
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
+import { prefetchBankAccounts } from '../../services/bank-accounts';
+import { prefetchCompany } from '../../services/companies';
+import { prefetchCompanyFindings } from '../../services/findings';
 import { appRoute } from './app';
 
 // The screens of a company are loaded when their address is first opened, not with the shell (ADR-001 §15: every route
@@ -10,6 +13,12 @@ const CompanyCardScreen = lazyRouteComponent(() => import('../../screens/company
 export const companyRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId',
+  // The data of the card, asked when the link is pointed at and when the address opens; the screen does not wait.
+  loader: ({ params }) => {
+    prefetchCompany(params.companyId);
+    prefetchBankAccounts(params.companyId);
+    prefetchCompanyFindings(params.companyId);
+  },
   component: function CompanyRouteComponent() {
     const { companyId } = companyRoute.useParams();
     return <CompanyCardScreen key={companyId} companyId={companyId} />;

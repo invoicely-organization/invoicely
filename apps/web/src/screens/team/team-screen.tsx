@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useMembers, usePendingInvitations } from '../../services/team';
 import { currentWorkspace, useMe } from '../../services/workspaces';
@@ -10,6 +9,7 @@ import { formatDateSofia } from '../../helpers/date';
 import { Badge } from '../../components/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/card';
 import { PageHeader } from '../../components/page-header';
+import { Section } from '../../components/section';
 import { t } from '../../i18n/t';
 
 // A list of the team: white rows on the grey canvas, as the list of the dashboard.
@@ -21,8 +21,6 @@ const ROW = 'flex flex-wrap items-center gap-3 px-card py-4';
 function Team({ workspaceId }: { readonly workspaceId: string }) {
   const members = useMembers(workspaceId);
   const invitations = usePendingInvitations(workspaceId);
-  const membersId = useId();
-  const pendingId = useId();
 
   if (members.isError || invitations.isError) {
     return (
@@ -50,10 +48,7 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
           <TeamInviteForm workspaceId={workspaceId} />
         </CardContent>
       </Card>
-      <section aria-labelledby={membersId} className="flex flex-col gap-3">
-        <h2 id={membersId} className="font-display text-xl font-bold leading-tight">
-          {t('teamScreen.members')}
-        </h2>
+      <Section title={t('teamScreen.members')} state={{ kind: 'data' }}>
         <ul className={LIST}>
           {members.data.items.map((m) => (
             <li key={m.userId} className={ROW}>
@@ -66,29 +61,25 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
             </li>
           ))}
         </ul>
-      </section>
-      <section aria-labelledby={pendingId} className="flex flex-col gap-3">
-        <h2 id={pendingId} className="font-display text-xl font-bold leading-tight">
-          {t('teamScreen.pending')}
-        </h2>
-        {invitations.data.items.length === 0 ? (
-          <PageState kind="empty" title={t('teamScreen.noPending')} />
-        ) : (
-          <ul className={LIST}>
-            {invitations.data.items.map((i) => (
-              <li key={i.id} className={ROW}>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold">{i.email}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {t('teamScreen.validUntil', { date: formatDateSofia(i.expiresAt) })}
-                  </span>
-                </div>
-                <InvitationCancelButton workspaceId={workspaceId} invitation={i} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      </Section>
+      <Section
+        title={t('teamScreen.pending')}
+        state={invitations.data.items.length === 0 ? { kind: 'empty', text: t('teamScreen.noPending') } : { kind: 'data' }}
+      >
+        <ul className={LIST}>
+          {invitations.data.items.map((i) => (
+            <li key={i.id} className={ROW}>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-semibold">{i.email}</span>
+                <span className="text-sm text-muted-foreground">
+                  {t('teamScreen.validUntil', { date: formatDateSofia(i.expiresAt) })}
+                </span>
+              </div>
+              <InvitationCancelButton workspaceId={workspaceId} invitation={i} />
+            </li>
+          ))}
+        </ul>
+      </Section>
     </>
   );
 }

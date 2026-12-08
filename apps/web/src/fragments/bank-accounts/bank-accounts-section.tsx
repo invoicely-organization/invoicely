@@ -1,11 +1,10 @@
-import { useId } from 'react';
 import { BankAccountRow } from './bank-account-row';
 import { useBankAccounts } from '../../services/bank-accounts';
 import { MakeDefaultButton } from './make-default-button';
 import { AddBankAccountButton } from './add-bank-account-button';
 import { EditBankAccountButton } from './edit-bank-account-button';
 import { RemoveBankAccountButton } from './remove-bank-account-button';
-import { PageState } from '../../components/page-state';
+import { Section, type SectionState } from '../../components/section';
 import { t } from '../../i18n/t';
 
 // The anchor of the section: the row „Банкови сметки“ of „Още“ (INV-109) leads to /c/{companyId}#bank-accounts; the
@@ -21,19 +20,18 @@ interface BankAccountsSectionProps {
 // states of ADR-001 §13. The list is white rows on the grey canvas, as the lists of „Екип“.
 export function BankAccountsSection({ companyId }: BankAccountsSectionProps) {
   const accounts = useBankAccounts(companyId);
-  const headingId = useId();
+  const state: SectionState = accounts.isError
+    ? { kind: 'error', text: t('companyCard.bankAccountsLoadError'), onRetry: () => void accounts.refetch() }
+    : accounts.data === undefined
+      ? { kind: 'loading' }
+      : accounts.data.items.length === 0
+        ? { kind: 'empty', text: t('companyCard.noBankAccounts') }
+        : { kind: 'data' };
 
-  let body;
-  if (accounts.isError) {
-    body = <PageState kind="error" title={t('companyCard.bankAccountsLoadError')} onRetry={() => void accounts.refetch()} />;
-  } else if (accounts.data === undefined) {
-    body = <PageState kind="loading" />;
-  } else if (accounts.data.items.length === 0) {
-    body = <PageState kind="empty" title={t('companyCard.noBankAccounts')} />;
-  } else {
-    body = (
+  return (
+    <Section id={BANK_ACCOUNTS_ANCHOR} title={t('companyCard.bankAccounts')} state={state} action={<AddBankAccountButton companyId={companyId} />}>
       <ul className="flex flex-col divide-y overflow-hidden rounded-3xl bg-card">
-        {accounts.data.items.map((account) => (
+        {accounts.data?.items.map((account) => (
           <BankAccountRow
             key={account.id}
             account={account}
@@ -47,18 +45,6 @@ export function BankAccountsSection({ companyId }: BankAccountsSectionProps) {
           />
         ))}
       </ul>
-    );
-  }
-
-  return (
-    <section id={BANK_ACCOUNTS_ANCHOR} aria-labelledby={headingId} className="flex scroll-mt-6 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={headingId} className="font-display text-xl font-bold leading-tight">
-          {t('companyCard.bankAccounts')}
-        </h2>
-        <AddBankAccountButton companyId={companyId} />
-      </div>
-      {body}
-    </section>
+    </Section>
   );
 }

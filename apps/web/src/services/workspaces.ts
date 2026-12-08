@@ -1,4 +1,5 @@
 import { getGetMeQueryKey, getGetWorkspaceQueryKey, useGetMe, useGetWorkspace } from './generated';
+import { READ_ONCE } from './query-client';
 import type { GetMe200, GetMe200WorkspacesItem, GetWorkspace200 } from './generated/model';
 
 // The user and his workspace (ADR-002 §9): GET /me and GET /workspaces/{workspaceId} through the generated client
@@ -13,8 +14,9 @@ export const workspaceKeys = {
   workspace: (workspaceId: string) => getGetWorkspaceQueryKey(workspaceId),
 };
 
+// The user and his workspace are read once (ADR-001 §4): a write that changes them marks them old itself.
 export function useMe() {
-  return useGetMe();
+  return useGetMe({ query: { staleTime: READ_ONCE } });
 }
 
 // v1: one person is in one workspace (ADR-004 "Регистрация и фирми" т. 5); it is the first of GET /me.
@@ -31,5 +33,5 @@ export function useCurrentWorkspace() {
 }
 
 export function useWorkspace(workspaceId: string | undefined) {
-  return useGetWorkspace(workspaceId ?? '', { query: { enabled: workspaceId !== undefined } });
+  return useGetWorkspace(workspaceId ?? '', { query: { enabled: workspaceId !== undefined, staleTime: READ_ONCE } });
 }

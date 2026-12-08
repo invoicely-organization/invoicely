@@ -1,4 +1,5 @@
-import { getListBankAccountsQueryKey, useListBankAccounts } from './generated';
+import { getListBankAccountsQueryKey, listBankAccounts, useListBankAccounts } from './generated';
+import { prefetch } from './query-client';
 import type { ListBankAccounts200, ListBankAccounts200ItemsItem } from './generated/model';
 
 // The bank accounts of a company (INV-92; ADR-003 §3): GET /companies/{companyId}/bank-accounts through the generated
@@ -14,4 +15,9 @@ export const bankAccountKeys = {
 // A failed load is shown at once with "Опитай пак" (ADR-001 §13); the user repeats it, not the cache.
 export function useBankAccounts(companyId: string) {
   return useListBankAccounts(companyId, { query: { retry: false } });
+}
+
+// Ahead of the screen (a link pointed at): the same key and request as useBankAccounts.
+export function prefetchBankAccounts(companyId: string): void {
+  prefetch(bankAccountKeys.list(companyId), (signal) => listBankAccounts(companyId, { signal }));
 }

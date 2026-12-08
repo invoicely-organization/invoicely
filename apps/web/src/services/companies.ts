@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { apiFetch } from './api-fetch';
-import { getDashboard, getGetCompanyQueryKey, useGetCompany } from './generated';
+import { getCompany, getDashboard, getGetCompanyQueryKey, useGetCompany } from './generated';
+import { prefetch } from './query-client';
 import type {
   GetCompany200,
   GetDashboard200,
@@ -112,4 +113,8 @@ export function useDashboardPages(workspaceId: string | undefined, filters: Dash
 // The check digit and the data of VIES for an ЕИК (INV-82 К1–К4); the api waits for VIES at most 5 seconds.
 export function lookupEik(eik: string): Promise<EikLookup> {
   return apiFetch<EikLookup>(`/api/v1/registry/eik/${encodeURIComponent(eik)}`);
+}
+
+export function prefetchCompany(companyId: string): void {
+  prefetch(companyKeys.company(companyId), (signal) => getCompany(companyId, { signal }));
 }

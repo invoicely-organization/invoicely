@@ -1,4 +1,6 @@
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
+import { prefetchCompany } from '../../services/companies';
+import { prefetchSequences } from '../../services/sequences';
 import { appRoute } from './app';
 
 // The screen is a separate file, loaded the first time the address is opened (ADR-001 §15: code splitting per route;
@@ -10,6 +12,10 @@ const NumberingScreen = lazyRouteComponent(() => import('../../screens/numbering
 export const numberingRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId/numbering',
+  loader: ({ params }) => {
+    prefetchCompany(params.companyId);
+    prefetchSequences(params.companyId);
+  },
   component: function NumberingRoute() {
     const { companyId } = numberingRoute.useParams();
     return <NumberingScreen key={companyId} companyId={companyId} />;

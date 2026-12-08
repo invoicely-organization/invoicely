@@ -311,14 +311,17 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
   });
 
   test('К1: when the sequences do not load, "Опитай пак", and it loads them again', async () => {
-    // The first GET fails; the next one is answered by the mocks.
+    // The GETs fail until „Опитай пак“ (the route asks the data ahead of the screen, INV-220, so the screen is not the
+    // first to ask); the one after it is answered by the mocks.
+    let failing = true;
     server.use(
-      http.get(SEQUENCES, () => apiError(500, 'INTERNAL_ERROR', 'Сървърът не отговори както трябва. Опитай пак.'), {
-        once: true,
-      }),
+      http.get(SEQUENCES, () =>
+        failing ? apiError(500, 'INTERNAL_ERROR', 'Сървърът не отговори както трябва. Опитай пак.') : undefined,
+      ),
     );
     await openScreen();
     const retry = await waitFor(() => screen.getByRole('button', { name: T.retry }), WAIT); // К1: при грешка „Опитай пак“
+    failing = false;
     await act(async () => {
       fireEvent.click(retry);
     });
@@ -334,7 +337,7 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
     await openScreen();
     await waitFor(() => expect(state.gets).toBeGreaterThan(0), WAIT);
     await waitFor(() => expect(document.querySelector('[aria-busy="true"], [data-slot="skeleton"]')).toBeNull(), WAIT);
-    const main = screen.getByRole('main');
+    const main = await screen.findByRole('main', undefined, WAIT); // the skeleton comes only after 200 ms (INV-220 К4)
     await waitFor(() => {
       const rest = squash(main.textContent).replace(squash(T.explanation), '');
       expect(rest.length, 'the empty state shows a message').toBeGreaterThan(0); // ADR-001 §13: PageState with `empty`

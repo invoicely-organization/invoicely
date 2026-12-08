@@ -1,4 +1,5 @@
-import { getListChartAccountsQueryKey, useListChartAccounts } from './generated';
+import { getListChartAccountsQueryKey, listChartAccounts, useListChartAccounts } from './generated';
+import { prefetch, REFERENCE_FRESH_MS } from './query-client';
 import type { ListChartAccounts200ItemsItem } from './generated/model';
 
 // The chart of accounts of a company (INV-83; ADR-003 §9): GET /companies/{companyId}/chart-accounts through the
@@ -14,5 +15,10 @@ export const chartAccountKeys = {
 
 // A failed load is shown at once with "Опитай пак" (ADR-001 §13); the user repeats it, not the cache.
 export function useChartAccounts(companyId: string) {
-  return useListChartAccounts(companyId, { query: { retry: false } });
+  // The chart of accounts changes rarely: fresh for an hour (ADR-001 §4).
+  return useListChartAccounts(companyId, { query: { retry: false, staleTime: REFERENCE_FRESH_MS } });
+}
+
+export function prefetchChartAccounts(companyId: string): void {
+  prefetch(chartAccountKeys.list(companyId), (signal) => listChartAccounts(companyId, { signal }));
 }

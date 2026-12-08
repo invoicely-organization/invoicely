@@ -7,10 +7,9 @@ import { Skeleton } from './skeleton';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from './table';
 import { cn } from './utils';
 import { PageState } from './page-state';
+import { useSlow } from './use-slow';
 import { t } from '../i18n/t';
 
-// ADR-001 §13: the skeleton comes after 200 ms, so a quick answer does not flash.
-const SKELETON_AFTER_MS = 200;
 const SKELETON_ROWS = 5;
 // ADR-001 §15: a list of more than 100 rows draws only the rows near the screen (TanStack Virtual).
 const VIRTUAL_FROM = 101;
@@ -72,18 +71,6 @@ export interface DataTableProps<TRow extends RowData, TTotals = never> {
   readonly onLoadMore?: () => void;
   /** The search of the list: the SearchField of components over the table. */
   readonly search?: DataTableSearch;
-}
-
-// True once the loading has lasted SKELETON_AFTER_MS.
-function useSlow(loading: boolean): boolean {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    setSlow(false);
-    if (!loading) return undefined;
-    const timer = setTimeout(() => setSlow(true), SKELETON_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [loading]);
-  return slow;
 }
 
 // INV-109: the table of every list (ADR-001 §2, §5, §13, §15), on TanStack Table, in a white card as on „Документи“

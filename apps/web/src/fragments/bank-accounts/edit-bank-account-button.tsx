@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import type { BankAccount } from '../../services/bank-accounts';
 import { Button } from '../../components/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/modal';
-import { BankAccountEditForm } from './bank-account-edit-form';
+import { LazyBankAccountModal } from './lazy-bank-account-modal';
 import { t } from '../../i18n/t';
 
 interface EditBankAccountButtonProps {
@@ -19,14 +18,7 @@ export function EditBankAccountButton({ companyId, account }: EditBankAccountBut
       <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setOpen(true)}>
         {t('bankAccountEdit.edit')}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent aria-describedby={undefined}>
-          <DialogHeader>
-            <DialogTitle>{t('bankAccountEdit.editTitle')}</DialogTitle>
-          </DialogHeader>
-          <BankAccountEditForm companyId={companyId} account={account} onDone={() => setOpen(false)} />
-        </DialogContent>
-      </Dialog>
+      <LazyBankAccountModal companyId={companyId} account={account} open={open} onOpenChange={setOpen} />
     </>
   );
 }

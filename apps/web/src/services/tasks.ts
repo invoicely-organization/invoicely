@@ -1,11 +1,15 @@
 import {
+  getCompanyState,
   getGetCompanyStateQueryKey,
   getListDeadlinesQueryKey,
   getListTasksQueryKey,
+  listDeadlines,
+  listTasks,
   useGetCompanyState,
   useListDeadlines,
   useListTasks,
 } from './generated';
+import { prefetch } from './query-client';
 import type {
   GetCompanyState200,
   ListDeadlines200,
@@ -50,4 +54,15 @@ export function useTasks(companyId: string) {
 
 export function useCompanyState(companyId: string) {
   return useGetCompanyState(companyId, { query: { retry: false, refetchInterval: STATE_REFRESH_MS } });
+}
+
+// Ahead of „Задачи“ and of „Срокове“ (a link pointed at): the same keys and requests as the hooks above.
+export function prefetchTasks(companyId: string): void {
+  prefetch(taskKeys.tasks(companyId), (signal) => listTasks(companyId, { signal }));
+  prefetch(taskKeys.state(companyId), (signal) => getCompanyState(companyId, { signal }));
+}
+
+export function prefetchDeadlines(companyId: string): void {
+  prefetch(taskKeys.deadlines(companyId), (signal) => listDeadlines(companyId, { signal }));
+  prefetch(taskKeys.state(companyId), (signal) => getCompanyState(companyId, { signal }));
 }
