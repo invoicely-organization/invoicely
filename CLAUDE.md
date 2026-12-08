@@ -244,7 +244,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
   ЕООД" and "Фирма Б ООД" (made-up ЕИК) through the api
   (`tools/staging/seed.mjs`; idempotent; without the account in the environment or `~/.invoicely/staging-test.env` it
   skips).
-- CI runs `pnpm typecheck`, `pnpm lint` and `pnpm test`; all three must pass on every PR.
+- CI runs `pnpm typecheck`, `pnpm lint` and what `pnpm test` runs, as three jobs side by side (types, lint and unit
+  tests; the tests of `e2e/`; the scenarios); all must pass on every PR.
 
 ## Modules and data ownership (ADR-011 Модули и собственост на данните)
 
