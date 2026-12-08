@@ -15,7 +15,7 @@
 // field is named by its label; „Вид“ is a group of the buttons „Услуга“ and „Стока“; „Мерна единица“ is a combobox.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createProductSchema, productCodeExistsMessage, updateProductSchema, type Product } from '@invoicely/shared';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
 import { toast as sonnerToast } from 'sonner';
@@ -183,6 +183,10 @@ server.events.on('request:start', ({ request }) => {
     .catch(() => undefined);
 });
 
+// Every test starts the whole app anew; with all the test files running at once the first one needs more than the
+// default 5 s for the files of the app, the screen and the dialog. Each wait inside a test keeps its own 5 s.
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeAll(() => {
   vi.stubEnv('VITE_API_URL', API_URL);
   server.listen();
@@ -286,14 +290,20 @@ const toastShown = (text: string) => waitFor(() => expect(screen.getByText(text)
 
 describe('The four states of the page (ADR-001 §13)', () => {
   test('first load: a slow answer shows the skeleton of the table, then the rows', async () => {
+    // The answer waits until the skeleton has been seen.
+    let answer = (): void => undefined;
+    const seen = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     server.use(
       http.get(LIST, async () => {
-        await delay(600);
+        await seen;
         return HttpResponse.json({ items: stored, nextCursor: null });
       }),
     );
     await openList();
     await waitFor(() => expect(main().getByRole('table', { name: T.title }).getAttribute('aria-busy')).toBe('true'), WAIT);
+    answer();
     await waitFor(() => expect(bodyRows()).toHaveLength(2), WAIT);
     expect(table().getAttribute('aria-busy')).toBeNull();
   });
@@ -333,7 +343,7 @@ describe('К2: the list', () => {
 
   test('К2: the thousands and the sign of the euro are split by no-break spaces (ADR-001 §7)', async () => {
     await openListWithRows(2);
-    expect(within(rowOf('Лаптоп')).getByText(`1${NBSP}000,00${NBSP}€`)).toBeTruthy();
+    expect(within(rowOf('Лаптоп')).getAllByRole('cell')[4]?.textContent).toBe(`1${NBSP}000,00${NBSP}€`);
   });
 
   test('К2: a product without a price shows an empty cell; a price with more than 2 decimals shows them all', async () => {
@@ -381,7 +391,8 @@ describe('К4: the dialog „Нов продукт или услуга“', () =
     expect(dialog().getAllByRole('textbox').map((el) => el.getAttribute('id'))).toEqual([field(T.name).getAttribute('id'), field(T.price).getAttribute('id')]);
     expect(describedText(field(T.price))).toContain(T.optional);
     expect(window.location.pathname).toBe(listPath()); // К12: a dialog on the page, not a page of its own
-    expect(table()).toBeTruthy();
+    // The list stays under the dialog (hidden from a screen reader while the dialog is open).
+    expect(screen.getByRole('table', { name: T.title, hidden: true })).toBeTruthy();
   });
 
   test('К4: the rest is collapsed with the defaults „вид услуга · код 3 · мярка час“ and the link „Промени вид, код, мярка“', async () => {
@@ -463,6 +474,18 @@ describe('К6: the errors', () => {
     expect(writes('POST')).toHaveLength(0);
     expect(stored).toHaveLength(2);
     expect((field(T.name) as HTMLInputElement).value).toBe('Монитор');
+  });
+
+  test('К6: a price that is not a number is not dropped in silence: the field says why and no product is made', async () => {
+    await openNew();
+    type(field(T.name), 'Обучение');
+    type(field(T.price), 'шейсет');
+    await save();
+    await waitFor(() => expect(describedText(field(T.price))).toContain('Въведи число с до 4 знака след запетаята'), WAIT);
+    expect(document.activeElement).toBe(field(T.price));
+    expect(writes('POST')).toHaveLength(0);
+    expect(stored).toHaveLength(2);
+    expect(screen.getByRole('dialog', { name: T.dialog })).toBeTruthy();
   });
 
   test('К6: a taken code gives „Вече има продукт с код 1“ under „Код“ with the details open; the dialog stays with what was typed and no second product is made', async () => {
@@ -670,10 +693,10 @@ describe('К12: the page and its dialog', () => {
 
   test('К12: there is no page of one product: adding and changing happen on the address of the list', async () => {
     await openListWithRows(2);
+    expect(within(rowOf('Лаптоп')).queryByRole('link')).toBeNull(); // a row leads nowhere
     await click(within(rowOf('Лаптоп')).getByRole('button', { name: T.change }));
     await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy(), WAIT);
     expect(window.location.pathname).toBe(listPath());
-    expect(within(rowOf('Лаптоп')).queryByRole('link')).toBeNull(); // a row leads nowhere
   });
 
   test('К12: every field of the dialog has a label', async () => {

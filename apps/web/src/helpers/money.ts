@@ -24,3 +24,15 @@ export function formatMoneyAmount(cents: number): string {
 export function formatMoney(cents: number, currency: string): string {
   return `${formatMoneyAmount(cents)}${NO_BREAK_SPACE}${currency === EURO ? EURO_SIGN : currency}`;
 }
+
+// The price of one unit as the api gives it: a decimal text with up to 4 places after the point ("100", "0.1234").
+const UNIT_PRICE = /^(\d+)(?:\.(\d+))?$/;
+const MIN_PRICE_DECIMALS = 2;
+
+/** The price of one unit, in euro: "100" is "100,00 €", "0.1234" "0,1234 €". At least two places, never rounded. */
+export function formatUnitPrice(price: string): string {
+  const match = UNIT_PRICE.exec(price);
+  if (match === null) throw new RangeError(`not a price of a unit: ${price}`);
+  const decimals = (match[2] ?? '').padEnd(MIN_PRICE_DECIMALS, '0');
+  return `${groupThousands(match[1] ?? '')},${decimals}${NO_BREAK_SPACE}${EURO_SIGN}`;
+}

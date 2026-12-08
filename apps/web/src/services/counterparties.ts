@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { getCounterparty, getGetCounterpartyQueryKey, getListCounterpartiesQueryKey, listCounterparties, useGetCounterparty } from './generated';
 import type { GetCounterparty200, UpdateCounterpartyBody } from './generated/model';
-import { prefetch, queryClient } from './query-client';
+import { cursorPagesOptions, prefetch, queryClient } from './query-client';
 
 // The counterparties of a company (INV-143; the contract of INV-132) through the generated client (ADR-001 §4): the
 // list by name with the search, one counterparty, and the keys under which the cache holds them.
@@ -18,15 +18,9 @@ export const counterpartyKeys = {
 
 // One page of the list by name: 100 counterparties and the cursor of the next page.
 function pagesOptions(companyId: string, q: string) {
-  return {
-    queryKey: counterpartyKeys.pages(companyId, q),
-    queryFn: ({ signal, pageParam }: { signal: AbortSignal; pageParam: string | null }) =>
-      listCounterparties(companyId, { ...(q === '' ? {} : { q }), ...(pageParam === null ? {} : { cursor: pageParam }) }, { signal }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last: { nextCursor: string | null }) => last.nextCursor,
-    // A failed load is shown at once with "Опитай пак" (ADR-001 §13); the user repeats it, not the cache.
-    retry: false,
-  };
+  return cursorPagesOptions(counterpartyKeys.pages(companyId, q), (cursor, signal) =>
+    listCounterparties(companyId, { ...(q === '' ? {} : { q }), ...(cursor === null ? {} : { cursor }) }, { signal }),
+  );
 }
 
 // The list page after page (ADR-001 §15: the next one near the end of the list). While another search loads, the rows

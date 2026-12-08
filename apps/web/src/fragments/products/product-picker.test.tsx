@@ -116,7 +116,9 @@ test('К10: with no results „Добави нов“ opens the same dialog „�
   const name = await waitFor(() => within(dialog).getByRole('textbox', { name: 'Име' }), WAIT);
   expect((name as HTMLInputElement).value).toBe('Обучение'); // what was typed in the search is the name
   expect(within(dialog).getByRole('textbox', { name: 'Цена без ДДС' })).toBeTruthy();
-  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Промени вид, код, мярка' })).toBeTruthy(), WAIT);
+  expect(within(dialog).getByRole('button', { name: 'Промени вид, код, мярка' })).toBeTruthy();
+  // „Запиши“ waits for the code the api proposes.
+  await waitFor(() => expect((within(dialog).getByRole('button', { name: 'Запиши' }) as HTMLButtonElement).disabled).toBe(false), WAIT);
   await act(async () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Запиши' }));
   });

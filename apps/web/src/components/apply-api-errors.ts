@@ -14,7 +14,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 // The path is a field of this form when a field with this name is registered in the form, with or without a value (a
 // new line added without "lines.1.quantity"), or when the values of the form have it ("lines.0.quantity").
-function isFieldOf<T extends FieldValues>(form: UseFormReturn<T>, path: string): path is Path<T> {
+function isFieldOf<T extends FieldValues, TOut>(form: UseFormReturn<T, unknown, TOut>, path: string): path is Path<T> {
   if (path === '') return false;
   if (form.control._names.mount.has(path)) return true;
   let node: unknown = form.getValues();
@@ -30,7 +30,8 @@ function isFieldOf<T extends FieldValues>(form: UseFormReturn<T>, path: string):
  * empty `path`, or a path that is neither a registered field nor a value of the form) goes to the top of the form, in
  * FormErrorSummary.
  */
-export function applyApiErrors<T extends FieldValues>(form: UseFormReturn<T>, fields: readonly ApiFieldError[]): void {
+// `TOut` is what the form's schema makes of the values (the same values, unless the schema transforms them).
+export function applyApiErrors<T extends FieldValues, TOut = T>(form: UseFormReturn<T, unknown, TOut>, fields: readonly ApiFieldError[]): void {
   form.clearErrors();
   let focused = false;
   fields.forEach((error, index) => {

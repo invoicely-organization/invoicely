@@ -24,6 +24,8 @@ const features = tableFeatures({});
 export interface DataTableColumn<TRow extends RowData, TTotals = never> {
   readonly id: string;
   readonly header: string;
+  /** The header is only for a screen reader: a column of the actions of a row, which the sketches draw without a title. */
+  readonly headerHidden?: boolean;
   readonly cell: (row: TRow) => ReactNode;
   /** A number or a sum: on the right, with digits of one width (ADR-001 §7). */
   readonly numeric?: boolean;
@@ -143,7 +145,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
       <TableRow className="hover:bg-transparent" aria-rowindex={virtual ? 1 : undefined}>
         {columns.map((column) => (
           <TableHead key={column.id} className={cn(column.numeric && 'text-right')}>
-            {column.header}
+            {column.headerHidden === true ? <span className="sr-only">{column.header}</span> : column.header}
           </TableHead>
         ))}
       </TableRow>
