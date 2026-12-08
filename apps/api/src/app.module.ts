@@ -1,7 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { AuthModule } from './common/auth/index.js';
 import { ClockModule } from './common/clock/index.js';
-import { type AppConfig, ConfigModule, DEFAULT_VIES_URL, DEFAULT_WEB_ORIGIN } from './common/config/index.js';
+import { type AppConfig, ConfigModule, DATABASE_POOL_MIN, DEFAULT_VIES_URL, DEFAULT_WEB_ORIGIN } from './common/config/index.js';
 import { DbModule } from './common/db/index.js';
 import { HealthModule } from './common/health/health.module.js';
 import { CHECKS_DEBOUNCE_SECONDS, JOBS_POLLING_SECONDS, JobsModule } from './common/jobs/index.js';
@@ -21,7 +21,8 @@ import { WorkspacesModule } from './modules/workspaces/index.js';
 // Without `viesUrl` the registry client asks the real VIES; without `webOrigin` the links of the invitations point to
 // the web of `pnpm dev`. Without `jobsEnabled` the app takes no background job; pg-boss connects only when main.ts
 // calls Jobs.start, so such a test still needs no database; without `checksDebounceSeconds` checks.run starts 30 s
-// after a change; without `jobsPollingSeconds` a worker asks for jobs every 2 s.
+// after a change; without `jobsPollingSeconds` a worker asks for jobs every 2 s; without `databasePoolMin` the pool keeps
+// 1 connection open.
 type OptionalConfig =
   | 'commit'
   | 'testStack'
@@ -29,7 +30,8 @@ type OptionalConfig =
   | 'webOrigin'
   | 'jobsEnabled'
   | 'checksDebounceSeconds'
-  | 'jobsPollingSeconds';
+  | 'jobsPollingSeconds'
+  | 'databasePoolMin';
 type AppModuleConfig = Omit<AppConfig, OptionalConfig> & Partial<Pick<AppConfig, OptionalConfig>>;
 
 @Module({})
@@ -38,7 +40,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [
-        DbModule.forRoot(config.databaseUrl),
+        DbModule.forRoot(config.databaseUrl, config.databasePoolMin ?? DATABASE_POOL_MIN),
         ClockModule.forRoot(config.testStack ?? false),
         AuthModule,
         HealthModule.forRoot(config.commit ?? 'unknown'),

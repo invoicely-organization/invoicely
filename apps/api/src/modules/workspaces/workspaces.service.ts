@@ -9,7 +9,6 @@ import { Database, isUniqueViolation, uuidV7, type WorkspaceTx } from '../../com
 import { AppError } from '../../common/errors/index.js';
 import { noCompanyAccess, noWorkspaceAccess } from './access-errors.js';
 import * as queries from './workspaces.queries.js';
-import type { CompanyAccessRole } from './workspaces.queries.js';
 import * as repository from './workspaces.repository.js';
 
 // The kinds of an invitation, for the check of the input (the type is the one of the table; packages/db is imported
@@ -167,11 +166,6 @@ export class WorkspacesService {
       if (row === null) throw noWorkspaceAccess();
       return view(row);
     });
-  }
-
-  // The role of the user in one company, for the access guard (ADR-004): null without an active access.
-  async companyRole(userId: string, companyId: string): Promise<CompanyAccessRole | null> {
-    return this.db.withWorkspaceTx({ userId }, (tx) => queries.companyRole(tx, companyId));
   }
 
   // 403 when the user of the transaction is not a member of the open workspace (ADR-004: an action on the workspace

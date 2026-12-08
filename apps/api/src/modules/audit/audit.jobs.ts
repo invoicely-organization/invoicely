@@ -6,8 +6,9 @@ import { createPartitions } from './audit.repository.js';
 // ADR-003 §19: "Фонова задача създава частите 3 месеца напред".
 const MONTHS_AHEAD = 3;
 
-// The handler of audit.partitions, the queue of module audit (ADR-011; ADR-002 §6): every month, and at every start of
-// the jobs, it creates the parts of the audit log that are missing. Running it twice creates nothing more.
+// The handler of audit.partitions, the queue of module audit (ADR-011; ADR-002 §6): every month by the clock and at the
+// first login of a day (INV-221) it creates the parts of the audit log that are missing and moves the rows of the spare
+// part to the parts of their months (migration 0027). Running it twice changes nothing more.
 @Injectable()
 export class AuditJobs implements OnModuleInit {
   constructor(

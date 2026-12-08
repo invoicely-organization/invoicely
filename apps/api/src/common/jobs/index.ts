@@ -3,9 +3,14 @@
 // jobs. It owns the queue jobs.cleanup and the table operations (the long operations, ADR-002 §8; INV-87 reads it
 // through `operationsQueries`; the first that writes it is the refresh of a company, INV-86) with its route
 // GET /companies/{companyId}/jobs/{jobId}. `Jobs.enqueueChecks` is the only place that sends checks.run,
-// `Jobs.enqueueCompanyRefresh` the only one that sends tasks.refresh (with its operation). Infrastructure: it never
-// imports a module; a module registers the handlers of its queues with `Jobs.register`.
+// `Jobs.enqueueCompanyRefresh` the only one that sends tasks.refresh (with its operation). The start of the jobs sends
+// nothing: `DailyWork` starts the work of the day at the first GET /me of the day (INV-221), for the server
+// (`Jobs.sendDaily`: jobs.cleanup, audit.partitions) and for the workspaces of the user (what a module gave with
+// `DailyWork.registerWorkspaceWork`). Infrastructure: it never imports a module; a module registers the handlers of its
+// queues with `Jobs.register`.
 export { JobsModule } from './jobs.module.js';
+export { DailyWork } from './daily-work.js';
+export type { WorkspaceDailyWork } from './daily-work.js';
 export { checksRunDataOf, COMPANY_REFRESH, companyIdOf, Jobs, operationOf } from './jobs.js';
 export type { ChecksRunData, JobHandler, JobsOptions, JobTx, TakenJob } from './jobs.js';
 export { jobLog, safeErrorText } from './job-log.js';

@@ -1,7 +1,7 @@
 import { DEADLINE_RULE_CODES, type DeadlineRuleCode, type FindingSeverity, type TaskKind, type TaskPriority } from '@invoicely/shared';
 import type { DeadlineStatus, TaskClosedReason } from '@invoicely/db/tasks';
 import type { CompanySummary, FindingCounts, OpenDeadline } from '@invoicely/domain/tasks';
-import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
+import type { CompanyTx, SystemCompanyTx, SystemTx } from '../../common/db/index.js';
 
 // The queries of module tasks on its tables deadlines, tasks and company_states (ADR-011; ADR-003 §17), private to the
 // module. Every query is of the company of the transaction (a user with an access to it, or the system).
@@ -267,4 +267,15 @@ export async function refreshedAt(tx: Tx): Promise<Date | null> {
     [tx.companyId],
   );
   return rows[0]?.refreshedAt ?? null;
+}
+
+// INV-221 т. 3: the companies of a workspace that were not refreshed on `today` (a day in Sofia time) or never; only a
+// transaction of the system, through the function of migration 0027 (RLS shows the system no company without
+// app.company_id).
+export async function staleCompanyIds(tx: SystemTx, workspaceId: string, today: string): Promise<string[]> {
+  const rows = await tx.query<{ id: string }>('select id::text as id from app.stale_company_ids_for_jobs($1::uuid, $2::date) as id', [
+    workspaceId,
+    today,
+  ]);
+  return rows.map((r) => r.id);
 }

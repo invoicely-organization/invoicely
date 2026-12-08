@@ -1,5 +1,6 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
+import { assertCompanyRole, COMPANY_ROLE_SQL, type CompanyAccessDemand, pendingCompanyAccess } from './company-access.js';
 import { CompanyTx, type CompanyTxContext, SystemCompanyTx, SystemTx, WorkspaceReadTx } from './company-tx.js';
 import { WorkspaceTx, type WorkspaceTxContext } from './workspace-tx.js';
 
@@ -13,11 +14,14 @@ export class Database implements OnModuleDestroy {
   private readonly logger = new Logger(Database.name);
   private readonly pool: Pool;
 
-  constructor(connectionString: string) {
+  // `poolMin` (DATABASE_POOL_MIN of common/config, INV-221 т. 6): the connections the pool keeps open after a pause, so
+  // the next request does not pay for a new one; the others close after 30 s without work.
+  constructor(connectionString: string, poolMin: number) {
     this.pool = new Pool({
       connectionString,
       application_name: 'invoicely-api',
       max: 5,
+      min: poolMin,
       connectionTimeoutMillis: PING_TIMEOUT_MS,
       idleTimeoutMillis: 30_000,
     });
@@ -64,6 +68,7 @@ export class Database implements OnModuleDestroy {
                 set_config('app.actor_kind', 'user', true), set_config('app.request_id', $3, true)`,
         [context.userId, workspaceId ?? '', context.requestId ?? ''],
       );
+      await this.readPendingAccess(client);
       return work(new WorkspaceTx(client, context.userId, workspaceId));
     });
   }
@@ -79,11 +84,25 @@ export class Database implements OnModuleDestroy {
                 set_config('app.actor_kind', 'user', true), set_config('app.request_id', $3, true)`,
         [context.userId, context.companyId, context.requestId ?? ''],
       );
-      await client.query(
-        `select set_config('app.workspace_id',
-                coalesce((select c.workspace_id::text from app.companies c where c.id = $1::uuid), ''), true)`,
-        [context.companyId],
-      );
+      // INV-221 т. 7: the role of the user is read here, with the setting of the workspace, in the transaction of the
+      // work: a route under /companies/{companyId} goes to the database once. Without the access the work never starts.
+      const demand = pendingCompanyAccess();
+      if (demand !== null && demand.companyId === context.companyId && demand.userId === context.userId) {
+        const result = await client.query<{ role: string | null }>(
+          `select set_config('app.workspace_id',
+                  coalesce((select c.workspace_id::text from app.companies c where c.id = $1::uuid), ''), true),
+                  (${COMPANY_ROLE_SQL}) as role`,
+          [context.companyId, context.userId],
+        );
+        assertCompanyRole(demand, result.rows[0]?.role ?? null);
+      } else {
+        await client.query(
+          `select set_config('app.workspace_id',
+                  coalesce((select c.workspace_id::text from app.companies c where c.id = $1::uuid), ''), true)`,
+          [context.companyId],
+        );
+        await this.readPendingAccess(client);
+      }
       return work(new CompanyTx(client, context.userId, context.companyId));
     });
   }
@@ -99,6 +118,7 @@ export class Database implements OnModuleDestroy {
         "select set_config('app.user_id', $1, true), set_config('app.workspace_id', $2, true), set_config('app.actor_kind', 'user', true)",
         [context.userId, context.workspaceId],
       );
+      await this.readPendingAccess(client);
       return work(new WorkspaceReadTx(client, context.userId, context.workspaceId));
     });
   }
@@ -122,6 +142,26 @@ export class Database implements OnModuleDestroy {
       );
       return work(new SystemTx(client));
     });
+  }
+
+  // The access of a request under /companies/{companyId} whose guard asked for it and no transaction has read yet
+  // (CompanyAccessInterceptor): a request refused before its work (a wrong body, a missing Idempotency-Key) or a route
+  // without a transaction of its own. 403 without the access, as in the transaction of the work.
+  async assertCompanyAccess(demand: CompanyAccessDemand): Promise<void> {
+    await this.inTransaction(async (client) => {
+      await client.query("select set_config('app.user_id', $1, true), set_config('app.actor_kind', 'user', true)", [demand.userId]);
+      const result = await client.query<{ role: string }>(COMPANY_ROLE_SQL, [demand.companyId, demand.userId]);
+      assertCompanyRole(demand, result.rows[0]?.role ?? null);
+    });
+  }
+
+  // A transaction of the user that is not the one of the company of the address still reads the access the request
+  // asks for before its work, so no route under /companies/{companyId} works without it.
+  private async readPendingAccess(client: PoolClient): Promise<void> {
+    const demand = pendingCompanyAccess();
+    if (demand === null) return;
+    const result = await client.query<{ role: string }>(COMPANY_ROLE_SQL, [demand.companyId, demand.userId]);
+    assertCompanyRole(demand, result.rows[0]?.role ?? null);
   }
 
   private async inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {

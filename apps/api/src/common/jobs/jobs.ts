@@ -1,4 +1,5 @@
 import { periodSchema, uuidSchema } from '@invoicely/shared';
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PgBoss } from 'pg-boss';
 import type { QueryResultRow } from 'pg';
@@ -9,6 +10,7 @@ import { jobLog, safeErrorText } from './job-log.js';
 import { isLastAttempt, operationError } from './operations.js';
 import * as operations from './operations.repository.js';
 import {
+  DAILY_QUEUES,
   DEAD_LETTER_QUEUE,
   JOBS_POLLING_SECONDS,
   type QueueName,
@@ -77,6 +79,12 @@ export function operationOf(data: unknown): { readonly companyId: string; readon
   return parsed.success ? parsed.data : null;
 }
 
+// The id of the job of `queue` for the day `today`: the same for every process, in the shape of a UUID.
+export function dailyJobId(queue: string, today: string): string {
+  const hex = createHash('sha256').update(`${queue}:${today}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
 // The kind of the operation that refreshes a company (its queue), INV-86.
 export const COMPANY_REFRESH = 'tasks.refresh';
 
@@ -88,6 +96,8 @@ export class Jobs {
   private boss: PgBoss | null = null;
   // By the name of the queue; only `register` adds one, with a QueueName.
   private readonly handlers = new Map<QueueName, JobHandler>();
+  // The day whose server-wide work this process has sent: only saves the two sends at every next login of the day.
+  private dailySent: string | null = null;
 
   constructor(
     private readonly options: JobsOptions,
@@ -102,7 +112,8 @@ export class Jobs {
   }
 
   // Creates the tables of pg-boss when they are missing (in the schema of migration 0016), gives every queue its
-  // settings, and with `enabled` starts the schedules and the workers. An error here stops the start of the api.
+  // settings, and with `enabled` starts the schedules and the workers. It sends no job. An error here stops the start of
+  // the api.
   async start(): Promise<void> {
     const { enabled } = this.options;
     // Every queue has its owner's handler before the jobs start (ADR-011): a queue nobody takes would only fill up.
@@ -127,12 +138,10 @@ export class Jobs {
     this.boss = boss;
     if (!enabled) return;
 
-    for (const { queue, cron } of SCHEDULES) {
-      await boss.schedule(queue, cron, null, { tz: SCHEDULE_TIME_ZONE, missed: 'once' });
-      // The api sleeps without requests (ADR-013), so a run by the clock can be missed: every start sends one too.
-      // The handlers are idempotent.
-      await boss.send(queue, null);
-    }
+    // By the clock, for a process that does not sleep (a paid plan, ADR-013). The start itself sends nothing, and a run
+    // missed while the api slept is not sent at the start either (INV-221 т. 5): the work of the day starts at the first
+    // login of the day (DailyWork, `sendDaily`).
+    for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron, null, { tz: SCHEDULE_TIME_ZONE });
     for (const [queue, handler] of this.handlers) {
       await boss.work(queue, { includeMetadata: true, pollingIntervalSeconds: this.options.pollingSeconds ?? JOBS_POLLING_SECONDS }, async ([job]) => {
         if (job === undefined) return;
@@ -202,6 +211,16 @@ export class Jobs {
   // The operation of `kind` of the company that is queued or running, else null (the state of a company, INV-86 К12).
   async activeOperationId(tx: JobTx, kind: string): Promise<string | null> {
     return operations.activeOperationId(tx, kind);
+  }
+
+  // The work of the day of the whole server (INV-221 т. 4): one jobs.cleanup and one audit.partitions for `today` (a
+  // day in Sofia time), whoever asks first. The id of the job is made of the queue and the day, so a second send of
+  // the day, also by another process or after a restart, adds nothing (pg-boss keeps a finished job for days).
+  async sendDaily(today: string): Promise<void> {
+    if (this.dailySent === today) return;
+    const boss = this.started();
+    for (const queue of DAILY_QUEUES) await boss.send(queue, null, { id: dailyJobId(queue, today) });
+    this.dailySent = today;
   }
 
   // Sends a job of a queue that runs by the clock now, for the routes of the test stack (INV-86 К15: "тестът я вика
