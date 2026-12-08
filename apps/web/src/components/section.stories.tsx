@@ -29,8 +29,8 @@ export const WithData: Story = {
   args: {
     children: (
       <ul className="flex flex-col divide-y overflow-hidden rounded-3xl bg-card">
-        <li className="px-5 py-4">BG21 STSA 9300 0012 3456 78 · Банка ДСК · EUR</li>
-        <li className="px-5 py-4">BG44 UNCR 7000 1512 3456 78 · УниКредит Булбанк · USD</li>
+        <li className="px-card py-4">BG21 STSA 9300 0012 3456 78 · Банка ДСК · EUR</li>
+        <li className="px-card py-4">BG44 UNCR 7000 1512 3456 78 · УниКредит Булбанк · USD</li>
       </ul>
     ),
   },
