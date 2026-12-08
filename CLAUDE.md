@@ -43,7 +43,12 @@ merge.
 2. A screen: find it and its path in `INDEX.md` and `flow-sketches.md` and read the pictures before writing code.
 3. Work in a git worktree on a branch from `origin/main`. Tests first, one per criterion with its number in the name
    (К1, К2, ...), written from the task and the law, not from the code; commit them; then the code until they pass.
-4. Before every push: `pnpm typecheck`, `pnpm lint`, the unit tests, the build and the E2E scenarios the task touches.
+4. Before every push: `pnpm typecheck`, `pnpm lint`, the unit tests (`pnpm exec vitest run`), the build and the tests
+   the task touches. Docker is started only for those. A test of `e2e/*.test.mjs` that starts a database
+   (`node --test e2e/<file>.test.mjs`): when the task changes the database, a migration, the start of the api, a
+   handler of a queue or `common/jobs`, or `tools/e2e/`. A scenario (`pnpm e2e e2e/scenarios/<file>.spec.ts`; the
+   arguments go on to `playwright test`): when the task changes a screen or a route that scenario uses. The whole
+   `pnpm test` is not run in a session: CI runs it on every PR.
    A screen: run the `design-reviewer` agent and fix its critical and nit-now findings. Then go through the diff along
    the six dimensions of `reviewer.md` (correctness, security, scope, code-quality, test-quality, design) and fix what
    the CI reviewer would flag. The aim is a review that passes on the first push.
@@ -143,8 +148,9 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
     process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
     (default `true`; `false` sends jobs but takes none) says whether this process takes them, `CHECKS_DEBOUNCE_SECONDS`
     (default 30; only the test runs shorten it) when `checks.run` starts after a change, `JOBS_POLLING_SECONDS` (default
-    2, the pg-boss default; the E2E stack gives 0.5) how often a worker asks for jobs; the queues and their
-    settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
+    2, the pg-boss default; the E2E stack gives 0.5) how often a worker asks for jobs; a worker takes up to 10 jobs
+    of its queue at a time (`JOBS_BATCH_SIZE`), each with its own outcome, and asks again at once after a full batch;
+    the queues and their settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
     the api listens and `Jobs.stop` on SIGTERM; the start sends no job (INV-221): `DailyWork` starts the work of the
     day at the first `GET /me` of the day, without delaying the answer: `Jobs.sendDaily` (one `jobs.cleanup` and one
     `audit.partitions` a day for the whole server) and, for each workspace of the user, what a module gave with

@@ -5,6 +5,7 @@
 // - On a failure: the last 50 lines of the api log, and at the very end the git-ignored folder with the trace, the
 //   screenshot and the logs of the api and the web (К3, К4).
 // E2E_SCENARIOS_DIR=<dir> runs only the specs of <dir> (e2e/framework.test.mjs runs e2e/broken/ that way).
+// Arguments go on to `playwright test`: `pnpm e2e e2e/scenarios/s01-vhod.spec.ts` runs that scenario alone.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -27,7 +28,7 @@ function docker() {
 
 function playwright(env) {
   return new Promise((resolvePw) => {
-    const child = spawn('pnpm', ['exec', 'playwright', 'test'], { cwd: root, env, stdio: 'inherit' });
+    const child = spawn('pnpm', ['exec', 'playwright', 'test', ...process.argv.slice(2)], { cwd: root, env, stdio: 'inherit' });
     child.on('error', () => resolvePw(1));
     child.on('close', (code) => resolvePw(code ?? 1));
   });

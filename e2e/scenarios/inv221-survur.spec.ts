@@ -11,7 +11,7 @@ import type { Kantora, KantoraOptions } from '../support/kantora';
 import { addColleague, call, createCompany, errorCode, field, FIRMA_A, FIRMA_B, FIRMA_V } from '../support/companies';
 import { DEFAULT_NOW, sofia } from '../support/clock';
 import { getState, refreshJobCount } from '../support/deadlines';
-import { dashboard, waitDashboard } from '../support/dashboard';
+import { dashboard, seedFast, testEik, waitDashboard } from '../support/dashboard';
 import { bankAccountsOf, bankAccountsPath, IBAN, listBankAccounts, postBankAccount } from '../support/bank-accounts';
 import { checkVies, createCounterparty, KUNDE, loggableCompanyOwner, VAT, viesChecksOf } from '../support/counterparties';
 import { tokenFor } from '../support/team';
@@ -201,6 +201,33 @@ test('К6, К7, К8, К9, К10, К14: the first GET /me of the day of a workspac
   } finally {
     await clock.set(new Date(DEFAULT_NOW));
   }
+});
+
+test('К6 with many companies: the work of the day of a workspace with 150 companies does not hold the refresh of a company of another workspace', { tag: '@clock' }, async ({ kantora }) => {
+  // With the scenarios that run alone (@clock): it fills the queues of the whole stack, and its companies, made by SQL,
+  // have no months and no chart, which a scenario that looks at every company of the database (INV-83 К11) would meet.
+  test.setTimeout(180_000);
+  const a = await kantora(MARIA);
+  const tokenA = await accessToken(a.email, a.password);
+  const many = await seedFast(
+    a,
+    Array.from({ length: 150 }, (_, i) => ({ name: `Фирма Много ${String(i + 1)} ЕООД`, eik: testEik(2210, i + 1), state: 'green' as const })),
+  );
+  const since = await dbNow();
+  expect((await api(tokenA, 'GET', '/me')).status).toBe(200); // the first of the day: one refresh per company is queued
+  await expect.poll(() => refreshJobCount(many.at(-1) ?? '', since), { timeout: 30_000 }).toBe(1);
+
+  // Another accountant makes a company while those 150 wait: its refresh is over in seconds, not after theirs one by one.
+  const b = await kantora(IVAN);
+  const tokenB = await accessToken(b.email, b.password);
+  const b1 = await createCompany(tokenB, b.workspaceId, FIRMA_V);
+  await expect
+    .poll(async () => {
+      const s = await getState(tokenB, b1);
+      return (field<string | null>(s, 'refreshedAt') ?? '') !== '' && field<string | null>(s, 'refreshJobId') === null;
+    }, { timeout: 20_000 })
+    .toBe(true);
+  await queuesEmpty([...many, b1]); // and the 150 are done within the minute
 });
 
 test('К15: without an access to the company GET and POST .../bank-accounts, with a valid and with an invalid body, answer 403 with the body of today and write nothing', async ({ kantora }) => {

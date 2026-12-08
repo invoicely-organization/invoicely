@@ -12,6 +12,7 @@ import * as operations from './operations.repository.js';
 import {
   DAILY_QUEUES,
   DEAD_LETTER_QUEUE,
+  JOBS_BATCH_SIZE,
   JOBS_POLLING_SECONDS,
   type QueueName,
   QUEUES,
@@ -142,31 +143,53 @@ export class Jobs {
     // missed while the api slept is not sent at the start either (INV-221 т. 5): the work of the day starts at the first
     // login of the day (DailyWork, `sendDaily`).
     for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron, null, { tz: SCHEDULE_TIME_ZONE });
+    // A worker takes up to JOBS_BATCH_SIZE jobs with one question and asks again at once while it gets a full batch: the
+    // work of the day of a workspace with hundreds of companies (INV-221) is over in seconds and holds no other company.
+    // The jobs of a batch run one after another and each has its own outcome: one that failed is tried again by its
+    // queue's settings, the others are done.
     for (const [queue, handler] of this.handlers) {
-      await boss.work(queue, { includeMetadata: true, pollingIntervalSeconds: this.options.pollingSeconds ?? JOBS_POLLING_SECONDS }, async ([job]) => {
-        if (job === undefined) return;
-        const op = queue === DEAD_LETTER_QUEUE ? null : operationOf(job.data);
-        try {
-          if (queue === DEAD_LETTER_QUEUE) await this.failOperation(job.sourceName ?? '', job.data);
-          if (op !== null) await this.withOperation(op, (tx, at) => operations.markRunning(tx, op.operationId, at));
-          const result = await handler({ id: job.id, data: job.data, sourceQueue: job.sourceName });
-          if (op !== null) {
-            await this.withOperation(op, (tx, at) => operations.finish(tx, op.operationId, { status: 'succeeded', result }, at));
+      await boss.work(
+        queue,
+        {
+          includeMetadata: true,
+          batchSize: JOBS_BATCH_SIZE,
+          perJobResults: true,
+          burstWhenBatchFull: true,
+          pollingIntervalSeconds: this.options.pollingSeconds ?? JOBS_POLLING_SECONDS,
+        },
+        async (jobs) => {
+          const outcomes: { id: string; status: 'completed' | 'failed'; output?: object }[] = [];
+          for (const job of jobs) {
+            const op = queue === DEAD_LETTER_QUEUE ? null : operationOf(job.data);
+            try {
+              if (queue === DEAD_LETTER_QUEUE) await this.failOperation(job.sourceName ?? '', job.data);
+              if (op !== null) await this.withOperation(op, (tx, at) => operations.markRunning(tx, op.operationId, at));
+              const result = await handler({ id: job.id, data: job.data, sourceQueue: job.sourceName });
+              if (op !== null) {
+                await this.withOperation(op, (tx, at) => operations.finish(tx, op.operationId, { status: 'succeeded', result }, at));
+              }
+              outcomes.push({ id: job.id, status: 'completed' });
+            } catch (error) {
+              // INV-86 К13: after the last attempt the operation is failed; before it, the job runs again.
+              try {
+                if (op !== null && isLastAttempt(job.retryCount, QUEUES[queue].retryLimit)) await this.failOperation(queue, job.data);
+              } catch (failError) {
+                jobLog.error({ event: 'jobs.error', error: safeErrorText(failError) });
+              }
+              jobLog.warn({
+                event: 'job.attempt-failed',
+                queue,
+                jobId: job.id,
+                companyId: companyIdOf(job.data),
+                attempt: job.retryCount + 1,
+                error: safeErrorText(error),
+              });
+              outcomes.push({ id: job.id, status: 'failed', output: { message: safeErrorText(error) } });
+            }
           }
-        } catch (error) {
-          // INV-86 К13: after the last attempt the operation is failed; before it, the job runs again.
-          if (op !== null && isLastAttempt(job.retryCount, QUEUES[queue].retryLimit)) await this.failOperation(queue, job.data);
-          jobLog.warn({
-            event: 'job.attempt-failed',
-            queue,
-            jobId: job.id,
-            companyId: companyIdOf(job.data),
-            attempt: job.retryCount + 1,
-            error: safeErrorText(error),
-          });
-          throw error;
-        }
-      });
+          return outcomes;
+        },
+      );
     }
     jobLog.log({ event: 'jobs.started', message: 'Background jobs started', queues: [...this.handlers.keys()] });
   }

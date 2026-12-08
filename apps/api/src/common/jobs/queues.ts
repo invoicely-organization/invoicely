@@ -100,5 +100,8 @@ export const CHECKS_DEBOUNCE_SECONDS = 30;
 // tools/e2e/stack.mjs: INV-86), so the scenarios do not wait for the jobs of the many companies they make at once.
 export const JOBS_POLLING_SECONDS = 2;
 
+// How many jobs of a queue a worker takes with one question; a full batch makes it ask again at once (INV-221).
+export const JOBS_BATCH_SIZE = 10;
+
 // ADR-013 "Спиране без загуба": on SIGTERM the running jobs are waited for at most this long.
 export const STOP_TIMEOUT_MS = 180_000;
