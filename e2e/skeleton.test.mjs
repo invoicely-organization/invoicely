@@ -307,6 +307,24 @@ for (const app of ['apps/web', 'apps/api']) {
   });
 }
 
+// INV-221 т. 8, К21: a folder of a module is made by the task that brings its first route, queue or query; the nine
+// folders that had only an empty index.ts are gone.
+test('INV-221 К21: apps/api/src/modules has no folder of a module without code, and every folder has a route, a queue or queries for others', () => {
+  const dir = join(root, 'apps/api/src/modules');
+  const folders = readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory() && committable(`apps/api/src/modules/${name}`).length > 0);
+  for (const gone of ['bank', 'documents', 'files', 'invoicing', 'onboarding', 'payroll', 'posting', 'reports', 'vat']) {
+    assert.ok(!folders.includes(gone), `apps/api/src/modules/${gone} is still there`); // К21
+  }
+  assert.ok(folders.length > 0);
+  for (const name of folders) {
+    const files = committable(`apps/api/src/modules/${name}`);
+    const has = (suffix) => files.some((f) => f.endsWith(`/${name}.${suffix}.ts`) || f.endsWith(`.${suffix}.ts`));
+    // К21: "поне един маршрут (controller), опашка (jobs) или заявка за други модули (queries)"
+    assert.ok(has('controller') || has('jobs') || has('queries'), `apps/api/src/modules/${name} has no controller, jobs or queries file`);
+    assert.ok(MODULES[name] !== undefined, `apps/api/src/modules/${name} is not a module of ADR-011`);
+  }
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // Check 5 (the part this file can see): "packages/db/owners.ts и тест на собствеността". The test is
 // packages/db/owners.test.ts (vitest); CI runs only `pnpm test`, so it must reach it.
@@ -402,31 +420,37 @@ const COMMON = 'apps/api/src/common';
 // reports that file. Side-effect imports keep the probes free of type errors and unused names.
 const PROBES = [
   // red: forbidden by ADR-011
-  { id: 'r1', red: true, file: `${MOD}/documents/documents.probe-r1.ts`, imports: '../posting/index',
-    why: 'documents (L1) imports posting (L2): ADR-011 "Зависимостта е само надолу"' },
-  { id: 'r2', red: true, file: `${MOD}/posting/posting.probe-r2.ts`, imports: '../documents/documents.service',
-    why: 'posting imports a file inside documents, not its index.ts: "само през неговия index.ts"' },
+  { id: 'r1', red: true, file: `${MOD}/counterparties/counterparties.probe-r1.ts`, imports: '../tasks/index',
+    why: 'counterparties (L1) imports tasks (L3): ADR-011 "Зависимостта е само надолу"' },
+  { id: 'r2', red: true, file: `${MOD}/tasks/tasks.probe-r2.ts`, imports: '../counterparties/counterparties.service',
+    why: 'tasks imports a file inside counterparties, not its index.ts: "само през неговия index.ts"' },
   { id: 'r3', red: true, file: `${MOD}/bank/bank.probe-r3.ts`, imports: '../vat/index',
     why: 'bank imports vat, same level L2, not in bank\'s "Ползва още" (posting)' },
   { id: 'r4', red: true, file: `${MOD}/tasks/tasks.probe-r4.ts`, imports: '../checks/index',
     why: 'tasks imports checks: ADR-011 "checks ползва tasks, а не обратно"' },
   { id: 'r5', red: true, file: `${MOD}/chart/chart.probe-r5.ts`, imports: '../companies/index',
     why: 'chart imports companies, same level L0; only companies may use chart' },
-  { id: 'r6', red: true, file: `${MOD}/workspaces/workspaces.probe-r6.ts`, imports: '../files/index',
-    why: 'workspaces imports files: ADR-011 "workspaces ползва само audit"' },
+  { id: 'r6', red: true, file: `${MOD}/workspaces/workspaces.probe-r6.ts`, imports: '../periods/index',
+    why: 'workspaces imports periods: ADR-011 "workspaces ползва само audit"' },
   { id: 'r7', red: true, file: `${MOD}/audit/audit.probe-r7.ts`, imports: '../workspaces/index',
     why: 'audit imports workspaces: ADR-011 "audit не ползва нищо"' },
-  { id: 'r8', red: true, file: `${MOD}/counterparties/counterparties.probe-r8.ts`, imports: '../documents/index',
-    why: 'counterparties imports documents, same level L1; only documents may use counterparties (no cycle)' },
-  { id: 'r9', red: true, file: `${COMMON}/jobs/jobs.probe-r9.ts`, imports: '../../modules/documents/index',
-    why: 'common imports a module: ADR-011 "Инфраструктурата ... не импортира модули"' },
-  { id: 'r10', red: true, file: `${MOD}/documents/documents.probe-r10.service.ts`, imports: 'drizzle-orm',
+  { id: 'r8', red: true, file: `${MOD}/periods/periods.probe-r8.ts`, imports: '../companies/index',
+    why: 'periods imports companies, same level L0; only companies may use periods (no cycle)' },
+  { id: 'r9', red: true, file: `${COMMON}/jobs/jobs.probe-r9.ts`, imports: '../../modules/companies/index',
+    why: 'INV-221 К22: common imports a module: ADR-011 "Инфраструктурата ... не импортира модули"' },
+  { id: 'r10', red: true, file: `${MOD}/counterparties/counterparties.probe-r10.service.ts`, imports: 'drizzle-orm',
     why: 'drizzle-orm in a *.service.ts: allowed only in *.repository.ts, *.queries.ts and common/db' },
-  { id: 'r11', red: true, file: `${MOD}/documents/documents.probe-r11.controller.ts`, imports: 'drizzle-orm',
+  { id: 'r11', red: true, file: `${MOD}/counterparties/counterparties.probe-r11.controller.ts`, imports: 'drizzle-orm',
     why: 'drizzle-orm in a *.controller.ts: allowed only in *.repository.ts, *.queries.ts and common/db' },
+  { id: 'r12', red: true, file: `${MOD}/companies/companies.probe-r12.ts`, imports: '../tasks/index',
+    why: 'INV-221 К22: companies (L0) imports tasks (L3), a module of a higher level' },
+  // red and green for a module that has no folder yet (INV-221 т. 8): the table of the levels holds from the first day
+  // of its folder. The probe makes the folder and takes it away.
+  { id: 'r13', red: true, file: `${MOD}/documents/documents.probe-r13.ts`, imports: '../posting/index',
+    why: 'documents (L1, no folder yet) imports posting (L2): the levels hold for a module from its first file' },
   // green: allowed by ADR-011
-  { id: 'g1', red: false, file: `${MOD}/posting/posting.probe-g1.ts`, imports: '../documents/index',
-    why: 'posting (L2) imports documents (L1) through index.ts' },
+  { id: 'g1', red: false, file: `${MOD}/tasks/tasks.probe-g1.ts`, imports: '../counterparties/index',
+    why: 'tasks (L3) imports counterparties (L1) through index.ts' },
   { id: 'g2', red: false, file: `${MOD}/bank/bank.probe-g2.ts`, imports: '../posting/index',
     why: 'bank uses posting: listed in "Ползва още"' },
   { id: 'g3', red: false, file: `${MOD}/vat/vat.probe-g3.ts`, imports: '../bank/index',
@@ -439,29 +463,25 @@ const PROBES = [
     why: 'companies uses chart: listed in "Ползва още"' },
   { id: 'g7', red: false, file: `${MOD}/workspaces/workspaces.probe-g7.ts`, imports: '../audit/index',
     why: 'workspaces uses audit: "workspaces ползва само audit"' },
-  { id: 'g8', red: false, file: `${MOD}/files/files.probe-g8.ts`, imports: '../workspaces/index',
-    why: 'files (L0) uses workspaces: "Всички други модули ползват workspaces"' },
-  { id: 'g9', red: false, file: `${MOD}/invoicing/invoicing.probe-g9.ts`, imports: '../documents/index',
-    why: 'invoicing uses documents: listed in "Ползва още"' },
+  { id: 'g8', red: false, file: `${MOD}/periods/periods.probe-g8.ts`, imports: '../workspaces/index',
+    why: 'periods (L0) uses workspaces: "Всички други модули ползват workspaces"' },
+  { id: 'g9', red: false, file: `${MOD}/companies/companies.probe-g9.ts`, imports: '../periods/index',
+    why: 'companies uses periods: listed in "Ползва още"' },
   { id: 'g10', red: false, file: `${MOD}/documents/documents.probe-g10.ts`, imports: '../counterparties/index',
-    why: 'documents uses counterparties: listed in "Ползва още"' },
+    why: 'documents (no folder yet) uses counterparties: listed in "Ползва още"' },
   { id: 'g11', red: false, file: `${MOD}/reports/reports.probe-g11.ts`, imports: '../posting/index',
     why: 'reports (L3) uses posting (L2): a lower level' },
-  { id: 'g12', red: false, file: `${MOD}/documents/documents.probe-g12.repository.ts`, imports: 'drizzle-orm',
+  { id: 'g12', red: false, file: `${MOD}/counterparties/counterparties.probe-g12.repository.ts`, imports: 'drizzle-orm',
     why: 'drizzle-orm in a *.repository.ts' },
-  { id: 'g13', red: false, file: `${MOD}/documents/documents.probe-g13.queries.ts`, imports: 'drizzle-orm',
+  { id: 'g13', red: false, file: `${MOD}/counterparties/counterparties.probe-g13.queries.ts`, imports: 'drizzle-orm',
     why: 'drizzle-orm in a *.queries.ts' },
   { id: 'g14', red: false, file: `${COMMON}/db/db.probe-g14.ts`, imports: 'drizzle-orm',
     why: 'drizzle-orm in common/db' },
 ];
 
-// Targets the probes import. Written only when missing, so an existing file is never touched.
-const TARGETS = [
-  ...['posting', 'documents', 'vat', 'checks', 'companies', 'files', 'workspaces', 'audit', 'tasks', 'bank', 'counterparties', 'chart'].map(
-    (m) => `${MOD}/${m}/index.ts`,
-  ),
-  `${MOD}/documents/documents.service.ts`,
-];
+// Targets the probes import. Written only when missing, so an existing file is never touched; the folder of a module
+// without code yet is made for the run and taken away after it.
+const TARGETS = ['posting', 'vat', 'bank'].map((m) => `${MOD}/${m}/index.ts`);
 
 const tokenOf = (p) => `.probe-${p.id}.`;
 
