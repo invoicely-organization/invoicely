@@ -18,6 +18,8 @@ export interface ComboboxProps {
   readonly search: (query: string, signal?: AbortSignal) => Promise<readonly ComboboxOption[]>;
   /** "Добави нов" under "Няма резултати", with the text typed so far. */
   readonly onAddNew?: ((query: string) => void) | undefined;
+  /** The text of that button when the list says what is added, e.g. „Добави нов контрагент“. */
+  readonly addNewLabel?: string | undefined;
   readonly onBlur?: (() => void) | undefined;
   readonly name?: string | undefined;
   readonly disabled?: boolean | undefined;
@@ -212,7 +214,7 @@ export function Combobox(props: ComboboxProps) {
               }}
             >
               <PlusIcon aria-hidden="true" />
-              {t('form.addNew')}
+              {props.addNewLabel ?? t('form.addNew')}
             </Button>
           )}
         </div>

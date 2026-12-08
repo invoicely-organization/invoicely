@@ -13,6 +13,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
+import { toast as sonnerToast } from 'sonner';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { counterpartiesHandlers } from '../../services/mocks/counterparties';
 import { registryHandlers } from '../../services/mocks/registry.mocks';
@@ -176,6 +177,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers();
   cleanup();
+  sonnerToast.dismiss(); // sonner keeps its toasts outside the app: the next test must not see this one's message
 });
 
 // A fresh app at an address: new modules (router, cache).
@@ -361,6 +363,7 @@ describe('Списъкът „Контрагенти“', () => {
     await waitFor(() => expect(main().getByRole('table', { busy: true })).toBeTruthy(), WAIT); // loading: the skeleton
     await waitFor(() => expect(main().getByText(T.empty)).toBeTruthy(), WAIT); // empty
 
+    server.resetHandlers(); // the empty list of the first part goes; the mocks answer again
     let fails = true;
     server.use(http.get(LIST, () => (fails ? apiError(500, 'INTERNAL', 'Грешка') : undefined)));
     await open(listPath());

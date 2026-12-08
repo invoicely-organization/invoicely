@@ -84,6 +84,8 @@ test('К14: „кун“ shows „Kunde GmbH · DE999000138“, and Enter choose
   expect(option).toBeTruthy();
   await act(async () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' });
+  });
+  await act(async () => {
     fireEvent.keyDown(input, { key: 'Enter' });
   });
   expect(picked.at(-1)).toEqual({ id: KUNDE_ID, name: 'Kunde GmbH', identifier: 'DE999000138' });
