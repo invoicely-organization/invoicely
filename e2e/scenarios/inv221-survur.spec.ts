@@ -203,7 +203,9 @@ test('К6, К7, К8, К9, К10, К14: the first GET /me of the day of a workspac
   }
 });
 
-test('К6 with many companies: the work of the day of a workspace with 150 companies does not hold the refresh of a company of another workspace', async ({ kantora }) => {
+test('К6 with many companies: the work of the day of a workspace with 150 companies does not hold the refresh of a company of another workspace', { tag: '@clock' }, async ({ kantora }) => {
+  // With the scenarios that run alone (@clock): it fills the queues of the whole stack, and its companies, made by SQL,
+  // have no months and no chart, which a scenario that looks at every company of the database (INV-83 К11) would meet.
   test.setTimeout(180_000);
   const a = await kantora(MARIA);
   const tokenA = await accessToken(a.email, a.password);
