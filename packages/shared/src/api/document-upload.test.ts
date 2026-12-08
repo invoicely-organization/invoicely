@@ -10,8 +10,8 @@
 //     POST /companies/{companyId}/files/upload-url     200, Idempotency-Key
 //     POST /companies/{companyId}/documents            202, Idempotency-Key
 //     POST /companies/{companyId}/documents/manual     201, Idempotency-Key
-//     GET  /companies/{companyId}/jobs/{jobId}         200 (M1 had it neither in the registry nor in M1_ROUTES, so this
-//                                                          task adds it, К5)
+//     GET  /companies/{companyId}/jobs/{jobId}         200 (M1 did not have it in the registry, so this task adds
+//                                                          it, К5)
 //   The request schema of a POST is `route.body`.
 // - A field error of a request schema carries its code (UNSUPPORTED_FILE_TYPE, ...) as the zod issue's `params.code`
 //   (zod has no free issue codes), or as the issue `code` itself; its `message` is the text of the task's table.
@@ -468,9 +468,4 @@ describe('К5: GET /jobs/{jobId} in the registry', () => {
 
   // The shape of the answer (status, progress, result with documentId and documentStatus, error) is checked against the
   // answers of the mock in apps/web/src/shared/api/mocks/document-upload.test.ts.
-
-  test('К5: GET /jobs/{jobId} is not left in the M1 exceptions of the contract check', () => {
-    const text = readFileSync(join(repoRoot, 'apps/api/src/common/contract/index.ts'), 'utf8');
-    expect(text).not.toMatch(/'GET \/api\/v1\/companies\/\{companyId\}\/jobs\/\{jobId\}'/); // К5 "го маха от изключенията"
-  });
 });

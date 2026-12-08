@@ -35,12 +35,16 @@ import type {
   CreateBankAccount201,
   CreateBankAccountBody,
   CreateBankAccountHeaders,
+  CreateCompany201,
+  CreateCompanyBody,
+  CreateCompanyHeaders,
   CreateCompanyTransfer201,
   CreateCompanyTransferBody,
   CreateCompanyTransferHeaders,
   DeclineCompanyTransfer200,
   DeclineCompanyTransferBody,
   DeclineCompanyTransferHeaders,
+  GetCompany200,
   ListBankAccounts200,
   ListCompanyTransfers200,
   ListCompanyTransfersParams,
@@ -48,7 +52,9 @@ import type {
   ListWorkspaceTransfersParams,
   LookupEik200,
   UpdateBankAccount200,
-  UpdateBankAccountBody
+  UpdateBankAccountBody,
+  UpdateCompany200,
+  UpdateCompanyBody
 } from '../model';
 
 import { apiFetch } from '../../api-fetch.ts';
@@ -95,7 +101,165 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListBankAccountsUrl = (companyId: string,) => {
+export const getGetCompanyUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}`
+}
+
+export const getCompany = async (companyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<GetCompany200> => {
+
+  return apiFetch<GetCompany200>(getGetCompanyUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCompanyQueryKey = (companyId: string,) =>
+    buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}` });
+
+
+export const useGetCompanyQueryOptions = <TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<ApiError>>(companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompany>>> = ({ signal }) => getCompany(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCompanyQueryResult = NonNullable<Awaited<ReturnType<typeof getCompany>>>
+export type GetCompanyQueryError = ErrorType<ApiError>
+
+
+export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<ApiError>>(
+ companyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCompany>>,
+          TError,
+          Awaited<ReturnType<typeof getCompany>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCompany>>,
+          TError,
+          Awaited<ReturnType<typeof getCompany>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetCompanyQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUpdateCompanyUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}`
+}
+
+export const updateCompany = async (companyId: string,
+    updateCompanyBody: UpdateCompanyBody, options?: Parameters<typeof apiFetch>[1]): Promise<UpdateCompany200> => {
+
+  return apiFetch<UpdateCompany200>(getUpdateCompanyUrl(companyId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateCompanyBody)
+  }
+);}
+
+
+
+
+
+export const getUpdateCompanyMutationKey = () => ['updateCompany'] as const;
+
+export const getUpdateCompanyMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompany>>, TError,UpdateCompanyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCompany>>, TError,UpdateCompanyMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCompanyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCompany>>, UpdateCompanyMutationVariables> = (props) => {
+          const {companyId,data} = props ?? {};
+
+          return  updateCompany(companyId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof updateCompany>>>
+    export type UpdateCompanyMutationBody = UpdateCompanyBody
+    export type UpdateCompanyMutationError = ErrorType<ApiError>
+    export type UpdateCompanyMutationVariables = {companyId: string;data: UpdateCompanyBody}
+
+    export const useUpdateCompany = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompany>>, TError,UpdateCompanyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCompany>>,
+        TError,
+        UpdateCompanyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCompanyMutationOptions(options), queryClient);
+    }
+    export const getListBankAccountsUrl = (companyId: string,) => {
 
 
 
@@ -728,7 +892,76 @@ export function useLookupEik<TData = Awaited<ReturnType<typeof lookupEik>>, TErr
 
 
 
-export const getListWorkspaceTransfersUrl = (workspaceId: string,
+export const getCreateCompanyUrl = (workspaceId: string,) => {
+
+
+
+
+  return `/api/v1/workspaces/${workspaceId}/companies`
+}
+
+export const createCompany = async (workspaceId: string,
+    createCompanyBody: CreateCompanyBody,
+    headers: CreateCompanyHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<CreateCompany201> => {
+
+  return apiFetch<CreateCompany201>(getCreateCompanyUrl(workspaceId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(createCompanyBody)
+  }
+);}
+
+
+
+
+
+export const getCreateCompanyMutationKey = () => ['createCompany'] as const;
+
+export const getCreateCompanyMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompany>>, TError,CreateCompanyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCompany>>, TError,CreateCompanyMutationVariables, TContext> => {
+
+const mutationKey = getCreateCompanyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCompany>>, CreateCompanyMutationVariables> = (props) => {
+          const {workspaceId,data,headers} = props ?? {};
+
+          return  createCompany(workspaceId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof createCompany>>>
+    export type CreateCompanyMutationBody = CreateCompanyBody
+    export type CreateCompanyMutationError = ErrorType<ApiError>
+    export type CreateCompanyMutationVariables = {workspaceId: string;data: CreateCompanyBody;headers: CreateCompanyHeaders}
+
+    export const useCreateCompany = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompany>>, TError,CreateCompanyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCompany>>,
+        TError,
+        CreateCompanyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCompanyMutationOptions(options), queryClient);
+    }
+    export const getListWorkspaceTransfersUrl = (workspaceId: string,
     params?: ListWorkspaceTransfersParams,) => {
   const normalizedParams = new URLSearchParams();
 

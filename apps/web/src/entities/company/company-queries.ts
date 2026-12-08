@@ -1,48 +1,24 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../../shared/api';
-import { getDashboard } from '../../shared/api/generated';
+import { getDashboard, getGetCompanyQueryKey, useGetCompany } from '../../shared/api/generated';
 import type {
+  GetCompany200,
   GetDashboard200,
   GetDashboard200CompaniesItemsItem,
   GetDashboard200WeekItem,
   GetDashboardState,
 } from '../../shared/api/generated/model';
 
-// GET /api/v1/companies/{companyId} and GET /api/v1/registry/eik/{eik} (ADR-002 §9) are routes of M1, outside the
-// registry of packages/shared until they move there (apps/api/src/common/contract M1_ROUTES), so their types are written
-// here and they go through apiFetch (ADR-001 §2). The dashboard, GET /api/v1/workspaces/{workspaceId}/dashboard, is the
-// route getDashboard of the registry (INV-88), through the generated client.
+// A company and the dashboard (ADR-002 §9) through the generated client (ADR-001 §4): GET /companies/{companyId} (in
+// the registry since INV-222) and GET /workspaces/{workspaceId}/dashboard (INV-88). The lookup by ЕИК,
+// GET /registry/eik/{eik}, goes through apiFetch with its types written here, as before.
+export type Company = GetCompany200;
 
-export interface CompanyFieldsValues {
-  readonly name: string;
-  readonly vatNumber: string | null;
-  readonly vatRegisteredFrom: string | null;
-  readonly street: string | null;
-  readonly streetNo: string | null;
-  readonly city: string | null;
-  readonly postalCode: string | null;
-  readonly region: string | null;
-  readonly country: string;
-  readonly phone: string | null;
-  readonly email: string | null;
-}
-
-export interface Company extends CompanyFieldsValues {
-  readonly id: string;
-  readonly workspaceId: string;
-  readonly eik: string;
-  readonly startDate: string;
-  // "Регистрирана на" (INV-83): optional, for a brand new company.
-  readonly registeredOn: string | null;
-  // The company has records, so its start date does not change (INV-83 К8).
-  readonly startDateLocked: boolean;
-  // „Има служители“ (INV-86 К6): the deadlines of обр. 1 и обр. 6 and the reminder of Приложение 9 come from it.
-  readonly hasEmployees: boolean;
-  readonly version: number;
-  readonly role: string | null;
-  readonly updatedAt: string;
-  readonly updatedBy: { readonly id: string; readonly fullName: string };
-}
+// The fields of the card a person enters.
+export type CompanyFieldsValues = Pick<
+  Company,
+  'name' | 'vatNumber' | 'vatRegisteredFrom' | 'street' | 'streetNo' | 'city' | 'postalCode' | 'region' | 'country' | 'phone' | 'email'
+>;
 
 // The dashboard (INV-88; ADR-001 §8): the counts, „Днес“, „Следващите 7 дни“ and a page of the companies with their state
 // and next action.
@@ -71,19 +47,16 @@ export interface EikLookup {
 
 // ADR-001 §4: the key of a company starts with ["company", companyId]; the dashboard is on the level of the workspace.
 export const companyKeys = {
-  company: (companyId: string) => ['company', companyId] as const,
+  company: (companyId: string) => getGetCompanyQueryKey(companyId),
   dashboard: (workspaceId: string, q: string) => ['workspace', workspaceId, 'dashboard', q] as const,
   dashboardPages: (workspaceId: string, filters: DashboardFilters) =>
     ['workspace', workspaceId, 'dashboard', 'pages', { q: filters.q, state: filters.state ?? null }] as const,
   dashboardAll: (workspaceId: string) => ['workspace', workspaceId, 'dashboard'] as const,
 };
 
+// A failed load is shown at once (ADR-001 §13); the user repeats it, not the cache.
 export function useCompany(companyId: string) {
-  return useQuery({
-    queryKey: companyKeys.company(companyId),
-    queryFn: () => apiFetch<Company>(`/api/v1/companies/${encodeURIComponent(companyId)}`),
-    retry: false,
-  });
+  return useGetCompany(companyId, { query: { retry: false } });
 }
 
 // The dashboard with every firm of the search, all its pages of 100 read one after another into one list (ADR-002 §9:

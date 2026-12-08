@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type PendingInvitation, teamKeys } from '../../entities/team';
-import { ApiError, apiFetch } from '../../shared/api';
+import { ApiError } from '../../shared/api';
+import { cancelInvitation } from '../../shared/api/generated';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
 import { invitationCancelTexts } from './texts';
@@ -23,10 +24,7 @@ export function InvitationCancelButton({ workspaceId, invitation }: InvitationCa
     inFlight.current = true;
     setPending(true);
     try {
-      await apiFetch<unknown>(
-        `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/invitations/${encodeURIComponent(invitation.id)}`,
-        { method: 'DELETE' },
-      );
+      await cancelInvitation(workspaceId, invitation.id);
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : invitationCancelTexts.notCancelled);
     } finally {

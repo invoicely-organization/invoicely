@@ -1,19 +1,20 @@
 // The table of module checks (ADR-011): `findings` (ADR-003 §17; the rules are in ADR-010). RLS, the grants, the foreign
 // key to the company and the audit trigger are in the SQL migrations.
-import { FINDING_SEVERITIES } from '@invoicely/shared';
+import {
+  FINDING_SEVERITIES,
+  FINDING_SOURCES,
+  type FindingSource,
+  FINDING_STATUSES,
+  type FindingStatus,
+} from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { check, index, integer, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, oneOf } from '../app-schema.js';
 
-// The life of a finding (ADR-010 "Лог и затваряне"): open, resolved by a person, dismissed with a reason, or closed by
-// the check itself when the problem is gone. Kept here, not in packages/shared, until a "Договор" task puts the
-// findings into the contract (as COMPANY_ACCESS_ROLES of module workspaces).
-export const FINDING_STATUSES = ['open', 'resolved', 'dismissed', 'auto_closed'] as const;
-export type FindingStatus = (typeof FINDING_STATUSES)[number];
-
-// Where a finding comes from: a deterministic rule or the AI (ADR-010 "AI находките").
-export const FINDING_SOURCES = ['rule', 'ai'] as const;
-export type FindingSource = (typeof FINDING_SOURCES)[number];
+// The life of a finding and where it comes from (ADR-010). The lists are of the contract (packages/shared, since
+// INV-222), so the findings of a company answer with the same values.
+export { FINDING_SOURCES, FINDING_STATUSES };
+export type { FindingSource, FindingStatus };
 
 // "Находка" (Речник): the stored result of a check on one record, with a severity and a life cycle. A finding is never
 // deleted. The stable key is (company_id, check_code, fingerprint): one open finding per key, so two parallel runs of

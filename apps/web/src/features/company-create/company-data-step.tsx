@@ -3,8 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlertIcon } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
-import { type Company, companyKeys, type StartDateIssues, startDateIssues } from '../../entities/company';
-import { ApiError, apiFetch, useIntent } from '../../shared/api';
+import { companyKeys, type StartDateIssues, startDateIssues } from '../../entities/company';
+import { ApiError, useIntent } from '../../shared/api';
+import { createCompany } from '../../shared/api/generated';
 import { applyApiErrors, companyNavItems, DateInput, FormErrorSummary, FormField } from '../../shared/components';
 import { todaySofia } from '../../shared/date';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
@@ -56,7 +57,8 @@ function bodyOf(eik: string, v: CompanyData) {
     country: v.country.trim() === '' ? 'BG' : v.country.trim().toUpperCase(),
     phone: emptyToNull(v.phone),
     email: emptyToNull(v.email),
-    startDate: v.startDate,
+    // Required by the form before the save; an empty one is refused by the api too.
+    startDate: v.startDate ?? '',
     registeredOn: v.registeredOn,
     hasEmployees: v.hasEmployees,
   };
@@ -130,11 +132,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
     setPending(true);
     setDuplicate(null);
     try {
-      const created = await apiFetch<Company>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/companies`, {
-        method: 'POST',
-        headers: { 'Idempotency-Key': intent.key },
-        body: JSON.stringify(bodyOf(found.eik, data)),
-      });
+      const created = await createCompany(workspaceId, bodyOf(found.eik, data), { 'Idempotency-Key': intent.key });
       intent.complete();
       queryClient.setQueryData(companyKeys.company(created.id), created);
       void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(workspaceId) });

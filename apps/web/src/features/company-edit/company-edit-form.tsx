@@ -2,7 +2,10 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Company, companyKeys } from '../../entities/company';
 import { periodKeys } from '../../entities/period';
-import { ApiError, apiFetch } from '../../shared/api';
+import { COMPANY_ACCESS_ROLES } from '@invoicely/shared';
+import { ApiError } from '../../shared/api';
+import { updateCompany } from '../../shared/api/generated';
+import type { UpdateCompanyBody } from '../../shared/api/generated/model';
 import {
   DateInput,
   FormField,
@@ -25,8 +28,12 @@ type DateField = 'vatRegisteredFrom' | 'startDate';
 type Field = TextField | DateField;
 // The text fields and „Има служители“ (INV-86 К6), a yes or no.
 type Values = Record<Field, string> & { hasEmployees: boolean };
-// What the PATCH sends: the changed fields (empty is null) and „Има служители“ when it changed.
-type Changes = Partial<Record<Field, string | null>> & { hasEmployees?: boolean };
+// What the PATCH sends: the changed fields and „Има служители“ when it changed. An emptied field is null; a required
+// one (the name, the country, the start date) goes empty as it is, and the api answers with its text under the field.
+type Changes = Omit<UpdateCompanyBody, 'version'>;
+
+const REQUIRED_FIELDS = ['name', 'country', 'startDate'] as const satisfies readonly Field[];
+const OPTIONAL_FIELDS = ['vatNumber', 'vatRegisteredFrom', 'street', 'streetNo', 'city', 'postalCode', 'region', 'phone', 'email'] as const satisfies readonly Field[];
 
 const TEXT_FIELDS: readonly TextField[] = ['name', 'vatNumber', 'street', 'streetNo', 'city', 'postalCode', 'region', 'country', 'phone', 'email'];
 const FIELDS: readonly Field[] = [...TEXT_FIELDS, 'vatRegisteredFrom', 'startDate'];
@@ -53,8 +60,12 @@ function valuesOf(c: Company): Values {
 // The fields the user changed against the version he opened, as the api takes them (empty is null).
 function changes(base: Values, mine: Values): Changes {
   const out: Changes = {};
-  for (const f of FIELDS) {
-    if (mine[f].trim() !== base[f].trim()) out[f] = mine[f].trim() === '' ? null : mine[f].trim();
+  const changed = (f: Field): boolean => mine[f].trim() !== base[f].trim();
+  for (const f of REQUIRED_FIELDS) {
+    if (changed(f)) out[f] = mine[f].trim();
+  }
+  for (const f of OPTIONAL_FIELDS) {
+    if (changed(f)) out[f] = mine[f].trim() === '' ? null : mine[f].trim();
   }
   if (mine.hasEmployees !== base.hasEmployees) out.hasEmployees = mine.hasEmployees;
   return out;
@@ -76,6 +87,7 @@ function withChanges(values: Values, changed: Changes): Values {
 function currentOf(conflict: VersionConflict): Company {
   const c = conflict.current;
   const text = (k: string): string | null => (typeof c[k] === 'string' ? c[k] : null);
+  const role = c['role'];
   return {
     id: text('id') ?? '',
     workspaceId: text('workspaceId') ?? '',
@@ -96,7 +108,7 @@ function currentOf(conflict: VersionConflict): Company {
     startDateLocked: c['startDateLocked'] === true,
     hasEmployees: c['hasEmployees'] !== false,
     version: conflict.version,
-    role: text('role'),
+    role: COMPANY_ACCESS_ROLES.find((known) => known === role) ?? null,
     updatedAt: conflict.updatedAt,
     updatedBy: conflict.updatedBy,
   };
@@ -166,10 +178,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
     setErrors({});
     setFormError(null);
     try {
-      const next = await apiFetch<Company>(`/api/v1/companies/${encodeURIComponent(company.id)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ ...changed, version: from.version }),
-      });
+      const next = await updateCompany(company.id, { ...changed, version: from.version });
       setConflict(null);
       setBase(next);
       setValues(valuesOf(next));

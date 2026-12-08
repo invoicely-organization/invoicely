@@ -11,6 +11,19 @@ export const currencySchema = z.string().regex(/^[A-Z]{3}$/);
 // An accounting date: text YYYY-MM-DD, never a JavaScript Date (ADR-001 §6).
 export const localDateSchema = z.iso.date();
 
+/** A real date as "2026-11-30". */
+export function isLocalDate(value: string): boolean {
+  return localDateSchema.safeParse(value).success;
+}
+
+/**
+ * What an optional text field of a form means: missing stays missing (a PATCH leaves the field as it is); null or
+ * empty (after the trim of the schema) is null, no value.
+ */
+export function emptyAsNull(value: string | null | undefined): string | null | undefined {
+  return value === '' ? null : value;
+}
+
 // A period: text YYYY-MM.
 export const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
@@ -29,6 +42,9 @@ export const vatRateBpSchema = z.int().min(0).max(10000);
 
 // The version of a record with state (ADR-002 §8 "Версия").
 export const versionSchema = z.int().min(1);
+
+// Who made the last change of a record: the "кой и кога" of a 409 VERSION_CONFLICT, with `updatedAt` (ADR-001 §11).
+export const updatedBySchema = z.object({ id: uuidSchema, fullName: z.string() });
 
 // The path parameter of every route under /companies/{companyId}.
 export const companyParamsSchema = z.object({ companyId: uuidSchema });

@@ -2,7 +2,7 @@
 // INV-83 "Фирмата тръгва от датата на старт: периоди и сметкоплан": the sections „Периоди“ and „Сметкоплан“ of the card
 // of a company and "Дата на старт" on the card (К2, К3, К5, К7, К8, К9, К14, К15). The whole app (App) is rendered in
 // jsdom, with the api answered by the MSW mocks of the contract (periods.mocks.ts, chart-accounts.mocks.ts) and the
-// company of this test (GET, PATCH /companies/{companyId} are M1 routes without mocks). The same criteria against the
+// company of this test (GET, PATCH /companies/{companyId} have no mocks). The same criteria against the
 // real api are in e2e/scenarios/inv83-start.spec.ts.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';

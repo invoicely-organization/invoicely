@@ -1,6 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { ConflictException, Inject, Injectable } from '@nestjs/common';
-import type { WorkspaceMemberRole } from '@invoicely/shared';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  type AcceptedInvitation,
+  type CreatedInvitation,
+  type Invitation,
+  type Me,
+  type Member,
+  WORKSPACE_NAME_MAX,
+  type Workspace,
+} from '@invoicely/shared';
 import type { InvitationRole } from '@invoicely/db/workspaces';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
@@ -10,10 +18,6 @@ import { AppError } from '../../common/errors/index.js';
 import { noCompanyAccess, noWorkspaceAccess } from './access-errors.js';
 import * as queries from './workspaces.queries.js';
 import * as repository from './workspaces.repository.js';
-
-// The kinds of an invitation, for the check of the input (the type is the one of the table; packages/db is imported
-// only for its types, so the values are here).
-export const INVITATION_ROLES = ['accountant', 'company_owner'] as const satisfies readonly InvitationRole[];
 
 // ADR-003 §3, ADR-004 "Покани": an invitation is valid 7 days.
 const INVITATION_VALID_MS = 7 * 24 * 60 * 60 * 1000;
@@ -37,44 +41,19 @@ export const TEAM_TEXTS = {
   repeatedKey: 'Тази покана вече е създадена. Линкът се показва само веднъж; ако го нямаш, отмени поканата и покани пак.',
 } as const;
 
-export interface MemberView {
-  readonly userId: string;
-  readonly fullName: string;
-  readonly email: string;
-  readonly role: WorkspaceMemberRole;
-  // "създал кантората" (INV-85 "Какво правим").
-  readonly isCreator: boolean;
-  // ADR-001 §4: the api says what is allowed; the screen only hides the button (К13).
-  readonly canRemove: boolean;
-}
+// The answers of the team have the form of their schemas of the contract (packages/shared, team.ts).
+export type MemberView = Member;
+export type InvitationView = Invitation;
+export type { AcceptedInvitation, CreatedInvitation };
 
-export interface InvitationView {
-  readonly id: string;
-  readonly email: string;
-  readonly role: InvitationRole;
-  readonly expiresAt: string;
-}
-
-export interface CreatedInvitation extends InvitationView {
-  // The link with the token; it is given only here, once: the database keeps only the hash (К3).
-  readonly link: string;
-}
-
-export interface AcceptedInvitation {
-  readonly workspaceId: string;
-  readonly role: InvitationRole;
-}
-
-// The codes of the 409 answers of the team (К10, К11, К14). The routes of the team are M1 routes outside the registry;
-// their codes go into ERROR_CODES with the "Договор" task that registers them, so packages/shared is not changed here
-// (as COMPANY_ALREADY_IN_WORKSPACE of module companies). The answer has the error format of the contract.
+// The 409 answers of the team (К10, К11, К14), with their codes of the contract (INV-222).
 type TeamConflictCode = 'ALREADY_IN_WORKSPACE' | 'ALREADY_MEMBER' | 'INVITATION_UNAVAILABLE' | 'CANNOT_LEAVE';
 
-function conflict(code: TeamConflictCode, message: string): ConflictException {
-  return new ConflictException({ error: { code, message } });
+function conflict(code: TeamConflictCode, message: string): AppError {
+  return new AppError({ code, status: 409, message });
 }
 
-function unavailable(message: string): ConflictException {
+function unavailable(message: string): AppError {
   return conflict('INVITATION_UNAVAILABLE', message);
 }
 
@@ -87,23 +66,9 @@ function invitationView(row: repository.InvitationRow): InvitationView {
   return { id: row.id, email: row.email, role: row.role, expiresAt: row.expiresAt.toISOString() };
 }
 
-// The longest name of a workspace (INV-80, the table "Име на кантората": до 200 знака).
-export const WORKSPACE_NAME_MAX = 200;
-
-export interface Me {
-  readonly id: string;
-  readonly email: string;
-  readonly fullName: string;
-  readonly workspaces: readonly { readonly id: string; readonly name: string; readonly role: WorkspaceMemberRole }[];
-}
-
-export interface WorkspaceView {
-  readonly id: string;
-  readonly name: string;
-  readonly version: number;
-  readonly updatedAt: string;
-  readonly updatedBy: { readonly id: string; readonly fullName: string };
-}
+// The answers of GET /me and of a workspace, by their schemas of the contract (packages/shared, workspaces.ts).
+export type { Me };
+export type WorkspaceView = Workspace;
 
 function view(row: repository.WorkspaceRow): WorkspaceView {
   return {

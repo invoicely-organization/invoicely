@@ -127,7 +127,7 @@ function fakeBackend() {
     const token = (req.headers()['authorization'] ?? '').replace(/^Bearer /i, '');
     if (url.pathname === '/api/v1/me') {
       return issued.has(token)
-        ? json(route, 200, { id: ACCOUNT.id, email: ACCOUNT.email })
+        ? json(route, 200, { id: ACCOUNT.id, email: ACCOUNT.email, fullName: '', workspaces: [] })
         : json(route, 401, { error: { code: 'UNAUTHENTICATED', message: 'Нужен е вход' } });
     }
     return json(route, 404, { error: { code: 'NOT_FOUND', message: 'Няма такъв адрес' } });

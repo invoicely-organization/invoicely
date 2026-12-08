@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Member, teamKeys } from '../../entities/team';
-import { ApiError, apiFetch } from '../../shared/api';
+import { ApiError } from '../../shared/api';
+import { removeMember } from '../../shared/api/generated';
 import { ConfirmDialog } from '../../shared/components';
 import { Button } from '../../shared/ui/button';
 import { toast } from '../../shared/ui/sonner';
@@ -21,10 +22,7 @@ export function MemberRemoveButton({ workspaceId, member }: MemberRemoveButtonPr
 
   async function remove(): Promise<void> {
     try {
-      await apiFetch<unknown>(
-        `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(member.userId)}`,
-        { method: 'DELETE' },
-      );
+      await removeMember(workspaceId, member.userId);
     } catch (e) {
       // The dialog stays open (ConfirmDialog); the reason is a notification (ADR-001 §11).
       toast.error(e instanceof ApiError ? e.message : memberRemoveTexts.notRemoved);

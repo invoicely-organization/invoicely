@@ -65,6 +65,15 @@ export const ERROR_CODES = [
   'COUNTERPARTY_EXISTS',
   'VAT_NUMBER_MISSING',
   'VIES_UNAVAILABLE',
+  // INV-222: the codes of the routes of the first stage, as the api answers with them since M1. The ЕИК is already a
+  // company of the workspace (with `details.companyId`); the invited one is already in the team; he works in another
+  // workspace; the invitation is used, cancelled or expired; the last member, or the creator with other members, does
+  // not leave.
+  'COMPANY_ALREADY_IN_WORKSPACE',
+  'ALREADY_MEMBER',
+  'ALREADY_IN_WORKSPACE',
+  'INVITATION_UNAVAILABLE',
+  'CANNOT_LEAVE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -97,6 +106,11 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   COMPANY_HAS_RUNNING_JOBS: 409,
   EIK_ALREADY_IN_WORKSPACE: 409,
   COUNTERPARTY_EXISTS: 409,
+  COMPANY_ALREADY_IN_WORKSPACE: 409,
+  ALREADY_MEMBER: 409,
+  ALREADY_IN_WORKSPACE: 409,
+  INVITATION_UNAVAILABLE: 409,
+  CANNOT_LEAVE: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,

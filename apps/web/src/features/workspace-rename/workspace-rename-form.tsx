@@ -2,7 +2,8 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { type Workspace, workspaceKeys } from '../../entities/workspace';
-import { ApiError, apiFetch } from '../../shared/api';
+import { ApiError } from '../../shared/api';
+import { renameWorkspace } from '../../shared/api/generated';
 import { FormField, type VersionConflict, VersionConflictDialog, versionConflictOf } from '../../shared/components';
 import { formatTimeSofia } from '../../shared/date';
 import { Button } from '../../shared/ui/button';
@@ -58,10 +59,7 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
     setFieldError(undefined);
     setFormError(null);
     try {
-      const saved = await apiFetch<Workspace>(`/api/v1/workspaces/${encodeURIComponent(workspace.id)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ name: parsed.data, version: baseVersion }),
-      });
+      const saved = await renameWorkspace(workspace.id, { name: parsed.data, version: baseVersion });
       setConflict(null);
       setName(saved.name);
       setVersion(saved.version);

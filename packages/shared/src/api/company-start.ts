@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localDateSchema } from './primitives.ts';
+import { isLocalDate } from './primitives.ts';
 
 // The rules of "Дата на старт" and "Регистрирана на" of a company (INV-83, the table of "Какво правим"; ADR-005 §1).
 // One implementation for the check of the api (`checkStartDate`) and the form of the web (`companyStartSchema`), so
@@ -19,10 +19,6 @@ export const START_DATE_ISSUES = {
   START_DATE_LOCKED: { field: 'startDate', message: 'Фирмата има записи. Датата на старт е заключена.' },
 } as const;
 export type StartDateIssue = keyof typeof START_DATE_ISSUES;
-
-function isLocalDate(value: string): boolean {
-  return localDateSchema.safeParse(value).success;
-}
 
 // The first day after the latest start date allowed on `today`: the 1st of the month after the next one. On 30.11.2026
 // it is 01.01.2027, so 31.12.2026, the end of the next month, is the latest start date.
