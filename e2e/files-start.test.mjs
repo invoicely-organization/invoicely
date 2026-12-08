@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
+import { URL } from 'node:url';
 import { hasDocker, ownStack, psqlOk, stopApi } from './support/own-api.mjs';
 
 const { fetch } = globalThis;

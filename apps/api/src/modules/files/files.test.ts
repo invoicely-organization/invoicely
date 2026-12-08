@@ -23,8 +23,9 @@ import { ConfigError, readConfig } from '../../common/config/index.js';
 import { CompanyTx } from '../../common/db/company-tx.js';
 import { Database } from '../../common/db/index.js';
 import { FilesService } from './files.service.js';
-import { FILES_BUCKET, fileStorageOf } from './files.storage.js';
+import { FILES_BUCKET, type FileStorage } from './files.storage.js';
 import { LocalFileStorage } from './local.storage.js';
+import { fileStorageOf } from './storage-of.js';
 import { type StorageApi, SupabaseFileStorage } from './supabase.storage.js';
 
 const BASE = {
@@ -155,7 +156,7 @@ describe('INV-125: the bucket at the start of the api', () => {
 
   test('К8: with the key the storage of the setting is the one of Supabase: a file goes to company-files under its path, the address is for 5 minutes', async () => {
     const fake = fakeStorage(['company-files']);
-    const storage = new SupabaseFileStorage(fake.api, logOf().log);
+    const storage: FileStorage = new SupabaseFileStorage(fake.api, logOf().log);
     await storage.put(PATH, Buffer.from(CONTENT), 'application/pdf');
     const url = await storage.signedUrl(PATH, { expiresAt: new Date(Date.now() + 300_000), apiOrigin: 'http://127.0.0.1:3000' });
     expect(fake.calls).toEqual([`upload company-files ${PATH}`, `createSignedUrl company-files ${PATH} 300`]);
@@ -210,14 +211,16 @@ describe('INV-125: what reaches the log', () => {
     expect(working).toBeInstanceOf(SupabaseFileStorage);
 
     const fake = fakeStorage(['company-files']);
-    const storage = new SupabaseFileStorage(fake.api, log);
-    await storage.ensureBucket();
+    const started = new SupabaseFileStorage(fake.api, log);
+    await started.ensureBucket();
+    const storage: FileStorage = started;
     await storage.put(PATH, Buffer.from(CONTENT), 'application/pdf');
     const url = await storage.signedUrl(PATH, { expiresAt: new Date(Date.now() + 300_000), apiOrigin: 'http://127.0.0.1:3000' });
     expect(lines).toEqual([]); // К10: nothing is logged for a file that is stored or signed
 
-    const broken = new SupabaseFileStorage(fakeStorage([], 'everything').api, log);
-    await broken.onModuleInit(); // the start goes on when Storage does not answer
+    const refused = new SupabaseFileStorage(fakeStorage([], 'everything').api, log);
+    await refused.onModuleInit(); // the start goes on when Storage does not answer
+    const broken: FileStorage = refused;
     const failures: string[] = [];
     await broken.put(PATH, Buffer.from(CONTENT), 'application/pdf').catch((error: unknown) => failures.push(String(error)));
     await broken

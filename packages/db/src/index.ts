@@ -1,6 +1,6 @@
 // Drizzle schema and data access for Supabase Postgres. The tables are exported per module (ADR-011):
 // `@invoicely/db/workspaces` (users, workspaces, workspace_members, invitations, company_access),
-// `@invoicely/db/audit` (audit_log),
+// `@invoicely/db/audit` (audit_log), `@invoicely/db/files` (files),
 // `@invoicely/db/periods` (the reference tables deadline_rules and holidays), `@invoicely/db/tasks` (deadlines, tasks,
 // company_states), `@invoicely/db/counterparties` (counterparties, counterparty_ibans, vies_checks),
 // `@invoicely/db/documents` (products), `@invoicely/db/invoicing` (number_sequences, issued_numbers) and
