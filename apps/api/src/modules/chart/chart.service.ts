@@ -1,14 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import type { ChartAccount } from '@invoicely/shared';
+import type { ChartAccount, VatTreatment } from '@invoicely/shared';
 import { sofiaDate } from '@invoicely/domain/calendar';
+import { isVatRegisteredOn, type VatRegistration } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
+import * as queries from './chart.queries.js';
 import * as repository from './chart.repository.js';
+
+// The VAT registration of the company of the transaction; null when the company is not there. chart (L0) may not use
+// companies (ADR-011), so companies gives this reader when the modules are put together (useCompanyVatRegistration).
+export type CompanyVatRegistrationReader = (tx: CompanyTx) => Promise<VatRegistration | null>;
 
 // The scenarios of module chart; the only writer of chart_accounts (ADR-011).
 @Injectable()
 export class ChartService {
+  private companyVatRegistration: CompanyVatRegistrationReader | null = null;
+
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
@@ -62,5 +70,38 @@ export class ChartService {
       items: await repository.listAccounts(tx),
       nextCursor: null,
     }));
+  }
+
+  // Given by module companies, the owner of the VAT registration, in its onModuleInit.
+  useCompanyVatRegistration(reader: CompanyVatRegistrationReader): void {
+    this.companyVatRegistration = reader;
+  }
+
+  // GET /companies/{companyId}/vat-treatments (INV-119): the treatments a document of this kind may carry on this date
+  // for this company, by whether it is registered for VAT that day; the guard checked the access.
+  async listVatTreatments(
+    user: AuthUser,
+    companyId: string,
+    query: Pick<queries.SalesTreatmentsFilter, 'documentKind' | 'date'>,
+  ): Promise<{ items: VatTreatment[]; nextCursor: null }> {
+    const reader = this.companyVatRegistration;
+    if (reader === null) throw new Error('chart: module companies gave no reader of the VAT registration');
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const registration = await reader(tx);
+      if (registration === null) throw new Error('chart: the company of the transaction is not there');
+      const versions = await queries.listSalesTreatments(tx, { ...query, vatRegistered: isVatRegisteredOn(registration, query.date) });
+      return {
+        items: versions.map((v) => ({
+          id: v.id,
+          code: v.code,
+          title: v.title,
+          vatRateBp: v.rateBp,
+          legalBasis: v.legalBasis,
+          requiresVatNumber: v.requiresVatNumber,
+          viesKind: v.viesKind,
+        })),
+        nextCursor: null,
+      };
+    });
   }
 }
