@@ -1,6 +1,7 @@
 // INV-106 К7 and К8: the api side of the contract. К7: expectMatchesContract(route, response), the helper for api tests
-// (ADR-002 §8 "Проверка на отговора"). К8: a route of the api under /api/v1 that is not in the registry and not in the
-// list of the M1 routes fails the contract test with its path.
+// (ADR-002 §8 "Проверка на отговора"). К8: a route of the api under /api/v1 that is not in the registry fails the
+// contract test with its path. INV-222 К6: there is no list of exceptions; GET /api/v1/me is in the registry as every
+// other route.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - packages/shared (`@invoicely/shared`) exports the registry `routes` and the type `ApiRoute` (one route: name, method,
@@ -10,9 +11,8 @@
 //     an Error whose message names the field, when the body has a field that the response schema does not have, or
 //     lacks a required one; nested fields are named by their dotted path (`lines.0.vatRateBp`, as in ADR-001 §11);
 //   - `unregisteredRoutes(app: INestApplication, routes: readonly ApiRoute[]): string[] | Promise<string[]>`: the routes
-//     of an initialised app under /api/v1 that are neither in `routes` (same method and path) nor in the M1 exception
-//     list the module keeps (GET /api/v1/me and the other M1 routes); each entry is "METHOD /api/v1/path" (`{param}` or
-//     `:param`). Routes outside /api/v1 (GET /health) are not its business.
+//     of an initialised app under /api/v1 that are not in `routes` (same method and path); each entry is
+//     "METHOD /api/v1/path" (`{param}` or `:param`). Routes outside /api/v1 (GET /health) are not its business.
 // - AppModule.forRoot(config) builds the app without a database connection (the pool connects lazily).
 import 'reflect-metadata';
 import { Controller, Get, type INestApplication, Module, Post } from '@nestjs/common';
@@ -84,7 +84,7 @@ describe('К7: expectMatchesContract(route, response)', () => {
   });
 });
 
-// К8: a probe app with one registered route, one M1 route and two routes the registry does not have.
+// К8: a probe app with one registered route and three routes the registry given to the check does not have.
 @Controller('companies/:companyId/issued-invoices')
 class ProbeInvoicesController {
   @Get(':invoiceId')
@@ -108,8 +108,9 @@ class ProbeMysteryController {
 }
 
 @Controller()
-class ProbeM1Controller {
-  // GET /api/v1/me: a route of M1 (Agent notes / Какво правим т. 7: "маршрутите на M1 са в списък с изключения").
+class ProbeMeController {
+  // GET /api/v1/me: a route of the first stage. The registry of this probe does not have it, so it is reported as any
+  // other one (INV-222 К6: "списък с изключения няма").
   @Get('me')
   me(): unknown {
     return {};
@@ -124,7 +125,7 @@ class ProbeHealthController {
   }
 }
 
-@Module({ controllers: [ProbeInvoicesController, ProbeMysteryController, ProbeM1Controller, ProbeHealthController] })
+@Module({ controllers: [ProbeInvoicesController, ProbeMysteryController, ProbeMeController, ProbeHealthController] })
 class ProbeModule {}
 
 describe('К8: a route of the api that is not in the registry', () => {
@@ -152,9 +153,14 @@ describe('К8: a route of the api that is not in the registry', () => {
     ).toBe(true); // К8
   });
 
-  test('К8: a route in the registry, an M1 route and a route outside /api/v1 are not reported', () => {
-    expect(found).toHaveLength(2);
-    expect(found.join('\n')).not.toMatch(/\bme\b|health/);
+  test('INV-222 К6: a route of the first stage that the registry does not have is reported with its path; no list excuses it', () => {
+    expect(found).toContain('GET /api/v1/me'); // К6: "казва кой е адресът"
+  });
+
+  test('К8: a route in the registry and a route outside /api/v1 are not reported', () => {
+    expect(found).toHaveLength(3);
+    expect(found.join('\n')).not.toMatch(/health/);
+    expect(found.join('\n')).not.toMatch(/^GET .*issued-invoices/m);
   });
 });
 
@@ -173,7 +179,35 @@ describe('К8: the routes of the real api', () => {
     await app?.close();
   });
 
-  test('К8: every route of the api under /api/v1 is in the registry or in the M1 list', async () => {
+  test('К8, INV-222 К6: every route of the api under /api/v1 is in the registry', async () => {
     expect(await unregisteredRoutes(app, routes)).toEqual([]); // К8: the diff names the path of each one
+  });
+});
+
+// INV-222 К6: the 14 routes of the first stage are records of the registry, so nothing but the registry excuses them.
+describe('INV-222 К6: the routes of the first stage are in the registry', () => {
+  const FIRST_STAGE: readonly string[] = [
+    'GET /me',
+    'GET /workspaces/{workspaceId}',
+    'PATCH /workspaces/{workspaceId}',
+    'GET /workspaces/{workspaceId}/members',
+    'DELETE /workspaces/{workspaceId}/members/{userId}',
+    'GET /workspaces/{workspaceId}/invitations',
+    'POST /workspaces/{workspaceId}/invitations',
+    'DELETE /workspaces/{workspaceId}/invitations/{id}',
+    'POST /invitations/{token}/accept',
+    'POST /workspaces/{workspaceId}/companies',
+    'GET /companies/{companyId}',
+    'PATCH /companies/{companyId}',
+    'GET /companies/{companyId}/findings',
+    'POST /companies/{companyId}/findings/{findingId}/dismiss',
+  ];
+
+  test.each(FIRST_STAGE)('К6: %s is a record of the registry', (route) => {
+    expect(routes.map((r) => `${r.method} ${r.path}`)).toContain(route);
+  });
+
+  test('К6: the module of the contract of the api exports no list of exceptions', async () => {
+    expect(Object.keys(await import('./index.js')).sort()).toEqual(['expectMatchesContract', 'unregisteredRoutes']);
   });
 });
