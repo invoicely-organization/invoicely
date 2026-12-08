@@ -308,11 +308,11 @@ for (const app of ['apps/web', 'apps/api']) {
 }
 
 // INV-221 т. 8, К21: a folder of a module is made by the task that brings its first route, queue or query; the nine
-// folders that had only an empty index.ts are gone.
+// folders that had only an empty index.ts are gone. `documents` has its folder since INV-156 (the routes of the products).
 test('INV-221 К21: apps/api/src/modules has no folder of a module without code, and every folder has a route, a queue or queries for others', () => {
   const dir = join(root, 'apps/api/src/modules');
   const folders = readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory() && committable(`apps/api/src/modules/${name}`).length > 0);
-  for (const gone of ['bank', 'documents', 'files', 'invoicing', 'onboarding', 'payroll', 'posting', 'reports', 'vat']) {
+  for (const gone of ['bank', 'files', 'invoicing', 'onboarding', 'payroll', 'posting', 'reports', 'vat']) {
     assert.ok(!folders.includes(gone), `apps/api/src/modules/${gone} is still there`); // К21
   }
   assert.ok(folders.length > 0);
@@ -444,10 +444,10 @@ const PROBES = [
     why: 'drizzle-orm in a *.controller.ts: allowed only in *.repository.ts, *.queries.ts and common/db' },
   { id: 'r12', red: true, file: `${MOD}/companies/companies.probe-r12.ts`, imports: '../tasks/index',
     why: 'INV-221 К22: companies (L0) imports tasks (L3), a module of a higher level' },
-  // red and green for a module that has no folder yet (INV-221 т. 8): the table of the levels holds from the first day
-  // of its folder. The probe makes the folder and takes it away.
+  // red and green for a module whose folder a later task made (INV-221 т. 8; `documents`, INV-156): the table of the
+  // levels holds from the first day of its folder.
   { id: 'r13', red: true, file: `${MOD}/documents/documents.probe-r13.ts`, imports: '../posting/index',
-    why: 'documents (L1, no folder yet) imports posting (L2): the levels hold for a module from its first file' },
+    why: 'documents (L1) imports posting (L2): the levels hold for a module from its first file' },
   // green: allowed by ADR-011
   { id: 'g1', red: false, file: `${MOD}/tasks/tasks.probe-g1.ts`, imports: '../counterparties/index',
     why: 'tasks (L3) imports counterparties (L1) through index.ts' },
@@ -468,7 +468,7 @@ const PROBES = [
   { id: 'g9', red: false, file: `${MOD}/companies/companies.probe-g9.ts`, imports: '../periods/index',
     why: 'companies uses periods: listed in "Ползва още"' },
   { id: 'g10', red: false, file: `${MOD}/documents/documents.probe-g10.ts`, imports: '../counterparties/index',
-    why: 'documents (no folder yet) uses counterparties: listed in "Ползва още"' },
+    why: 'documents uses counterparties: listed in "Ползва още"' },
   { id: 'g11', red: false, file: `${MOD}/reports/reports.probe-g11.ts`, imports: '../posting/index',
     why: 'reports (L3) uses posting (L2): a lower level' },
   { id: 'g12', red: false, file: `${MOD}/counterparties/counterparties.probe-g12.repository.ts`, imports: 'drizzle-orm',
