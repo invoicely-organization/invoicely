@@ -44,9 +44,11 @@ merge.
 3. Work in a git worktree on a branch from `origin/main`. Tests first, one per criterion with its number in the name
    (К1, К2, ...), written from the task and the law, not from the code; commit them; then the code until they pass.
 4. Before every push: `pnpm typecheck`, `pnpm lint`, the unit tests (`pnpm exec vitest run`), the build and the tests
-   the task touches. Docker is started only for those: a test of `e2e/*.test.mjs` that starts a database, when the task
-   changes the database, a migration or the start of the api; a scenario of `e2e/scenarios/`, when it changes a screen
-   or a route that scenario uses. The whole `pnpm test` is not run in a session: CI runs it on every PR.
+   the task touches. Docker is started only for those. A test of `e2e/*.test.mjs` that starts a database
+   (`node --test e2e/<file>.test.mjs`): when the task changes the database, a migration, the start of the api, a
+   handler of a queue or `common/jobs`, or `tools/e2e/`. A scenario (`pnpm e2e e2e/scenarios/<file>.spec.ts`; the
+   arguments go on to `playwright test`): when the task changes a screen or a route that scenario uses. The whole
+   `pnpm test` is not run in a session: CI runs it on every PR.
    A screen: run the `design-reviewer` agent and fix its critical and nit-now findings. Then go through the diff along
    the six dimensions of `reviewer.md` (correctness, security, scope, code-quality, test-quality, design) and fix what
    the CI reviewer would flag. The aim is a review that passes on the first push.
