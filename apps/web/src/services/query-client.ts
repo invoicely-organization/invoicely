@@ -33,22 +33,6 @@ export function createQueryClient(): QueryClient {
 // The cache of the running app. The router asks it for the data of a screen when its link is pointed at (prefetch).
 export const queryClient = createQueryClient();
 
-// A list that comes page after page by a cursor (ADR-002 §8; ADR-001 §15: the next page near the end of the list): the
-// options of its infinite query, for the screen (useInfiniteQuery) and for the prefetch of its route.
-export function cursorPagesOptions<TPage extends { readonly nextCursor: string | null }, TKey extends QueryKey>(
-  queryKey: TKey,
-  read: (cursor: string | null, signal: AbortSignal) => Promise<TPage>,
-) {
-  return {
-    queryKey,
-    queryFn: ({ signal, pageParam }: { signal: AbortSignal; pageParam: string | null }) => read(pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last: TPage) => last.nextCursor,
-    // A failed load is shown at once with "Опитай пак" (ADR-001 §13); the user repeats it, not the cache.
-    retry: false,
-  };
-}
-
 // Brings the data of a key into the cache ahead of its screen; nothing is asked while the cache has it fresh. A failure
 // is left for the screen, which asks again and shows it.
 // A list that is fresh longer than the default (the chart, the reference lists) gives its freshness, else a link

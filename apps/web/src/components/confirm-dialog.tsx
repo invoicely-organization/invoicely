@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './modal';
 import { DialogActions } from './dialog-actions';
+import { useReturnFocus } from './use-return-focus';
 import { useRunOnce } from './use-run-once';
 
 export interface ConfirmDialogProps {
@@ -19,13 +19,7 @@ export interface ConfirmDialogProps {
 // closes on Esc and gives the focus back to the button that opened it (ADR-001 §16).
 export function ConfirmDialog({ open, onOpenChange, title, description, actionLabel, cancelLabel, onConfirm }: ConfirmDialogProps) {
   const once = useRunOnce();
-  const opener = useRef<HTMLElement | null>(null);
-
-  // The element that had the focus when the dialog opened (the button that opened it). The layout effect runs before
-  // the dialog moves the focus inside; the dialog has no Radix trigger, so it gives the focus back here itself.
-  useLayoutEffect(() => {
-    if (open) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  }, [open]);
+  const returnFocus = useReturnFocus(open);
 
   const confirm = () =>
     once.run(async () => {
@@ -41,12 +35,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, actionLa
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         {...(description === undefined ? { 'aria-describedby': undefined } : {})}
-        onCloseAutoFocus={(event) => {
-          const el = opener.current;
-          if (el === null || !el.isConnected) return;
-          event.preventDefault();
-          el.focus();
-        }}
+        onCloseAutoFocus={returnFocus}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

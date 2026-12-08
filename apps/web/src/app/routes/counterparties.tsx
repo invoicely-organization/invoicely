@@ -1,7 +1,10 @@
 import { createRoute, lazyRouteComponent, useNavigate } from '@tanstack/react-router';
 import { prefetchCompany } from '../../services/companies';
-import { prefetchCounterparties, prefetchCounterparty } from '../../services/counterparties';
 import { appRoute } from './app';
+import { prefetchWith } from './prefetch-with';
+
+// The requests of the counterparties come with the file of a screen, not in the first load (`prefetchWith`).
+const counterpartiesService = () => import('../../services/counterparties');
 
 // Each screen is a separate file, loaded the first time its address is opened (ADR-001 §15: code splitting per route).
 const CounterpartiesScreen = lazyRouteComponent(() => import('../../screens/counterparties/counterparties-screen'), 'CounterpartiesScreen');
@@ -29,7 +32,7 @@ export const counterpartiesRoute = createRoute({
   loader: ({ params, deps }) => {
     void CounterpartiesScreen.preload?.();
     prefetchCompany(params.companyId);
-    prefetchCounterparties(params.companyId, deps.q);
+    prefetchWith(counterpartiesService, (counterparties) => counterparties.prefetchCounterparties(params.companyId, deps.q));
   },
   component: function CounterpartiesRoute() {
     const { companyId } = counterpartiesRoute.useParams();
@@ -70,7 +73,7 @@ export const counterpartyCardRoute = createRoute({
   loader: ({ params }) => {
     void CounterpartyCardScreen.preload?.();
     prefetchCompany(params.companyId);
-    prefetchCounterparty(params.companyId, params.counterpartyId);
+    prefetchWith(counterpartiesService, (counterparties) => counterparties.prefetchCounterparty(params.companyId, params.counterpartyId));
   },
   component: function CounterpartyCardRoute() {
     const { companyId, counterpartyId } = counterpartyCardRoute.useParams();

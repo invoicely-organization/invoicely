@@ -70,7 +70,8 @@ export const dialogBox = (page: Page, label: string): Locator => dialog(page).ge
 export const dialogButton = (page: Page, name: string): Locator => dialog(page).getByRole('button', { name, exact: true });
 export const unitField = (page: Page): Locator => dialog(page).getByRole('combobox', { name: P.unit, exact: true });
 // The collapsed line of the dialog: „вид услуга · код 3 · мярка час“ with its link.
-export const summary = (page: Page): Locator => dialog(page).locator('div').filter({ has: dialogButton(page, P.changeDetails) }).last();
+export const summary = (page: Page): Locator =>
+  dialog(page).getByRole('group').filter({ has: page.getByRole('button', { name: P.changeDetails, exact: true }) });
 
 // „Добави“: the dialog „Нов продукт или услуга“ with its two fields.
 export async function openNewProduct(page: Page): Promise<void> {

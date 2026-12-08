@@ -11,14 +11,20 @@ interface DetailsSummaryProps {
   readonly onChange: () => void;
 }
 
+// The dot between two parts of the line, as the sketches draw it: „вид услуга · код 3 · мярка час“.
+const SEPARATOR = '·';
+
 // The details of a form while they are collapsed (the rule "детайлите са скрити" of the flow sketches): one muted line
 // in a tinted box that says what they hold now, and the link that opens them.
 export function DetailsSummary({ label, parts, changeLabel, onChange }: DetailsSummaryProps) {
   return (
     <div role="group" aria-label={label} className="flex flex-col items-start gap-2 rounded-xl bg-muted px-4.5 py-3.5">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      <ul className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
         {parts.map((part, i) => (
-          <li key={i}>{part}</li>
+          <li key={i} className="flex gap-x-2">
+            {i > 0 && <span aria-hidden="true">{SEPARATOR}</span>}
+            <span>{part}</span>
+          </li>
         ))}
       </ul>
       <Button type="button" variant="link" size="inline" onClick={onChange}>

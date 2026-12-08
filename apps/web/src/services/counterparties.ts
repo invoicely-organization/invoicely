@@ -1,7 +1,8 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { getCounterparty, getGetCounterpartyQueryKey, getListCounterpartiesQueryKey, listCounterparties, useGetCounterparty } from './generated';
 import type { GetCounterparty200, UpdateCounterpartyBody } from './generated/model';
-import { cursorPagesOptions, prefetch, queryClient } from './query-client';
+import { cursorPagesOptions } from './cursor-pages';
+import { prefetch, queryClient } from './query-client';
 
 // The counterparties of a company (INV-143; the contract of INV-132) through the generated client (ADR-001 §4): the
 // list by name with the search, one counterparty, and the keys under which the cache holds them.

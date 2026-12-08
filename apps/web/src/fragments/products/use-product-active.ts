@@ -4,7 +4,8 @@ import { toast } from '../../components/toast';
 import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
 import { updateProduct } from '../../services/generated';
-import { productConflictOf, refreshProducts, type Product } from '../../services/products';
+import { refreshProducts, type Product } from '../../services/products';
+import { productConflictOf } from './product-conflict';
 
 async function setActive(queryClient: QueryClient, companyId: string, product: Product): Promise<void> {
   try {

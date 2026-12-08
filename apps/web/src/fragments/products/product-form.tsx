@@ -21,8 +21,9 @@ import { formatTimeSofia } from '../../helpers/date';
 import { unitShortName } from '../../helpers/units';
 import { t } from '../../i18n/t';
 import { createProduct, updateProduct } from '../../services/generated';
-import { productConflictOf, refreshProducts, useNextProductCode, type Product, type ProductConflict, type ProductKind } from '../../services/products';
+import { refreshProducts, useNextProductCode, type Product, type ProductKind } from '../../services/products';
 import { useIntent } from '../../services/use-intent';
+import { productConflictOf, type ProductConflict } from './product-conflict';
 import { changesOf, createBodyOf, DETAIL_FIELDS, filledValues, newProductValues, valuesOf, withMyChanges, type DetailField } from './product-values';
 import { UnitSelect } from './unit-select';
 

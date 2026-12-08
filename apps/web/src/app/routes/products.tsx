@@ -1,10 +1,11 @@
 import { createRoute, lazyRouteComponent, useNavigate } from '@tanstack/react-router';
 import { prefetchCompany } from '../../services/companies';
-import { prefetchNextProductCode, prefetchProducts } from '../../services/products';
 import { appRoute } from './app';
+import { prefetchWith } from './prefetch-with';
 
 // The screen is a separate file, loaded the first time its address is opened (ADR-001 §15: code splitting per route).
 const ProductsScreen = lazyRouteComponent(() => import('../../screens/products/products-screen'), 'ProductsScreen');
+const productsService = () => import('../../services/products');
 
 interface ProductsSearch {
   readonly q?: string;
@@ -19,7 +20,8 @@ function productsSearch(search: Record<string, unknown>): ProductsSearch {
 
 // "/c/$companyId/products": the page „Продукти и услуги“ of a company (INV-224). A product has no address of its own:
 // it is added and changed in a dialog over the list. The company comes only from the address (ADR-001 §3); the screen
-// is created anew for another company (`key`). The next code is asked ahead, so „Добави“ opens with it.
+// is created anew for another company (`key`). The next code is asked ahead, so „Добави“ opens with it. The requests
+// of the products (services/products.ts) come with the file of the screen, not in the first load (`prefetchWith`).
 export const productsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId/products',
@@ -28,8 +30,10 @@ export const productsRoute = createRoute({
   loader: ({ params, deps }) => {
     void ProductsScreen.preload?.();
     prefetchCompany(params.companyId);
-    prefetchProducts(params.companyId, deps.q);
-    prefetchNextProductCode(params.companyId);
+    prefetchWith(productsService, (products) => {
+      products.prefetchProducts(params.companyId, deps.q);
+      products.prefetchNextProductCode(params.companyId);
+    });
   },
   component: function ProductsRoute() {
     const { companyId } = productsRoute.useParams();

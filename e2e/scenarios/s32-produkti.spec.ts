@@ -58,7 +58,7 @@ test('S-32 Продукти и услуги: добавям, търся, спи�
     await expect(unitField(page)).toHaveText('бр.'); // К5
     await dialogBox(page, P.cn8).fill('8471300');
     await dialogButton(page, P.save).click();
-    await expect(dialog(page).getByText(P.cn8Wrong, { exact: true })).toBeVisible(); // К6
+    await expect(dialogBox(page, P.cn8)).toHaveAccessibleDescription(new RegExp(P.cn8Wrong)); // К6: under the field
     await expect(dialogBox(page, P.name)).toHaveValue('Лаптоп'); // К6: "остава отворен с въведеното"
     expect(await productsOf(firmaA)).toHaveLength(1);
     await dialogBox(page, P.cn8).fill('84713000');
@@ -77,8 +77,8 @@ test('S-32 Продукти и услуги: добавям, търся, спи�
     await dialogBox(page, P.code).fill('1');
     await dialogButton(page, P.hideDetails).click();
     await dialogButton(page, P.save).click();
-    await expect(dialog(page).getByText(P.codeExists('1'), { exact: true })).toBeVisible(); // К6
-    await expect(dialogBox(page, P.code)).toHaveValue('1'); // К6: the details are open
+    await expect(dialogBox(page, P.code)).toHaveAccessibleDescription(P.codeExists('1')); // К6: under „Код“, the details are open
+    await expect(dialogBox(page, P.code)).toHaveValue('1');
     await expect(dialogBox(page, P.name)).toHaveValue('Обучение');
     expect(await productsOf(firmaA)).toHaveLength(2);
     await dialogButton(page, P.cancel).click(); // К12

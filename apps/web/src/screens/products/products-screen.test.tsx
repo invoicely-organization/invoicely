@@ -282,7 +282,13 @@ async function openDetails(): Promise<void> {
   await waitFor(() => expect(dialog().getByRole('group', { name: T.kind })).toBeTruthy(), WAIT);
 }
 
-const save = () => click(dialog().getByRole('button', { name: T.save }));
+// „Запиши“ of a new product waits for the code the api proposes.
+async function saveButton(): Promise<HTMLElement> {
+  const button = dialog().getByRole('button', { name: T.save });
+  await waitFor(() => expect(button).toHaveProperty('disabled', false), WAIT);
+  return button;
+}
+const save = async () => click(await saveButton());
 const noDialog = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), WAIT);
 const toastShown = (text: string) => waitFor(() => expect(screen.getByText(text)).toBeTruthy(), WAIT);
 
@@ -309,10 +315,13 @@ describe('The four states of the page (ADR-001 §13)', () => {
   });
 
   test('error: a failed load says so with „Опитай пак“, which loads the list', async () => {
-    server.use(http.get(LIST, () => apiError(500, 'INTERNAL', 'Грешка'), { once: true }));
+    // The list fails until „Опитай пак“ is pressed, however many times the page asks for it before that.
+    let failing = true;
+    server.use(http.get(LIST, () => (failing ? apiError(500, 'INTERNAL', 'Грешка') : undefined)));
     await openList();
     const retry = await waitFor(() => main().getByRole('button', { name: T.retry }), WAIT);
     expect(main().queryByRole('table')).toBeNull();
+    failing = false;
     await click(retry);
     await waitFor(() => expect(bodyRows()).toHaveLength(2), WAIT);
   });
@@ -534,7 +543,7 @@ describe('К7: a new product', () => {
     await openNew();
     type(field(T.name), 'Обучение');
     type(field(T.price), '60');
-    const button = dialog().getByRole('button', { name: T.save });
+    const button = await saveButton();
     await act(async () => {
       fireEvent.click(button);
       fireEvent.click(button);
