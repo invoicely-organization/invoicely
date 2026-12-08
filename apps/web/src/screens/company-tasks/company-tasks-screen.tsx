@@ -58,7 +58,7 @@ export function CompanyTasksScreen({ companyId }: CompanyTasksScreenProps) {
   if (isNoAccess(company.error) || isNoAccess(tasks.error) || isNoAccess(state.error)) return <CompanyNoAccess />;
 
   let body: ReactNode;
-  if (tasks.isError) {
+  if (tasks.isError && tasks.data === undefined) {
     body = <PageState kind="error" title={t('companyTasks.loadError')} onRetry={() => void tasks.refetch()} />;
   } else if (tasks.data === undefined) {
     body = <PageState kind="loading" />;

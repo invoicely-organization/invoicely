@@ -30,9 +30,6 @@ export interface FileViewerProps {
   readonly className?: string;
 }
 
-/** ADR-001 §13: the skeleton shows only after 200 ms, so a fast file does not flash it. */
-const SKELETON_DELAY_MS = 200;
-
 export function FileViewer({ file, zoomLimits = DEFAULT_ZOOM_LIMITS, className }: FileViewerProps) {
   if (file === null) {
     return (
@@ -63,7 +60,6 @@ function OpenFile({ file, zoomLimits, className }: { readonly file: FileViewerFi
   const { source, retry } = useFileSource(file.getUrl);
   const content = useFileContent(source.status === 'ready' ? source.blob : null, file.mimeType);
   const status = source.status === 'error' || content.status === 'error' ? 'error' : content.status;
-  const showSkeleton = useDelayed(status === 'loading', SKELETON_DELAY_MS);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const width = useClientWidth(scrollRef);
@@ -104,7 +100,8 @@ function OpenFile({ file, zoomLimits, className }: { readonly file: FileViewerFi
         tabIndex={0}
         className="min-h-0 flex-1 overflow-auto rounded-lg bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {status === 'loading' && showSkeleton && <PageState kind="loading" />}
+        {/* The skeleton of PageState comes only after 200 ms (ADR-001 §13), so a fast file does not flash it. */}
+        {status === 'loading' && <PageState kind="loading" />}
         {status === 'error' && <PageState kind="error" title={t('fileViewer.loadFailed')} onRetry={retry} />}
         {content.status === 'ready' && layout !== null && (
           <FileViewerStage
@@ -117,18 +114,6 @@ function OpenFile({ file, zoomLimits, className }: { readonly file: FileViewerFi
       </div>
     </div>
   );
-}
-
-/** True once `on` has stayed true for `delayMs`. */
-function useDelayed(on: boolean, delayMs: number): boolean {
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    setLate(false);
-    if (!on) return;
-    const timer = window.setTimeout(() => setLate(true), delayMs);
-    return () => window.clearTimeout(timer);
-  }, [on, delayMs]);
-  return on && late;
 }
 
 /** The width inside the element (without its scroll bar): what „По ширина“ fits. */

@@ -23,7 +23,7 @@ interface IncomingTransfersProps {
 // пак" (ADR-001 §13).
 export function IncomingTransfers({ workspaceId }: IncomingTransfersProps) {
   const list = usePendingTransfersInto(workspaceId);
-  if (list.isError) {
+  if (list.isError && list.data === undefined) {
     return <PageState kind="error" title={t('companyTransfer.requestsLoadError')} onRetry={() => void list.refetch()} />;
   }
   const items = list.data?.items ?? [];

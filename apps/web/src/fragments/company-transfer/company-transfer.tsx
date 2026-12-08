@@ -23,7 +23,7 @@ interface CompanyTransferProps {
 export function CompanyTransfer({ company }: CompanyTransferProps) {
   const requests = usePendingTransferOf(company.id);
   if (company.role !== 'accountant' || requests.isPending) return null;
-  if (requests.isError) {
+  if (requests.isError && requests.data === undefined) {
     return <PageState kind="error" title={t('companyTransfer.loadError')} onRetry={() => void requests.refetch()} />;
   }
   if (requests.transfer !== undefined) return <PendingTransfer companyId={company.id} transfer={requests.transfer} />;

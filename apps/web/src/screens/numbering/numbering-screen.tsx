@@ -23,7 +23,7 @@ export function NumberingScreen({ companyId }: NumberingScreenProps) {
   if (isNoAccess(company.error) || isNoAccess(sequences.error)) return <CompanyNoAccess />;
 
   let body;
-  if (sequences.isError) {
+  if (sequences.isError && sequences.data === undefined) {
     body = (
       <PageState kind="error" title={t('numberingScreen.loadError')} onRetry={() => void sequences.refetch()} />
     );

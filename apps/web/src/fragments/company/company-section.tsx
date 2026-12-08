@@ -41,8 +41,9 @@ export function CompanySection<T>(props: CompanySectionProps<T>) {
     return <CompanyNoAccess />;
   }
 
+  // The error is for a first load: a refresh in the background that fails keeps what is shown (ADR-001 §13).
   let body: ReactNode;
-  if (query.isError) {
+  if (query.isError && query.data === undefined) {
     body = <PageState kind="error" title={loadError} onRetry={() => void query.refetch()} />;
   } else if (query.data === undefined) {
     body = <PageState kind="loading" />;

@@ -54,7 +54,7 @@ export function CompanyDeadlinesScreen({ companyId }: CompanyDeadlinesScreenProp
   if (isNoAccess(company.error) || isNoAccess(deadlines.error) || isNoAccess(state.error)) return <CompanyNoAccess />;
 
   let body: ReactNode;
-  if (deadlines.isError) {
+  if (deadlines.isError && deadlines.data === undefined) {
     body = <PageState kind="error" title={t('companyDeadlines.loadError')} onRetry={() => void deadlines.refetch()} />;
   } else if (deadlines.data === undefined) {
     body = <PageState kind="loading" />;

@@ -53,7 +53,7 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
 
   const c = company.data;
   let body;
-  if (company.isError) {
+  if (company.isError && c === undefined) {
     body = <PageState kind="error" title={t('companyCard.loadError')} onRetry={() => void company.refetch()} />;
   } else if (c === undefined) {
     body = <PageState kind="loading" />;

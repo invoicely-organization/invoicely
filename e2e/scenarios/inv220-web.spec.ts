@@ -121,6 +121,34 @@ test('К3, К5: back on „Данни на фирмата“ within the minute t
   expect(asked.filter((p) => cardPaths(m.companyId).includes(p))).toEqual([]); // К5
 });
 
+test('К3: back on „Данни на фирмата“ after 10 minutes the kept data is there at once, with no skeleton, and is asked again in the background', async ({ page, kantora }) => {
+  const m = await mariaWithTwoAccounts(kantora);
+  await page.clock.install();
+  await openCard(page, m, m.companyId);
+  await tasksLink(page).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${m.companyId}/tasks$`));
+  await expect(page.getByRole('heading', { name: TASKS, exact: true })).toBeVisible();
+
+  // 10 minutes on „Задачи“: the data of the card is no longer fresh (1 minute), but it is still kept (30 minutes).
+  await page.clock.runFor(10 * 60_000);
+  const asked = apiGets(page);
+  // The answers are held until the checks below are made: what the screen shows comes from what the browser keeps.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`${apiUrl()}/api/v1/**`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const skeletons = await watchSkeletons(page);
+  await page.goBack();
+  await expect(accountRowOf(page, IBAN.unicredit)).toBeVisible({ timeout: 1500 }); // К3: "веднага"
+  await page.clock.runFor(1000); // past the 200 ms after which a skeleton would come
+  expect(await skeletons()).toBe(0); // К3: "скелет не се показва"
+  await expect.poll(() => asked.includes(`/api/v1/companies/${m.companyId}/bank-accounts`)).toBe(true); // the refresh in the background
+  release();
+  await expect(accountRowOf(page, IBAN.dsk)).toBeVisible();
+});
+
 test('К6: back in the window within the minute nothing is asked; after more than a minute only the data of the open screen, with no skeleton', async ({ page, kantora }) => {
   const m = await mariaWithTwoAccounts(kantora);
   await page.clock.install();
