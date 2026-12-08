@@ -7,6 +7,8 @@
 // /state and POST /companies/{companyId}/refresh („Провери сега“). INV-88: company_states also holds the state of the
 // company for the dashboard (written at the end of every refresh and of every handover of findings), and tasksQueries
 // gives the dashboard the states and the deadlines and reminders of the next days across the companies of a workspace.
+// INV-221: the first GET /me of a day in a workspace sends one tasks.refresh and the checks for each of its companies
+// not refreshed that day (the work of the day, registered with DailyWork of common/jobs; migration 0027 reads them).
 // Import it only through this file.
 export { TasksModule } from './tasks.module.js';
 export * as tasksQueries from './tasks.queries.js';

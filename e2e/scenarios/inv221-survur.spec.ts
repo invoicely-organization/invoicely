@@ -78,7 +78,7 @@ test('К4: on the screen „Вход“ no GET /health is sent by the clock in 2
   });
   await page.goto(web('/'));
   await expect(page.getByRole('button', { name: 'Вход' })).toBeVisible();
-  await page.clock.fastForward(25 * MINUTE);
+  await page.clock.runFor(25 * MINUTE);
   await page.waitForTimeout(500);
   expect(sent).toEqual(['GET']); // К4: "тръгва само тази от К1"
 });
@@ -94,7 +94,7 @@ test('К2 on the site: logged in with the tab visible, 25 minutes without a clic
   await page.getByRole('button', { name: 'Вход' }).click();
   await expect(page.getByRole('button', { name: 'Вход' })).toBeHidden();
   const before = sent.length;
-  await page.clock.fastForward(25 * MINUTE);
+  await page.clock.runFor(25 * MINUTE);
   await expect.poll(() => sent.length - before).toBeGreaterThanOrEqual(2); // К2
 });
 

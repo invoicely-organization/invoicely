@@ -68,19 +68,26 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
 - `apps/web`: React SPA built with Vite. Screens only; no business rules, no money math. (ADR-001 Frontend архитектура)
 - `apps/api`: NestJS. Thin handlers: validate, call `packages/domain` and `packages/db`, map the result.
   (ADR-002 Backend и API)
-  - `apps/api/src/modules/<module>/`: one folder per module of ADR-011; another module imports it only through its
-    `index.ts`, which starts with a comment of what the module owns.
+  - `apps/api/src/modules/<module>/`: one folder per module of ADR-011 that has code; another module imports it only
+    through its `index.ts`, which starts with a comment of what the module owns. A module without code yet has no
+    folder (INV-221): the task that brings its first route, queue or query makes it; its level is already in
+    `.dependency-cruiser.mjs`.
   - `apps/api/src/common/`: infrastructure (`auth`, `db`, `jobs`, `idempotency`, `mail`, `registry`, `health`, ...). It
     never imports a module. `common/auth` checks the Supabase JWT (JWKS of `SUPABASE_URL`) on every route; a route
     without login is marked `@Public()`; the first request of a new session writes the login into the audit through
     `common/db`. `common/config` checks the env with zod at start (`MIGRATIONS_DATABASE_URL`, `DATABASE_URL`; optional
-    `RENDER_GIT_COMMIT`, which `GET /health` shows as `commit`, else `"unknown"`).
+    `RENDER_GIT_COMMIT`, which `GET /health` shows as `commit`, else `"unknown"`; `DATABASE_POOL_MIN`, default 1, the
+    connections the pool of the api keeps open, INV-221).
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
     `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `Database.withWorkspaceTx` is the
     transaction on the level of a workspace (`WorkspaceTx`, with `app.user_id` and `app.workspace_id`); `uuidV7` makes
     the ids; `isUniqueViolation` names the constraint a unique violation of Postgres met;
     `withCompanyTx` (`CompanyTx`, with `app.company_id` and, for the audit, the company's `app.workspace_id`)
-    is the transaction of one company and `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
+    is the transaction of one company; the access to a company is read in it (INV-221): `CompanyAccessGuard` only
+    says which access the request asks for (`demandCompanyAccess`; a companyId that is not a UUID is 403 there), the
+    first transaction of the request reads the role with its settings and answers 403 (`noCompanyAccess`) before any
+    work, and `CompanyAccessInterceptor` reads it for a request that ends before a transaction (a wrong body, no
+    Idempotency-Key), and `withWorkspaceReadTx` (`WorkspaceReadTx`, read only) the read of the dashboard. `common/idempotency`
     (`requireIdempotencyKey`, `withIdempotency`, and `storedAnswer` for an action whose work is outside the transaction;
     table `idempotency_keys`) and `common/registry` (`ViesClient`: `lookupBg(eik)` and, INV-143, `lookup(vatNumber)` for
     any member state; `VIES_URL`, 5 s timeout; the log has no number or name). `modules/counterparties` (INV-143, L1):
@@ -129,15 +136,21 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
     open deadline and per open finding (`tasks`, ADR-010), `company_states` (`refreshed_at`; INV-88: the state for the
     dashboard, written at the end of every refresh and of every `applyFindings`), the handlers of `tasks.refresh`
     and `tasks.nightly`, and `GET /companies/{companyId}/deadlines` (with the reminders), `/tasks`, `/state` and `POST
-    .../refresh` („Провери сега“, 202 with the jobId); `modules/audit`: the handler of `audit.partitions`. `common/jobs` is pg-boss in the
+    .../refresh` („Провери сега“, 202 with the jobId); `modules/audit`: the handler of `audit.partitions` (the monthly parts of `audit_log` 3 months ahead; a row whose
+    month has no part goes into the spare part `audit_log_default`, and the handler moves it to the part of its month,
+    migration 0027). `common/jobs` is pg-boss in the
     process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
     (default `true`; `false` sends jobs but takes none) says whether this process takes them, `CHECKS_DEBOUNCE_SECONDS`
     (default 30; only the test runs shorten it) when `checks.run` starts after a change, `JOBS_POLLING_SECONDS` (default
     2, the pg-boss default; the E2E stack gives 0.5) how often a worker asks for jobs; the queues and their
     settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
-    the api listens and `Jobs.stop` on SIGTERM; `Jobs.enqueueChecks(tx, period, reason)` is the only sender of
+    the api listens and `Jobs.stop` on SIGTERM; the start sends no job (INV-221): `DailyWork` starts the work of the
+    day at the first `GET /me` of the day, without delaying the answer: `Jobs.sendDaily` (one `jobs.cleanup` and one
+    `audit.partitions` a day for the whole server) and, for each workspace of the user, what a module gave with
+    `DailyWork.registerWorkspaceWork` (`tasks`: one `tasks.refresh` and the checks for every company not refreshed
+    that day); the schedules by the clock stay for a process that does not sleep; `Jobs.enqueueChecks(tx, period, reason)` is the only sender of
     `checks.run`, in the transaction of the change; `Jobs.enqueueCompanyRefresh(tx, requestedBy)` the only sender of
-    `tasks.refresh` (the creation of a company, „Провери сега“, the night), with its row in `operations` (the jobId; one
+    `tasks.refresh` (the creation of a company, „Провери сега“, the first login of the day, the night), with its row in `operations` (the jobId; one
     queued or running per company); `common/jobs` marks the operation running, succeeded or, after the last attempt,
     failed, and answers `GET /companies/{companyId}/jobs/{jobId}`; with `INVOICELY_TEST_STACK=true` `POST
     /api/v1/test/jobs/tasks.nightly` sends the night now. A job works in `Database.withSystemCompanyTx` (one company, no
@@ -181,7 +194,9 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
   the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a
   service that checks a value itself uses it too), `common/contract` (`expectMatchesContract`, `unregisteredRoutes`,
   `M1_ROUTES`).
-- `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client; `mocks/` holds
+- `apps/web/src/shared/api`: `apiFetch` (the Orval mutator), `ApiError`, `useIntent`, the query client,
+  `useKeepApiAwake` (INV-221: the frame after login asks `GET /health` every 10 minutes while the tab is visible, so the
+  api does not fall asleep; `apps/web/index.html` asks it once at once, before the app loads); `mocks/` holds
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
 - `apps/web/src/screens/app-layout`: the frame after login: the logo (a link to `/`), the switcher of the firm
   (`features/company-switch`, INV-90: the pill of the firm of the address, its menu with the search through the
