@@ -79,6 +79,8 @@ test('К8, К16, К17: клавиатура, видим фокус и axe; па�
   await openCard(page, A);
 
   // К8: Tab to the pill, Enter, the arrows, the focus seen on every stop, axe with the menu open.
+  // The pill is drawn once the firms of the workspace are read (a skeleton until then, which Tab passes by).
+  await expect(switcher(page)).toBeVisible();
   await page.getByRole('banner').getByRole('link', { name: S.product, exact: true }).focus();
   await page.keyboard.press('Tab');
   await expect(switcher(page)).toBeFocused();

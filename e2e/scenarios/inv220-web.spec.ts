@@ -72,7 +72,10 @@ const cardPaths = (companyId: string) => [
   `/api/v1/companies/${companyId}`,
   `/api/v1/companies/${companyId}/bank-accounts`,
   `/api/v1/companies/${companyId}/findings`,
+  `/api/v1/companies/${companyId}/transfers`, // „Прехвърляне“ on the card
 ];
+// The frame around the screen is on it too: its switcher of the firm lists the firms of the workspace.
+const isFramePath = (path: string) => /^\/api\/v1\/workspaces\/[^/]+\/dashboard$/.test(path);
 
 test('К1, К8: „Данни на фирмата“ of a firm with 2 bank accounts has the same section, buttons and texts; a new account is in the list right after the answer', async ({ page, kantora }) => {
   const m = await mariaWithTwoAccounts(kantora);
@@ -127,7 +130,7 @@ test('К6: back in the window within the minute nothing is asked; after more tha
   const skeletons = await watchSkeletons(page);
   const comeBack = () =>
     page.evaluate(() => {
-      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
       window.dispatchEvent(new Event('focus'));
     });
 
@@ -142,7 +145,7 @@ test('К6: back in the window within the minute nothing is asked; after more tha
   await comeBack();
   await expect.poll(() => asked.includes(`/api/v1/companies/${m.companyId}/bank-accounts`)).toBe(true);
   await page.waitForTimeout(700);
-  expect(asked.filter((p) => !cardPaths(m.companyId).includes(p))).toEqual([]); // "само данните на отворения екран"
+  expect(asked.filter((p) => !cardPaths(m.companyId).includes(p) && !isFramePath(p))).toEqual([]); // "само данните на отворения екран"
   expect(await skeletons()).toBe(0); // "без скелет"
   await expect(accountRowOf(page, IBAN.dsk)).toBeVisible();
 });

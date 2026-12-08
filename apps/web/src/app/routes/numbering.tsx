@@ -13,6 +13,7 @@ export const numberingRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId/numbering',
   loader: ({ params }) => {
+    void NumberingScreen.preload?.();
     prefetchCompany(params.companyId);
     prefetchSequences(params.companyId);
   },

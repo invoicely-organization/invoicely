@@ -15,6 +15,7 @@ export const companyRoute = createRoute({
   path: 'c/$companyId',
   // The data of the card, asked when the link is pointed at and when the address opens; the screen does not wait.
   loader: ({ params }) => {
+    void CompanyCardScreen.preload?.();
     prefetchCompany(params.companyId);
     prefetchBankAccounts(params.companyId);
     prefetchCompanyFindings(params.companyId);

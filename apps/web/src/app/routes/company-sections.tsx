@@ -20,6 +20,7 @@ export const companyPeriodsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId/periods',
   loader: ({ params }) => {
+    void CompanyPeriodsScreen.preload?.();
     prefetchCompany(params.companyId);
     prefetchPeriods(params.companyId);
   },
@@ -34,6 +35,7 @@ export const companyChartRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId/chart-accounts',
   loader: ({ params }) => {
+    void CompanyChartScreen.preload?.();
     prefetchCompany(params.companyId);
     prefetchChartAccounts(params.companyId);
   },
@@ -48,6 +50,7 @@ export const companyTasksRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId/tasks',
   loader: ({ params }) => {
+    void CompanyTasksScreen.preload?.();
     prefetchCompany(params.companyId);
     prefetchTasks(params.companyId);
   },
@@ -62,6 +65,7 @@ export const companyDeadlinesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId/deadlines',
   loader: ({ params }) => {
+    void CompanyDeadlinesScreen.preload?.();
     prefetchCompany(params.companyId);
     prefetchDeadlines(params.companyId);
   },
