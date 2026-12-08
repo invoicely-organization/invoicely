@@ -60,13 +60,67 @@ merge.
    not compared.
 6. CI and the review job: read the review
    (`gh api repos/invoicely-organization/invoicely/pulls/N/reviews --paginate`) and the inline comments
-   (`.../pulls/N/comments`). Fix every real finding in the same PR. A finding that is wrong gets a one-line reply in
-   its thread with the source; the reviewer reads the threads on the next round.
-7. Green CI and review PASS: squash-merge with `--match-head-commit`, then watch main's CI; main deploys to staging.
+   (`.../pulls/N/comments`). The review is FAIL only for a critical finding (the list in "How to write code here").
+   Fix every critical finding in the same PR. A finding that is wrong gets a one-line reply in its thread with the
+   source; the reviewer reads the threads on the next round. The small findings (nit-now, nit) do not send the PR
+   back: when a push is needed anyway, fix them in it; when the review is PASS, do not push for them alone (a push is a
+   whole run of CI): write them into the task of the flow in Linear under "Дребни бележки от ревюто" and fix them all
+   in one PR at the end of the flow. From the second round on the reviewer adds no new small findings.
+7. Green CI and review PASS: squash-merge with `--match-head-commit` at once, then watch main's CI; main deploys to
+   staging. Right after the push make sure the session is woken when CI ends (Auto-fix for the PR, or one background
+   command that waits for the checks) and merge then; a green PR does not wait for other work.
 8. At the end of a feature, update the E2E scenarios in Linear in one pass.
 
-Cost: a small edit is done in the session, never by a separate agent; at most 3 sessions build at once on this Mac.
+Cost: a small edit is done in the session, never by a separate agent; one session builds one task, from the task to
+the merge, and at most 3 sessions build at once on this Mac.
 Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, straight quotes (").
+
+## How to write code here
+
+Read this before the first line of code. The CI reviewer stops a PR (critical) for each point marked ✋; the rest are
+the habits that keep a review to one round.
+
+**Before you write**
+
+- ✋ Look for what already exists. Before a new helper, component, hook, schema, query or test helper, grep its job
+  (`rg "formatMoney|IBAN|uuidV7"`), and use what is there. The same block twice in the diff is the same finding: move
+  it to one place first. Where shared things live: for the web `components/` (parts without data), `helpers/`
+  (functions), `services/` (requests), `i18n/bg.json` (texts); for the api `common/` (infrastructure) and the owner
+  module's `<module>.queries.ts`; for both `packages/shared` (schemas, enums, error codes, rules the api and the web
+  share) and `packages/domain` (business rules); for tests `e2e/support/`.
+- ✋ Put the code where the map says. Business rules and every sum on money in `packages/domain`; the api only
+  validates, calls `domain` and `db` and maps the result; the web only shows. SQL and `drizzle-orm` only in
+  `*.repository.ts`, `*.queries.ts` and `common/db`. A module reads another module's data through its
+  `<module>.queries.ts` and writes through its service. A backend task does not change `apps/web`, a frontend task
+  does not change `apps/api`, `packages/db` or `packages/domain`.
+- ✋ Build what the task says, all of it and nothing more: every criterion (К1, К2, ...), nothing from "Извън
+  обхвата", no feature nobody asked for.
+
+**While you write**
+
+- ✋ Every criterion has a test with its number in the name, written from the task and the law, not from the code. A
+  test must be able to fail: no test that repeats the code's own computation, no weakened or deleted test, no changed
+  etalon, no test that waits a fixed time or depends on another test's data.
+- ✋ Security: every route is behind the login (`@Public()` only where the task says so) and every route of a company
+  behind `CompanyAccessGuard`; a new table has RLS, grants, the audit trigger and a line in `owners.ts`; a check done
+  in the browser is done on the server too; no secret in the code; input is validated with the zod schema of the
+  contract.
+- ✋ Good practice the reviewer names: no swallowed error (`catch {}` without a reason), no dead or commented-out
+  code, no magic value where the theme has a token or the code a constant, no `any`, cast or `!` that hides a type
+  error, one function does one thing, and a screen handles its four states (first load, empty, error, data).
+- A screen uses only the shared parts and the theme's tokens: no arbitrary Tailwind value, no inline style, no literal
+  colour, no Bulgarian text outside `i18n/bg.json`, one main (orange) action per screen. A part two fragments need
+  moves to `components/` or `helpers/`.
+- Names: the words of the Речник; one name for one thing (the table of the modules). A comment says why, never what
+  the next line does.
+- A route, a schema or an error code changes in `packages/shared` first (`pnpm contract:build`), then the api and the
+  web follow it; the web never writes a type or a request by hand.
+
+**Before you push**
+
+- Read your own diff as the reviewer does, point by point of this section. A finding you can predict costs a push
+  and a whole run of CI when the reviewer makes it.
+- The map in this file and the comment at the top of a module's `index.ts` change in the same PR as the code.
 
 ## Map
 
@@ -280,15 +334,18 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 - `pnpm typecheck`: `tsc` in every workspace.
 - `pnpm lint`: ESLint and dependency-cruiser (`.dependency-cruiser.mjs`); both run, either one makes it red.
 - `pnpm test`: three scripts one after another: `pnpm test:unit` (`vitest run` over `packages/**` and `apps/**`),
-  `pnpm test:repo` (Chromium, `pnpm e2e:chromium`, then the `e2e/` suite on `node --test`) and `pnpm test:scenarios`
+  `pnpm test:repo` (Chromium, `pnpm e2e:chromium`, then the `e2e/` suite on `node --test`; all of it, or with
+  `TEST_SHARD=1/2` the first of two parts of its files) and `pnpm test:scenarios`
   (Chromium, then `pnpm e2e`; needs Docker; outside CI without Docker the scenarios are skipped).
 - `pnpm e2e`: the Playwright scenarios against the local stack; `pnpm e2e:staging`: the `@smoke` ones against staging.
 - `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" with the companies "Фирма А
   ЕООД" and "Фирма Б ООД" (made-up ЕИК) through the api
   (`tools/staging/seed.mjs`; idempotent; without the account in the environment or `~/.invoicely/staging-test.env` it
   skips).
-- CI runs `pnpm typecheck`, `pnpm lint` and the three scripts of `pnpm test`, as three jobs side by side (types, lint
-  and `test:unit`; `test:repo`; `test:scenarios`); all must pass on every PR.
+- CI runs `pnpm typecheck`, `pnpm lint` and the three scripts of `pnpm test`, as jobs side by side: types, lint and
+  `test:unit`; `test:repo` in two jobs (`TEST_SHARD=1/2` and `2/2`, which the script gives to `node --test`);
+  `test:scenarios` in three (the scenarios in two parts with `--shard`, the `@clock` ones in a job of their own). All
+  must pass on every PR.
 
 ## Modules and data ownership (ADR-011 Модули и собственост на данните)
 

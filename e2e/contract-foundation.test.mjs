@@ -446,7 +446,8 @@ test('К12: pnpm test still runs the whole vitest suite and every E2E scenario o
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const script = testScript(pkg.scripts ?? {});
   assert.match(script, /\bvitest run\b/, 'pnpm test no longer runs vitest'); // К12
-  assert.match(script, /node --test "?e2e\/\*\*\/\*\.test\.mjs"?/, 'pnpm test no longer runs every e2e/ file'); // К12
+  // Between `--test` and the files there may be the part CI asks for (TEST_SHARD); without it every file runs.
+  assert.match(script, /node --test (?:\$\{TEST_SHARD:\+--test-shard=\$TEST_SHARD\} )?"?e2e\/\*\*\/\*\.test\.mjs"?/, 'pnpm test no longer runs every e2e/ file'); // К12
 });
 
 // ---------------------------------------------------------------------------------------------------------------

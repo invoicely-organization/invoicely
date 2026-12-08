@@ -2,9 +2,10 @@
 # Agents cannot change workflows (the bot has no Workflows permission and the role guard locks .github/), so this file
 # is the contract the code must meet: Node 22 and pnpm 10.34.9 (pinned in .github/actions/setup, so CI does not change
 # by itself), a pnpm-lock.yaml, and the root scripts typecheck, lint, test:unit, test:repo and test:scenarios.
-# The tests run as three jobs side by side (08.12.2026, Yoan): one job took 16 to 20 minutes, of which the unit tests
-# 1.5, the repo-level tests of e2e/ 6 and the Playwright scenarios 8.5; side by side the wait is the longest of them.
-# `pnpm test` is the same three scripts one after another, so a step added to one of them runs here too.
+# The tests run as jobs side by side (08.12.2026, Yoan): one job took 16 to 20 minutes, of which the unit tests 1.5,
+# the repo-level tests of e2e/ 6 and the Playwright scenarios 8.5; side by side the wait is the longest of them. The
+# tests of e2e/ run as two jobs and the scenarios as three, each with its part.
+# `pnpm test` is the same three scripts one after another, whole, so a step added to one of them runs here too.
 name: CI
 
 on:
@@ -32,25 +33,46 @@ jobs:
         run: pnpm test:unit
 
   repo-tests:
-    name: repo tests
+    name: repo tests ${{ matrix.part }}/2
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      # With TEST_SHARD the script gives `node --test` the option --test-shard before the files, and node gives each of
+      # the two jobs its half of the files of e2e/. After the files the option would be read as one more file.
       - name: Chromium and the tests of e2e/
+        env:
+          TEST_SHARD: ${{ matrix.part }}/2
         run: pnpm test:repo
 
   scenarios:
-    name: scenarios
+    name: scenarios ${{ matrix.name }}
     runs-on: ubuntu-latest
     # 30, not 15: on 01.12.2026 the Playwright scenarios took 6.2 minutes (149 of them) and on 07.12.2026 8.4 (221).
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The scenarios that do not move the clock, split in two by Playwright.
+          - name: 1/2
+            args: --project=scenarios --shard=1/2
+          - name: 2/2
+            args: --project=scenarios --shard=2/2
+          # The scenarios tagged @clock move the time of the whole stack, so they have a stack of their own. --no-deps:
+          # without it Playwright first runs the whole project "scenarios", which the two jobs above already run.
+          - name: clock
+            args: --project=clock --no-deps
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - name: Chromium and the Playwright scenarios against the local stack
-        run: pnpm test:scenarios
+        run: pnpm test:scenarios ${{ matrix.args }}
 
   secrets:
     name: secret scan
