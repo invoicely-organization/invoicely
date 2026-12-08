@@ -21,7 +21,7 @@ export interface EikFound {
 }
 
 // An api that does not answer is the same for the user as a VIES that does not: the data is typed by hand (INV-82 К4).
-function foundOf(eik: string, answer: EikLookup | null): EikFound {
+export function foundOf(eik: string, answer: EikLookup | null): EikFound {
   return { eik, vatNumber: answer?.vatNumber ?? null, vies: answer?.vies ?? { status: 'unavailable' } };
 }
 

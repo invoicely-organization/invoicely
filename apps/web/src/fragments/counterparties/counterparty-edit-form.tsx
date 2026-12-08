@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleAlertIcon } from 'lucide-react';
-import { counterpartyVersionConflictDetailsSchema, type FieldError } from '@invoicely/shared';
+import { counterpartyVersionConflictDetailsSchema } from '@invoicely/shared';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { FormField } from '../../components/form-field';
@@ -13,9 +13,10 @@ import { counterpartyKeys, type Counterparty } from '../../services/counterparti
 import { updateCounterparty } from '../../services/generated';
 import { CounterpartyDetailsSummary } from './counterparty-details-summary';
 import { CounterpartyAddressFields, CounterpartyIdFields, CounterpartyTextField, RelatedPartyCheckbox } from './counterparty-fields';
+import { CounterpartyFormFooter, showSaveError } from './counterparty-form-footer';
 import { CounterpartyIbans } from './counterparty-ibans';
 import { CounterpartyTypeSelect } from './counterparty-type-select';
-import { changesOf, fieldErrorsOfValues, isFormField, valuesOf, withMyChanges } from './counterparty-values';
+import { changesOf, fieldErrorsOfValues, valuesOf, withMyChanges } from './counterparty-values';
 import { CounterpartyViesCheck } from './counterparty-vies-check';
 import { useCounterpartyForm } from './use-counterparty-form';
 
@@ -42,20 +43,11 @@ interface CounterpartyEditFormProps {
 export function CounterpartyEditForm({ companyId, counterparty }: CounterpartyEditFormProps) {
   const queryClient = useQueryClient();
   const [base, setBase] = useState(counterparty);
-  const form = useCounterpartyForm(valuesOf(counterparty));
+  const form = useCounterpartyForm(valuesOf(counterparty), (field) => IN_DETAILS.includes(field));
   const { values, detailsOpen } = form;
   const [changedMeanwhile, setChangedMeanwhile] = useState<ChangedMeanwhile | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
-
-  function showErrors(fields: readonly FieldError[]): void {
-    form.showErrors(
-      fields.filter((f) => isFormField(f.path)),
-      (path) => IN_DETAILS.includes(path),
-    );
-    setFormError(fields.find((f) => !isFormField(f.path))?.message ?? null);
-  }
 
   function keep(next: Counterparty): void {
     setBase(next);
@@ -67,10 +59,9 @@ export function CounterpartyEditForm({ companyId, counterparty }: CounterpartyEd
     const changed = changesOf(base, values);
     if (Object.keys(changed).length === 0) return setChangedMeanwhile(null);
     const wrong = fieldErrorsOfValues(values);
-    if (wrong.length > 0) return showErrors(wrong);
+    if (wrong.length > 0) return form.showErrors(wrong);
     inFlight.current = true;
     setPending(true);
-    setFormError(null);
     form.clearErrors();
     try {
       const next = await updateCounterparty(companyId, base.id, { ...changed, version: base.version });
@@ -87,10 +78,8 @@ export function CounterpartyEditForm({ companyId, counterparty }: CounterpartyEd
         form.reset(withMyChanges(base, values, current));
         keep(current);
         setChangedMeanwhile({ who: changedBy.name, at: changedAt });
-      } else if (error instanceof ApiError && error.fields.length > 0) {
-        showErrors(error.fields);
       } else {
-        setFormError(error instanceof ApiError ? error.message : t('counterparties.saveFailed'));
+        showSaveError(form, error);
       }
     } finally {
       inFlight.current = false;
@@ -149,16 +138,7 @@ export function CounterpartyEditForm({ companyId, counterparty }: CounterpartyEd
           </AlertDescription>
         </Alert>
       )}
-      {formError !== null && (
-        <p role="alert" className="text-sm text-destructive">
-          {formError}
-        </p>
-      )}
-      <div className="flex justify-end border-t pt-5">
-        <Button type="submit" disabled={pending} aria-busy={pending}>
-          {t('counterparties.save')}
-        </Button>
-      </div>
+      <CounterpartyFormFooter form={form} pending={pending} />
     </form>
   );
 }

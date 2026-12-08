@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleAlertIcon } from 'lucide-react';
-import { COUNTERPARTY_MESSAGES, COUNTERPARTY_TYPES, counterpartyExistsDetailsSchema, type FieldError } from '@invoicely/shared';
+import { COUNTERPARTY_MESSAGES, COUNTERPARTY_TYPES, counterpartyExistsDetailsSchema } from '@invoicely/shared';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { FilterChip } from '../../components/filter-chip';
@@ -15,10 +15,12 @@ import { createCounterparty } from '../../services/generated';
 import { useIntent } from '../../services/use-intent';
 import { CounterpartyDetailsSummary } from './counterparty-details-summary';
 import { CounterpartyAddressFields, CounterpartyIdFields, CounterpartyTextField, RelatedPartyCheckbox } from './counterparty-fields';
+import { CounterpartyFormFooter, showSaveError } from './counterparty-form-footer';
 import { CounterpartyIbans } from './counterparty-ibans';
-import { emptyValues, fieldErrorsOfValues, isFormField, newCounterpartyOf } from './counterparty-values';
+import { emptyValues, fieldErrorsOfValues, newCounterpartyOf } from './counterparty-values';
 import { useCounterpartyForm } from './use-counterparty-form';
-import { useEikLookup, type EikFound } from './use-eik-lookup';
+import { useEikLookup } from './use-eik-lookup';
+import type { EikFound } from '../company-create/eik-step';
 
 // The fields on the page while the details are collapsed; an error of any other field opens the details.
 const ALWAYS_SHOWN: readonly string[] = ['eik', 'street', 'streetNumber', 'city', 'postalCode'];
@@ -34,15 +36,14 @@ interface CounterpartyCreateFormProps {
 export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const form = useCounterpartyForm(emptyValues('bg_company'));
+  const form = useCounterpartyForm(emptyValues('bg_company'), (field) => !ALWAYS_SHOWN.includes(field));
   const { values, detailsOpen } = form;
   const eik = useEikLookup(
-    () => form.showErrors([{ path: 'eik', code: 'INVALID_EIK', message: COUNTERPARTY_MESSAGES.invalidEik }], () => false),
+    () => form.showErrors([{ path: 'eik', code: 'INVALID_EIK', message: COUNTERPARTY_MESSAGES.invalidEik }]),
     fillFromVies,
   );
   const intent = useIntent(newCounterpartyOf(values));
   const [existingId, setExistingId] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
   const eikField = useRef<HTMLInputElement>(null);
@@ -91,23 +92,13 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
     form.setDetailsOpen(true);
   }
 
-  // Each error under its field; one for a field that is not on the form is still said, over „Запиши“.
-  function showErrors(fields: readonly FieldError[]): void {
-    form.showErrors(
-      fields.filter((f) => isFormField(f.path)),
-      (path) => !ALWAYS_SHOWN.includes(path),
-    );
-    setFormError(fields.find((f) => !isFormField(f.path))?.message ?? null);
-  }
-
   async function save(): Promise<void> {
     if (inFlight.current) return;
     const wrong = fieldErrorsOfValues(values);
-    if (wrong.length > 0) return showErrors(wrong);
+    if (wrong.length > 0) return form.showErrors(wrong);
     inFlight.current = true;
     setPending(true);
     setExistingId(null);
-    setFormError(null);
     form.clearErrors();
     try {
       const created = await createCounterparty(companyId, newCounterpartyOf(values), { 'Idempotency-Key': intent.key });
@@ -119,8 +110,7 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
     } catch (error) {
       const existing = error instanceof ApiError && error.code === 'COUNTERPARTY_EXISTS' ? counterpartyExistsDetailsSchema.safeParse(error.details) : null;
       if (existing?.success === true) setExistingId(existing.data.existingId);
-      else if (error instanceof ApiError && error.fields.length > 0) showErrors(error.fields);
-      else setFormError(error instanceof ApiError ? error.message : t('counterparties.saveFailed'));
+      else showSaveError(form, error);
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -228,16 +218,7 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
         </>
       )}
 
-      {formError !== null && (
-        <p role="alert" className="text-sm text-destructive">
-          {formError}
-        </p>
-      )}
-      <div className="flex justify-end border-t pt-5">
-        <Button type="submit" disabled={!started || pending} aria-busy={pending}>
-          {t('counterparties.save')}
-        </Button>
-      </div>
+      <CounterpartyFormFooter form={form} pending={pending} disabled={!started} />
     </form>
   );
 }
