@@ -1,6 +1,6 @@
 import type { PipeTransform } from '@nestjs/common';
-import { VALIDATION_FAILED_MESSAGE, fieldErrorsOf } from '@invoicely/shared';
-import type { z } from 'zod';
+import { VALIDATION_FAILED_MESSAGE, fieldErrorsOf, uuidSchema } from '@invoicely/shared';
+import { z } from 'zod';
 import { AppError } from '../errors/index.js';
 
 // 400 VALIDATION_FAILED for `input` that `schema` refused (ADR-002 §8): every wrong field in details.fields
@@ -26,4 +26,16 @@ export class ZodValidationPipe implements PipeTransform {
     if (!parsed.success) throw validationFailedOf(this.schema, parsed.error, value);
     return parsed.data;
   }
+}
+
+// The cursor of the next page of a list (ADR-002 §8 "Списъци"): the id of the last record of the page; the next page
+// starts after it in the order of the list. No cursor is the first page (null); a cursor that is not an id is 400
+// VALIDATION_FAILED on the field `cursor`.
+const cursorSchema = z.object({ cursor: uuidSchema });
+
+export function afterIdOfCursor(cursor: string | undefined): string | null {
+  if (cursor === undefined) return null;
+  const parsed = cursorSchema.safeParse({ cursor });
+  if (!parsed.success) throw validationFailedOf(cursorSchema, parsed.error, { cursor });
+  return parsed.data.cursor;
 }
