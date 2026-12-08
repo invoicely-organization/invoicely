@@ -19,7 +19,7 @@ import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { Checkbox } from '../../components/checkbox';
 import { Input } from '../../components/input';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import type { EikFound } from './eik-step';
 import { FoundInVies } from './found-in-vies';
 import { t } from '../../i18n/t';

@@ -16,7 +16,7 @@ import { formatDate, formatTimeSofia } from '../../helpers/date';
 import { Button } from '../../components/button';
 import { Checkbox } from '../../components/checkbox';
 import { Input } from '../../components/input';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { StartDateField, startDateError } from './start-date-field';
 import { t } from '../../i18n/t';
 

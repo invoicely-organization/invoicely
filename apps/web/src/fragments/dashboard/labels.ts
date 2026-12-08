@@ -1,4 +1,5 @@
-import { DEADLINE_RULE_CODES, type DeadlineRuleCode, REMINDER_RULE_CODES, type ReminderRuleCode } from '@invoicely/shared';
+import type { DeadlineRuleCode, ReminderRuleCode } from '@invoicely/shared';
+import { ListDeadlines200ItemsItemRuleCode, ListDeadlines200RemindersItemRuleCode } from '../../services/generated/model';
 import type { NextAction, UpcomingDeadline } from '../../services/companies';
 import { daysText, deadlineTitle, reminderTitle } from '../tasks/task-labels';
 import { weekdayName, weekdayShort } from '../../components/calendar-names';
@@ -6,14 +7,19 @@ import { dateParts, formatDayMonth, weekdayMondayFirst } from '../../helpers/dat
 import { t } from '../../i18n/t';
 
 // The words of „Табло“ (INV-88): pure, from the kinds and the numbers of the server (ADR-001 §8). The days to a deadline
-// come from the server (ADR-001 §6); here they only become words, as on „Срокове“ (entities/task).
+// come from the server (ADR-001 §6); here they only become words, as on „Срокове“ (fragments/tasks).
+
+// The codes of the contract, from the generated client: the values of @invoicely/shared would bring zod into the file
+// of the dashboard (ADR-001 §15).
+const DEADLINE_RULE_CODES: readonly string[] = Object.values(ListDeadlines200ItemsItemRuleCode);
+const REMINDER_RULE_CODES: readonly string[] = Object.values(ListDeadlines200RemindersItemRuleCode);
 
 function isDeadline(code: string): code is DeadlineRuleCode {
-  return (DEADLINE_RULE_CODES as readonly string[]).includes(code);
+  return DEADLINE_RULE_CODES.includes(code);
 }
 
 function isReminder(code: string): code is ReminderRuleCode {
-  return (REMINDER_RULE_CODES as readonly string[]).includes(code);
+  return REMINDER_RULE_CODES.includes(code);
 }
 
 // The work behind the next action: „1 блокираща находка“, „2 критични находки“, „1 предупреждение“, „3 документа за

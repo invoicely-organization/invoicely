@@ -7,7 +7,7 @@ import { useIntent } from '../../services/use-intent';
 import { dismissFinding } from '../../services/generated';
 import { ReasonDialog } from '../../components/reason-dialog';
 import { Button } from '../../components/button';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 // The api refuses a reason over 500 characters the same way (modules/checks, ChecksController).

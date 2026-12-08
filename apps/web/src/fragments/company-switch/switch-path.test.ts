@@ -2,7 +2,7 @@
 // without identifiers and filters. The examples of the task and of ADR-001 §3, as they are written there. The address
 // is given without its search part: the router keeps the filters there (`?status=review`), and the new address has none.
 //
-// Contract this test assumes: features/company-switch/switch-path.ts exports `switchPath(pathname, companyId)`, the
+// Contract this test assumes: fragments/company-switch/switch-path.ts exports `switchPath(pathname, companyId)`, the
 // pathname of the new address.
 import { expect, test } from 'vitest';
 import { switchPath } from './switch-path';

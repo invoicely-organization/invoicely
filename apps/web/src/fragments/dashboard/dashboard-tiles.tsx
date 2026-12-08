@@ -1,7 +1,11 @@
-import { DASHBOARD_STATES } from '@invoicely/shared';
+import { GetDashboard200CompaniesItemsItemState } from '../../services/generated/model';
 import type { Dashboard, DashboardFilter, DashboardState } from '../../services/companies';
 import { KpiTile, KpiTiles } from '../../components/kpi-tile';
 import { t } from '../../i18n/t';
+
+// The three states in the order of the contract (red, yellow, green). From the generated client, not from
+// @invoicely/shared: its schemas would bring zod into the file of the dashboard (ADR-001 §15).
+const DASHBOARD_STATES = Object.values(GetDashboard200CompaniesItemsItemState);
 
 // The tile of the filter is pressed; after "Виж всички (N)" (the red and the yellow ones) both of their tiles are.
 export function isPressed(filter: DashboardFilter | undefined, state: DashboardState): boolean {

@@ -2,7 +2,7 @@
 // INV-161: "UI: номерация — началният номер се задава веднъж". This file: the screen of К1–К8 and К10, the whole app
 // (App) rendered in jsdom at /c/{companyId}/numbering, with the api answered by the MSW mocks of the contract of INV-160
 // (`sequencesHandlers` of services/mocks/sequences.mocks.ts); a test replaces only the answer the mocks do not give
-// (403, 422, 500, a delay, issued documents) with `server.use`. К9 (StartNumberNotice) is in features/sequence-start/start-number-notice.test.tsx;
+// (403, 422, 500, a delay, issued documents) with `server.use`. К9 (StartNumberNotice) is in fragments/sequences/start-number-notice.test.tsx;
 // К11 (keyboard and axe in a browser) in e2e/numbering-browser.test.mjs; К12 in e2e/numbering-rules.test.mjs.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):

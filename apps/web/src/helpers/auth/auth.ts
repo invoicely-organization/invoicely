@@ -1,4 +1,4 @@
-import { isAuthApiError } from '@supabase/supabase-js';
+import { isAuthApiError } from '@supabase/auth-js';
 import { forgetSessionChoices } from './session-choice';
 import { supabase } from './supabase-client';
 

@@ -16,6 +16,12 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    headers:
+      # INV-220: Vite names every file of /assets by its content, so the browser keeps it for a year and never asks
+      # again; index.html has no rule and is asked for on every visit.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
     envVars:
       - key: NODE_VERSION
         value: "22"

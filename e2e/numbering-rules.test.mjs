@@ -1,11 +1,10 @@
 // INV-161: the checks a tool makes on the code of the screen "Номерация": К12 (`pnpm lint` passes on the new files; no
 // text in JSX, no arbitrary Tailwind values, no inline `style`, no literal colours).
 //
-// Contract this test assumes (say so in the PR if it differs, and the test author decides):
-// - the slices of Agent notes (ADR-001 §2): apps/web/src/entities/sequence, apps/web/src/features/sequence-start and
-//   apps/web/src/screens/numbering, each with `index.ts` and `texts.ts` (ADR-001 §2, §14);
-// - К12: ESLint of the root config (the rules of INV-100 and ADR-001 §14, run by `pnpm lint` as `eslint .`) passes on
-//   these slices; the static scan below repeats the four bans of К12 on their non-test source files.
+// INV-220 moved the code into the folders of ADR-001 §2: apps/web/src/fragments/sequences and
+// apps/web/src/screens/numbering (the requests are in services/sequences.ts, the texts in i18n/bg.json, and a folder
+// has no `index.ts`). ESLint of the root config passes on them; the static scan below repeats the bans of К12 on
+// their non-test source files.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -17,11 +16,11 @@ import process from 'node:process';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const rel = (abs) => relative(root, abs).split(sep).join('/');
 
-// Agent notes: `entities/sequence`, `features/sequence-start`, `screens/numbering`.
-const SLICES = ['apps/web/src/entities/sequence', 'apps/web/src/features/sequence-start', 'apps/web/src/screens/numbering'];
+const SLICES = ['apps/web/src/fragments/sequences', 'apps/web/src/screens/numbering', 'apps/web/src/services/sequences.ts'];
 
 function walk(dir) {
   if (!existsSync(dir)) return [];
+  if (statSync(dir).isFile()) return [dir];
   const out = [];
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -34,14 +33,9 @@ function walk(dir) {
 const sourceFiles = () =>
   SLICES.flatMap((s) => walk(join(root, s))).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f));
 
-test('К12: the slices entities/sequence, features/sequence-start and screens/numbering exist, each with index.ts and texts.ts', () => {
-  const missing = SLICES.flatMap((s) => ['index.ts', 'texts.ts'].map((f) => `${s}/${f}`)).filter((f) => !existsSync(join(root, f)));
-  assert.deepEqual(missing, []); // Agent notes: ADR-001 §2; ADR-001 §14: the texts of a slice in its texts.ts
-});
-
-test('К12: ESLint (the rules of `pnpm lint`) passes on the new slices', { timeout: 300_000 }, () => {
+test('К12: ESLint (the rules of `pnpm lint`) passes on the code of the screen', { timeout: 300_000 }, () => {
   const present = SLICES.filter((s) => existsSync(join(root, s)));
-  assert.deepEqual(present, SLICES, 'the slices of the screen are not there yet');
+  assert.deepEqual(present, SLICES, 'the code of the screen is not there');
   const r = spawnSync('pnpm', ['exec', 'eslint', '--max-warnings', '0', ...SLICES], {
     cwd: root,
     encoding: 'utf8',
@@ -64,7 +58,7 @@ const BANS = [
 
 test('К12: the new files have no inline style, arbitrary Tailwind values or literal colours', () => {
   const files = sourceFiles();
-  assert.ok(files.some((f) => f.endsWith('.tsx')), 'no components in the new slices yet');
+  assert.ok(files.some((f) => f.endsWith('.tsx')), 'no components of the screen');
   const problems = [];
   for (const file of files) {
     readFileSync(file, 'utf8')

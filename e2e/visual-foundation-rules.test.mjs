@@ -228,12 +228,10 @@ test('К7: importing the component from components lints clean (control), and co
 // К10: "Текстовете „Вход“, „Изход“ и „Още нямаш фирми“ не са сменени." (The INV-68 tests themselves run in `pnpm test`.)
 
 test('К10: the texts "Вход", "Изход" and "Още нямаш фирми" are still in the texts of apps/web', () => {
-  const texts = walk(webSrc)
-    .filter((f) => /(^|[/\\])texts\.ts$/.test(f))
-    .map((f) => readFileSync(f, 'utf8'))
-    .join('\n');
+  // INV-220: the texts are the values of apps/web/src/i18n/bg.json.
+  const texts = Object.values(JSON.parse(readFileSync(join(webSrc, 'i18n/bg.json'), 'utf8')));
   for (const t of ['Вход', 'Изход', 'Още нямаш фирми']) {
-    assert.match(texts, new RegExp(`(['"\`])${t}\\1`), `the text "${t}" is not in any texts.ts (К10; ADR-001 §14)`);
+    assert.ok(texts.includes(t), `the text "${t}" is not in i18n/bg.json (К10; ADR-001 §14)`);
   }
 });
 

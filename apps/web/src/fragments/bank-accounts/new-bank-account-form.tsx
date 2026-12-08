@@ -22,7 +22,7 @@ import { DialogActions } from '../../components/dialog-actions';
 import { FormErrorSummary } from '../../components/form-error-summary';
 import { FormField } from '../../components/form-field';
 import { Input } from '../../components/input';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 interface NewBankAccountFormProps {

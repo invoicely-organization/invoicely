@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './modal';
-import { DialogActions, useRunOnce } from './dialog-actions';
+import { DialogActions } from './dialog-actions';
+import { useRunOnce } from './use-run-once';
 
 export interface ConfirmDialogProps {
   readonly open: boolean;

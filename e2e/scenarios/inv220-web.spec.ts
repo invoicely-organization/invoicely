@@ -134,7 +134,9 @@ test('К6: back in the window within the minute nothing is asked; after more tha
   await page.clock.runFor(30_000);
   await comeBack();
   await page.waitForTimeout(700);
-  expect(asked).toEqual([]); // К6: "след по-малко от 1 минута не тръгват заявки"
+  // The open findings are asked by the clock (every 10 s, INV-84), not by the return to the window.
+  const findingsPath = `/api/v1/companies/${m.companyId}/findings`;
+  expect(asked.filter((p) => p !== findingsPath)).toEqual([]); // К6: "след по-малко от 1 минута не тръгват заявки"
 
   await page.clock.runFor(45_000); // 75 s after the opening
   await comeBack();

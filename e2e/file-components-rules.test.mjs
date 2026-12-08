@@ -1,6 +1,6 @@
 // INV-105: what a look at the code of FileViewer and FileDropzone checks.
 // - К12: the two components are built only from the atoms of components and Tailwind classes on the theme tokens (INV-100):
-//   no arbitrary values, no inline `style`, no literal colours; no raw <button>/<input>; texts only in texts.ts; they
+//   no arbitrary values, no inline `style`, no literal colours; no raw <button>/<input>; texts only in i18n/bg.json; they
 //   import nothing from entities, features or services (Agent notes); `pnpm lint` (ESLint) passes on them.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides): the sources of the two
@@ -15,7 +15,8 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const componentsDir = join(root, 'apps/web/src/components');
+const webSrc = join(root, 'apps/web/src');
+const componentsDir = join(webSrc, 'components');
 const rel = (abs) => relative(root, abs).split(sep).join('/');
 
 function sources(dir) {
@@ -95,25 +96,23 @@ test('К12: the two components import nothing from entities, features, screens, 
   assert.deepEqual(eachLine(files, banned), [], 'a forbidden import');
 });
 
-test('К12: the texts are in texts.ts: no Cyrillic text in the code of the two components', () => {
+test('К12: the texts are not in the code: no Cyrillic text in the code of the two components', () => {
   const files = componentFiles();
   assert.ok(files.length > 0, 'no source of FileViewer or FileDropzone was found');
-  assert.deepEqual(eachLine(files, /[Ѐ-ӿ]/), [], 'Bulgarian text outside texts.ts (К12: „Текстовете са в texts.ts“; ADR-001 §14)');
+  assert.deepEqual(eachLine(files, /[Ѐ-ӿ]/), [], 'Bulgarian text in the code (К12; ADR-001 §14: i18n/bg.json since INV-220)');
 });
 
-test('К12: the fixed texts of the task are in a texts.ts of components', () => {
-  const texts = sources(componentsDir)
-    .filter((p) => /(^|[/\\])texts\.ts$/.test(p))
-    .map((p) => readFileSync(p, 'utf8'))
-    .join('\n');
+test('К12: the fixed texts of the task are in i18n/bg.json', () => {
+  // INV-220: the texts are the values of apps/web/src/i18n/bg.json.
+  const texts = new Set(Object.values(JSON.parse(readFileSync(join(webSrc, 'i18n/bg.json'), 'utf8'))));
   const fixed = [
     'По ширина', '100%', 'По-голямо', 'По-малко', 'Завърти', 'Предишна', 'Следваща', 'Свали оригинала', 'Няма файл', // "Какво правим": FileViewer
     'Файлът не се зареди', 'Опитай пак', // К5, К6
     'Пусни файлове тук или избери от компютъра', 'Избери файлове', 'Снимай документ', // "Какво правим": FileDropzone
     'Форматът не се поддържа. Качи PDF, JPG или PNG.', 'Файлът е празен.', // "Какво правим": текстовете за отказ
   ];
-  const missing = fixed.filter((t) => !new RegExp(`(['"\`])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`).test(texts));
-  assert.deepEqual(missing, [], 'texts missing from texts.ts');
+  const missing = fixed.filter((t) => !texts.has(t));
+  assert.deepEqual(missing, [], 'texts missing from i18n/bg.json');
 });
 
 test('К12: ESLint (the rules of INV-100: arbitrary values, style, texts in JSX) passes on the two components', { timeout: 300_000 }, () => {

@@ -6,7 +6,7 @@ import { shortIban } from '../../helpers/iban';
 import { ApiError } from '../../helpers/api-error';
 import { useUpdateBankAccount } from '../../services/generated';
 import { Button } from '../../components/button';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 interface MakeDefaultButtonProps {

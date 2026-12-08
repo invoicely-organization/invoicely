@@ -206,12 +206,12 @@ Messages to Yoan: Bulgarian, short and precise, no em dashes and no arrows, stra
   api does not fall asleep; `apps/web/index.html` asks it once at once, before the app loads); `mocks/` holds
   the MSW handlers (`pnpm dev:mock`, `mocks/enabled.ts`).
 - `apps/web/src/screens/app-layout`: the frame after login: the logo (a link to `/`), the switcher of the firm
-  (`features/company-switch`, INV-90: the pill of the firm of the address, its menu with the search through the
+  (`fragments/company-switch`, INV-90: the pill of the firm of the address, its menu with the search through the
   dashboard, „Всички фирми“ and the last opened firms, kept in the browser per user), on a screen of a firm its menu
   (`CompanyNav` of `components`, INV-109) and the avatar, whose menu holds the name, the email, „Кантора: {име}“
   and „Изход“; one row over 980px, rows below (the `wide:` breakpoint of the theme), only „Меню“ under 768px. An
   address with an anchor shows its element once the screen draws it (`use-scroll-to-anchor.ts`).
-  The firm of the address is `useCompanyId()` of `entities/company`. A form with changes not saved asks before its page
+  The firm of the address is `useCompanyId()` of `fragments/company`. A form with changes not saved asks before its page
   is left: `UnsavedChangesGuard` of `components` (the card of a firm uses it).
 - The menu of a firm (INV-109): every point and row is in `components/company-nav-items.ts` (label, address,
   place `bar`, `more` or `phone`, sentence, `enabled`, `phone`); the task that connects a section turns its row on.

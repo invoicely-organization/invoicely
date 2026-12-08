@@ -5,7 +5,7 @@ import { teamKeys } from '../../services/team';
 import { ApiError } from '../../helpers/api-error';
 import { cancelInvitation } from '../../services/generated';
 import { Button } from '../../components/button';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 interface InvitationCancelButtonProps {

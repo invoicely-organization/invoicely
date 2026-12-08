@@ -6,12 +6,12 @@ import { ApiError } from '../../helpers/api-error';
 import { useIntent } from '../../services/use-intent';
 import { acceptCompanyTransfer, declineCompanyTransfer } from '../../services/generated';
 import { PageState } from '../../components/page-state';
-import { useRunOnce } from '../../components/dialog-actions';
+import { useRunOnce } from '../../components/use-run-once';
 import { formatDateSofia, formatTimeSofia } from '../../helpers/date';
 import { Badge } from '../../components/badge';
 import { Button } from '../../components/button';
 import { Card, CardContent } from '../../components/card';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 interface IncomingTransfersProps {

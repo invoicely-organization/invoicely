@@ -43,7 +43,7 @@ Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и
   зареждане, грешка), са в `apps/web/src/components`.
 - **Каркасът на екрана** се сглобява от общите части в `components` (INV-213): `Logo`, `IconButton`, `NavPills` с
   `NavPill`, `FirmDot`, `FirmPill` и `PageHeader` (връзка назад, заглавието `h1`, приглушен ред, действия вдясно).
-  Нямат свои текстове и адреси: надписите идват от `texts.ts` на екрана, а връзката е `Link` на рутера, подаден през
+  Нямат свои текстове и адреси: надписите идват от `i18n/bg.json` през `t()`, а връзката е `Link` на рутера, подаден през
   `asChild` (при `PageHeader` през `back`).
 - **Нов компонент от shadcn:** от `apps/web` се пуска `pnpm dlx shadcn@latest add <компонент>`, например
   `pnpm dlx shadcn@latest add tooltip`. Настройките са в `apps/web/components.json` и CLI-то слага файла в

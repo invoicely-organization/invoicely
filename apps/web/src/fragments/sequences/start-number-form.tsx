@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../../components/confirm-dialog';
 import { FormField } from '../../components/form-field';
 import { Button } from '../../components/button';
 import { Input } from '../../components/input';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 // The width of a sequence number (ADR-009 §1: 10 digits with leading zeros).

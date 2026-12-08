@@ -17,7 +17,7 @@ import { VersionConflictDialog } from '../../components/version-conflict-dialog'
 import { versionConflictOf } from '../../components/version-conflict';
 import { formatTimeSofia } from '../../helpers/date';
 import { Input } from '../../components/input';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 // The one field of the dialog, by the rule of the contract for the bank of a PATCH (required here, up to 200 characters).

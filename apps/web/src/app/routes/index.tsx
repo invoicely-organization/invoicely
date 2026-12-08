@@ -1,11 +1,14 @@
 import { Suspense } from 'react';
 import { createRoute, lazyRouteComponent, useNavigate } from '@tanstack/react-router';
 import type { DashboardSearch } from '../../screens/dashboard/dashboard-screen';
-import { DashboardScreen } from '../../screens/dashboard/dashboard-screen';
 import { GetDashboardState } from '../../services/generated/model';
 import { useHomeScreen } from '../../screens/home/use-home-screen';
 import { PageState } from '../../components/page-state';
 import { appRoute } from './app';
+
+// The dashboard is a file of its own (ADR-001 §15): the login does not bring it, and the route asks for it at once,
+// next to the data, so it is there when "/" is shown.
+const DashboardScreen = lazyRouteComponent(() => import('../../screens/dashboard/dashboard-screen'), 'DashboardScreen');
 
 // The first screen is loaded only when it is shown (ADR-001 §15): it brings the form of "Добави фирма", which a
 // workspace with companies never needs on "/".
@@ -20,7 +23,11 @@ function IndexRouteComponent() {
   const navigate = useNavigate();
   if (home.kind === 'loading') return <PageState kind="loading" />;
   if (home.kind === 'dashboard') {
-    return <DashboardScreen search={search} onSearchChange={(next) => void navigate({ to: '/', search: next, replace: true })} />;
+    return (
+      <Suspense fallback={<PageState kind="loading" />}>
+        <DashboardScreen search={search} onSearchChange={(next) => void navigate({ to: '/', search: next, replace: true })} />
+      </Suspense>
+    );
   }
   return (
     <Suspense fallback={<PageState kind="loading" />}>
@@ -47,5 +54,8 @@ export const indexRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
   validateSearch: dashboardSearch,
+  loader: () => {
+    void DashboardScreen.preload?.();
+  },
   component: IndexRouteComponent,
 });

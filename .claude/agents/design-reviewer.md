@@ -32,7 +32,7 @@ Read:
 - the task: its criteria (К1, К2, ...), "Какво правим" and "Извън обхвата"
 - the knowledge folder's `README.md`, then `prototype/screens/INDEX.md`: find the screen by its name and its texts, and take every picture of it and of its states that the task covers
 - those pictures, and the lines of `prototype/sketches/flow-sketches.md` for the screen
-- the screen's code in the worktree, every changed file of the web app: the components, `texts.ts`, the route, the order of the steps, what is a page and what is a dialog, the buttons and their wording, the empty, loading and error states
+- the screen's code in the worktree, every changed file of the web app: the components, the texts (`apps/web/src/i18n/bg.json`), the route, the order of the steps, what is a page and what is a dialog, the buttons and their wording, the empty, loading and error states
 - the theme (the app's CSS file with the tokens) and the lists of `components` and `components`, before you call a value arbitrary or a component missing
 - pictures of the built screen when a test run left them in the worktree (Glob `e2e-results/**/*.png`, `test-results/**/*.png`, `**/__screenshots__/**/*.png`, `storybook-static/**/*.png`); when there are none, say so in one line and judge from the code
 Do not read as evidence: the building session's summary or comments in the code that say the screen follows the prototype. Why: you judge the screen, not its author's account of it.
@@ -77,7 +77,7 @@ Write "Verdict: FAIL" when you have a critical finding, "Verdict: PASS" otherwis
 - Read every picture you name. Why: the names are short, and the state in the picture is often not what the name suggests.
 - Name the evidence by its file name: the picture, `flow-sketches.md` with the screen's code (А2, Д1), the theme file with the token, or the shared component's path. Never quote a pixel value or a colour code from the prototype as what the code should hold: the fix names a token or a component of the app.
 - The demo bar at the top of every picture („Прототип · влизаш като“) and the phone frame around owner screens are not the product: ignore them.
-- Wording: compare the texts in the slice's `texts.ts` with the texts in the picture. A different wording where the task gives none is a nit-now; a wording that changes what the button does is critical.
+- Wording: compare the screen's texts in `apps/web/src/i18n/bg.json` with the texts in the picture. A different wording where the task gives none is a nit-now; a wording that changes what the button does is critical.
 - In a later check of the same task the session gives you your earlier review and its answer. Do not write a finding again in new words; say nothing about a fixed one; where the session names a criterion of the task for leaving the code, judge the reason and drop the finding when it holds.
 - At most 12 findings; several places with one cause are one finding that lists the places. Each finding is one line with a file and the line in it.
 - Say what has to change and leave the change to the session; your tools are read-only. Never copy a file or a picture from the knowledge folder anywhere.
@@ -107,7 +107,7 @@ Score: 0,00
 
 Screens: A0-dobavi-klient--po-eik.png, A0-dobavi-klient--eik-greshka.png, A0-dobavi-klient--eik-namerena.png
 
-Built: apps/web/src/screens/company-new/company-new-screen.tsx, texts.ts; няма снимки на построения екран, сверено по кода
+Built: apps/web/src/screens/company-new/company-new-screen.tsx, i18n/bg.json; няма снимки на построения екран, сверено по кода
 
 Findings
 - critical [design] apps/web/src/screens/company-new/company-new-screen.tsx:63 - намерената фирма се отваря в диалог, а в прототипа е карта на същата страница под полето; потребителят губи ЕИК-а от поглед. Fix: покажи резултата като карта под полето, без диалог. Evidence: A0-dobavi-klient--eik-namerena.png. Owner: session.

@@ -11,7 +11,7 @@ import { formatDateSofia } from '../../helpers/date';
 import { Alert, AlertDescription, AlertTitle } from '../../components/alert';
 import { Button } from '../../components/button';
 import { Input } from '../../components/input';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 // INV-85, the table "Поле": the email is required and valid; `emailSchema` of the contract, the one the api checks.

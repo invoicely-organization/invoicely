@@ -5,12 +5,13 @@ import { transferKeys } from '../../services/transfers';
 import { ApiError } from '../../helpers/api-error';
 import { useIntent } from '../../services/use-intent';
 import { createCompanyTransfer } from '../../services/generated';
-import { DialogActions, useRunOnce } from '../../components/dialog-actions';
+import { DialogActions } from '../../components/dialog-actions';
+import { useRunOnce } from '../../components/use-run-once';
 import { FormField } from '../../components/form-field';
 import { Button } from '../../components/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../../components/modal';
 import { Input } from '../../components/input';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 interface TransferRequestDialogProps {

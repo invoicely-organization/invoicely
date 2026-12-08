@@ -3,7 +3,7 @@
 // first; when the storage fails, the menu works without them. К9: they are kept by id only; what the menu shows of them
 // comes from the dashboard of the workspace (tested in company-switch.test.tsx).
 //
-// Contract this test assumes: features/company-switch/recent-companies.ts exports `recentCompanyIds(userId)` (the ids,
+// Contract this test assumes: fragments/company-switch/recent-companies.ts exports `recentCompanyIds(userId)` (the ids,
 // the last opened first) and `rememberCompany(userId, companyId)`.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { recentCompanyIds, rememberCompany } from './recent-companies';

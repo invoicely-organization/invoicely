@@ -34,7 +34,8 @@ async function bootstrap(): Promise<void> {
   // ADR-002 §3, §8: every error leaves through one filter, in the error format of the contract.
   app.useGlobalFilters(new ApiExceptionFilter());
   // CORS allows only the web origin; on staging render.yaml gives it in WEB_ORIGIN, locally it is Vite of `pnpm dev`.
-  app.enableCors({ origin: [config.webOrigin] });
+  // INV-220: the browser keeps the answer of the preflight for 10 minutes, so a request is not two requests each time.
+  app.enableCors({ origin: [config.webOrigin], maxAge: 600 });
   // Node closes an idle keep-alive connection after 5 s; a proxy (Render) or client that reuses it just then gets a
   // reset ("fetch failed", a 502 at the proxy). Idle connections stay open longer than the proxy keeps them.
   const server: Server = app.getHttpServer();

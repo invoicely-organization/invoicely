@@ -6,9 +6,9 @@ import { ApiError } from '../../helpers/api-error';
 import { useIntent } from '../../services/use-intent';
 import { cancelCompanyTransfer } from '../../services/generated';
 import { PageState } from '../../components/page-state';
-import { useRunOnce } from '../../components/dialog-actions';
+import { useRunOnce } from '../../components/use-run-once';
 import { Button } from '../../components/button';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { TransferRequestDialog } from './transfer-request-dialog';
 import { t } from '../../i18n/t';
 

@@ -8,7 +8,7 @@ import { ApiError } from '../../helpers/api-error';
 import { useRemoveBankAccount } from '../../services/generated';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { Button } from '../../components/button';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 interface RemoveBankAccountButtonProps {

@@ -12,7 +12,7 @@ import { versionConflictOf } from '../../components/version-conflict';
 import { formatTimeSofia } from '../../helpers/date';
 import { Button } from '../../components/button';
 import { Input } from '../../components/input';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 // INV-80, the table: "Име на кантората" is required and up to 200 characters (the api checks the same).

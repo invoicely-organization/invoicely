@@ -5,7 +5,7 @@ import { ApiError } from '../../helpers/api-error';
 import { jobPollInterval } from '../../services/job-polling';
 import { useIntent } from '../../services/use-intent';
 import { getGetJobQueryKey, useGetJob, useRefreshCompany } from '../../services/generated';
-import { toast } from '../../components/sonner';
+import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
 // Why the last refresh did not pass: the code and the message of the failed job, or of the refused request.

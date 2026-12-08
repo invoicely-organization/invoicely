@@ -15,7 +15,7 @@ const ALERT_VARIANT = {
 
 interface FindingAlertProps {
   readonly finding: Finding;
-  // What the user can do with it, "Наред е" (features/finding-dismiss).
+  // What the user can do with it, "Наред е" (fragments/findings).
   readonly action?: ReactNode;
 }
 

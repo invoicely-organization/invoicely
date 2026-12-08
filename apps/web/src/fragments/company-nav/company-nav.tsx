@@ -1,57 +1,17 @@
-import { useId, useRef, useState, type RefObject } from 'react';
+import { lazy, Suspense, useRef, useState, type RefObject } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
-import { ListRow } from '../../components/list-row';
 import { NavPill, NavPills } from '../../components/nav-pills';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../components/sheet';
-import { cn } from '../../components/utils';
 import { companyNavItems, type CompanyNavItem, companyNavTarget, currentCompanyNavItem } from './company-nav-items';
 import { t } from '../../i18n/t';
+
+// The panel („Още“, „Меню“) and the frame it is drawn in are a file of their own, asked for at the first opening
+// (ADR-001 §15: not with the screen).
+const CompanyNavPanel = lazy(() => import('./company-nav-panel').then((m) => ({ default: m.CompanyNavPanel })));
 
 // TanStack's own mark of an active link must agree with ours: the same address and anchor, not a part of it.
 const EXACT = { exact: true, includeHash: true } as const;
 
 type Panel = 'more' | 'menu';
-
-interface PanelRowProps {
-  readonly item: CompanyNavItem;
-  readonly companyId: string;
-  readonly current: boolean;
-  readonly onOpen: () => void;
-}
-
-// A row of a panel (the prototype's „Още“, More-oshte.png): the grey row of a list with the name, the sentence under it
-// and the arrow, all one link. The link is named by the label and described by the sentence (hidden from the name, so
-// the name is the label a person sees in bold), so a screen reader says „Срокове, link, Законовите срокове и
-// напомнянията“. The row of the open section is marked (К15, К19).
-function PanelRow({ item, companyId, current, onOpen }: PanelRowProps) {
-  const hintId = useId();
-  const { path, hash } = companyNavTarget(item, companyId);
-  return (
-    <li>
-      <ListRow
-        title={item.label}
-        description={
-          item.hint === undefined ? undefined : (
-            <span id={hintId} aria-hidden="true">
-              {item.hint}
-            </span>
-          )
-        }
-        className={cn(current && 'inset-shadow-line-pressed')}
-        link={
-          <Link
-            to={path}
-            {...(hash === '' ? {} : { hash })}
-            activeOptions={EXACT}
-            aria-current={current ? 'page' : undefined}
-            aria-describedby={item.hint === undefined ? undefined : hintId}
-            onClick={onOpen}
-          />
-        }
-      />
-    </li>
-  );
-}
 
 interface CompanyNavProps {
   /** The company of the address (ADR-001 §3). */
@@ -74,6 +34,8 @@ export function CompanyNav({ companyId, companyName, items = companyNavItems }: 
   const [panel, setPanel] = useState<Panel | null>(null);
   // The panel that opened last: its rows and title stay while it slides out, and the focus goes back to its button.
   const [shown, setShown] = useState<Panel>('more');
+  // The file of the panel is asked for at the first opening; after it the panel stays, closed, for its slide out.
+  const [opened, setOpened] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
 
@@ -92,6 +54,7 @@ export function CompanyNav({ companyId, companyName, items = companyNavItems }: 
   function open(which: Panel): void {
     setShown(which);
     setPanel(which);
+    setOpened(true);
   }
 
   const close = () => setPanel(null);
@@ -124,27 +87,20 @@ export function CompanyNav({ companyId, companyName, items = companyNavItems }: 
           {t('companyNav.menu')}
         </NavPill>
       </NavPills>
-      <Sheet open={panel !== null} onOpenChange={(next) => !next && close()}>
-        <SheetContent
-          {...(companyName === undefined ? { 'aria-describedby': undefined } : {})}
-          onCloseAutoFocus={(event) => {
-            // The panel opens without a trigger of Radix, so the focus goes back to its button here (К16), without a
-            // scroll of the page (a row may have opened a section further down, К15).
-            event.preventDefault();
-            returnTo[shown].current?.focus({ preventScroll: true });
-          }}
-        >
-          <SheetHeader>
-            <SheetTitle>{shown === 'menu' ? t('companyNav.menu') : t('companyNav.more')}</SheetTitle>
-            {companyName !== undefined && <SheetDescription>{companyName}</SheetDescription>}
-          </SheetHeader>
-          <ul className="grid gap-2">
-            {rows.map((item) => (
-              <PanelRow key={item.id} item={item} companyId={companyId} current={item === current} onOpen={close} />
-            ))}
-          </ul>
-        </SheetContent>
-      </Sheet>
+      {opened && (
+        <Suspense fallback={null}>
+          <CompanyNavPanel
+            open={panel !== null}
+            title={shown === 'menu' ? t('companyNav.menu') : t('companyNav.more')}
+            companyId={companyId}
+            companyName={companyName}
+            rows={rows}
+            current={current}
+            onClose={close}
+            returnFocusTo={returnTo[shown]}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
