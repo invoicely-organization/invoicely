@@ -2,7 +2,7 @@ import { createRoute, lazyRouteComponent, redirect } from '@tanstack/react-route
 import { hasSession } from '../../helpers/auth/auth';
 import { rootRoute } from './root';
 
-// The frame with the menu of the avatar is not in the initial load (ADR-001 §15: 200 KB): the login screen does not
+// The frame with the menu of the avatar is not in the initial load (ADR-001 §15: 220 KB for a first opening): the login screen does not
 // show it. The login asks for it ahead with preloadAppLayout, so the screen after "Вход" comes as fast as before.
 const AppLayout = lazyRouteComponent(() => import('../../screens/app-layout/app-layout'), 'AppLayout');
 

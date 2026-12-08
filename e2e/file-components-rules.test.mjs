@@ -91,7 +91,7 @@ test('К12: the two components import nothing from entities, features, screens, 
   const files = componentFiles();
   assert.ok(files.length > 0, 'no source of FileViewer or FileDropzone was found');
   // Agent notes: „Компонентите не внасят нищо от entities, features и services“; ADR-001 §2: shared не импортира нищо над себе си.
-  const banned = /(?:from|import)\s*\(?\s*['"](?:[./@]*\/)?(?:[^'"]*\/)?(?:entities|features|screens|routes|app|api)(?:\/|['"])|['"]@radix-ui\/|['"]@invoicely\//;
+  const banned = /(?:from|import)\s*\(?\s*['"](?:[./@]*\/)?(?:[^'"]*\/)?(?:entities|features|screens|fragments|services|routes|app|api)(?:\/|['"])|['"]@radix-ui\/|['"]@invoicely\//;
   assert.deepEqual(eachLine(files, banned), [], 'a forbidden import');
 });
 

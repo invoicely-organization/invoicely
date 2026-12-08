@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getCompany, getDashboard, getGetCompanyQueryKey, useGetCompany } from './generated';
-import { prefetch } from './query-client';
+import { prefetch, READ_ONCE } from './query-client';
 import type {
   GetCompany200,
   GetDashboard200,
@@ -47,9 +47,10 @@ export const companyKeys = {
   dashboardAll: (workspaceId: string) => ['workspace', workspaceId, 'dashboard'] as const,
 };
 
-// A failed load is shown at once (ADR-001 §13); the user repeats it, not the cache.
+// A failed load is shown at once (ADR-001 §13); the user repeats it, not the cache. The company is read once (ADR-001
+// §4): a save of its card writes the answer into the cache, and a write that changes it marks it stale.
 export function useCompany(companyId: string) {
-  return useGetCompany(companyId, { query: { retry: false } });
+  return useGetCompany(companyId, { query: { retry: false, staleTime: READ_ONCE } });
 }
 
 // The dashboard with every firm of the search, all its pages of 100 read one after another into one list (ADR-002 §9:
@@ -103,5 +104,5 @@ export function useDashboardPages(workspaceId: string | undefined, filters: Dash
 }
 
 export function prefetchCompany(companyId: string): void {
-  prefetch(companyKeys.company(companyId), (signal) => getCompany(companyId, { signal }));
+  prefetch(companyKeys.company(companyId), (signal) => getCompany(companyId, { signal }), READ_ONCE);
 }

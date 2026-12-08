@@ -5,7 +5,7 @@ import { preloadAppLayout } from './app';
 import { guestRoute } from './guest';
 
 // "/login?redirect=<the address opened without login>" (ADR-001 "11.": к входа и обратно на същия адрес).
-// Checked by hand, not with zod: this file is in the initial load, and zod is not (ADR-001 §15: 200 KB).
+// Checked by hand, not with zod: this file is in the initial load, and zod is not (ADR-001 §15: 220 KB for a first opening).
 function loginSearch(search: Record<string, unknown>): { redirect?: string } {
   return typeof search['redirect'] === 'string' ? { redirect: search['redirect'] } : {};
 }

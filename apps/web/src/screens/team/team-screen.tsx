@@ -22,7 +22,8 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
   const members = useMembers(workspaceId);
   const invitations = usePendingInvitations(workspaceId);
 
-  if (members.isError || invitations.isError) {
+  // The error is for a first load: a refresh in the background that fails keeps the team shown (ADR-001 §13).
+  if ((members.isError && members.data === undefined) || (invitations.isError && invitations.data === undefined)) {
     return (
       <PageState
         kind="error"

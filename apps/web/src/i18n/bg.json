@@ -20,6 +20,7 @@
   "bankAccountEdit.editTitle": "Банкова сметка",
   "bankAccountEdit.iban": "IBAN",
   "bankAccountEdit.newTitle": "Нова банкова сметка",
+  "bankAccountEdit.notOpened": "Прозорецът не се отвори. Опитай пак.",
   "bankAccountEdit.notSaved": "Сметката не се записа. Опитай пак.",
   "bankAccountEdit.save": "Запиши",
   "bankAccountEdit.saved": "Промените са записани.",
