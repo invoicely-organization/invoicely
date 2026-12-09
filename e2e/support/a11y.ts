@@ -1,7 +1,20 @@
 // ADR-001 §16 and §17 in a real browser: axe, the visible focus, the label of the focused field and the page that must
 // not scroll sideways at 375 px. Shared by the scenarios of the screens (INV-210, INV-211).
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+// The orange buttons inside `scope` (the main of a page, a dialog), by their texts: the colour of the main action is
+// the token `primary` of the theme, and a screen has one such button (the rules of the flow sketches).
+export async function orangeButtons(scope: Locator): Promise<string[]> {
+  return scope.locator('[data-slot="button"]').evaluateAll((all) => {
+    const probe = document.createElement('div');
+    probe.className = 'bg-primary';
+    document.body.append(probe);
+    const orange = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return all.filter((b) => getComputedStyle(b).backgroundColor === orange).map((b) => (b.textContent ?? '').trim());
+  });
+}
 
 // ADR-001 §16: "axe ... в Playwright; CI спира при нарушение serious или critical".
 export async function seriousOrCritical(page: Page): Promise<string[]> {

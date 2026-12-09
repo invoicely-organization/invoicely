@@ -4,8 +4,8 @@
 // INV-133: the upload of a document and the expense without a document (INV-142, INV-153 make the api).
 // INV-116: the api has no document routes and no /categories yet (INV-128).
 // INV-135: the api has no /company-memory yet (INV-145).
-// INV-150: the api has no products routes yet (INV-156).
 // INV-223: the counterparties are connected (the api of INV-143 answers them, and GET /registry/eik/{eik} since INV-82).
+// INV-224: the products are connected (the api of INV-156 answers them).
 export const enabledResources: readonly string[] = [
   'vat-treatments',
   'fx-rates',
@@ -15,5 +15,4 @@ export const enabledResources: readonly string[] = [
   'document',
   'categories',
   'company-memory',
-  'products',
 ];

@@ -85,11 +85,11 @@ export async function kantoraProdazhbi(page: Page, kantora: (o?: KantoraOptions)
   return { maria, token, firmaA };
 }
 
-// „Още“, then the row „Контрагенти“ of its panel (the task, К1).
-export async function openFromMore(page: Page): Promise<void> {
+// „Още“, then a row of its panel, „Контрагенти“ (the task, К1) unless another is named: the page of that row opens.
+export async function openFromMore(page: Page, row: string = K.title): Promise<void> {
   await page.getByRole('banner').getByRole('navigation', { name: K.nav }).getByRole('button', { name: K.more, exact: true }).click();
-  await page.getByRole('dialog', { name: K.more }).getByRole('link', { name: new RegExp(`^${K.title}`) }).click();
-  await expect(title(page, K.title)).toBeVisible();
+  await page.getByRole('dialog', { name: K.more }).getByRole('link', { name: new RegExp(`^${row}`) }).click();
+  await expect(title(page, row)).toBeVisible();
 }
 
 export async function openNew(page: Page): Promise<void> {

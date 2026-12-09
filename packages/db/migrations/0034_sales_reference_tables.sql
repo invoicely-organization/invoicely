@@ -1,0 +1,43 @@
+CREATE TABLE "app"."vat_treatments" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"code" text NOT NULL,
+	"version" integer NOT NULL,
+	"valid_from" date NOT NULL,
+	"valid_to" date,
+	"supersedes_id" uuid,
+	"superseded_by_id" uuid,
+	"source" text NOT NULL,
+	"approved_by" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"title" text NOT NULL,
+	"legal_basis" text,
+	"rate_bp" integer,
+	"credit" text NOT NULL,
+	"cells" jsonb NOT NULL,
+	"requires_protocol_117" boolean NOT NULL,
+	"requires_vat_number" boolean NOT NULL,
+	"vies_kind" text,
+	"saft_tax_code" text,
+	CONSTRAINT "vat_treatments_rate_bp_check" CHECK ("rate_bp" between 0 and 10000),
+	CONSTRAINT "vat_treatments_credit_check" CHECK ("credit" in ('full', 'none', 'partial')),
+	CONSTRAINT "vat_treatments_cells_check" CHECK (jsonb_typeof("cells") = 'object'),
+	CONSTRAINT "vat_treatments_vies_kind_check" CHECK ("vies_kind" in ('goods', 'services'))
+);
+--> statement-breakpoint
+CREATE TABLE "app"."document_kinds" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"code" text NOT NULL,
+	"version" integer NOT NULL,
+	"valid_from" date NOT NULL,
+	"valid_to" date,
+	"supersedes_id" uuid,
+	"superseded_by_id" uuid,
+	"source" text NOT NULL,
+	"approved_by" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"title" text NOT NULL,
+	"direction" text NOT NULL,
+	"nap_doc_type_code" text NOT NULL,
+	CONSTRAINT "document_kinds_direction_check" CHECK ("direction" in ('incoming', 'outgoing', 'both')),
+	CONSTRAINT "document_kinds_nap_doc_type_code_check" CHECK ("nap_doc_type_code" ~ '^[0-9]{2}$')
+);

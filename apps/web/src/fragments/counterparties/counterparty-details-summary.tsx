@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button } from '../../components/button';
+import { DetailsSummary, SummaryValue } from '../../components/details-summary';
 import { t } from '../../i18n/t';
 import type { CounterpartyValues } from './counterparty-values';
 
@@ -22,22 +22,7 @@ export function CounterpartyDetailsSummary({ values, withType, changeLabel, onCh
     t(values.related ? 'counterparties.summary.related' : 'counterparties.summary.notRelated'),
   ];
   if (withType) {
-    parts.unshift(
-      <>
-        {t('counterparties.summary.type')} <strong className="font-semibold text-foreground">{t(`counterparties.typeInLine.${values.type}`)}</strong>
-      </>,
-    );
+    parts.unshift(<SummaryValue label={t('counterparties.summary.type')} value={t(`counterparties.typeInLine.${values.type}`)} />);
   }
-  return (
-    <div role="group" aria-label={t('counterparties.details')} className="flex flex-col items-start gap-2 rounded-xl bg-muted px-4.5 py-3.5">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        {parts.map((part, i) => (
-          <li key={i}>{part}</li>
-        ))}
-      </ul>
-      <Button type="button" variant="link" size="inline" onClick={onChange}>
-        {changeLabel}
-      </Button>
-    </div>
-  );
+  return <DetailsSummary label={t('counterparties.details')} parts={parts} changeLabel={changeLabel} onChange={onChange} />;
 }

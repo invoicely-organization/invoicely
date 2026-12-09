@@ -33,7 +33,7 @@ export const companyNavItems: readonly CompanyNavItem[] = [
     enabled: true,
     phone: true,
   },
-  { id: 'products', label: t('companyNav.products'), hint: t('companyNav.productsHint'), to: '/c/$companyId/products', place: 'more', enabled: false, phone: true },
+  { id: 'products', label: t('companyNav.products'), hint: t('companyNav.productsHint'), to: '/c/$companyId/products', place: 'more', enabled: true, phone: true },
   { id: 'numbering', label: t('companyNav.numbering'), hint: t('companyNav.numberingHint'), to: '/c/$companyId/numbering', place: 'more', enabled: true, phone: true },
   // INV-92 К18: the section of the card, with no address of its own.
   {
