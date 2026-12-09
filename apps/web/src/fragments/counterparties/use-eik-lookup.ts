@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { EIK_FORMAT, isValidEik } from '@invoicely/shared';
-import { lookupEik } from '../../services/generated';
-import { foundOf, type EikFound } from '../../services/companies';
+import { findEik, type EikFound } from '../../services/companies';
 
 interface EikLookupState {
   /** The answer for the ЕИК that is in the field now; null before one, while it is asked and for a wrong ЕИК. */
@@ -29,18 +28,14 @@ export function useEikLookup(onInvalid: () => void, onFound: (found: EikFound) =
     if (!EIK_FORMAT.test(eik)) return;
     if (!isValidEik(eik)) return onInvalid();
     setPending(true);
-    void lookupEik(eik)
-      // An api that does not answer is the same for the user as a VIES that does not (`foundOf`): typed by hand.
-      .catch(() => null)
-      .then((answer) => {
-        // A late answer for an ЕИК that is no longer in the field is dropped.
-        if (current.current !== eik) return;
-        setPending(false);
-        if (answer !== null && !answer.valid) return onInvalid();
-        const result = foundOf(eik, answer);
-        setFound(result);
-        onFound(result);
-      });
+    void findEik(eik).then((result) => {
+      // A late answer for an ЕИК that is no longer in the field is dropped.
+      if (current.current !== eik) return;
+      setPending(false);
+      if (result === null) return onInvalid();
+      setFound(result);
+      onFound(result);
+    });
   }
 
   function accept(result: EikFound): void {

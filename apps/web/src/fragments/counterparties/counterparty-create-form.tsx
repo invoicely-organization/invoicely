@@ -8,6 +8,7 @@ import { StatusBadge } from '../../components/status-badge';
 import { toast } from '../../components/toast';
 import { UnsavedChangesGuard } from '../../components/unsaved-changes-guard';
 import { t } from '../../i18n/t';
+import { viesCompanyOf } from '../../services/companies';
 import { CounterpartyDetailsSummary } from './counterparty-details-summary';
 import { CounterpartyAddressFields, CounterpartyIdFields, CounterpartyTextField, RelatedPartyCheckbox } from './counterparty-fields';
 import { CounterpartyFormFooter } from './counterparty-form-footer';
@@ -34,7 +35,7 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
   const { values, detailsOpen } = form;
   // Without data in VIES everything is typed by hand: the details open.
   const create = useCounterpartyCreate(companyId, form, (found) => {
-    if (found.vies.status !== 'found' || found.vies.name === null) form.setDetailsOpen(true);
+    if (viesCompanyOf(found) === null) form.setDetailsOpen(true);
   });
   const { vies, fromVies, existingId } = create;
   const [pending, setPending] = useState(false);

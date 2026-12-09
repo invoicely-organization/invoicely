@@ -22,7 +22,7 @@ export type NumberState =
   | { readonly kind: 'refused'; readonly message: string }
   /** A jump forward (К16): the numbers left out and the next one in order. */
   | { readonly kind: 'skip'; readonly number: string; readonly from: string; readonly to: string; readonly next: string }
-  /** The number the invoice will take and the two after it (К13). */
+  /** The number the invoice will take (К13). */
   | { readonly kind: 'ok'; readonly number: string };
 
 export function numberingOf(sequence: NumberSequence | undefined): InvoiceNumbering {

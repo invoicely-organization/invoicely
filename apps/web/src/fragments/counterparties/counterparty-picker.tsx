@@ -3,9 +3,8 @@ import { isValidEik, vatNumberOf } from '@invoicely/shared';
 import { Combobox, type ComboboxOption } from '../../components/combobox';
 import { FormField } from '../../components/form-field';
 import { t } from '../../i18n/t';
-import { foundOf, type EikFound } from '../../services/companies';
+import { findEik, viesCompanyOf, type EikFound, type ViesCompany } from '../../services/companies';
 import { searchCounterparties, type Counterparty } from '../../services/counterparties';
-import { lookupEik } from '../../services/generated';
 
 /** The counterparty chosen in a form: who it is and the number it is known by (the VAT number, else the ЕИК). */
 export interface PickedCounterparty {
@@ -42,25 +41,9 @@ function wholeEikOf(text: string): string | null {
   return isValidEik(eik) ? eik : null;
 }
 
-// The company VIES knows by a right ЕИК (INV-228 К2): its name and what the block of a new counterparty is filled with.
-interface ViesCompany {
-  readonly name: string;
-  readonly found: EikFound;
-}
-
-// What VIES knows of a right ЕИК: null for an ЕИК VIES calls not valid, one it has no name for, and when it does not
-// answer in its 5 seconds (К4).
-async function viesCompanyOf(eik: string, signal?: AbortSignal): Promise<ViesCompany | null> {
-  // An api or a VIES that does not answer is the same for the list as a VIES that knows nothing: no row (К4).
-  const answer = await lookupEik(eik, signal === undefined ? {} : { signal }).catch(() => null);
-  if (answer === null || !answer.valid) return null;
-  const found = foundOf(eik, answer);
-  return found.vies.status === 'found' && found.vies.name !== null ? { name: found.vies.name, found } : null;
-}
-
 // The row of a company of VIES: its name with the tag „от VIES“ and its VAT number on the right (the sketch 1-eik-vies).
-function viesOptionOf({ name, found }: ViesCompany): ComboboxOption {
-  return { value: `vies:${found.eik}`, label: name, description: found.vatNumber ?? found.eik, tag: t('counterparties.fromVies') };
+function viesOptionOf(found: EikFound, company: ViesCompany): ComboboxOption {
+  return { value: `vies:${found.eik}`, label: company.name, description: found.vatNumber ?? found.eik, tag: t('counterparties.fromVies') };
 }
 
 export function pickedOf(c: Counterparty): PickedCounterparty {
@@ -98,10 +81,12 @@ export function CounterpartyPicker({ companyId, label, value, onChange, name = '
     // К3: the ЕИК of a saved counterparty (or its VAT number) is that counterparty alone; VIES is not asked.
     if (eik === null || saved.some((c) => c.eik === eik || c.vatNumber === vatNumberOf(eik))) return options;
     setAskingVies(eik);
-    const company = await viesCompanyOf(eik, signal).finally(() => setAskingVies((asked) => (asked === eik ? null : asked)));
-    if (company === null) return options;
-    const row = viesOptionOf(company);
-    fromVies.current = new Map([[row.value, company.found]]);
+    // К4: a wrong ЕИК, one VIES has no name for, and a VIES that does not answer give no row.
+    const answer = await findEik(eik, signal).finally(() => setAskingVies((asked) => (asked === eik ? null : asked)));
+    const company = answer === null ? null : viesCompanyOf(answer);
+    if (answer === null || company === null) return options;
+    const row = viesOptionOf(answer, company);
+    fromVies.current = new Map([[row.value, answer]]);
     return [...options, row];
   }
 

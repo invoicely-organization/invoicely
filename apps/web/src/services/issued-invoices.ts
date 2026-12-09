@@ -1,5 +1,5 @@
 import { keepPreviousData, skipToken, useInfiniteQuery, useMutation, useQuery, type QueryClient } from '@tanstack/react-query';
-import { saveFile } from '../helpers/save-file';
+import { blobOfBase64, saveBlob } from '../helpers/save-file';
 import {
   getGetIssuedInvoiceQueryKey,
   getIssuedInvoice,
@@ -89,7 +89,7 @@ export function useDownloadIssuedInvoicePdf(companyId: string, invoiceId: string
   return useMutation({
     mutationFn: async () => {
       const pdf = await getIssuedInvoicePdf(companyId, invoiceId);
-      saveFile(pdf.fileName, pdf.contentBase64, 'application/pdf');
+      saveBlob(blobOfBase64(pdf.contentBase64, 'application/pdf'), pdf.fileName);
     },
   });
 }

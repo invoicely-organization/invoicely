@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { COUNTERPARTY_MESSAGES, counterpartyExistsDetailsSchema } from '@invoicely/shared';
 import { ApiError } from '../../helpers/api-error';
-import type { EikFound } from '../../services/companies';
+import { viesCompanyOf, type EikFound } from '../../services/companies';
 import { counterpartyKeys, type Counterparty, type CounterpartyType } from '../../services/counterparties';
 import { createCounterparty } from '../../services/generated';
 import { useIntent } from '../../services/use-intent';
@@ -56,20 +56,23 @@ export function useCounterpartyCreate(companyId: string, form: CounterpartyForm,
   const [existingId, setExistingId] = useState<string | null>(null);
 
   // Only a Bulgarian company is looked up by ЕИК.
-  const vies = values.type === 'bg_company' ? (eik.found?.vies ?? null) : null;
+  const lookedUp = values.type === 'bg_company' ? eik.found : null;
+  const vies = lookedUp?.vies ?? null;
+  const company = lookedUp === null ? null : viesCompanyOf(lookedUp);
   const fromVies =
-    vies?.status === 'found' && vies.name !== null
-      ? { name: vies.name, vatNumber: eik.found?.vatNumber ?? '', address: vies.address === null ? null : addressPartsOf(vies.address) }
-      : null;
+    company === null
+      ? null
+      : { name: company.name, vatNumber: lookedUp?.vatNumber ?? '', address: company.address === null ? null : addressPartsOf(company.address) };
 
-  function fillFromVies(found: EikFound): void {
-    if (found.vies.status === 'found' && found.vies.name !== null) {
-      form.setText('name', found.vies.name);
-      form.setText('vatNumber', found.vatNumber ?? '');
-      const address = found.vies.address === null ? null : addressPartsOf(found.vies.address);
+  function fillFromVies(answer: EikFound): void {
+    const known = viesCompanyOf(answer);
+    if (known !== null) {
+      form.setText('name', known.name);
+      form.setText('vatNumber', answer.vatNumber ?? '');
+      const address = known.address === null ? null : addressPartsOf(known.address);
       if (address !== null) for (const field of ADDRESS_FIELDS) form.setText(field, address[field]);
     }
-    afterVies(found);
+    afterVies(answer);
   }
 
   function changeEik(value: string): void {

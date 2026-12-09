@@ -3,7 +3,7 @@ import { REQUIRED_FIELD_MESSAGE, type FieldError } from '@invoicely/shared';
 import { fieldId } from '../../components/form-field';
 import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
-import type { EikFound } from '../../services/companies';
+import { viesCompanyOf, type EikFound } from '../../services/companies';
 import type { CounterpartyType } from '../../services/counterparties';
 import { checkCounterpartyVies, getCounterparty } from '../../services/generated';
 import { pickedOf, type PickedCounterparty } from './counterparty-picker';
@@ -76,7 +76,7 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
   function afterVies(found: EikFound): void {
     setOnlyEik(false);
     form.setDetailsOpen(false);
-    if (found.vies.status !== 'found' || found.vies.name === null) focusName();
+    if (viesCompanyOf(found) === null) focusName();
   }
 
   function start(typed: string): void {

@@ -129,7 +129,7 @@ the habits that keep a review to one round.
     `t.ts`), `services/` (the requests, one file per area; the generated client in `services/generated/`), `screens/`
     (the screens of the menu), `fragments/<theme>/` (parts with behaviour: sections, modals, forms), `components/` (the
     shared parts without data) and `helpers/` (shared functions: money, dates, IBAN, `auth/`, `api-error.ts`,
-    `use-company-id.ts`). A screen uses fragments; both use services, components, helpers and i18n; services use only
+    `use-company-id.ts`, `save-file.ts` for a file the browser saves). A screen uses fragments; both use services, components, helpers and i18n; services use only
     helpers; components and helpers use nothing above them (`.dependency-cruiser.mjs`, the rules `web-*`). No folder has
     an `index.ts`: a file is imported by its own path (ESLint `invoicely/no-folder-index`).
   - Texts: every Bulgarian text is a flat key of `i18n/bg.json` (`"area.name"`, a place as `{name}`, a count as
@@ -401,7 +401,7 @@ the habits that keep a review to one round.
   draft, `.../sales/invoices/$invoiceId/edit`) and `screens/invoice` (an issued invoice, `.../sales/invoices/$invoiceId`;
   a draft and an issued invoice opened by the other's address lead to their own), routes in `app/routes/sales.tsx`,
   requests and cache keys in `services/issued-invoices.ts` (`keepIssuedInvoice` after a write, `useInvoiceSums` for the
-  sums of a draft from `previewIssuedInvoice`, `downloadIssuedInvoicePdf`, the PDF at the click, INV-228) and
+  sums of a draft from `previewIssuedInvoice`, `useDownloadIssuedInvoicePdf`, the PDF at the click, INV-228) and
   `services/vat-treatments.ts`. Their parts are in `fragments/invoices`: `invoice-form.tsx` („Запази чернова“, and
   „Издай“: the check, the question in place of the buttons (`invoice-question.tsx`, no window, INV-226) with the number
   and the sum, then the new counterparty, the new products of the lines (`line-products.ts`), the save and the issuing
