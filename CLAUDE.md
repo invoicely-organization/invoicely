@@ -383,9 +383,11 @@ the habits that keep a review to one round.
   check in VIES of the card. A new counterparty, on its page and in the block of a document, is
   `use-counterparty-create.ts` (the ЕИК in VIES, the name and VAT number from it, the write and its 409
   `COUNTERPARTY_EXISTS`) with the chips of its type (`counterparty-type-chips.tsx`). `CounterpartyPicker` (`counterparty-picker.tsx`) is the choice of a counterparty for the
-  forms of the documents („Нова фактура“); its „+ Добави нов контрагент“ opens, INV-226, the block „Нов контрагент“ in
-  the form itself (`counterparty-new-block.tsx`, its state `use-new-counterparty.ts`: the ЕИК in VIES, the address of
-  VIES split by `vies-address.ts`, the write when the document is issued or saved). The names of the countries are in
+  forms of the documents („Нова фактура“): a click drops the saved ones under „+ Добави нов контрагент“ (INV-227), which
+  opens, INV-226, the block „Нов контрагент“ in place of the field (`counterparty-new-block.tsx`, its state
+  `use-new-counterparty.ts`: from an empty field the type and the ЕИК alone, the ЕИК in VIES, the write when the
+  document is issued or saved). The address VIES gives is split into its fields by `vies-address.ts` (the real shape
+  `<address> обл.<ОБЛ>, гр.<ГРАД> <код>`, INV-227), on the page and in the block. The names of the countries are in
   `helpers/countries.ts`.
 - The products and services of a firm (INV-224, against the api of INV-156; the row „Продукти и услуги“ of „Още“): one
   page, `screens/products` (the list at `/c/$companyId/products`, the search in the address as `?q=`), route in
@@ -393,8 +395,9 @@ the habits that keep a review to one round.
   (`lazy-product-modal.tsx`, `product-modal.tsx`, `product-form.tsx`; it also changes a product), `product-values.ts`
   (the body of the POST, the changed fields of the PATCH), `unit-select.tsx`, „Спри“ and „Пусни“
   (`use-product-active.ts`), `productConflictOf` for a 409 (`product-conflict.ts`), and `ProductPicker` (`product-picker.tsx`), what a line
-  of a document sells (INV-226): free text, with the active products that match offered as „name · unit · price“; the
-  free-text mode of `Combobox` of `components`. The short name of a unit is `unitShortName` of `helpers/units.ts`.
+  of a document sells (INV-226): free text, with the active products that match offered as „name · unit · price“ under
+  „+ Нов …“; the free-text mode of `Combobox` of `components`. `Combobox` with `listOnClick` drops its list at a click
+  and with `addRow` has a row „+ …“ first (INV-227; only the two pickers, not „Държава“). The short name of a unit is `unitShortName` of `helpers/units.ts`.
 - The sales of a firm (INV-219, against the api of the issued invoices; the point „Продажби“ of the bar): four pages,
   `screens/sales` (the list at `/c/$companyId/sales`, the filters in the address as `?status=&from=&to=&q=`, the row
   „Общо“ from `totals` of the server), `screens/invoice-new` (`.../sales/invoices/new`), `screens/invoice-edit` (a
@@ -407,7 +410,8 @@ the habits that keep a review to one round.
   and the sum, then the new counterparty, the new products of the lines (`line-products.ts`), the save and the issuing
   with one Idempotency-Key per intent, what the server refused with the link to where it is fixed), its state
   (`use-invoice-form.ts`, the errors by the path of the contract) and `invoice-values.ts` (the body of a draft; the
-  checks are `saveIssuedInvoiceSchema` and `issuableInvoiceSchema` of the contract), „Фактура №“
+  checks are `saveIssuedInvoiceSchema` and `issuableInvoiceSchema` of the contract; the form opens with one empty line,
+  and a line not touched is left out at a save and at „Издай“, INV-227), „Фактура №“
   (`invoice-number-field.tsx`; what the written number will be, is refused or skips, `invoice-number.ts`), the VAT of
   the lines by the client (`invoice-party-vat.ts`), the collapsed „Дати, валута, сметка“ (`invoice-details.tsx`), the
   lines (`invoice-lines.tsx`), „Общо“ (`invoice-totals.tsx`), what both forms load first (`use-invoice-form-data.ts`,
