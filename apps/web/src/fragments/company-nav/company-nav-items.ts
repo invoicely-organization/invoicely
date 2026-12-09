@@ -21,7 +21,7 @@ export const companyNavItems: readonly CompanyNavItem[] = [
   { id: 'dashboard', label: t('companyNav.dashboard'), to: '/', place: 'bar', enabled: true, phone: true },
   { id: 'tasks', label: t('companyNav.tasks'), to: '/c/$companyId/tasks', place: 'bar', enabled: true, phone: true },
   { id: 'documents', label: t('companyNav.documents'), to: '/c/$companyId/documents', place: 'bar', enabled: false, phone: true },
-  { id: 'sales', label: t('companyNav.sales'), to: '/c/$companyId/sales', place: 'bar', enabled: false, phone: true },
+  { id: 'sales', label: t('companyNav.sales'), to: '/c/$companyId/sales', place: 'bar', enabled: true, phone: true },
   { id: 'data', label: t('companyNav.data'), hint: t('companyNav.dataHint'), to: '/c/$companyId', place: 'more', enabled: true, phone: true },
   { id: 'deadlines', label: t('companyNav.deadlines'), hint: t('companyNav.deadlinesHint'), to: '/c/$companyId/deadlines', place: 'more', enabled: true, phone: true },
   {

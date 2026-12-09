@@ -29,10 +29,22 @@ export function formatMoney(cents: number, currency: string): string {
 const UNIT_PRICE = /^(\d+)(?:\.(\d+))?$/;
 const MIN_PRICE_DECIMALS = 2;
 
+// The whole part and the places after the point of a price of a unit, at least two of them; null for another text.
+function unitPriceParts(price: string): { readonly whole: string; readonly decimals: string } | null {
+  const match = UNIT_PRICE.exec(price);
+  if (match === null) return null;
+  return { whole: match[1] ?? '', decimals: (match[2] ?? '').padEnd(MIN_PRICE_DECIMALS, '0') };
+}
+
 /** The price of one unit, in euro: "100" is "100,00 €", "0.1234" "0,1234 €". At least two places, never rounded. */
 export function formatUnitPrice(price: string): string {
-  const match = UNIT_PRICE.exec(price);
-  if (match === null) throw new RangeError(`not a price of a unit: ${price}`);
-  const decimals = (match[2] ?? '').padEnd(MIN_PRICE_DECIMALS, '0');
-  return `${groupThousands(match[1] ?? '')},${decimals}${NO_BREAK_SPACE}${EURO_SIGN}`;
+  const parts = unitPriceParts(price);
+  if (parts === null) throw new RangeError(`not a price of a unit: ${price}`);
+  return `${groupThousands(parts.whole)},${parts.decimals}${NO_BREAK_SPACE}${EURO_SIGN}`;
+}
+
+/** The price of one unit as its field shows it, a decimal text with the cents: "200" is "200.00", "0.125" stays. */
+export function unitPriceWithCents(price: string): string {
+  const parts = unitPriceParts(price);
+  return parts === null ? price : `${parts.whole}.${parts.decimals}`;
 }

@@ -3,7 +3,7 @@ import { hasSession } from '../../helpers/auth/auth';
 import { guestRoute } from './guest';
 
 // "/register?redirect=<path>" (INV-80; INV-85: from the link of an invitation, back to it after the confirmation).
-// Checked by hand, not with zod: this file is in the initial load, and zod is not (ADR-001 §15: 220 KB for a first opening).
+// Checked by hand, not with zod: this file is in the initial load, and zod is not (ADR-001 §15: 230 KB for a first opening).
 function registerSearch(search: Record<string, unknown>): { redirect?: string } {
   return typeof search['redirect'] === 'string' ? { redirect: search['redirect'] } : {};
 }

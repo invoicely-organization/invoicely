@@ -17,7 +17,7 @@ const BAR = [
   ['Табло', '/', true],
   ['Задачи', '/c/$companyId/tasks', true],
   ['Документи', '/c/$companyId/documents', false],
-  ['Продажби', '/c/$companyId/sales', false],
+  ['Продажби', '/c/$companyId/sales', true],
 ] as const;
 const MORE = [
   ['Данни на фирмата', 'Име, ЕИК, ДДС и адрес', '/c/$companyId', true],

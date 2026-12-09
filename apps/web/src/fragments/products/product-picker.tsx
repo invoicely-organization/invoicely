@@ -15,6 +15,10 @@ interface ProductPickerProps {
   readonly onChange: (value: Product | null) => void;
   /** The name of the field in that form (the `path` of an error from the api). */
   readonly name?: string;
+  /** The error of the field. */
+  readonly error?: string | undefined;
+  /** The picker is in a row of a table of fields whose head names it (FormField `labelInHead`). */
+  readonly labelInHead?: boolean | undefined;
 }
 
 // One line of the list: „1 · Консултантски услуги · час“.
@@ -26,7 +30,7 @@ function optionOf(product: Product): ComboboxOption {
 // that searches the active products of the company by code or name (the server searches; a stopped one is not
 // offered), chosen with the arrows and Enter. With no results „Добави нов“ opens the dialog „Нов продукт или услуга“
 // with the typed text as the name, and the product saved there is the chosen one.
-export function ProductPicker({ companyId, label, value, onChange, name = 'product' }: ProductPickerProps) {
+export function ProductPicker({ companyId, label, value, onChange, name = 'product', error, labelInHead }: ProductPickerProps) {
   // The products of the last search, by id: the list gives back only the id of the chosen one.
   const found = useRef(new Map<string, Product>());
   // The text typed when „Добави нов“ was pressed; null while the dialog is closed.
@@ -40,7 +44,7 @@ export function ProductPicker({ companyId, label, value, onChange, name = 'produ
 
   return (
     <>
-      <FormField name={name} label={label}>
+      <FormField name={name} label={label} error={error} labelInHead={labelInHead}>
         <Combobox
           value={value === null ? null : optionOf(value)}
           onChange={(option) => onChange(option === null ? null : (found.current.get(option.value) ?? null))}
