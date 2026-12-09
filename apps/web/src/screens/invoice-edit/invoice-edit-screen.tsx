@@ -40,7 +40,7 @@ export function InvoiceEditScreen({ companyId, invoiceId }: InvoiceEditScreenPro
             companyId={companyId}
             invoice={invoice.data}
             initial={valuesOfInvoice(invoice.data, products.data)}
-            accounts={data.accounts}
+            bankAccounts={data.bankAccounts}
             treatments={data.treatments}
             nextNumber={data.nextNumber}
           />

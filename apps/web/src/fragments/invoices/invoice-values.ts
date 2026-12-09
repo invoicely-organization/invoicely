@@ -1,4 +1,5 @@
 import { INVOICE_CURRENCY, type FieldError, type UnitCode, fieldErrorsOf, issuableInvoiceSchema, saveIssuedInvoiceSchema } from '@invoicely/shared';
+import { unitPriceWithCents } from '../../helpers/money';
 import type { PickedCounterparty } from '../counterparties/counterparty-picker';
 import type { InvoiceDraft, IssuedInvoice } from '../../services/issued-invoices';
 import type { Product } from '../../services/products';
@@ -37,15 +38,6 @@ function nextKey(): string {
   return `line-${lastKey}`;
 }
 
-const PRICE = /^(\d+)(?:\.(\d+))?$/;
-
-/** A price as its field shows it, with the cents: "200" is "200.00", "0.125" stays. */
-export function priceWithCents(price: string): string {
-  const match = PRICE.exec(price);
-  if (match === null) return price;
-  return `${match[1] ?? ''}.${(match[2] ?? '').padEnd(2, '0')}`;
-}
-
 export function emptyLine(vatTreatmentId: string): InvoiceLineValues {
   return { key: nextKey(), product: null, description: '', unitCode: DEFAULT_UNIT, quantity: DEFAULT_QUANTITY, unitPrice: null, vatTreatmentId };
 }
@@ -53,7 +45,7 @@ export function emptyLine(vatTreatmentId: string): InvoiceLineValues {
 /** A line takes its description, unit and price from the product chosen for it. */
 export function lineWithProduct(line: InvoiceLineValues, product: Product | null): InvoiceLineValues {
   if (product === null) return { ...line, product: null };
-  return { ...line, product, description: product.name, unitCode: product.unitCode, unitPrice: product.defaultUnitPrice === null ? line.unitPrice : priceWithCents(product.defaultUnitPrice) };
+  return { ...line, product, description: product.name, unitCode: product.unitCode, unitPrice: product.defaultUnitPrice === null ? line.unitPrice : unitPriceWithCents(product.defaultUnitPrice) };
 }
 
 export function newInvoiceValues(today: string, bankAccountId: string | null): InvoiceValues {
@@ -79,7 +71,7 @@ export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<st
       description: line.description,
       unitCode: line.unitCode,
       quantity: line.quantity,
-      unitPrice: priceWithCents(line.unitPrice),
+      unitPrice: unitPriceWithCents(line.unitPrice),
       vatTreatmentId: line.vatTreatmentId,
     })),
   };

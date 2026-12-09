@@ -3,7 +3,7 @@
 //
 // Contract this test assumes: apps/web/src/helpers/money.ts exports `formatMoney(cents, currency)`.
 import { expect, test } from 'vitest';
-import { formatMoney, formatUnitPrice } from './money';
+import { formatMoney, formatUnitPrice, unitPriceWithCents } from './money';
 
 const NBSP = '\u00a0';
 // The text of the criterion with its spaces as no-break spaces.
@@ -53,4 +53,11 @@ test.each([
 test('INV-224 К2: a price that is not a number of the contract is refused, never guessed', () => {
   expect(() => formatUnitPrice('1,5')).toThrow(RangeError);
   expect(() => formatUnitPrice('')).toThrow(RangeError);
+});
+
+test('unitPriceWithCents: the price of a field has its cents and is never rounded; another text stays', () => {
+  expect(unitPriceWithCents('200')).toBe('200.00');
+  expect(unitPriceWithCents('0.5')).toBe('0.50');
+  expect(unitPriceWithCents('0.1234')).toBe('0.1234');
+  expect(unitPriceWithCents('abc')).toBe('abc');
 });

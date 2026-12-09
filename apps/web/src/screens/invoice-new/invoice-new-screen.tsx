@@ -25,14 +25,14 @@ export function InvoiceNewScreen({ companyId }: InvoiceNewScreenProps) {
 
   let body;
   if (data.state === 'ready') {
-    const account = data.accounts.find((a) => a.isDefault) ?? data.accounts[0];
+    const account = data.bankAccounts.find((a) => a.isDefault) ?? data.bankAccounts[0];
     body = (
       <Card>
         <CardContent>
           <InvoiceForm
             companyId={companyId}
             initial={newInvoiceValues(today, account?.id ?? null)}
-            accounts={data.accounts}
+            bankAccounts={data.bankAccounts}
             treatments={data.treatments}
             nextNumber={data.nextNumber}
           />

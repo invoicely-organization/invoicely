@@ -1,5 +1,6 @@
 import { createRoute, lazyRouteComponent, useNavigate } from '@tanstack/react-router';
 import { prefetchCompany } from '../../services/companies';
+import { ListIssuedInvoicesStatus } from '../../services/generated/model';
 import { appRoute } from './app';
 import { prefetchWith } from './prefetch-with';
 
@@ -14,8 +15,9 @@ const InvoiceNewScreen = lazyRouteComponent(() => import('../../screens/invoice-
 const InvoiceEditScreen = lazyRouteComponent(() => import('../../screens/invoice-edit/invoice-edit-screen'), 'InvoiceEditScreen');
 const InvoiceScreen = lazyRouteComponent(() => import('../../screens/invoice/invoice-screen'), 'InvoiceScreen');
 
-const STATUSES = ['draft', 'issued', 'void'] as const;
-type Status = (typeof STATUSES)[number];
+// The statuses of the contract, from the generated model: this file is in the initial load (ADR-001 §15).
+const STATUSES = Object.values(ListIssuedInvoicesStatus);
+type Status = ListIssuedInvoicesStatus;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 interface SalesSearch {
@@ -85,7 +87,7 @@ export const salesRoute = createRoute({
 // What the form of an invoice asks for besides the company: its bank accounts and the next number.
 function prefetchForm(companyId: string): void {
   prefetchCompany(companyId);
-  prefetchWith(bankAccountsService, (accounts) => accounts.prefetchBankAccounts(companyId));
+  prefetchWith(bankAccountsService, (bankAccounts) => bankAccounts.prefetchBankAccounts(companyId));
   prefetchWith(sequencesService, (sequences) => sequences.prefetchSequences(companyId));
 }
 

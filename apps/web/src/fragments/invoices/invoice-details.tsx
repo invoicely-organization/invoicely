@@ -12,13 +12,13 @@ import { t } from '../../i18n/t';
 import type { BankAccount } from '../../services/bank-accounts';
 import { headPath, type InvoiceForm } from './use-invoice-form';
 
-// The value of „без сметка“ in the list of the accounts: a list of Radix has no empty value.
+// The value of „без сметка“ of the select of a bank account, because a list of Radix has no empty value.
 const NO_ACCOUNT = 'none';
 
 interface InvoiceDetailsProps {
   readonly form: InvoiceForm;
-  /** The accounts of the company in the currency of the invoice. */
-  readonly accounts: readonly BankAccount[];
+  /** The bank accounts of the company in the currency of the invoice. */
+  readonly bankAccounts: readonly BankAccount[];
 }
 
 function accountText(account: BankAccount): string {
@@ -28,9 +28,9 @@ function accountText(account: BankAccount): string {
 // „Дати, валута, сметка“ of „Нова фактура“ (the approved sketches): collapsed, one line says what the invoice will
 // carry (the rule "детайлите са скрити"); open, the bank account, the three dates, the currency (the euro, ADR-003 §1)
 // and the note.
-export function InvoiceDetails({ form, accounts }: InvoiceDetailsProps) {
+export function InvoiceDetails({ form, bankAccounts }: InvoiceDetailsProps) {
   const { values, errors } = form;
-  const account = accounts.find((a) => a.id === values.bankAccountId);
+  const account = bankAccounts.find((a) => a.id === values.bankAccountId);
 
   if (!form.detailsOpen) {
     const hasNote = values.note.trim() !== '';
@@ -67,7 +67,7 @@ export function InvoiceDetails({ form, accounts }: InvoiceDetailsProps) {
     <div role="group" aria-label={t('invoices.details.label')} className="flex flex-col gap-5 rounded-xl bg-muted px-4.5 py-3.5">
       <div className="grid gap-5 md:grid-cols-2">
         <FormField name={headPath('bankAccountId')} label={t('invoices.field.bankAccount')} error={errors[headPath('bankAccountId')]}>
-          <BankAccountSelect accounts={accounts} value={values.bankAccountId} onChange={(id) => form.set('bankAccountId', id)} />
+          <BankAccountSelect bankAccounts={bankAccounts} value={values.bankAccountId} onChange={(id) => form.set('bankAccountId', id)} />
         </FormField>
         <FormField name={headPath('issueDate')} label={t('invoices.field.issueDate')} error={errors[headPath('issueDate')]}>
           <DateInput value={values.issueDate} onChange={(date) => form.set('issueDate', date)} />
@@ -98,7 +98,7 @@ export function InvoiceDetails({ form, accounts }: InvoiceDetailsProps) {
 }
 
 interface BankAccountSelectProps {
-  readonly accounts: readonly BankAccount[];
+  readonly bankAccounts: readonly BankAccount[];
   readonly value: string | null;
   readonly onChange: (id: string | null) => void;
   /** Given by FormField: the label points to the trigger, the error is tied to it (ADR-001 §16). */
@@ -107,7 +107,7 @@ interface BankAccountSelectProps {
   readonly 'aria-describedby'?: string | undefined;
 }
 
-function BankAccountSelect({ accounts, value, onChange, ...field }: BankAccountSelectProps) {
+function BankAccountSelect({ bankAccounts, value, onChange, ...field }: BankAccountSelectProps) {
   return (
     <Select value={value ?? NO_ACCOUNT} onValueChange={(next) => onChange(next === NO_ACCOUNT ? null : next)}>
       <SelectTrigger {...field}>
@@ -115,7 +115,7 @@ function BankAccountSelect({ accounts, value, onChange, ...field }: BankAccountS
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={NO_ACCOUNT}>{t('invoices.details.noAccount')}</SelectItem>
-        {accounts.map((account) => (
+        {bankAccounts.map((account) => (
           <SelectItem key={account.id} value={account.id}>
             {accountText(account)}
           </SelectItem>

@@ -2,7 +2,7 @@
 // and of the contract, written out by hand.
 import { describe, expect, test } from 'vitest';
 import type { Product } from '../../services/products';
-import { draftErrors, draftOf, emptyLine, inDetails, issueErrors, lineWithProduct, newInvoiceValues, previewDraftOf, priceWithCents, type InvoiceValues } from './invoice-values';
+import { draftErrors, draftOf, emptyLine, inDetails, issueErrors, lineWithProduct, newInvoiceValues, previewDraftOf, type InvoiceValues } from './invoice-values';
 
 const TREATMENT = '019a0000-0000-7000-8000-000000000020';
 const uslugi = { id: '019a0000-0000-7000-8000-000000000001', name: 'Консултантски услуги', unitCode: 'HUR', defaultUnitPrice: '100' } as Product;
@@ -36,12 +36,6 @@ describe('К3: a line takes its description, unit and price from the product', (
   test('a product without a price leaves the typed price', () => {
     const typed = { ...emptyLine(TREATMENT), unitPrice: '55.50' };
     expect(lineWithProduct(typed, { ...uslugi, defaultUnitPrice: null }).unitPrice).toBe('55.50');
-  });
-
-  test('a price is shown with its cents and never rounded', () => {
-    expect(priceWithCents('200')).toBe('200.00');
-    expect(priceWithCents('0.5')).toBe('0.50');
-    expect(priceWithCents('0.1234')).toBe('0.1234');
   });
 });
 

@@ -13,26 +13,26 @@ export type InvoiceFormData =
   | {
       readonly state: 'ready';
       readonly companyName: string;
-      readonly accounts: readonly BankAccount[];
+      readonly bankAccounts: readonly BankAccount[];
       readonly treatments: readonly VatTreatment[];
       readonly nextNumber: string | null;
     };
 
 // What „Нова фактура“ and a draft need before the form is drawn: the company (its name and the access), its bank
-// accounts in the currency of an invoice, what an invoice may carry on `date`, and the next number of the sequence.
+// bank accounts in the currency of an invoice, what an invoice may carry on `date`, and the next number of the sequence.
 export function useInvoiceFormData(companyId: string, date: string = todaySofia()): InvoiceFormData {
   const company = useCompany(companyId);
-  const accounts = useBankAccounts(companyId);
+  const bankAccounts = useBankAccounts(companyId);
   const treatments = useVatTreatments(companyId, 'invoice', date);
   const sequences = useSequences(companyId);
-  const all = [company, accounts, treatments, sequences];
+  const all = [company, bankAccounts, treatments, sequences];
 
   if (all.some((query) => isNoAccess(query.error))) return { state: 'no-access' };
-  if (company.data !== undefined && accounts.data !== undefined && treatments.data !== undefined && sequences.data !== undefined) {
+  if (company.data !== undefined && bankAccounts.data !== undefined && treatments.data !== undefined && sequences.data !== undefined) {
     return {
       state: 'ready',
       companyName: company.data.name,
-      accounts: accounts.data.items.filter((account) => account.currency === INVOICE_CURRENCY),
+      bankAccounts: bankAccounts.data.items.filter((account) => account.currency === INVOICE_CURRENCY),
       treatments: treatments.data.items,
       nextNumber: sequences.data.items.find((sequence) => sequence.kind === 'invoice')?.nextNumber ?? null,
     };

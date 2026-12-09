@@ -18,6 +18,7 @@ import { invoiceStatusBadge } from '../../fragments/invoices/invoice-status';
 import { formatDate } from '../../helpers/date';
 import { t } from '../../i18n/t';
 import { useCompany } from '../../services/companies';
+import { ListIssuedInvoicesStatus } from '../../services/generated/model';
 import {
   useIssuedInvoicePages,
   type IssuedInvoiceFilters,
@@ -33,7 +34,8 @@ interface SalesScreenProps {
   readonly onFilters: (filters: IssuedInvoiceFilters) => void;
 }
 
-const STATUSES: readonly (IssuedInvoiceStatus | '')[] = ['', 'draft', 'issued', 'void'];
+// „Всички“ and then the statuses of the contract.
+const STATUSES: readonly (IssuedInvoiceStatus | '')[] = ['', ...Object.values(ListIssuedInvoicesStatus)];
 
 // The page „Продажби“ of a company (INV-219 К1, К7; the approved sketch) at /c/$companyId/sales: the invoices, the
 // drafts first and then by number, with the base, the VAT and the total of each and the row „Общо“ of the issued ones

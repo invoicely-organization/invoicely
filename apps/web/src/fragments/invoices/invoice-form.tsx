@@ -55,8 +55,8 @@ interface InvoiceFormProps {
   readonly initial: InvoiceValues;
   /** The draft the form opens; undefined for „Нова фактура“. */
   readonly invoice?: IssuedInvoice;
-  /** The accounts of the company in the currency of the invoice. */
-  readonly accounts: readonly BankAccount[];
+  /** The bank accounts of the company in the currency of the invoice. */
+  readonly bankAccounts: readonly BankAccount[];
   /** What an invoice may carry on the date the form opens with. */
   readonly treatments: readonly VatTreatment[];
   /** The number the invoice will take; null while the sequence has no start number. */
@@ -69,7 +69,7 @@ const textOf = (draft: InvoiceDraft): string => JSON.stringify(draft);
 // counterparty and the lines, with the dates, the account and the note collapsed in one line. The sums are the
 // server's. „Запази чернова“ saves the form as it is; „Издай“, the one main action, checks it, asks with the number and
 // the sum, saves and issues with one Idempotency-Key per intent, then shows the issued invoice.
-export function InvoiceForm({ companyId, initial, invoice, accounts, treatments: initialTreatments, nextNumber }: InvoiceFormProps) {
+export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatments: initialTreatments, nextNumber }: InvoiceFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const form = useInvoiceForm(initial);
@@ -236,7 +236,7 @@ export function InvoiceForm({ companyId, initial, invoice, accounts, treatments:
           />
           {values.counterparty !== null && <InvoiceCounterpartyBox companyId={companyId} counterpartyId={values.counterparty.id} />}
         </div>
-        <InvoiceDetails form={form} accounts={accounts} />
+        <InvoiceDetails form={form} bankAccounts={bankAccounts} />
       </div>
       <InvoiceLines companyId={companyId} form={form} treatments={treatments} sums={sums.data} />
       {sums.data?.warnings.map((warning) => (
