@@ -8,7 +8,7 @@ import { accessToken } from '../support/registration';
 import { addColleague, createCompany, FIRMA_A, FIRMA_B, FIRMA_V, workspaceIdOf } from '../support/companies';
 import { createCounterparty, KLIENT_DVE, KLIENT_EDNO, KUNDE, patchCounterparty, PERSON } from '../support/counterparties';
 import { focusIsVisible, focusedLabel, orangeButtons, seriousOrCritical } from '../support/a11y';
-import { addLink, box, cardUrl, K, kantoraProdazhbi, listRows, listUrl, main, newUrl, openFromMore, saveButton, title } from '../support/counterparty-screens';
+import { addLink, box, cardUrl, K, kantoraProdazhbi, MARIA_PRODAZHBI, listRows, listUrl, main, newUrl, openFromMore, saveButton, title } from '../support/counterparty-screens';
 
 test('К1 на staging, „Контрагенти“: от „Още“ се отваря списъкът или „Още няма контрагенти“, с „Добави контрагент“', { tag: '@smoke' }, async ({ page, account }) => {
   test.setTimeout(120_000);
@@ -34,7 +34,7 @@ test('К1 на staging, „Контрагенти“: от „Още“ се о�
 test('К12: a colleague changes the counterparty meanwhile: „Контрагентът е променен от … в …. Твоите промени не са записани.“ and my text stays', async ({ page, kantora }) => {
   test.skip(!isLocal, 'local stack only');
   // The colleague is in the workspace before the company is made, so he has access to it.
-  const maria = await kantora({ name: 'Кантора Продажби', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-prodazhbi.test' });
+  const maria = await kantora(MARIA_PRODAZHBI);
   const georgi = await addColleague(maria, 'Георги Тестов', 'georgi');
   const token = await accessToken(maria.email, maria.password);
   const firmaA = await createCompany(token, maria.workspaceId, FIRMA_A);
@@ -64,7 +64,7 @@ test('К12: a colleague changes the counterparty meanwhile: „Контраге�
 
 test('К13: Иван от Кантора Б отваря по адрес списъка, „Нов контрагент“ и карта на Фирма А: „Нямаш достъп до тази фирма“', async ({ page, kantora }) => {
   test.skip(!isLocal, 'local stack only');
-  const maria = await kantora({ name: 'Кантора Продажби', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-prodazhbi.test' });
+  const maria = await kantora(MARIA_PRODAZHBI);
   const mariaToken = await accessToken(maria.email, maria.password);
   const firmaA = await createCompany(mariaToken, maria.workspaceId, FIRMA_A);
   const edno = await createCounterparty(mariaToken, firmaA, KLIENT_EDNO);
