@@ -17,7 +17,7 @@ export interface LocalFile {
   readonly mime: string;
 }
 
-// The files in a folder on the disk (FILES_DRIVER=local, FILES_LOCAL_DIR): for the tests and the local E2E stack, which
+// The files in a folder on the disk (FILES_DRIVER=local, FILES_LOCAL_DIR): for a local run, which
 // has no Storage (INV-125 К9). A signed address is a route of the api: it carries when it ends and an HMAC over the
 // path and the end, made with a key this process draws at its start, so an address lives no longer than the process.
 export class LocalFileStorage implements FileStorage {

@@ -20,7 +20,7 @@ import { WorkspacesModule } from './modules/workspaces/index.js';
 // The root module, built from the checked configuration. Feature modules (src/modules, ADR-011) are added here as tasks
 // need them. AuthModule guards every route; a route without login is marked @Public(). Without `commit` (a test that
 // builds the app from the two database addresses) the commit is "unknown", as readConfig gives it without
-// RENDER_GIT_COMMIT; without `testStack` the clock is the system clock and the test-only routes do not exist (INV-94 К11).
+// RENDER_GIT_COMMIT.
 // Without `viesUrl` the registry client asks the real VIES; without `webOrigin` the links of the invitations point to
 // the web of `pnpm dev`. Without `jobsEnabled` the app takes no background job; pg-boss connects only when main.ts
 // calls Jobs.start, so such a test still needs no database; without `checksDebounceSeconds` checks.run starts 30 s
@@ -28,7 +28,6 @@ import { WorkspacesModule } from './modules/workspaces/index.js';
 // 1 connection open; without `files` the storage is the one of an api without the key: the files answer 503 (INV-125).
 type OptionalConfig =
   | 'commit'
-  | 'testStack'
   | 'viesUrl'
   | 'webOrigin'
   | 'jobsEnabled'
@@ -45,7 +44,7 @@ export class AppModule {
       module: AppModule,
       imports: [
         DbModule.forRoot(config.databaseUrl, config.databasePoolMin ?? DATABASE_POOL_MIN),
-        ClockModule.forRoot(config.testStack ?? false),
+        ClockModule,
         AuthModule,
         HealthModule.forRoot(config.commit ?? 'unknown'),
         ConfigModule.forRoot(config.webOrigin ?? DEFAULT_WEB_ORIGIN),
@@ -55,7 +54,6 @@ export class AppModule {
           enabled: config.jobsEnabled ?? false,
           checksDebounceSeconds: config.checksDebounceSeconds ?? CHECKS_DEBOUNCE_SECONDS,
           pollingSeconds: config.jobsPollingSeconds ?? JOBS_POLLING_SECONDS,
-          testStack: config.testStack ?? false,
         }),
         WorkspacesModule,
         AuditModule,

@@ -33,16 +33,13 @@ const schema = z.object({
   MIGRATIONS_DATABASE_URL: databaseUrl,
   DATABASE_URL: databaseUrl,
   RENDER_GIT_COMMIT: commit,
-  // INV-94 К11: the setting of the local E2E stack (removed on 09.12.2026). Only "true" turns it on; staging and production never
-  // set it, and no request can change it.
-  INVOICELY_TEST_STACK: z.enum(['true', 'false'], { error: 'must be "true" or "false"' }).optional(),
-  // The address of the web (render.yaml on staging; the E2E stack sets it; locally Vite of `pnpm dev`): CORS and the
+  // The address of the web (render.yaml on staging; locally Vite of `pnpm dev`): CORS and the
   // links of the invitations (INV-85).
   WEB_ORIGIN: z
     .string()
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_WEB_ORIGIN : v.trim().replace(/\/+$/, ''))),
-  // INV-82: the base address of VIES (common/registry); the E2E stack gives its fake one. Without it: the real VIES.
+  // INV-82: the base address of VIES (common/registry). Without it: the real VIES.
   VIES_URL: z
     .string()
     .optional()
@@ -88,7 +85,7 @@ const schema = z.object({
     .transform((v) => (v === undefined || v.trim() === '' ? DATABASE_POOL_MIN : Number(v.trim())))
     .pipe(z.int({ error: 'must be a whole number, 0 to 5' }).min(0, { error: 'must be 0 to 5' }).max(5, { error: 'must be 0 to 5' })),
   // INV-125: where the files are kept. `supabase` (without the variable) is the private bucket of Supabase Storage;
-  // `local` is a folder on the disk, for the tests and the local E2E stack, which has no Storage.
+  // `local` is a folder on the disk, for a local run without Storage.
   FILES_DRIVER: z
     .string()
     .optional()
@@ -120,8 +117,6 @@ export interface AppConfig {
   readonly databaseUrl: string;
   /** The commit the api runs, from RENDER_GIT_COMMIT, or "unknown". GET /health shows it. */
   readonly commit: string;
-  // The api runs in the local E2E stack: the test clock and its test-only routes (common/clock).
-  readonly testStack: boolean;
   // The address of the web, without a trailing slash.
   readonly webOrigin: string;
   // The base address of VIES (INV-82).
@@ -155,7 +150,6 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     migrationsDatabaseUrl: result.data.MIGRATIONS_DATABASE_URL,
     databaseUrl: result.data.DATABASE_URL,
     commit: result.data.RENDER_GIT_COMMIT,
-    testStack: result.data.INVOICELY_TEST_STACK === 'true',
     webOrigin: result.data.WEB_ORIGIN,
     viesUrl: result.data.VIES_URL,
     jobsEnabled: result.data.JOBS_ENABLED === 'true',

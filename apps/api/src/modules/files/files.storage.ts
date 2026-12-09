@@ -2,7 +2,7 @@ import { STORAGE_NOT_CONFIGURED_MESSAGE } from '@invoicely/shared';
 import { AppError } from '../../common/errors/index.js';
 
 // Where the bytes of the files are (INV-125): the private bucket of Supabase Storage (supabase.storage.ts), or a folder
-// on the disk for the tests and the local E2E stack (local.storage.ts); `fileStorageOf` picks by the settings. Module
+// on the disk for a local run (local.storage.ts); `fileStorageOf` picks by the settings. Module
 // files is its only user; the path of a file is "{companyId}/{sha256}".
 export interface FileStorage {
   // Keeps the bytes under `path`; the same path again keeps the same bytes.

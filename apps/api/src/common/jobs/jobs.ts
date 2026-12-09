@@ -255,12 +255,6 @@ export class Jobs {
     this.dailySent = today;
   }
 
-  // Sends a job of a queue that runs by the clock now, for the routes of the test stack (INV-86 К15: "тестът я вика
-  // направо"), with the data the route gives (null as the schedule sends it).
-  async sendNow(queue: (typeof SCHEDULES)[number]['queue'], data: object | null = null): Promise<void> {
-    await this.started().send(queue, data);
-  }
-
   // The only place that starts the checks (ADR-010 "Една точка пуска проверките"): every service that changes data of
   // a company calls it in the transaction of the change. The key is {companyId}:{period} ("company" for the checks of
   // the company itself): at most one waiting and one running job per key, starting 30 s later, so many changes give
