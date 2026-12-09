@@ -12,6 +12,7 @@ import { CompaniesModule } from './modules/companies/index.js';
 import { CounterpartiesModule } from './modules/counterparties/index.js';
 import { DashboardModule } from './modules/dashboard/index.js';
 import { DocumentsModule } from './modules/documents/index.js';
+import { FilesModule } from './modules/files/index.js';
 import { InvoicingModule } from './modules/invoicing/index.js';
 import { TasksModule } from './modules/tasks/index.js';
 import { WorkspacesModule } from './modules/workspaces/index.js';
@@ -24,7 +25,7 @@ import { WorkspacesModule } from './modules/workspaces/index.js';
 // the web of `pnpm dev`. Without `jobsEnabled` the app takes no background job; pg-boss connects only when main.ts
 // calls Jobs.start, so such a test still needs no database; without `checksDebounceSeconds` checks.run starts 30 s
 // after a change; without `jobsPollingSeconds` a worker asks for jobs every 2 s; without `databasePoolMin` the pool keeps
-// 1 connection open.
+// 1 connection open; without `files` the storage is the one of an api without the key: the files answer 503 (INV-125).
 type OptionalConfig =
   | 'commit'
   | 'testStack'
@@ -33,7 +34,8 @@ type OptionalConfig =
   | 'jobsEnabled'
   | 'checksDebounceSeconds'
   | 'jobsPollingSeconds'
-  | 'databasePoolMin';
+  | 'databasePoolMin'
+  | 'files';
 type AppModuleConfig = Omit<AppConfig, OptionalConfig> & Partial<Pick<AppConfig, OptionalConfig>>;
 
 @Module({})
@@ -57,6 +59,7 @@ export class AppModule {
         }),
         WorkspacesModule,
         AuditModule,
+        FilesModule.forRoot(config.files ?? { driver: 'supabase', supabaseUrl: null, secretKey: null }),
         CompaniesModule,
         CounterpartiesModule,
         DocumentsModule,

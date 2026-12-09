@@ -217,7 +217,9 @@ export class Stack {
     // The builds go on while the containers start.
     const apiBuild = join(root, 'apps/api', `.e2e-api-${this.runId}`);
     const webBuild = join(root, 'apps/web', `.e2e-web-${this.runId}`);
-    this.dirs.push(apiBuild, webBuild);
+    // INV-125: the files of the stack are in a folder on the disk (FILES_DRIVER=local): the stack has no Storage.
+    const filesDir = join(root, 'apps/api', `.e2e-files-${this.runId}`);
+    this.dirs.push(apiBuild, webBuild, filesDir);
     const builds = Promise.all([
       must('building the api', 'pnpm', ['exec', 'tsc', '-p', 'tsconfig.build.json', '--outDir', apiBuild], { cwd: join(root, 'apps/api') }),
       must('building the web', 'pnpm', ['exec', 'vite', 'build', '--outDir', webBuild, '--emptyOutDir'], {
@@ -327,6 +329,8 @@ export class Stack {
         // INV-86: a worker asks for jobs every 0.5 s, not 2 s: the scenarios make many companies at once, and each
         // gets its refresh and its checks (JOBS_POLLING_SECONDS; staging and production keep the 2 s of pg-boss).
         JOBS_POLLING_SECONDS: '0.5',
+        FILES_DRIVER: 'local',
+        FILES_LOCAL_DIR: filesDir,
       },
     });
     this.web = startProcess('pnpm', ['exec', 'vite', 'preview', '--outDir', webBuild, '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], {
@@ -353,6 +357,7 @@ export class Stack {
       E2E_DB_URL: dbUrl('postgres', pw.postgres),
       E2E_MAIL_URL: mailHttp,
       E2E_VIES_URL: this.vies.url,
+      E2E_FILES_DIR: filesDir,
     };
   }
 
