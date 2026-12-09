@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { FileDownloadUrl } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
-import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
+import { type CompanyTx, Database, type SystemCompanyTx, uuidV7 } from '../../common/db/index.js';
 import { fileNotFound } from './files.errors.js';
 import * as repository from './files.repository.js';
 import type { StoredFile } from './files.repository.js';
@@ -30,6 +30,16 @@ export class FilesService {
   // storage fails, no row is written (К3); when the transaction is rolled back after it, the bytes stay in the storage
   // without a row, and the next store of the same file finds them under the same path.
   async store(tx: CompanyTx, file: FileToStore): Promise<StoredFile> {
+    return this.keep(tx, file, tx.userId);
+  }
+
+  // The same for a job of the system, which has no user (INV-219: the PDF of an issued document): `createdBy` is the
+  // user the job works for, the one who issued the document.
+  async storeForJob(tx: SystemCompanyTx, file: FileToStore, createdBy: string): Promise<StoredFile> {
+    return this.keep(tx, file, createdBy);
+  }
+
+  private async keep(tx: CompanyTx | SystemCompanyTx, file: FileToStore, createdBy: string): Promise<StoredFile> {
     const sha256 = createHash('sha256').update(file.bytes).digest('hex');
     const known = await repository.findFileBySha256(tx, sha256);
     if (known !== null) return known;
@@ -39,6 +49,7 @@ export class FilesService {
     const added = await repository.insertFile(tx, {
       id: uuidV7(at.getTime()),
       at,
+      createdBy,
       storagePath,
       sha256,
       mime: file.mime,
@@ -57,6 +68,12 @@ export class FilesService {
   async downloadUrl(user: AuthUser, companyId: string, fileId: string, apiOrigin: string): Promise<FileDownloadUrl> {
     const file = await this.db.withCompanyTx({ userId: user.id, companyId }, (tx) => repository.findFile(tx, fileId));
     if (file === null) throw fileNotFound();
+    return this.signedUrlOf(file, apiOrigin);
+  }
+
+  // A signed address of a file its owner module has already read in its own transaction (INV-219: the PDF of an issued
+  // invoice), valid for 5 minutes.
+  async signedUrlOf(file: Pick<StoredFile, 'storagePath'>, apiOrigin: string): Promise<FileDownloadUrl> {
     const expiresAt = new Date(this.clock.now().getTime() + SIGNED_URL_SECONDS * 1000);
     const url = await this.storage.signedUrl(file.storagePath, { expiresAt, apiOrigin });
     return { url, expiresAt: expiresAt.toISOString() };

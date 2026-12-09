@@ -74,6 +74,14 @@ export const ERROR_CODES = [
   'ALREADY_IN_WORKSPACE',
   'INVITATION_UNAVAILABLE',
   'CANNOT_LEAVE',
+  // INV-219: the issued invoices (ADR-009). The invoice is issued already and is not changed or issued again; the
+  // document is not issued, so it has no PDF; the date of issue is before the one of the last number of the sequence;
+  // the counterparty or the company lacks data an invoice carries (with `details.missingFields`).
+  'ALREADY_ISSUED',
+  'NOT_ISSUED',
+  'INVOICE_DATE_OUT_OF_ORDER',
+  'COUNTERPARTY_DATA_MISSING',
+  'ISSUER_DATA_MISSING',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -111,6 +119,8 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   ALREADY_IN_WORKSPACE: 409,
   INVITATION_UNAVAILABLE: 409,
   CANNOT_LEAVE: 409,
+  ALREADY_ISSUED: 409,
+  NOT_ISSUED: 409,
   PERIOD_LOCKED: 422,
   DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,
@@ -122,6 +132,9 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   START_DATE_LOCKED: 422,
   BANK_ACCOUNT_FIELD_LOCKED: 422,
   VAT_NUMBER_MISSING: 422,
+  INVOICE_DATE_OUT_OF_ORDER: 422,
+  COUNTERPARTY_DATA_MISSING: 422,
+  ISSUER_DATA_MISSING: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,

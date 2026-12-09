@@ -15,6 +15,7 @@ export * from './eik.ts';
 export * from './errors.ts';
 export * from './findings.ts';
 export * from './iban.ts';
+export * from './issued-invoices.ts';
 export * from './jobs.ts';
 export * from './periods.ts';
 export * from './primitives.ts';

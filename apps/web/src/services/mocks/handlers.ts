@@ -11,6 +11,7 @@ import { dashboardHandlers } from './dashboard.mocks';
 import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
 import { findingsHandlers } from './findings.mocks';
+import { issuedInvoicesHandlers } from './issued-invoices.mocks';
 import { periodsHandlers } from './periods.mocks';
 import { fxRatesHandlers } from './fx-rates.mocks';
 import { productsHandlers } from './products';
@@ -59,6 +60,8 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   team: teamHandlers,
   companies: companiesHandlers,
   findings: findingsHandlers,
+  // INV-219: the issued invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF.
+  'issued-invoices': issuedInvoicesHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.

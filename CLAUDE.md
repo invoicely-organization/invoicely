@@ -201,7 +201,24 @@ the habits that keep a review to one round.
     kind)` for the issuing (the next number as 10 digits by `UPDATE ... RETURNING` in the transaction of the caller;
     422 `START_NUMBER_REQUIRED` without a start number), and `invoicingQueries.getSequence`, `lastIssued`. A row of
     `issued_numbers` is never deleted: app_api has no DELETE and the trigger `no_delete` of migration 0029 refuses
-    every role. `modules/files` (INV-125, L0; ADR-003 §6): `FilesService.store(tx, { bytes, mime, originalName })`
+    every role. The issued invoices (INV-219, `IssuedInvoicesService` of `modules/invoicing`; the contract is
+    `issued-invoices.ts`): the routes `listIssuedInvoices` (the drafts first, then by number, the largest first, 100 a
+    page, with `totals` of the issued ones), `createIssuedInvoice` and `updateIssuedInvoice` (a draft, saved as it is,
+    the whole of it at every save), `previewIssuedInvoice` (the sums, nothing written), `getIssuedInvoice`,
+    `issueInvoice` and `getIssuedInvoicePdf` under `/companies/{companyId}/issued-invoices`. „Издай“ is one
+    transaction under the lock of the sequence: the draft by `issuableInvoiceSchema` (400), the date not in the future
+    (400 `DATE_IN_FUTURE`), the data of the company and of the counterparty (422 `ISSUER_DATA_MISSING`,
+    `COUNTERPARTY_DATA_MISSING`), the start number (422), the date not before the one of the last number (422
+    `INVOICE_DATE_OUT_OF_ORDER`), then the next number with its row in `issued_numbers`, the snapshots of the two sides
+    and the job `invoicing.pdf` (`Jobs.enqueueDocumentPdf`); an issued invoice answers 409 `ALREADY_ISSUED` to a change
+    or a second „Издай“. The sums are `invoiceTotals` of `@invoicely/domain/vat`. The handler of the queue
+    (`invoicing.jobs.ts`) draws the PDF (`invoice-pdf.ts`: pdfkit and the font of `apps/api/assets/fonts`), keeps it
+    with `FilesService.storeForJob` and writes it on the document. The rows are `documents` and `document_lines` of
+    `modules/documents`: `IssuedDocumentsService` writes them in the transaction of invoicing,
+    `documentsQueries.getIssuedDocument`, `listIssuedDocuments`, `issuedDocumentsTotals`, `getIssueDate` read them, and
+    the triggers of migration 0038 keep an issued document and its lines from every change but its status, what is
+    settled, its accounting month and its PDF, once. `companiesQueries.issuer` and `bankAccount` give the company and
+    its bank account for a document. `modules/files` (INV-125, L0; ADR-003 §6): `FilesService.store(tx, { bytes, mime, originalName })`
     keeps a file of the company of the transaction (the bytes in the storage under `{companyId}/{sha256}` first, then
     the row of `files` in the transaction of the caller; the same bytes again give the first record),
     `filesQueries.get` gives the record, and the route `getFileDownloadUrl` a signed address valid for 5 minutes. The
@@ -290,12 +307,16 @@ the habits that keep a review to one round.
   so are the check of the ЕИК and the Bulgarian VAT number (`eik.ts`, `isValidEik`, `vatNumberOf`; `domain/vat` gives
   them on, INV-132). `vat` also holds the rule of the sales (INV-119): which VAT treatments a kind of document may carry
   (`SALES_TREATMENT_CODES`, `salesTreatmentCodes(documentKind, vatRegistered)`) and whether a company is registered for
-  VAT on a date (`isVatRegisteredOn`).
+  VAT on a date (`isVatRegisteredOn`), and, INV-219, the rules of an issued invoice (`invoiceTotals`, `lateInvoiceDays`
+  with the 5 days of ЗДДС чл. 113, ал. 4, `invoiceVatPeriod`, `missingRecipientInvoiceData`). `money` (INV-219) is the
+  arithmetic on sums without a float: `lineNetCents` (quantity times price, decimals as text, to the cent with the half
+  away from zero), `vatCentsOf`, `sumCents`, and `formatCents` for a printed document.
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/files`,
   `@invoicely/db/tasks`,
   `@invoicely/db/counterparties` (its foreign keys between its tables are by `(company_id, id)`, ADR-003 §1),
-  `@invoicely/db/documents` (`products`, INV-156; `document_kinds`, INV-119),
+  `@invoicely/db/documents` (`products`, INV-156; `document_kinds`, INV-119; `documents` and `document_lines`,
+  INV-219),
   `@invoicely/db/invoicing` (`number_sequences`, `issued_numbers`; a number is a `bigint`), and
   `@invoicely/db/jobs` for `operations` of `common/jobs`); SQL migrations in `migrations/`
   (drizzle-kit `generate`, hand-written ones with `--custom`: roles, RLS, triggers, the audit log); the role check is
@@ -430,7 +451,7 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 | L0 | companies | companies, vehicles, VAT regime, transfers, bank accounts | `companies`, `vehicles`, `bank_accounts`, `company_vat_regimes`, `company_transfers` | | chart, periods |
 | L1 | counterparties | counterparties, IBANs, VIES | `counterparties`, `counterparty_ibans`, `vies_checks` | | |
 | L1 | documents | incoming and outgoing documents, AI extraction, company memory | `documents`, `document_lines`, `document_kinds`, `products`, `ai_extractions`, `company_memory` | `documents.extract` | counterparties |
-| L1 | invoicing | issuing: sequences, numbers, PDF | `number_sequences`, `issued_numbers` | `invoicing.pdf` | counterparties, documents |
+| L1 | invoicing | issuing: sequences, numbers, the issued invoices, PDF | `number_sequences`, `issued_numbers` | `invoicing.pdf` | counterparties, documents |
 | L2 | posting | posting; the only writer of journal entries | `journal_entries`, `journal_lines`, `manual_entries`, `manual_entry_lines` | `posting.batch-book` | |
 | L2 | bank | statements, transactions, payments, settlements | `import_mappings`, `bank_statements`, `bank_transactions`, `payments`, `settlements` | `bank.import` | posting |
 | L2 | vat | VAT journals, return, VIES, NAP files, refunds, partial credit | `vat_returns`, `vat_refund_balances`, `vat_refund_uses`, `vat_credit_coefficients` | `vat.export` | bank |

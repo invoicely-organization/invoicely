@@ -89,6 +89,19 @@ export async function takeNextNumber(tx: CompanyTx, kind: SequenceKind, at: Date
   return rows[0]?.number ?? null;
 }
 
+// The number a document of the platform took, with its document (ADR-009 §1): a row that is never deleted.
+export async function insertIssuedNumber(
+  tx: CompanyTx,
+  issued: { id: string; kind: SequenceKind; number: string; documentId: string; at: Date },
+): Promise<void> {
+  await tx.query(
+    `insert into app.issued_numbers (id, created_at, created_by, company_id, sequence_id, number, document_id, origin)
+     select $1, $2, $3, s.company_id, s.id, $6::bigint, $7, 'platform'
+       from app.number_sequences s where s.company_id = $4 and s.kind = $5`,
+    [issued.id, issued.at, tx.userId, tx.companyId, issued.kind, issued.number, issued.documentId],
+  );
+}
+
 // The largest number of the sequence in issued_numbers and its document; null when the sequence knows no number.
 export async function findLargestIssued(
   tx: CompanyTx,

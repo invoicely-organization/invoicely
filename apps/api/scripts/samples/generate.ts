@@ -11,9 +11,10 @@ import { receiptPng } from './receipt.ts';
 import { samplesManifestSchema, type Sample } from './schema.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// The Cyrillic font: DejaVu Sans 2.37 (Latin and Cyrillic in one file), in fonts/ with its LICENSE (DejaVu Fonts
-// License, derived from the Bitstream Vera license; free to copy and redistribute).
-const FONT_DIR = join(here, 'fonts');
+// The Cyrillic font: DejaVu Sans 2.37 (Latin and Cyrillic in one file), in apps/api/assets/fonts with its LICENSE
+// (DejaVu Fonts License, derived from the Bitstream Vera license; free to copy and redistribute). The PDF of an issued
+// invoice is drawn with the same files (INV-219).
+const FONT_DIR = resolve(here, '../../assets/fonts');
 const FONTS: SampleFonts = { regular: join(FONT_DIR, 'DejaVuSans.ttf'), bold: join(FONT_DIR, 'DejaVuSans-Bold.ttf') };
 const DEFAULT_OUT_DIR = resolve(here, '../../fixtures/documents/samples');
 
@@ -62,7 +63,7 @@ async function main(): Promise<void> {
   if (env !== undefined && !isAbsolute(env)) throw new Error(`SAMPLES_OUT_DIR must be an absolute folder: ${env}`);
   const outDir = env ?? DEFAULT_OUT_DIR;
   for (const font of [FONTS.regular, FONTS.bold]) {
-    if (!existsSync(font)) throw new Error(`the font is missing: ${font} (DejaVu Sans, apps/api/scripts/samples/fonts)`);
+    if (!existsSync(font)) throw new Error(`the font is missing: ${font} (DejaVu Sans, apps/api/assets/fonts)`);
   }
   mkdirSync(outDir, { recursive: true });
 

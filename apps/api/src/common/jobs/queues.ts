@@ -54,6 +54,16 @@ export const QUEUES = {
     expireInSeconds: 300,
     deadLetter: DEAD_LETTER_QUEUE,
   },
+  // INV-219: the PDF of an issued document, sent by its issuing (Jobs.enqueueDocumentPdf). 3 attempts, 30 s growing
+  // pause, 2 min per attempt.
+  'invoicing.pdf': {
+    policy: 'standard',
+    retryLimit: 2,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 120,
+    deadLetter: DEAD_LETTER_QUEUE,
+  },
   // Every month, and at the first login of a day: the parts of the audit log 3 months ahead. 3 attempts, 1 h pause, 5 min per attempt.
   'audit.partitions': {
     policy: 'standard',

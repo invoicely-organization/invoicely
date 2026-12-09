@@ -2,7 +2,7 @@
 // quantity times the price of a unit, rounded to the cent with the half away from zero; the VAT of a line is its value
 // times the rate. The numbers are worked out by hand here, never with the functions under test.
 import { describe, expect, test } from 'vitest';
-import { lineNetCents, sumCents, vatCentsOf } from './index.ts';
+import { formatCents, lineNetCents, sumCents, vatCentsOf } from './index.ts';
 
 describe('К3: the value of a line is quantity times unit price, to the cent', () => {
   test('К3: 10 × 100 is 1 000,00 € and 1 × 200 is 200,00 € (the lines of the criterion)', () => {
@@ -70,5 +70,23 @@ describe('К3: a total is the sum of whole cents', () => {
 
   test('К3: a sum that is not whole cents is refused', () => {
     expect(() => sumCents([1.5])).toThrow();
+  });
+});
+
+describe('formatCents: a sum as an issued document prints it (INV-219 К6)', () => {
+  test('К6: 144000 cents are "1 440,00"', () => {
+    expect(formatCents(144000)).toBe('1 440,00');
+  });
+
+  test('thousands are apart by a space, the cents by a comma', () => {
+    expect(formatCents(0)).toBe('0,00');
+    expect(formatCents(5)).toBe('0,05');
+    expect(formatCents(99999)).toBe('999,99');
+    expect(formatCents(123456789)).toBe('1 234 567,89');
+    expect(formatCents(-905)).toBe('-9,05');
+  });
+
+  test('a number that is not whole cents is refused', () => {
+    expect(() => formatCents(1.5)).toThrow();
   });
 });

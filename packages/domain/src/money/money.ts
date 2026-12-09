@@ -1,0 +1,65 @@
+// A quantity and a unit price have up to 4 decimals (numeric(18,4), ADR-003 §1): each is read as a whole number of
+// ten-thousandths.
+const DECIMALS = 4;
+const SCALE = 10n ** BigInt(DECIMALS);
+const DECIMAL = /^(-?)(\d{1,14})(?:\.(\d{1,4}))?$/;
+// A rate in basis points: 2000 is 20%.
+const BASIS_POINTS = 10_000n;
+const CENTS = 100n;
+
+// "33.3333" is 333333n, "-1" is -10000n. A text that is not such a decimal is a mistake of the caller: the schemas of
+// the contract let none through.
+function scaled(decimal: string): bigint {
+  const match = DECIMAL.exec(decimal);
+  if (match === null) throw new Error(`Not a decimal number with up to ${DECIMALS} decimals: "${decimal}"`);
+  const [, sign = '', whole = '0', fraction = ''] = match;
+  const value = BigInt(whole) * SCALE + BigInt(fraction.padEnd(DECIMALS, '0'));
+  return sign === '-' ? -value : value;
+}
+
+// `numerator / denominator` to a whole number, the half away from zero: 0.5 is 1 and -0.5 is -1.
+function divideRounded(numerator: bigint, denominator: bigint): bigint {
+  const negative = numerator < 0n;
+  const magnitude = negative ? -numerator : numerator;
+  const rounded = (magnitude * 2n + denominator) / (denominator * 2n);
+  return negative ? -rounded : rounded;
+}
+
+function cents(value: bigint): number {
+  const result = Number(value);
+  if (!Number.isSafeInteger(result)) throw new Error('The sum is larger than a whole number of cents can hold');
+  return result;
+}
+
+// The value of a line without VAT in cents: the quantity times the price of a unit, to the cent. "3" × "33.3333" is
+// 99.9999 €, so 10000.
+export function lineNetCents(quantity: string, unitPrice: string): number {
+  // Two numbers of ten-thousandths multiplied are hundred-millionths of a euro; a cent is a million of them.
+  return cents(divideRounded(scaled(quantity) * scaled(unitPrice) * CENTS, SCALE * SCALE));
+}
+
+// The VAT of a value in cents at a rate in basis points, to the cent: 10050 at 900 is 904.5, so 905. A supply without
+// a rate (null) has no VAT.
+export function vatCentsOf(netCents: number, rateBp: number | null): number {
+  if (rateBp === null) return 0;
+  return cents(divideRounded(BigInt(netCents) * BigInt(rateBp), BASIS_POINTS));
+}
+
+// The sum of whole cents.
+export function sumCents(values: readonly number[]): number {
+  let total = 0n;
+  for (const value of values) {
+    if (!Number.isSafeInteger(value)) throw new Error(`Not a whole number of cents: ${value}`);
+    total += BigInt(value);
+  }
+  return cents(total);
+}
+
+// A sum in cents as a document prints it: 144000 is "1 440,00", -905 is "-9,05". The sign of the currency is the
+// caller's.
+export function formatCents(value: number): string {
+  if (!Number.isSafeInteger(value)) throw new Error(`Not a whole number of cents: ${value}`);
+  const digits = String(Math.abs(value)).padStart(3, '0');
+  const euros = digits.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ' ');
+  return `${value < 0 ? '-' : ''}${euros},${digits.slice(-2)}`;
+}

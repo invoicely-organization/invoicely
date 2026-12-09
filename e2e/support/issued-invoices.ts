@@ -36,7 +36,7 @@ export const INV = {
   counterpartyMissing: 'На контрагента липсват данни за фактура: улица, град', // К11
   alreadyIssued: (number: string) => `Фактурата вече е издадена с № ${number}`, // К13
   noAccess: 'Нямаш достъп до тази фирма', // К14
-  startNumberRequired: 'Преди първия документ задай началния номер', // the steps on staging
+  startNumberRequired: 'Първо задай началния номер на поредицата', // START_NUMBER_REQUIRED of INV-160
 } as const;
 
 export interface SalesFirm extends Kantora {

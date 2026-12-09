@@ -7,6 +7,6 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["*.ts"],
+  "include": ["*.ts", "../../src/common/pdf/pdfkit.d.ts"],
   "exclude": ["*.test.ts"]
 }

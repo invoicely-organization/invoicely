@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../support/test';
 import { isLocal } from '../support/env';
+import { FIRMA_A } from '../support/companies';
 import { inTx } from '../support/db';
 import { accessToken } from '../support/registration';
 import { errorOf, expectContract } from '../support/counterparties';
@@ -88,7 +89,7 @@ test('К4: a draft without a counterparty and without lines is saved; a counterp
 
   const foreign = randomUUID();
   const body = invoiceOf(s, { counterpartyId: foreign });
-  body.lines[0] = { ...body.lines[0]!, productId: foreign };
+  body.lines = body.lines.map((line, index) => (index === 0 ? { ...line, productId: foreign } : line));
   const refused = await postInvoice(s.token, s.companyId, body);
   expect(refused.status).toBe(400);
   expect(errorOf(refused).code).toBe('VALIDATION_FAILED');
@@ -105,7 +106,7 @@ test('К5: „Издай“ gives the draft the number 0000000150 and the status
   expect(issued).toMatchObject({ id: draft.id, status: 'issued', number: '0000000150', vatPeriod: '2026-11' });
   expect(issued.issuedBy).toEqual({ id: s.userId, name: 'Мария Тестова' });
   expect(issued.totals).toEqual({ netCents: 120000, vatCents: 24000, grossCents: 144000 });
-  expect(issued.issuer).toMatchObject({ name: 'Фирма А ЕООД', vatNumber: 'BG203456783', iban: 'BG21STSA93000012345678', bankName: 'Банка ДСК' });
+  expect(issued.issuer).toMatchObject({ name: 'Фирма А ЕООД', vatNumber: FIRMA_A.vatNumber, iban: 'BG21STSA93000012345678', bankName: 'Банка ДСК' });
 
   // К5: "няма бутони за редакция": the api refuses a change of an issued invoice.
   const patch = await patchInvoice(s.token, s.companyId, draft.id, { ...invoiceOf(s), note: 'друго', version: issued.version });
@@ -203,7 +204,7 @@ test('К8: „Издай“ of a draft without a counterparty and lines answers 
   expect(fieldsOf(errorOf(r).details)).toEqual({ counterpartyId: INV.chooseCounterparty, lines: INV.addLine });
 
   const body = invoiceOf(s);
-  body.lines[0] = { ...body.lines[0]!, quantity: '0' };
+  body.lines = body.lines.map((line, index) => (index === 0 ? { ...line, quantity: '0' } : line));
   const zero = await createDraft(s, body);
   const z = await issueInvoice(s.token, s.companyId, zero.id, zero.version);
   expect(z.status).toBe(400);
@@ -310,7 +311,7 @@ test('К14: Иван of „Кантора Б“ gets 403 „Нямаш дост�
   }
 });
 
-test('without a start number „Запази чернова“ works and „Издай“ answers „Преди първия документ задай началния номер“', async ({ kantora }) => {
+test('without a start number „Запази чернова“ works and „Издай“ answers 422 START_NUMBER_REQUIRED', async ({ kantora }) => {
   const s = await salesFirm(kantora, null);
   const draft = await createDraft(s);
   const r = await issueInvoice(s.token, s.companyId, draft.id, draft.version);
