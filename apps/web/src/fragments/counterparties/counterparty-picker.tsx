@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { isValidEik, vatNumberOf } from '@invoicely/shared';
 import { Combobox, type ComboboxOption } from '../../components/combobox';
 import { FormField } from '../../components/form-field';
@@ -85,6 +85,8 @@ export function CounterpartyPicker({ companyId, label, value, onChange, name = '
   const found = useRef(new Map<string, PickedCounterparty>());
   // The company of VIES of the last search, by the value of its row.
   const fromVies = useRef(new Map<string, EikFound>());
+  // The ЕИК asked from VIES now: „Търся във VIES…“ shows only then, never for a saved one (К2, К3).
+  const [askingVies, setAskingVies] = useState<string | null>(null);
 
   async function search(query: string, signal?: AbortSignal): Promise<readonly ComboboxOption[]> {
     const saved = await searchCounterparties(companyId, query, signal);
@@ -95,7 +97,8 @@ export function CounterpartyPicker({ companyId, label, value, onChange, name = '
     const eik = wholeEikOf(query);
     // К3: the ЕИК of a saved counterparty (or its VAT number) is that counterparty alone; VIES is not asked.
     if (eik === null || saved.some((c) => c.eik === eik || c.vatNumber === vatNumberOf(eik))) return options;
-    const company = await viesCompanyOf(eik, signal);
+    setAskingVies(eik);
+    const company = await viesCompanyOf(eik, signal).finally(() => setAskingVies((asked) => (asked === eik ? null : asked)));
     if (company === null) return options;
     const row = viesOptionOf(company);
     fromVies.current = new Map([[row.value, company.found]]);
@@ -114,7 +117,8 @@ export function CounterpartyPicker({ companyId, label, value, onChange, name = '
         value={value === null ? null : optionOf(value)}
         onChange={choose}
         search={search}
-        searchingLabel={(query) => (wholeEikOf(query) === null ? undefined : t('counterparties.checking'))}
+        pendingLabel={askingVies === null ? undefined : t('counterparties.checking')}
+        activeIfOne={(query) => wholeEikOf(query) !== null}
         listOnClick
         addRow={{ label: () => t('counterparties.addNew'), onSelect: onAddNew }}
         emptyLabel={t('counterparties.noneSaved')}
