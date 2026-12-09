@@ -36,7 +36,6 @@ export const INV = {
   counterpartyMissing: 'На контрагента липсват данни за фактура: улица, град', // К11
   alreadyIssued: (number: string) => `Фактурата вече е издадена с № ${number}`, // К13
   noAccess: 'Нямаш достъп до тази фирма', // К14
-  startNumberRequired: 'Първо задай началния номер на поредицата', // START_NUMBER_REQUIRED of INV-160
 } as const;
 
 export interface SalesFirm extends Kantora {
@@ -90,6 +89,8 @@ export interface InvoiceBody {
   bankAccountId: string | null;
   note: string | null;
   lines: InvoiceLineBody[];
+  // INV-226: the number written in „Фактура №“, 1 to 10 digits; left out or null takes the next number.
+  requestedNumber?: string | null;
 }
 
 // The invoice of К3: „Клиент Едно ООД“, „Консултантски услуги“ 10 × 100,00 € and „Лаптоп“ 1 × 200,00 €, both at 20%.
@@ -114,6 +115,7 @@ export interface InvoiceAnswer {
   id: string;
   status: string;
   number: string | null;
+  requestedNumber: string | null;
   version: number;
   issuedAt: string | null;
   issuedBy: { id: string; name: string } | null;

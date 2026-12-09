@@ -35,12 +35,14 @@ export const KINDS = ['invoice', 'protocol_117', 'sales_report'] as const; // К
 export type Kind = (typeof KINDS)[number];
 
 // A sequence with no start number and nothing known (К1).
-export const UNSET = { startNumberSetAt: null, lastNumber: null, nextNumber: null, suggestedStartNumber: '0000000001' } as const;
+export const UNSET = { startNumberSetAt: null, lastNumber: null, lastIssueDate: null, nextNumber: null, suggestedStartNumber: '0000000001' } as const;
 
 export interface SequenceAnswer {
   kind: string;
   startNumberSetAt: string | null;
   lastNumber: string | null;
+  // INV-226 К18: the date of issue of the document of the last number; null when there is none or it is from elsewhere.
+  lastIssueDate: string | null;
   nextNumber: string | null;
   suggestedStartNumber: string | null;
   version: number;
