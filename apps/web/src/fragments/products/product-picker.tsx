@@ -1,18 +1,20 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Combobox, type ComboboxOption } from '../../components/combobox';
 import { FormField } from '../../components/form-field';
+import { formatUnitPrice } from '../../helpers/money';
 import { unitShortName } from '../../helpers/units';
 import { t } from '../../i18n/t';
 import { searchActiveProducts, type Product } from '../../services/products';
-import { LazyProductModal } from './lazy-product-modal';
 
 interface ProductPickerProps {
   readonly companyId: string;
   /** The label of the field in the form that uses it, e.g. „Продукт или услуга“. */
   readonly label: string;
-  /** The chosen product whole: the line takes its name, unit and price from it. */
-  readonly value: Product | null;
-  readonly onChange: (value: Product | null) => void;
+  /** What the line sells, as typed or taken from a product. */
+  readonly text: string;
+  readonly onTextChange: (text: string) => void;
+  /** A suggestion chosen: the line takes its name, unit and price. */
+  readonly onPick: (product: Product) => void;
   /** The name of the field in that form (the `path` of an error from the api). */
   readonly name?: string;
   /** The error of the field. */
@@ -21,20 +23,25 @@ interface ProductPickerProps {
   readonly labelInHead?: boolean | undefined;
 }
 
-// One line of the list: „1 · Консултантски услуги · час“.
+// One line of the list: „Обучение · час · 60,00 €“, with no code (INV-226 К9, К11).
 function optionOf(product: Product): ComboboxOption {
-  return { value: product.id, label: t('products.pickerOption', { code: product.code, name: product.name, unit: unitShortName(product.unitCode) }) };
+  const name = { name: product.name, unit: unitShortName(product.unitCode) };
+  return {
+    value: product.id,
+    label:
+      product.defaultUnitPrice === null
+        ? t('products.suggestion', name)
+        : t('products.suggestionWithPrice', { ...name, price: formatUnitPrice(product.defaultUnitPrice) }),
+  };
 }
 
-// The choice of a product or a service (INV-224 К10), for the lines of „Нова фактура“ and every later form: a field
-// that searches the active products of the company by code or name (the server searches; a stopped one is not
-// offered), chosen with the arrows and Enter. With no results „Добави нов“ opens the dialog „Нов продукт или услуга“
-// with the typed text as the name, and the product saved there is the chosen one.
-export function ProductPicker({ companyId, label, value, onChange, name = 'product', error, labelInHead }: ProductPickerProps) {
+// What a line of „Нова фактура“ sells (INV-226 К9–К11, in place of the choice of INV-224 К10): free text, with the
+// active products of the company that match it offered under it (the server searches by code or name; a stopped one
+// is not offered). A suggestion chosen fills the line; nothing chosen, the line keeps the text and becomes a product
+// when the invoice is issued. No window: what the list says under the suggestions is all.
+export function ProductPicker({ companyId, label, text, onTextChange, onPick, name = 'product', error, labelInHead }: ProductPickerProps) {
   // The products of the last search, by id: the list gives back only the id of the chosen one.
   const found = useRef(new Map<string, Product>());
-  // The text typed when „Добави нов“ was pressed; null while the dialog is closed.
-  const [adding, setAdding] = useState<string | null>(null);
 
   async function search(query: string, signal?: AbortSignal): Promise<readonly ComboboxOption[]> {
     const items = await searchActiveProducts(companyId, query, signal);
@@ -43,24 +50,19 @@ export function ProductPicker({ companyId, label, value, onChange, name = 'produ
   }
 
   return (
-    <>
-      <FormField name={name} label={label} error={error} labelInHead={labelInHead}>
-        <Combobox
-          value={value === null ? null : optionOf(value)}
-          onChange={(option) => onChange(option === null ? null : (found.current.get(option.value) ?? null))}
-          search={search}
-          onAddNew={setAdding}
-        />
-      </FormField>
-      <LazyProductModal
-        companyId={companyId}
-        initialName={adding ?? ''}
-        open={adding !== null}
-        onOpenChange={(open) => {
-          if (!open) setAdding(null);
+    <FormField name={name} label={label} error={error} labelInHead={labelInHead}>
+      <Combobox
+        value={null}
+        text={text}
+        onTextChange={onTextChange}
+        onChange={(option) => {
+          const product = option === null ? undefined : found.current.get(option.value);
+          if (product !== undefined) onPick(product);
         }}
-        onSaved={onChange}
+        search={search}
+        hint={t('products.suggestionHint')}
+        placeholder={t('products.linePlaceholder')}
       />
-    </>
+    </FormField>
   );
 }

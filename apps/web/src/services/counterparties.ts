@@ -30,8 +30,9 @@ export function useCounterpartyPages(companyId: string, q: string) {
   return useInfiniteQuery({ ...pagesOptions(companyId, q), placeholderData: keepPreviousData });
 }
 
-export function useCounterparty(companyId: string, counterpartyId: string) {
-  return useGetCounterparty(companyId, counterpartyId, { query: { retry: false } });
+/** One counterparty; with `null` (none chosen yet) nothing is asked. */
+export function useCounterparty(companyId: string, counterpartyId: string | null) {
+  return useGetCounterparty(companyId, counterpartyId ?? '', { query: { retry: false, enabled: counterpartyId !== null } });
 }
 
 /** The first counterparties that match `q`, for the choice of a counterparty (INV-223 К14). */

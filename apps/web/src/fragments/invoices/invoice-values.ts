@@ -21,6 +21,8 @@ export interface InvoiceLineValues {
 
 export interface InvoiceValues {
   readonly counterparty: PickedCounterparty | null;
+  /** „Фактура №“ as written (INV-226 К12–К16); empty: the next number, or the suggestion for the first invoice. */
+  readonly requestedNumber: string;
   readonly issueDate: string | null;
   readonly taxEventDate: string | null;
   readonly dueDate: string | null;
@@ -42,14 +44,18 @@ export function emptyLine(vatTreatmentId: string): InvoiceLineValues {
   return { key: nextKey(), product: null, description: '', unitCode: DEFAULT_UNIT, quantity: DEFAULT_QUANTITY, unitPrice: null, vatTreatmentId };
 }
 
-/** A line takes its description, unit and price from the product chosen for it. */
-export function lineWithProduct(line: InvoiceLineValues, product: Product | null): InvoiceLineValues {
-  if (product === null) return { ...line, product: null };
+/** A line takes its text, unit and price from the product chosen for it (INV-226 К11); they stay changeable. */
+export function lineWithProduct(line: InvoiceLineValues, product: Product): InvoiceLineValues {
   return { ...line, product, description: product.name, unitCode: product.unitCode, unitPrice: product.defaultUnitPrice === null ? line.unitPrice : unitPriceWithCents(product.defaultUnitPrice) };
 }
 
-export function newInvoiceValues(today: string, bankAccountId: string | null): InvoiceValues {
-  return { counterparty: null, issueDate: today, taxEventDate: today, dueDate: null, bankAccountId, note: '', lines: [] };
+/** The text of a line typed (INV-226 К10): it stays the product chosen only while it is that product's name. */
+export function lineWithText(line: InvoiceLineValues, description: string): InvoiceLineValues {
+  return { ...line, description, product: line.product !== null && line.product.name === description ? line.product : null };
+}
+
+export function newInvoiceValues(today: string, bankAccountId: string | null, requestedNumber: string): InvoiceValues {
+  return { counterparty: null, requestedNumber, issueDate: today, taxEventDate: today, dueDate: null, bankAccountId, note: '', lines: [] };
 }
 
 /** A saved draft as the values of the form; `products` are the products of its lines, by id. */
@@ -60,6 +66,7 @@ export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<st
       counterparty === null || counterpartyId === null
         ? null
         : { id: counterpartyId, name: counterparty.name, identifier: counterparty.vatNumber ?? counterparty.eik },
+    requestedNumber: invoice.requestedNumber ?? '',
     issueDate: invoice.issueDate,
     taxEventDate: invoice.taxEventDate,
     dueDate: invoice.dueDate,
@@ -81,6 +88,7 @@ export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<st
 export function draftOf(values: InvoiceValues): InvoiceDraft {
   return {
     counterpartyId: values.counterparty?.id ?? null,
+    requestedNumber: values.requestedNumber.trim() === '' ? null : values.requestedNumber.trim(),
     issueDate: values.issueDate ?? '',
     taxEventDate: values.taxEventDate ?? '',
     dueDate: values.dueDate,
@@ -112,7 +120,7 @@ export function issueErrors(draft: InvoiceDraft): readonly FieldError[] {
 
 /** The fields the collapsed details hide: an error of one of them opens the details. */
 export function inDetails(path: string): boolean {
-  return ['issueDate', 'taxEventDate', 'dueDate', 'bankAccountId', 'note', 'currency'].includes(path) || /^lines\.\d+\.(description|unitCode)$/.test(path);
+  return ['issueDate', 'taxEventDate', 'dueDate', 'bankAccountId', 'note', 'currency'].includes(path);
 }
 
 /** The draft the sums are asked for while the form is typed: an empty quantity or price counts as 0. */

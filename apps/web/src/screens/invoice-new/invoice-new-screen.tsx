@@ -5,6 +5,7 @@ import { PageHeader } from '../../components/page-header';
 import { PageState } from '../../components/page-state';
 import { CompanyNoAccess } from '../../fragments/company/company-no-access';
 import { InvoiceForm } from '../../fragments/invoices/invoice-form';
+import { initialNumber } from '../../fragments/invoices/invoice-number';
 import { newInvoiceValues } from '../../fragments/invoices/invoice-values';
 import { useInvoiceFormData } from '../../fragments/invoices/use-invoice-form-data';
 import { todaySofia } from '../../helpers/date';
@@ -31,10 +32,10 @@ export function InvoiceNewScreen({ companyId }: InvoiceNewScreenProps) {
         <CardContent>
           <InvoiceForm
             companyId={companyId}
-            initial={newInvoiceValues(today, account?.id ?? null)}
+            initial={newInvoiceValues(today, account?.id ?? null, initialNumber(data.numbering))}
             bankAccounts={data.bankAccounts}
             treatments={data.treatments}
-            nextNumber={data.nextNumber}
+            numbering={data.numbering}
           />
         </CardContent>
       </Card>

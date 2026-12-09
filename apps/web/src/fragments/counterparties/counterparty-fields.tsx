@@ -50,27 +50,35 @@ function CountryField({ form }: { readonly form: CounterpartyForm }) {
 }
 
 /** The fields that say who the counterparty is, by its type (К6): ЕИК and VAT number, country and VAT number, country
- * and registration number, or none for a person. `vatNumberFooter` stands under the VAT number (the check in VIES of the card). */
+ * and registration number, or none for a person. `vatNumberFooter` stands under the VAT number (the check in VIES of the card).
+ * `leading` is a field put first in the same row („Име“ of „Нов контрагент“ in an invoice, INV-226): the row has 3 columns. */
 interface IdFieldsProps {
   readonly form: CounterpartyForm;
   readonly vatNumberFooter?: ReactNode;
   readonly onEikChange?: ((value: string) => void) | undefined;
+  readonly leading?: ReactNode;
 }
 
-export function CounterpartyIdFields({ form, vatNumberFooter, onEikChange }: IdFieldsProps) {
+export function CounterpartyIdFields({ form, vatNumberFooter, onEikChange, leading }: IdFieldsProps) {
   const { type } = form.values;
-  if (!hasField(type, 'eik') && !hasField(type, 'vatNumber') && !hasField(type, 'registrationNumber')) return null;
+  if (leading === undefined && !hasField(type, 'eik') && !hasField(type, 'vatNumber') && !hasField(type, 'registrationNumber')) return null;
   return (
-    <div className="grid items-start gap-4 md:grid-cols-2">
+    <div className={leading === undefined ? 'grid items-start gap-4 md:grid-cols-2' : 'grid items-start gap-4 md:grid-cols-3'}>
+      {leading}
       {hasField(type, 'eik') && <CounterpartyTextField form={form} field="eik" inputMode="numeric" className="font-mono tabular-nums" onValueChange={onEikChange} />}
       {hasField(type, 'country') && <CountryField form={form} />}
       {hasField(type, 'vatNumber') && (
         <div className="flex flex-col gap-2">
-          <CounterpartyTextField form={form} field="vatNumber" className="font-mono tabular-nums" />
+          <CounterpartyTextField
+            form={form}
+            field="vatNumber"
+            className="font-mono tabular-nums"
+            placeholder={type === 'bg_company' ? t('counterparties.optional') : undefined}
+          />
           {vatNumberFooter}
         </div>
       )}
-      {hasField(type, 'registrationNumber') && <CounterpartyTextField form={form} field="registrationNumber" />}
+      {hasField(type, 'registrationNumber') && <CounterpartyTextField form={form} field="registrationNumber" placeholder={t('counterparties.optional')} />}
     </div>
   );
 }
