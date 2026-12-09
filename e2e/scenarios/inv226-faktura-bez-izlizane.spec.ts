@@ -1,5 +1,8 @@
 // INV-226 "Издавам фактура, без да напускам „Нова фактура“: контрагент, номер и мярка във формата": the screens in a
 // real browser against the local stack. The number as the api takes it is in inv226-nomer-vav-fakturata-api.spec.ts.
+// INV-227 changed the form: „+ Добави нов контрагент“ and „+ Нов: „…““ are the first rows of the lists, the form
+// opens with one empty line, and the address of VIES comes in its real shape (К13); its own scenario is
+// inv227-spisaci-pri-klik.spec.ts.
 // Data of the scenarios of M2: Фирма А ЕООД with its bank account and nothing issued, the day of the stack is
 // 30.11.2026; ЕИК 999000113 is Клиент Едно ООД in the fake VIES, 999000145 has no data there.
 import type { Locator, Page } from '@playwright/test';
@@ -42,7 +45,7 @@ const T = {
   chooseIt: 'Избери го', // К8
   unit: 'Мярка', // К9
   vat: 'ДДС', // К9
-  suggestionHint: 'Или продължи: редът се издава с написаното и влиза в „Продукти и услуги“.', // К11
+  newProduct: (typed: string) => `Нов: „${typed}“ · влиза в „Продукти и услуги“ при издаване`, // К11; INV-227 К8
   firstHint: 'Първата фактура започва номерацията', // К12
   firstPlaceholder: 'напр. 0000000001', // К12
   willBe32: 'Ще е 0000000032. Следващите са 0000000033, 0000000034…', // К13
@@ -84,9 +87,9 @@ async function noWindowOneAction(page: Page): Promise<void> {
   expect(await orangeButtons(main(page))).toEqual([S.issue]);
 }
 
-// „Добави ред“, then the text of the line typed and nothing chosen (К10), its unit and its price.
+// Line n, after „Добави ред“ when n > 1 (INV-227 К7), then its text typed and nothing chosen (К10), its unit and price.
 async function typeLine(page: Page, n: number, text: string, unit: string | null, unitPrice: string): Promise<void> {
-  await button(page, S.addLine).click();
+  if (n > 1) await button(page, S.addLine).click();
   const line = lineOf(page, n);
   await lineText(line).fill(text);
   if (unit !== null) {
@@ -126,7 +129,7 @@ test('К20, К1–К3, К7, К9, К10, К12–К19: първата фактур�
   await test.step('К1, К2: „Няма контрагент „999000113““ и „+ Добави нов контрагент“ отварят блок в самата форма', async () => {
     await counterpartyBox(page).fill('999000113');
     await expect(page.getByRole('status').filter({ hasText: T.noCounterparty('999000113') })).toBeVisible();
-    await page.getByRole('button', { name: T.addCounterparty, exact: true }).click();
+    await page.getByRole('option', { name: T.addCounterparty, exact: true }).click();
     await expect(block(page)).toBeVisible();
     await expect(windows(page)).toHaveCount(0);
     await expect(page).toHaveURL(newInvoiceUrl(s.companyId)); // К2: no other page
@@ -138,16 +141,15 @@ test('К20, К1–К3, К7, К9, К10, К12–К19: първата фактур�
     await expect(block(page)).toContainText(T.fromVies);
     await expect(block(page)).toContainText(T.eikVat);
     await expect(blockBox(page, 'Улица')).toHaveValue('ул. Тестова');
-    await expect(blockBox(page, '№')).toHaveValue('5');
-    await expect(blockBox(page, 'Град')).toHaveValue('София');
-    await expect(blockBox(page, 'Пощенски код')).toHaveValue('1000');
+    await expect(blockBox(page, '№')).toHaveValue('5 ет.2'); // INV-227 К13: the real shape of VIES
+    await expect(blockBox(page, 'Град')).toHaveValue('СОФИЯ');
+    await expect(blockBox(page, 'Пощ. код')).toHaveValue('1000');
     await expect(block(page)).toContainText(T.bgCompany);
     await expect(block(page)).toContainText(T.noIbans);
     await expect(block(page).getByRole('button', { name: T.change, exact: true })).toBeVisible();
   });
 
-  await test.step('К9, К10: нов ред е 1 „бр.“; „Разработка на софтуер“ се пише, без да се избира, с „час“ и 1000', async () => {
-    await button(page, S.addLine).click();
+  await test.step('К9, К10: редът (вече там, INV-227 К7) е 1 „бр.“; „Разработка на софтуер“ се пише, без да се избира, с „час“ и 1000', async () => {
     const line = lineOf(page, 1);
     await expect(line.getByRole('textbox', { name: S.quantity, exact: true })).toHaveValue('1');
     await expect(line.getByRole('combobox', { name: T.unit, exact: true })).toHaveText('бр.');
@@ -207,7 +209,6 @@ test('К20, К1–К3, К7, К9, К10, К12–К19: първата фактур�
     await newInvoiceFromSales(page);
     await expect(numberBox(page)).toHaveValue('0000000033');
     await chooseKlientEdno(page);
-    await button(page, S.addLine).click();
     await lineText(lineOf(page, 1)).fill('Разработ');
     await expect(page.getByRole('option', { name: /^Разработка на софтуер · час · 1\s000,00\s€$/ })).toBeVisible();
     await page.getByRole('option', { name: /^Разработка на софтуер/ }).click();
@@ -264,13 +265,13 @@ test('К4, К5, К6, К7, К8: блокът на ръка: ЕИК без VIES, �
 
   await test.step('К4: 999000145: „Няма данни във VIES“, курсорът в празното „Име“, ЕИК остава, адресът празен', async () => {
     await counterpartyBox(page).fill('999000145');
-    await page.getByRole('button', { name: T.addCounterparty, exact: true }).click();
+    await page.getByRole('option', { name: T.addCounterparty, exact: true }).click();
     await expect(block(page)).toContainText(T.viesNoData, { timeout: 10_000 });
     await expect(blockBox(page, 'Име')).toBeFocused();
     await expect(blockBox(page, 'Име')).toHaveValue('');
     await expect(blockBox(page, 'ЕИК')).toHaveValue('999000145');
     await expect(blockBox(page, 'ДДС номер')).toHaveValue('');
-    for (const field of ['Улица', '№', 'Град', 'Пощенски код']) await expect(blockBox(page, field)).toHaveValue('');
+    for (const field of ['Улица', '№', 'Град', 'Пощ. код']) await expect(blockBox(page, field)).toHaveValue('');
   });
 
   await test.step('К8: „Издай“ с празни име, улица и град: „Задължително поле“ под тях, нищо не се издава', async () => {
@@ -291,7 +292,7 @@ test('К4, К5, К6, К7, К8: блокът на ръка: ЕИК без VIES, �
 
   await test.step('К5: „Acme Inc.“ дава четирите вида с „Българска фирма“ и името; извън ЕС са Име, Държава, Регистров номер', async () => {
     await counterpartyBox(page).fill('Acme Inc.');
-    await page.getByRole('button', { name: T.addCounterparty, exact: true }).click();
+    await page.getByRole('option', { name: T.addCounterparty, exact: true }).click();
     const kinds = block(page).getByRole('group', { name: T.type, exact: true }).getByRole('button');
     await expect(kinds).toHaveText([...T.types]);
     await expect(kinds.first()).toHaveAttribute('aria-pressed', 'true');
@@ -333,12 +334,12 @@ test('К8, К11, К21: съществуващ контрагент от блок
   await page.goto(newInvoiceUrl(s.companyId));
   await expect(heading(page, S.newInvoice)).toBeVisible();
 
-  await test.step('К11, К21: „Консулт“ предлага „Консултантски услуги · час · 100,00 €“ с подсказката; стрелка и Enter пълнят реда', async () => {
-    await button(page, S.addLine).click();
+  await test.step('К11, К21: „Консулт“ предлага „Консултантски услуги · час · 100,00 €“ под „Нов: „Консулт““; стрелки и Enter пълнят реда', async () => {
     const line = lineOf(page, 1);
     await lineText(line).fill('Консулт');
     await expect(page.getByRole('option', { name: /^Консултантски услуги · час · 100,00\s€$/ })).toBeVisible();
-    await expect(main(page).getByText(T.suggestionHint, { exact: true })).toBeVisible();
+    await expect(page.getByRole('option').first()).toHaveText(T.newProduct('Консулт')); // INV-227 К8
+    await lineText(line).press('ArrowDown');
     await lineText(line).press('ArrowDown');
     await lineText(line).press('Enter');
     await expect(lineText(line)).toHaveValue('Консултантски услуги');
@@ -348,7 +349,7 @@ test('К8, К11, К21: съществуващ контрагент от блок
 
   await test.step('К21: Esc затваря списъка, после блока „Нов контрагент“', async () => {
     await counterpartyBox(page).fill('Нов клиент');
-    await page.getByRole('button', { name: T.addCounterparty, exact: true }).click();
+    await page.getByRole('option', { name: T.addCounterparty, exact: true }).click();
     await expect(block(page)).toBeVisible();
     await blockBox(page, 'Име').press('Escape');
     await expect(block(page)).toHaveCount(0);
@@ -362,9 +363,11 @@ test('К8, К11, К21: съществуващ контрагент от блок
 
   await test.step('К8: ЕИК на съществуващ контрагент: „Контрагентът вече съществува.“ и „Избери го“ го слага във фактурата', async () => {
     await counterpartyBox(page).fill('Нов клиент');
-    await page.getByRole('button', { name: T.addCounterparty, exact: true }).click();
+    await page.getByRole('option', { name: T.addCounterparty, exact: true }).click();
     await blockBox(page, 'ЕИК').fill('999000113');
-    await expect(blockBox(page, 'Име')).toHaveValue('Клиент Едно ООД', { timeout: 10_000 });
+    // INV-227 К5: what VIES found is shown as the company „от VIES“, the type collapsed.
+    await expect(block(page)).toContainText(T.eikVat, { timeout: 10_000 });
+    await expect(block(page)).toContainText('Клиент Едно ООД');
     await button(page, S.issue).click();
     await issueQuestion(page).getByRole('button', { name: S.issue, exact: true }).click();
     await expect(block(page)).toContainText(T.exists);

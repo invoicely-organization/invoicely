@@ -15,15 +15,17 @@ import type { CounterpartyForm } from './use-counterparty-form';
 interface TextFieldProps extends Omit<ComponentProps<typeof Input>, 'form' | 'value' | 'onChange' | 'type'> {
   readonly form: CounterpartyForm;
   readonly field: Exclude<CounterpartyTextField, 'country'>;
+  /** Another label than the field's own (the short „Пощ. код“ of the block of an invoice). */
+  readonly label?: string | undefined;
   readonly hint?: string | undefined;
   /** In the place of writing the text into the form: the ЕИК of „Нов контрагент“ is also looked up. */
   readonly onValueChange?: ((value: string) => void) | undefined;
 }
 
-export function CounterpartyTextField({ form, field, hint, onValueChange, ...input }: TextFieldProps) {
+export function CounterpartyTextField({ form, field, label, hint, onValueChange, ...input }: TextFieldProps) {
   const change = onValueChange ?? ((value: string) => form.setText(field, value));
   return (
-    <FormField name={field} label={t(`counterparties.field.${field}`)} hint={hint} error={form.errors[field]}>
+    <FormField name={field} label={label ?? t(`counterparties.field.${field}`)} hint={hint} error={form.errors[field]}>
       <Input type="text" autoComplete="off" value={form.values[field]} onChange={(e) => change(e.target.value)} {...input} />
     </FormField>
   );
@@ -86,24 +88,20 @@ export function CounterpartyIdFields({ form, vatNumberFooter, onEikChange, leadi
 interface AddressFieldsProps {
   readonly form: CounterpartyForm;
   readonly title: string;
-  /** The address as VIES gave it, in one line: a hint over the fields, which are typed by hand (К4). */
-  readonly viesAddress?: string | null | undefined;
-  /** The title as a quiet line, not a section label: inside the block „Нов контрагент“ of an invoice (INV-226). */
-  readonly quietTitle?: boolean;
+  /** Inside the block „Нов контрагент“ of an invoice (INV-226): the title as a quiet line, not a section label, and the
+   * short „Пощ. код“ of the approved sketches 2б and 2в, so the four fields stay in one row (INV-227 К13). */
+  readonly inBlock?: boolean;
 }
 
-export function CounterpartyAddressFields({ form, title, viesAddress, quietTitle = false }: AddressFieldsProps) {
+export function CounterpartyAddressFields({ form, title, inBlock = false }: AddressFieldsProps) {
   return (
     <div className="flex flex-col gap-3">
-      {quietTitle ? (
+      {inBlock ? (
         <h3 className="text-sm text-muted-foreground">{title}</h3>
       ) : (
         <SectionLabel asChild>
           <h2>{title}</h2>
         </SectionLabel>
-      )}
-      {viesAddress !== undefined && viesAddress !== null && (
-        <p className="text-sm text-muted-foreground">{t('counterparties.viesAddress', { address: viesAddress })}</p>
       )}
       <div className="grid items-start gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
@@ -113,7 +111,7 @@ export function CounterpartyAddressFields({ form, title, viesAddress, quietTitle
         <div className="md:col-span-2">
           <CounterpartyTextField form={form} field="city" />
         </div>
-        <CounterpartyTextField form={form} field="postalCode" />
+        <CounterpartyTextField form={form} field="postalCode" label={inBlock ? t('counterparties.field.postalCodeShort') : undefined} />
       </div>
     </div>
   );

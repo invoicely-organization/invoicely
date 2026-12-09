@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FieldError } from '@invoicely/shared';
 import { fieldId } from '../../components/form-field';
-import { inDetails, type InvoiceLineValues, type InvoiceValues } from './invoice-values';
+import { inDetails, isUntouched, type InvoiceLineValues, type InvoiceValues } from './invoice-values';
 
 type HeadField = Exclude<keyof InvoiceValues, 'lines'>;
 type LineField = Exclude<keyof InvoiceLineValues, 'key'>;
@@ -40,8 +40,13 @@ export interface InvoiceForm {
   readonly setLine: (index: number, changes: Partial<Omit<InvoiceLineValues, 'key'>>) => void;
   readonly addLine: (line: InvoiceLineValues) => void;
   readonly removeLine: (index: number) => void;
-  /** Every line with the treatment `from` takes `to`: the VAT follows the client (INV-226 К6). */
-  readonly replaceTreatment: (from: string, to: string) => void;
+  /** The lines in place of all of them (INV-227 К10: the untouched ones left out); the errors of the lines go. */
+  readonly setLines: (lines: readonly InvoiceLineValues[]) => void;
+  /**
+   * Every line with the treatment `from`, and every untouched line (INV-227 К7), takes `to`: the VAT follows the client
+   * (INV-226 К6). `from` is null the first time the client is known.
+   */
+  readonly replaceTreatment: (from: string | null, to: string) => void;
   /** Each error under its field and the focus on the first wrong one (ADR-001 §11); the details open when it is there. */
   readonly showErrors: (fields: readonly FieldError[]) => void;
   readonly clearErrors: () => void;
@@ -93,8 +98,15 @@ export function useInvoiceForm(initial: InvoiceValues): InvoiceForm {
       // The errors are by the place of a line, and the places after the removed one have moved.
       setErrors((prev) => without(prev, (path) => path.startsWith(`${LINES_PATH}.`)));
     },
+    setLines: (lines) => {
+      setValues((prev) => ({ ...prev, lines }));
+      setErrors((prev) => without(prev, (path) => path.startsWith(`${LINES_PATH}.`)));
+    },
     replaceTreatment: (from, to) =>
-      setValues((prev) => ({ ...prev, lines: prev.lines.map((line) => (line.vatTreatmentId === from ? { ...line, vatTreatmentId: to } : line)) })),
+      setValues((prev) => ({
+        ...prev,
+        lines: prev.lines.map((line) => (line.vatTreatmentId === from || isUntouched(line) ? { ...line, vatTreatmentId: to } : line)),
+      })),
     showErrors: (fields) => {
       setErrors(Object.fromEntries(fields.map((field) => [field.path, field.message])));
       if (fields.some((field) => inDetails(field.path))) setDetailsOpen(true);

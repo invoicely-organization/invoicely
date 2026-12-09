@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // INV-111 К11: Combobox, a field for a choice with search: I type, I see up to 20 suggestions from the given function,
-// I choose with the arrows and Enter; it has "Няма резултати" and an optional action "Добави нов".
+// I choose with the arrows and Enter; it has "Няма резултати" and an optional action "Добави нов" (since INV-227 the
+// first row of the list, `addRow`).
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
 // - apps/web/src/components/index.ts exports `Combobox` and the type `ComboboxOption` ({ value: string; label:
 //   string; description?: string }).
 // - Props: `value: ComboboxOption | null`, `onChange(option: ComboboxOption | null)`, `search(query: string, signal?:
-//   AbortSignal): Promise<readonly ComboboxOption[]>`, optional `onAddNew(query: string)`.
+//   AbortSignal): Promise<readonly ComboboxOption[]>`, optional `addRow` ({ label(query), onSelect(query) }).
 // - The text field has role "combobox"; the suggestions have role "option" (WAI-ARIA combobox with a listbox).
 // - The search is called 300 ms after the last letter (as the preview in ADR-001 §5), not when the field gets focus.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -16,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Input } from './input';
 import { applyApiErrors } from './apply-api-errors';
 import { Combobox } from './combobox';
-import type { ComboboxOption } from './combobox';
+import type { ComboboxAddRow, ComboboxOption } from './combobox';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -36,17 +37,17 @@ type Search = (query: string, signal?: AbortSignal) => Promise<readonly Combobox
 function CounterpartyHarness(props: {
   readonly search: Search;
   readonly onChange: (option: ComboboxOption | null) => void;
-  readonly onAddNew?: (query: string) => void;
+  readonly addRow?: ComboboxAddRow;
 }) {
   const [value, setValue] = useState<ComboboxOption | null>(null);
   const onChange = (option: ComboboxOption | null) => {
     props.onChange(option);
     setValue(option);
   };
-  return props.onAddNew === undefined ? (
+  return props.addRow === undefined ? (
     <Combobox value={value} onChange={onChange} search={props.search} />
   ) : (
-    <Combobox value={value} onChange={onChange} search={props.search} onAddNew={props.onAddNew} />
+    <Combobox value={value} onChange={onChange} search={props.search} addRow={props.addRow} />
   );
 }
 
@@ -138,19 +139,18 @@ describe('К11: Combobox', () => {
     expect(screen.queryByText(/Добави нов/)).toBeNull(); // К11: „Добави нов“ е само ако е подадено действие
   });
 
-  test('К11: with no results and an action given, "Добави нов" is under "Няма резултати" and runs the action', async () => {
+  test('К11: with no results and an action given, "Добави нов" is the first row and runs the action with the text typed', async () => {
     const search = vi.fn<Search>(async () => []);
-    const onAddNew = vi.fn<(query: string) => void>();
-    render(<CounterpartyHarness search={search} onChange={vi.fn()} onAddNew={onAddNew} />);
+    const onSelect = vi.fn<(query: string) => void>();
+    render(<CounterpartyHarness search={search} onChange={vi.fn()} addRow={{ label: () => 'Добави нов', onSelect }} />);
     await typeKli(screen.getByRole('combobox'));
     await wait(300);
-    const none = screen.getByText('Няма резултати'); // К11
-    const addNew = screen.getByText('Добави нов'); // К11: под него има „Добави нов“
-    expect(none.compareDocumentPosition(addNew) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // "под него"
+    const addNew = screen.getByRole('option', { name: 'Добави нов' }); // К11: действие „Добави нов“
+    expect(screen.getAllByRole('option')[0]).toBe(addNew); // INV-227 К1: най-отгоре в списъка
     await act(async () => {
       fireEvent.click(addNew);
     });
-    expect(onAddNew).toHaveBeenCalledTimes(1); // "Какво правим": действие „Добави нов“
+    expect(onSelect).toHaveBeenCalledWith('кли'); // "Какво правим": действие „Добави нов“ с написаното
   });
 });
 

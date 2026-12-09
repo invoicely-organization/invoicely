@@ -44,6 +44,17 @@ export function emptyLine(vatTreatmentId: string): InvoiceLineValues {
   return { key: nextKey(), product: null, description: '', unitCode: DEFAULT_UNIT, quantity: DEFAULT_QUANTITY, unitPrice: null, vatTreatmentId };
 }
 
+/** A line as it was added, not touched since (INV-227 К10): no text, product or price, quantity 1, „бр.“. */
+export function isUntouched(line: InvoiceLineValues): boolean {
+  return line.product === null && line.description.trim() === '' && line.unitPrice === null && line.quantity === DEFAULT_QUANTITY && line.unitCode === DEFAULT_UNIT;
+}
+
+/** The lines of the form without the untouched ones (К10); all of them when none has anything in it. */
+export function withoutUntouched(lines: readonly InvoiceLineValues[]): readonly InvoiceLineValues[] {
+  const touched = lines.filter((line) => !isUntouched(line));
+  return touched.length > 0 ? touched : lines;
+}
+
 /** A line takes its text, unit and price from the product chosen for it (INV-226 К11); they stay changeable. */
 export function lineWithProduct(line: InvoiceLineValues, product: Product): InvoiceLineValues {
   return { ...line, product, description: product.name, unitCode: product.unitCode, unitPrice: product.defaultUnitPrice === null ? line.unitPrice : unitPriceWithCents(product.defaultUnitPrice) };
@@ -54,12 +65,16 @@ export function lineWithText(line: InvoiceLineValues, description: string): Invo
   return { ...line, description, product: line.product !== null && line.product.name === description ? line.product : null };
 }
 
-export function newInvoiceValues(today: string, bankAccountId: string | null, requestedNumber: string): InvoiceValues {
-  return { counterparty: null, requestedNumber, issueDate: today, taxEventDate: today, dueDate: null, bankAccountId, note: '', lines: [] };
+/** „Нова фактура“ as it opens: today's dates and one empty line with `lineTreatment` (INV-227 К7). */
+export function newInvoiceValues(today: string, bankAccountId: string | null, requestedNumber: string, lineTreatment: string): InvoiceValues {
+  return { counterparty: null, requestedNumber, issueDate: today, taxEventDate: today, dueDate: null, bankAccountId, note: '', lines: [emptyLine(lineTreatment)] };
 }
 
-/** A saved draft as the values of the form; `products` are the products of its lines, by id. */
-export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<string, Product>): InvoiceValues {
+/**
+ * A saved draft as the values of the form; `products` are the products of its lines, by id. A draft without lines opens
+ * with one empty line with `lineTreatment` (INV-227 К7).
+ */
+export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<string, Product>, lineTreatment: string): InvoiceValues {
   const { counterparty, counterpartyId } = invoice;
   return {
     counterparty:
@@ -72,19 +87,36 @@ export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<st
     dueDate: invoice.dueDate,
     bankAccountId: invoice.bankAccountId,
     note: invoice.note ?? '',
-    lines: invoice.lines.map((line) => ({
-      key: nextKey(),
-      product: line.productId === null ? null : (products.get(line.productId) ?? null),
-      description: line.description,
-      unitCode: line.unitCode,
-      quantity: line.quantity,
-      unitPrice: unitPriceWithCents(line.unitPrice),
-      vatTreatmentId: line.vatTreatmentId,
-    })),
+    lines:
+      invoice.lines.length === 0
+        ? [emptyLine(lineTreatment)]
+        : invoice.lines.map((line) => ({
+            key: nextKey(),
+            product: line.productId === null ? null : (products.get(line.productId) ?? null),
+            description: line.description,
+            unitCode: line.unitCode,
+            quantity: line.quantity,
+            unitPrice: unitPriceWithCents(line.unitPrice),
+            vatTreatmentId: line.vatTreatmentId,
+          })),
   };
 }
 
-/** The values as the body of a draft. A field left empty goes as it is: the schema of the contract names it. */
+function lineBodyOf(line: InvoiceLineValues): InvoiceDraft['lines'][number] {
+  return {
+    productId: line.product?.id ?? null,
+    description: line.description,
+    unitCode: line.unitCode,
+    quantity: line.quantity ?? '',
+    unitPrice: line.unitPrice ?? '',
+    vatTreatmentId: line.vatTreatmentId,
+  };
+}
+
+/**
+ * The values as the body of a draft. A field left empty goes as it is: the schema of the contract names it. An
+ * untouched line is left out (INV-227 К10).
+ */
 export function draftOf(values: InvoiceValues): InvoiceDraft {
   return {
     counterpartyId: values.counterparty?.id ?? null,
@@ -95,15 +127,15 @@ export function draftOf(values: InvoiceValues): InvoiceDraft {
     currency: INVOICE_CURRENCY,
     bankAccountId: values.bankAccountId,
     note: values.note.trim() === '' ? null : values.note,
-    lines: values.lines.map((line) => ({
-      productId: line.product?.id ?? null,
-      description: line.description,
-      unitCode: line.unitCode,
-      quantity: line.quantity ?? '',
-      unitPrice: line.unitPrice ?? '',
-      vatTreatmentId: line.vatTreatmentId,
-    })),
+    lines: values.lines.filter((line) => !isUntouched(line)).map(lineBodyOf),
   };
+}
+
+/** What „Издай“ checks (К10): the draft, and a lone untouched line in it, so the check says what it lacks under it. */
+export function issueCheckOf(values: InvoiceValues): InvoiceDraft {
+  const draft = draftOf(values);
+  const lone = values.lines[0];
+  return draft.lines.length === 0 && lone !== undefined ? { ...draft, lines: [lineBodyOf(lone)] } : draft;
 }
 
 /** What stops a draft from being saved: the errors of the contract for it, by field. */

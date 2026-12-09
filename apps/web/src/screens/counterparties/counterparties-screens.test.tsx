@@ -57,12 +57,12 @@ const T = {
   noMatch: 'Няма контрагенти по търсенето', // К2
   newTitle: 'Нов контрагент', // К3
   eik: 'ЕИК',
-  eikHint: 'Името и ДДС номерът идват от VIES.', // К3
+  eikHint: 'Името, ДДС номерът и адресът идват от VIES.', // К3; INV-227 К5
   notBg: 'Не е българска фирма', // К3
   save: 'Запиши',
   fromVies: 'от VIES', // К4
   addressTitle: 'Адрес за фактурата', // К4
-  viesAddress: 'От VIES: ул. Тестова 5, 1000 София', // К4
+  addressFromVies: 'Адрес за фактурата, от VIES · можеш да го промениш', // INV-227 К13
   change: 'Промени вид, име, латиница, сметки', // К4
   added: 'Клиент Едно ООД е добавен.', // К8
   invalidEik: 'Невалиден ЕИК', // К5
@@ -389,14 +389,15 @@ describe('„Нов контрагент“', () => {
     expect(main().queryByText(T.addressTitle)).toBeNull();
   });
 
-  test('К4: ЕИК 999000113 brings „Клиент Едно ООД“ „от VIES“ and „ДДС BG999000113“, the four address fields under „От VIES: …“, the rest collapsed', async () => {
+  test('К4, INV-227 К13: ЕИК 999000113 brings „Клиент Едно ООД“ „от VIES“, „ДДС BG999000113“ and the address of VIES in the four fields, the rest collapsed', async () => {
     await newFromVies();
     expect(main().getByText('Клиент Едно ООД')).toBeTruthy();
     expect(main().getByText(T.fromVies)).toBeTruthy();
     expect(main().getByText('ДДС BG999000113')).toBeTruthy();
-    expect(main().getByText(T.addressTitle)).toBeTruthy();
-    expect(main().getByText(T.viesAddress)).toBeTruthy();
-    for (const label of [T.street, T.streetNumber, T.city, T.postalCode]) expect((field(label) as HTMLInputElement).value).toBe('');
+    expect(main().getByText(T.addressFromVies)).toBeTruthy();
+    // „ул. Тестова  №5 ет.2 обл.СОФИЯ, гр.СОФИЯ 1000“, as the real VIES gives it; the region does not go in.
+    const expected = { [T.street]: 'ул. Тестова', [T.streetNumber]: '5 ет.2', [T.city]: 'СОФИЯ', [T.postalCode]: '1000' };
+    for (const [label, value] of Object.entries(expected)) expect((field(label) as HTMLInputElement).value, label).toBe(value);
     // „вид българска фирма · без име на латиница · без банкови сметки · не е свързано лице“
     const summary = main().getByRole('group', { name: /детайли/i });
     const text = (summary.textContent ?? '').replace(/\s+/g, ' ');

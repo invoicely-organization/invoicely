@@ -120,7 +120,7 @@ function InvoiceLine({ companyId, index, line, treatments, errors, netCents, onC
       </FormField>
       <div className="md:col-span-2">
         <FormField name={linePath(index, 'unitPrice')} label={t('invoices.line.unitPrice')} error={errors[linePath(index, 'unitPrice')]} labelInHead>
-          <DecimalInput value={line.unitPrice} onChange={(unitPrice) => onChange({ unitPrice })} />
+          <DecimalInput value={line.unitPrice} onChange={(unitPrice) => onChange({ unitPrice })} placeholder={t('invoices.line.unitPricePlaceholder')} />
         </FormField>
       </div>
       <div className="md:col-span-2">

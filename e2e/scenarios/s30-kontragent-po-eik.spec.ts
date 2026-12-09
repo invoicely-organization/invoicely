@@ -29,16 +29,21 @@ test('S-30 Контрагент по ЕИК с данните от VIES; дуб�
     await expect(saveButton(page)).toBeDisabled();
   });
 
-  await test.step('3. ЕИК 999000113: „Клиент Едно ООД“ „от VIES“, ДДС BG999000113, адресът от VIES е подсказка', async () => {
+  await test.step('3. ЕИК 999000113: „Клиент Едно ООД“ „от VIES“, ДДС BG999000113, адресът от VIES е в полетата', async () => {
     await box(page, K.eik).fill('999000113');
     await expect(main(page).getByText('Клиент Едно ООД', { exact: true })).toBeVisible(); // К4
     await expect(main(page).getByText(K.fromVies, { exact: true })).toBeVisible(); // К4
     await expect(main(page).getByText('ДДС BG999000113', { exact: true })).toBeVisible(); // К4
-    await expect(main(page).getByText(K.viesAddress, { exact: true })).toBeVisible(); // К4
+    await expect(main(page).getByText(K.addressFromVies, { exact: true })).toBeVisible(); // INV-227 К13
+    // „ул. Тестова  №5 ет.2 обл.СОФИЯ, гр.СОФИЯ 1000“, as the real VIES gives it (INV-227 К13).
+    await expect(box(page, K.street)).toHaveValue('ул. Тестова');
+    await expect(box(page, K.streetNumber)).toHaveValue('5 ет.2');
+    await expect(box(page, K.city)).toHaveValue('СОФИЯ');
+    await expect(box(page, K.postalCode)).toHaveValue('1000');
     await expect(main(page).getByRole('button', { name: K.change, exact: true })).toBeVisible(); // К4
   });
 
-  await test.step('4. Попълвам адреса и натискам „Запиши“ два пъти бързо: картата на Клиент Едно ООД; един ред', async () => {
+  await test.step('4. Променям адреса и натискам „Запиши“ два пъти бързо: картата на Клиент Едно ООД; един ред', async () => {
     await fillAddress(page, { street: 'ул. Тестова', streetNumber: '5', city: 'София', postalCode: '1000' });
     await saveButton(page).dblclick();
     await expect(title(page, 'Клиент Едно ООД')).toBeVisible(); // К8

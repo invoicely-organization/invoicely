@@ -81,9 +81,10 @@ export async function chooseCounterparty(page: Page, typed: string, name: string
   await page.getByRole('option', { name: new RegExp(`^${name}`) }).click();
 }
 
-// „Добави ред“, then the product by its name; the line takes its description, unit and price from it.
+// Line n, after „Добави ред“ when n > 1 („Нова фактура“ opens with one empty line, INV-227 К7), then the product by its
+// name; the line takes its description, unit and price from it.
 export async function addLine(page: Page, n: number, typed: string, product: string | RegExp, quantity: string, unitPrice?: string): Promise<void> {
-  await button(page, S.addLine).click();
+  if (n > 1) await button(page, S.addLine).click();
   const line = lineOf(page, n);
   await line.getByRole('combobox', { name: S.product, exact: true }).fill(typed);
   await page.getByRole('option', { name: product }).click();

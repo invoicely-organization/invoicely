@@ -325,7 +325,7 @@ describe('The mock of GET /registry/eik/{eik}', () => {
       eik: '999000113',
       valid: true,
       vatNumber: 'BG999000113',
-      vies: { status: 'found', name: 'Клиент Едно ООД', address: 'ул. Тестова 5, 1000 София' },
+      vies: { status: 'found', name: 'Клиент Едно ООД', address: 'ул. Тестова  №5 ет.2 обл.СОФИЯ, гр.СОФИЯ 1000' },
     }); // INV-138 К4; M2 S-30 step 3
     expect(responseIssues(registryRoute('GET', REGISTRY_EIK), status, body)).toEqual([]);
   });

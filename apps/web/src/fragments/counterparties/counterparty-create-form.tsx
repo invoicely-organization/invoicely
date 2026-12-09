@@ -120,7 +120,7 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
             <CounterpartyTextField form={form} field="name" hint={nameHint} />
             <CounterpartyTextField form={form} field="nameLatin" placeholder={t('counterparties.optional')} />
           </div>
-          <CounterpartyAddressFields form={form} title={t('counterparties.address')} viesAddress={fromVies?.address} />
+          <CounterpartyAddressFields form={form} title={t('counterparties.address')} />
           <CounterpartyIbans form={form} />
           <RelatedPartyCheckbox form={form} />
           {fromVies !== null && (
@@ -162,7 +162,7 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
                   <p className="font-mono text-sm text-muted-foreground">{t('counterparties.vatLine', { vatNumber: values.vatNumber })}</p>
                 )}
               </div>
-              <CounterpartyAddressFields form={form} title={t('counterparties.invoiceAddress')} viesAddress={fromVies.address} />
+              <CounterpartyAddressFields form={form} title={fromVies.address === null ? t('counterparties.invoiceAddress') : t('counterparties.invoiceAddressFromVies')} />
               <CounterpartyDetailsSummary
                 values={values}
                 withType

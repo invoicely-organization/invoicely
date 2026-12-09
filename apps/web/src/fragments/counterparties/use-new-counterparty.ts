@@ -10,7 +10,6 @@ import { pickedOf, type PickedCounterparty } from './counterparty-picker';
 import { emptyValues, fieldErrorsOfValues, type CounterpartyValues } from './counterparty-values';
 import { useCounterpartyCreate, type FromVies } from './use-counterparty-create';
 import { useCounterpartyForm, type CounterpartyForm } from './use-counterparty-form';
-import { addressPartsOf } from './vies-address';
 
 // What the counterparty is shown by while „Промени“ is closed: the name and the numbers of VIES, or the fields.
 const ID_FIELDS: readonly string[] = ['name', 'eik', 'vatNumber', 'country', 'registrationNumber'];
@@ -30,6 +29,8 @@ export interface NewCounterparty {
   readonly viesStatus: 'not_found' | 'unavailable' | null;
   /** The counterparty with the same ЕИК or VAT number already in „Контрагенти“ (К8). */
   readonly existingId: string | null;
+  /** Opened from an empty „Контрагент“, the block asks only for the type and the ЕИК until VIES answers (INV-227 К5). */
+  readonly askingEik: boolean;
   /** The block opens with what was typed in „Контрагент“ (К2): digits are the ЕИК, anything else the name. */
   readonly start: (typed: string) => void;
   /** „Откажи“ (К7): nothing is kept. */
@@ -49,14 +50,16 @@ function missingAddress(values: CounterpartyValues): FieldError[] {
   return INVOICE_ADDRESS.filter((field) => values[field].trim() === '').map((field) => ({ path: field, code: 'REQUIRED', message: REQUIRED_FIELD_MESSAGE }));
 }
 
-// „Нов контрагент“ inside „Нова фактура“ (INV-226 К2–К8): the state of the block, and the lookup in VIES and the write
-// of „Нов контрагент“ of INV-223 (`useCounterpartyCreate`), when the invoice is issued or saved. Its fields are those of
-// INV-223; only the invoice address is also required here, and the address VIES gave is put into its fields.
+// „Нов контрагент“ inside „Нова фактура“ (INV-226 К2–К8, INV-227 К5): the state of the block, and the lookup in VIES and
+// the write of „Нов контрагент“ of INV-223 (`useCounterpartyCreate`, which also puts the address VIES gave into its
+// fields), when the invoice is issued or saved. Its fields are those of INV-223; only the invoice address is also
+// required here.
 export function useNewCounterparty(companyId: string): NewCounterparty {
   const [isOpen, setOpen] = useState(false);
+  const [onlyEik, setOnlyEik] = useState(false);
   const form = useCounterpartyForm(emptyValues('bg_company'), (field) => ID_FIELDS.includes(field));
   const { values } = form;
-  const create = useCounterpartyCreate(companyId, form, fillAddress);
+  const create = useCounterpartyCreate(companyId, form, afterVies);
   const { vies, fromVies, existingId } = create;
   const inFlight = useRef(false);
   const viesStatus = vies === null || vies.status === 'found' ? null : vies.status;
@@ -66,20 +69,22 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
     requestAnimationFrame(() => document.getElementById(fieldId('name'))?.focus());
   }
 
-  // К3: the address VIES gave, split into its fields; without data in VIES the name is typed first (К4).
-  function fillAddress(found: EikFound): void {
-    if (found.vies.status !== 'found' || found.vies.name === null) return focusName();
-    const address = found.vies.address === null ? null : addressPartsOf(found.vies.address);
-    if (address === null) return;
-    for (const [field, value] of Object.entries(address) as [keyof typeof address, string][]) form.setText(field, value);
+  // Once VIES answered, the block shows the company it found, its address in the fields and the type collapsed in a line
+  // (INV-227 К5, К13); without data in VIES the fields are typed by hand, the name first (INV-226 К4).
+  function afterVies(found: EikFound): void {
+    setOnlyEik(false);
+    form.setDetailsOpen(false);
+    if (found.vies.status !== 'found' || found.vies.name === null) focusName();
   }
 
   function start(typed: string): void {
     const text = typed.trim();
     const digits = DIGITS.test(text);
     form.reset({ ...emptyValues('bg_company'), ...(digits ? { eik: text } : { name: text }) });
-    // Typed as a name, the block asks for the type first (К5); an ЕИК is a Bulgarian company until „Промени“.
+    // Typed as a name, the block asks for the type first (К5); an ЕИК is a Bulgarian company until „Промени“. From an
+    // empty field it asks for the type and the ЕИК alone (INV-227 К5).
     form.setDetailsOpen(!digits);
+    setOnlyEik(text === '');
     create.forgetExisting();
     setOpen(true);
     create.lookup(digits ? text : '');
@@ -90,6 +95,7 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
     form.reset(emptyValues('bg_company'));
     form.setDetailsOpen(false);
     create.forgetExisting();
+    setOnlyEik(false);
     setOpen(false);
   }
 
@@ -134,6 +140,7 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
     fromVies,
     viesStatus,
     existingId,
+    askingEik: onlyEik && values.type === 'bg_company',
     start,
     close,
     chooseType: create.chooseType,
