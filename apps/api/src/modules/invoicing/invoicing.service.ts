@@ -6,6 +6,8 @@ import {
   type SequenceKind,
   type SetStartNumber,
   START_NUMBER_REQUIRED_MESSAGE,
+  refusedNumberMessage,
+  sequenceNumberOf,
   startNumberAlreadySetMessage,
   startNumberTooLowMessage,
 } from '@invoicely/shared';
@@ -13,7 +15,7 @@ import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
-import { sequenceOf } from './invoicing.queries.js';
+import { readSequence } from './invoicing.queries.js';
 import * as repository from './invoicing.repository.js';
 
 // The message of a 409 VERSION_CONFLICT of a sequence, the one the mocks of INV-160 answer.
@@ -27,6 +29,13 @@ function bgDay(at: Date): string {
 
 function versionConflict(current: NumberSequence): AppError {
   return new AppError({ code: 'VERSION_CONFLICT', status: 409, message: VERSION_CONFLICT_MESSAGE, details: { current } });
+}
+
+// The issuing holds the lock of the sequence, so its row cannot change between the read and the write.
+const CHANGED_UNDER_LOCK = 'invoicing: a sequence changed under its lock';
+
+function numberNotAfterLast(message: string): AppError {
+  return new AppError({ code: 'NUMBER_NOT_AFTER_LAST', status: 422, message });
 }
 
 // The number sequences of a company (INV-162; ADR-009): the only writer of number_sequences and issued_numbers
@@ -43,7 +52,9 @@ export class InvoicingService {
   async list(user: AuthUser, companyId: string): Promise<{ items: NumberSequence[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const rows = await repository.listSequences(tx);
-      const items = SEQUENCE_KINDS.map((kind) => sequenceOf(kind, rows.find((row) => row.kind === kind) ?? null));
+      const items = await Promise.all(
+        SEQUENCE_KINDS.map((kind) => readSequence(tx, kind, rows.find((row) => row.kind === kind) ?? null)),
+      );
       return { items, nextCursor: null };
     });
   }
@@ -60,7 +71,7 @@ export class InvoicingService {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       await repository.lockSequence(tx, kind);
       const row = await repository.findSequence(tx, kind);
-      const current = sequenceOf(kind, row);
+      const current = await readSequence(tx, kind, row);
       if (row !== null && row.startNumberSetAt !== null) {
         const message = startNumberAlreadySetMessage(bgDay(row.startNumberSetAt));
         throw new AppError({ code: 'START_NUMBER_ALREADY_SET', status: 409, message });
@@ -71,18 +82,53 @@ export class InvoicingService {
         const message = startNumberTooLowMessage(current.lastNumber);
         throw new AppError({ code: 'START_NUMBER_TOO_LOW', status: 422, message });
       }
-      const id = row?.id ?? uuidV7(at.getTime());
-      if (row === null) {
-        await repository.insertStartedSequence(tx, { id, kind, startNumber, at });
-      } else if (!(await repository.startSequence(tx, { id, version: row.version, startNumber, at }))) {
-        throw versionConflict(current);
-      }
-      const started = sequenceOf(kind, await repository.findSequence(tx, kind));
-      if (started.nextNumber !== null) {
-        await repository.recordStartNumberSet(tx, { sequenceId: id, kind, startNumber: started.nextNumber });
-      }
-      return started;
+      if (!(await this.start(tx, kind, row, startNumber, at))) throw versionConflict(current);
+      return readSequence(tx, kind, await repository.findSequence(tx, kind));
     });
+  }
+
+  // The number of a document at its „Издай“ (ADR-009 §2, §4; INV-226 К12–К16), in the transaction of the issuing: the
+  // number written in the document when it is after the last one, else the next one. The first document starts the
+  // sequence, with its number or with the suggestion, the number after the largest known one (К12). A number not after
+  // the last one: 422 NUMBER_NOT_AFTER_LAST (К15). A jump forward is taken (К16).
+  async takeIssueNumber(tx: CompanyTx, kind: SequenceKind, requested: string | null): Promise<string> {
+    const at = this.clock.now();
+    // Every taking of the sequence waits here for the one before it (the lock is the issuing's own, taken again), so of
+    // two documents with the same number at once the second reads the number of the first.
+    await repository.lockSequence(tx, kind);
+    const row = await repository.findSequence(tx, kind);
+    const started = row !== null && row.startNumberSetAt !== null;
+    // The first number the sequence can give: the next one, or, before the first document, the one after every known.
+    const next = started ? row.afterCounter : (row?.afterLargestKnown ?? sequenceNumberOf('1'));
+    const refusal = requested === null ? null : refusedNumberMessage(row?.largestKnown ?? null, next, requested);
+    if (refusal !== null) throw numberNotAfterLast(refusal);
+    // The first invoice starts the sequence with its number, or with the suggestion when none is written.
+    if (!started && !(await this.start(tx, kind, row, Number(requested ?? next), at))) throw new Error(CHANGED_UNDER_LOCK);
+    const number =
+      requested === null
+        ? await repository.takeNextNumber(tx, kind, at)
+        : await repository.takeNumberAfterLast(tx, kind, sequenceNumberOf(requested), at);
+    if (number === null) throw new Error(CHANGED_UNDER_LOCK);
+    return number;
+  }
+
+  // Sets the start number of a sequence that has none (ADR-009 §4), with its event in the audit (INV-162 К11): the
+  // first document gets it. False when the row of the sequence is not at the version it was read with.
+  private async start(
+    tx: CompanyTx,
+    kind: SequenceKind,
+    row: repository.SequenceRow | null,
+    startNumber: number,
+    at: Date,
+  ): Promise<boolean> {
+    const id = row?.id ?? uuidV7(at.getTime());
+    if (row === null) {
+      await repository.insertStartedSequence(tx, { id, kind, startNumber, at });
+    } else if (!(await repository.startSequence(tx, { id, version: row.version, startNumber, at }))) {
+      return false;
+    }
+    await repository.recordStartNumberSet(tx, { sequenceId: id, kind, startNumber: sequenceNumberOf(String(startNumber)) });
+    return true;
   }
 
   // The next number of the sequence, as 10 digits (ADR-009 §2; К7, К8). Called only by the issuing of a document, in

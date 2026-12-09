@@ -197,19 +197,25 @@ the habits that keep a review to one round.
     `SEQUENCE_KINDS`; a sequence has a row in `number_sequences` only once its start number is set or it knows a
     number, and without a row it is answered as not set, version 1; the start number is set once, 409
     `START_NUMBER_ALREADY_SET`, and above every number of the sequence in `issued_numbers`, 422
-    `START_NUMBER_TOO_LOW`; the audit event `number_sequence.start_number_set`), `InvoicingService.takeNumber(tx,
+    `START_NUMBER_TOO_LOW`; the audit event `number_sequence.start_number_set`; INV-226: `lastIssueDate`, the date of
+    issue of the document of the last number, read through `documentsQueries.getIssueDate`), `InvoicingService.takeNumber(tx,
     kind)` for the issuing (the next number as 10 digits by `UPDATE ... RETURNING` in the transaction of the caller;
-    422 `START_NUMBER_REQUIRED` without a start number), and `invoicingQueries.getSequence`, `lastIssued`. A row of
+    422 `START_NUMBER_REQUIRED` without a start number), `InvoicingService.takeIssueNumber(tx, kind, requested)` for an
+    invoice (INV-226; ADR-009 §4 since 09.12.2026: the number written in it only forward, `UPDATE ... SET last_number =
+    n WHERE last_number < n`, else 422 `NUMBER_NOT_AFTER_LAST`; a jump forward is taken; without one the next number;
+    the first invoice starts the sequence with its number or the suggestion), and `invoicingQueries.getSequence`,
+    `readSequence`, `lastIssued`. A row of
     `issued_numbers` is never deleted: app_api has no DELETE and the trigger `no_delete` of migration 0029 refuses
     every role. The issued invoices (INV-219, `IssuedInvoicesService` of `modules/invoicing`; the contract is
     `issued-invoices.ts`): the routes `listIssuedInvoices` (the drafts first, then by number, the largest first, 100 a
     page, with `totals` of the issued ones), `createIssuedInvoice` and `updateIssuedInvoice` (a draft, saved as it is,
     the whole of it at every save), `previewIssuedInvoice` (the sums, nothing written), `getIssuedInvoice`,
-    `issueInvoice` and `getIssuedInvoicePdf` under `/companies/{companyId}/issued-invoices`. „Издай“ is one
+    `issueInvoice` and `getIssuedInvoicePdf` under `/companies/{companyId}/issued-invoices`. A draft keeps the number
+    written in „Фактура №“ as `requestedNumber` (10 digits, `documents.requested_number` of migration 0039). „Издай“ is one
     transaction under the lock of the sequence: the draft by `issuableInvoiceSchema` (400), the date not in the future
     (400 `DATE_IN_FUTURE`), the data of the company and of the counterparty (422 `ISSUER_DATA_MISSING`,
-    `COUNTERPARTY_DATA_MISSING`), the start number (422), the date not before the one of the last number (422
-    `INVOICE_DATE_OUT_OF_ORDER`), then the next number with its row in `issued_numbers`, the snapshots of the two sides
+    `COUNTERPARTY_DATA_MISSING`), the date not before the one of the last number (422
+    `INVOICE_DATE_OUT_OF_ORDER`), then its number (`takeIssueNumber`) with its row in `issued_numbers`, the snapshots of the two sides
     and the job `invoicing.pdf` (`Jobs.enqueueDocumentPdf`); an issued invoice answers 409 `ALREADY_ISSUED` to a change
     or a second „Издай“. The sums are `invoiceTotals` of `@invoicely/domain/vat`. The handler of the queue
     (`invoicing.jobs.ts`) draws the PDF (`invoice-pdf.ts`: pdfkit and the font of `apps/api/assets/fonts`), keeps it
@@ -338,6 +344,8 @@ the habits that keep a review to one round.
   in "Договор" tasks (README, "Договор"). The counterparties (INV-132, `counterparties.ts`): the schemas, the rules the
   api and the mock share (`counterpartyAfterChanges` for a PATCH, `counterpartyIdTypeOf`, `counterpartyTypeOf`,
   `counterpartySearchTerms` with the transliteration of `transliteration.ts`), the countries of the EU (`countries.ts`).
+  The numbers of a sequence (`sequences.ts`): `sequenceNumberOf` (a written number as 10 digits) and, INV-226,
+  `skippedNumbers` (the numbers a number written in an invoice skips, for the warning of the form).
 - `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, a thin pipe
   over the zod schema; its 400 is `validationFailedOf`, whose `details.fields` are `fieldErrorsOf` of the contract, as
   the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a

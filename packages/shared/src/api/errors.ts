@@ -33,6 +33,8 @@ export const ERROR_CODES = [
   'START_NUMBER_ALREADY_SET',
   'START_NUMBER_TOO_LOW',
   'START_NUMBER_REQUIRED',
+  // INV-226: the number written in an invoice is not after the last issued one (ADR-009 §4).
+  'NUMBER_NOT_AFTER_LAST',
   // INV-133: the upload of a document. The first five are field codes, in `details.fields` of VALIDATION_FAILED; the
   // file is not in Storage yet; the file already has a document (with `details.documentId`).
   'UNSUPPORTED_FILE_TYPE',
@@ -128,6 +130,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   AI_OFF: 422,
   START_NUMBER_TOO_LOW: 422,
   START_NUMBER_REQUIRED: 422,
+  NUMBER_NOT_AFTER_LAST: 422,
   FILE_NOT_UPLOADED: 422,
   START_DATE_LOCKED: 422,
   BANK_ACCOUNT_FIELD_LOCKED: 422,

@@ -20,6 +20,7 @@ export type GetIssuedInvoice200 = {
   id: string;
   status: GetIssuedInvoice200Status;
   number: string | null;
+  requestedNumber: string | null;
   counterpartyId: string | null;
   counterparty: GetIssuedInvoice200Counterparty;
   issuer: GetIssuedInvoice200Issuer;

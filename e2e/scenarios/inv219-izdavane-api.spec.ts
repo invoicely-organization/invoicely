@@ -310,12 +310,3 @@ test('К14: Иван of „Кантора Б“ gets 403 „Нямаш дост�
     expect(errorOf(r)).toMatchObject({ code: 'FORBIDDEN', message: INV.noAccess });
   }
 });
-
-test('without a start number „Запази чернова“ works and „Издай“ answers 422 START_NUMBER_REQUIRED', async ({ kantora }) => {
-  const s = await salesFirm(kantora, null);
-  const draft = await createDraft(s);
-  const r = await issueInvoice(s.token, s.companyId, draft.id, draft.version);
-  expect(r.status).toBe(422);
-  expect(errorOf(r)).toMatchObject({ code: 'START_NUMBER_REQUIRED', message: INV.startNumberRequired });
-  expect((await documentRowsOf(s.companyId))[0]).toMatchObject({ status: 'draft', number: null });
-});

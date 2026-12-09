@@ -1,0 +1,2 @@
+ALTER TABLE "app"."documents" ADD COLUMN "requested_number" text;--> statement-breakpoint
+ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_requested_number_check" CHECK ("requested_number" ~ '^[0-9]{10}$');

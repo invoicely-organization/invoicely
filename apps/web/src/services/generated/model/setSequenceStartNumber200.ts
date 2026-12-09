@@ -11,6 +11,7 @@ export type SetSequenceStartNumber200 = {
   kind: SetSequenceStartNumber200Kind;
   startNumberSetAt: string | null;
   lastNumber: string | null;
+  lastIssueDate: string | null;
   nextNumber: string | null;
   suggestedStartNumber: string | null;
   /**

@@ -34,7 +34,7 @@ import {
   NOT_ISSUED_MESSAGE,
   type SaveIssuedInvoice,
   type SequenceKind,
-  START_NUMBER_REQUIRED_MESSAGE,
+  sequenceNumberOf,
   type UpdateIssuedInvoice,
   VALIDATION_FAILED_MESSAGE,
   VAT_TREATMENT_NOT_ALLOWED_MESSAGE,
@@ -60,8 +60,8 @@ import { type IssuedDocument, type IssuedDraft, IssuedDocumentsService, document
 import { FilesService, filesQueries } from '../files/index.js';
 import { type InvoicePdfData, renderInvoicePdf } from './invoice-pdf.js';
 import { type IssuerSnapshot, type PartySnapshot, issuerSnapshotSchema, partySnapshotSchema } from './invoice-snapshots.js';
-import { sequenceOf } from './invoicing.queries.js';
 import * as repository from './invoicing.repository.js';
+import { InvoicingService } from './invoicing.service.js';
 
 // An invoice is a document of kind `invoice` and takes its number from the sequence of the invoices (ADR-009 §1).
 const KIND: DocumentKind = 'invoice';
@@ -123,6 +123,7 @@ function inputOf(document: IssuedDocument): SaveIssuedInvoice {
       unitPrice: line.unitPrice,
       vatTreatmentId: line.vatTreatmentId,
     })),
+    requestedNumber: document.requestedNumber,
   };
 }
 
@@ -137,6 +138,7 @@ export class IssuedInvoicesService {
     private readonly jobs: Jobs,
     private readonly documents: IssuedDocumentsService,
     private readonly files: FilesService,
+    private readonly invoicing: InvoicingService,
   ) {}
 
   // GET /companies/{companyId}/issued-invoices (К7): the drafts first, then the issued ones by number, the largest
@@ -209,8 +211,9 @@ export class IssuedInvoicesService {
   }
 
   // POST /companies/{companyId}/issued-invoices/{invoiceId}/issue with Idempotency-Key (ADR-009 §2; К5, К8–К13): one
-  // transaction checks the draft, takes the next number under the lock of the sequence, writes the snapshots of the two
-  // sides and sends the job of the PDF. A check that fails leaves the draft as it was and takes no number.
+  // transaction checks the draft, takes its number under the lock of the sequence (the one written in it, else the next
+  // one; INV-226), writes the snapshots of the two sides and sends the job of the PDF. A check that fails leaves the
+  // draft as it was and takes no number.
   async issue(user: AuthUser, companyId: string, id: string, input: IssueInvoice, key: string): Promise<unknown> {
     const at = this.clock.now();
     const action = `POST /companies/${companyId}/issued-invoices/${id}/issue`;
@@ -234,15 +237,11 @@ export class IssuedInvoicesService {
         const issuerSnapshot = await this.issuerSnapshot(tx, saved.bankAccountId);
         const counterpartySnapshot = await this.counterpartySnapshot(tx, saved.counterpartyId);
 
-        const sequence = sequenceOf(SEQUENCE, await repository.findSequence(tx, SEQUENCE));
-        if (sequence.nextNumber === null) {
-          throw new AppError({ code: 'START_NUMBER_REQUIRED', status: 422, message: START_NUMBER_REQUIRED_MESSAGE });
-        }
         await this.refuseDateBeforeLast(tx, saved.issueDate);
 
         if (!(await this.documents.changeDraft(tx, id, before.version, draft))) throw notFound();
-        const number = await repository.takeNextNumber(tx, SEQUENCE, at);
-        if (number === null) throw new AppError({ code: 'START_NUMBER_REQUIRED', status: 422, message: START_NUMBER_REQUIRED_MESSAGE });
+        // The number written in the draft, or the next one; the first invoice starts the sequence (INV-226).
+        const number = await this.invoicing.takeIssueNumber(tx, SEQUENCE, saved.requestedNumber);
         await repository.insertIssuedNumber(tx, { id: uuidV7(at.getTime()), kind: SEQUENCE, number, documentId: id, at });
         const accountingPeriod = invoiceAccountingPeriod(saved.taxEventDate);
         const issued = await this.documents.markIssued(tx, {
@@ -368,6 +367,7 @@ export class IssuedInvoicesService {
       dueDate: input.dueDate,
       bankAccountId: input.bankAccountId,
       note: input.note,
+      requestedNumber: input.requestedNumber === null ? null : sequenceNumberOf(input.requestedNumber),
       netCents: totals.netCents,
       vatCents: totals.vatCents,
       grossCents: totals.grossCents,
@@ -481,6 +481,7 @@ export class IssuedInvoicesService {
       id: document.id,
       status: statusOf(document.status),
       number: document.number,
+      requestedNumber: document.requestedNumber,
       counterpartyId: document.counterpartyId,
       counterparty: counterparty === null ? null : partyOf(counterparty),
       issuer: issuerOf(issuer),

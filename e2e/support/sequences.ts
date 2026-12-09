@@ -17,6 +17,7 @@ import process from 'node:process';
 import { expect } from '@playwright/test';
 import type * as ClockFile from '../../apps/api/src/common/clock/clock.ts';
 import type * as DatabaseFile from '../../apps/api/src/common/db/database.ts';
+import type * as InvoicingQueriesFile from '../../apps/api/src/modules/invoicing/invoicing.queries.ts';
 import type * as InvoicingServiceFile from '../../apps/api/src/modules/invoicing/invoicing.service.ts';
 import { call, type Answer } from './companies';
 import { expectContract } from './counterparties';
@@ -35,12 +36,14 @@ export const KINDS = ['invoice', 'protocol_117', 'sales_report'] as const; // К
 export type Kind = (typeof KINDS)[number];
 
 // A sequence with no start number and nothing known (К1).
-export const UNSET = { startNumberSetAt: null, lastNumber: null, nextNumber: null, suggestedStartNumber: '0000000001' } as const;
+export const UNSET = { startNumberSetAt: null, lastNumber: null, lastIssueDate: null, nextNumber: null, suggestedStartNumber: '0000000001' } as const;
 
 export interface SequenceAnswer {
   kind: string;
   startNumberSetAt: string | null;
   lastNumber: string | null;
+  // INV-226 К18: the date of issue of the document of the last number; null when there is none or it is from elsewhere.
+  lastIssueDate: string | null;
   nextNumber: string | null;
   suggestedStartNumber: string | null;
   version: number;
@@ -152,6 +155,12 @@ export function invoicingService(): InvoicingServiceFile.InvoicingService {
   const { Database } = apiBuild<typeof DatabaseFile>('common/db/database.js');
   const { Clock } = apiBuild<typeof ClockFile>('common/clock/clock.js');
   return new InvoicingService(new Database(dbUrl(), 0), new Clock(false));
+}
+
+// The queries of module invoicing from the build too: since INV-226 they read the dates of issue through module
+// documents, whose Nest classes Playwright cannot load from the source.
+export function invoicingQueries(): typeof InvoicingQueriesFile {
+  return apiBuild<typeof InvoicingQueriesFile>('modules/invoicing/invoicing.queries.js');
 }
 
 // What a refused takeNumber throws: the AppError of the api (code, status, message).

@@ -10,7 +10,9 @@
 // lock of the sequence, writes the snapshots of the two sides and sends the job invoicing.pdf, all in one transaction;
 // the handler of the queue (InvoicingJobs) draws the PDF with pdfkit (invoice-pdf.ts) and keeps it through module
 // files. The rows are documents and document_lines of module documents, written through its IssuedDocumentsService;
-// the sums come from packages/domain (money, vat). Import it only through this file.
+// the sums come from packages/domain (money, vat). INV-226: a draft keeps the number written in it, and „Издай“ takes
+// it through InvoicingService.takeIssueNumber only forward (ADR-009 §4 since 09.12.2026); the first invoice starts the
+// sequence; a sequence answers the date of issue of its last number. Import it only through this file.
 export { InvoicingModule } from './invoicing.module.js';
 export { InvoicingService } from './invoicing.service.js';
 export * as invoicingQueries from './invoicing.queries.js';

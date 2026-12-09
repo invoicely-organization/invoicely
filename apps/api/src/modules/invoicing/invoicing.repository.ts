@@ -16,17 +16,21 @@ export interface SequenceRow {
   readonly afterCounter: string;
   // The largest number of the sequence in issued_numbers; null when it knows none.
   readonly largestKnown: string | null;
+  // The document of the largest number; null when it knows none or the number has no document here (INV-226 К18).
+  readonly largestKnownDocumentId: string | null;
   // The number after the largest known one; the first number when it knows none.
   readonly afterLargestKnown: string;
 }
 
 const SELECT = `select s.id::text as id, s.kind, s.version, s.start_number_set_at as "startNumberSetAt",
     lpad((s.last_number + 1)::text, s.width, '0') as "afterCounter",
-    lpad(m.number::text, s.width, '0') as "largestKnown",
+    lpad(m.number::text, s.width, '0') as "largestKnown", m.document_id::text as "largestKnownDocumentId",
     lpad((coalesce(m.number, 0) + 1)::text, s.width, '0') as "afterLargestKnown"
   from app.number_sequences s
   left join lateral (
-    select max(i.number) as number from app.issued_numbers i where i.company_id = s.company_id and i.sequence_id = s.id
+    select i.number, i.document_id from app.issued_numbers i
+     where i.company_id = s.company_id and i.sequence_id = s.id
+     order by i.number desc limit 1
   ) m on true`;
 
 // The setting of the start number of one sequence waits here for the one before it, until the end of its transaction:
@@ -85,6 +89,22 @@ export async function takeNextNumber(tx: CompanyTx, kind: SequenceKind, at: Date
       where company_id = $1 and kind = $2 and start_number_set_at is not null
       returning lpad(last_number::text, width, '0') as number`,
     [tx.companyId, kind, at],
+  );
+  return rows[0]?.number ?? null;
+}
+
+// Takes the number `number` written in a document (ADR-009 §4, the decision of 09.12.2026; INV-226 К13–К16): only
+// forward, so the counter becomes `number` when it is below it. A number after a gap is taken; the missing numbers
+// may be of another program. Under the lock of the row, as takeNextNumber: of two documents with the same number at
+// once the second finds the counter at it. Null when the counter is at `number` or above, or the sequence has no start
+// number.
+export async function takeNumberAfterLast(tx: CompanyTx, kind: SequenceKind, number: string, at: Date): Promise<string | null> {
+  const rows = await tx.query<{ number: string }>(
+    `update app.number_sequences
+        set last_number = $3::bigint, updated_at = $4, version = version + 1
+      where company_id = $1 and kind = $2 and start_number_set_at is not null and last_number < $3::bigint
+      returning lpad(last_number::text, width, '0') as number`,
+    [tx.companyId, kind, number, at],
   );
   return rows[0]?.number ?? null;
 }
