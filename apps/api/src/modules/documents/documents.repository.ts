@@ -40,16 +40,21 @@ export async function findProductsByIds(tx: CompanyTx, ids: readonly string[]): 
   );
 }
 
-// One page of the list (INV-156 К6), after the product `afterId`, the last one of the page before. `q` in small letters
-// matches when the code or the name in small letters contains it; `activeOnly` leaves out the stopped products.
+// One page of the list (INV-156 К6), after the product `afterId`, the last one of the page before. A term
+// (`searchTermsOf`) matches when the code, the name or the name in small Latin letters (app.latin_lower of migration
+// 0040, INV-227 К8) contains it, as `productMatches`; `activeOnly` leaves out the stopped products.
 export async function listProducts(
   tx: CompanyTx,
-  page: { q: string; activeOnly: boolean; afterId: string | null; limit: number },
+  page: { terms: readonly string[]; activeOnly: boolean; afterId: string | null; limit: number },
 ): Promise<Product[]> {
   return tx.query<Product>(
     `with keyed as (${KEYED})
      select ${COLUMNS} from keyed p
-      where ($2 = '' or strpos(lower(p.code collate app.bg), $2) > 0 or strpos(lower(p.name collate app.bg), $2) > 0)
+      where (cardinality($2::text[]) = 0 or exists (
+              select 1 from unnest($2::text[]) as t(term)
+               where strpos(lower(p.code collate app.bg), t.term) > 0
+                  or strpos(lower(p.name collate app.bg), t.term) > 0
+                  or strpos(app.latin_lower(p.name), t.term) > 0))
         and (not $3::boolean or p.is_active)
         and ($4::uuid is null or exists (
               select 1 from keyed l
@@ -57,7 +62,7 @@ export async function listProducts(
                  and (p.is_text, p.code_number, p.code collate app.bg) > (l.is_text, l.code_number, l.code collate app.bg)))
       order by ${ORDER}
       limit $5`,
-    [tx.companyId, page.q, page.activeOnly, page.afterId, page.limit],
+    [tx.companyId, page.terms, page.activeOnly, page.afterId, page.limit],
   );
 }
 

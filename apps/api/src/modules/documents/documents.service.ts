@@ -7,6 +7,7 @@ import {
   type ProductChanges,
   createProductSchema,
   productCodeExistsMessage,
+  searchTermsOf,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
@@ -60,17 +61,17 @@ export class DocumentsService {
     private readonly clock: Clock,
   ) {}
 
-  // GET /companies/{companyId}/products: by code, 100 a page (К6); `q` in the code and the name, without regard to
-  // capital letters; `active=true` gives only the active ones.
+  // GET /companies/{companyId}/products: by code, 100 a page (К6); `q` by `searchTermsOf` in the code and the name,
+  // as `productMatches`; `active=true` gives only the active ones.
   async listProducts(
     user: AuthUser,
     companyId: string,
     query: { q?: string | undefined; active?: 'true' | undefined; cursor?: string | undefined },
   ): Promise<{ items: Product[]; nextCursor: string | null }> {
     const afterId = afterIdOfCursor(query.cursor);
-    const q = (query.q ?? '').toLocaleLowerCase('bg');
+    const terms = searchTermsOf(query.q ?? '');
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
-      const rows = await repository.listProducts(tx, { q, activeOnly: query.active === 'true', afterId, limit: PRODUCTS_PAGE_SIZE + 1 });
+      const rows = await repository.listProducts(tx, { terms, activeOnly: query.active === 'true', afterId, limit: PRODUCTS_PAGE_SIZE + 1 });
       const items = rows.slice(0, PRODUCTS_PAGE_SIZE);
       const last = items.at(-1);
       return { items, nextCursor: rows.length > PRODUCTS_PAGE_SIZE && last !== undefined ? last.id : null };
