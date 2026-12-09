@@ -150,6 +150,10 @@ export async function ownStack(prefix) {
 
   const stack = {
     pg,
+    // The build of the api, for a test that holds a service of it as another module does (INV-125).
+    buildDir,
+    // The address of database `db` for the role of the api (DATABASE_URL of an api started on it).
+    apiDatabaseUrl: (db) => dbUrl('app_api', apiPw, pg.port, db),
     // The login of a made-up user, as Supabase Auth signs it.
     tokenOf(userId, email, fullName) {
       const iat = Math.floor(Date.now() / 1000);
@@ -174,7 +178,7 @@ export async function ownStack(prefix) {
     async startOn(db, extra = {}) {
       const port = await freePort();
       const e = { ...process.env, NO_COLOR: '1' };
-      for (const k of ['DATABASE_URL', 'MIGRATIONS_DATABASE_URL', 'PORT', 'SUPABASE_URL', 'JOBS_ENABLED', 'CHECKS_DEBOUNCE_SECONDS', 'INVOICELY_TEST_STACK', 'DATABASE_POOL_MIN']) delete e[k];
+      for (const k of ['DATABASE_URL', 'MIGRATIONS_DATABASE_URL', 'PORT', 'SUPABASE_URL', 'JOBS_ENABLED', 'CHECKS_DEBOUNCE_SECONDS', 'INVOICELY_TEST_STACK', 'DATABASE_POOL_MIN', 'FILES_DRIVER', 'FILES_LOCAL_DIR', 'SUPABASE_SECRET_KEY']) delete e[k];
       const env = {
         ...e,
         PORT: String(port),

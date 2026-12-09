@@ -11,6 +11,7 @@
 //   E2E_DB_URL                      a superuser of the stack's Postgres (bypasses RLS and may SET ROLE app_api)
 //   E2E_MAIL_URL                    the local mailbox of Supabase (Mailpit, or Inbucket)
 //   E2E_VIES_URL                    the fake VIES; the api of the stack gets the same address in VIES_URL
+//   E2E_FILES_DIR                   the folder of the files of the stack (INV-125); its api gets it in FILES_LOCAL_DIR
 // `pnpm e2e:staging` gives E2E_TARGET=staging, E2E_WEB_URL and E2E_API_URL (STAGING_WEB_URL and STAGING_API_URL, else
 // the addresses of README "Staging"), and passes STAGING_TEST_EMAIL and STAGING_TEST_PASSWORD through.
 import { existsSync } from 'node:fs';
