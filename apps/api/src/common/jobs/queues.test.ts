@@ -96,3 +96,16 @@ describe('INV-86 К15: the queues of module tasks with the settings of ADR-002 �
     expect(SCHEDULE_TIME_ZONE).toBe('Europe/Sofia');
   });
 });
+
+// INV-219 (ADR-002 §6, the table): "invoicing.pdf | invoicing | PDF на издаден документ | 3 | 30 s, нарастваща | 2 min".
+describe('INV-219 К6: the queue of the PDF of an issued document with the settings of ADR-002 §6', () => {
+  test('К6: invoicing.pdf: 3 attempts, 30 s growing pause, 2 min per attempt, to checks.dead-letter', () => {
+    expect(QUEUES['invoicing.pdf']).toMatchObject({
+      retryLimit: 2, // Опити 3
+      retryDelay: 30, // Пауза 30 s
+      retryBackoff: true, // нарастваща
+      expireInSeconds: 120, // Лимит на опит 2 min
+      deadLetter: 'checks.dead-letter', // ADR-002 §6 правило 3
+    });
+  });
+});

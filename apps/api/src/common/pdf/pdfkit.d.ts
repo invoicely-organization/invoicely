@@ -1,5 +1,6 @@
-// The part of pdfkit (a dependency of apps/api since INV-106) that the sample generator uses. pdfkit ships no types and
-// @types/pdfkit is not a dependency, so the generator declares only what it calls.
+// The part of pdfkit (a dependency of apps/api since INV-106) that the api and the sample generator use: the PDF of an
+// issued invoice (modules/invoicing, INV-219) and scripts/samples. pdfkit ships no types and @types/pdfkit is not a
+// dependency, so only what is called is declared.
 declare module 'pdfkit' {
   interface PDFDocumentOptions {
     size?: string;
@@ -32,6 +33,8 @@ declare module 'pdfkit' {
     strokeColor(color: string): this;
     lineWidth(width: number): this;
     text(text: string, x: number, y: number, options?: TextOptions): this;
+    heightOfString(text: string, options?: TextOptions): number;
+    addPage(): this;
     moveTo(x: number, y: number): this;
     lineTo(x: number, y: number): this;
     stroke(): this;

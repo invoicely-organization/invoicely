@@ -1,8 +1,20 @@
 import type { DocumentKind, Product } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 import { type DocumentKindVersion, findDocumentKind, findProduct, findProductsByIds } from './documents.repository.js';
+import {
+  type IssuedDocumentLineRow,
+  type IssuedDocumentListRow,
+  type IssuedDocumentRow,
+  type IssuedDocumentsFilter,
+  type IssuedDocumentsTotals,
+  findIssueDate,
+  findIssuedDocument,
+  findLines,
+  listIssuedDocuments as listIssuedDocumentRows,
+  totalsOfIssuedDocuments,
+} from './issued-documents.repository.js';
 
-export type { DocumentKindVersion };
+export type { DocumentKindVersion, IssuedDocumentLineRow, IssuedDocumentListRow, IssuedDocumentsFilter, IssuedDocumentsTotals };
 
 // The read-only queries of module documents for other modules (ADR-011): ready objects, not rows of its tables. The
 // company is the one of the transaction; a product of another company is not there (RLS and the condition).
@@ -21,4 +33,38 @@ export function listProductsByIds(tx: CompanyTx, ids: readonly string[]): Promis
 // of this kind carries in the VAT journals; null for a kind without a row on that date.
 export function getDocumentKind(tx: CompanyTx | SystemCompanyTx, code: DocumentKind, date: string): Promise<DocumentKindVersion | null> {
   return findDocumentKind(tx, code, date);
+}
+
+// INV-219: a document the company issues with its lines in their order; `status` is the one of the database (draft,
+// then ready with `issuedAt`).
+export interface IssuedDocument extends IssuedDocumentRow {
+  readonly lines: readonly IssuedDocumentLineRow[];
+}
+
+// The document `id` the company issues; null when the company has none. With `lock` its row is held until the end of
+// the transaction (the issuing of a draft).
+export async function getIssuedDocument(tx: CompanyTx | SystemCompanyTx, id: string, lock = false): Promise<IssuedDocument | null> {
+  const row = await findIssuedDocument(tx, id, lock);
+  if (row === null) return null;
+  return { ...row, lines: await findLines(tx, id) };
+}
+
+// One page of the documents the company issues (the drafts first, then by number, the largest first), after the
+// document `afterId`.
+export function listIssuedDocuments(
+  tx: CompanyTx,
+  filter: IssuedDocumentsFilter,
+  page: { readonly afterId: string | null; readonly limit: number },
+): Promise<IssuedDocumentListRow[]> {
+  return listIssuedDocumentRows(tx, filter, page);
+}
+
+// The sums of the issued documents of the filter, without the drafts and the void ones.
+export function issuedDocumentsTotals(tx: CompanyTx, filter: IssuedDocumentsFilter): Promise<IssuedDocumentsTotals> {
+  return totalsOfIssuedDocuments(tx, filter);
+}
+
+// The date of issue of the document `id` ('YYYY-MM-DD'); null when the company has no such document or it has no date.
+export function getIssueDate(tx: CompanyTx, id: string): Promise<string | null> {
+  return findIssueDate(tx, id);
 }

@@ -1,11 +1,23 @@
 // The tables of module documents (ADR-011, L1). Today `products` (INV-156; ADR-003 §5) and the reference table
-// `document_kinds` (INV-119; ADR-003 §4; the rows are packages/db/reference/document_kinds.json); `documents` and
-// `document_lines` come with INV-166. The foreign key to app.companies, RLS, the grants and the audit trigger are in
-// the SQL migration, so this schema does not import the tables of another module.
-import { DOCUMENT_DIRECTIONS, PRODUCT_CODE_MAX_LENGTH, PRODUCT_KINDS, PRODUCT_NAME_MAX_LENGTH, SERVICE_CN8_CODE, UNITS } from '@invoicely/shared';
+// `document_kinds` (INV-119; ADR-003 §4; the rows are packages/db/reference/document_kinds.json) and, INV-219,
+// `documents` and `document_lines` (ADR-003 §7). The foreign keys to the tables of other modules, RLS, the grants, the
+// audit trigger and the triggers that keep an issued document are in the SQL migration, so this schema does not import
+// the tables of another module.
+import {
+  DOCUMENT_DIRECTIONS,
+  DOCUMENT_KINDS,
+  DOCUMENT_SOURCES,
+  DOCUMENT_STATUSES,
+  FX_RATE_SOURCES,
+  PRODUCT_CODE_MAX_LENGTH,
+  PRODUCT_KINDS,
+  PRODUCT_NAME_MAX_LENGTH,
+  SERVICE_CN8_CODE,
+  UNITS,
+} from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
-import { boolean, check, numeric, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { app, editableRowColumns, oneOf, referenceColumns } from '../app-schema.js';
+import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { app, editableRowColumns, oneOf, referenceColumns, rowColumns } from '../app-schema.js';
 
 // "Продукт" (ADR-003 §5; ADR-012 §1 т. 6): the goods or the service a line of an issued document points to, with the
 // code and the unit SAF-T asks for. One code once in a company; the same code in another company is allowed (INV-156
@@ -29,6 +41,8 @@ export const products = app.table(
   },
   (t) => [
     unique('products_company_id_code_key').on(t.companyId, t.code),
+    // The key the lines of the documents point to (ADR-003 §1: "Връзките между такива таблици са съставни").
+    unique('products_company_id_id_key').on(t.companyId, t.id),
     check('products_code_check', sql`length(${sql.identifier(t.code.name)}) between 1 and ${sql.raw(String(PRODUCT_CODE_MAX_LENGTH))}`),
     check('products_name_check', sql`length(${sql.identifier(t.name.name)}) between 1 and ${sql.raw(String(PRODUCT_NAME_MAX_LENGTH))}`),
     check('products_kind_check', oneOf(t.kind, PRODUCT_KINDS)),
@@ -61,5 +75,131 @@ export const documentKinds = app.table(
   (t) => [
     check('document_kinds_direction_check', oneOf(t.direction, DOCUMENT_KIND_DIRECTIONS)),
     check('document_kinds_nap_doc_type_code_check', sql`${sql.identifier(t.napDocTypeCode.name)} ~ '^[0-9]{2}$'`),
+  ],
+);
+
+// Where the totals of a document come from (ADR-003 §7 "Тоталите"): the sum of its lines for an outgoing document,
+// the printed ones for an incoming one.
+export const TOTALS_SOURCES = ['lines', 'printed'] as const;
+
+const PERIOD = "'^[0-9]{4}-(0[1-9]|1[0-2])$'";
+
+function cents(name: string) {
+  return bigint(name, { mode: 'number' }).notNull().default(0);
+}
+
+// "Документ" (ADR-003 §7): an incoming or an outgoing document. INV-219 writes the outgoing invoices: a draft
+// (`status` draft, no number), then the issued one (`status` ready with `number`, `issued_at`, `issued_by` and the
+// snapshots of the two sides). After „Издай“ a trigger of the migration keeps the number, the dates, the snapshots, the
+// totals and the PDF (ADR-009 §2). The sums are in the currency of the document and in euro; today every document is
+// in euro, so the two are equal.
+export const documents = app.table(
+  'documents',
+  {
+    ...editableRowColumns(),
+    companyId: uuid('company_id').notNull(),
+    direction: text('direction').notNull(),
+    kind: text('kind').notNull(),
+    // The code of the column „Вид на документа“ of the VAT journals, copied from the kind at the save.
+    docTypeCode: text('doc_type_code'),
+    number: text('number'),
+    issueDate: date('issue_date', { mode: 'string' }),
+    taxEventDate: date('tax_event_date', { mode: 'string' }),
+    dueDate: date('due_date', { mode: 'string' }),
+    vatPeriod: text('vat_period'),
+    accountingPeriod: text('accounting_period'),
+    accountingPeriodNote: text('accounting_period_note'),
+    counterpartyId: uuid('counterparty_id'),
+    counterpartySnapshot: jsonb('counterparty_snapshot'),
+    issuerSnapshot: jsonb('issuer_snapshot'),
+    currency: text('currency').notNull().default('EUR'),
+    fxRate: numeric('fx_rate', { precision: 18, scale: 6 }),
+    fxRateDate: date('fx_rate_date', { mode: 'string' }),
+    fxRateSource: text('fx_rate_source'),
+    netCents: cents('net_cents'),
+    vatCents: cents('vat_cents'),
+    grossCents: cents('gross_cents'),
+    netEurCents: cents('net_eur_cents'),
+    vatEurCents: cents('vat_eur_cents'),
+    grossEurCents: cents('gross_eur_cents'),
+    settledDocCents: cents('settled_doc_cents'),
+    totalsSource: text('totals_source').notNull(),
+    isSelfBilling: boolean('is_self_billing').notNull().default(false),
+    status: text('status').notNull(),
+    source: text('source').notNull(),
+    fileId: uuid('file_id'),
+    pdfFileId: uuid('pdf_file_id'),
+    correctsDocumentId: uuid('corrects_document_id'),
+    basedOnDocumentId: uuid('based_on_document_id'),
+    issuedAt: timestamp('issued_at', { withTimezone: true }),
+    issuedBy: uuid('issued_by'),
+    fieldSources: jsonb('field_sources').notNull().default({}),
+    // The text printed on an issued document, and the bank account it is paid to (INV-219).
+    note: text('note'),
+    bankAccountId: uuid('bank_account_id'),
+  },
+  (t) => [
+    // The key the lines, the issued numbers and other documents point to (ADR-003 §1).
+    unique('documents_company_id_id_key').on(t.companyId, t.id),
+    foreignKey({ name: 'documents_corrects_document_fk', columns: [t.companyId, t.correctsDocumentId], foreignColumns: [t.companyId, t.id] }),
+    foreignKey({ name: 'documents_based_on_document_fk', columns: [t.companyId, t.basedOnDocumentId], foreignColumns: [t.companyId, t.id] }),
+    check('documents_direction_check', oneOf(t.direction, DOCUMENT_DIRECTIONS)),
+    check('documents_kind_check', oneOf(t.kind, DOCUMENT_KINDS)),
+    check('documents_status_check', oneOf(t.status, DOCUMENT_STATUSES)),
+    check('documents_source_check', oneOf(t.source, DOCUMENT_SOURCES)),
+    check('documents_totals_source_check', oneOf(t.totalsSource, TOTALS_SOURCES)),
+    check('documents_fx_rate_source_check', oneOf(t.fxRateSource, FX_RATE_SOURCES)),
+    check('documents_doc_type_code_check', sql`${sql.identifier(t.docTypeCode.name)} ~ '^[0-9]{2}$'`),
+    check('documents_currency_check', sql`${sql.identifier(t.currency.name)} ~ '^[A-Z]{3}$'`),
+    check('documents_vat_period_check', sql`${sql.identifier(t.vatPeriod.name)} ~ ${sql.raw(PERIOD)}`),
+    check('documents_accounting_period_check', sql`${sql.identifier(t.accountingPeriod.name)} ~ ${sql.raw(PERIOD)}`),
+    // ADR-009 §2: an issued document has its number, its dates, who issued it and the two snapshots; a draft has no
+    // number.
+    check(
+      'documents_issued_check',
+      sql`(${sql.identifier(t.issuedAt.name)} is null and ${sql.identifier(t.issuedBy.name)} is null) or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.issueDate.name)} is not null and ${sql.identifier(t.taxEventDate.name)} is not null and ${sql.identifier(t.issuedBy.name)} is not null and ${sql.identifier(t.counterpartySnapshot.name)} is not null and ${sql.identifier(t.issuerSnapshot.name)} is not null)`,
+    ),
+    check('documents_draft_check', sql`${sql.identifier(t.status.name)} <> 'draft' or (${sql.identifier(t.number.name)} is null and ${sql.identifier(t.issuedAt.name)} is null)`),
+    // ADR-003 §24 "Основни индекси".
+    index('documents_company_id_vat_period_idx').on(t.companyId, t.vatPeriod),
+    index('documents_company_id_accounting_period_idx').on(t.companyId, t.accountingPeriod),
+    index('documents_company_id_status_idx').on(t.companyId, t.status),
+    index('documents_company_id_counterparty_id_number_idx').on(t.companyId, t.counterpartyId, t.number),
+  ],
+);
+
+// "Ред на документ" (ADR-003 §7): the VAT treatment is on the line only; the sum of the line in cents leads, the
+// quantity and the price of a unit are numeric(18,4) (ADR-003 §1). `category_id`, `posting_rule_id` and `vehicle_id`
+// get their foreign keys with the tables they point to (M3, M4).
+export const documentLines = app.table(
+  'document_lines',
+  {
+    ...rowColumns(),
+    companyId: uuid('company_id').notNull(),
+    documentId: uuid('document_id').notNull(),
+    lineNo: integer('line_no').notNull(),
+    description: text('description'),
+    productId: uuid('product_id'),
+    unitCode: text('unit_code'),
+    quantity: numeric('quantity', { precision: 18, scale: 4 }),
+    unitPrice: numeric('unit_price', { precision: 18, scale: 4 }),
+    netCents: cents('net_cents'),
+    vatCents: cents('vat_cents'),
+    netEurCents: cents('net_eur_cents'),
+    vatEurCents: cents('vat_eur_cents'),
+    rateBp: integer('rate_bp'),
+    categoryId: uuid('category_id'),
+    vatTreatmentId: uuid('vat_treatment_id'),
+    postingRuleId: uuid('posting_rule_id'),
+    vehicleId: uuid('vehicle_id'),
+    fieldSources: jsonb('field_sources').notNull().default({}),
+  },
+  (t) => [
+    unique('document_lines_company_id_document_id_line_no_key').on(t.companyId, t.documentId, t.lineNo),
+    foreignKey({ name: 'document_lines_document_fk', columns: [t.companyId, t.documentId], foreignColumns: [documents.companyId, documents.id] }),
+    foreignKey({ name: 'document_lines_product_fk', columns: [t.companyId, t.productId], foreignColumns: [products.companyId, products.id] }),
+    check('document_lines_line_no_check', sql`${sql.identifier(t.lineNo.name)} >= 1`),
+    check('document_lines_unit_code_check', oneOf(t.unitCode, UNITS.map((u) => u.code))),
+    check('document_lines_rate_bp_check', sql`${sql.identifier(t.rateBp.name)} between 0 and 10000`),
   ],
 );

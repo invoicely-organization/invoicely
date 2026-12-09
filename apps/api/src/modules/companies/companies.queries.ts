@@ -50,6 +50,40 @@ export async function invoiceData(tx: CompanyTx | SystemCompanyTx): Promise<Comp
   return rows[0] ?? null;
 }
 
+// The company as the issuer of a document (INV-219; ADR-003 §7 "issuer_snapshot"): the data of `invoiceData` with the
+// number of the street. The company of the transaction; null when it is not there.
+export interface CompanyIssuer extends CompanyInvoiceData {
+  readonly streetNumber: string | null;
+}
+
+export async function issuer(tx: CompanyTx | SystemCompanyTx): Promise<CompanyIssuer | null> {
+  const rows = await tx.query<CompanyIssuer>(
+    `select name, eik, street, street_no as "streetNumber", city, postal_code as "postalCode", country,
+            vat_number as "vatNumber", vat_registered_from::text as "vatRegisteredFrom"
+       from app.companies where id = $1`,
+    [tx.companyId],
+  );
+  return rows[0] ?? null;
+}
+
+// A bank account of the company a document is paid to (INV-219).
+export interface CompanyBankAccount {
+  readonly id: string;
+  readonly iban: string;
+  readonly bankName: string;
+  readonly currency: string;
+}
+
+// The bank account `id` of the company of the transaction; null when the company has none.
+export async function bankAccount(tx: CompanyTx, id: string): Promise<CompanyBankAccount | null> {
+  const rows = await tx.query<CompanyBankAccount>(
+    `select id::text as id, iban, bank_name as "bankName", currency
+       from app.bank_accounts where company_id = $1 and id = $2`,
+    [tx.companyId, id],
+  );
+  return rows[0] ?? null;
+}
+
 // What decides the legal deadlines of the company (INV-86; the input of companyDeadlines of packages/domain): the start
 // date, the VAT registration and "Има служители". The company of the transaction; null when it is not there.
 export async function deadlineFacts(tx: CompanyTx | SystemCompanyTx): Promise<CompanyDeadlineFacts | null> {

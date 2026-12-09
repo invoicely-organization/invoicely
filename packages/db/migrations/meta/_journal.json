@@ -260,6 +260,20 @@
       "when": 1796792444391,
       "tag": "0036_ref_document_kinds_vat_treatments",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796794699664,
+      "tag": "0037_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796794767081,
+      "tag": "0038_documents_rls",
+      "breakpoints": true
     }
   ]
 }

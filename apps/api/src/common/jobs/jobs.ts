@@ -62,6 +62,15 @@ const jobCompanySchema = z.object({ companyId: uuidSchema });
 const operationJobSchema = z.object({ companyId: uuidSchema, operationId: uuidSchema });
 const checksRunDataSchema = z.object({ companyId: uuidSchema, period: periodSchema.nullable().default(null) });
 
+const documentPdfDataSchema = z.object({ companyId: uuidSchema, documentId: uuidSchema });
+export type DocumentPdfData = z.infer<typeof documentPdfDataSchema>;
+
+// The data of an invoicing.pdf job as its handler reads it; null when it is not one (the handler then fails the job).
+export function documentPdfDataOf(data: unknown): DocumentPdfData | null {
+  const parsed = documentPdfDataSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
+}
+
 // The company of a job, when its data names one.
 export function companyIdOf(data: unknown): string | null {
   const parsed = jobCompanySchema.safeParse(data);
@@ -267,6 +276,16 @@ export class Jobs {
         db: { executeSql: async (text, values) => ({ rows: await tx.query(text, values) }) },
       },
     );
+  }
+
+  // The PDF of the issued document `documentId` of the company of `tx` (INV-219; ADR-009 §2 "PDF се прави след
+  // commit"), sent in the transaction of the issuing: a document that is not issued leaves no job. The job carries
+  // only the two ids (ADR-002 §6 правило 1).
+  async enqueueDocumentPdf(tx: JobTx, documentId: string): Promise<void> {
+    const data: DocumentPdfData = { companyId: tx.companyId, documentId };
+    await this.started().send('invoicing.pdf', data, {
+      db: { executeSql: async (text, values) => ({ rows: await tx.query(text, values) }) },
+    });
   }
 
   // A failed attempt of a job of a long operation, the last one: the operation shows the error of its kind (ADR-001 §11).

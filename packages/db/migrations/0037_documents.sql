@@ -1,0 +1,97 @@
+CREATE TABLE "app"."document_lines" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid NOT NULL,
+	"company_id" uuid NOT NULL,
+	"document_id" uuid NOT NULL,
+	"line_no" integer NOT NULL,
+	"description" text,
+	"product_id" uuid,
+	"unit_code" text,
+	"quantity" numeric(18, 4),
+	"unit_price" numeric(18, 4),
+	"net_cents" bigint DEFAULT 0 NOT NULL,
+	"vat_cents" bigint DEFAULT 0 NOT NULL,
+	"net_eur_cents" bigint DEFAULT 0 NOT NULL,
+	"vat_eur_cents" bigint DEFAULT 0 NOT NULL,
+	"rate_bp" integer,
+	"category_id" uuid,
+	"vat_treatment_id" uuid,
+	"posting_rule_id" uuid,
+	"vehicle_id" uuid,
+	"field_sources" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	CONSTRAINT "document_lines_company_id_document_id_line_no_key" UNIQUE("company_id","document_id","line_no"),
+	CONSTRAINT "document_lines_line_no_check" CHECK ("line_no" >= 1),
+	CONSTRAINT "document_lines_unit_code_check" CHECK ("unit_code" in ('H87', 'HUR', 'DAY', 'MON', 'ANN', 'KGM', 'GRM', 'TNE', 'LTR', 'MTR', 'MTK', 'MTQ', 'KMT', 'KWH', 'SET')),
+	CONSTRAINT "document_lines_rate_bp_check" CHECK ("rate_bp" between 0 and 10000)
+);
+--> statement-breakpoint
+CREATE TABLE "app"."documents" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"company_id" uuid NOT NULL,
+	"direction" text NOT NULL,
+	"kind" text NOT NULL,
+	"doc_type_code" text,
+	"number" text,
+	"issue_date" date,
+	"tax_event_date" date,
+	"due_date" date,
+	"vat_period" text,
+	"accounting_period" text,
+	"accounting_period_note" text,
+	"counterparty_id" uuid,
+	"counterparty_snapshot" jsonb,
+	"issuer_snapshot" jsonb,
+	"currency" text DEFAULT 'EUR' NOT NULL,
+	"fx_rate" numeric(18, 6),
+	"fx_rate_date" date,
+	"fx_rate_source" text,
+	"net_cents" bigint DEFAULT 0 NOT NULL,
+	"vat_cents" bigint DEFAULT 0 NOT NULL,
+	"gross_cents" bigint DEFAULT 0 NOT NULL,
+	"net_eur_cents" bigint DEFAULT 0 NOT NULL,
+	"vat_eur_cents" bigint DEFAULT 0 NOT NULL,
+	"gross_eur_cents" bigint DEFAULT 0 NOT NULL,
+	"settled_doc_cents" bigint DEFAULT 0 NOT NULL,
+	"totals_source" text NOT NULL,
+	"is_self_billing" boolean DEFAULT false NOT NULL,
+	"status" text NOT NULL,
+	"source" text NOT NULL,
+	"file_id" uuid,
+	"pdf_file_id" uuid,
+	"corrects_document_id" uuid,
+	"based_on_document_id" uuid,
+	"issued_at" timestamp with time zone,
+	"issued_by" uuid,
+	"field_sources" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"note" text,
+	"bank_account_id" uuid,
+	CONSTRAINT "documents_company_id_id_key" UNIQUE("company_id","id"),
+	CONSTRAINT "documents_direction_check" CHECK ("direction" in ('incoming', 'outgoing')),
+	CONSTRAINT "documents_kind_check" CHECK ("kind" in ('invoice', 'debit_note', 'credit_note', 'protocol_117', 'sales_report', 'customs_declaration', 'other', 'receipt')),
+	CONSTRAINT "documents_status_check" CHECK ("status" in ('draft', 'uploaded', 'extracted', 'review', 'ready', 'posted', 'exported', 'void')),
+	CONSTRAINT "documents_source_check" CHECK ("source" in ('upload', 'issued', 'import')),
+	CONSTRAINT "documents_totals_source_check" CHECK ("totals_source" in ('lines', 'printed')),
+	CONSTRAINT "documents_fx_rate_source_check" CHECK ("fx_rate_source" in ('ecb', 'bnb', 'fixed', 'manual')),
+	CONSTRAINT "documents_doc_type_code_check" CHECK ("doc_type_code" ~ '^[0-9]{2}$'),
+	CONSTRAINT "documents_currency_check" CHECK ("currency" ~ '^[A-Z]{3}$'),
+	CONSTRAINT "documents_vat_period_check" CHECK ("vat_period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+	CONSTRAINT "documents_accounting_period_check" CHECK ("accounting_period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+	CONSTRAINT "documents_issued_check" CHECK (("issued_at" is null and "issued_by" is null) or ("number" is not null and "issue_date" is not null and "tax_event_date" is not null and "issued_by" is not null and "counterparty_snapshot" is not null and "issuer_snapshot" is not null)),
+	CONSTRAINT "documents_draft_check" CHECK ("status" <> 'draft' or ("number" is null and "issued_at" is null))
+);
+--> statement-breakpoint
+-- Before the foreign key of the lines to it: drizzle-kit writes it last.
+ALTER TABLE "app"."products" ADD CONSTRAINT "products_company_id_id_key" UNIQUE("company_id","id");--> statement-breakpoint
+ALTER TABLE "app"."document_lines" ADD CONSTRAINT "document_lines_document_fk" FOREIGN KEY ("company_id","document_id") REFERENCES "app"."documents"("company_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."document_lines" ADD CONSTRAINT "document_lines_product_fk" FOREIGN KEY ("company_id","product_id") REFERENCES "app"."products"("company_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_corrects_document_fk" FOREIGN KEY ("company_id","corrects_document_id") REFERENCES "app"."documents"("company_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_based_on_document_fk" FOREIGN KEY ("company_id","based_on_document_id") REFERENCES "app"."documents"("company_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "documents_company_id_vat_period_idx" ON "app"."documents" USING btree ("company_id","vat_period");--> statement-breakpoint
+CREATE INDEX "documents_company_id_accounting_period_idx" ON "app"."documents" USING btree ("company_id","accounting_period");--> statement-breakpoint
+CREATE INDEX "documents_company_id_status_idx" ON "app"."documents" USING btree ("company_id","status");--> statement-breakpoint
+CREATE INDEX "documents_company_id_counterparty_id_number_idx" ON "app"."documents" USING btree ("company_id","counterparty_id","number");

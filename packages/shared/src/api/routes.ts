@@ -23,6 +23,15 @@ import {
 } from './documents.ts';
 import { listPeriods } from './periods.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
+import {
+  createIssuedInvoice,
+  getIssuedInvoice,
+  getIssuedInvoicePdf,
+  issueInvoice,
+  listIssuedInvoices,
+  previewIssuedInvoice,
+  updateIssuedInvoice,
+} from './issued-invoices.ts';
 import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
 import { lookupEik } from './registry.ts';
 import type { ApiRoute } from './route.ts';
@@ -122,6 +131,15 @@ export const routes: readonly ApiRoute[] = [
   updateCounterparty,
   checkCounterpartyVies,
   lookupEik,
+  // INV-219: the issued invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF. The preview before
+  // {invoiceId}, so a router that matches in order does not read "preview" as an id.
+  listIssuedInvoices,
+  createIssuedInvoice,
+  previewIssuedInvoice,
+  getIssuedInvoice,
+  updateIssuedInvoice,
+  issueInvoice,
+  getIssuedInvoicePdf,
   // INV-88: the dashboard "Всички фирми", the only read across the companies of a workspace (ADR-002 §5).
   getDashboard,
 ];
