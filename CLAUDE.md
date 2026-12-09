@@ -139,13 +139,14 @@ the habits that keep a review to one round.
   - Data (ADR-001 §4, §13; `services/query-client.ts`): fresh 1 minute (`FRESH_MS`), kept 30 minutes (`KEEP_MS`), the
     chart and the reference lists fresh 1 hour (`REFERENCE_FRESH_MS`), `/me` and the workspace read once (`READ_ONCE`).
     A link pointed at brings the file of its screen and its data: the router has `defaultPreload: 'intent'` and the
-    route's `loader` calls the `prefetch*` of the services. A skeleton shows only after 200 ms (`useSlow` of
+    route's `loader` calls the `prefetch*` of the services; a service only the screen of the route uses is asked with it
+    (`prefetchWith` of `app/routes/prefetch-with.ts`), so it stays out of the first load. A skeleton shows only after 200 ms (`useSlow` of
     `components/use-slow.ts`); a section with a title is `Section` of `components/section.tsx` (loading, empty, error,
     data).
   - Size (ADR-001 §15; `e2e/web-structure.test.mjs` builds with the settings of staging and fails over the limits): of
     Supabase only the login (`@supabase/auth-js`, `helpers/auth/supabase-client.ts`); every screen is a file of its own
     (`lazyRouteComponent`), the dashboard too; a modal with a form is asked at its opening
-    (`fragments/bank-accounts/lazy-bank-account-modal.tsx`), so are the panel of the menu of a firm
+    (`lazyModal` of `components/lazy-modal.tsx`, as `fragments/bank-accounts/lazy-bank-account-modal.tsx`), so are the panel of the menu of a firm
     (`fragments/company-nav/company-nav-panel.tsx`) and the notifications (`toast` of `components/toast.ts`, never
     `sonner` itself). A file of the first load takes a constant of the contract from `services/generated/model`, not
     from `@invoicely/shared`, whose schemas bring zod. `fetch` is allowed only in `services` and `helpers/auth`; Radix
@@ -335,10 +336,24 @@ the habits that keep a review to one round.
   POST and the changed fields of the PATCH; `use-eik-lookup.ts` is the lookup by ЕИК, `counterparty-vies-check.tsx` the
   check in VIES of the card. `CounterpartyPicker` (`counterparty-picker.tsx`) is the choice of a counterparty for the
   forms of the documents („Нова фактура“). The names of the countries are in `helpers/countries.ts`.
+- The products and services of a firm (INV-224, against the api of INV-156; the row „Продукти и услуги“ of „Още“): one
+  page, `screens/products` (the list at `/c/$companyId/products`, the search in the address as `?q=`), route in
+  `app/routes/products.tsx`, requests and cache keys in `services/products.ts` (`refreshProducts` after a write). A product has no page: `fragments/products` holds the dialog „Нов продукт или услуга“
+  (`lazy-product-modal.tsx`, `product-modal.tsx`, `product-form.tsx`; it also changes a product), `product-values.ts`
+  (the body of the POST, the changed fields of the PATCH), `unit-select.tsx`, „Спри“ and „Пусни“
+  (`use-product-active.ts`), `productConflictOf` for a 409 (`product-conflict.ts`), and `ProductPicker` (`product-picker.tsx`), the choice of an active product for the lines
+  of the documents; its „Добави нов“ opens the same dialog. The short name of a unit is `unitShortName` of
+  `helpers/units.ts`.
+- The collapsed details of a form (the rule "детайлите са скрити" of the flow sketches) are `DetailsSummary` with
+  `SummaryValue` of `components/details-summary.tsx`. A list that comes by a cursor takes its query from
+  `cursorPagesOptions` of `services/cursor-pages.ts`. A dialog opened without a trigger gives the focus back to the
+  button that opened it with `useReturnFocus` of `components/use-return-focus.ts`.
 - The parts of the lists (INV-109, `components`): `DataTable` (TanStack Table; `empty` required; the skeleton
   after 200 ms; the error with the number of the request; virtual over 100 rows, `onLoadMore` near the end; the row
-  „Общо“ from `totals` of the server; a row opens with a click or Enter; the search is `SearchField`), `MoneyCell` and
-  `StatusBadge`. A sum is shown only through `helpers/money` (`formatMoney`, the one place that works on sums).
+  „Общо“ from `totals` of the server; a row opens with a click or Enter; the search is `SearchField`; `headerHidden`
+  for the column of the actions of a row), `MoneyCell` and `StatusBadge`. A sum is shown only through `helpers/money`
+  (`formatMoney`, the one place that works on sums; `formatUnitPrice` for the price of one unit, a decimal text of the
+  api).
 - `apps/web/.storybook` (INV-212): Storybook of the shared components, drawn by the theme and the fonts of the app
   (`components/theme.css`, `components/fonts.ts`). A component of `components` is one file with its stories next to it
   (`<name>.stories.tsx`, title `components/<Name>`; the pattern is `button.stories.tsx`); `components` has no common

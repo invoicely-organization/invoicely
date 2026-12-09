@@ -7,20 +7,8 @@ import { isLocal, web } from '../support/env';
 import { accessToken } from '../support/registration';
 import { addColleague, createCompany, FIRMA_A, FIRMA_B, FIRMA_V, workspaceIdOf } from '../support/companies';
 import { createCounterparty, KLIENT_DVE, KLIENT_EDNO, KUNDE, patchCounterparty, PERSON } from '../support/counterparties';
-import { focusIsVisible, focusedLabel, seriousOrCritical } from '../support/a11y';
+import { focusIsVisible, focusedLabel, orangeButtons, seriousOrCritical } from '../support/a11y';
 import { addLink, box, cardUrl, K, kantoraProdazhbi, listRows, listUrl, main, newUrl, openFromMore, saveButton, title } from '../support/counterparty-screens';
-
-// The orange buttons of the page: the colour of the main action is the token `primary` of the theme.
-async function orangeButtons(page: import('@playwright/test').Page): Promise<string[]> {
-  return main(page).locator('[data-slot="button"]').evaluateAll((all) => {
-    const probe = document.createElement('div');
-    probe.className = 'bg-primary';
-    document.body.append(probe);
-    const orange = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return all.filter((b) => getComputedStyle(b).backgroundColor === orange).map((b) => (b.textContent ?? '').trim());
-  });
-}
 
 test('К1 на staging, „Контрагенти“: от „Още“ се отваря списъкът или „Още няма контрагенти“, с „Добави контрагент“', { tag: '@smoke' }, async ({ page, account }) => {
   test.setTimeout(120_000);
@@ -105,7 +93,7 @@ test('К15, К16: the list and the form with the keyboard only: the focus is see
     await page.goto(listUrl(firmaA));
     await expect(listRows(page)).toHaveCount(4);
     expect(await seriousOrCritical(page)).toEqual([]); // К16
-    expect(await orangeButtons(page)).toEqual([K.add]); // К15
+    expect(await orangeButtons(main(page))).toEqual([K.add]); // К15
     await addLink(page).focus();
     expect((await focusIsVisible(page)).ok).toBe(true); // К16
     await page.keyboard.press('Tab');
@@ -117,7 +105,7 @@ test('К15, К16: the list and the form with the keyboard only: the focus is see
     await page.keyboard.press('Enter');
     await expect(title(page, 'Иван Тестов')).toBeVisible(); // К2: the first by name
     expect(await seriousOrCritical(page)).toEqual([]); // the card
-    expect(await orangeButtons(page)).toEqual([K.save]); // К15
+    expect(await orangeButtons(main(page))).toEqual([K.save]); // К15
   });
 
   await test.step('The form: typed and saved with the keyboard only; every field the focus stops on has a label', async () => {
@@ -128,7 +116,7 @@ test('К15, К16: the list and the form with the keyboard only: the focus is see
     await page.keyboard.type('999000145'); // no data in VIES: the details open by themselves
     await expect(main(page).getByText(K.viesNoData, { exact: true })).toBeVisible();
     expect(await seriousOrCritical(page)).toEqual([]); // the details open
-    expect(await orangeButtons(page)).toEqual([K.save]); // К15
+    expect(await orangeButtons(main(page))).toEqual([K.save]); // К15
 
     const seen: string[] = [];
     await main(page).getByRole('group', { name: K.type, exact: true }).getByRole('button').first().focus();

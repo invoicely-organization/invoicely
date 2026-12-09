@@ -39,13 +39,13 @@ const T = {
   more: 'Още', // К10, К14
   menu: 'Меню', // К19
   counterparties: 'Контрагенти', // К11, К14
-  products: 'Продукти и услуги', // К14
 };
 // К14: the rows of „Още“ and the sentence under each, in this order.
 const MORE_ROWS = [
   ['Данни на фирмата', 'Име, ЕИК, ДДС и адрес'],
   ['Срокове', 'Законовите срокове и напомнянията'],
   ['Контрагенти', 'Клиенти и доставчици'], // INV-223 К1
+  ['Продукти и услуги', 'Какво продава фирмата и на каква цена'], // INV-224 К1
   ['Номерация', 'Началните номера на фактурите и протоколите'],
   ['Банкови сметки', 'Сметките, които излизат във фактурите'],
   ['Периоди', 'Месеците на фирмата и кои са заключени'],
@@ -160,13 +160,12 @@ describe('К10, К11: the points of the bar', () => {
 });
 
 describe('К14, К15: the panel „Още“', () => {
-  test('К14: „Още“ opens a panel titled „Още“ with the rows and their sentences; „Продукти и услуги“ is not there', async () => {
+  test('К14: „Още“ opens a panel titled „Още“ with the rows and their sentences', async () => {
     await renderNav(`${C}/tasks`);
     expect(navItem(T.more).getAttribute('aria-expanded')).toBe('false');
     const panel = await openPanel(T.more);
     expect(navItem(T.more).getAttribute('aria-expanded')).toBe('true');
     expect(rowsOf(panel)).toEqual(MORE_ROWS.map((row) => [...row]));
-    expect(within(panel).queryByText(T.products)).toBeNull();
   });
 
   test('К14: the panel slides in from the right (components Sheet)', async () => {
@@ -179,6 +178,7 @@ describe('К14, К15: the panel „Още“', () => {
   test.each([
     ['Срокове', `${C}/deadlines`],
     ['Контрагенти', `${C}/counterparties`],
+    ['Продукти и услуги', `${C}/products`],
     ['Данни на фирмата', C],
     ['Номерация', `${C}/numbering`],
     ['Периоди', `${C}/periods`],
