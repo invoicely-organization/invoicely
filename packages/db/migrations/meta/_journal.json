@@ -239,6 +239,27 @@
       "when": 1796768961266,
       "tag": "0033_files_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796792442306,
+      "tag": "0034_sales_reference_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796792443292,
+      "tag": "0035_sales_reference_tables_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796792444391,
+      "tag": "0036_ref_document_kinds_vat_treatments",
+      "breakpoints": true
     }
   ]
 }

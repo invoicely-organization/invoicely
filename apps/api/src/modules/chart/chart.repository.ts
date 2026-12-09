@@ -1,5 +1,6 @@
 import type { ChartAccount, ChartAccountType, ChartAnalytics } from '@invoicely/shared';
 import type { CompanyTx } from '../../common/db/index.js';
+import { inForceOn } from '../../common/reference/index.js';
 
 // The queries of module chart on its tables chart_templates and chart_accounts (ADR-011), private to the module.
 
@@ -19,7 +20,7 @@ export async function templateOn(tx: CompanyTx, today: string): Promise<Template
     `select code, name, parent_code as "parentCode", account_type as "accountType",
             nap_account_code as "napAccountCode", analytics
        from app.chart_templates
-      where superseded_by_id is null and valid_from <= $1::date and (valid_to is null or valid_to >= $1::date)
+      where ${inForceOn('$1')}
       order by code`,
     [today],
   );

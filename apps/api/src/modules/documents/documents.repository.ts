@@ -1,5 +1,7 @@
-import { type NewProduct, PRODUCT_CODE_MAX_LENGTH, type Product } from '@invoicely/shared';
-import type { CompanyTx } from '../../common/db/index.js';
+import { type DocumentKind, type NewProduct, PRODUCT_CODE_MAX_LENGTH, type Product } from '@invoicely/shared';
+import type { DocumentKindDirection } from '@invoicely/db/documents';
+import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
+import { inForceOn } from '../../common/reference/index.js';
 
 // The queries of module documents on its table products (INV-156; ADR-003 §5; ADR-011), private to the module. RLS shows
 // the rows of the company of the transaction only, and only to a user with an access to it; every query also names the
@@ -108,4 +110,26 @@ export async function updateProduct(
     [tx.companyId, change.id, change.at, ...values(change.product), change.version],
   );
   return rows.length === 1;
+}
+
+// One version of a kind of document (INV-119; ADR-003 §4): a row of the reference table document_kinds, the same for
+// every company. `direction`: the purchases, the sales or both; `napDocTypeCode`: the code of the column „Вид на
+// документа“ of the VAT journals.
+export interface DocumentKindVersion {
+  readonly id: string;
+  readonly code: DocumentKind;
+  readonly title: string;
+  readonly direction: DocumentKindDirection;
+  readonly napDocTypeCode: string;
+}
+
+// The version of the kind in force on `date` ('YYYY-MM-DD'; ADR-006 §2, §3).
+export async function findDocumentKind(tx: CompanyTx | SystemCompanyTx, code: DocumentKind, date: string): Promise<DocumentKindVersion | null> {
+  const rows = await tx.query<DocumentKindVersion>(
+    `select id::text as id, code, title, direction, nap_doc_type_code as "napDocTypeCode"
+       from app.document_kinds
+      where code = $1 and ${inForceOn('$2')}`,
+    [code, date],
+  );
+  return rows[0] ?? null;
 }

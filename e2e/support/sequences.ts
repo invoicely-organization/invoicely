@@ -129,7 +129,7 @@ export async function issuedNumbersOf(companyId: string): Promise<number[]> {
 // A file of the api the stack runs: the build of the code of the PR (tools/e2e/stack.mjs builds it into
 // apps/api/.e2e-api-<run>). The classes of Nest are loaded from there, as the api itself loads them: Playwright does
 // not read their decorators from the source.
-function apiBuild<T>(file: string): T {
+export function apiBuild<T>(file: string): T {
   const dir = join(repoRoot(), 'apps/api', `.e2e-api-${process.env.E2E_RUN_ID ?? ''}`);
   return createRequire(join(repoRoot(), 'apps/api/package.json'))(join(dir, file)) as T;
 }

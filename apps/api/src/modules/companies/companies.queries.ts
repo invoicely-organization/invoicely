@@ -1,5 +1,6 @@
 import type { CompanyDeadlineFacts } from '@invoicely/domain/calendar';
 import type { CompanyInvoiceData } from '@invoicely/domain/checks';
+import type { VatRegistration } from '@invoicely/domain/vat';
 import type { CompanyTx, SystemCompanyTx, SystemTx, WorkspaceReadTx } from '../../common/db/index.js';
 
 // The read-only queries of module companies for other modules (ADR-011): ready objects, not rows of its table.
@@ -54,6 +55,17 @@ export async function invoiceData(tx: CompanyTx | SystemCompanyTx): Promise<Comp
 export async function deadlineFacts(tx: CompanyTx | SystemCompanyTx): Promise<CompanyDeadlineFacts | null> {
   const rows = await tx.query<CompanyDeadlineFacts>(
     `select ${DEADLINE_FACT_COLUMNS} from app.companies where id = $1`,
+    [tx.companyId],
+  );
+  return rows[0] ?? null;
+}
+
+// The VAT registration of the company (INV-119; the input of isVatRegisteredOn of packages/domain), which decides the
+// VAT treatments its documents may carry. The company of the transaction; null when it is not there.
+export async function vatRegistration(tx: CompanyTx | SystemCompanyTx): Promise<VatRegistration | null> {
+  const rows = await tx.query<VatRegistration>(
+    `select vat_registered_from::text as "vatRegisteredFrom", vat_deregistered_at::text as "vatDeregisteredAt"
+       from app.companies where id = $1`,
     [tx.companyId],
   );
   return rows[0] ?? null;
