@@ -30,7 +30,6 @@ import {
   counterpartyAfterChanges,
   counterpartyIdTypeOf,
   counterpartySchema,
-  counterpartySearchTerms,
   counterpartyTypeOf,
   createCounterpartySchema,
   updateCounterpartySchema,
@@ -38,7 +37,7 @@ import {
 import { ERROR_CODES, ERROR_STATUS } from './errors.ts';
 import type { ApiRoute } from './route.ts';
 import { routes } from './routes.ts';
-import { latinOf } from './transliteration.ts';
+import { latinOf, searchTermsOf } from './transliteration.ts';
 
 const LIST = '/companies/{companyId}/counterparties'; // "Маршрути"
 const ONE = /^\/companies\/\{companyId\}\/counterparties\/\{\w+\}$/; // "Маршрути": /counterparties/{id}
@@ -557,10 +556,10 @@ describe('the rules the api and the mock share', () => {
     expect(counterpartyTypeOf({ isPerson: false, country: 'US' })).toBe('non_eu_company');
   });
 
-  test('counterpartySearchTerms: the text in small letters and its transliteration', () => {
-    expect(counterpartySearchTerms(' Клиент ')).toEqual(['клиент', 'klient']);
-    expect(counterpartySearchTerms('DE999')).toEqual(['de999']);
-    expect(counterpartySearchTerms('  ')).toEqual([]);
+  test('searchTermsOf: the text in small letters and its transliteration', () => {
+    expect(searchTermsOf(' Клиент ')).toEqual(['клиент', 'klient']);
+    expect(searchTermsOf('DE999')).toEqual(['de999']);
+    expect(searchTermsOf('  ')).toEqual([]);
   });
 
   test('latinOf: Закон за транслитерацията чл. 4 and чл. 5', () => {
