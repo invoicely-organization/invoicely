@@ -135,7 +135,7 @@ test('S-35 (К8–К11): фактурата не се издава без кон
   await test.step('К8, INV-227 К10: без контрагент и с непипнатия празен ред: „Избери контрагент“ и „Задължително поле“ под „Продукт или услуга“', async () => {
     await button(page, S.issue).click();
     await expect(main(page).getByText(INV.chooseCounterparty, { exact: true })).toBeVisible();
-    await expect(lineOf(page, 1).getByText('Задължително поле', { exact: true })).toBeVisible();
+    await expect(lineOf(page, 1).getByRole('combobox', { name: S.product, exact: true })).toHaveAccessibleDescription(/Задължително поле/);
     await expect(issueQuestion(page)).toHaveCount(0);
   });
 

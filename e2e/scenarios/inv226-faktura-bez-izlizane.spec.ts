@@ -143,7 +143,7 @@ test('К20, К1–К3, К7, К9, К10, К12–К19: първата фактур�
     await expect(blockBox(page, 'Улица')).toHaveValue('ул. Тестова');
     await expect(blockBox(page, '№')).toHaveValue('5 ет.2'); // INV-227 К13: the real shape of VIES
     await expect(blockBox(page, 'Град')).toHaveValue('СОФИЯ');
-    await expect(blockBox(page, 'Пощенски код')).toHaveValue('1000');
+    await expect(blockBox(page, 'Пощ. код')).toHaveValue('1000');
     await expect(block(page)).toContainText(T.bgCompany);
     await expect(block(page)).toContainText(T.noIbans);
     await expect(block(page).getByRole('button', { name: T.change, exact: true })).toBeVisible();
@@ -271,7 +271,7 @@ test('К4, К5, К6, К7, К8: блокът на ръка: ЕИК без VIES, �
     await expect(blockBox(page, 'Име')).toHaveValue('');
     await expect(blockBox(page, 'ЕИК')).toHaveValue('999000145');
     await expect(blockBox(page, 'ДДС номер')).toHaveValue('');
-    for (const field of ['Улица', '№', 'Град', 'Пощенски код']) await expect(blockBox(page, field)).toHaveValue('');
+    for (const field of ['Улица', '№', 'Град', 'Пощ. код']) await expect(blockBox(page, field)).toHaveValue('');
   });
 
   await test.step('К8: „Издай“ с празни име, улица и град: „Задължително поле“ под тях, нищо не се издава', async () => {
@@ -365,7 +365,9 @@ test('К8, К11, К21: съществуващ контрагент от блок
     await counterpartyBox(page).fill('Нов клиент');
     await page.getByRole('option', { name: T.addCounterparty, exact: true }).click();
     await blockBox(page, 'ЕИК').fill('999000113');
-    await expect(blockBox(page, 'Име')).toHaveValue('Клиент Едно ООД', { timeout: 10_000 });
+    // INV-227 К5: what VIES found is shown as the company „от VIES“, the type collapsed.
+    await expect(block(page)).toContainText(T.eikVat, { timeout: 10_000 });
+    await expect(block(page)).toContainText('Клиент Едно ООД');
     await button(page, S.issue).click();
     await issueQuestion(page).getByRole('button', { name: S.issue, exact: true }).click();
     await expect(block(page)).toContainText(T.exists);

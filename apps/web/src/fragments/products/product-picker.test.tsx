@@ -111,7 +111,7 @@ test('К10, INV-227 К8: „Разработка на софтуер“ matches 
   // The answer of the search is in: what the field shows now is what it shows after it.
   await waitFor(() => expect(client.isFetching()).toBe(0), WAIT);
   expect(screen.getByDisplayValue('Разработка на софтуер')).toBe(input);
-  expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([NEW_ROW('Разработка на софтуер')]);
+  expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label') ?? o.textContent)).toEqual([NEW_ROW('Разработка на софтуер')]);
   expect(screen.queryByRole('status')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -123,5 +123,5 @@ test('К11: a stopped product is not offered: the field asks only for the active
   await typeInto('принтер'); // „Абонамент за поддръжка на принтер“ is stopped
   await waitFor(() => expect(searches.map((s) => s.get('active'))).toEqual(['true']), WAIT);
   await waitFor(() => expect(client.isFetching()).toBe(0), WAIT);
-  expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([NEW_ROW('принтер')]);
+  expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label') ?? o.textContent)).toEqual([NEW_ROW('принтер')]);
 });

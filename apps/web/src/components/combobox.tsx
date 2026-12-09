@@ -67,6 +67,8 @@ const MAX_OPTIONS = 20;
 // What the list shows, for the text searched (`query`).
 type Results =
   | { readonly kind: 'closed' }
+  // With the add row the list is open while the first answer comes (INV-227 К1).
+  | { readonly kind: 'loading'; readonly query: string }
   | { readonly kind: 'options'; readonly options: readonly ComboboxOption[]; readonly query: string }
   | { readonly kind: 'none'; readonly query: string }
   | { readonly kind: 'failed'; readonly query: string };
@@ -118,6 +120,8 @@ export function Combobox(props: ComboboxProps) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    // With the add row the list opens at once, with it alone until the answer; the options shown stay until then.
+    if (addRow !== undefined) setResults((shown) => (shown.kind === 'options' ? shown : { kind: 'loading', query }));
     search(query, controller.signal).then(
       (found) => {
         if (controller.signal.aborted) return;
@@ -132,9 +136,10 @@ export function Combobox(props: ComboboxProps) {
     );
   };
 
-  // INV-227 К1, К6: the list at once, for the text typed, or all of it when the field is empty or shows the choice.
+  // INV-227 К1, К6: the list at once, for the text typed, or all of it when the field is empty or shows the choice; a
+  // click after a failed search asks again.
   const openList = () => {
-    if (!listOnClick || results.kind !== 'closed') return;
+    if (!listOnClick || results.kind === 'options' || results.kind === 'loading') return;
     clearTimeout(timer.current);
     runSearch(!freeText && value !== null ? '' : text.trim());
   };
@@ -160,8 +165,10 @@ export function Combobox(props: ComboboxProps) {
 
   const options = results.kind === 'options' ? results.options : [];
   const query = results.kind === 'closed' ? '' : results.query;
+  // The list is open with options, and with the add row also while it loads and after a failed search (INV-227 К1).
+  const expanded = results.kind === 'options' || (addRow !== undefined && (results.kind === 'loading' || results.kind === 'failed'));
   // The rows the arrows go through: the add row first, then the options.
-  const addRows = addRow !== undefined && results.kind === 'options' ? 1 : 0;
+  const addRows = addRow !== undefined && expanded ? 1 : 0;
   const rowCount = addRows + options.length;
 
   const selectAdd = () => {
@@ -171,7 +178,7 @@ export function Combobox(props: ComboboxProps) {
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (listOnClick && results.kind === 'closed') {
+      if (listOnClick && !expanded) {
         event.preventDefault();
         openList();
         return;
@@ -201,11 +208,10 @@ export function Combobox(props: ComboboxProps) {
   };
 
   const optionId = (i: number) => `${listId}-option-${String(i)}`;
-  const expanded = results.kind === 'options';
   // What the list says under its rows: the search failed, nothing is saved yet, or nothing matches the text.
   let status: string | undefined;
   if (addRow !== undefined && results.kind === 'failed') status = t('form.searchFailed');
-  else if (expanded && options.length === 0) status = query === '' ? props.emptyLabel : props.noResultsLabel?.(query);
+  else if (results.kind === 'options' && options.length === 0) status = query === '' ? props.emptyLabel : props.noResultsLabel?.(query);
   const chevron = listOnClick && value !== null;
 
   return (
@@ -273,9 +279,12 @@ export function Combobox(props: ComboboxProps) {
                 >
                   <span>{option.label}</span>
                   {option.description !== undefined && (
-                    <span className={cn('text-sm tabular-nums', row === active ? 'text-accent-foreground' : 'text-muted-foreground')}>
-                      {option.description}
-                    </span>
+                    <>
+                      {/* Not drawn in the flex row, but it keeps the two parts apart in the visible text, which must be a part of the name (axe label-content-name-mismatch). */}{' '}
+                      <span className={cn('text-sm tabular-nums', row === active ? 'text-accent-foreground' : 'text-muted-foreground')}>
+                        {option.description}
+                      </span>
+                    </>
                   )}
                 </li>
               );

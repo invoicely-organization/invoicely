@@ -80,7 +80,7 @@ async function key(input: HTMLElement, name: string) {
   await settle();
 }
 
-const rows = () => screen.getAllByRole('option').map((o) => o.textContent);
+const rows = () => screen.getAllByRole('option').map((o) => o.getAttribute('aria-label') ?? o.textContent);
 
 describe('INV-227: the list at a click and the add row', () => {
   test('К1: a click in the empty field shows „Добави нов контрагент“ first and the saved ones under it, without typing', async () => {
@@ -90,7 +90,7 @@ describe('INV-227: the list at a click and the add row', () => {
     expect(field.getAttribute('placeholder')).toBe('Търси по име или ЕИК');
     await click(field);
     expect(search).toHaveBeenCalledWith('', expect.anything()); // К1: „веднага, без да пиша“
-    expect(rows()).toEqual(['Добави нов контрагент', 'Иван Тестовфизическо лице', 'Клиент Две ЕООД999000120', 'Клиент Едно ООДBG999000113']);
+    expect(rows()).toEqual(['Добави нов контрагент', 'Иван Тестов · физическо лице', 'Клиент Две ЕООД · 999000120', 'Клиент Едно ООД · BG999000113']);
   });
 
   test('К2: what is typed filters the list and the add row stays first; with none, „Няма контрагент „…““ under it', async () => {
@@ -98,10 +98,31 @@ describe('INV-227: the list at a click and the add row', () => {
     const field = screen.getByRole('combobox');
     await click(field);
     await type(field, 'едно');
-    expect(rows()).toEqual(['Добави нов контрагент', 'Клиент Едно ООДBG999000113']);
+    expect(rows()).toEqual(['Добави нов контрагент', 'Клиент Едно ООД · BG999000113']);
     await type(field, 'zzz');
     expect(rows()).toEqual(['Добави нов контрагент']);
     expect(screen.getByText('Няма контрагент „zzz“')).toBeTruthy();
+  });
+
+  test('К1: the add row is there at the click, before the saved ones come, and after a failed search, which a click asks again', async () => {
+    let answer: (options: readonly ComboboxOption[]) => void = () => undefined;
+    const slow = vi.fn<Search>(() => new Promise((resolve) => (answer = resolve)));
+    const { unmount } = render(<Picker search={slow} />);
+    await click(screen.getByRole('combobox'));
+    expect(rows()).toEqual(['Добави нов контрагент']);
+    await act(async () => answer(ALL));
+    expect(rows()).toHaveLength(4);
+    unmount();
+
+    const failing = vi.fn<Search>().mockRejectedValueOnce(new Error('503')).mockResolvedValue(ALL);
+    render(<Picker search={failing} />);
+    const field = screen.getByRole('combobox');
+    await click(field);
+    expect(rows()).toEqual(['Добави нов контрагент']);
+    expect(screen.getByText('Търсенето не успя. Опитай пак.')).toBeTruthy();
+    await click(field);
+    expect(failing).toHaveBeenCalledTimes(2);
+    expect(rows()).toHaveLength(4);
   });
 
   test('К4: with nothing saved the list at a click is the add row and „Още няма записани контрагенти“', async () => {
@@ -159,13 +180,13 @@ describe('INV-227: the list at a click and the add row', () => {
     await click(field);
     expect(rows()).toEqual([
       'Нов продукт или услуга · влиза в „Продукти и услуги“ при издаване',
-      'Консултантски услугичас · 100,00 €',
-      'Обучениечас · 60,00 €',
+      'Консултантски услуги · час · 100,00 €',
+      'Обучение · час · 60,00 €',
     ]);
     await type(field, 'Обучение по AI');
     expect(rows()).toEqual(['Нов: „Обучение по AI“ · влиза в „Продукти и услуги“ при издаване']);
     await type(field, 'Обуч');
-    expect(rows()).toEqual(['Нов: „Обуч“ · влиза в „Продукти и услуги“ при издаване', 'Обучениечас · 60,00 €']);
+    expect(rows()).toEqual(['Нов: „Обуч“ · влиза в „Продукти и услуги“ при издаване', 'Обучение · час · 60,00 €']);
   });
 
   test('К9: in a line with no products saved the list at a click is the add row and the empty line', async () => {

@@ -226,7 +226,7 @@ test('К4, К5, К9, К10, К12, К13: фирма без записи: праз�
 
   await test.step('К10: „Издай“ само с непипнатия ред: „Задължително поле“ под „Продукт или услуга“, нищо не се издава', async () => {
     await button(page, S.issue).click();
-    await expect(lineOf(page, 1).getByText(T.required, { exact: true }).first()).toBeVisible();
+    await expect(productBox(lineOf(page, 1))).toHaveAccessibleDescription(new RegExp(T.required));
     await expect(issueQuestion(page)).toHaveCount(0);
   });
 
@@ -265,7 +265,7 @@ test('К4, К5, К9, К10, К12, К13: фирма без записи: праз�
     await expect(blockBox(page, 'Улица')).toHaveValue('ул. Тестова');
     await expect(blockBox(page, '№')).toHaveValue('5 ет.2');
     await expect(blockBox(page, 'Град')).toHaveValue('СОФИЯ');
-    await expect(blockBox(page, 'Пощенски код')).toHaveValue('1000');
+    await expect(blockBox(page, 'Пощ. код')).toHaveValue('1000');
     await blockBox(page, '№').fill('5');
   });
 

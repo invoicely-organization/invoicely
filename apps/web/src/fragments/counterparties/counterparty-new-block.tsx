@@ -143,7 +143,7 @@ function CounterpartyDetails({ block }: { readonly block: NewCounterparty }) {
       <CounterpartyAddressFields
         form={form}
         title={fromVies?.address == null ? t('counterparties.invoiceAddress') : t('counterparties.invoiceAddressFromVies')}
-        quietTitle
+        inBlock
       />
 
       {values.type === 'non_eu_company' && <p className="text-sm text-muted-foreground">{t('counterparties.nonEuNoVies')}</p>}
