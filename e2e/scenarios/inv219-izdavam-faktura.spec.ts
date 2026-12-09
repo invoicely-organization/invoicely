@@ -1,6 +1,7 @@
 // INV-219 "Издавам фактура: от „Нова фактура“ до PDF": the path in a real browser against the local stack, by the
 // scenarios S-34, S-35, S-36, S-44 and S-46 (@smoke) of the doc "Регресионни сценарии (E2E): M2". The API under the
-// same criteria is in inv219-izdavane-api.spec.ts. Data: „Кантора Продажби“, готова: Фирма А ЕООД with the bank
+// same criteria is in inv219-izdavane-api.spec.ts. INV-226 changed the screen: the number is in „Фактура №“, the
+// question of „Издай“ stands in place of the buttons (no dialog), the line is „Продукт или услуга“. Data: „Кантора Продажби“, готова: Фирма А ЕООД with the bank
 // account, „Клиент Едно ООД“, „Клиент Две ЕООД“, the two products and the start number 150; the stack's day is
 // 30.11.2026.
 import { accessToken } from '../support/registration';
@@ -26,7 +27,8 @@ import {
   logInAs,
   newInvoiceUrl,
   openDetails,
-  questionDialog,
+  issueQuestion,
+  numberBox,
   rowText,
   S,
   salesUrl,
@@ -62,7 +64,7 @@ test('S-34 (К1–К7): от „Продажби“ без фактури пре
     await expect(details).toContainText('BG21 STSA 9300 0012 3456 78');
   });
 
-  await test.step('К3: двата реда дават 1 200,00 €, 240,00 € и 1 440,00 €, под тях „фактура № 0000000150“', async () => {
+  await test.step('К3: двата реда дават 1 200,00 €, 240,00 € и 1 440,00 €; „Фактура №“ е 0000000150 (INV-226 К14)', async () => {
     await chooseCounterparty(page, 'Клиент Едн', 'Клиент Едно ООД');
     await addLine(page, 1, 'Консулт', /Консултантски услуги/, '10');
     await addLine(page, 2, 'Лапт', /Лаптоп/, '1', '200');
@@ -70,7 +72,8 @@ test('S-34 (К1–К7): от „Продажби“ без фактури пре
     await expect(sums).toContainText('1 440,00 €', { timeout: 3000 });
     await expect(sums).toContainText('Данъчна основа 1 200,00 €');
     await expect(sums).toContainText('ДДС 20% 240,00 €');
-    await expect(sums).toContainText('фактура № 0000000150');
+    // INV-226: the number is in the field „Фактура №“ of the invoice, no longer under the sums.
+    await expect(numberBox(page)).toHaveValue('0000000150');
   });
 
   await test.step('К4: „Запази чернова“ и презареждане: същите данни, „чернова“, без номер', async () => {
@@ -88,7 +91,7 @@ test('S-34 (К1–К7): от „Продажби“ без фактури пре
 
   await test.step('К5: „Издай“ пита и след потвърждение фактурата е „издадена“, без бутони за промяна', async () => {
     await button(page, S.issue).click();
-    const question = questionDialog(page);
+    const question = issueQuestion(page);
     await expect(question).toContainText(S.question('0000000150', 'Клиент Едно ООД', '1 440,00 €'));
     await expect(question).toContainText(S.noChange);
     await question.getByRole('button', { name: S.issue, exact: true }).click();
@@ -133,7 +136,7 @@ test('S-35 (К8–К11): фактурата не се издава без кон
     await button(page, S.issue).click();
     await expect(main(page).getByText(INV.chooseCounterparty, { exact: true })).toBeVisible();
     await expect(main(page).getByText(INV.addLine, { exact: true })).toBeVisible();
-    await expect(questionDialog(page)).toHaveCount(0);
+    await expect(issueQuestion(page)).toHaveCount(0);
   });
 
   await test.step('К8: количество 0: „Количеството е по-голямо от 0“; нищо не се издава', async () => {
@@ -141,7 +144,7 @@ test('S-35 (К8–К11): фактурата не се издава без кон
     await addLine(page, 1, 'Консулт', /Консултантски услуги/, '0');
     await button(page, S.issue).click();
     await expect(lineOf(page, 1).getByText(INV.quantityPositive, { exact: true })).toBeVisible();
-    await expect(questionDialog(page)).toHaveCount(0);
+    await expect(issueQuestion(page)).toHaveCount(0);
     expect((await issuedNumberRowsOf(s.companyId)).map((row) => row.number)).toEqual([150]);
   });
 
@@ -196,7 +199,7 @@ test('S-36 (К12, К13): „Издай“ два пъти бързо дава е
     await chooseCounterparty(page, 'Клиент Едн', 'Клиент Едно ООД');
     await addLine(page, 1, 'Лапт', /Лаптоп/, '1', '200');
     await button(page, S.issue).click();
-    await questionDialog(page).getByRole('button', { name: S.issue, exact: true }).dblclick();
+    await issueQuestion(page).getByRole('button', { name: S.issue, exact: true }).dblclick();
     await expect(invoiceHeading(page, '0000000150')).toBeVisible();
     expect((await issuedNumberRowsOf(s.companyId)).map((row) => row.number)).toEqual([150]);
     await page.goto(salesUrl(s.companyId));

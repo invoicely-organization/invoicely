@@ -3,6 +3,7 @@ import {
   SEQUENCE_KINDS,
   type SequenceKind,
   VALIDATION_FAILED_MESSAGE,
+  sequenceNumberOf,
   sequenceParamsSchema,
   setStartNumberSchema,
   startNumberAlreadySetMessage,
@@ -12,7 +13,8 @@ import { http, HttpResponse } from 'msw';
 // The mocks of GET /companies/{companyId}/sequences and PATCH /companies/{companyId}/sequences/{kind} (INV-160). The
 // sequences are kept in memory per company: a company the mock has not seen has no number set and nothing issued, so
 // the suggestion is "0000000001"; a PATCH changes what the next GET of the same company answers. The moment a start
-// number is set is the example of the task, so the message of START_NUMBER_ALREADY_SET is always the same.
+// number is set is the example of the task, so the message of START_NUMBER_ALREADY_SET is always the same. „Издай“ of
+// the mock of the issued invoices moves the sequence of the invoices, as the api does (INV-226).
 const SET_AT = '2026-12-01T08:05:00Z';
 const FIRST_NUMBER = '0000000001';
 
@@ -28,6 +30,25 @@ function sequencesOf(companyId: string): Map<SequenceKind, NumberSequence> {
   const created = new Map(SEQUENCE_KINDS.map((kind) => [kind, unset(kind)] as const));
   companies.set(companyId, created);
   return created;
+}
+
+/** The sequence of the invoices of a company: „Издай“ of the mock of the issued invoices reads and moves it (INV-226). */
+export function invoiceSequenceOf(companyId: string): NumberSequence {
+  return sequencesOf(companyId).get('invoice') ?? unset('invoice');
+}
+
+/** An invoice was issued with `number` on `issueDate`: the sequence knows it as its last number (ADR-009 §4). */
+export function recordIssuedInvoice(companyId: string, number: string, issueDate: string): void {
+  const current = invoiceSequenceOf(companyId);
+  sequencesOf(companyId).set('invoice', {
+    ...current,
+    startNumberSetAt: current.startNumberSetAt ?? SET_AT,
+    lastNumber: number,
+    lastIssueDate: issueDate,
+    nextNumber: sequenceNumberOf(String(Number(number) + 1)),
+    suggestedStartNumber: null,
+    version: current.version + 1,
+  });
 }
 
 // "2026-12-01T08:05:00Z" -> "01.12.2026", the day in Sofia.

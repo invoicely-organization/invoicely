@@ -41,6 +41,20 @@ export async function searchActiveProducts(companyId: string, q: string, signal?
   return page.items;
 }
 
+/** The product of the company with exactly this name, stopped or not, whatever the capitals (INV-226 К10); every
+ * page of the search, since more products than a page may hold the name. */
+export async function findProductNamed(companyId: string, name: string): Promise<Product | undefined> {
+  const wanted = name.trim().toLocaleLowerCase('bg');
+  let cursor: string | undefined;
+  do {
+    const page = await listProducts(companyId, cursor === undefined ? { q: name } : { q: name, cursor });
+    const found = page.items.find((product) => product.name.trim().toLocaleLowerCase('bg') === wanted);
+    if (found !== undefined) return found;
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return undefined;
+}
+
 // The code the api proposes for a new product (the next number). While it is asked there is none, also when the cache
 // holds an older one: after a product is added the code of before is taken. A failed ask leaves the code to the user.
 export function useNextProductCode(companyId: string, enabled: boolean): { readonly code: string | undefined; readonly loading: boolean } {

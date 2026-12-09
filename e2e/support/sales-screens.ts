@@ -4,8 +4,9 @@
 //
 // What the scenarios assume of the pages: „Продажби“ is at /c/{companyId}/sales with a table named „Фактури“; „Нова
 // фактура“ at /c/{companyId}/sales/invoices/new, a draft at .../invoices/{id}/edit and an issued invoice at
-// .../invoices/{id}; „Контрагент“ and „Продукт“ are comboboxes with suggestions; every line is a group „Ред N“; the
-// sums are a region „Общо“; the question of „Издай“ is a dialog named by it.
+// .../invoices/{id}; „Контрагент“ and „Продукт или услуга“ are comboboxes with suggestions; every line is a group „Ред
+// N“; the sums are a region „Общо“; the question of „Издай“ stands in place of the buttons, a group named by it, no
+// dialog (INV-226 К17, К19).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { main } from './counterparty-screens';
 import { web } from './env';
@@ -25,7 +26,8 @@ export const S = {
   taxEventDate: 'Дата на данъчното събитие',
   addLine: 'Добави ред',
   line: (n: number) => `Ред ${n}`,
-  product: 'Продукт',
+  product: 'Продукт или услуга', // INV-226 К9
+  number: 'Фактура №', // INV-226 К12
   quantity: 'Количество',
   unitPrice: 'Единична цена',
   totals: 'Общо',
@@ -56,7 +58,9 @@ export const lineOf = (page: Page, n: number): Locator => main(page).getByRole('
 export const totals = (page: Page): Locator => main(page).getByRole('region', { name: S.totals, exact: true });
 export const button = (page: Page, name: string): Locator => main(page).getByRole('button', { name, exact: true });
 export const dateBox = (page: Page, name: string): Locator => main(page).getByRole('textbox', { name, exact: true });
-export const questionDialog = (page: Page): Locator => page.getByRole('dialog');
+// The question of „Издай“ (INV-226 К17): a group named by the question, at the end of the form.
+export const issueQuestion = (page: Page): Locator => main(page).getByRole('group', { name: /^Да издам ли фактура № / });
+export const numberBox = (page: Page): Locator => main(page).getByRole('textbox', { name: S.number, exact: true });
 
 // The login page, then the account is in: a page of the app can be opened by its address after this.
 export async function logInAs(page: Page, account: LoginCredentials): Promise<void> {
@@ -102,5 +106,5 @@ export async function setDate(page: Page, name: string, value: string): Promise<
 // „Издай“ of the form, then „Издай“ of the question.
 export async function issueAndConfirm(page: Page): Promise<void> {
   await button(page, S.issue).click();
-  await questionDialog(page).getByRole('button', { name: S.issue, exact: true }).click();
+  await issueQuestion(page).getByRole('button', { name: S.issue, exact: true }).click();
 }

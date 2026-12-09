@@ -9,6 +9,7 @@ type LineField = Exclude<keyof InvoiceLineValues, 'key'>;
 // The name of the field of the contract a value of the form goes into: an error of the api comes by it.
 const HEAD_PATH: Readonly<Record<HeadField, string>> = {
   counterparty: 'counterpartyId',
+  requestedNumber: 'requestedNumber',
   issueDate: 'issueDate',
   taxEventDate: 'taxEventDate',
   dueDate: 'dueDate',
@@ -32,13 +33,15 @@ export interface InvoiceForm {
   readonly values: InvoiceValues;
   /** The text under each wrong field, by the path of the field in the contract ("lines.0.quantity"). */
   readonly errors: Readonly<Partial<Record<string, string>>>;
-  /** The dates, the bank account, the note, and the description and the unit of every line are shown. */
+  /** The dates, the currency, the bank account and the note are shown. */
   readonly detailsOpen: boolean;
   readonly setDetailsOpen: (open: boolean) => void;
   readonly set: <K extends HeadField>(field: K, value: InvoiceValues[K]) => void;
   readonly setLine: (index: number, changes: Partial<Omit<InvoiceLineValues, 'key'>>) => void;
   readonly addLine: (line: InvoiceLineValues) => void;
   readonly removeLine: (index: number) => void;
+  /** Every line with the treatment `from` takes `to`: the VAT follows the client (INV-226 К6). */
+  readonly replaceTreatment: (from: string, to: string) => void;
   /** Each error under its field and the focus on the first wrong one (ADR-001 §11); the details open when it is there. */
   readonly showErrors: (fields: readonly FieldError[]) => void;
   readonly clearErrors: () => void;
@@ -90,6 +93,8 @@ export function useInvoiceForm(initial: InvoiceValues): InvoiceForm {
       // The errors are by the place of a line, and the places after the removed one have moved.
       setErrors((prev) => without(prev, (path) => path.startsWith(`${LINES_PATH}.`)));
     },
+    replaceTreatment: (from, to) =>
+      setValues((prev) => ({ ...prev, lines: prev.lines.map((line) => (line.vatTreatmentId === from ? { ...line, vatTreatmentId: to } : line)) })),
     showErrors: (fields) => {
       setErrors(Object.fromEntries(fields.map((field) => [field.path, field.message])));
       if (fields.some((field) => inDetails(field.path))) setDetailsOpen(true);

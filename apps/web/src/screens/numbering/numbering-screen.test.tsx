@@ -2,7 +2,8 @@
 // INV-161: "UI: номерация — началният номер се задава веднъж". This file: the screen of К1–К8 and К10, the whole app
 // (App) rendered in jsdom at /c/{companyId}/numbering, with the api answered by the MSW mocks of the contract of INV-160
 // (`sequencesHandlers` of services/mocks/sequences.mocks.ts); a test replaces only the answer the mocks do not give
-// (403, 422, 500, a delay, issued documents) with `server.use`. К9 (StartNumberNotice) is in fragments/sequences/start-number-notice.test.tsx;
+// (403, 422, 500, a delay, issued documents) with `server.use`. К9 (StartNumberNotice) left with INV-226: the first invoice
+// sets the start, so the form has no notice and no link to this screen (INV-226 К19); К18 of INV-226 is here too;
 // К11 (keyboard and axe in a browser) in e2e/numbering-browser.test.mjs; К12 in e2e/numbering-rules.test.mjs.
 //
 // Contract this test assumes (say so in the PR if it differs, and the test author decides):
@@ -59,8 +60,9 @@ const T = {
   set: 'Задай', // К1, К3
   cancel: 'Откажи', // К3
   retry: 'Опитай пак', // К1
+  // INV-226 К18: the text of the screen since the number is written in the invoice itself.
   explanation:
-    'Ако фирмата е издавала документи в друг софтуер, въведи следващия номер след последния издаден там. Началният номер се задава веднъж.', // "Какво правим"
+    'Номерата идват от издадените фактури. Първата фактура задава началото, а номерът може да се смени направо в нея.', // К18
   invalid: 'Номерът е от 1 до 10 цифри и е по-голям от 0', // К2
   dialogFirst: 'Началният номер се задава веднъж и после не се сменя.', // К3
   dialogSecond: 'Първият документ ще е 0000000150.', // К3
@@ -474,6 +476,16 @@ describe('INV-161: the screen "Номерация" at /c/{companyId}/numbering',
     await rowsLoaded();
     // К7; the table of the states: "има издадени документи" also shows "Зададен на 01.12.2026", without field and button.
     await rowShowsSet(T.invoice, [T.lastIssued, T.next152, T.setOn]);
+  });
+
+  test('INV-226 К18: the invoices after 0000000032 of 30.11.2026 show „Последен издаден: 0000000032 от 30.11.2026“ and „Следващ номер: 0000000033“', async () => {
+    invoiceIs({ startNumberSetAt: SET_AT, lastNumber: '0000000032', lastIssueDate: '2026-11-30', nextNumber: '0000000033', suggestedStartNumber: null, version: 3 });
+    await openScreen();
+    await rowsLoaded();
+    await rowShowsSet(T.invoice, ['Последен издаден: 0000000032 от 30.11.2026', 'Следващ номер: 0000000033']);
+    // К18: „Протоколите и отчетите остават както сега“.
+    expect(shows(row(T.protocol), T.notSet)).toBe(true);
+    expect(shows(row(T.salesReport), T.notSet)).toBe(true);
   });
 
   test('States: set and nothing issued shows "Следващ номер: 0000000150" and "Зададен на 01.12.2026", the day in Bulgaria', async () => {

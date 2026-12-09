@@ -16,6 +16,7 @@ import {
   issuedInvoiceParamsSchema,
   issuedInvoicesQuerySchema,
   lateInvoiceMessage,
+  refusedNumberMessage,
   saveIssuedInvoiceSchema,
   sequenceNumberOf,
   updateIssuedInvoiceSchema,
@@ -23,12 +24,12 @@ import {
 import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
 import { STORAGE_ORIGIN, errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
+import { invoiceSequenceOf, recordIssuedInvoice } from './sequences.mocks';
 
 // The mocks of the issued invoices (INV-219): the list, a draft, the preview of the sums, „Издай“ and the PDF. The
-// invoices are kept in memory per company; a company the mock has not seen has none, and its first invoice gets the
-// number 0000000150 of the task. The two sides and the rate are made up: every line is at 20%, the counterparty is
+// invoices are kept in memory per company; a company the mock has not seen has none. „Издай“ takes the number written
+// in the draft or the next one of the sequence of the mock of the sequences (INV-226). The two sides and the rate are made up: every line is at 20%, the counterparty is
 // „Клиент Едно ООД“. The real sums, checks and snapshots are the api's (modules/invoicing).
-const FIRST_NUMBER = 150;
 const RATE_BP = 2000;
 const VALID_FOR_MS = 5 * 60 * 1000;
 const LATE_AFTER_DAYS = 5;
@@ -42,7 +43,6 @@ interface CompanyInvoices {
   readonly invoices: Map<string, IssuedInvoice>;
   // The ones whose PDF was asked for once: the second question finds it ready.
   readonly pdfAsked: Set<string>;
-  nextNumber: number;
 }
 
 const companies = new Map<string, CompanyInvoices>();
@@ -50,7 +50,7 @@ const companies = new Map<string, CompanyInvoices>();
 function invoicesOf(companyId: string): CompanyInvoices {
   const found = companies.get(companyId);
   if (found !== undefined) return found;
-  const created: CompanyInvoices = { invoices: new Map(), pdfAsked: new Set(), nextNumber: FIRST_NUMBER };
+  const created: CompanyInvoices = { invoices: new Map(), pdfAsked: new Set() };
   companies.set(companyId, created);
   return created;
 }
@@ -236,8 +236,13 @@ export const issuedInvoicesHandlers = [
     }
     const issuable = issuableInvoiceSchema.safeParse(current);
     if (!issuable.success) return wrong(issuableInvoiceSchema, issuable.error, current);
-    // INV-226: the number written in the draft, else the next one.
-    const number = current.requestedNumber ?? sequenceNumberOf(String(company.nextNumber));
+    // INV-226 (ADR-009 §4): the number written in the draft, only forward; else the next one, or the suggestion for the
+    // first invoice.
+    const sequence = invoiceSequenceOf(path.data.companyId);
+    const next = (sequence.startNumberSetAt === null ? sequence.suggestedStartNumber : sequence.nextNumber) ?? sequenceNumberOf('1');
+    const refusal = current.requestedNumber === null ? null : refusedNumberMessage(sequence.lastNumber, next, current.requestedNumber);
+    if (refusal !== null) return errorAnswer(422, 'NUMBER_NOT_AFTER_LAST', refusal);
+    const number = current.requestedNumber ?? next;
     const issued: IssuedInvoice = {
       ...current,
       status: 'issued',
@@ -248,7 +253,7 @@ export const issuedInvoicesHandlers = [
       pdf: 'pending',
       version: current.version + 1,
     };
-    company.nextNumber = Number(number) + 1;
+    recordIssuedInvoice(path.data.companyId, number, current.issueDate);
     company.invoices.set(issued.id, issued);
     return HttpResponse.json(issued);
   }),

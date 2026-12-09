@@ -20,8 +20,19 @@ export interface ComboboxProps {
   readonly onAddNew?: ((query: string) => void) | undefined;
   /** The text of that button when the list says what is added, e.g. „Добави нов контрагент“. */
   readonly addNewLabel?: string | undefined;
+  /** The line of an empty search with the text typed, e.g. „Няма контрагент „999000113““; else „Няма резултати“. */
+  readonly noResultsLabel?: ((query: string) => string) | undefined;
+  /**
+   * Free text: the field is the text itself (the line of a document), held by the form; a suggestion only fills it
+   * through `onChange`, and an empty search says nothing. Without it the text is the label of the chosen option.
+   */
+  readonly text?: string | undefined;
+  readonly onTextChange?: ((text: string) => void) | undefined;
+  /** Said under the suggestions, e.g. what becomes of the text typed when none is chosen. */
+  readonly hint?: string | undefined;
   readonly onBlur?: (() => void) | undefined;
   readonly name?: string | undefined;
+  readonly placeholder?: string | undefined;
   readonly disabled?: boolean | undefined;
   readonly id?: string | undefined;
   readonly 'aria-invalid'?: boolean | 'true' | 'false' | undefined;
@@ -43,21 +54,24 @@ type Results =
 // A field for a choice with search (WAI-ARIA combobox with a listbox): type, see up to 20 suggestions, choose with the
 // arrows and Enter, or with the mouse; Esc closes the list.
 export function Combobox(props: ComboboxProps) {
-  const { value, onChange, search, onAddNew } = props;
+  const { value, onChange, search, onAddNew, onTextChange } = props;
+  const freeText = onTextChange !== undefined;
   const listId = useId();
-  const [text, setText] = useState(value?.label ?? '');
+  const [ownText, setOwnText] = useState(value?.label ?? '');
+  const text = freeText ? (props.text ?? '') : ownText;
+  const setText = onTextChange ?? setOwnText;
   const [results, setResults] = useState<Results>({ kind: 'closed' });
   const [active, setActive] = useState(-1);
   const sent = useRef<ComboboxOption | null>(value);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const request = useRef<AbortController | undefined>(undefined);
 
-  // A value set from outside (reset, default) replaces the text.
+  // A value set from outside (reset, default) replaces the text; free text is the form's own.
   useEffect(() => {
-    if (value?.value === sent.current?.value) return;
+    if (freeText || value?.value === sent.current?.value) return;
     sent.current = value;
-    setText(value?.label ?? '');
-  }, [value]);
+    setOwnText(value?.label ?? '');
+  }, [value, freeText]);
 
   useEffect(
     () => () => {
@@ -86,7 +100,8 @@ export function Combobox(props: ComboboxProps) {
     search(query, controller.signal).then(
       (found) => {
         if (controller.signal.aborted) return;
-        setResults(found.length === 0 ? { kind: 'none' } : { kind: 'options', options: found.slice(0, MAX_OPTIONS) });
+        if (found.length > 0) setResults({ kind: 'options', options: found.slice(0, MAX_OPTIONS) });
+        else setResults(freeText ? { kind: 'closed' } : { kind: 'none' });
         setActive(-1);
       },
       () => {
@@ -108,7 +123,7 @@ export function Combobox(props: ComboboxProps) {
   };
 
   const pick = (option: ComboboxOption) => {
-    setText(option.label);
+    if (!freeText) setOwnText(option.label);
     choose(option);
     close();
   };
@@ -151,6 +166,7 @@ export function Combobox(props: ComboboxProps) {
         ref={props.ref}
         id={props.id}
         name={props.name}
+        placeholder={props.placeholder}
         disabled={props.disabled}
         aria-invalid={props['aria-invalid']}
         aria-describedby={props['aria-describedby']}
@@ -166,56 +182,56 @@ export function Combobox(props: ComboboxProps) {
         className={props.className}
       />
       {expanded && (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label={t('form.suggestions')}
-          className="absolute top-full left-0 z-50 mt-1 flex max-h-80 w-full flex-col overflow-y-auto rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg"
-        >
-          {options.map((option, i) => (
-            <li
-              key={option.value}
-              id={optionId(i)}
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(option)}
-              className={cn(
-                'flex cursor-pointer flex-col rounded-md px-2.5 py-2.5 text-base',
-                i === active ? 'bg-accent text-accent-foreground ring-2 ring-ring' : 'hover:bg-accent',
-              )}
-            >
-              <span>{option.label}</span>
-              {option.description !== undefined && (
-                <span className={cn('text-xs', i === active ? 'text-accent-foreground' : 'text-muted-foreground')}>
-                  {option.description}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="absolute top-full left-0 z-50 mt-1 flex max-h-80 w-full flex-col overflow-y-auto rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg">
+          <ul id={listId} role="listbox" aria-label={t('form.suggestions')} className="flex flex-col">
+            {options.map((option, i) => (
+              <li
+                key={option.value}
+                id={optionId(i)}
+                role="option"
+                aria-selected={i === active}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(option)}
+                className={cn(
+                  'flex cursor-pointer flex-col rounded-md px-2.5 py-2.5 text-base',
+                  i === active ? 'bg-accent text-accent-foreground ring-2 ring-ring' : 'hover:bg-accent',
+                )}
+              >
+                <span>{option.label}</span>
+                {option.description !== undefined && (
+                  <span className={cn('text-xs', i === active ? 'text-accent-foreground' : 'text-muted-foreground')}>
+                    {option.description}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {props.hint !== undefined && <p className="mt-1 border-t px-2.5 pt-2 pb-1 text-sm text-muted-foreground">{props.hint}</p>}
+        </div>
       )}
       {(results.kind === 'none' || results.kind === 'failed') && (
         <div className="absolute top-full left-0 z-50 mt-1 flex w-full flex-col gap-1 rounded-2xl border bg-popover p-2 text-base text-popover-foreground shadow-lg">
           <p role="status" className="px-2.5 py-1.5 text-muted-foreground">
-            {results.kind === 'none' ? t('form.noResults') : t('form.searchFailed')}
+            {results.kind === 'failed' ? t('form.searchFailed') : (props.noResultsLabel?.(text.trim()) ?? t('form.noResults'))}
           </p>
           {results.kind === 'none' && onAddNew !== undefined && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="justify-start"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                const query = text.trim();
-                close();
-                onAddNew(query);
-              }}
-            >
-              <PlusIcon aria-hidden="true" />
-              {props.addNewLabel ?? t('form.addNew')}
-            </Button>
+            <div className="flex flex-col border-t pt-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="justify-start"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const query = text.trim();
+                  close();
+                  onAddNew(query);
+                }}
+              >
+                <PlusIcon aria-hidden="true" />
+                {props.addNewLabel ?? t('form.addNew')}
+              </Button>
+            </div>
           )}
         </div>
       )}

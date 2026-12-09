@@ -1,5 +1,4 @@
 import { useRef } from 'react';
-import { useNavigate } from '@tanstack/react-router';
 import { Combobox, type ComboboxOption } from '../../components/combobox';
 import { FormField } from '../../components/form-field';
 import { t } from '../../i18n/t';
@@ -22,9 +21,11 @@ interface CounterpartyPickerProps {
   readonly name?: string;
   /** The error of the field, e.g. „Избери контрагент“. */
   readonly error?: string | undefined;
+  /** „Добави нов контрагент“ under an empty search, with the text typed: the form adds the counterparty in itself. */
+  readonly onAddNew: (typed: string) => void;
 }
 
-function pickedOf(c: Counterparty): PickedCounterparty {
+export function pickedOf(c: Counterparty): PickedCounterparty {
   return { id: c.id, name: c.name, identifier: c.vatNumber ?? c.eik };
 }
 
@@ -35,9 +36,9 @@ function optionOf(c: PickedCounterparty): ComboboxOption {
 
 // The choice of a counterparty (INV-223 К14), for „Нова фактура“ and every later form: a field that searches the
 // counterparties of the company by name, ЕИК or VAT number as the list does (the server searches; „кун“ finds „Kunde“),
-// chosen with the arrows and Enter. With no results „Добави нов контрагент“ leads to „Нов контрагент“.
-export function CounterpartyPicker({ companyId, label, value, onChange, name = 'counterparty', error }: CounterpartyPickerProps) {
-  const navigate = useNavigate();
+// chosen with the arrows and Enter. With no results it says „Няма контрагент „…““ and „Добави нов контрагент“ hands
+// the text typed to the form, which adds the counterparty in a block of its own (INV-226 К1, К2: no window, no page).
+export function CounterpartyPicker({ companyId, label, value, onChange, name = 'counterparty', error, onAddNew }: CounterpartyPickerProps) {
   // The counterparties of the last search, by id: the list gives back only the id of the chosen one.
   const found = useRef(new Map<string, PickedCounterparty>());
 
@@ -53,8 +54,9 @@ export function CounterpartyPicker({ companyId, label, value, onChange, name = '
         value={value === null ? null : optionOf(value)}
         onChange={(option) => onChange(option === null ? null : (found.current.get(option.value) ?? null))}
         search={search}
+        noResultsLabel={(query) => t('counterparties.noneFound', { query })}
         addNewLabel={t('counterparties.addNew')}
-        onAddNew={() => void navigate({ to: '/c/$companyId/counterparties/new', params: { companyId } })}
+        onAddNew={onAddNew}
       />
     </FormField>
   );

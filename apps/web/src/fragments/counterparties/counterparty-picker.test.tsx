@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// INV-223 К14: the choice of a counterparty, the part „Нова фактура“ (INV-219) will use: I type, I see the name with the
-// ЕИК or the VAT number, I choose with Enter; with no results „Добави нов контрагент“ leads to „Нов контрагент“. The api
-// is answered by the MSW mocks of the contract of INV-132, whose search knows the transliteration („кун“ finds Kunde).
+// INV-223 К14: the choice of a counterparty, the part „Нова фактура“ (INV-219) uses: I type, I see the name with the
+// ЕИК or the VAT number, I choose with Enter. INV-226 К1: with no results it says „Няма контрагент „…““ and „Добави нов
+// контрагент“ hands the text typed to the form (no longer a link to the page „Нов контрагент“). The api is answered by
+// the MSW mocks of the contract of INV-132, whose search knows the transliteration („кун“ finds Kunde).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { setupServer } from 'msw/node';
 import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
@@ -39,6 +39,7 @@ afterEach(() => {
 });
 
 const picked: (PickedCounterparty | null)[] = [];
+const added: string[] = [];
 
 function Harness() {
   const [value, setValue] = useState<PickedCounterparty | null>(null);
@@ -51,22 +52,17 @@ function Harness() {
         picked.push(next);
         setValue(next);
       }}
+      onAddNew={(typed) => added.push(typed)}
     />
   );
 }
 
-// The picker on a page of a small router, so „Добави нов контрагент“ has where to lead.
-function renderPicker() {
-  const rootRoute = createRootRoute();
-  const start = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Harness });
-  const added = createRoute({ getParentRoute: () => rootRoute, path: 'c/$companyId/counterparties/new', component: () => null });
-  const router = createRouter({ routeTree: rootRoute.addChildren([start, added]), history: createMemoryHistory({ initialEntries: ['/'] }) });
+function renderPicker(): void {
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <RouterProvider router={router} />
+      <Harness />
     </QueryClientProvider>,
   );
-  return router;
 }
 
 async function typeInto(text: string): Promise<HTMLElement> {
@@ -92,12 +88,15 @@ test('К14: „кун“ shows „Kunde GmbH · DE999000138“, and Enter choose
   expect(screen.queryByRole('option')).toBeNull();
 });
 
-test('К14: with no results „Добави нов контрагент“ leads to „Нов контрагент“', async () => {
-  const router = renderPicker();
-  await typeInto('няма такъв');
-  const add = await waitFor(() => screen.getByRole('button', { name: 'Добави нов контрагент' }), WAIT);
+test('К1: with no results the list says „Няма контрагент „999000145““, and „Добави нов контрагент“ gives the form the text typed', async () => {
+  added.length = 0;
+  renderPicker();
+  await typeInto('999000145');
+  await waitFor(() => screen.getByText('Няма контрагент „999000145“', { exact: true }), WAIT);
+  const add = screen.getByRole('button', { name: 'Добави нов контрагент' });
   await act(async () => {
     fireEvent.click(add);
   });
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${COMPANY_ID}/counterparties/new`), WAIT);
+  expect(added).toEqual(['999000145']);
+  expect(screen.queryByText('Няма контрагент „999000145“')).toBeNull();
 });

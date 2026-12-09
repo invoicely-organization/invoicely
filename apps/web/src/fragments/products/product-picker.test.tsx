@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// INV-224 К10: the choice of a product, the part the lines of „Нова фактура“ (INV-219) will use: I type, I see the code,
-// the name and the unit, I choose with Enter; a stopped product is not offered; with no results „Добави нов“ opens the
-// same dialog „Нов продукт или услуга“. The api is answered by the MSW mocks of the contract of INV-150: „1 ·
-// Консултантски услуги“ (час), „2 · Лаптоп“ (бр.) and the stopped „АРХ-01 · Абонамент за поддръжка на принтер“.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+// What a line of „Нова фактура“ sells (INV-226 К9–К11, in place of the choice of INV-224 К10): free text; the active
+// products that match are offered as „name · unit · price“, with no code, and under them what becomes of the text; a
+// stopped product is not offered; nothing found opens nothing. The api is answered by the MSW mocks of the contract of
+// INV-150: „Консултантски услуги“ (час, 100), „Лаптоп“ (бр.) and the stopped „Абонамент за поддръжка на принтер“.
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setupServer } from 'msw/node';
 import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
@@ -50,29 +50,32 @@ afterEach(() => {
   cleanup();
 });
 
-const picked: (Product | null)[] = [];
+const picked: Product[] = [];
 
 function Harness() {
-  const [value, setValue] = useState<Product | null>(null);
+  const [text, setText] = useState('');
   return (
     <ProductPicker
       companyId={COMPANY_ID}
       label={LABEL}
-      value={value}
-      onChange={(next) => {
-        picked.push(next);
-        setValue(next);
+      text={text}
+      onTextChange={setText}
+      onPick={(product) => {
+        picked.push(product);
+        setText(product.name);
       }}
     />
   );
 }
 
-function renderPicker(): void {
+function renderPicker(): QueryClient {
+  const client = createQueryClient();
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <Harness />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 async function typeInto(text: string): Promise<HTMLElement> {
@@ -81,47 +84,42 @@ async function typeInto(text: string): Promise<HTMLElement> {
   return input;
 }
 
-test('К10: „кон“ shows „1 · Консултантски услуги · час“, and Enter chooses it', async () => {
+test('К11: „кон“ offers „Консултантски услуги · час · 100,00 €“ with what becomes of the text under it, and Enter fills the line', async () => {
   renderPicker();
   const input = await typeInto('кон');
-  await waitFor(() => expect(screen.getByRole('option', { name: '1 · Консултантски услуги · час' })).toBeTruthy(), WAIT);
+  // The sum and the euro sign are held together by a no-break space, as every sum is shown (helpers/money).
+  await waitFor(() => expect(screen.getByRole('option', { name: 'Консултантски услуги · час · 100,00\u00a0€' })).toBeTruthy(), WAIT);
   expect(screen.getAllByRole('option')).toHaveLength(1);
+  expect(screen.getByText('Или продължи: редът се издава с написаното и влиза в „Продукти и услуги“.', { exact: true })).toBeTruthy();
   await act(async () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' });
   });
   await act(async () => {
     fireEvent.keyDown(input, { key: 'Enter' });
   });
-  expect(picked.at(-1)).toMatchObject({ id: USLUGI_ID, code: '1', name: 'Консултантски услуги', unitCode: 'HUR', defaultUnitPrice: '100' });
+  expect(picked.at(-1)).toMatchObject({ id: USLUGI_ID, name: 'Консултантски услуги', unitCode: 'HUR', defaultUnitPrice: '100' });
   expect(screen.queryByRole('option')).toBeNull();
-  expect((input as HTMLInputElement).value).toBe('1 · Консултантски услуги · час');
+  expect(screen.getByDisplayValue('Консултантски услуги')).toBe(input);
 });
 
-test('К10: a stopped product is not offered: the picker asks only for the active ones, and „принтер“ finds nothing', async () => {
-  renderPicker();
+test('К10: „Разработка на софтуер“ matches nothing: the field keeps the text, and no list, button or window opens', async () => {
+  const client = renderPicker();
+  const input = await typeInto('Разработка на софтуер');
+  await waitFor(() => expect(searches.map((s) => s.get('q'))).toEqual(['Разработка на софтуер']), WAIT);
+  // The answer of the search is in: what the field shows now is what it shows after it.
+  await waitFor(() => expect(client.isFetching()).toBe(0), WAIT);
+  expect(screen.getByDisplayValue('Разработка на софтуер')).toBe(input);
+  expect(screen.queryByRole('option')).toBeNull();
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(picked).toEqual([]);
+});
+
+test('К11: a stopped product is not offered: the field asks only for the active ones, and „принтер“ offers nothing', async () => {
+  const client = renderPicker();
   await typeInto('принтер'); // „Абонамент за поддръжка на принтер“ is stopped
-  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Няма резултати'), WAIT);
+  await waitFor(() => expect(searches.map((s) => s.get('active'))).toEqual(['true']), WAIT);
+  await waitFor(() => expect(client.isFetching()).toBe(0), WAIT);
   expect(screen.queryByRole('option')).toBeNull();
-  expect(searches.map((s) => s.get('active'))).toEqual(['true']);
-});
-
-test('К10: with no results „Добави нов“ opens the same dialog „Нов продукт или услуга“, and the product saved there is the chosen one', async () => {
-  renderPicker();
-  await typeInto('Обучение');
-  const add = await waitFor(() => screen.getByRole('button', { name: 'Добави нов' }), WAIT);
-  await act(async () => {
-    fireEvent.click(add);
-  });
-  const dialog = await waitFor(() => screen.getByRole('dialog', { name: 'Нов продукт или услуга' }), WAIT);
-  const name = await waitFor(() => within(dialog).getByRole('textbox', { name: 'Име' }), WAIT);
-  expect((name as HTMLInputElement).value).toBe('Обучение'); // what was typed in the search is the name
-  expect(within(dialog).getByRole('textbox', { name: 'Цена без ДДС' })).toBeTruthy();
-  expect(within(dialog).getByRole('button', { name: 'Промени вид, код, мярка' })).toBeTruthy();
-  // „Запиши“ waits for the code the api proposes.
-  await waitFor(() => expect((within(dialog).getByRole('button', { name: 'Запиши' }) as HTMLButtonElement).disabled).toBe(false), WAIT);
-  await act(async () => {
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Запиши' }));
-  });
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), WAIT);
-  expect(picked.at(-1)).toMatchObject({ name: 'Обучение', kind: 'service', unitCode: 'HUR', isActive: true });
 });

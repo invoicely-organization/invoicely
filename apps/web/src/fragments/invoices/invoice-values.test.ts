@@ -1,22 +1,23 @@
 // INV-219: the values of the form „Нова фактура“. The expected bodies and messages are those of the task (К2, К3, К8)
-// and of the contract, written out by hand.
+// and of the contract, written out by hand. INV-226: „Фактура №“ (К12–К14), the line as free text (К9–К11).
 import { describe, expect, test } from 'vitest';
 import type { Product } from '../../services/products';
-import { draftErrors, draftOf, emptyLine, inDetails, issueErrors, lineWithProduct, newInvoiceValues, previewDraftOf, type InvoiceValues } from './invoice-values';
+import { draftErrors, draftOf, emptyLine, inDetails, issueErrors, lineWithProduct, lineWithText, newInvoiceValues, previewDraftOf, type InvoiceValues } from './invoice-values';
 
 const TREATMENT = '019a0000-0000-7000-8000-000000000020';
 const uslugi = { id: '019a0000-0000-7000-8000-000000000001', name: 'Консултантски услуги', unitCode: 'HUR', defaultUnitPrice: '100' } as Product;
 
 const filled = (): InvoiceValues => ({
-  ...newInvoiceValues('2026-11-30', '019a0000-0000-7000-8000-0000000000b1'),
+  ...newInvoiceValues('2026-11-30', '019a0000-0000-7000-8000-0000000000b1', ''),
   counterparty: { id: '019a0000-0000-7000-8000-0000000000c1', name: 'Клиент Едно ООД', identifier: 'BG999000113' },
   lines: [{ ...lineWithProduct(emptyLine(TREATMENT), uslugi), quantity: '10' }],
 });
 
 describe('К2: „Нова фактура“ opens with the date of today for the issue and the tax event', () => {
   test('К2: both dates are the given day, no due date, no note, no lines, the given account', () => {
-    expect(newInvoiceValues('2026-11-30', 'acc')).toEqual({
+    expect(newInvoiceValues('2026-11-30', 'acc', '')).toEqual({
       counterparty: null,
+      requestedNumber: '',
       issueDate: '2026-11-30',
       taxEventDate: '2026-11-30',
       dueDate: null,
@@ -39,10 +40,43 @@ describe('К3: a line takes its description, unit and price from the product', (
   });
 });
 
+describe('INV-226: the line is free text, a product only when one is chosen', () => {
+  test('К9: a new line starts with 1 and „бр.“', () => {
+    expect(emptyLine(TREATMENT)).toMatchObject({ product: null, description: '', quantity: '1', unitCode: 'H87', unitPrice: null, vatTreatmentId: TREATMENT });
+  });
+
+  test('К10: „Разработка на софтуер“ typed and nothing chosen is the text of the line, with no product', () => {
+    const line = lineWithText(emptyLine(TREATMENT), 'Разработка на софтуер');
+    expect(line).toMatchObject({ description: 'Разработка на софтуер', product: null });
+    expect(draftOf({ ...filled(), lines: [line] }).lines[0]).toMatchObject({ productId: null, description: 'Разработка на софтуер' });
+  });
+
+  test('К11: a chosen product stays while its name is the text; another text is a new line', () => {
+    const chosen = lineWithProduct(emptyLine(TREATMENT), uslugi);
+    expect(lineWithText(chosen, 'Консултантски услуги').product).toBe(uslugi);
+    expect(lineWithText(chosen, 'Консултантски услуги по AI').product).toBeNull();
+  });
+});
+
+describe('INV-226: „Фактура №“ goes into the draft', () => {
+  test('К13: 32 is sent as written; the api pads it and checks it at „Издай“', () => {
+    expect(draftOf({ ...filled(), requestedNumber: ' 32 ' }).requestedNumber).toBe('32');
+  });
+
+  test('К12: an empty field sends null: „Издай“ takes the next number or the suggestion', () => {
+    expect(draftOf(filled()).requestedNumber).toBeNull();
+  });
+
+  test('К13: a number that is not 1 to 10 digits is refused on its field by the contract', () => {
+    expect(draftErrors(draftOf({ ...filled(), requestedNumber: 'abc' })).map((error) => error.path)).toEqual(['requestedNumber']);
+  });
+});
+
 describe('the body of a draft', () => {
   test('the values go into the fields of the contract, in euro', () => {
     expect(draftOf(filled())).toEqual({
       counterpartyId: '019a0000-0000-7000-8000-0000000000c1',
+      requestedNumber: null,
       issueDate: '2026-11-30',
       taxEventDate: '2026-11-30',
       dueDate: null,
@@ -54,7 +88,7 @@ describe('the body of a draft', () => {
   });
 
   test('a draft without a counterparty and lines is saved as it is', () => {
-    expect(draftErrors(draftOf(newInvoiceValues('2026-11-30', null)))).toEqual([]);
+    expect(draftErrors(draftOf(newInvoiceValues('2026-11-30', null, '')))).toEqual([]);
   });
 
   test('the sums are asked with 0 for an empty quantity or price', () => {
@@ -65,7 +99,7 @@ describe('the body of a draft', () => {
 
 describe('К8: what stops „Издай“', () => {
   test('К8: no counterparty and no lines: „Избери контрагент“ and „Добави поне един ред“', () => {
-    const errors = issueErrors(draftOf(newInvoiceValues('2026-11-30', null)));
+    const errors = issueErrors(draftOf(newInvoiceValues('2026-11-30', null, '')));
     expect(errors).toContainEqual(expect.objectContaining({ path: 'counterpartyId', message: 'Избери контрагент' }));
     expect(errors).toContainEqual(expect.objectContaining({ path: 'lines', message: 'Добави поне един ред' }));
   });
@@ -82,8 +116,10 @@ describe('К8: what stops „Издай“', () => {
 });
 
 describe('the collapsed details', () => {
-  test('the dates, the account, the note, and the description and the unit of a line are details', () => {
-    for (const path of ['issueDate', 'taxEventDate', 'dueDate', 'bankAccountId', 'note', 'lines.0.description', 'lines.2.unitCode']) expect(inDetails(path), path).toBe(true);
-    for (const path of ['counterpartyId', 'lines', 'lines.0.quantity', 'lines.0.unitPrice']) expect(inDetails(path), path).toBe(false);
+  test('the dates, the account and the note are details; К9: the text and the unit of a line are on its row', () => {
+    for (const path of ['issueDate', 'taxEventDate', 'dueDate', 'bankAccountId', 'note']) expect(inDetails(path), path).toBe(true);
+    for (const path of ['counterpartyId', 'requestedNumber', 'lines', 'lines.0.description', 'lines.2.unitCode', 'lines.0.quantity', 'lines.0.unitPrice']) {
+      expect(inDetails(path), path).toBe(false);
+    }
   });
 });
