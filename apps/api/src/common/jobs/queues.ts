@@ -55,8 +55,7 @@ export const QUEUES = {
     deadLetter: DEAD_LETTER_QUEUE,
   },
   // INV-219: the archive copy of the PDF of an issued document, sent by its issuing (Jobs.enqueueDocumentPdf) where
-  // Storage is set up (INV-228). 3 attempts, 30 s growing
-  // pause, 2 min per attempt.
+  // Storage is set up (INV-228). 3 attempts, 30 s growing pause, 2 min per attempt.
   'invoicing.pdf': {
     policy: 'standard',
     retryLimit: 2,
