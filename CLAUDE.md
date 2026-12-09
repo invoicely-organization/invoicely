@@ -180,14 +180,15 @@ the habits that keep a review to one round.
     any member state; `VIES_URL`, 5 s timeout; the log has no number or name). `modules/counterparties` (INV-143, L1):
     the five routes of the registry under `/companies/{companyId}/counterparties` (the list by name with the collation
     `app.bg` of migration 0024, Cyrillic then Latin, 100 a page, the cursor is the id of the last one; `q` through
-    `counterpartySearchTerms`; one ЕИК and one VAT number once in a company, 409 `COUNTERPARTY_EXISTS`; a PATCH is
+    `searchTermsOf` in the name, the name in Latin letters (`app.latin_lower` of migration 0040, INV-227), `name_latin`,
+    the ЕИК and the VAT number; one ЕИК and one VAT number once in a company, 409 `COUNTERPARTY_EXISTS`; a PATCH is
     checked on the record after the change; `ibans` is the whole list), `vies-check` (VIES outside the transaction,
     503 `VIES_UNAVAILABLE` keeps nothing, the answer is a row of `vies_checks`, which app_api may only add), and
     `counterpartiesQueries.getForSnapshot`, `exists`. `modules/documents` (INV-156, L1): the five routes of the
     products of a company under `/companies/{companyId}/products` (the contract of INV-150, `products.ts`; the list by
     code, the numbers by size and then the other codes with the collation `app.bg`, 100 a page, the cursor is the id of
-    the last one; `q` in the code and the name; one code once in a company, 409 `PRODUCT_CODE_EXISTS`; a PATCH is
-    checked on the product after the change, a service always has `cn8_code` `00000000`; `next-code` is the largest
+    the last one; `q` through `searchTermsOf` in the code, the name and the name in Latin letters; one code once in a
+    company, 409 `PRODUCT_CODE_EXISTS`; a PATCH is checked on the product after the change, a service always has `cn8_code` `00000000`; `next-code` is the largest
     number among the codes plus 1; the price is `numeric(18,4)` and text in the api, never a float; no DELETE, a
     product is stopped with `isActive`), and `documentsQueries.getProduct`, `listProductsByIds`, and, INV-119,
     `getDocumentKind(tx, code, date)` (the kind of a document in the version of that date, with its code in the VAT
@@ -343,7 +344,11 @@ the habits that keep a review to one round.
   `apps/web/src/services/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
   in "Договор" tasks (README, "Договор"). The counterparties (INV-132, `counterparties.ts`): the schemas, the rules the
   api and the mock share (`counterpartyAfterChanges` for a PATCH, `counterpartyIdTypeOf`, `counterpartyTypeOf`,
-  `counterpartySearchTerms` with the transliteration of `transliteration.ts`), the countries of the EU (`countries.ts`).
+  `counterpartyMatches`), the countries of the EU (`countries.ts`). The search of a list (INV-227, `transliteration.ts`):
+  `searchTermsOf(q)` (the text in small letters and its transliteration) and `latinLowerOf` (a name in small Latin
+  letters, the same as the SQL function `app.latin_lower` of migration 0040) and `matchesSearch(values, q)` (one of the
+  values contains a term); `counterpartyMatches` and `productMatches` (`products.ts`) use it and are the rule of the
+  api for the mocks.
   The numbers of a sequence (`sequences.ts`): `sequenceNumberOf` (a written number as 10 digits) and, INV-226,
   `skippedNumbers` (the numbers a number written in an invoice skips, for the warning of the form).
 - `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, a thin pipe

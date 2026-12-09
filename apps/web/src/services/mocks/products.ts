@@ -5,6 +5,7 @@ import {
   VALIDATION_FAILED_MESSAGE,
   createProductSchema,
   productCodeExistsMessage,
+  productMatches,
   productsQuerySchema,
   updateProductSchema,
 } from '@invoicely/shared';
@@ -58,8 +59,6 @@ const NEW_PRODUCT_ID = '0193d150-00ff-7a00-8000-0000000000ff';
 
 const byCode = (a: Product, b: Product) => a.code.localeCompare(b.code, 'bg', { numeric: true });
 
-const lower = (text: string) => text.toLocaleLowerCase('bg');
-
 function validationFailed(error: z.ZodError) {
   const fields = error.issues.map((i) => ({ path: i.path.map(String).join('.'), code: i.code, message: i.message }));
   return HttpResponse.json(
@@ -109,7 +108,7 @@ export const productsHandlers = [
     if (!parsed.success) return validationFailed(parsed.error);
     const { q, active } = parsed.data;
     const items = PRODUCTS.filter((p) => active !== 'true' || p.isActive)
-      .filter((p) => q === undefined || q === '' || lower(`${p.code} ${p.name}`).includes(lower(q)))
+      .filter((p) => productMatches(p, q ?? ''))
       .toSorted(byCode);
     return HttpResponse.json({ items, nextCursor: null });
   }),

@@ -25,7 +25,7 @@ import {
   versionSchema,
 } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
-import { latinOf } from './transliteration.ts';
+import { latinLowerOf, matchesSearch } from './transliteration.ts';
 
 // The counterparties of a company (INV-132; ADR-003 §5 `counterparties`, `counterparty_ibans`, `vies_checks`; ADR-012
 // §1 т. 4; ADR-002 §9 "Контрагенти"). Owned by `counterparties` (ADR-011, L1). A counterparty is the recipient of an
@@ -424,20 +424,10 @@ export function counterpartyTypeOf(c: { readonly isPerson: boolean; readonly cou
   return isEuCountry(c.country) ? 'eu_company' : 'non_eu_company';
 }
 
-// The terms of `q` (INV-132 "Маршрути": "без значение главни или малки букви"): the text in small letters and its Latin
-// transliteration (Закон за транслитерацията; "кун" finds "Kunde GmbH", INV-138 К13). Empty for an empty `q`.
-export function counterpartySearchTerms(q: string): string[] {
-  const text = q.trim().toLocaleLowerCase('bg');
-  if (text === '') return [];
-  const latin = latinOf(text);
-  return latin === text ? [text] : [text, latin];
-}
-
-// Whether a counterparty matches `q`: its name, ЕИК or VAT number contains one of the terms of `q`, in small letters.
-export function counterpartyMatches(c: Pick<Counterparty, 'name' | 'eik' | 'vatNumber'>, q: string): boolean {
-  const terms = counterpartySearchTerms(q);
-  const values = [c.name, c.eik ?? '', c.vatNumber ?? ''].map((v) => v.toLocaleLowerCase('bg'));
-  return terms.length === 0 || terms.some((term) => values.some((v) => v.includes(term)));
+// Whether a counterparty matches `q` (`searchTermsOf`): its name (also in small Latin letters, `latinLowerOf`, INV-227
+// К3), its name in Latin, ЕИК or VAT number contains one of the terms of `q`, in small letters, as the query of the api.
+export function counterpartyMatches(c: Pick<Counterparty, 'name' | 'nameLatin' | 'eik' | 'vatNumber'>, q: string): boolean {
+  return matchesSearch([c.name, latinLowerOf(c.name), c.nameLatin ?? '', c.eik ?? '', c.vatNumber ?? ''], q);
 }
 
 // The order of the list: by name, the Cyrillic alphabet first, then the Latin one (INV-143 К6; the collation of "bg").
@@ -448,7 +438,7 @@ export function compareCounterpartyNames(a: Pick<Counterparty, 'name'>, b: Pick<
 // ---------------------------------------------------------------------------------------------------------------
 // The routes.
 
-// The query of the list: `q` (see `counterpartySearchTerms`) and the cursor; pages of 100, by name.
+// The query of the list: `q` (see `counterpartyMatches`) and the cursor; pages of 100, by name.
 export const counterpartiesQuerySchema = listQuerySchema.extend({
   q: z.string().trim().max(COUNTERPARTY_NAME_MAX_LENGTH).optional(),
 });

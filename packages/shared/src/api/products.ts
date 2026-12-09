@@ -10,6 +10,7 @@ import {
   versionSchema,
 } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
+import { latinLowerOf, matchesSearch } from './transliteration.ts';
 
 // The products of a company (INV-150; ADR-003 §5 `products`, ADR-012 §1 т. 6): the goods and services the lines of an
 // issued document point to, with a code and a unit for SAF-T. Owned by `documents` (ADR-011). A product is never
@@ -149,8 +150,14 @@ export const updateProductSchema = z
 export type UpdateProductInput = z.input<typeof updateProductSchema>;
 export type ProductChanges = z.output<typeof updateProductSchema>;
 
-// The query of the list: `q` searches the code and the name, `active=true` gives only the active products; pages of
-// 100, ordered by the code.
+// Whether a product matches `q` (`searchTermsOf`): its code or its name, also in small Latin letters (`latinLowerOf`,
+// INV-227 К8: "konsult" finds "Консултантски услуги"), contains one of the terms of `q`, as the query of the api.
+export function productMatches(p: Pick<Product, 'code' | 'name'>, q: string): boolean {
+  return matchesSearch([p.code, p.name, latinLowerOf(p.name)], q);
+}
+
+// The query of the list: `q` searches the code and the name (`productMatches`), `active=true` gives only the active
+// products; pages of 100, ordered by the code.
 export const PRODUCTS_PAGE_SIZE = 100;
 export const productsQuerySchema = listQuerySchema.extend({
   q: z.string().trim().max(PRODUCT_NAME_MAX_LENGTH).optional(),

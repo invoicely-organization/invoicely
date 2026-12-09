@@ -281,6 +281,13 @@
       "when": 1796805142273,
       "tag": "0039_documents_requested_number",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796811828559,
+      "tag": "0040_search_latin",
+      "breakpoints": true
     }
   ]
 }

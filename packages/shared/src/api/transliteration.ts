@@ -52,3 +52,25 @@ export function latinOf(text: string): string {
   );
   return [...endings].map(letter).join('');
 }
+
+// The text in small Latin letters: "ДСВ Технолоджис" is "dsv tehnolodzhis". The SQL function app.latin_lower of
+// migration 0040 gives the same, so the api and the mocks find a Cyrillic name by a Latin search alike (INV-227 К3).
+export function latinLowerOf(text: string): string {
+  return latinOf(text.toLocaleLowerCase('bg'));
+}
+
+// The terms of a search `q` (INV-132 "без значение главни или малки букви"): the text in small letters and its Latin
+// transliteration ("кун" finds "Kunde GmbH", INV-138 К13). Empty for an empty `q`.
+export function searchTermsOf(q: string): string[] {
+  const text = q.trim().toLocaleLowerCase('bg');
+  if (text === '') return [];
+  const latin = latinOf(text);
+  return latin === text ? [text] : [text, latin];
+}
+
+// Whether one of `values` contains one of the terms of `q` (`searchTermsOf`), in small letters: the rule of a list
+// with a search, the same as its query in the api (`counterpartyMatches`, `productMatches`). Everything for an empty `q`.
+export function matchesSearch(values: readonly string[], q: string): boolean {
+  const terms = searchTermsOf(q);
+  return terms.length === 0 || terms.some((term) => values.some((v) => v.toLocaleLowerCase('bg').includes(term)));
+}

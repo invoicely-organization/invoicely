@@ -8,9 +8,9 @@ import {
   type ViesCheck,
   counterpartyAfterChanges,
   counterpartyIdTypeOf,
-  counterpartySearchTerms,
   counterpartyTypeOf,
   createCounterpartySchema,
+  searchTermsOf,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
@@ -96,14 +96,14 @@ export class CounterpartiesService {
     private readonly vies: ViesClient,
   ) {}
 
-  // GET /companies/{companyId}/counterparties: by name, 100 a page (К6); `q` by `counterpartySearchTerms`.
+  // GET /companies/{companyId}/counterparties: by name, 100 a page (К6); `q` by `searchTermsOf`, as `counterpartyMatches`.
   async list(
     user: AuthUser,
     companyId: string,
     query: { q?: string | undefined; cursor?: string | undefined },
   ): Promise<{ items: Counterparty[]; nextCursor: string | null }> {
     const afterId = afterIdOfCursor(query.cursor);
-    const terms = counterpartySearchTerms(query.q ?? '');
+    const terms = searchTermsOf(query.q ?? '');
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const rows = await repository.listCounterparties(tx, { terms, afterId, limit: COUNTERPARTIES_PAGE_SIZE + 1 });
       const items = rows.slice(0, COUNTERPARTIES_PAGE_SIZE).map(view);
