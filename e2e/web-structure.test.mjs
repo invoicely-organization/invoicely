@@ -16,10 +16,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = 'apps/web/src';
 const env = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' };
 const KB = 1024;
-// К9 and ADR-001 §15 (Yoan, 08.12.2026): 220 KB for each first opening, not 200 KB for the shell, the login and the
-// dashboard together. Measured then: the login 201 KB, the shell with the dashboard 218 KB; React, the router, the
-// queries, auth-js, zod and react-hook-form alone are 171 KB.
-const INITIAL_LIMIT = 220 * KB;
+// К9 and ADR-001 §15 (Yoan, 08.12.2026): a limit for each first opening, not 200 KB for the shell, the login and the
+// dashboard together; React, the router, the queries, auth-js, zod and react-hook-form alone are 171 KB. 230 KB since
+// INV-219 (Yoan, 09.12.2026): main stood at 219,7 KB of 220, and the texts and the addresses of a new flow are in the
+// first load (the sales add 2,8 KB).
+const INITIAL_LIMIT = 230 * KB;
 const SCREEN_LIMIT = 80 * KB;
 
 // ---- К9, К10: the build with the settings of staging ----
@@ -67,7 +68,7 @@ const FIRST_OPENINGS = [
   { name: 'the shell with the dashboard', screens: ['app-layout', 'home', 'dashboard'] },
 ];
 
-test('К9: the JavaScript of each first opening (the login; the shell with the dashboard) is at most 220 KB gzip and the file of every screen at most 80 KB gzip', { timeout: 300_000 }, () => {
+test('К9: the JavaScript of each first opening (the login; the shell with the dashboard) is at most 230 KB gzip and the file of every screen at most 80 KB gzip', { timeout: 300_000 }, () => {
   const { manifest, gzip } = build();
   const entries = Object.keys(manifest).filter((k) => manifest[k].isEntry === true);
   assert.equal(entries.length, 1, 'one entry: index.html');
