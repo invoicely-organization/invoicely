@@ -30,7 +30,7 @@ export const companyNavItems: readonly CompanyNavItem[] = [
     hint: t('companyNav.counterpartiesHint'),
     to: '/c/$companyId/counterparties',
     place: 'more',
-    enabled: false,
+    enabled: true,
     phone: true,
   },
   { id: 'products', label: t('companyNav.products'), hint: t('companyNav.productsHint'), to: '/c/$companyId/products', place: 'more', enabled: false, phone: true },

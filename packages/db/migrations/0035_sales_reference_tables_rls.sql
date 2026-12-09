@@ -1,4 +1,4 @@
--- The reference data of the sales (INV-119): the two tables of 0032 as reference tables (ADR-006 §2; ADR-003 §2, §4):
+-- The reference data of the sales (INV-119): the two tables of 0034 as reference tables (ADR-006 §2; ADR-003 §2, §4):
 -- the common constraints, the EXCLUDE against overlapping versions, SELECT only for app_api and app_worker, RLS with a
 -- read-only policy, the trigger that lets a row change only valid_to and superseded_by_id, and the audit trigger, all
 -- from app.make_reference_table of 0003. Runs as app_owner.

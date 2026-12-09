@@ -1,6 +1,7 @@
 import { appRoute } from './app';
 import { companyNewRoute, companyRoute } from './company';
 import { companyChartRoute, companyDeadlinesRoute, companyPeriodsRoute, companyTasksRoute } from './company-sections';
+import { counterpartiesRoute, counterpartyCardRoute, counterpartyNewRoute } from './counterparties';
 import { guestRoute } from './guest';
 import { indexRoute } from './index';
 import { invitationRoute } from './invitation';
@@ -26,6 +27,9 @@ export const routeTree = rootRoute.addChildren([
     companyTasksRoute,
     companyDeadlinesRoute,
     numberingRoute,
+    counterpartiesRoute,
+    counterpartyNewRoute,
+    counterpartyCardRoute,
     notFoundRoute,
   ]),
 ]);

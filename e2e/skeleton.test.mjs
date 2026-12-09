@@ -308,11 +308,12 @@ for (const app of ['apps/web', 'apps/api']) {
 }
 
 // INV-221 т. 8, К21: a folder of a module is made by the task that brings its first route, queue or query; the nine
-// folders that had only an empty index.ts are gone. `documents` has its folder since INV-156 (the routes of the products).
+// folders that had only an empty index.ts are gone. `documents` has its folder since INV-156 (the routes of the products),
+// `files` since INV-125 (the route of the signed address).
 test('INV-221 К21: apps/api/src/modules has no folder of a module without code, and every folder has a route, a queue or queries for others', () => {
   const dir = join(root, 'apps/api/src/modules');
   const folders = readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory() && committable(`apps/api/src/modules/${name}`).length > 0);
-  for (const gone of ['bank', 'files', 'onboarding', 'payroll', 'posting', 'reports', 'vat']) {
+  for (const gone of ['bank', 'onboarding', 'payroll', 'posting', 'reports', 'vat']) {
     assert.ok(!folders.includes(gone), `apps/api/src/modules/${gone} is still there`); // К21
   }
   assert.ok(folders.length > 0);

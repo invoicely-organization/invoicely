@@ -161,7 +161,8 @@ the habits that keep a review to one round.
     without login is marked `@Public()`; the first request of a new session writes the login into the audit through
     `common/db`. `common/config` checks the env with zod at start (`MIGRATIONS_DATABASE_URL`, `DATABASE_URL`; optional
     `RENDER_GIT_COMMIT`, which `GET /health` shows as `commit`, else `"unknown"`; `DATABASE_POOL_MIN`, default 1, the
-    connections the pool of the api keeps open, INV-221).
+    connections the pool of the api keeps open, INV-221; the settings of the files, INV-125: `FILES_DRIVER`,
+    `supabase` without it or `local` with `FILES_LOCAL_DIR`, and the optional `SUPABASE_URL` and `SUPABASE_SECRET_KEY`).
     `common/db` runs the migrations at start as `app_owner` (a failed one stops the api) and holds the client as
     `app_api`; `GET /health/ready` is 200 while the database answers, else 503. `Database.withWorkspaceTx` is the
     transaction on the level of a workspace (`WorkspaceTx`, with `app.user_id` and `app.workspace_id`); `uuidV7` makes
@@ -199,7 +200,16 @@ the habits that keep a review to one round.
     kind)` for the issuing (the next number as 10 digits by `UPDATE ... RETURNING` in the transaction of the caller;
     422 `START_NUMBER_REQUIRED` without a start number), and `invoicingQueries.getSequence`, `lastIssued`. A row of
     `issued_numbers` is never deleted: app_api has no DELETE and the trigger `no_delete` of migration 0029 refuses
-    every role. `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
+    every role. `modules/files` (INV-125, L0; ADR-003 §6): `FilesService.store(tx, { bytes, mime, originalName })`
+    keeps a file of the company of the transaction (the bytes in the storage under `{companyId}/{sha256}` first, then
+    the row of `files` in the transaction of the caller; the same bytes again give the first record),
+    `filesQueries.get` gives the record, and the route `getFileDownloadUrl` a signed address valid for 5 minutes. The
+    storage (`FileStorage`, picked by `FILES_DRIVER`): the private bucket `company-files` of Supabase Storage through
+    `@supabase/storage-js`, made at start when missing (without `SUPABASE_SECRET_KEY` the api starts and the files
+    answer 503 `STORAGE_NOT_CONFIGURED`; Storage that refuses does not stop the start), or with `local` a folder on the
+    disk, whose signed address is the route `/api/v1/local-files/...` that exists only then (the E2E stack). app_api
+    may only read and add `files`; the log never has a name, a path or an address of a file. `FilesModule` is global.
+    `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
     `GET /registry/eik/{eik}` (in the registry of `packages/shared` since INV-132, `registry.ts`, unchanged); the
     creation of a company makes in its transaction the chart of accounts (`modules/chart`, from `chart_templates`), the
@@ -281,7 +291,8 @@ the habits that keep a review to one round.
   (`SALES_TREATMENT_CODES`, `salesTreatmentCodes(documentKind, vatRegistered)`) and whether a company is registered for
   VAT on a date (`isVatRegisteredOn`).
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
-  table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/tasks`,
+  table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/files`,
+  `@invoicely/db/tasks`,
   `@invoicely/db/counterparties` (its foreign keys between its tables are by `(company_id, id)`, ADR-003 §1),
   `@invoicely/db/documents` (`products`, INV-156; `document_kinds`, INV-119),
   `@invoicely/db/invoicing` (`number_sequences`, `issued_numbers`; a number is a `bigint`), and
@@ -326,6 +337,16 @@ the habits that keep a review to one round.
 - The menu of a firm (INV-109): every point and row is in `fragments/company-nav/company-nav-items.ts` (label, address,
   place `bar`, `more` or `phone`, sentence, `enabled`, `phone`); the task that connects a section turns its row on.
   „Още“ and „Меню“ are panels from the right (`components/sheet`). A firm opens on „Задачи“ (`companyHomePath`).
+- The counterparties of a firm (INV-223, against the api of INV-143; the row „Контрагенти“ of „Още“): three pages,
+  `screens/counterparties` (the list at `/c/$companyId/counterparties`, the search in the address as `?q=`),
+  `screens/counterparty-new` (`.../new`) and `screens/counterparty-card` (`.../$counterpartyId`), routes in
+  `app/routes/counterparties.tsx`, requests and cache keys in `services/counterparties.ts`. Their parts are in
+  `fragments/counterparties`: the two forms share the state (`use-counterparty-form.ts`), the fields
+  (`counterparty-fields.tsx`, `counterparty-ibans.tsx`, the collapsed line `counterparty-details-summary.tsx`) and
+  `counterparty-values.ts`, which asks the rules of the contract (`createCounterpartySchema`) and makes the body of the
+  POST and the changed fields of the PATCH; `use-eik-lookup.ts` is the lookup by ЕИК, `counterparty-vies-check.tsx` the
+  check in VIES of the card. `CounterpartyPicker` (`counterparty-picker.tsx`) is the choice of a counterparty for the
+  forms of the documents („Нова фактура“). The names of the countries are in `helpers/countries.ts`.
 - The parts of the lists (INV-109, `components`): `DataTable` (TanStack Table; `empty` required; the skeleton
   after 200 ms; the error with the number of the request; virtual over 100 rows, `onLoadMore` near the end; the row
   „Общо“ from `totals` of the server; a row opens with a click or Enter; the search is `SearchField`), `MoneyCell` and
@@ -348,7 +369,7 @@ the habits that keep a review to one round.
   `e2e/scenarios/` (one `*.spec.ts` per scenario, `@smoke` for staging), the framework checks in `e2e/framework/`, the
   helpers in `e2e/support/`, the fake answers in `e2e/fixtures/`.
 - `tools/e2e/`: the E2E framework: `pnpm e2e` starts the local stack (Postgres, Auth and Mailpit in Docker, the api and
-  web built from the code, the fake VIES), runs Playwright (`playwright.config.ts`) and stops the stack;
+  web built from the code, the fake VIES, the files in a folder: `FILES_DRIVER=local`, `E2E_FILES_DIR`), runs Playwright (`playwright.config.ts`) and stops the stack;
   `pnpm e2e:staging` runs the `@smoke` scenarios against staging. Failure files go to `e2e-results/` (git-ignored).
 - `fixtures/etalons/`: the accountant's reference outputs. Locked.
 

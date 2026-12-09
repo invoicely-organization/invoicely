@@ -20,6 +20,15 @@ const commit = z
 // The REST service of VIES of the European Commission.
 export const DEFAULT_VIES_URL = 'https://ec.europa.eu/taxation_customs/vies';
 
+// A setting that is a text or is not there: an empty one is not there.
+const optionalText = z
+  .string()
+  .optional()
+  .transform((v) => (v === undefined || v.trim() === '' ? null : v.trim()));
+
+// Where the files of the companies are kept (INV-125, FILES_DRIVER).
+export const FILES_DRIVERS = ['supabase', 'local'] as const;
+
 const schema = z.object({
   MIGRATIONS_DATABASE_URL: databaseUrl,
   DATABASE_URL: databaseUrl,
@@ -80,6 +89,21 @@ const schema = z.object({
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? DATABASE_POOL_MIN : Number(v.trim())))
     .pipe(z.int({ error: 'must be a whole number, 0 to 5' }).min(0, { error: 'must be 0 to 5' }).max(5, { error: 'must be 0 to 5' })),
+  // INV-125: where the files are kept. `supabase` (without the variable) is the private bucket of Supabase Storage;
+  // `local` is a folder on the disk, for the tests and the local E2E stack, which has no Storage.
+  FILES_DRIVER: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? 'supabase' : v.trim()))
+    .pipe(z.enum(FILES_DRIVERS, { error: 'must be "supabase" or "local"' })),
+  // The folder of the files with FILES_DRIVER=local; the start stops without it (`readConfig`).
+  FILES_LOCAL_DIR: optionalText,
+  // The address of the Supabase project (common/auth reads it for the login; Storage is under it) and its secret key,
+  // the access of the api to Storage with FILES_DRIVER=supabase. Both are optional here: without the key the api starts
+  // and works, and only the store and the download of a file answer 503 STORAGE_NOT_CONFIGURED (INV-125 К7), so staging
+  // does not stop while the key is not in Render.
+  SUPABASE_URL: optionalText,
+  SUPABASE_SECRET_KEY: optionalText,
 });
 
 // The connections the pool of the api keeps open (DATABASE_POOL_MIN).
@@ -87,6 +111,11 @@ export const DATABASE_POOL_MIN = 1;
 
 // The web of `pnpm dev`.
 export const DEFAULT_WEB_ORIGIN = 'http://localhost:5173';
+
+// The settings of the files (INV-125). The secret key is never logged.
+export type FilesConfig =
+  | { readonly driver: 'local'; readonly localDir: string }
+  | { readonly driver: 'supabase'; readonly supabaseUrl: string | null; readonly secretKey: string | null };
 
 export interface AppConfig {
   readonly migrationsDatabaseUrl: string;
@@ -107,6 +136,8 @@ export interface AppConfig {
   readonly jobsPollingSeconds: number;
   // The connections to the database the api keeps open (INV-221, DATABASE_POOL_MIN).
   readonly databasePoolMin: number;
+  // Where the files are kept and the access to them (INV-125).
+  readonly files: FilesConfig;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -117,6 +148,10 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   if (!result.success) {
     const problems = result.error.issues.map((issue) => `${issue.path.map(String).join('.')} ${issue.message}`);
     throw new ConfigError(`The configuration is not valid: ${problems.join('; ')}`);
+  }
+  const { FILES_DRIVER: driver, FILES_LOCAL_DIR: localDir } = result.data;
+  if (driver === 'local' && localDir === null) {
+    throw new ConfigError('The configuration is not valid: FILES_LOCAL_DIR is missing (FILES_DRIVER is "local")');
   }
   return {
     migrationsDatabaseUrl: result.data.MIGRATIONS_DATABASE_URL,
@@ -129,5 +164,9 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     checksDebounceSeconds: result.data.CHECKS_DEBOUNCE_SECONDS,
     jobsPollingSeconds: result.data.JOBS_POLLING_SECONDS,
     databasePoolMin: result.data.DATABASE_POOL_MIN,
+    files:
+      driver === 'local' && localDir !== null
+        ? { driver, localDir }
+        : { driver: 'supabase', supabaseUrl: result.data.SUPABASE_URL, secretKey: result.data.SUPABASE_SECRET_KEY },
   };
 }

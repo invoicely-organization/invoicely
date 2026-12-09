@@ -1,6 +1,6 @@
 {
-  "id": "7e2ccbc9-07ba-4216-bb7d-6170ed551b69",
-  "prevId": "d8b7f976-1bf2-439b-b93e-d6e07637496b",
+  "id": "2b587320-0583-41f3-8d2d-f2f0c1696bf5",
+  "prevId": "a7d370c7-0344-404d-8dee-1cd5d3e0095f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -567,6 +567,92 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.files": {
+      "name": "files",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_path": {
+          "name": "storage_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_name": {
+          "name": "original_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "files_company_id_sha256_key": {
+          "name": "files_company_id_sha256_key",
+          "columns": [
+            "company_id",
+            "sha256"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "files_sha256_check": {
+          "name": "files_sha256_check",
+          "value": "\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "files_size_check": {
+          "name": "files_size_check",
+          "value": "\"size\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.deadline_rules": {
@@ -1189,151 +1275,6 @@
         "chart_templates_nap_account_code_check": {
           "name": "chart_templates_nap_account_code_check",
           "value": "\"nap_account_code\" ~ '^[0-9]{3,5}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.vat_treatments": {
-      "name": "vat_treatments",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_from": {
-          "name": "valid_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_to": {
-          "name": "valid_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "supersedes_id": {
-          "name": "supersedes_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "superseded_by_id": {
-          "name": "superseded_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "approved_by": {
-          "name": "approved_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "legal_basis": {
-          "name": "legal_basis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rate_bp": {
-          "name": "rate_bp",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "credit": {
-          "name": "credit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cells": {
-          "name": "cells",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "requires_protocol_117": {
-          "name": "requires_protocol_117",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "requires_vat_number": {
-          "name": "requires_vat_number",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vies_kind": {
-          "name": "vies_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "saft_tax_code": {
-          "name": "saft_tax_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "vat_treatments_rate_bp_check": {
-          "name": "vat_treatments_rate_bp_check",
-          "value": "\"rate_bp\" between 0 and 10000"
-        },
-        "vat_treatments_credit_check": {
-          "name": "vat_treatments_credit_check",
-          "value": "\"credit\" in ('full', 'none', 'partial')"
-        },
-        "vat_treatments_cells_check": {
-          "name": "vat_treatments_cells_check",
-          "value": "jsonb_typeof(\"cells\") = 'object'"
-        },
-        "vat_treatments_vies_kind_check": {
-          "name": "vat_treatments_vies_kind_check",
-          "value": "\"vies_kind\" in ('goods', 'services')"
         }
       },
       "isRLSEnabled": false
@@ -2403,107 +2344,6 @@
         "vies_checks_vat_number_check": {
           "name": "vies_checks_vat_number_check",
           "value": "\"vat_number\" ~ '^[A-Z]{2}[A-Z0-9]{2,12}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.document_kinds": {
-      "name": "document_kinds",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_from": {
-          "name": "valid_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_to": {
-          "name": "valid_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "supersedes_id": {
-          "name": "supersedes_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "superseded_by_id": {
-          "name": "superseded_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "approved_by": {
-          "name": "approved_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "direction": {
-          "name": "direction",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nap_doc_type_code": {
-          "name": "nap_doc_type_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "document_kinds_direction_check": {
-          "name": "document_kinds_direction_check",
-          "value": "\"direction\" in ('incoming', 'outgoing', 'both')"
-        },
-        "document_kinds_nap_doc_type_code_check": {
-          "name": "document_kinds_nap_doc_type_code_check",
-          "value": "\"nap_doc_type_code\" ~ '^[0-9]{2}$'"
         }
       },
       "isRLSEnabled": false
