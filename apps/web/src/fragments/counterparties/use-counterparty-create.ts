@@ -1,0 +1,107 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { COUNTERPARTY_MESSAGES, counterpartyExistsDetailsSchema } from '@invoicely/shared';
+import { ApiError } from '../../helpers/api-error';
+import type { EikFound } from '../../services/companies';
+import { counterpartyKeys, type Counterparty, type CounterpartyType } from '../../services/counterparties';
+import { createCounterparty } from '../../services/generated';
+import { useIntent } from '../../services/use-intent';
+import { showSaveError } from './counterparty-form-footer';
+import { newCounterpartyOf } from './counterparty-values';
+import type { CounterpartyForm } from './use-counterparty-form';
+import { useEikLookup } from './use-eik-lookup';
+
+/** What VIES gave for the ЕИК in the field: the name and the VAT number it filled, and its line of the address. */
+export interface FromVies {
+  readonly name: string;
+  readonly vatNumber: string;
+  readonly address: string | null;
+}
+
+export interface CounterpartyCreate {
+  /** The ЕИК is asked from VIES now. */
+  readonly checking: boolean;
+  /** What VIES said for the ЕИК in the field; null before an answer and for a counterparty that is not a Bulgarian company. */
+  readonly vies: EikFound['vies'] | null;
+  /** VIES knows the company of the ЕИК; null otherwise. */
+  readonly fromVies: FromVies | null;
+  /** The counterparty with the same ЕИК or VAT number already in „Контрагенти“ (409 COUNTERPARTY_EXISTS). */
+  readonly existingId: string | null;
+  /** Asks VIES for an ЕИК; an empty one forgets the last answer. */
+  readonly lookup: (eik: string) => void;
+  readonly changeEik: (eik: string) => void;
+  readonly chooseType: (type: CounterpartyType) => void;
+  readonly forgetExisting: () => void;
+  /** The POST of INV-143, one Idempotency-Key per intent; null when the api refused it (said in the form). */
+  readonly write: () => Promise<Counterparty | null>;
+}
+
+// A new counterparty, on its page („Нов контрагент“, INV-223) and in the block of a document (INV-226): the ЕИК asked in
+// VIES, the name and the VAT number filled from it, and the write into „Контрагенти“ with what the api refused. What
+// VIES gave besides (the address, which fields open) is `afterVies`, the caller's.
+export function useCounterpartyCreate(companyId: string, form: CounterpartyForm, afterVies: (found: EikFound) => void): CounterpartyCreate {
+  const queryClient = useQueryClient();
+  const { values } = form;
+  const eik = useEikLookup(
+    () => form.showErrors([{ path: 'eik', code: 'INVALID_EIK', message: COUNTERPARTY_MESSAGES.invalidEik }]),
+    fillFromVies,
+  );
+  const intent = useIntent(newCounterpartyOf(values));
+  const [existingId, setExistingId] = useState<string | null>(null);
+
+  // Only a Bulgarian company is looked up by ЕИК.
+  const vies = values.type === 'bg_company' ? (eik.found?.vies ?? null) : null;
+  const fromVies =
+    vies?.status === 'found' && vies.name !== null ? { name: vies.name, vatNumber: eik.found?.vatNumber ?? '', address: vies.address } : null;
+
+  function fillFromVies(found: EikFound): void {
+    if (found.vies.status === 'found' && found.vies.name !== null) {
+      form.setText('name', found.vies.name);
+      form.setText('vatNumber', found.vatNumber ?? '');
+    }
+    afterVies(found);
+  }
+
+  function changeEik(value: string): void {
+    // The name and the number VIES gave belong to the ЕИК that was in the field.
+    if (fromVies !== null) {
+      if (values.name === fromVies.name) form.setText('name', '');
+      if (values.vatNumber === fromVies.vatNumber) form.setText('vatNumber', '');
+    }
+    form.setText('eik', value);
+    setExistingId(null);
+    eik.lookup(value);
+  }
+
+  async function write(): Promise<Counterparty | null> {
+    setExistingId(null);
+    form.clearErrors();
+    try {
+      const created = await createCounterparty(companyId, newCounterpartyOf(values), { 'Idempotency-Key': intent.key });
+      intent.complete();
+      queryClient.setQueryData(counterpartyKeys.one(companyId, created.id), created);
+      void queryClient.invalidateQueries({ queryKey: counterpartyKeys.lists(companyId) });
+      return created;
+    } catch (error) {
+      const existing = error instanceof ApiError && error.code === 'COUNTERPARTY_EXISTS' ? counterpartyExistsDetailsSchema.safeParse(error.details) : null;
+      if (existing?.success === true) setExistingId(existing.data.existingId);
+      else showSaveError(form, error);
+      return null;
+    }
+  }
+
+  return {
+    checking: eik.pending,
+    vies,
+    fromVies,
+    existingId,
+    lookup: eik.lookup,
+    changeEik,
+    chooseType: (type) => {
+      form.setType(type);
+      setExistingId(null);
+    },
+    forgetExisting: () => setExistingId(null),
+    write,
+  };
+}

@@ -1,14 +1,13 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { CircleAlertIcon } from 'lucide-react';
-import { COUNTERPARTY_TYPES } from '@invoicely/shared';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { DetailsSummary, SummaryValue } from '../../components/details-summary';
-import { FilterChip } from '../../components/filter-chip';
 import { StatusBadge } from '../../components/status-badge';
 import { t } from '../../i18n/t';
 import { CounterpartyAddressFields, CounterpartyIdFields, CounterpartyTextField } from './counterparty-fields';
 import type { PickedCounterparty } from './counterparty-picker';
+import { CounterpartyTypeChips } from './counterparty-type-chips';
 import type { NewCounterparty } from './use-new-counterparty';
 import { addressPartsOf } from './vies-address';
 
@@ -28,7 +27,6 @@ export function CounterpartyNewBlock({ block, onCancel, onChooseExisting }: Coun
   const { form, fromVies, viesStatus, existingId } = block;
   const { values, detailsOpen } = form;
   const headingId = useId();
-  const typeLabelId = useId();
   const box = useRef<HTMLElement>(null);
   const existingBox = useRef<HTMLDivElement>(null);
   // The VIES line is shown over the fields only when it could not be split into them.
@@ -88,20 +86,7 @@ export function CounterpartyNewBlock({ block, onCancel, onChooseExisting }: Coun
         </Alert>
       )}
 
-      {detailsOpen && (
-        <div role="group" aria-labelledby={typeLabelId} className="flex flex-col gap-2">
-          <span id={typeLabelId} className="sr-only">
-            {t('counterparties.type')}
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {COUNTERPARTY_TYPES.map((type) => (
-              <FilterChip key={type} pressed={values.type === type} onClick={() => block.chooseType(type)}>
-                {t(`counterparties.typeName.${type}`)}
-              </FilterChip>
-            ))}
-          </div>
-        </div>
-      )}
+      {detailsOpen && <CounterpartyTypeChips value={values.type} onChoose={block.chooseType} hideLabel />}
 
       {block.checking && <p className="text-sm text-muted-foreground">{t('counterparties.checking')}</p>}
       {viesStatus !== null && <p>{t(viesStatus === 'not_found' ? 'counterparties.viesNoData' : 'counterparties.viesDown')}</p>}

@@ -375,7 +375,9 @@ the habits that keep a review to one round.
   (`counterparty-fields.tsx`, `counterparty-ibans.tsx`, the collapsed line `counterparty-details-summary.tsx`) and
   `counterparty-values.ts`, which asks the rules of the contract (`createCounterpartySchema`) and makes the body of the
   POST and the changed fields of the PATCH; `use-eik-lookup.ts` is the lookup by ЕИК, `counterparty-vies-check.tsx` the
-  check in VIES of the card. `CounterpartyPicker` (`counterparty-picker.tsx`) is the choice of a counterparty for the
+  check in VIES of the card. A new counterparty, on its page and in the block of a document, is
+  `use-counterparty-create.ts` (the ЕИК in VIES, the name and VAT number from it, the write and its 409
+  `COUNTERPARTY_EXISTS`) with the chips of its type (`counterparty-type-chips.tsx`). `CounterpartyPicker` (`counterparty-picker.tsx`) is the choice of a counterparty for the
   forms of the documents („Нова фактура“); its „+ Добави нов контрагент“ opens, INV-226, the block „Нов контрагент“ in
   the form itself (`counterparty-new-block.tsx`, its state `use-new-counterparty.ts`: the ЕИК in VIES, the address of
   VIES split by `vies-address.ts`, the write when the document is issued or saved). The names of the countries are in

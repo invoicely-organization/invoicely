@@ -1,17 +1,15 @@
 import { useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { COUNTERPARTY_MESSAGES, REQUIRED_FIELD_MESSAGE, counterpartyExistsDetailsSchema, type FieldError } from '@invoicely/shared';
+import { REQUIRED_FIELD_MESSAGE, type FieldError } from '@invoicely/shared';
 import { fieldId } from '../../components/form-field';
 import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
 import type { EikFound } from '../../services/companies';
-import { counterpartyKeys, type CounterpartyType } from '../../services/counterparties';
-import { checkCounterpartyVies, createCounterparty, getCounterparty } from '../../services/generated';
-import { useIntent } from '../../services/use-intent';
+import type { CounterpartyType } from '../../services/counterparties';
+import { checkCounterpartyVies, getCounterparty } from '../../services/generated';
 import { pickedOf, type PickedCounterparty } from './counterparty-picker';
-import { emptyValues, fieldErrorsOfValues, newCounterpartyOf, type CounterpartyValues } from './counterparty-values';
+import { emptyValues, fieldErrorsOfValues, type CounterpartyValues } from './counterparty-values';
+import { useCounterpartyCreate, type FromVies } from './use-counterparty-create';
 import { useCounterpartyForm, type CounterpartyForm } from './use-counterparty-form';
-import { useEikLookup } from './use-eik-lookup';
 import { addressPartsOf } from './vies-address';
 
 // What the counterparty is shown by while „Промени“ is closed: the name and the numbers of VIES, or the fields.
@@ -19,13 +17,6 @@ const ID_FIELDS: readonly string[] = ['name', 'eik', 'vatNumber', 'country', 're
 // The address the invoice is printed with (INV-226 К8): the contract keeps it optional, an invoice needs it.
 const INVOICE_ADDRESS: readonly ('street' | 'city')[] = ['street', 'city'];
 const DIGITS = /^\d+$/;
-
-/** What VIES gave for the ЕИК in the field: the name and the VAT number it filled, and its line of the address. */
-export interface FromVies {
-  readonly name: string;
-  readonly vatNumber: string;
-  readonly address: string | null;
-}
 
 export interface NewCounterparty {
   /** The block „Нов контрагент“ is in the form. */
@@ -58,25 +49,16 @@ function missingAddress(values: CounterpartyValues): FieldError[] {
   return INVOICE_ADDRESS.filter((field) => values[field].trim() === '').map((field) => ({ path: field, code: 'REQUIRED', message: REQUIRED_FIELD_MESSAGE }));
 }
 
-// „Нов контрагент“ inside „Нова фактура“ (INV-226 К2–К8): the state of the block, the lookup of the ЕИК in VIES (the one
-// of INV-223) and the write into „Контрагенти“ when the invoice is issued or saved. Its fields are those of
-// „Нов контрагент“ of INV-223; only the invoice address is also required here.
+// „Нов контрагент“ inside „Нова фактура“ (INV-226 К2–К8): the state of the block, and the lookup in VIES and the write
+// of „Нов контрагент“ of INV-223 (`useCounterpartyCreate`), when the invoice is issued or saved. Its fields are those of
+// INV-223; only the invoice address is also required here, and the address VIES gave is put into its fields.
 export function useNewCounterparty(companyId: string): NewCounterparty {
-  const queryClient = useQueryClient();
   const [isOpen, setOpen] = useState(false);
   const form = useCounterpartyForm(emptyValues('bg_company'), (field) => ID_FIELDS.includes(field));
   const { values } = form;
-  const eik = useEikLookup(
-    () => form.showErrors([{ path: 'eik', code: 'INVALID_EIK', message: COUNTERPARTY_MESSAGES.invalidEik }]),
-    fillFromVies,
-  );
-  const [existingId, setExistingId] = useState<string | null>(null);
-  const intent = useIntent(newCounterpartyOf(values));
+  const create = useCounterpartyCreate(companyId, form, fillAddress);
+  const { vies, fromVies, existingId } = create;
   const inFlight = useRef(false);
-
-  const vies = values.type === 'bg_company' ? (eik.found?.vies ?? null) : null;
-  const fromVies =
-    vies?.status === 'found' && vies.name !== null ? { name: vies.name, vatNumber: eik.found?.vatNumber ?? '', address: vies.address } : null;
   const viesStatus = vies === null || vies.status === 'found' ? null : vies.status;
 
   function focusName(): void {
@@ -84,24 +66,12 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
     requestAnimationFrame(() => document.getElementById(fieldId('name'))?.focus());
   }
 
-  function fillFromVies(found: EikFound): void {
+  // К3: the address VIES gave, split into its fields; without data in VIES the name is typed first (К4).
+  function fillAddress(found: EikFound): void {
     if (found.vies.status !== 'found' || found.vies.name === null) return focusName();
-    form.setText('name', found.vies.name);
-    form.setText('vatNumber', found.vatNumber ?? '');
     const address = found.vies.address === null ? null : addressPartsOf(found.vies.address);
     if (address === null) return;
     for (const [field, value] of Object.entries(address) as [keyof typeof address, string][]) form.setText(field, value);
-  }
-
-  function changeEik(value: string): void {
-    // The name and the number VIES gave belong to the ЕИК that was in the field.
-    if (fromVies !== null) {
-      if (values.name === fromVies.name) form.setText('name', '');
-      if (values.vatNumber === fromVies.vatNumber) form.setText('vatNumber', '');
-    }
-    form.setText('eik', value);
-    setExistingId(null);
-    eik.lookup(value);
   }
 
   function start(typed: string): void {
@@ -110,16 +80,16 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
     form.reset({ ...emptyValues('bg_company'), ...(digits ? { eik: text } : { name: text }) });
     // Typed as a name, the block asks for the type first (К5); an ЕИК is a Bulgarian company until „Промени“.
     form.setDetailsOpen(!digits);
-    setExistingId(null);
+    create.forgetExisting();
     setOpen(true);
-    eik.lookup(digits ? text : '');
+    create.lookup(digits ? text : '');
   }
 
   function close(): void {
-    eik.lookup('');
+    create.lookup('');
     form.reset(emptyValues('bg_company'));
     form.setDetailsOpen(false);
-    setExistingId(null);
+    create.forgetExisting();
     setOpen(false);
   }
 
@@ -132,13 +102,9 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
   async function save(): Promise<PickedCounterparty | null> {
     if (inFlight.current || !check()) return null;
     inFlight.current = true;
-    setExistingId(null);
-    form.clearErrors();
     try {
-      const created = await createCounterparty(companyId, newCounterpartyOf(values), { 'Idempotency-Key': intent.key });
-      intent.complete();
-      queryClient.setQueryData(counterpartyKeys.one(companyId, created.id), created);
-      void queryClient.invalidateQueries({ queryKey: counterpartyKeys.lists(companyId) });
+      const created = await create.write();
+      if (created === null) return null;
       // К5: the VAT number of a company of the EU is checked in VIES once it is written; the answer is kept as evidence
       // on its card (INV-143). Whether it may be issued to is checked before „Издай“ in INV-173, so a VIES that does
       // not answer stops nothing here.
@@ -146,12 +112,6 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
         void checkCounterpartyVies(companyId, created.id, { 'Idempotency-Key': crypto.randomUUID() }).catch(() => undefined);
       }
       return pickedOf(created);
-    } catch (error) {
-      const existing = error instanceof ApiError && error.code === 'COUNTERPARTY_EXISTS' ? counterpartyExistsDetailsSchema.safeParse(error.details) : null;
-      if (existing?.success === true) setExistingId(existing.data.existingId);
-      else if (error instanceof ApiError && error.fields.length > 0) form.showErrors(error.fields);
-      else form.showFormError(error instanceof ApiError ? error.message : t('counterparties.saveFailed'));
-      return null;
     } finally {
       inFlight.current = false;
     }
@@ -170,17 +130,14 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
   return {
     isOpen,
     form,
-    checking: eik.pending,
+    checking: create.checking,
     fromVies,
     viesStatus,
     existingId,
     start,
     close,
-    chooseType: (type) => {
-      form.setType(type);
-      setExistingId(null);
-    },
-    changeEik,
+    chooseType: create.chooseType,
+    changeEik: create.changeEik,
     check,
     save,
     existing,
