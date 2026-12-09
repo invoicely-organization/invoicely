@@ -6,25 +6,28 @@ export interface AddressParts {
   readonly postalCode: string;
 }
 
-// „1000 София“ or „София 1000“: the Bulgarian postal code has 4 digits.
-const CITY_WITH_CODE = [/^(?<postalCode>\d{4})\s+(?<city>.+)$/u, /^(?<city>.+?)\s+(?<postalCode>\d{4})$/u];
-// „ул. Тестова 5“, „ул. Тестова № 5“, „бул. Витоша No 12А“: the number is the last word.
-const STREET_WITH_NUMBER = /^(?<street>.+?)\s+(?:(?:№|No\.?)\s*)?(?<streetNumber>\d+[\p{L}]?)$/u;
+// What VIES says when it has no address.
+const NO_ADDRESS = '---';
+// The end of the line VIES gives for a Bulgarian company: „обл.БУРГАС, гр.БУРГАС 8000“ (the region, the town or the
+// village, the postal code of 4 digits). A town is written without its „гр.“, a village keeps its „с.“.
+const PLACE = /^(?<address>.*?)\s*(?:обл\.[^,]*,\s*)?(?:гр\.\s*(?<town>.+?)|(?<village>с\.\s*.+?))\s+(?<postalCode>\d{4})$/u;
 
-// The one line of an address VIES gives for a Bulgarian company („ул. Тестова 5, 1000 София“), split into the fields
-// of „Нов контрагент“ (INV-226 К3): the street with its number, then the postal code with the city. VIES has no fixed
-// form for it, so a line that is not of this shape gives null and the fields are typed by hand under the line.
+// The one line of the address VIES gives for a Bulgarian company, split into the fields of „Нов контрагент“ (INV-227
+// К13): „Марагидик  №19 ет.2 ап.офис 1 обл.БУРГАС, гр.БУРГАС 8000“ is the street before „№“, the number after it up to
+// „обл.“, the town and the postal code; the region does not go in. The text stays as VIES gives it, its spaces joined.
+// An address without „№“ is all street; a line of another shape goes whole into the street, so nothing is lost and the
+// user splits it by hand. Null when VIES has no address.
 export function addressPartsOf(line: string): AddressParts | null {
-  const parts = line.split(',').map((part) => part.trim()).filter((part) => part !== '');
-  if (parts.length !== 2) return null;
-  const [streetPart = '', cityPart = ''] = parts;
-  const street = STREET_WITH_NUMBER.exec(streetPart)?.groups;
-  const city = CITY_WITH_CODE.map((pattern) => pattern.exec(cityPart)?.groups).find((groups) => groups !== undefined);
-  if (street === undefined || city === undefined) return null;
+  const text = line.replace(/\s+/gu, ' ').trim();
+  if (text === '' || text === NO_ADDRESS) return null;
+  const place = PLACE.exec(text)?.groups;
+  if (place === undefined) return { street: text, streetNumber: '', city: '', postalCode: '' };
+  const address = place['address'] ?? '';
+  const sign = address.indexOf('№');
   return {
-    street: street['street'] ?? '',
-    streetNumber: street['streetNumber'] ?? '',
-    city: city['city'] ?? '',
-    postalCode: city['postalCode'] ?? '',
+    street: sign < 0 ? address : address.slice(0, sign).trim(),
+    streetNumber: sign < 0 ? '' : address.slice(sign + 1).trim(),
+    city: place['town'] ?? place['village'] ?? '',
+    postalCode: place['postalCode'] ?? '',
   };
 }

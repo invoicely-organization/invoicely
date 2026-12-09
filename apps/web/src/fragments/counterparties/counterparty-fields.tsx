@@ -86,13 +86,11 @@ export function CounterpartyIdFields({ form, vatNumberFooter, onEikChange, leadi
 interface AddressFieldsProps {
   readonly form: CounterpartyForm;
   readonly title: string;
-  /** The address as VIES gave it, in one line: a hint over the fields, which are typed by hand (К4). */
-  readonly viesAddress?: string | null | undefined;
   /** The title as a quiet line, not a section label: inside the block „Нов контрагент“ of an invoice (INV-226). */
   readonly quietTitle?: boolean;
 }
 
-export function CounterpartyAddressFields({ form, title, viesAddress, quietTitle = false }: AddressFieldsProps) {
+export function CounterpartyAddressFields({ form, title, quietTitle = false }: AddressFieldsProps) {
   return (
     <div className="flex flex-col gap-3">
       {quietTitle ? (
@@ -101,9 +99,6 @@ export function CounterpartyAddressFields({ form, title, viesAddress, quietTitle
         <SectionLabel asChild>
           <h2>{title}</h2>
         </SectionLabel>
-      )}
-      {viesAddress !== undefined && viesAddress !== null && (
-        <p className="text-sm text-muted-foreground">{t('counterparties.viesAddress', { address: viesAddress })}</p>
       )}
       <div className="grid items-start gap-4 md:grid-cols-6">
         <div className="md:col-span-2">

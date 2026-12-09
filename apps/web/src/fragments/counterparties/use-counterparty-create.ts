@@ -10,13 +10,16 @@ import { showSaveError } from './counterparty-form-footer';
 import { newCounterpartyOf } from './counterparty-values';
 import type { CounterpartyForm } from './use-counterparty-form';
 import { useEikLookup } from './use-eik-lookup';
+import { addressPartsOf, type AddressParts } from './vies-address';
 
-/** What VIES gave for the ЕИК in the field: the name and the VAT number it filled, and its line of the address. */
+/** What VIES gave for the ЕИК in the field: the name, the VAT number and the address it filled (INV-227 К13). */
 export interface FromVies {
   readonly name: string;
   readonly vatNumber: string;
-  readonly address: string | null;
+  readonly address: AddressParts | null;
 }
+
+const ADDRESS_FIELDS: readonly (keyof AddressParts)[] = ['street', 'streetNumber', 'city', 'postalCode'];
 
 export interface CounterpartyCreate {
   /** The ЕИК is asked from VIES now. */
@@ -37,8 +40,9 @@ export interface CounterpartyCreate {
 }
 
 // A new counterparty, on its page („Нов контрагент“, INV-223) and in the block of a document (INV-226): the ЕИК asked in
-// VIES, the name and the VAT number filled from it, and the write into „Контрагенти“ with what the api refused. What
-// VIES gave besides (the address, which fields open) is `afterVies`, the caller's.
+// VIES, the name, the VAT number and the address filled from it (the address in its fields, INV-227 К13; each field
+// may be changed), and the write into „Контрагенти“ with what the api refused. What VIES changes besides (which fields
+// open, where the focus goes) is `afterVies`, the caller's.
 export function useCounterpartyCreate(companyId: string, form: CounterpartyForm, afterVies: (found: EikFound) => void): CounterpartyCreate {
   const queryClient = useQueryClient();
   const { values } = form;
@@ -52,21 +56,26 @@ export function useCounterpartyCreate(companyId: string, form: CounterpartyForm,
   // Only a Bulgarian company is looked up by ЕИК.
   const vies = values.type === 'bg_company' ? (eik.found?.vies ?? null) : null;
   const fromVies =
-    vies?.status === 'found' && vies.name !== null ? { name: vies.name, vatNumber: eik.found?.vatNumber ?? '', address: vies.address } : null;
+    vies?.status === 'found' && vies.name !== null
+      ? { name: vies.name, vatNumber: eik.found?.vatNumber ?? '', address: vies.address === null ? null : addressPartsOf(vies.address) }
+      : null;
 
   function fillFromVies(found: EikFound): void {
     if (found.vies.status === 'found' && found.vies.name !== null) {
       form.setText('name', found.vies.name);
       form.setText('vatNumber', found.vatNumber ?? '');
+      const address = found.vies.address === null ? null : addressPartsOf(found.vies.address);
+      if (address !== null) for (const field of ADDRESS_FIELDS) form.setText(field, address[field]);
     }
     afterVies(found);
   }
 
   function changeEik(value: string): void {
-    // The name and the number VIES gave belong to the ЕИК that was in the field.
+    // The name, the number and the address VIES gave belong to the ЕИК that was in the field; what was changed by hand stays.
     if (fromVies !== null) {
       if (values.name === fromVies.name) form.setText('name', '');
       if (values.vatNumber === fromVies.vatNumber) form.setText('vatNumber', '');
+      for (const field of ADDRESS_FIELDS) if (fromVies.address !== null && values[field] === fromVies.address[field]) form.setText(field, '');
     }
     form.setText('eik', value);
     setExistingId(null);

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
-import { PlusIcon } from 'lucide-react';
+import { ChevronDownIcon, PlusIcon } from 'lucide-react';
 import { Button } from './button';
 import { Input } from './input';
 import { cn } from './utils';
@@ -9,6 +9,16 @@ export interface ComboboxOption {
   readonly value: string;
   readonly label: string;
   readonly description?: string | undefined;
+}
+
+/** The first row of the list, always there while it is open: „+ Добави нов контрагент“ (INV-227 К1, К2, К8). */
+export interface ComboboxAddRow {
+  /** Its text for the text searched, e.g. „Нов: „Обучение по AI““; the text is empty at a click in an empty field. */
+  readonly label: (query: string) => string;
+  /** Said after it, quieter, e.g. „влиза в „Продукти и услуги“ при издаване“. */
+  readonly note?: ((query: string) => string) | undefined;
+  /** Chosen with the mouse or Enter, with the text searched. */
+  readonly onSelect: (query: string) => void;
 }
 
 export interface ComboboxProps {
@@ -30,6 +40,15 @@ export interface ComboboxProps {
   readonly onTextChange?: ((text: string) => void) | undefined;
   /** Said under the suggestions, e.g. what becomes of the text typed when none is chosen. */
   readonly hint?: string | undefined;
+  /**
+   * The list drops at a click in the field, before any letter, and at the arrows (INV-227 К1, К6, К8): with the text
+   * typed, or all when the field is empty or shows the chosen option. Without it the list waits for a letter.
+   */
+  readonly listOnClick?: boolean | undefined;
+  /** The first row of the list, in place of „Добави нов“ under „Няма резултати“. */
+  readonly addRow?: ComboboxAddRow | undefined;
+  /** Under the add row when the empty search finds nothing, e.g. „Още няма записани контрагенти“ (INV-227 К4, К9). */
+  readonly emptyLabel?: string | undefined;
   readonly onBlur?: (() => void) | undefined;
   readonly name?: string | undefined;
   readonly placeholder?: string | undefined;
@@ -45,16 +64,18 @@ export interface ComboboxProps {
 const DEBOUNCE_MS = 300;
 const MAX_OPTIONS = 20;
 
+// What the list shows, for the text searched (`query`).
 type Results =
   | { readonly kind: 'closed' }
-  | { readonly kind: 'options'; readonly options: readonly ComboboxOption[] }
-  | { readonly kind: 'none' }
-  | { readonly kind: 'failed' };
+  | { readonly kind: 'options'; readonly options: readonly ComboboxOption[]; readonly query: string }
+  | { readonly kind: 'none'; readonly query: string }
+  | { readonly kind: 'failed'; readonly query: string };
 
 // A field for a choice with search (WAI-ARIA combobox with a listbox): type, see up to 20 suggestions, choose with the
-// arrows and Enter, or with the mouse; Esc closes the list.
+// arrows and Enter, or with the mouse; Esc closes the list. With `listOnClick` the list drops at a click, with `addRow`
+// its first row adds a new one (INV-227).
 export function Combobox(props: ComboboxProps) {
-  const { value, onChange, search, onAddNew, onTextChange } = props;
+  const { value, onChange, search, onAddNew, onTextChange, addRow, listOnClick = false } = props;
   const freeText = onTextChange !== undefined;
   const listId = useId();
   const [ownText, setOwnText] = useState(value?.label ?? '');
@@ -100,14 +121,22 @@ export function Combobox(props: ComboboxProps) {
     search(query, controller.signal).then(
       (found) => {
         if (controller.signal.aborted) return;
-        if (found.length > 0) setResults({ kind: 'options', options: found.slice(0, MAX_OPTIONS) });
-        else setResults(freeText ? { kind: 'closed' } : { kind: 'none' });
+        // With the add row the list stays open with it alone.
+        if (found.length > 0 || addRow !== undefined) setResults({ kind: 'options', options: found.slice(0, MAX_OPTIONS), query });
+        else setResults(freeText ? { kind: 'closed' } : { kind: 'none', query });
         setActive(-1);
       },
       () => {
-        if (!controller.signal.aborted) setResults({ kind: 'failed' });
+        if (!controller.signal.aborted) setResults({ kind: 'failed', query });
       },
     );
+  };
+
+  // INV-227 К1, К6: the list at once, for the text typed, or all of it when the field is empty or shows the choice.
+  const openList = () => {
+    if (!listOnClick || results.kind !== 'closed') return;
+    clearTimeout(timer.current);
+    runSearch(!freeText && value !== null ? '' : text.trim());
   };
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -116,7 +145,8 @@ export function Combobox(props: ComboboxProps) {
     if (value !== null) choose(null);
     clearTimeout(timer.current);
     if (next.trim() === '') {
-      close();
+      if (listOnClick) runSearch('');
+      else close();
       return;
     }
     timer.current = setTimeout(() => runSearch(next.trim()), DEBOUNCE_MS);
@@ -129,19 +159,33 @@ export function Combobox(props: ComboboxProps) {
   };
 
   const options = results.kind === 'options' ? results.options : [];
+  const query = results.kind === 'closed' ? '' : results.query;
+  // The rows the arrows go through: the add row first, then the options.
+  const addRows = addRow !== undefined && results.kind === 'options' ? 1 : 0;
+  const rowCount = addRows + options.length;
+
+  const selectAdd = () => {
+    close();
+    addRow?.onSelect(query);
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (options.length === 0) return;
+      if (listOnClick && results.kind === 'closed') {
+        event.preventDefault();
+        openList();
+        return;
+      }
+      if (rowCount === 0) return;
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      setActive((a) => (a + step + options.length) % options.length);
+      setActive((a) => (a + step + rowCount) % rowCount);
     } else if (event.key === 'Enter') {
-      const option = options[active];
-      if (option !== undefined) {
-        event.preventDefault();
-        pick(option);
-      }
+      if (active < 0 || active >= rowCount) return;
+      event.preventDefault();
+      const option = options[active - addRows];
+      if (option === undefined) selectAdd();
+      else pick(option);
     } else if (event.key === 'Escape' && results.kind !== 'closed') {
       event.preventDefault();
       event.stopPropagation();
@@ -158,7 +202,11 @@ export function Combobox(props: ComboboxProps) {
 
   const optionId = (i: number) => `${listId}-option-${String(i)}`;
   const expanded = results.kind === 'options';
-  const activeOption = options[active];
+  // What the list says under its rows: the search failed, nothing is saved yet, or nothing matches the text.
+  let status: string | undefined;
+  if (addRow !== undefined && results.kind === 'failed') status = t('form.searchFailed');
+  else if (expanded && options.length === 0) status = query === '' ? props.emptyLabel : props.noResultsLabel?.(query);
+  const chevron = listOnClick && value !== null;
 
   return (
     <div className="relative" onBlur={handleBlur}>
@@ -174,42 +222,73 @@ export function Combobox(props: ComboboxProps) {
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={expanded ? listId : undefined}
-        aria-activedescendant={activeOption === undefined ? undefined : optionId(active)}
+        aria-activedescendant={active >= 0 && active < rowCount ? optionId(active) : undefined}
         autoComplete="off"
         value={text}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
-        className={props.className}
+        onClick={openList}
+        className={cn(chevron && 'pr-10', props.className)}
       />
+      {chevron && (
+        <ChevronDownIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      )}
       {expanded && (
         <div className="absolute top-full left-0 z-50 mt-1 flex max-h-80 w-full flex-col overflow-y-auto rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg">
           <ul id={listId} role="listbox" aria-label={t('form.suggestions')} className="flex flex-col">
-            {options.map((option, i) => (
+            {addRow !== undefined && (
               <li
-                key={option.value}
-                id={optionId(i)}
+                id={optionId(0)}
                 role="option"
-                aria-selected={i === active}
+                aria-selected={active === 0}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pick(option)}
+                onClick={selectAdd}
                 className={cn(
-                  'flex cursor-pointer flex-col rounded-md px-2.5 py-2.5 text-base',
-                  i === active ? 'bg-accent text-accent-foreground ring-2 ring-ring' : 'hover:bg-accent',
+                  'mb-1 flex cursor-pointer items-center gap-2 rounded-md border-b bg-muted px-2.5 py-2.5 text-base font-semibold',
+                  active === 0 && 'ring-2 ring-ring',
                 )}
               >
-                <span>{option.label}</span>
-                {option.description !== undefined && (
-                  <span className={cn('text-xs', i === active ? 'text-accent-foreground' : 'text-muted-foreground')}>
-                    {option.description}
-                  </span>
-                )}
+                <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
+                <span>
+                  {addRow.label(query)}
+                  {addRow.note !== undefined && <span className="text-sm font-normal text-muted-foreground">{` · ${addRow.note(query)}`}</span>}
+                </span>
               </li>
-            ))}
+            )}
+            {options.map((option, i) => {
+              const row = addRows + i;
+              return (
+                <li
+                  key={option.value}
+                  id={optionId(row)}
+                  role="option"
+                  aria-selected={row === active}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pick(option)}
+                  className={cn(
+                    'flex cursor-pointer flex-wrap items-baseline justify-between gap-x-4 rounded-md px-2.5 py-2.5 text-base',
+                    row === active ? 'bg-accent text-accent-foreground ring-2 ring-ring' : 'hover:bg-accent',
+                  )}
+                >
+                  <span>{option.label}</span>
+                  {option.description !== undefined && (
+                    <span className={cn('text-sm tabular-nums', row === active ? 'text-accent-foreground' : 'text-muted-foreground')}>
+                      {option.description}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
+          {status !== undefined && (
+            <p role="status" className="px-2.5 py-1.5 text-muted-foreground">
+              {status}
+            </p>
+          )}
           {props.hint !== undefined && <p className="mt-1 border-t px-2.5 pt-2 pb-1 text-sm text-muted-foreground">{props.hint}</p>}
         </div>
       )}
-      {(results.kind === 'none' || results.kind === 'failed') && (
+      {addRow === undefined && (results.kind === 'none' || results.kind === 'failed') && (
         <div className="absolute top-full left-0 z-50 mt-1 flex w-full flex-col gap-1 rounded-2xl border bg-popover p-2 text-base text-popover-foreground shadow-lg">
           <p role="status" className="px-2.5 py-1.5 text-muted-foreground">
             {results.kind === 'failed' ? t('form.searchFailed') : (props.noResultsLabel?.(text.trim()) ?? t('form.noResults'))}

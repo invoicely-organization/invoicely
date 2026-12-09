@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Combobox, type ComboboxOption } from '../../components/combobox';
+import { Combobox, type ComboboxAddRow, type ComboboxOption } from '../../components/combobox';
 import { FormField } from '../../components/form-field';
 import { formatUnitPrice } from '../../helpers/money';
 import { unitShortName } from '../../helpers/units';
@@ -23,22 +23,29 @@ interface ProductPickerProps {
   readonly labelInHead?: boolean | undefined;
 }
 
-// One line of the list: „Обучение · час · 60,00 €“, with no code (INV-226 К9, К11).
+// One line of the list: „Обучение“ with „час · 60,00 €“ on its right, with no code (INV-226 К9, К11; INV-227 К8).
 function optionOf(product: Product): ComboboxOption {
-  const name = { name: product.name, unit: unitShortName(product.unitCode) };
+  const unit = unitShortName(product.unitCode);
   return {
     value: product.id,
-    label:
-      product.defaultUnitPrice === null
-        ? t('products.suggestion', name)
-        : t('products.suggestionWithPrice', { ...name, price: formatUnitPrice(product.defaultUnitPrice) }),
+    label: product.name,
+    description: product.defaultUnitPrice === null ? unit : t('products.optionDetails', { unit, price: formatUnitPrice(product.defaultUnitPrice) }),
   };
 }
 
-// What a line of „Нова фактура“ sells (INV-226 К9–К11, in place of the choice of INV-224 К10): free text, with the
-// active products of the company that match it offered under it (the server searches by code or name; a stopped one
-// is not offered). A suggestion chosen fills the line; nothing chosen, the line keeps the text and becomes a product
-// when the invoice is issued. No window: what the list says under the suggestions is all.
+// „+ Нов продукт или услуга“, then „+ Нов: „…““ with what is typed (INV-227 К8): the line keeps its text and becomes a
+// product when the invoice is issued, so choosing it only closes the list.
+const NEW_PRODUCT: ComboboxAddRow = {
+  label: (query) => (query === '' ? t('products.addNewInLine') : t('products.addNewNamed', { name: query })),
+  note: () => t('products.addNewNote'),
+  onSelect: () => undefined,
+};
+
+// What a line of „Нова фактура“ sells (INV-226 К9–К11, in place of the choice of INV-224 К10): free text. A click in it
+// drops the list at once (INV-227 К8): „+ Нов продукт или услуга“ first, the active products of the company under it;
+// what is typed searches them by name or code, in Latin too (the server searches; a stopped one is not offered). A
+// suggestion chosen fills the line; nothing chosen, the line keeps the text and becomes a product when the invoice is
+// issued. No window: the first row of the list says so.
 export function ProductPicker({ companyId, label, text, onTextChange, onPick, name = 'product', error, labelInHead }: ProductPickerProps) {
   // The products of the last search, by id: the list gives back only the id of the chosen one.
   const found = useRef(new Map<string, Product>());
@@ -60,7 +67,9 @@ export function ProductPicker({ companyId, label, text, onTextChange, onPick, na
           if (product !== undefined) onPick(product);
         }}
         search={search}
-        hint={t('products.suggestionHint')}
+        listOnClick
+        addRow={NEW_PRODUCT}
+        emptyLabel={t('products.noneSaved')}
         placeholder={t('products.linePlaceholder')}
       />
     </FormField>
