@@ -263,6 +263,7 @@ export function Combobox(props: ComboboxProps) {
                   id={optionId(row)}
                   role="option"
                   aria-selected={row === active}
+                  aria-label={option.description === undefined ? undefined : t('form.optionWithDetails', { label: option.label, details: option.description })}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(option)}
                   className={cn(

@@ -28,7 +28,7 @@ interface CounterpartyPickerProps {
 }
 
 export function pickedOf(c: Counterparty): PickedCounterparty {
-  return { id: c.id, name: c.name, identifier: c.vatNumber ?? c.eik, isPerson: c.isPerson };
+  return { id: c.id, name: c.name, identifier: c.vatNumber ?? c.eik, isPerson: c.type === 'person' };
 }
 
 // One line of the list: „Kunde GmbH“ with „DE999000138“ on its right, or „физическо лице“ for a person (INV-227 К1).

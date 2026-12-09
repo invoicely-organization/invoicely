@@ -32,7 +32,7 @@ import { InvoiceNumberField } from './invoice-number-field';
 import { EXPORT_GOODS_TREATMENT, lineTreatmentOf, partyKindOf, type PartyKind } from './invoice-party-vat';
 import { InvoiceQuestion, type IssueQuestion } from './invoice-question';
 import { InvoiceTotals } from './invoice-totals';
-import { draftErrors, draftOf, issueErrors, previewDraftOf, type InvoiceValues } from './invoice-values';
+import { draftErrors, draftOf, issueCheckOf, issueErrors, previewDraftOf, withoutUntouched, type InvoiceLineValues, type InvoiceValues } from './invoice-values';
 import { linesWithProducts } from './line-products';
 import { headPath, useInvoiceForm } from './use-invoice-form';
 
@@ -89,8 +89,6 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   // The question stands for the form as it was asked about; a change takes it away.
   const asked = `${text}|${newCounterparty.isOpen ? JSON.stringify(newCounterparty.form.values) : ''}`;
   const [question, setQuestion] = useState<(IssueQuestion & { readonly asked: string }) | null>(null);
-  // „Откажи“ of „Нов контрагент“ empties „Контрагент“: the field is drawn anew.
-  const [pickerKey, setPickerKey] = useState(0);
   const inFlight = useRef(false);
   const noticeBox = useRef<HTMLDivElement>(null);
   const saveIntent = useIntent(draft);
@@ -106,12 +104,13 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   if (newCounterparty.isOpen) partyKind = partyKindOf(blockValues.type, blockValues.vatNumber);
   else if (values.counterparty !== null) partyKind = chosen.data === undefined ? null : partyKindOf(chosen.data.type, chosen.data.vatNumber);
   const lineTreatment = lineTreatmentOf(treatments, partyKind ?? 'domestic')?.id ?? '';
-  const shownTreatment = useRef<string | null>(partyKind === null ? null : lineTreatment);
+  const shownTreatment = useRef<string | null>(null);
 
   useEffect(() => {
-    // The client as opened is not a change: only another client moves the lines from its treatment to the new one.
+    // The client as opened is not a change: only another client moves the lines from its treatment to the new one. An
+    // untouched line always takes the treatment of the client (INV-227 К7), from the first time it is known.
     if (partyKind === null || shownTreatment.current === lineTreatment) return;
-    if (shownTreatment.current !== null) form.replaceTreatment(shownTreatment.current, lineTreatment);
+    form.replaceTreatment(shownTreatment.current, lineTreatment);
     shownTreatment.current = lineTreatment;
   }, [form, partyKind, lineTreatment]);
 
@@ -211,16 +210,16 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     if (counterparty !== null && newCounterparty.isOpen) newCounterparty.close();
   }
 
-  // „+ Добави нов контрагент“ (К2): the block opens under the field with what was typed; the rest of the form stays.
+  // „+ Добави нов контрагент“ (INV-227 К5): the block opens in place of the field with what was typed; the rest of the
+  // form stays.
   function addCounterparty(typed: string): void {
     form.set('counterparty', null);
     newCounterparty.start(typed);
   }
 
-  // „Откажи“ of the block (К7): nothing is kept, „Контрагент“ is empty and has the focus again.
+  // „Откажи“ of the block (К7): nothing is kept, „Контрагент“ is back, empty, and has the focus again.
   function cancelCounterparty(): void {
     newCounterparty.close();
-    setPickerKey((key) => key + 1);
     requestAnimationFrame(() => document.getElementById(fieldId(headPath('counterparty')))?.focus());
   }
 
@@ -234,10 +233,18 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     return { counterparty: created };
   }
 
-  // What stops the form, by the rules of the contract (`check`), and the block of a new counterparty: each under its
-  // field. The block stands for the counterparty while it is open.
-  function stopped(check: (draft: InvoiceDraft) => readonly FieldError[], extra: readonly FieldError[] = []): boolean {
-    const wrong = [...check(draft).filter((error) => !(newCounterparty.isOpen && error.path === headPath('counterparty'))), ...extra];
+  // INV-227 К10: a line not touched since it was added is left out beside the lines with something in them, from the
+  // form too, so the errors of the check and of the server stand under the lines they name.
+  function keptLines(): readonly InvoiceLineValues[] {
+    const kept = withoutUntouched(values.lines);
+    if (kept.length !== values.lines.length) form.setLines(kept);
+    return kept;
+  }
+
+  // What stops the form, by the rules of the contract (`errorsOf` of `checked`), and the block of a new counterparty:
+  // each under its field. The block stands for the counterparty while it is open.
+  function stopped(errorsOf: (draft: InvoiceDraft) => readonly FieldError[], checked: InvoiceDraft, extra: readonly FieldError[] = []): boolean {
+    const wrong = [...errorsOf(checked).filter((error) => !(newCounterparty.isOpen && error.path === headPath('counterparty'))), ...extra];
     if (wrong.length > 0) form.showErrors(wrong);
     else form.clearErrors();
     const blockReady = !newCounterparty.isOpen || newCounterparty.check();
@@ -246,7 +253,8 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
 
   // „Запази чернова“ (К4; INV-226 К7): the form as it is; a new draft gets its own address, so a reload opens it again.
   function saveDraft(): Promise<void> {
-    if (stopped(draftErrors)) return Promise.resolve();
+    keptLines();
+    if (stopped(draftErrors, draft)) return Promise.resolve();
     setQuestion(null);
     return run(async () => {
       const party = await counterpartyToSave();
@@ -264,7 +272,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     const number = numberStateOf(numbering, values.requestedNumber);
     const refused: FieldError[] =
       number.kind === 'refused' ? [{ path: headPath('requestedNumber'), code: 'NUMBER_NOT_AFTER_LAST', message: number.message }] : [];
-    if (stopped(issueErrors, refused)) return Promise.resolve();
+    if (stopped(issueErrors, issueCheckOf({ ...values, lines: keptLines() }), refused)) return Promise.resolve();
     const name = newCounterparty.isOpen ? blockValues.name.trim() : values.counterparty?.name;
     if (name === undefined) return Promise.resolve();
     setQuestion(null);
@@ -282,11 +290,12 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     return run(async () => {
       const party = await counterpartyToSave();
       if (party === null) return setQuestion(null);
-      const lines = await linesWithProducts(companyId, values.lines, treatments);
+      const kept = keptLines();
+      const lines = await linesWithProducts(companyId, kept, treatments);
       lines.forEach((line, index) => {
-        if (line.product !== values.lines[index]?.product) form.setLine(index, { product: line.product });
+        if (line.product !== kept[index]?.product) form.setLine(index, { product: line.product });
       });
-      if (lines.some((line, index) => line.product !== values.lines[index]?.product)) void refreshProducts(queryClient, companyId);
+      if (lines.some((line, index) => line.product !== kept[index]?.product)) void refreshProducts(queryClient, companyId);
       const { id, version } = await persist(draftOf({ ...values, counterparty: party.counterparty, lines }));
       const issued = await issueInvoice(companyId, id, { version }, { 'Idempotency-Key': issueIntent.key });
       issueIntent.complete();
@@ -313,23 +322,26 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     <form className="flex flex-col gap-6" noValidate onSubmit={onSubmit}>
       <UnsavedChangesGuard dirty={text !== clean || newCounterparty.isOpen} />
       <div className="grid gap-5 wide:grid-cols-2 wide:items-start">
-        <div className="flex flex-col gap-3">
-          <CounterpartyPicker
-            key={pickerKey}
-            companyId={companyId}
-            label={t('invoices.field.counterparty')}
-            name={headPath('counterparty')}
-            value={values.counterparty}
-            error={errors[headPath('counterparty')]}
-            onChange={chooseCounterparty}
-            onAddNew={addCounterparty}
-          />
-          {newCounterparty.isOpen ? (
+        {newCounterparty.isOpen ? (
+          // INV-227 К5: the block stands in place of the field, under its label.
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm font-semibold leading-none text-muted-foreground">{t('invoices.field.counterparty')}</p>
             <CounterpartyNewBlock block={newCounterparty} onCancel={cancelCounterparty} onChooseExisting={chooseCounterparty} />
-          ) : (
-            values.counterparty !== null && <InvoiceCounterpartyBox companyId={companyId} counterpartyId={values.counterparty.id} />
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <CounterpartyPicker
+              companyId={companyId}
+              label={t('invoices.field.counterparty')}
+              name={headPath('counterparty')}
+              value={values.counterparty}
+              error={errors[headPath('counterparty')]}
+              onChange={chooseCounterparty}
+              onAddNew={addCounterparty}
+            />
+            {values.counterparty !== null && <InvoiceCounterpartyBox companyId={companyId} counterpartyId={values.counterparty.id} />}
+          </div>
+        )}
         <div className="flex flex-col gap-5">
           <InvoiceNumberField form={form} numbering={numbering} />
           <InvoiceDetails form={form} bankAccounts={bankAccounts} />

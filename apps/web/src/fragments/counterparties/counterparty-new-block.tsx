@@ -92,7 +92,7 @@ export function CounterpartyNewBlock({ block, onCancel, onChooseExisting }: Coun
           <CounterpartyTextField
             form={form}
             field="eik"
-            hint={block.checking ? t('counterparties.checking') : t('counterparties.eikHintWithAddress')}
+            hint={block.checking ? t('counterparties.checking') : t('counterparties.eikHint')}
             inputMode="numeric"
             className="font-mono tabular-nums"
             onValueChange={block.changeEik}
@@ -142,7 +142,7 @@ function CounterpartyDetails({ block }: { readonly block: NewCounterparty }) {
 
       <CounterpartyAddressFields
         form={form}
-        title={fromVies === null ? t('counterparties.invoiceAddress') : t('counterparties.invoiceAddressFromVies')}
+        title={fromVies?.address == null ? t('counterparties.invoiceAddress') : t('counterparties.invoiceAddressFromVies')}
         quietTitle
       />
 

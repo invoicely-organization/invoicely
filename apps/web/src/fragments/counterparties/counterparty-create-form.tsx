@@ -162,7 +162,7 @@ export function CounterpartyCreateForm({ companyId }: CounterpartyCreateFormProp
                   <p className="font-mono text-sm text-muted-foreground">{t('counterparties.vatLine', { vatNumber: values.vatNumber })}</p>
                 )}
               </div>
-              <CounterpartyAddressFields form={form} title={t('counterparties.invoiceAddressFromVies')} />
+              <CounterpartyAddressFields form={form} title={fromVies.address === null ? t('counterparties.invoiceAddress') : t('counterparties.invoiceAddressFromVies')} />
               <CounterpartyDetailsSummary
                 values={values}
                 withType

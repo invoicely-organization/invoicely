@@ -6,6 +6,7 @@ import { StatusBadge } from '../../components/status-badge';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
 import { InvoiceForm } from '../../fragments/invoices/invoice-form';
 import { invoiceStatusBadge } from '../../fragments/invoices/invoice-status';
+import { lineTreatmentOf } from '../../fragments/invoices/invoice-party-vat';
 import { valuesOfInvoice } from '../../fragments/invoices/invoice-values';
 import { useInvoiceFormData } from '../../fragments/invoices/use-invoice-form-data';
 import { t } from '../../i18n/t';
@@ -39,7 +40,7 @@ export function InvoiceEditScreen({ companyId, invoiceId }: InvoiceEditScreenPro
           <InvoiceForm
             companyId={companyId}
             invoice={invoice.data}
-            initial={valuesOfInvoice(invoice.data, products.data)}
+            initial={valuesOfInvoice(invoice.data, products.data, lineTreatmentOf(data.treatments, 'domestic')?.id ?? '')}
             bankAccounts={data.bankAccounts}
             treatments={data.treatments}
             numbering={data.numbering}

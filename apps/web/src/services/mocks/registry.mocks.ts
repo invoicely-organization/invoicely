@@ -8,7 +8,8 @@ import { http, HttpResponse } from 'msw';
 // (999000145, S-30 step 6); a wrong ЕИК is not asked in VIES.
 
 const FOUND: Readonly<Record<string, { name: string; address: string }>> = {
-  '999000113': { name: 'Клиент Едно ООД', address: 'ул. Тестова 5, 1000 София' },
+  // INV-227 К13: the address in the shape the real VIES gives for a Bulgarian company.
+  '999000113': { name: 'Клиент Едно ООД', address: 'ул. Тестова  №5 ет.2 обл.СОФИЯ, гр.СОФИЯ 1000' },
 };
 const UNAVAILABLE = '999000161';
 
