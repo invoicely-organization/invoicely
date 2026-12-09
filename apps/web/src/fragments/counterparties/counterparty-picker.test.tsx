@@ -2,7 +2,8 @@
 // INV-223 К14: the choice of a counterparty, the part „Нова фактура“ (INV-219) uses: I type, I see the name with the
 // ЕИК or the VAT number, I choose with Enter. INV-226 К1: with no results it says „Няма контрагент „…““ and „Добави нов
 // контрагент“ hands the text typed to the form (no longer a link to the page „Нов контрагент“). The api is answered by
-// the MSW mocks of the contract of INV-132, whose search knows the transliteration („кун“ finds Kunde).
+// the MSW mocks of the contract of INV-132, whose search knows the transliteration („кун“ finds Kunde). INV-227 К1, К2:
+// „+ Добави нов контрагент“ is the first row of the list, before the counterparties found.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { setupServer } from 'msw/node';
@@ -71,29 +72,28 @@ async function typeInto(text: string): Promise<HTMLElement> {
   return input;
 }
 
-test('К14: „кун“ shows „Kunde GmbH · DE999000138“, and Enter chooses it', async () => {
+test('К14, INV-227 К2: „кун“ shows „Kunde GmbH · DE999000138“ under „Добави нов контрагент“, and Enter chooses it', async () => {
   picked.length = 0;
   renderPicker();
   const input = await typeInto('кун');
   const option = await waitFor(() => screen.getByRole('option', { name: 'Kunde GmbH · DE999000138' }), WAIT);
-  expect(screen.getAllByRole('option')).toHaveLength(1);
+  expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label') ?? o.textContent)).toEqual(['Добави нов контрагент', 'Kunde GmbH · DE999000138']);
   expect(option).toBeTruthy();
-  await act(async () => {
-    fireEvent.keyDown(input, { key: 'ArrowDown' });
-  });
-  await act(async () => {
-    fireEvent.keyDown(input, { key: 'Enter' });
-  });
-  expect(picked.at(-1)).toEqual({ id: KUNDE_ID, name: 'Kunde GmbH', identifier: 'DE999000138' });
+  for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) {
+    await act(async () => {
+      fireEvent.keyDown(input, { key });
+    });
+  }
+  expect(picked.at(-1)).toEqual({ id: KUNDE_ID, name: 'Kunde GmbH', identifier: 'DE999000138', isPerson: false });
   expect(screen.queryByRole('option')).toBeNull();
 });
 
-test('К1: with no results the list says „Няма контрагент „999000145““, and „Добави нов контрагент“ gives the form the text typed', async () => {
+test('К1, INV-227 К2: with no results the list says „Няма контрагент „999000145““ under „Добави нов контрагент“, which gives the form the text typed', async () => {
   added.length = 0;
   renderPicker();
   await typeInto('999000145');
   await waitFor(() => screen.getByText('Няма контрагент „999000145“', { exact: true }), WAIT);
-  const add = screen.getByRole('button', { name: 'Добави нов контрагент' });
+  const add = screen.getByRole('option', { name: 'Добави нов контрагент' });
   await act(async () => {
     fireEvent.click(add);
   });
