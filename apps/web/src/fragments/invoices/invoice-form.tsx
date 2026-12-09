@@ -247,6 +247,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   // „Запази чернова“ (К4; INV-226 К7): the form as it is; a new draft gets its own address, so a reload opens it again.
   function saveDraft(): Promise<void> {
     if (stopped(draftErrors)) return Promise.resolve();
+    setQuestion(null);
     return run(async () => {
       const party = await counterpartyToSave();
       if (party === null) return;
@@ -266,6 +267,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     if (stopped(issueErrors, refused)) return Promise.resolve();
     const name = newCounterparty.isOpen ? blockValues.name.trim() : values.counterparty?.name;
     if (name === undefined) return Promise.resolve();
+    setQuestion(null);
     return run(async () => {
       const { grossCents } = await readInvoiceSums(companyId, draft);
       const skipped = number.kind === 'skip' ? { from: number.from, to: number.to } : null;
@@ -304,12 +306,13 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     if (question === null || question.asked !== asked) void askIssue();
   }
 
-  const asking = question !== null && question.asked === asked ? question : null;
+  // While „Издай“ works, the new counterparty and products it writes change the form: the question stays till the end.
+  const asking = question !== null && (question.asked === asked || pending) ? question : null;
 
   return (
     <form className="flex flex-col gap-6" noValidate onSubmit={onSubmit}>
       <UnsavedChangesGuard dirty={text !== clean || newCounterparty.isOpen} />
-      <div className="grid gap-5 md:grid-cols-2 md:items-start">
+      <div className="grid gap-5 wide:grid-cols-2 wide:items-start">
         <div className="flex flex-col gap-3">
           <CounterpartyPicker
             key={pickerKey}

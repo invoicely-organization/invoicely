@@ -4,7 +4,7 @@
 // stopped product is not offered; nothing found opens nothing. The api is answered by the MSW mocks of the contract of
 // INV-150: „Консултантски услуги“ (час, 100), „Лаптоп“ (бр.) and the stopped „Абонамент за поддръжка на принтер“.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setupServer } from 'msw/node';
 import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
@@ -68,12 +68,14 @@ function Harness() {
   );
 }
 
-function renderPicker(): void {
+function renderPicker(): QueryClient {
+  const client = createQueryClient();
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <Harness />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 async function typeInto(text: string): Promise<HTMLElement> {
@@ -97,17 +99,16 @@ test('К11: „кон“ offers „Консултантски услуги · ч
   });
   expect(picked.at(-1)).toMatchObject({ id: USLUGI_ID, name: 'Консултантски услуги', unitCode: 'HUR', defaultUnitPrice: '100' });
   expect(screen.queryByRole('option')).toBeNull();
-  expect((input as HTMLInputElement).value).toBe('Консултантски услуги');
+  expect(screen.getByDisplayValue('Консултантски услуги')).toBe(input);
 });
 
 test('К10: „Разработка на софтуер“ matches nothing: the field keeps the text, and no list, button or window opens', async () => {
-  renderPicker();
+  const client = renderPicker();
   const input = await typeInto('Разработка на софтуер');
   await waitFor(() => expect(searches.map((s) => s.get('q'))).toEqual(['Разработка на софтуер']), WAIT);
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  });
-  expect((input as HTMLInputElement).value).toBe('Разработка на софтуер');
+  // The answer of the search is in: what the field shows now is what it shows after it.
+  await waitFor(() => expect(client.isFetching()).toBe(0), WAIT);
+  expect(screen.getByDisplayValue('Разработка на софтуер')).toBe(input);
   expect(screen.queryByRole('option')).toBeNull();
   expect(screen.queryByRole('status')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
@@ -116,11 +117,9 @@ test('К10: „Разработка на софтуер“ matches nothing: the 
 });
 
 test('К11: a stopped product is not offered: the field asks only for the active ones, and „принтер“ offers nothing', async () => {
-  renderPicker();
+  const client = renderPicker();
   await typeInto('принтер'); // „Абонамент за поддръжка на принтер“ is stopped
   await waitFor(() => expect(searches.map((s) => s.get('active'))).toEqual(['true']), WAIT);
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  });
+  await waitFor(() => expect(client.isFetching()).toBe(0), WAIT);
   expect(screen.queryByRole('option')).toBeNull();
 });

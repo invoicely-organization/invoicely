@@ -126,6 +126,7 @@ export function CounterpartyNewBlock({ block, onCancel, onChooseExisting }: Coun
         form={form}
         title={fromVies === null ? t('counterparties.invoiceAddress') : t('counterparties.invoiceAddressFromVies')}
         viesAddress={viesAddress}
+        quietTitle
       />
 
       {values.type === 'non_eu_company' && <p className="text-sm text-muted-foreground">{t('counterparties.nonEuNoVies')}</p>}
@@ -139,6 +140,7 @@ export function CounterpartyNewBlock({ block, onCancel, onChooseExisting }: Coun
           ]}
           changeLabel={t('counterparties.changeNew')}
           onChange={() => form.setDetailsOpen(true)}
+          inline
         />
       )}
 

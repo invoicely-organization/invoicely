@@ -130,7 +130,7 @@ function InvoiceLine({ companyId, index, line, treatments, errors, netCents, onC
       </div>
       <div className="flex items-center justify-between gap-3 md:h-10 md:justify-end">
         <span className="text-sm text-muted-foreground md:hidden">{t('invoices.line.value')}</span>
-        <span className="font-semibold tabular-nums">{netCents === undefined ? t('invoices.noValue') : formatMoney(netCents, INVOICE_CURRENCY)}</span>
+        <span className="font-semibold whitespace-nowrap tabular-nums">{netCents === undefined ? t('invoices.noValue') : formatMoney(netCents, INVOICE_CURRENCY)}</span>
       </div>
       <div className="flex md:h-10 md:items-center md:justify-end">
         <Button type="button" variant="link" size="inline" aria-label={t('invoices.line.removeLabel', { n })} onClick={onRemove}>

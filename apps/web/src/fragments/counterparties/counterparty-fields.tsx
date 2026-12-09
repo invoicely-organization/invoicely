@@ -88,14 +88,20 @@ interface AddressFieldsProps {
   readonly title: string;
   /** The address as VIES gave it, in one line: a hint over the fields, which are typed by hand (К4). */
   readonly viesAddress?: string | null | undefined;
+  /** The title as a quiet line, not a section label: inside the block „Нов контрагент“ of an invoice (INV-226). */
+  readonly quietTitle?: boolean;
 }
 
-export function CounterpartyAddressFields({ form, title, viesAddress }: AddressFieldsProps) {
+export function CounterpartyAddressFields({ form, title, viesAddress, quietTitle = false }: AddressFieldsProps) {
   return (
     <div className="flex flex-col gap-3">
-      <SectionLabel asChild>
-        <h2>{title}</h2>
-      </SectionLabel>
+      {quietTitle ? (
+        <h3 className="text-sm text-muted-foreground">{title}</h3>
+      ) : (
+        <SectionLabel asChild>
+          <h2>{title}</h2>
+        </SectionLabel>
+      )}
       {viesAddress !== undefined && viesAddress !== null && (
         <p className="text-sm text-muted-foreground">{t('counterparties.viesAddress', { address: viesAddress })}</p>
       )}

@@ -191,7 +191,7 @@ test('К20, К1–К3, К7, К9, К10, К12–К19: първата фактур�
     // К20: the issued invoice has its PDF.
     const invoiceId = INVOICE_PATH.exec(new URL(page.url()).pathname)?.[1] ?? '';
     expect((await waitForPdf(s.token, s.companyId, invoiceId)).body).toMatchObject({ status: 'ready' });
-    await expect(button(page, S.downloadPdf)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('main').getByRole('link', { name: S.downloadPdf, exact: true })).toBeVisible({ timeout: 15_000 });
   });
 
   await test.step('К7, К10: контрагентът е в „Контрагенти“, редът е продукт с „час“ и 1000', async () => {

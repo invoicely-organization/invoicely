@@ -206,7 +206,7 @@ export function Combobox(props: ComboboxProps) {
               </li>
             ))}
           </ul>
-          {props.hint !== undefined && <p className="px-2.5 pt-2 pb-1 text-sm text-muted-foreground">{props.hint}</p>}
+          {props.hint !== undefined && <p className="mt-1 border-t px-2.5 pt-2 pb-1 text-sm text-muted-foreground">{props.hint}</p>}
         </div>
       )}
       {(results.kind === 'none' || results.kind === 'failed') && (
@@ -215,21 +215,23 @@ export function Combobox(props: ComboboxProps) {
             {results.kind === 'failed' ? t('form.searchFailed') : (props.noResultsLabel?.(text.trim()) ?? t('form.noResults'))}
           </p>
           {results.kind === 'none' && onAddNew !== undefined && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="justify-start"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                const query = text.trim();
-                close();
-                onAddNew(query);
-              }}
-            >
-              <PlusIcon aria-hidden="true" />
-              {props.addNewLabel ?? t('form.addNew')}
-            </Button>
+            <div className="flex flex-col border-t pt-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="justify-start"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const query = text.trim();
+                  close();
+                  onAddNew(query);
+                }}
+              >
+                <PlusIcon aria-hidden="true" />
+                {props.addNewLabel ?? t('form.addNew')}
+              </Button>
+            </div>
           )}
         </div>
       )}

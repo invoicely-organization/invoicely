@@ -26,6 +26,15 @@ export const NamedValues: Story = {
   },
 };
 
+// Inside a block that is tinted already („Нов контрагент“ in an invoice): one line, the link at its end.
+export const Inline: Story = {
+  args: {
+    inline: true,
+    changeLabel: 'Промени',
+    parts: [<SummaryValue key="type" label="вид" value="българска фирма" />, 'без банкови сметки'],
+  },
+};
+
 // The collapsed details of a counterparty: parts that are plain text.
 export const PlainParts: Story = {
   args: {
