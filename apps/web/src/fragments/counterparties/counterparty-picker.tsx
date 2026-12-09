@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { isValidEik } from '@invoicely/shared';
+import { isValidEik, vatNumberOf } from '@invoicely/shared';
 import { Combobox, type ComboboxOption } from '../../components/combobox';
 import { FormField } from '../../components/form-field';
 import { t } from '../../i18n/t';
@@ -93,8 +93,8 @@ export function CounterpartyPicker({ companyId, label, value, onChange, name = '
     fromVies.current = new Map();
     const options = items.map(optionOf);
     const eik = wholeEikOf(query);
-    // К3: the ЕИК of a saved counterparty is that counterparty alone; VIES is not asked.
-    if (eik === null || saved.some((c) => c.eik === eik)) return options;
+    // К3: the ЕИК of a saved counterparty (or its VAT number) is that counterparty alone; VIES is not asked.
+    if (eik === null || saved.some((c) => c.eik === eik || c.vatNumber === vatNumberOf(eik))) return options;
     const company = await viesCompanyOf(eik, signal);
     if (company === null) return options;
     const row = viesOptionOf(company);
