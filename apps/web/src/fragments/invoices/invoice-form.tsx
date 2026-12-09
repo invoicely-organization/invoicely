@@ -14,6 +14,7 @@ import { todaySofia } from '../../helpers/date';
 import { useDebounced } from '../../helpers/use-debounced';
 import { t } from '../../i18n/t';
 import type { BankAccount } from '../../services/bank-accounts';
+import type { EikFound } from '../../services/companies';
 import { useCounterparty } from '../../services/counterparties';
 import { createIssuedInvoice, issueInvoice, updateIssuedInvoice } from '../../services/generated';
 import { keepIssuedInvoice, readInvoiceSums, useInvoiceSums, type InvoiceDraft, type IssuedInvoice } from '../../services/issued-invoices';
@@ -217,6 +218,13 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     newCounterparty.start(typed);
   }
 
+  // The row „от VIES“ of „Контрагент“ (INV-228 К5): the block opens filled with the company VIES gave, VIES is not asked
+  // again; it is written into „Контрагенти“ at „Издай“ or „Запази чернова“, as one typed by hand.
+  function addFromVies(found: EikFound): void {
+    form.set('counterparty', null);
+    newCounterparty.startFromVies(found);
+  }
+
   // „Откажи“ of the block (К7): nothing is kept, „Контрагент“ is back, empty, and has the focus again.
   function cancelCounterparty(): void {
     newCounterparty.close();
@@ -338,6 +346,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
               error={errors[headPath('counterparty')]}
               onChange={chooseCounterparty}
               onAddNew={addCounterparty}
+              onFromVies={addFromVies}
             />
             {values.counterparty !== null && <InvoiceCounterpartyBox companyId={companyId} counterpartyId={values.counterparty.id} />}
           </div>

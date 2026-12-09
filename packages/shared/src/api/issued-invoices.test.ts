@@ -122,10 +122,10 @@ describe('the texts of the criteria', () => {
 });
 
 describe('К6: the answer for the PDF', () => {
-  test('К6: „PDF се подготвя“ is pending; a ready one has the address and its end', () => {
-    expect(issuedInvoicePdfSchema.safeParse({ status: 'pending' }).success).toBe(true);
-    expect(issuedInvoicePdfSchema.safeParse({ status: 'ready', url: 'https://files.example/a.pdf', expiresAt: '2026-11-30T08:10:00Z' }).success).toBe(true);
-    expect(issuedInvoicePdfSchema.safeParse({ status: 'ready' }).success).toBe(false);
+  test('К6: the file of the invoice by its number, its bytes in base64', () => {
+    expect(issuedInvoicePdfSchema.safeParse({ fileName: 'faktura-0000000034.pdf', contentBase64: 'JVBERi0xLjQK' }).success).toBe(true);
+    expect(issuedInvoicePdfSchema.safeParse({ fileName: 'faktura-34.pdf', contentBase64: 'JVBERi0xLjQK' }).success).toBe(false);
+    expect(issuedInvoicePdfSchema.safeParse({ fileName: 'faktura-0000000034.pdf', contentBase64: 'не е base64' }).success).toBe(false);
   });
 });
 

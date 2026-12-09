@@ -9,7 +9,6 @@ import type { UpdateIssuedInvoice200Counterparty } from './updateIssuedInvoice20
 import type { UpdateIssuedInvoice200IssuedBy } from './updateIssuedInvoice200IssuedBy.ts';
 import type { UpdateIssuedInvoice200Issuer } from './updateIssuedInvoice200Issuer.ts';
 import type { UpdateIssuedInvoice200LinesItem } from './updateIssuedInvoice200LinesItem.ts';
-import type { UpdateIssuedInvoice200Pdf } from './updateIssuedInvoice200Pdf.ts';
 import type { UpdateIssuedInvoice200Status } from './updateIssuedInvoice200Status.ts';
 import type { UpdateIssuedInvoice200Totals } from './updateIssuedInvoice200Totals.ts';
 import type { UpdateIssuedInvoice200VatBreakdownItem } from './updateIssuedInvoice200VatBreakdownItem.ts';
@@ -41,7 +40,6 @@ export type UpdateIssuedInvoice200 = {
   vatPeriod: string | null;
   issuedAt: string | null;
   issuedBy: UpdateIssuedInvoice200IssuedBy;
-  pdf: UpdateIssuedInvoice200Pdf;
   /**
      * @minimum 1
      * @maximum 9007199254740991

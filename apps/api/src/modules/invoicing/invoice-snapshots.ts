@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, invoiceAddressOf } from '@invoicely/shared';
+import type { InvoicePdfData, InvoicePdfLine } from './invoice-pdf.js';
 
 // What an issued document keeps of its two sides (ADR-003 §7 `counterparty_snapshot`, `issuer_snapshot`): read back
 // from the jsonb of the document with these schemas. The snapshot of a counterparty holds more (the whole
@@ -21,3 +23,56 @@ export const issuerSnapshotSchema = partySnapshotSchema.extend({
   bankName: z.string().nullable(),
 });
 export type IssuerSnapshot = z.infer<typeof issuerSnapshotSchema>;
+
+// A side of an invoice as it is printed and answered: the address of its parts in one line.
+export function partyOf(snapshot: PartySnapshot): InvoiceParty {
+  return {
+    name: snapshot.name,
+    eik: snapshot.eik,
+    vatNumber: snapshot.vatNumber,
+    address: invoiceAddressOf(snapshot),
+    country: snapshot.country,
+  };
+}
+
+export function issuerOf(snapshot: IssuerSnapshot): InvoiceIssuer {
+  return { ...partyOf(snapshot), iban: snapshot.iban, bankName: snapshot.bankName };
+}
+
+// What of an issued document its PDF prints.
+export interface IssuedInvoiceRecord {
+  readonly number: string;
+  readonly issueDate: string;
+  readonly taxEventDate: string;
+  readonly dueDate: string | null;
+  readonly issuedAt: Date;
+  readonly issuedByName: string | null;
+  readonly issuerSnapshot: unknown;
+  readonly counterpartySnapshot: unknown;
+  readonly lines: readonly InvoicePdfLine[];
+  readonly netCents: number;
+  readonly vatCents: number;
+  readonly grossCents: number;
+  readonly note: string | null;
+}
+
+// The data of the PDF of an issued invoice (INV-228 К9): its two sides as the snapshots kept them at „Издай“, never as
+// the company or the counterparty are now, so every download of the invoice prints the same; the VAT rows come ready.
+export function invoicePdfDataOf(document: IssuedInvoiceRecord, vatBreakdown: readonly InvoiceVatRow[]): InvoicePdfData {
+  return {
+    number: document.number,
+    issueDate: document.issueDate,
+    taxEventDate: document.taxEventDate,
+    dueDate: document.dueDate,
+    issuedAt: document.issuedAt,
+    issuedByName: document.issuedByName,
+    issuer: issuerOf(issuerSnapshotSchema.parse(document.issuerSnapshot)),
+    recipient: partyOf(partySnapshotSchema.parse(document.counterpartySnapshot)),
+    lines: document.lines,
+    vatBreakdown,
+    netCents: document.netCents,
+    vatCents: document.vatCents,
+    grossCents: document.grossCents,
+    note: document.note,
+  };
+}

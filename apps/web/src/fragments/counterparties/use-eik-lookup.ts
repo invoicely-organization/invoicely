@@ -9,6 +9,8 @@ interface EikLookupState {
   readonly pending: boolean;
   /** Called with every change of the field; answers through `onInvalid` or `onFound` when the ЕИК is whole. */
   readonly lookup: (eik: string) => void;
+  /** The answer already had for an ЕИК (INV-228 К5: the company of VIES chosen in „Контрагент“), taken without a new question. */
+  readonly accept: (found: EikFound) => void;
 }
 
 // The lookup of „Нов контрагент“ by ЕИК (INV-223 К4, К5), with no button: as soon as the field holds 9 or 13 digits
@@ -41,5 +43,12 @@ export function useEikLookup(onInvalid: () => void, onFound: (found: EikFound) =
       });
   }
 
-  return { found, pending, lookup };
+  function accept(result: EikFound): void {
+    current.current = result.eik;
+    setPending(false);
+    setFound(result);
+    onFound(result);
+  }
+
+  return { found, pending, lookup, accept };
 }

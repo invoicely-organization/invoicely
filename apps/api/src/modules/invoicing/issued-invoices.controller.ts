@@ -97,13 +97,11 @@ export class IssuedInvoicesController {
     return this.invoices.issue(user, params.companyId, params.invoiceId, body, key);
   }
 
-  // `host` is the address the request came to: the local driver of the files signs an address of this api with it.
   @Get(`${ONE}/pdf`)
   pdf(
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(issuedInvoiceParamsSchema)) params: InvoiceParams,
-    @Headers('host') host: string,
   ): Promise<IssuedInvoicePdf> {
-    return this.invoices.pdf(user, params.companyId, params.invoiceId, `http://${host}`);
+    return this.invoices.pdf(user, params.companyId, params.invoiceId);
   }
 }

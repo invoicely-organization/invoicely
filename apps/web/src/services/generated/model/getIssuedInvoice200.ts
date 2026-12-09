@@ -9,7 +9,6 @@ import type { GetIssuedInvoice200Counterparty } from './getIssuedInvoice200Count
 import type { GetIssuedInvoice200IssuedBy } from './getIssuedInvoice200IssuedBy.ts';
 import type { GetIssuedInvoice200Issuer } from './getIssuedInvoice200Issuer.ts';
 import type { GetIssuedInvoice200LinesItem } from './getIssuedInvoice200LinesItem.ts';
-import type { GetIssuedInvoice200Pdf } from './getIssuedInvoice200Pdf.ts';
 import type { GetIssuedInvoice200Status } from './getIssuedInvoice200Status.ts';
 import type { GetIssuedInvoice200Totals } from './getIssuedInvoice200Totals.ts';
 import type { GetIssuedInvoice200VatBreakdownItem } from './getIssuedInvoice200VatBreakdownItem.ts';
@@ -41,7 +40,6 @@ export type GetIssuedInvoice200 = {
   vatPeriod: string | null;
   issuedAt: string | null;
   issuedBy: GetIssuedInvoice200IssuedBy;
-  pdf: GetIssuedInvoice200Pdf;
   /**
      * @minimum 1
      * @maximum 9007199254740991

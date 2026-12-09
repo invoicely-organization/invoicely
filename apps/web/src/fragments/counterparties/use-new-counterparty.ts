@@ -33,6 +33,8 @@ export interface NewCounterparty {
   readonly askingEik: boolean;
   /** The block opens with what was typed in „Контрагент“ (К2): digits are the ЕИК, anything else the name. */
   readonly start: (typed: string) => void;
+  /** The block opens with the company VIES gave in the list of „Контрагент“, filled, without asking VIES again (INV-228 К5). */
+  readonly startFromVies: (found: EikFound) => void;
   /** „Откажи“ (К7): nothing is kept. */
   readonly close: () => void;
   readonly chooseType: (type: CounterpartyType) => void;
@@ -90,6 +92,14 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
     create.lookup(digits ? text : '');
   }
 
+  function startFromVies(found: EikFound): void {
+    form.reset({ ...emptyValues('bg_company'), eik: found.eik });
+    setOnlyEik(false);
+    create.forgetExisting();
+    setOpen(true);
+    create.accept(found);
+  }
+
   function close(): void {
     create.lookup('');
     form.reset(emptyValues('bg_company'));
@@ -142,6 +152,7 @@ export function useNewCounterparty(companyId: string): NewCounterparty {
     existingId,
     askingEik: onlyEik && values.type === 'bg_company',
     start,
+    startFromVies,
     close,
     chooseType: create.chooseType,
     changeEik: create.changeEik,

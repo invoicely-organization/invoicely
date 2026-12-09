@@ -38,6 +38,8 @@ function statusOf(error: unknown): string {
 // The files in the private bucket `company-files` of Supabase Storage (INV-125; ADR-013: the buckets are private, a
 // file is taken only by a signed address of the api).
 export class SupabaseFileStorage implements FileStorage, OnModuleInit {
+  readonly configured = true;
+
   constructor(
     private readonly api: StorageApi,
     private readonly log: FilesLog,

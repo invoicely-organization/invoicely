@@ -23,7 +23,7 @@ export type NumberState =
   /** A jump forward (К16): the numbers left out and the next one in order. */
   | { readonly kind: 'skip'; readonly number: string; readonly from: string; readonly to: string; readonly next: string }
   /** The number the invoice will take and the two after it (К13). */
-  | { readonly kind: 'ok'; readonly number: string; readonly following: readonly [string, string] };
+  | { readonly kind: 'ok'; readonly number: string };
 
 export function numberingOf(sequence: NumberSequence | undefined): InvoiceNumbering {
   return {
@@ -55,7 +55,7 @@ export function numberStateOf(numbering: InvoiceNumbering, typed: string): Numbe
   // Before the start there is nothing to leave out: the first invoice sets where the numbers begin (К13).
   const skipped = numbering.started ? skippedNumbers(numbering.nextNumber, text) : null;
   if (skipped !== null && numbering.nextNumber !== null) return { kind: 'skip', number, ...skipped, next: numbering.nextNumber };
-  return { kind: 'ok', number, following: [sequenceNumberOf(String(Number(text) + 1)), sequenceNumberOf(String(Number(text) + 2))] };
+  return { kind: 'ok', number };
 }
 
 /** The number „Издай“ asks about (К12, К16, К17): the one written, else the next, else the suggestion. */

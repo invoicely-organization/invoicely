@@ -32,6 +32,8 @@ export interface CounterpartyCreate {
   readonly existingId: string | null;
   /** Asks VIES for an ЕИК; an empty one forgets the last answer. */
   readonly lookup: (eik: string) => void;
+  /** What VIES already answered for the ЕИК in the field, put in as if it had been asked now (INV-228 К5). */
+  readonly accept: (found: EikFound) => void;
   readonly changeEik: (eik: string) => void;
   readonly chooseType: (type: CounterpartyType) => void;
   readonly forgetExisting: () => void;
@@ -105,6 +107,7 @@ export function useCounterpartyCreate(companyId: string, form: CounterpartyForm,
     fromVies,
     existingId,
     lookup: eik.lookup,
+    accept: eik.accept,
     changeEik,
     chooseType: (type) => {
       form.setType(type);

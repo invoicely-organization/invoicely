@@ -1,6 +1,6 @@
-import { keepPreviousData, skipToken, useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, skipToken, useInfiniteQuery, useMutation, useQuery, type QueryClient } from '@tanstack/react-query';
+import { saveFile } from '../helpers/save-file';
 import {
-  getGetIssuedInvoicePdfQueryKey,
   getGetIssuedInvoiceQueryKey,
   getIssuedInvoice,
   getIssuedInvoicePdf,
@@ -38,19 +38,14 @@ export interface IssuedInvoiceFilters {
   readonly q: string;
 }
 
-// How often the PDF of an issued invoice is asked for while it is being made (К6: it is there within 30 seconds).
-const PDF_POLL_MS = 2000;
 // The sums of the same draft are not asked again within this time.
 const SUMS_FRESH_MS = 30_000;
-// A signed address is valid for 5 minutes: it is read again before that.
-const PDF_FRESH_MS = 4 * 60_000;
 
 // ADR-001 §4: the keys start with the company; a write refreshes the lists under `lists`.
 export const issuedInvoiceKeys = {
   lists: (companyId: string) => [...getListIssuedInvoicesQueryKey(companyId), 'pages'] as const,
   pages: (companyId: string, filters: IssuedInvoiceFilters) => [...getListIssuedInvoicesQueryKey(companyId), 'pages', filters] as const,
   one: (companyId: string, invoiceId: string) => getGetIssuedInvoiceQueryKey(companyId, invoiceId),
-  pdf: (companyId: string, invoiceId: string) => getGetIssuedInvoicePdfQueryKey(companyId, invoiceId),
   sums: (companyId: string, draft: InvoiceDraft | null) => [...getListIssuedInvoicesQueryKey(companyId), 'preview', draft] as const,
 };
 
@@ -89,13 +84,13 @@ export function prefetchIssuedInvoice(companyId: string, invoiceId: string): voi
   prefetch(issuedInvoiceKeys.one(companyId, invoiceId), (signal) => getIssuedInvoice(companyId, invoiceId, { signal }));
 }
 
-// The PDF of an issued invoice: asked again every 2 seconds while it is being made, then before its address expires.
-export function useIssuedInvoicePdf(companyId: string, invoiceId: string) {
-  return useQuery({
-    queryKey: issuedInvoiceKeys.pdf(companyId, invoiceId),
-    queryFn: ({ signal }) => getIssuedInvoicePdf(companyId, invoiceId, { signal }),
-    refetchInterval: (query) => (query.state.data?.status === 'ready' ? PDF_FRESH_MS : PDF_POLL_MS),
-    staleTime: 0,
+// „Свали PDF“ (INV-228 К6): the server makes the PDF of the issued invoice at the click and the browser saves it.
+export function useDownloadIssuedInvoicePdf(companyId: string, invoiceId: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const pdf = await getIssuedInvoicePdf(companyId, invoiceId);
+      saveFile(pdf.fileName, pdf.contentBase64, 'application/pdf');
+    },
   });
 }
 
