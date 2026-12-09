@@ -9,11 +9,11 @@ import { createCompany, FIRMA_A } from '../support/companies';
 import { chooseCountry, main } from '../support/counterparty-screens';
 import { listCounterparties } from '../support/counterparties';
 import { isLocal, web } from '../support/env';
-import { MARIA, salesFirm } from '../support/issued-invoices';
+import { MARIA, salesFirm, waitForPdf } from '../support/issued-invoices';
 import type { Kantora, KantoraOptions } from '../support/kantora';
 import { listProducts } from '../support/products';
 import { accessToken } from '../support/registration';
-import { button, heading, invoiceHeading, issueQuestion, lineOf, logInAs, newInvoiceUrl, numberBox, S, totals } from '../support/sales-screens';
+import { button, heading, INVOICE_PATH, invoiceHeading, issueQuestion, lineOf, logInAs, newInvoiceUrl, numberBox, S, totals } from '../support/sales-screens';
 import { expect, test } from '../support/test';
 
 test.describe.configure({ mode: 'parallel' });
@@ -188,6 +188,10 @@ test('К20, К1–К3, К7, К9, К10, К12–К19: първата фактур�
     await issueQuestion(page).getByRole('button', { name: S.issue, exact: true }).click();
     await expect(invoiceHeading(page, '0000000032')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(S.issuedToast('0000000032'), { exact: true })).toBeVisible();
+    // К20: the issued invoice has its PDF.
+    const invoiceId = INVOICE_PATH.exec(new URL(page.url()).pathname)?.[1] ?? '';
+    expect((await waitForPdf(s.token, s.companyId, invoiceId)).body).toMatchObject({ status: 'ready' });
+    await expect(button(page, S.downloadPdf)).toBeVisible({ timeout: 15_000 });
   });
 
   await test.step('К7, К10: контрагентът е в „Контрагенти“, редът е продукт с „час“ и 1000', async () => {
@@ -207,7 +211,7 @@ test('К20, К1–К3, К7, К9, К10, К12–К19: първата фактур�
     await lineText(lineOf(page, 1)).fill('Разработ');
     await expect(page.getByRole('option', { name: /^Разработка на софтуер · час · 1\s000,00\s€$/ })).toBeVisible();
     await page.getByRole('option', { name: /^Разработка на софтуер/ }).click();
-    await expect(lineOf(page, 1).getByRole('textbox', { name: S.unitPrice, exact: true })).toHaveValue('1000,00');
+    await expect(lineOf(page, 1).getByRole('textbox', { name: S.unitPrice, exact: true })).toHaveValue(/^1\s000,00$/);
   });
 
   await test.step('К16: 40 дава жълто предупреждение; „Върни 0000000033“ слага 33 и го маха', async () => {

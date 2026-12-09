@@ -376,15 +376,18 @@ the habits that keep a review to one round.
   `counterparty-values.ts`, which asks the rules of the contract (`createCounterpartySchema`) and makes the body of the
   POST and the changed fields of the PATCH; `use-eik-lookup.ts` is the lookup by ЕИК, `counterparty-vies-check.tsx` the
   check in VIES of the card. `CounterpartyPicker` (`counterparty-picker.tsx`) is the choice of a counterparty for the
-  forms of the documents („Нова фактура“). The names of the countries are in `helpers/countries.ts`.
+  forms of the documents („Нова фактура“); its „+ Добави нов контрагент“ opens, INV-226, the block „Нов контрагент“ in
+  the form itself (`counterparty-new-block.tsx`, its state `use-new-counterparty.ts`: the ЕИК in VIES, the address of
+  VIES split by `vies-address.ts`, the write when the document is issued or saved). The names of the countries are in
+  `helpers/countries.ts`.
 - The products and services of a firm (INV-224, against the api of INV-156; the row „Продукти и услуги“ of „Още“): one
   page, `screens/products` (the list at `/c/$companyId/products`, the search in the address as `?q=`), route in
   `app/routes/products.tsx`, requests and cache keys in `services/products.ts` (`refreshProducts` after a write). A product has no page: `fragments/products` holds the dialog „Нов продукт или услуга“
   (`lazy-product-modal.tsx`, `product-modal.tsx`, `product-form.tsx`; it also changes a product), `product-values.ts`
   (the body of the POST, the changed fields of the PATCH), `unit-select.tsx`, „Спри“ and „Пусни“
-  (`use-product-active.ts`), `productConflictOf` for a 409 (`product-conflict.ts`), and `ProductPicker` (`product-picker.tsx`), the choice of an active product for the lines
-  of the documents; its „Добави нов“ opens the same dialog. The short name of a unit is `unitShortName` of
-  `helpers/units.ts`.
+  (`use-product-active.ts`), `productConflictOf` for a 409 (`product-conflict.ts`), and `ProductPicker` (`product-picker.tsx`), what a line
+  of a document sells (INV-226): free text, with the active products that match offered as „name · unit · price“; the
+  free-text mode of `Combobox` of `components`. The short name of a unit is `unitShortName` of `helpers/units.ts`.
 - The sales of a firm (INV-219, against the api of the issued invoices; the point „Продажби“ of the bar): four pages,
   `screens/sales` (the list at `/c/$companyId/sales`, the filters in the address as `?status=&from=&to=&q=`, the row
   „Общо“ from `totals` of the server), `screens/invoice-new` (`.../sales/invoices/new`), `screens/invoice-edit` (a
@@ -393,11 +396,15 @@ the habits that keep a review to one round.
   requests and cache keys in `services/issued-invoices.ts` (`keepIssuedInvoice` after a write, `useInvoiceSums` for the
   sums of a draft from `previewIssuedInvoice`, `useIssuedInvoicePdf`, asked again while the PDF is made) and
   `services/vat-treatments.ts`. Their parts are in `fragments/invoices`: `invoice-form.tsx` („Запази чернова“, and
-  „Издай“: the check, the question with the number and the sum, the save and the issuing with one Idempotency-Key per
-  intent, what the server refused with the link to where it is fixed), its state (`use-invoice-form.ts`, the errors by
-  the path of the contract) and `invoice-values.ts` (the body of a draft; the checks are `saveIssuedInvoiceSchema` and
-  `issuableInvoiceSchema` of the contract), the collapsed „Дати, валута, сметка“ (`invoice-details.tsx`), the lines
-  (`invoice-lines.tsx`), „Общо“ (`invoice-totals.tsx`), what both forms load first (`use-invoice-form-data.ts`), and for
+  „Издай“: the check, the question in place of the buttons (`invoice-question.tsx`, no window, INV-226) with the number
+  and the sum, then the new counterparty, the new products of the lines (`line-products.ts`), the save and the issuing
+  with one Idempotency-Key per intent, what the server refused with the link to where it is fixed), its state
+  (`use-invoice-form.ts`, the errors by the path of the contract) and `invoice-values.ts` (the body of a draft; the
+  checks are `saveIssuedInvoiceSchema` and `issuableInvoiceSchema` of the contract), „Фактура №“
+  (`invoice-number-field.tsx`; what the written number will be, is refused or skips, `invoice-number.ts`), the VAT of
+  the lines by the client (`invoice-party-vat.ts`), the collapsed „Дати, валута, сметка“ (`invoice-details.tsx`), the
+  lines (`invoice-lines.tsx`), „Общо“ (`invoice-totals.tsx`), what both forms load first (`use-invoice-form-data.ts`,
+  the sequence read anew before the form opens), and for
   an issued invoice `invoice-document.tsx` and „Свали PDF“ (`invoice-pdf-button.tsx`). The browser multiplies no sum:
   every one is the server's. `Textarea` of `components` is the field of several lines; `useDebounced` of
   `helpers/use-debounced.ts` a value after the typing pauses; `useProductsById` of `services/products.ts` the products
