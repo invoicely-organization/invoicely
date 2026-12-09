@@ -3,7 +3,8 @@
 // black or white, which removes the one colour level x64 and arm64 may differ by on an edge pixel (К2, К3).
 import { GlobalFonts, createCanvas } from '@napi-rs/canvas';
 import { FOOTER, type ReceiptSample, type SampleFonts } from './data.ts';
-import { formatCents, formatDate, formatRate } from './format.ts';
+import { formatCents, formatRateBp } from '@invoicely/domain/money';
+import { formatDate } from './format.ts';
 
 const FAMILY = 'InvoicelySampleSans';
 const WIDTH = 820; // К12: at least 800 px
@@ -56,7 +57,7 @@ export function receiptPng(sample: ReceiptSample, fonts: SampleFonts): Buffer {
   });
   rule();
 
-  const rate = formatRate(v.lines[0]?.vatRateBp ?? 0);
+  const rate = formatRateBp(v.lines[0]?.vatRateBp ?? 0);
   row('Основа', formatCents(v.netCents));
   row(`ДДС Б ${rate}`, formatCents(v.vatCents));
   row('ОБЩА СУМА', `${formatCents(v.grossCents)} EUR`, 38, 58);

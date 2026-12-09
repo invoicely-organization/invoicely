@@ -2,7 +2,8 @@
 // line breaks, so a document is always one page, and the footer is drawn last (К10: it is the last text of the page).
 import PDFDocument from 'pdfkit';
 import { FOOTER, type InvoiceSample, type SampleFonts } from './data.ts';
-import { formatCents, formatDate, formatRate } from './format.ts';
+import { formatCents, formatRateBp } from '@invoicely/domain/money';
+import { formatDate } from './format.ts';
 
 // К2: the creation date of every PDF is fixed; with it the file id pdfkit derives is fixed too.
 const CREATION_DATE = new Date(Date.UTC(2026, 11, 1, 0, 0, 0));
@@ -175,7 +176,7 @@ export async function invoicePdf(sample: InvoiceSample, fonts: SampleFonts): Pro
       line.unit,
       String(line.quantity),
       formatCents(line.unitPriceCents),
-      formatRate(line.vatRateBp),
+      formatRateBp(line.vatRateBp),
       formatCents(line.vatCents),
       formatCents(line.netCents),
     ];
@@ -188,7 +189,7 @@ export async function invoicePdf(sample: InvoiceSample, fonts: SampleFonts): Pro
   doc.moveTo(LEFT, y + 2).lineTo(RIGHT, y + 2).stroke();
 
   // The totals as printed (for faktura-greshen-sbor.pdf they are wrong on purpose): основа, ДДС, сума за плащане.
-  const rate = formatRate(v.lines[0]?.vatRateBp ?? 0);
+  const rate = formatRateBp(v.lines[0]?.vatRateBp ?? 0);
   y += 16;
   const totals: Array<[string, string]> = [
     [l.net, formatCents(v.netCents)],

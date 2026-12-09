@@ -3,6 +3,7 @@ import { sofiaDate } from '@invoicely/domain/calendar';
 import { companyMissingInvoiceData } from '@invoicely/domain/checks';
 import { sumCents } from '@invoicely/domain/money';
 import {
+  invoiceAccountingPeriod,
   invoiceTotals,
   invoiceVatPeriod,
   isVatRegisteredOn,
@@ -243,8 +244,7 @@ export class IssuedInvoicesService {
         const number = await repository.takeNextNumber(tx, SEQUENCE, at);
         if (number === null) throw new AppError({ code: 'START_NUMBER_REQUIRED', status: 422, message: START_NUMBER_REQUIRED_MESSAGE });
         await repository.insertIssuedNumber(tx, { id: uuidV7(at.getTime()), kind: SEQUENCE, number, documentId: id, at });
-        // The accounting month is the one of the tax event; an invoice issued late goes to the VAT month of its event.
-        const accountingPeriod = saved.taxEventDate.slice(0, 7);
+        const accountingPeriod = invoiceAccountingPeriod(saved.taxEventDate);
         const issued = await this.documents.markIssued(tx, {
           id,
           version: before.version + 1,

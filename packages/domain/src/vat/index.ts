@@ -14,6 +14,7 @@ export {
 } from './sales-treatments.ts';
 export {
   INVOICE_TERM_DAYS,
+  invoiceAccountingPeriod,
   invoiceTotals,
   invoiceVatPeriod,
   lateInvoiceDays,
