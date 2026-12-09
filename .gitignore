@@ -6,7 +6,6 @@ dist/
 # The temporary api builds of the e2e tests (apps/api/.e2e-*) and of the E2E stack (apps/api, apps/web).
 .e2e-*/
 # INV-94 К4: the files of a failed E2E run (trace, screenshot, the api and web logs); `pnpm e2e` prints the folder.
-e2e-results/
 test-results/
 .env
 .env.*

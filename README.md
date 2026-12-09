@@ -21,7 +21,7 @@ BYPASSRLS, CREATE на базата) и `app_api` (LOGIN, NOBYPASSRLS); `app_wor
 
 Входът е през Supabase Auth. За да работи локално, web иска `VITE_SUPABASE_URL` и `VITE_SUPABASE_PUBLISHABLE_KEY` (например в `apps/web/.env.local`, който не влиза в git), а api иска `SUPABASE_URL`: с публичните ключове на този проект (JWKS) api проверява токена от входа. Без `SUPABASE_URL` всеки защитен маршрут, например `GET /api/v1/me`, връща 401.
 
-Проверките на CI: `pnpm typecheck`, `pnpm lint`, `pnpm test`. Картата на repo-то и правилата са в `CLAUDE.md`.
+Проверките на CI: `pnpm typecheck`, `pnpm lint`, `pnpm contract:check` и `pnpm test` (само тестовете на парите: сумите, ДДС, номерата и данните във фактурата; решение на Йоан от 09.12.2026). Картата на repo-то и правилата са в `CLAUDE.md`.
 
 ## Вид и компоненти
 
@@ -50,7 +50,7 @@ Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и
   `src/components`. След това: зависимостите `@radix-ui/*` влизат в `apps/web/package.json`, а в кода на компонента не
   остава буквален цвят.
 
-Четирите забрани (нарушението прави `pnpm lint` или `pnpm test` червен):
+Четирите забрани (първите три правят `pnpm lint` червен, четвъртата я спира ревюто в CI):
 
 1. Без произволни стойности в класовете на Tailwind извън базовите части на темата (списъкът `themeParts` в
    `eslint.config.mjs`: компонентите на shadcn/ui и частите до тях) (`w-[13px]`, `mt-[7px]`, `bg-[#f97316]`): ESLint
@@ -58,8 +58,7 @@ Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и
 2. Без inline `style={{…}}` извън същите базови части: ESLint (`no-restricted-syntax`).
 3. Без директен внос на `@radix-ui/*` извън `components`; компонентът се взима от `components`: ESLint
    (`no-restricted-imports`).
-4. Без буквален цвят (`#hex`, `rgb()`, `hsl()`) в `apps/web/src` извън файла на темата: тестът
-   `e2e/visual-foundation-rules.test.mjs` в `pnpm test`.
+4. Без буквален цвят (`#hex`, `rgb()`, `hsl()`) в `apps/web/src` извън файла на темата.
 
 ## Договор
 
@@ -73,10 +72,8 @@ Web и API стъпват на един договор между тях (ADR-00
   и `response` и възможните `errors`. После се пуска `pnpm contract:build`, който пише `packages/shared/openapi.json` и
   генерира клиента с Orval в `apps/web/src/services/generated/` (типове и TanStack Query hooks; ключът на всеки маршрут
   под `/companies/{companyId}` започва с `["company", companyId]`). Генерираният код не се пипа на ръка.
-- **Проверките** (в `pnpm test`): `pnpm contract:check` пада с „Договорът е променен: пусни pnpm
-  contract:build“, ако `openapi.json` или клиентът не са актуални; всеки mock минава през схемата на отговора си; маршрут
-  в api под `/api/v1`, който не е в регистъра, чупи теста и казва кой е адресът. В тестовете на api
-  `expectMatchesContract(route, response)` проверява отговора.
+- **Проверката** (в CI): `pnpm contract:check` пада с „Договорът е променен: пусни pnpm contract:build“, ако
+  `openapi.json` или клиентът не са актуални.
 - **Грешка по поле с код** (`INVALID_DATE`, `REASON_REQUIRED`, ...): схемата го дава като `.refine(..., { error:
   "<текстът>", params: { code: "<кодът>" } })`, а api го слага в `details.fields[].code` на `VALIDATION_FAILED`.
 - **В api** входът се проверява със схемата от регистъра (`ZodValidationPipe` от `apps/api/src/common/validation`), а
@@ -100,10 +97,9 @@ pnpm --filter @invoicely/api samples:generate
 ```
 
 - Файловете не се редактират на ръка: стойностите са в `apps/api/scripts/samples/data.ts`; след промяна там командата се
-  пуска пак и новите файлове влизат в същия PR. Номерата, датите, сумите и имената са обвързващи за E2E сценариите на M3.
+  пуска пак и новите файлове влизат в същия PR. Номерата, датите, сумите и имената са обвързващи за M3.
 - Командата дава същите байтове при всяко пускане (датата на създаване на PDF-ите е 01.12.2026, случайни стойности няма).
-  Тестът `apps/api/scripts/samples/samples.test.ts` ги прави наново във временна папка и пада, ако sha256 на някой файл се
-  различава от записания. С `SAMPLES_OUT_DIR=<абсолютна папка>` файловете отиват там.
+  С `SAMPLES_OUT_DIR=<абсолютна папка>` файловете отиват там.
 - `samples.json` минава през zod схемата `apps/api/scripts/samples/schema.ts`; сумите са в цели центове.
 - Шрифтът с кирилица е DejaVu Sans 2.37 (`DejaVuSans.ttf` и `DejaVuSans-Bold.ttf`, от npm пакета `dejavu-fonts-ttf`),
   записан в `apps/api/assets/fonts/` с лиценза си `LICENSE`: DejaVu Fonts License, производен на Bitstream
@@ -144,8 +140,6 @@ transaction pooler-а на порт 6543: `postgresql://<роля>.<project ref>
 проверена. Локално и в тестовете файловете са в папка на диска: `FILES_DRIVER=local` и `FILES_LOCAL_DIR=<папка>`
 (без `FILES_DRIVER` api работи със Supabase Storage).
 
-Входът на staging се проверява от сценарий S-01 с `pnpm e2e:staging` (виж „E2E сценарии“).
-
 Регистрацията (екранът „Регистрация“) праща писмото за потвърждение през Supabase Auth: ако то не стига на staging,
 това е настройката за SMTP в Supabase, не код. След деплой `pnpm seed:staging` дава на тестовия акаунт кантора
 „Тестова кантора“: влиза с акаунта, вика `GET /api/v1/me` (първата заявка създава кантората) и сменя името ѝ, ако е
@@ -158,28 +152,5 @@ transaction pooler-а на порт 6543: `postgresql://<роля>.<project ref>
 се приема само с вход със същия, потвърден имейл; и адресът на web е „Site URL“ (Authentication → URL Configuration),
 защото писмото за потвърждение на поканения води към `/login?redirect=/invitations/…` на същия адрес. Линка на
 поканата го копира и праща този, който кани; api не праща писма.
-
-## E2E сценарии
-
-Сценариите от документа „Регресионни сценарии (E2E)“ вървят в Chromium с Playwright. Всеки е файл в `e2e/scenarios/`
-(например `s01-vhod.spec.ts`), а тези за staging имат етикет `@smoke`. Рамката е в `tools/e2e/` и `playwright.config.ts`.
-
-- **Локално и във всеки PR:** `pnpm e2e`. `pnpm test` го пуска след vitest и `e2e/**/*.test.mjs`. Командата вдига
-  локален стек, пуска всички сценарии и проверките на рамката (`e2e/framework/`) и спира стека. Стекът: Postgres, Auth
-  (GoTrue) и пощенска кутия (Mailpit) в Docker, с ролите и миграциите, както ги пуска api при старт; api и web,
-  построени от кода; подменен VIES с отговорите от `e2e/fixtures/vies.json`. Днес в стека е 30.11.2026, 10:00 софийско
-  време. Сценарий може да го смени през `/api/v1/test/clock`, който съществува само в стека. Изходът казва колко време
-  отне стекът, Chromium и сценариите.
-- **Срещу staging:** `pnpm e2e:staging`. Пуска само `@smoke` сценариите срещу `STAGING_WEB_URL` и `STAGING_API_URL`
-  (без тях: адресите от „Staging“). Тестовият акаунт е в `STAGING_TEST_EMAIL` и `STAGING_TEST_PASSWORD` или в
-  `~/.invoicely/staging-test.env`; без тях командата не пуска нищо и завършва с код 0. Първо събужда api (`GET /health`,
-  до 3 минути). Имейлът и паролата не се пишат в изхода и във файловете: при staging няма trace и screenshot.
-- **Какво трябва на машината:** Node 22, pnpm и Docker. Chromium се сваля от `pnpm test` (`pnpm e2e:chromium` и
-  `pnpm e2e`). Без Docker извън CI сценариите се прескачат със „E2E сценариите са прескочени: няма Docker. Вървят в
-  CI.“. В CI без Docker или Chromium `pnpm test` пада.
-- **При падане:** изходът назовава сценария и стъпката („S-01, стъпка 3“), адреса на страницата, очаквания текст и
-  последните 50 реда от лога на api. Trace, screenshot и логовете на api, web и контейнерите са в
-  `e2e-results/run-<прогон>/` (в `.gitignore`), а пътят е последният ред на изхода. Trace-ът се отваря с
-  `pnpm exec playwright show-trace <файл>.zip`.
 
 Агентите, които го изграждат, са в отделното repo `invoicely-agents`. Документацията (Discovery, етапи, спецификации, ADR) е в Linear.

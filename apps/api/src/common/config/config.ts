@@ -33,7 +33,7 @@ const schema = z.object({
   MIGRATIONS_DATABASE_URL: databaseUrl,
   DATABASE_URL: databaseUrl,
   RENDER_GIT_COMMIT: commit,
-  // INV-94 К11: the setting of the local E2E stack (tools/e2e). Only "true" turns it on; staging and production never
+  // INV-94 К11: the setting of the local E2E stack (removed on 09.12.2026). Only "true" turns it on; staging and production never
   // set it, and no request can change it.
   INVOICELY_TEST_STACK: z.enum(['true', 'false'], { error: 'must be "true" or "false"' }).optional(),
   // The address of the web (render.yaml on staging; the E2E stack sets it; locally Vite of `pnpm dev`): CORS and the
@@ -56,9 +56,8 @@ const schema = z.object({
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? 'true' : v.trim()))
     .refine((v) => v === 'true' || v === 'false', { error: 'must be "true" or "false"' }),
-  // INV-84: how many seconds after a change checks.run starts (ADR-002 §6 правило 5: 30). Only the test runs give a
-  // shorter one (tools/e2e/stack.mjs, e2e/jobs-process.test.mjs), so a scenario does not wait 30 s at every step; staging
-  // and production do not set it.
+  // INV-84: how many seconds after a change checks.run starts (ADR-002 §6 правило 5: 30). A local run may give a
+  // shorter one; staging and production do not set it.
   CHECKS_DEBOUNCE_SECONDS: z
     .string()
     .optional()
@@ -69,8 +68,7 @@ const schema = z.object({
         .min(1, { error: 'must be 1 to 300 seconds' })
         .max(300, { error: 'must be 1 to 300 seconds' }),
     ),
-  // INV-86: how often a worker asks for jobs, in seconds (pg-boss's default 2). Only the test runs give a shorter one
-  // (tools/e2e/stack.mjs), so the scenarios do not wait behind the jobs of the many companies they make; staging and
+  // INV-86: how often a worker asks for jobs, in seconds (pg-boss's default 2). A local run may give a shorter one; staging and
   // production do not set it.
   JOBS_POLLING_SECONDS: z
     .string()

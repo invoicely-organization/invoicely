@@ -12,7 +12,7 @@ the repo.
 | What | Where |
 | --- | --- |
 | The tasks: what to build, the criteria, what is out of scope | Linear, team INV (`get_issue INV-NNN`) |
-| Discovery 1–5, „Етапите на v1“, ADR-001…013, the Речник, Konstantin's answers, the E2E scenarios M1–M3 | Linear documents; a copy to grep in `~/projects/invoicely-knowledge/linear/` (refresh it: `node ~/projects/invoicely-agents/factory/factory.mjs knowledge`) |
+| Discovery 1–5, „Етапите на v1“, ADR-001…013, the Речник, Konstantin's answers | Linear documents; a copy to grep in `~/projects/invoicely-knowledge/linear/` (refresh it: `node ~/projects/invoicely-agents/factory/factory.mjs knowledge`) |
 | The flow sketches: the screens А1–А5 and Д1–Д2, their steps and rules | `~/projects/invoicely-knowledge/prototype/sketches/flow-sketches.md` |
 | Every screen and state of the prototype as a picture, the main paths as ordered pictures, what is NOT in v1 | `~/projects/invoicely-knowledge/prototype/screens/INDEX.md`, the PNGs next to it (Read shows a PNG as a picture) |
 | The Storybook prototype: tokens, components, shell, screens | `~/projects/invoicely-knowledge/prototype/invoicly-ui/` |
@@ -41,20 +41,20 @@ merge.
    see with no criterion: stop and tell Yoan, with the fix you propose. A small gap a source settles: settle it and
    write it in the PR.
 2. A screen: find it and its path in `INDEX.md` and `flow-sketches.md` and read the pictures before writing code.
-3. Work in a git worktree on a branch from `origin/main`. Tests first, one per criterion with its number in the name
-   (К1, К2, ...), written from the task and the law, not from the code; commit them; then the code until they pass.
-4. Before every push: `pnpm typecheck`, `pnpm lint`, the unit tests (`pnpm test:unit`), the build and the tests
-   the task touches. Docker is started only for those. A test of `e2e/*.test.mjs` that starts a database
-   (`node --test e2e/<file>.test.mjs`): when the task changes the database, a migration, the start of the api, a
-   handler of a queue or `common/jobs`, or `tools/e2e/`. A scenario (`pnpm e2e e2e/scenarios/<file>.spec.ts`; the
-   arguments go on to `playwright test`): when the task changes a screen or a route that scenario uses. The whole
-   `pnpm test` is not run in a session: CI runs it on every PR.
+3. Work in a git worktree on a branch from `origin/main`. Tests only for the money (Yoan, 09.12.2026: the sums, VAT,
+   the numbers of documents and the data an invoice must carry): such a criterion gets a test with its number in the
+   name (К1, К2, ...), written from the task and the law, not from the code, and committed before the code. A screen,
+   access or the setup gets no test and no browser scenario: Yoan checks screens on staging.
+4. Before every push: `pnpm typecheck`, `pnpm lint`, `pnpm contract:check`, `pnpm test` (the tests of the money, a few
+   seconds) and the build; a task that changes a reference table also
+   `pnpm --filter @invoicely/db run check:reference-migrations`.
    A screen: run the `design-reviewer` agent and fix its critical and nit-now findings. Then go through the diff along
    the six dimensions of `reviewer.md` (correctness, security, scope, code-quality, test-quality, design) and fix what
    the CI reviewer would flag. The aim is a review that passes on the first push.
 5. PR in Bulgarian, title „INV-NNN: <the task's title>“. The description starts with the task from Linear as it is
    (what, the criteria, out of scope): the CI reviewer sees only the PR, not Linear. Then: what the user sees on
-   staging after the merge, criterion by criterion the test that covers it, the decisions with their source. A screen:
+   staging after the merge, for each criterion about the money the test that covers it, the decisions with their
+   source. A screen:
    the line "Дизайн: сверено с прототипа (<its Screens>), оценка <its Score>" from the design-reviewer, or the heading
    "Дизайн: отворени бележки" with the findings left open; without one of them the CI reviewer flags the screen as
    not compared.
@@ -69,7 +69,6 @@ merge.
 7. Green CI and review PASS: squash-merge with `--match-head-commit` at once, then watch main's CI; main deploys to
    staging. Right after the push make sure the session is woken when CI ends (Auto-fix for the PR, or one background
    command that waits for the checks) and merge then; a green PR does not wait for other work.
-8. At the end of a feature, update the E2E scenarios in Linear in one pass.
 
 Cost: a small edit is done in the session, never by a separate agent; one session builds one task, from the task to
 the merge, and at most 3 sessions build at once on this Mac.
@@ -87,7 +86,7 @@ the habits that keep a review to one round.
   it to one place first. Where shared things live: for the web `components/` (parts without data), `helpers/`
   (functions), `services/` (requests), `i18n/bg.json` (texts); for the api `common/` (infrastructure) and the owner
   module's `<module>.queries.ts`; for both `packages/shared` (schemas, enums, error codes, rules the api and the web
-  share) and `packages/domain` (business rules); for tests `e2e/support/`.
+  share) and `packages/domain` (business rules).
 - ✋ Put the code where the map says. Business rules and every sum on money in `packages/domain`; the api only
   validates, calls `domain` and `db` and maps the result; the web only shows. SQL and `drizzle-orm` only in
   `*.repository.ts`, `*.queries.ts` and `common/db`. A module reads another module's data through its
@@ -98,9 +97,10 @@ the habits that keep a review to one round.
 
 **While you write**
 
-- ✋ Every criterion has a test with its number in the name, written from the task and the law, not from the code. A
-  test must be able to fail: no test that repeats the code's own computation, no weakened or deleted test, no changed
-  etalon, no test that waits a fixed time or depends on another test's data.
+- ✋ A criterion about the money (the sums, VAT, the numbers of documents, the data an invoice must carry) has a test
+  with its number in the name, written from the task and the law, not from the code. It must be able to fail: no test
+  that repeats the code's own computation, no weakened or deleted test of the money, no changed etalon. No other tests
+  (Yoan, 09.12.2026): not of screens, access, the setup or in the browser.
 - ✋ Security: every route is behind the login (`@Public()` only where the task says so) and every route of a company
   behind `CompanyAccessGuard`; a new table has RLS, grants, the audit trigger and a line in `owners.ts`; a check done
   in the browser is done on the server too; no secret in the code; input is validated with the zod schema of the
@@ -134,8 +134,7 @@ the habits that keep a review to one round.
     an `index.ts`: a file is imported by its own path (ESLint `invoicely/no-folder-index`).
   - Texts: every Bulgarian text is a flat key of `i18n/bg.json` (`"area.name"`, a place as `{name}`, a count as
     `{ "one": ..., "other": ... }` with `{n}`), read by `t(key, params)`, typed by the keys. Bulgarian text in JSX or in
-    `aria-label`, `title`, `placeholder`, `alt` fails the lint (`invoicely/no-bulgarian-text`); a key nobody uses fails
-    `i18n/t.test.ts`.
+    `aria-label`, `title`, `placeholder`, `alt` fails the lint (`invoicely/no-bulgarian-text`).
   - Data (ADR-001 §4, §13; `services/query-client.ts`): fresh 1 minute (`FRESH_MS`), kept 30 minutes (`KEEP_MS`), the
     chart and the reference lists fresh 1 hour (`REFERENCE_FRESH_MS`), `/me` and the workspace read once (`READ_ONCE`).
     A link pointed at brings the file of its screen and its data: the router has `defaultPreload: 'intent'` and the
@@ -143,7 +142,7 @@ the habits that keep a review to one round.
     (`prefetchWith` of `app/routes/prefetch-with.ts`), so it stays out of the first load. A skeleton shows only after 200 ms (`useSlow` of
     `components/use-slow.ts`); a section with a title is `Section` of `components/section.tsx` (loading, empty, error,
     data).
-  - Size (ADR-001 §15; `e2e/web-structure.test.mjs` builds with the settings of staging and fails over the limits): of
+  - Size (ADR-001 §15): of
     Supabase only the login (`@supabase/auth-js`, `helpers/auth/supabase-client.ts`); every screen is a file of its own
     (`lazyRouteComponent`), the dashboard too; a modal with a form is asked at its opening
     (`lazyModal` of `components/lazy-modal.tsx`, as `fragments/bank-accounts/lazy-bank-account-modal.tsx`), so are the panel of the menu of a firm
@@ -232,7 +231,7 @@ the habits that keep a review to one round.
     storage (`FileStorage`, picked by `FILES_DRIVER`): the private bucket `company-files` of Supabase Storage through
     `@supabase/storage-js`, made at start when missing (without `SUPABASE_SECRET_KEY` the api starts and the files
     answer 503 `STORAGE_NOT_CONFIGURED`; Storage that refuses does not stop the start), or with `local` a folder on the
-    disk, whose signed address is the route `/api/v1/local-files/...` that exists only then (the E2E stack). app_api
+    disk, whose signed address is the route `/api/v1/local-files/...` that exists only then (a local run). app_api
     may only read and add `files`; the log never has a name, a path or an address of a file. `FilesModule` is global.
     `modules/companies` (INV-82): `POST /workspaces/{workspaceId}/companies`, `GET, PATCH
     /companies/{companyId}` (behind `CompanyAccessGuard` of `modules/workspaces`, which reads `company_access`),
@@ -286,8 +285,8 @@ the habits that keep a review to one round.
     migration 0027). `common/jobs` is pg-boss in the
     process of the api (schema `pgboss`, through `DATABASE_URL`, the session pooler): `JOBS_ENABLED` of `common/config`
     (default `true`; `false` sends jobs but takes none) says whether this process takes them, `CHECKS_DEBOUNCE_SECONDS`
-    (default 30; only the test runs shorten it) when `checks.run` starts after a change, `JOBS_POLLING_SECONDS` (default
-    2, the pg-boss default; the E2E stack gives 0.5) how often a worker asks for jobs; a worker takes up to 10 jobs
+    (default 30; a local run may shorten it) when `checks.run` starts after a change, `JOBS_POLLING_SECONDS` (default
+    2, the pg-boss default) how often a worker asks for jobs; a worker takes up to 10 jobs
     of its queue at a time (`JOBS_BATCH_SIZE`), each with its own outcome, and asks again at once after a full batch;
     the queues and their settings are in `queues.ts`; a module gives its handlers with `Jobs.register`; `main.ts` calls `Jobs.start` before
     the api listens and `Jobs.stop` on SIGTERM; the start sends no job (INV-221): `DailyWork` starts the work of the
@@ -301,7 +300,7 @@ the habits that keep a review to one round.
     failed, and answers `GET /companies/{companyId}/jobs/{jobId}`; with `INVOICELY_TEST_STACK=true` `POST
     /api/v1/test/jobs/tasks.nightly` sends the night now. A job works in `Database.withSystemCompanyTx` (one company, no
     user) or `withSystemTx`. `common/clock` is the one source of
-    "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack only) it starts at 30.11.2026, 10:00 Sofia time and the
+    "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack had it) it starts at 30.11.2026, 10:00 Sofia time and the
     test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O. Each area is imported
   as `@invoicely/domain/<area>`; `calendar` gives the legal deadline (`dueDate(rule, 'YYYY-MM', holidays)`), the months
@@ -338,10 +337,10 @@ the habits that keep a review to one round.
     from empty, the EXCLUDE on btree_gist, SELECT only for `app_api` and `app_worker`, a read-only policy, the audit
     trigger). The rows with fixed ids are in `packages/db/reference/<table>.json` and come in by numbered seed
     migrations, never by UPDATE of a value or DELETE. Checks: `check:reference` (the tables against the files, on a
-    migrated database) and `check:reference-migrations` (static, in `pnpm test`).
+    migrated database) and `check:reference-migrations` (static; run it when a task changes a reference table).
 - `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes. The route registry is in
   `src/api/` (`routes.ts`); `pnpm contract:build` writes `openapi.json` and the Orval client
-  `apps/web/src/services/generated/`, `pnpm contract:check` (in `pnpm test`) fails when they are stale. Changed only
+  `apps/web/src/services/generated/`, `pnpm contract:check` (in CI) fails when they are stale. Changed only
   in "Договор" tasks (README, "Договор"). The counterparties (INV-132, `counterparties.ts`): the schemas, the rules the
   api and the mock share (`counterpartyAfterChanges` for a PATCH, `counterpartyIdTypeOf`, `counterpartyTypeOf`,
   `counterpartyMatches`), the countries of the EU (`countries.ts`). The search of a list (INV-227, `transliteration.ts`):
@@ -355,8 +354,7 @@ the habits that keep a review to one round.
   over the zod schema; its 400 is `validationFailedOf`, whose `details.fields` are `fieldErrorsOf` of the contract, as
   the mocks of the web answer: the code of the check, REQUIRED for a missing required field, else the code of zod; a
   service that checks a value itself uses it too; `afterIdOfCursor` reads the cursor of a list, the id of the last
-  record of the page before), `common/contract` (`expectMatchesContract`, and `unregisteredRoutes`:
-  every route under `/api/v1` is in the registry, with no list of exceptions, INV-222).
+  record of the page before).
 - `apps/web/src/services`: `apiFetch` (the Orval mutator), `useIntent`, the query client,
   `useKeepApiAwake` (INV-221: the frame after login asks `GET /health` every 10 minutes while the tab is visible, so the
   api does not fall asleep; `apps/web/index.html` asks it once at once, before the app loads); `mocks/` holds
@@ -434,22 +432,12 @@ the habits that keep a review to one round.
   (`components/theme.css`, `components/fonts.ts`). A component of `components` is one file with its stories next to it
   (`<name>.stories.tsx`, title `components/<Name>`; the pattern is `button.stories.tsx`); `components` has no common
   `index`. A story keeps the lint rules of a screen (no arbitrary Tailwind value, no inline style), though it sits in
-  `components`. `apps/web/src/stories.test.tsx` shows every story of every `*.stories.tsx` and runs axe on it (a new
-  file is in it by itself); `e2e/storybook.test.mjs` builds Storybook and runs axe with the contrast in Chromium
-  (`e2e/support/storybook.mjs` builds, serves and opens a story; the browser tests of shared parts over their stories,
-  as `e2e/shell-components-browser.test.mjs`, use it too, and in one run of `node --test` they share one build). The
-  app never imports a story. The parts of the frame of a screen (INV-213): `logo`, `icon-button`, `nav-pills`,
+  `components`. The app never imports a story. The parts of the frame of a screen (INV-213): `logo`, `icon-button`, `nav-pills`,
   `firm-dot`, `firm-pill`, `page-header`; a link in them is a router `Link` given through `asChild` (`back` of
   `PageHeader`, `link` of `ListRow`). The parts for data (INV-214): `kpi-tile` (`KpiTile`, the row `KpiTiles`),
   `list-row`, `key-value-list` (`KeyValueList`, `KeyValue`), `section-label`. The parts that show what the AI did
   (INV-216): `ai-line` (`AiLine`), `ai-box` (`AiBox`; the level of its heading and its buttons come from the screen).
   The virtual body of a long table (INV-88; ADR-001 §15): `virtual-table-body` (`VirtualTableBody`, the page scrolls).
-- `e2e/`: repo-level tests, run by `pnpm test`: `*.test.mjs` on `node --test`; the Playwright scenarios in
-  `e2e/scenarios/` (one `*.spec.ts` per scenario, `@smoke` for staging), the framework checks in `e2e/framework/`, the
-  helpers in `e2e/support/`, the fake answers in `e2e/fixtures/`.
-- `tools/e2e/`: the E2E framework: `pnpm e2e` starts the local stack (Postgres, Auth and Mailpit in Docker, the api and
-  web built from the code, the fake VIES, the files in a folder: `FILES_DRIVER=local`, `E2E_FILES_DIR`), runs Playwright (`playwright.config.ts`) and stops the stack;
-  `pnpm e2e:staging` runs the `@smoke` scenarios against staging. Failure files go to `e2e-results/` (git-ignored).
 - `fixtures/etalons/`: the accountant's reference outputs. Locked.
 
 Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain` only `shared`; `db` only `shared`;
@@ -461,21 +449,16 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
 - `pnpm dev`: start web (Vite, http://localhost:5173) and api (NestJS, port 3000; `GET /health`, routes under `/api/v1`).
 - `pnpm build`: build every package.
 - `pnpm --filter @invoicely/web storybook`: Storybook on http://localhost:6006; `pnpm --filter @invoicely/web
-  build-storybook` builds it into `apps/web/storybook-static` (git-ignored; `pnpm test` runs the build).
+  build-storybook` builds it into `apps/web/storybook-static` (git-ignored).
 - `pnpm typecheck`: `tsc` in every workspace.
 - `pnpm lint`: ESLint and dependency-cruiser (`.dependency-cruiser.mjs`); both run, either one makes it red.
-- `pnpm test`: three scripts one after another: `pnpm test:unit` (`vitest run` over `packages/**` and `apps/**`),
-  `pnpm test:repo` (Chromium, `pnpm e2e:chromium`, then the `e2e/` suite on `node --test`; all of it, or with
-  `TEST_SHARD=1/2` the first of two parts of its files) and `pnpm test:scenarios`
-  (Chromium, then `pnpm e2e`; needs Docker; outside CI without Docker the scenarios are skipped).
-- `pnpm e2e`: the Playwright scenarios against the local stack; `pnpm e2e:staging`: the `@smoke` ones against staging.
+- `pnpm test`: the tests of the money (`vitest run` over `packages/**` and `apps/**`), a few seconds.
+- `pnpm contract:check`: fails when `openapi.json` or the generated client is stale.
 - `pnpm seed:staging`: gives the staging test account the workspace "Тестова кантора" with the companies "Фирма А
   ЕООД" and "Фирма Б ООД" (made-up ЕИК) through the api
   (`tools/staging/seed.mjs`; idempotent; without the account in the environment or `~/.invoicely/staging-test.env` it
   skips).
-- CI runs `pnpm typecheck`, `pnpm lint` and the three scripts of `pnpm test`, as jobs side by side: types, lint and
-  `test:unit`; `test:repo` in two jobs (`TEST_SHARD=1/2` and `2/2`, which the script gives to `node --test`);
-  `test:scenarios` in three (the scenarios in two parts with `--shard`, the `@clock` ones in a job of their own). All
+- CI runs `pnpm typecheck`, `pnpm lint`, `pnpm contract:check` and `pnpm test` in one job, and the secret scan; both
   must pass on every PR.
 
 ## Modules and data ownership (ADR-011 Модули и собственост на данните)
@@ -514,8 +497,7 @@ reference table is in force on a date" for the queries of the modules. `checks.r
 
 **Ownership.** Every table and every queue has exactly one owner; only the owner writes the table and handles the queue.
 Others read through the owner's `<module>.queries.ts` (ready objects, not Drizzle rows) and write through its service.
-The repository is private to its module. `packages/db/owners.ts` lists the owner of every table, and
-`packages/db/owners.test.ts` fails CI for a table without an owner or with two. A new module, table or queue goes into
+The repository is private to its module. `packages/db/owners.ts` lists the owner of every table. A new module, table or queue goes into
 ADR-011 first, then into `owners.ts` and the code.
 
 **Module files.** `<module>.controller.ts` (routes), `<module>.service.ts` (scenarios; the only writer of the module's
