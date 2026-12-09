@@ -19,6 +19,7 @@ import type * as ClockFile from '../../apps/api/src/common/clock/clock.ts';
 import type * as DatabaseFile from '../../apps/api/src/common/db/database.ts';
 import type * as InvoicingServiceFile from '../../apps/api/src/modules/invoicing/invoicing.service.ts';
 import { call, type Answer } from './companies';
+import { expectContract } from './counterparties';
 import { query } from './db';
 import { dbUrl, repoRoot } from './env';
 
@@ -72,6 +73,20 @@ export async function setStartNumber(token: string, companyId: string, kind: Kin
   const r = await patchStartNumber(token, companyId, kind, { startNumber, version });
   if (r.status !== 200) throw new Error(`setting the start number: HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 400)}`);
   return r.body as SequenceAnswer;
+}
+
+// INV-163: the addition "начални номера" of the seed „Кантора Продажби“, готова (the doc "Регресионни сценарии (E2E):
+// M2", „Данните“): "фактури 0000000150, протоколи 0000000029, отчети 0000000001". Set through the api on the company
+// of the seed (Фирма А ЕООД of `kantoraProdazhbi`), so the scenarios of the issuing start from these numbers.
+export const SEED_START_NUMBERS: Readonly<Record<Kind, string>> = { invoice: '150', protocol_117: '29', sales_report: '1' };
+
+export async function seedStartNumbers(token: string, companyId: string): Promise<void> {
+  for (const kind of KINDS) {
+    const { version } = await sequenceOf(token, companyId, kind);
+    const r = await patchStartNumber(token, companyId, kind, { startNumber: SEED_START_NUMBERS[kind], version });
+    if (r.status !== 200) throw new Error(`the start number of ${kind}: HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 400)}`);
+    expectContract('setSequenceStartNumber', r);
+  }
 }
 
 // "2026-11-30T08:00:00Z" -> "30.11.2026", the day in Bulgaria (the date in the message of К3).
