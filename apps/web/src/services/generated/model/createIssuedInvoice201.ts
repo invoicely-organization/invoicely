@@ -9,7 +9,6 @@ import type { CreateIssuedInvoice201Counterparty } from './createIssuedInvoice20
 import type { CreateIssuedInvoice201IssuedBy } from './createIssuedInvoice201IssuedBy.ts';
 import type { CreateIssuedInvoice201Issuer } from './createIssuedInvoice201Issuer.ts';
 import type { CreateIssuedInvoice201LinesItem } from './createIssuedInvoice201LinesItem.ts';
-import type { CreateIssuedInvoice201Pdf } from './createIssuedInvoice201Pdf.ts';
 import type { CreateIssuedInvoice201Status } from './createIssuedInvoice201Status.ts';
 import type { CreateIssuedInvoice201Totals } from './createIssuedInvoice201Totals.ts';
 import type { CreateIssuedInvoice201VatBreakdownItem } from './createIssuedInvoice201VatBreakdownItem.ts';
@@ -41,7 +40,6 @@ export type CreateIssuedInvoice201 = {
   vatPeriod: string | null;
   issuedAt: string | null;
   issuedBy: CreateIssuedInvoice201IssuedBy;
-  pdf: CreateIssuedInvoice201Pdf;
   /**
      * @minimum 1
      * @maximum 9007199254740991

@@ -5,6 +5,9 @@ import { AppError } from '../../common/errors/index.js';
 // on the disk for a local run (local.storage.ts); `fileStorageOf` picks by the settings. Module
 // files is its only user; the path of a file is "{companyId}/{sha256}".
 export interface FileStorage {
+  // Whether files can be kept at all: false for an api without the access to Storage (INV-228 К10: then the archive
+  // copy of a PDF is not even asked for).
+  readonly configured: boolean;
   // Keeps the bytes under `path`; the same path again keeps the same bytes.
   put(path: string, bytes: Uint8Array, mime: string): Promise<void>;
   // An address that gives the file to whoever holds it, until `expiresAt` (ADR-013: 5 minutes). `apiOrigin` is the
@@ -38,6 +41,8 @@ function storageNotConfigured(): AppError {
 // The storage of an api without the access to Storage: the api starts and works, and only the store and the download
 // of a file answer 503 (INV-125 К7).
 export class NoFileStorage implements FileStorage {
+  readonly configured = false;
+
   put(): Promise<void> {
     return Promise.reject(storageNotConfigured());
   }

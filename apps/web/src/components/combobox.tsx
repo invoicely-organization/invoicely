@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
 import { ChevronDownIcon, PlusIcon } from 'lucide-react';
 import { Input } from './input';
+import { StatusBadge } from './status-badge';
 import { cn } from './utils';
 import { t } from '../i18n/t';
 
@@ -8,6 +9,8 @@ export interface ComboboxOption {
   readonly value: string;
   readonly label: string;
   readonly description?: string | undefined;
+  /** A small tag after the label, e.g. „от VIES“ for a company that is not saved yet (INV-228 К2). */
+  readonly tag?: string | undefined;
 }
 
 /** The first row of the list, always there while it is open: „+ Добави нов контрагент“ (INV-227 К1, К2, К8). */
@@ -40,6 +43,10 @@ export interface ComboboxProps {
   readonly listOnClick?: boolean | undefined;
   /** The first row of the list, above the saved ones. */
   readonly addRow?: ComboboxAddRow | undefined;
+  /** A line under the rows while the owner asks more for the search, e.g. „Търся във VIES…“ (INV-228 К2). */
+  readonly pendingLabel?: string | undefined;
+  /** For a text it says yes to, a search with one option makes it the active row, so Enter chooses it (INV-228 К5). */
+  readonly activeIfOne?: ((query: string) => boolean) | undefined;
   /** Under the add row when the empty search finds nothing, e.g. „Още няма записани контрагенти“ (INV-227 К4, К9). */
   readonly emptyLabel?: string | undefined;
   readonly onBlur?: (() => void) | undefined;
@@ -121,7 +128,8 @@ export function Combobox(props: ComboboxProps) {
         // With the add row the list stays open with it alone.
         if (found.length > 0 || addRow !== undefined) setResults({ kind: 'options', options: found.slice(0, MAX_OPTIONS), query });
         else setResults(freeText ? { kind: 'closed' } : { kind: 'none', query });
-        setActive(-1);
+        // The one option of such a text is the active row, after the add row when there is one.
+        setActive(found.length === 1 && props.activeIfOne?.(query) === true ? (addRow === undefined ? 0 : 1) : -1);
       },
       () => {
         if (!controller.signal.aborted) setResults({ kind: 'failed', query });
@@ -208,6 +216,7 @@ export function Combobox(props: ComboboxProps) {
   // What the list says under its rows: the search failed, nothing is saved yet, or nothing matches the text.
   let status: string | undefined;
   if (addRow !== undefined && results.kind === 'failed') status = t('form.searchFailed');
+  else if (props.pendingLabel !== undefined) status = props.pendingLabel;
   else if (results.kind === 'options' && options.length === 0) status = query === '' ? props.emptyLabel : props.noResultsLabel?.(query);
   const chevron = listOnClick && value !== null;
 
@@ -260,13 +269,14 @@ export function Combobox(props: ComboboxProps) {
             )}
             {options.map((option, i) => {
               const row = addRows + i;
+              const name = option.tag === undefined ? option.label : `${option.label} ${option.tag}`;
               return (
                 <li
                   key={option.value}
                   id={optionId(row)}
                   role="option"
                   aria-selected={row === active}
-                  aria-label={option.description === undefined ? undefined : t('form.optionWithDetails', { label: option.label, details: option.description })}
+                  aria-label={option.description === undefined ? undefined : t('form.optionWithDetails', { label: name, details: option.description })}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(option)}
                   className={cn(
@@ -274,7 +284,15 @@ export function Combobox(props: ComboboxProps) {
                     row === active ? 'bg-accent text-accent-foreground ring-2 ring-ring' : 'hover:bg-accent',
                   )}
                 >
-                  <span>{option.label}</span>
+                  <span className="inline-flex flex-wrap items-baseline gap-2">
+                    {option.label}
+                    {option.tag !== undefined && (
+                      <>
+                        {' '}
+                        <StatusBadge tone="neutral" label={option.tag} />
+                      </>
+                    )}
+                  </span>
                   {option.description !== undefined && (
                     <>
                       {/* Not drawn in the flex row, but it keeps the two parts apart in the visible text, which must be a part of the name (axe label-content-name-mismatch). */}{' '}

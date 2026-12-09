@@ -25,6 +25,11 @@ export class FilesService {
     @Inject(FILE_STORAGE) private readonly storage: FileStorage,
   ) {}
 
+  // Whether files can be kept: false when the api has no access to Storage (INV-228 К10).
+  get canStore(): boolean {
+    return this.storage.configured;
+  }
+
   // Keeps a file of the company of `tx`: the bytes in the storage under "{companyId}/{sha256}", the row in the
   // transaction of the caller. The same bytes a second time give the first record (К2). The bytes go first: when the
   // storage fails, no row is written (К3); when the transaction is rolled back after it, the bytes stay in the storage

@@ -10809,14 +10809,6 @@
                         }
                       ]
                     },
-                    "pdf": {
-                      "type": "string",
-                      "enum": [
-                        "none",
-                        "pending",
-                        "ready"
-                      ]
-                    },
                     "version": {
                       "type": "integer",
                       "minimum": 1,
@@ -10844,7 +10836,6 @@
                     "vatPeriod",
                     "issuedAt",
                     "issuedBy",
-                    "pdf",
                     "version"
                   ],
                   "additionalProperties": false
@@ -11570,14 +11561,6 @@
                         }
                       ]
                     },
-                    "pdf": {
-                      "type": "string",
-                      "enum": [
-                        "none",
-                        "pending",
-                        "ready"
-                      ]
-                    },
                     "version": {
                       "type": "integer",
                       "minimum": 1,
@@ -11605,7 +11588,6 @@
                     "vatPeriod",
                     "issuedAt",
                     "issuedBy",
-                    "pdf",
                     "version"
                   ],
                   "additionalProperties": false
@@ -12168,14 +12150,6 @@
                         }
                       ]
                     },
-                    "pdf": {
-                      "type": "string",
-                      "enum": [
-                        "none",
-                        "pending",
-                        "ready"
-                      ]
-                    },
                     "version": {
                       "type": "integer",
                       "minimum": 1,
@@ -12203,7 +12177,6 @@
                     "vatPeriod",
                     "issuedAt",
                     "issuedBy",
-                    "pdf",
                     "version"
                   ],
                   "additionalProperties": false
@@ -12955,14 +12928,6 @@
                         }
                       ]
                     },
-                    "pdf": {
-                      "type": "string",
-                      "enum": [
-                        "none",
-                        "pending",
-                        "ready"
-                      ]
-                    },
                     "version": {
                       "type": "integer",
                       "minimum": 1,
@@ -12990,7 +12955,6 @@
                     "vatPeriod",
                     "issuedAt",
                     "issuedBy",
-                    "pdf",
                     "version"
                   ],
                   "additionalProperties": false
@@ -13146,45 +13110,24 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "status": {
-                          "type": "string",
-                          "const": "pending"
-                        }
-                      },
-                      "required": [
-                        "status"
-                      ],
-                      "additionalProperties": false
+                  "type": "object",
+                  "properties": {
+                    "fileName": {
+                      "type": "string",
+                      "pattern": "^faktura-\\d{10}\\.pdf$"
                     },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "status": {
-                          "type": "string",
-                          "const": "ready"
-                        },
-                        "url": {
-                          "type": "string",
-                          "format": "uri"
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
-                        }
-                      },
-                      "required": [
-                        "status",
-                        "url",
-                        "expiresAt"
-                      ],
-                      "additionalProperties": false
+                    "contentBase64": {
+                      "type": "string",
+                      "format": "base64",
+                      "contentEncoding": "base64",
+                      "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
                     }
-                  ]
+                  },
+                  "required": [
+                    "fileName",
+                    "contentBase64"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -13250,7 +13193,7 @@
             }
           },
           "503": {
-            "description": "STORAGE_NOT_CONFIGURED, AUTH_UNAVAILABLE, DATABASE_UNAVAILABLE",
+            "description": "AUTH_UNAVAILABLE, DATABASE_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {

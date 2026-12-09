@@ -18,8 +18,6 @@ import {
   INVOICE_NOT_FOUND_MESSAGE,
   INVOICE_VERSION_CONFLICT_MESSAGE,
   ISSUED_INVOICES_PAGE_SIZE,
-  type InvoiceIssuer,
-  type InvoiceParty,
   type InvoicePreview,
   type InvoiceVatRow,
   type InvoiceWarning,
@@ -40,7 +38,6 @@ import {
   VAT_TREATMENT_NOT_ALLOWED_MESSAGE,
   alreadyIssuedMessage,
   counterpartyDataMissingMessage,
-  invoiceAddressOf,
   invoiceDateOutOfOrderMessage,
   issuableInvoiceSchema,
   issuerDataMissingMessage,
@@ -57,9 +54,16 @@ import { chartQueries } from '../chart/index.js';
 import { companiesQueries } from '../companies/index.js';
 import { counterpartiesQueries } from '../counterparties/index.js';
 import { type IssuedDocument, type IssuedDraft, IssuedDocumentsService, documentsQueries } from '../documents/index.js';
-import { FilesService, filesQueries } from '../files/index.js';
+import { FilesService } from '../files/index.js';
 import { type InvoicePdfData, renderInvoicePdf } from './invoice-pdf.js';
-import { type IssuerSnapshot, type PartySnapshot, issuerSnapshotSchema, partySnapshotSchema } from './invoice-snapshots.js';
+import {
+  type IssuerSnapshot,
+  invoicePdfDataOf,
+  issuerOf,
+  issuerSnapshotSchema,
+  partyOf,
+  partySnapshotSchema,
+} from './invoice-snapshots.js';
 import * as repository from './invoicing.repository.js';
 import { InvoicingService } from './invoicing.service.js';
 
@@ -67,6 +71,11 @@ import { InvoicingService } from './invoicing.service.js';
 const KIND: DocumentKind = 'invoice';
 const SEQUENCE: SequenceKind = 'invoice';
 const PDF_MIME = 'application/pdf';
+
+// The name of the PDF of an invoice: „faktura-0000000034.pdf“ (INV-228 К6).
+function pdfFileName(number: string): string {
+  return `faktura-${number}.pdf`;
+}
 
 function notFound(): AppError {
   return new AppError({ code: 'NOT_FOUND', status: 404, message: INVOICE_NOT_FOUND_MESSAGE });
@@ -84,20 +93,6 @@ function alreadyIssued(document: IssuedDocument): AppError {
 function statusOf(status: string): IssuedInvoice['status'] {
   if (status === 'draft' || status === 'void') return status;
   return 'issued';
-}
-
-function partyOf(snapshot: PartySnapshot): InvoiceParty {
-  return {
-    name: snapshot.name,
-    eik: snapshot.eik,
-    vatNumber: snapshot.vatNumber,
-    address: invoiceAddressOf(snapshot),
-    country: snapshot.country,
-  };
-}
-
-function issuerOf(snapshot: IssuerSnapshot): InvoiceIssuer {
-  return { ...partyOf(snapshot), iban: snapshot.iban, bankName: snapshot.bankName };
 }
 
 function warningsOf(invoice: { issueDate: string; taxEventDate: string }): InvoiceWarning[] {
@@ -254,58 +249,54 @@ export class IssuedInvoicesService {
           issuerSnapshot,
         });
         if (!issued) throw notFound();
-        await this.jobs.enqueueDocumentPdf(tx, id);
+        // The archive copy of the PDF (INV-228 К10), only where Storage is set up; nobody waits for it.
+        if (this.files.canStore) await this.jobs.enqueueDocumentPdf(tx, id);
         await this.jobs.enqueueChecks(tx, accountingPeriod, 'invoice.issued');
         return this.view(tx, await this.found(tx, id));
       }),
     );
   }
 
-  // GET /companies/{companyId}/issued-invoices/{invoiceId}/pdf (К6): the PDF is still being made, or a signed address
-  // of it, valid for 5 minutes. The storage is asked after the transaction: it is a network call.
-  async pdf(user: AuthUser, companyId: string, id: string, apiOrigin: string): Promise<IssuedInvoicePdf> {
-    const file = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+  // GET /companies/{companyId}/issued-invoices/{invoiceId}/pdf (INV-228 К6, К9): the PDF made now from the snapshots
+  // of the issued invoice, so two downloads carry the same data. It is drawn after the transaction: no row is held
+  // while the file is drawn.
+  async pdf(user: AuthUser, companyId: string, id: string): Promise<IssuedInvoicePdf> {
+    const data = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const document = await this.found(tx, id);
       if (document.issuedAt === null) throw new AppError({ code: 'NOT_ISSUED', status: 409, message: NOT_ISSUED_MESSAGE });
-      return document.pdfFileId === null ? null : filesQueries.get(tx, document.pdfFileId);
+      return this.pdfDataOf(tx, document);
     });
-    if (file === null) return { status: 'pending' };
-    return { status: 'ready', ...(await this.files.signedUrlOf(file, apiOrigin)) };
+    const bytes = await renderInvoicePdf(data);
+    return { fileName: pdfFileName(data.number), contentBase64: Buffer.from(bytes).toString('base64') };
   }
 
-  // The job invoicing.pdf: draws the PDF of an issued document from its snapshots and lines, keeps the file and
-  // writes it on the document. A second run for the same document finds the file and does nothing.
+  // The job invoicing.pdf: the archive copy of the PDF of an issued document in Storage (INV-228 К10; ADR-003, ADR-009:
+  // the copy is an archive, the numbering is checked by issued_numbers). A second run for the same document finds the
+  // file and does nothing; an api without Storage keeps nothing and does not fail the job.
   async makePdf({ companyId, documentId }: DocumentPdfData): Promise<void> {
+    if (!this.files.canStore) return;
     await this.db.withSystemCompanyTx(companyId, async (tx) => {
       const document = await documentsQueries.getIssuedDocument(tx, documentId, true);
-      if (document === null || document.issuedAt === null || document.issuedById === null || document.number === null) {
+      if (document === null || document.issuedAt === null || document.issuedById === null) {
         throw new Error('invoicing.pdf: the company has no such issued document');
       }
       if (document.pdfFileId !== null) return;
-      const data: InvoicePdfData = {
-        number: document.number,
-        issueDate: document.issueDate,
-        taxEventDate: document.taxEventDate,
-        dueDate: document.dueDate,
-        issuedAt: document.issuedAt,
-        issuedByName: document.issuedByName,
-        issuer: issuerOf(issuerSnapshotSchema.parse(document.issuerSnapshot)),
-        recipient: partyOf(partySnapshotSchema.parse(document.counterpartySnapshot)),
-        lines: document.lines,
-        vatBreakdown: await this.vatBreakdown(tx, document.lines),
-        netCents: document.netCents,
-        vatCents: document.vatCents,
-        grossCents: document.grossCents,
-        note: document.note,
-      };
+      const data = await this.pdfDataOf(tx, document);
       const bytes = await renderInvoicePdf(data);
       const stored = await this.files.storeForJob(
         tx,
-        { bytes, mime: PDF_MIME, originalName: `faktura-${document.number}.pdf` },
+        { bytes, mime: PDF_MIME, originalName: pdfFileName(data.number) },
         document.issuedById,
       );
       await this.documents.setPdfFile(tx, documentId, stored.id);
     });
+  }
+
+  // What the PDF shows: the snapshots of the two sides, the lines and the sums as they were at „Издай“ (К9).
+  private async pdfDataOf(tx: CompanyTx | SystemCompanyTx, document: IssuedDocument): Promise<InvoicePdfData> {
+    const { issuedAt, number } = document;
+    if (issuedAt === null || number === null) throw new Error('the PDF of a document that is not issued');
+    return invoicePdfDataOf({ ...document, issuedAt, number }, await this.vatBreakdown(tx, document.lines));
   }
 
   private async found(tx: CompanyTx, id: string, lock = false): Promise<IssuedDocument> {
@@ -512,7 +503,6 @@ export class IssuedInvoicesService {
         document.issuedById === null || document.issuedByName === null
           ? null
           : { id: document.issuedById, name: document.issuedByName },
-      pdf: !issued ? 'none' : document.pdfFileId === null ? 'pending' : 'ready',
       version: document.version,
     };
   }

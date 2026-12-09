@@ -23,7 +23,7 @@ import {
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
-import { STORAGE_ORIGIN, errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
+import { errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
 import { invoiceSequenceOf, recordIssuedInvoice } from './sequences.mocks';
 
 // The mocks of the issued invoices (INV-219): the list, a draft, the preview of the sums, „Издай“ and the PDF. The
@@ -31,7 +31,17 @@ import { invoiceSequenceOf, recordIssuedInvoice } from './sequences.mocks';
 // in the draft or the next one of the sequence of the mock of the sequences (INV-226). The two sides and the rate are made up: every line is at 20%, the counterparty is
 // „Клиент Едно ООД“. The real sums, checks and snapshots are the api's (modules/invoicing).
 const RATE_BP = 2000;
-const VALID_FOR_MS = 5 * 60 * 1000;
+// A PDF of one empty page stands for the file the api draws (INV-228 К6).
+const MOCK_PDF_BASE64 = btoa(
+  [
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >> endobj',
+    'trailer << /Root 1 0 R >>',
+    '%%EOF',
+  ].join('\n'),
+);
 const LATE_AFTER_DAYS = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ISSUED_BY = { id: '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c01', name: 'Мария Тестова' };
@@ -41,8 +51,6 @@ const BANK = { iban: 'BG21STSA93000012345678', bankName: 'Банка ДСК' };
 
 interface CompanyInvoices {
   readonly invoices: Map<string, IssuedInvoice>;
-  // The ones whose PDF was asked for once: the second question finds it ready.
-  readonly pdfAsked: Set<string>;
 }
 
 const companies = new Map<string, CompanyInvoices>();
@@ -50,7 +58,7 @@ const companies = new Map<string, CompanyInvoices>();
 function invoicesOf(companyId: string): CompanyInvoices {
   const found = companies.get(companyId);
   if (found !== undefined) return found;
-  const created: CompanyInvoices = { invoices: new Map(), pdfAsked: new Set() };
+  const created: CompanyInvoices = { invoices: new Map() };
   companies.set(companyId, created);
   return created;
 }
@@ -118,7 +126,6 @@ function draftOf(id: string, version: number, input: SaveIssuedInvoice): IssuedI
     vatPeriod: null,
     issuedAt: null,
     issuedBy: null,
-    pdf: 'none',
     version,
   };
 }
@@ -250,7 +257,6 @@ export const issuedInvoicesHandlers = [
       vatPeriod: current.issueDate.slice(0, 7),
       issuedAt: new Date().toISOString(),
       issuedBy: ISSUED_BY,
-      pdf: 'pending',
       version: current.version + 1,
     };
     recordIssuedInvoice(path.data.companyId, number, current.issueDate);
@@ -265,18 +271,8 @@ export const issuedInvoicesHandlers = [
     const invoice = company.invoices.get(path.data.invoiceId);
     if (invoice === undefined) return notFound();
     if (invoice.status === 'draft') return errorAnswer(409, 'NOT_ISSUED', NOT_ISSUED_MESSAGE);
-    // The first question finds the PDF still being made, the next one ready.
-    if (!company.pdfAsked.has(invoice.id)) {
-      company.pdfAsked.add(invoice.id);
-      const pending: IssuedInvoicePdf = { status: 'pending' };
-      return HttpResponse.json(pending);
-    }
-    company.invoices.set(invoice.id, { ...invoice, pdf: 'ready' });
-    const ready: IssuedInvoicePdf = {
-      status: 'ready',
-      url: `${STORAGE_ORIGIN}object/sign/company-files/faktura-${invoice.number ?? ''}.pdf?token=mock`,
-      expiresAt: new Date(Date.now() + VALID_FOR_MS).toISOString(),
-    };
-    return HttpResponse.json(ready);
+    // The file at once, as the api makes it at the click (INV-228 К6): a PDF of one empty page stands for it.
+    const pdf: IssuedInvoicePdf = { fileName: `faktura-${invoice.number ?? ''}.pdf`, contentBase64: MOCK_PDF_BASE64 };
+    return HttpResponse.json(pdf);
   }),
 ];

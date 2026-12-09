@@ -19,15 +19,14 @@ function skippedText(from: string, to: string): string {
   return from === to ? t('invoices.number.skippedOne', { n: from }) : t('invoices.number.skipped', { from, to });
 }
 
+// Only the first invoice has a line under the field; the next number needs none (INV-228 К1).
 function hintOf(state: NumberState): string | undefined {
-  if (state.kind === 'first') return t('invoices.number.first');
-  if (state.kind === 'ok') return t('invoices.number.willBe', { n: state.number, next: state.following[0], after: state.following[1] });
-  return undefined;
+  return state.kind === 'first' ? t('invoices.number.first') : undefined;
 }
 
 // „Фактура №“ of „Нова фактура“ (INV-226 К12–К16; the approved sketches 1, 3б, 3д): the number is written in the invoice
-// itself. Before the first invoice it is empty with the suggestion of the server; after it, the next number. Under it,
-// what the invoice will be; a jump forward is allowed with a yellow warning and „Върни …“. A number that is issued or
+// itself. Before the first invoice it is empty with the suggestion of the server; after it, the next number, with no
+// text under it (INV-228 К1); a jump forward is allowed with a yellow warning and „Върни …“. A number that is issued or
 // before the last one is said under it at „Издай“ (the rule of the contract, the same the api refuses with).
 export function InvoiceNumberField({ form, numbering }: InvoiceNumberFieldProps) {
   const warningId = useId();

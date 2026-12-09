@@ -3,6 +3,7 @@
 import { PDFParse } from 'pdf-parse';
 import { describe, expect, test } from 'vitest';
 import { type InvoicePdfData, renderInvoicePdf } from './invoice-pdf.ts';
+import { type IssuedInvoiceRecord, invoicePdfDataOf } from './invoice-snapshots.ts';
 
 const TREATMENT = '0193a000-0000-7000-8000-000000000001';
 
@@ -111,5 +112,69 @@ describe('К6: the PDF of an issued invoice', () => {
     const long = await read(await renderInvoicePdf({ ...INVOICE, lines: Array.from({ length: 200 }, () => line) }));
     expect(long.pages).toBeGreaterThan(1);
     expect(long.text).toContain('Сума за плащане: 1 440,00 EUR');
+  });
+});
+
+// INV-228 К9: „Свали PDF“ makes the file at the click from the issued invoice: invoice 0000000034 of Фирма А ЕООД to
+// Клиент Едно ООД, 1 консултация за 100,00 EUR + 20% ДДС = 120,00 EUR. The snapshot of the counterparty holds more than
+// the invoice prints, as the one of module counterparties does.
+const ISSUED: IssuedInvoiceRecord = {
+  number: '0000000034',
+  issueDate: '2026-12-09',
+  taxEventDate: '2026-12-09',
+  dueDate: null,
+  issuedAt: new Date('2026-12-09T09:00:00Z'),
+  issuedByName: 'Мария Тестова',
+  issuerSnapshot: {
+    name: 'Фирма А ЕООД',
+    eik: '203456783',
+    vatNumber: 'BG203456783',
+    street: 'ул. Примерна',
+    streetNumber: '1',
+    postalCode: '1000',
+    city: 'София',
+    country: 'BG',
+    iban: 'BG21STSA93000012345678',
+    bankName: 'Банка ДСК',
+  },
+  counterpartySnapshot: {
+    type: 'bg_company',
+    name: 'Клиент Едно ООД',
+    eik: '999000113',
+    vatNumber: 'BG999000113',
+    street: 'ул. Тестова',
+    streetNumber: '5',
+    postalCode: '1000',
+    city: 'София',
+    country: 'BG',
+    viesCheckedAt: '2026-12-09T08:55:00Z',
+  },
+  lines: [{ description: 'Консултация', unitCode: 'HUR', quantity: '1', unitPrice: '100', rateBp: 2000, netCents: 10000 }],
+  netCents: 10000,
+  vatCents: 2000,
+  grossCents: 12000,
+  note: null,
+};
+const VAT_20 = [{ vatTreatmentId: TREATMENT, title: '20%', vatRateBp: 2000, legalBasis: null, netCents: 10000, vatCents: 2000 }];
+
+describe('INV-228 К9: the PDF is made at the click from what „Издай“ kept', () => {
+  test('К9: it prints the two sides of the snapshots and the sums of the invoice, and two downloads give the same file', async () => {
+    const data = invoicePdfDataOf(ISSUED, VAT_20);
+    expect(data.recipient).toEqual({
+      name: 'Клиент Едно ООД',
+      eik: '999000113',
+      vatNumber: 'BG999000113',
+      address: 'ул. Тестова 5, 1000 София',
+      country: 'BG',
+    });
+    expect(data.issuer).toMatchObject({ name: 'Фирма А ЕООД', vatNumber: 'BG203456783', iban: 'BG21STSA93000012345678' });
+
+    const first = await renderInvoicePdf(data);
+    const second = await renderInvoicePdf(invoicePdfDataOf(ISSUED, VAT_20));
+    expect(Buffer.from(second).equals(Buffer.from(first))).toBe(true);
+    const { text } = await read(first);
+    for (const part of ['0000000034', 'Фирма А ЕООД', 'Клиент Едно ООД', 'BG999000113', 'Адрес: ул. Тестова 5, 1000 София', 'Сума за плащане: 120,00 EUR']) {
+      expect(text, `the PDF has no „${part}“`).toContain(part);
+    }
   });
 });

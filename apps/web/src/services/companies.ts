@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { getCompany, getDashboard, getGetCompanyQueryKey, useGetCompany } from './generated';
+import { getCompany, getDashboard, getGetCompanyQueryKey, lookupEik, useGetCompany } from './generated';
 import { prefetch, READ_ONCE } from './query-client';
 import type {
   GetCompany200,
@@ -12,7 +12,7 @@ import type {
 
 // A company and the dashboard (ADR-002 §9) through the generated client (ADR-001 §4): GET /companies/{companyId} (in
 // the registry since INV-222) and GET /workspaces/{workspaceId}/dashboard (INV-88). The lookup by ЕИК,
-// GET /registry/eik/{eik}, is `lookupEik` of the generated client too.
+// GET /registry/eik/{eik}, is `findEik` below.
 export type Company = GetCompany200;
 
 // The fields of the card a person enters.
@@ -117,4 +117,23 @@ export interface EikFound {
 // An api that does not answer is the same for the user as a VIES that does not: the data is typed by hand (INV-82 К4).
 export function foundOf(eik: string, answer: EikLookup | null): EikFound {
   return { eik, vatNumber: answer?.vatNumber ?? null, vies: answer?.vies ?? { status: 'unavailable' } };
+}
+
+// GET /registry/eik/{eik} for an ЕИК with a right check digit (VIES, at most 5 s): what VIES knows of it, or null when
+// VIES calls the ЕИК not valid.
+export async function findEik(eik: string, signal?: AbortSignal): Promise<EikFound | null> {
+  // An api that does not answer is the same for the user as a VIES that does not (`foundOf`): typed by hand.
+  const answer = await lookupEik(eik, signal === undefined ? {} : { signal }).catch(() => null);
+  return answer !== null && !answer.valid ? null : foundOf(eik, answer);
+}
+
+/** The company VIES knows by the ЕИК: its name and its address as VIES gives it. */
+export interface ViesCompany {
+  readonly name: string;
+  readonly address: string | null;
+}
+
+// The company of the answer; null when VIES has no name for the ЕИК (no data, or no answer).
+export function viesCompanyOf(found: EikFound): ViesCompany | null {
+  return found.vies.status === 'found' && found.vies.name !== null ? { name: found.vies.name, address: found.vies.address } : null;
 }

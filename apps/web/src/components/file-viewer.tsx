@@ -16,6 +16,7 @@ import {
   type FileZoomLimits,
 } from './file-viewer-zoom';
 import { PageState } from './page-state';
+import { saveBlob } from '../helpers/save-file';
 import { t } from '../i18n/t';
 
 // INV-105, ADR-001 §9: FileViewer shows one file (PDF through pdf.js, JPG, PNG) with zoom, rotation, pages and the
@@ -154,14 +155,3 @@ function useNaturalSize(content: FileContent, page: number): FileSize | null {
   return pageSize !== null && pageSize.pdf === pdf ? pageSize.size : null;
 }
 
-function saveBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.rel = 'noopener';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

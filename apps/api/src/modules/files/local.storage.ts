@@ -21,6 +21,8 @@ export interface LocalFile {
 // has no Storage (INV-125 К9). A signed address is a route of the api: it carries when it ends and an HMAC over the
 // path and the end, made with a key this process draws at its start, so an address lives no longer than the process.
 export class LocalFileStorage implements FileStorage {
+  readonly configured = true;
+
   private readonly signingKey = randomBytes(32);
 
   constructor(

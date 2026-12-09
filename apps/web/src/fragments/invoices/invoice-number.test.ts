@@ -12,15 +12,15 @@ test('К12: before the first invoice the field is empty, shows the suggestion, a
   expect(numberToIssue(FIRST, '')).toBe('0000000001');
 });
 
-test('К13: 32 on the first invoice will be 0000000032, followed by 0000000033 and 0000000034, with no warning', () => {
-  expect(numberStateOf(FIRST, '32')).toEqual({ kind: 'ok', number: '0000000032', following: ['0000000033', '0000000034'] });
+test('К13: 32 on the first invoice will be 0000000032, with no warning', () => {
+  expect(numberStateOf(FIRST, '32')).toEqual({ kind: 'ok', number: '0000000032' });
   expect(numberToIssue(FIRST, '32')).toBe('0000000032');
 });
 
 test('К14: after 0000000032 the field of a new invoice holds 0000000033, and it may be changed', () => {
   expect(initialNumber(AFTER_32)).toBe('0000000033');
   expect(numberStateOf(AFTER_32, '0000000033')).toMatchObject({ kind: 'ok', number: '0000000033' });
-  expect(numberStateOf(AFTER_32, '')).toEqual({ kind: 'ok', number: '0000000033', following: ['0000000034', '0000000035'] });
+  expect(numberStateOf(AFTER_32, '')).toEqual({ kind: 'ok', number: '0000000033' });
   expect(numberToIssue(AFTER_32, '')).toBe('0000000033');
 });
 

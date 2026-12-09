@@ -1,7 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { isValidEik, vatNumberOf } from '@invoicely/shared';
 import { Combobox, type ComboboxOption } from '../../components/combobox';
 import { FormField } from '../../components/form-field';
 import { t } from '../../i18n/t';
+import { findEik, viesCompanyOf, type EikFound, type ViesCompany } from '../../services/companies';
 import { searchCounterparties, type Counterparty } from '../../services/counterparties';
 
 /** The counterparty chosen in a form: who it is and the number it is known by (the VAT number, else the ЕИК). */
@@ -25,6 +27,23 @@ interface CounterpartyPickerProps {
   readonly error?: string | undefined;
   /** „+ Добави нов контрагент“, the first row of the list, with the text typed: the form adds the counterparty in itself. */
   readonly onAddNew: (typed: string) => void;
+  /** The row „от VIES“ chosen (INV-228 К5): the form adds that company in the block of a new counterparty, filled. */
+  readonly onFromVies: (found: EikFound) => void;
+}
+
+// The prefix of a Bulgarian VAT number before the ЕИК, typed in either case.
+const BG_PREFIX = /^bg/i;
+
+// The ЕИК a search text is when it is a whole one with the right check digit: 9 or 13 digits, with or without „BG“
+// before them (INV-228 К2); null for any other text.
+function wholeEikOf(text: string): string | null {
+  const eik = text.replace(BG_PREFIX, '');
+  return isValidEik(eik) ? eik : null;
+}
+
+// The row of a company of VIES: its name with the tag „от VIES“ and its VAT number on the right (the sketch 1-eik-vies).
+function viesOptionOf(found: EikFound, company: ViesCompany): ComboboxOption {
+  return { value: `vies:${found.eik}`, label: company.name, description: found.vatNumber ?? found.eik, tag: t('counterparties.fromVies') };
 }
 
 export function pickedOf(c: Counterparty): PickedCounterparty {
@@ -41,23 +60,50 @@ function optionOf(c: PickedCounterparty): ComboboxOption {
 // list at once (INV-227 К1, К6): „+ Добави нов контрагент“ first, the saved counterparties of the company under it, by
 // name. What is typed searches them by name, the name in Latin, ЕИК or VAT number as the list „Контрагенти“ does (the
 // server searches; „klient“ finds „Клиент Едно ООД“, К2, К3), and „+ Добави нов контрагент“ hands the text to the form,
-// which adds the counterparty in a block in place of the field (INV-226 К1, К2: no window, no page).
-export function CounterpartyPicker({ companyId, label, value, onChange, name = 'counterparty', error, onAddNew }: CounterpartyPickerProps) {
+// which adds the counterparty in a block in place of the field (INV-226 К1, К2: no window, no page). A whole ЕИК that
+// no saved counterparty has is asked from VIES at once, and the company VIES knows is a row with the tag „от VIES“
+// (INV-228 К2–К4); chosen, it opens the block filled with what VIES gave.
+export function CounterpartyPicker({ companyId, label, value, onChange, name = 'counterparty', error, onAddNew, onFromVies }: CounterpartyPickerProps) {
   // The counterparties of the last search, by id: the list gives back only the id of the chosen one.
   const found = useRef(new Map<string, PickedCounterparty>());
+  // The company of VIES of the last search, by the value of its row.
+  const fromVies = useRef(new Map<string, EikFound>());
+  // The ЕИК asked from VIES now: „Търся във VIES…“ shows only then, never for a saved one (К2, К3).
+  const [askingVies, setAskingVies] = useState<string | null>(null);
 
   async function search(query: string, signal?: AbortSignal): Promise<readonly ComboboxOption[]> {
-    const items = (await searchCounterparties(companyId, query, signal)).map(pickedOf);
+    const saved = await searchCounterparties(companyId, query, signal);
+    const items = saved.map(pickedOf);
     found.current = new Map(items.map((item) => [item.id, item]));
-    return items.map(optionOf);
+    fromVies.current = new Map();
+    const options = items.map(optionOf);
+    const eik = wholeEikOf(query);
+    // К3: the ЕИК of a saved counterparty (or its VAT number) is that counterparty alone; VIES is not asked.
+    if (eik === null || saved.some((c) => c.eik === eik || c.vatNumber === vatNumberOf(eik))) return options;
+    setAskingVies(eik);
+    // К4: a wrong ЕИК, one VIES has no name for, and a VIES that does not answer give no row.
+    const answer = await findEik(eik, signal).finally(() => setAskingVies((asked) => (asked === eik ? null : asked)));
+    const company = answer === null ? null : viesCompanyOf(answer);
+    if (answer === null || company === null) return options;
+    const row = viesOptionOf(answer, company);
+    fromVies.current = new Map([[row.value, answer]]);
+    return [...options, row];
+  }
+
+  function choose(option: ComboboxOption | null): void {
+    const company = option === null ? undefined : fromVies.current.get(option.value);
+    if (company !== undefined) onFromVies(company);
+    else onChange(option === null ? null : (found.current.get(option.value) ?? null));
   }
 
   return (
     <FormField name={name} label={label} error={error}>
       <Combobox
         value={value === null ? null : optionOf(value)}
-        onChange={(option) => onChange(option === null ? null : (found.current.get(option.value) ?? null))}
+        onChange={choose}
         search={search}
+        pendingLabel={askingVies === null ? undefined : t('counterparties.checking')}
+        activeIfOne={(query) => wholeEikOf(query) !== null}
         listOnClick
         addRow={{ label: () => t('counterparties.addNew'), onSelect: onAddNew }}
         emptyLabel={t('counterparties.noneSaved')}

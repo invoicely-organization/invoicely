@@ -259,9 +259,6 @@ export const issuedInvoiceLineSchema = issuedInvoiceLineInputSchema.extend({
 });
 export type IssuedInvoiceLine = z.infer<typeof issuedInvoiceLineSchema>;
 
-// Whether the invoice has its PDF: a draft has none; an issued one waits for it, then has it (К6).
-export const INVOICE_PDF_STATES = ['none', 'pending', 'ready'] as const;
-
 // An invoice in an answer.
 export const issuedInvoiceSchema = z.object({
   id: uuidSchema,
@@ -286,7 +283,6 @@ export const issuedInvoiceSchema = z.object({
   vatPeriod: periodSchema.nullable(),
   issuedAt: momentSchema.nullable(),
   issuedBy: userRefSchema.nullable(),
-  pdf: z.enum(INVOICE_PDF_STATES),
   version: versionSchema,
 });
 export type IssuedInvoice = z.infer<typeof issuedInvoiceSchema>;
@@ -318,11 +314,12 @@ export type IssuedInvoicesQuery = z.infer<typeof issuedInvoicesQuerySchema>;
 
 export const issuedInvoiceParamsSchema = companyParamsSchema.extend({ invoiceId: uuidSchema });
 
-// The PDF of an issued invoice (К6): still being made, or a signed address valid for 5 minutes (ADR-002 §13).
-export const issuedInvoicePdfSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('pending') }),
-  z.object({ status: z.literal('ready'), url: z.url(), expiresAt: momentSchema }),
-]);
+// The PDF of an issued invoice, made at the click from the snapshots of the invoice (INV-228 К6): the name of the
+// file and its bytes in base64, so the answer is JSON like every other one of the contract.
+export const issuedInvoicePdfSchema = z.object({
+  fileName: z.string().regex(/^faktura-\d{10}\.pdf$/),
+  contentBase64: z.base64(),
+});
 export type IssuedInvoicePdf = z.infer<typeof issuedInvoicePdfSchema>;
 
 const INVOICES = '/companies/{companyId}/issued-invoices';
@@ -427,5 +424,5 @@ export const getIssuedInvoicePdf = {
   idempotencyKey: false,
   params: issuedInvoiceParamsSchema,
   response: issuedInvoicePdfSchema,
-  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'NOT_ISSUED', 'STORAGE_NOT_CONFIGURED'],
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'NOT_ISSUED'],
 } as const satisfies ApiRoute;
