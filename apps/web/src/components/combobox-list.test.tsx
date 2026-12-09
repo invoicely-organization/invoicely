@@ -170,6 +170,27 @@ describe('INV-227: the list at a click and the add row', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  test('К5: the add row takes the text typed at once, with Enter or a click before its search has run', async () => {
+    const onAdd = vi.fn<(query: string) => void>();
+    render(<Picker search={searchOf(ALL)} onAdd={onAdd} />);
+    const field = screen.getByRole('combobox');
+    field.focus();
+    await click(field);
+    await key(field, 'ArrowDown');
+    expect(screen.getByRole('option', { name: 'Добави нов контрагент' }).getAttribute('aria-selected')).toBe('true');
+    await act(async () => {
+      fireEvent.change(field, { target: { value: '999000113' } });
+    });
+    await key(field, 'Enter'); // under 300 ms after the last letter: no search for it yet
+    expect(onAdd).toHaveBeenLastCalledWith('999000113'); // К5: „написаното в полето влиза в ЕИК“
+    await click(field);
+    await act(async () => {
+      fireEvent.change(field, { target: { value: '999000145' } });
+    });
+    await click(screen.getByRole('option', { name: 'Добави нов контрагент' }));
+    expect(onAdd).toHaveBeenLastCalledWith('999000145');
+  });
+
   test('К8: in a line the add row is „Нов продукт или услуга“, then „Нов: „…““ with what is typed, and its note', async () => {
     const products: readonly ComboboxOption[] = [
       { value: '0193a2c4-7d1e-7a10-9b2f-3c4d5e6f7aa1', label: 'Консултантски услуги', description: 'час · 100,00 €' },

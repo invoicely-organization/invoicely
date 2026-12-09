@@ -16,7 +16,7 @@ import { MARIA, salesFirm } from '../support/issued-invoices';
 import type { Kantora, KantoraOptions } from '../support/kantora';
 import { createProduct, listProducts, productsOfAnswer } from '../support/products';
 import { accessToken } from '../support/registration';
-import { button, heading, invoiceHeading, issueQuestion, lineOf, logInAs, newInvoiceUrl, S, salesUrl } from '../support/sales-screens';
+import { button, heading, invoiceHeading, issueQuestion, lineOf, logInAs, S, salesUrl } from '../support/sales-screens';
 import { expect, test } from '../support/test';
 
 test.describe.configure({ mode: 'parallel' });
@@ -72,7 +72,11 @@ async function expectOptions(page: Page, names: readonly (string | RegExp)[]): P
   for (const [i, name] of names.entries()) await expect(options.nth(i)).toHaveAccessibleName(name);
 }
 
-// К12: no window, and the one orange button of the form is „Издай“.
+// К12: no window, and the one orange button of the form is „Издай“. The clicks to an issued invoice are counted as
+// the approved board counts them („издадена фактура = 3 клика (с нов контрагент 4)“): the actions of the path,
+// „Нова фактура“, „+ Добави нов контрагент“, „Издай“ and „Издай“ in the question. A click in a field and a choice from
+// its list fill the form and are not counted, nor the branches a test walks on the way (searches, Esc, the „Издай“ of
+// К10). Each counted click is marked „К12: click N“, 3 with a saved counterparty and 4 with a new one.
 async function noWindowOneAction(page: Page): Promise<void> {
   await expect(windows(page)).toHaveCount(0);
   expect(await orangeButtons(main(page))).toEqual([S.issue]);
@@ -100,7 +104,8 @@ test('К1, К2, К3, К6, К7, К8, К10, К11, К12: контрагентът �
   test.setTimeout(180_000);
   const s = await firmWithLists(kantora);
   await logInAs(page, s);
-  await page.goto(newInvoiceUrl(s.companyId));
+  await page.goto(salesUrl(s.companyId));
+  await main(page).getByRole('link', { name: S.newInvoice, exact: true }).click(); // К12: click 1
   await expect(heading(page, S.newInvoice)).toBeVisible();
 
   await test.step('К7: формата вече има един празен ред: „Пиши какво продаваш“, 1, „бр.“', async () => {
@@ -192,10 +197,10 @@ test('К1, К2, К3, К6, К7, К8, К10, К11, К12: контрагентът �
 
   await test.step('К10, К12: непипнатият трети ред се пропуска; „Издай“ и „Издай“: фактура 0000000150 за 180,00 €', async () => {
     await noWindowOneAction(page);
-    await button(page, S.issue).click();
+    await button(page, S.issue).click(); // К12: click 2
     await expect(issueQuestion(page)).toContainText(S.question('0000000150', 'Клиент Едно ООД', '180,00 €'));
     await expect(lineOf(page, 3)).toHaveCount(0);
-    await issueQuestion(page).getByRole('button', { name: S.issue, exact: true }).click();
+    await issueQuestion(page).getByRole('button', { name: S.issue, exact: true }).click(); // К12: click 3
     await expect(invoiceHeading(page, '0000000150')).toBeVisible({ timeout: 15_000 });
     const products = productsOfAnswer(await listProducts(s.token, s.companyId)).map((p) => p.name);
     expect(products).toEqual(['Консултантски услуги', 'Лаптоп', 'Обучение', 'Обучение по AI']); // К8: the new one is in „Продукти и услуги“

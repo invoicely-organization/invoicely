@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
 import { ChevronDownIcon, PlusIcon } from 'lucide-react';
-import { Button } from './button';
 import { Input } from './input';
 import { cn } from './utils';
 import { t } from '../i18n/t';
@@ -13,11 +12,11 @@ export interface ComboboxOption {
 
 /** The first row of the list, always there while it is open: „+ Добави нов контрагент“ (INV-227 К1, К2, К8). */
 export interface ComboboxAddRow {
-  /** Its text for the text searched, e.g. „Нов: „Обучение по AI““; the text is empty at a click in an empty field. */
+  /** Its text for the text typed, e.g. „Нов: „Обучение по AI““; the text is empty at a click in an empty field. */
   readonly label: (query: string) => string;
   /** Said after it, quieter, e.g. „влиза в „Продукти и услуги“ при издаване“. */
   readonly note?: ((query: string) => string) | undefined;
-  /** Chosen with the mouse or Enter, with the text searched. */
+  /** Chosen with the mouse or Enter, with the text typed, even before its search has answered (INV-227 К5). */
   readonly onSelect: (query: string) => void;
 }
 
@@ -26,10 +25,6 @@ export interface ComboboxProps {
   readonly onChange: (option: ComboboxOption | null) => void;
   /** Called 300 ms after the last letter; the previous call is aborted through `signal`. */
   readonly search: (query: string, signal?: AbortSignal) => Promise<readonly ComboboxOption[]>;
-  /** "Добави нов" under "Няма резултати", with the text typed so far. */
-  readonly onAddNew?: ((query: string) => void) | undefined;
-  /** The text of that button when the list says what is added, e.g. „Добави нов контрагент“. */
-  readonly addNewLabel?: string | undefined;
   /** The line of an empty search with the text typed, e.g. „Няма контрагент „999000113““; else „Няма резултати“. */
   readonly noResultsLabel?: ((query: string) => string) | undefined;
   /**
@@ -38,14 +33,12 @@ export interface ComboboxProps {
    */
   readonly text?: string | undefined;
   readonly onTextChange?: ((text: string) => void) | undefined;
-  /** Said under the suggestions, e.g. what becomes of the text typed when none is chosen. */
-  readonly hint?: string | undefined;
   /**
    * The list drops at a click in the field, before any letter, and at the arrows (INV-227 К1, К6, К8): with the text
    * typed, or all when the field is empty or shows the chosen option. Without it the list waits for a letter.
    */
   readonly listOnClick?: boolean | undefined;
-  /** The first row of the list, in place of „Добави нов“ under „Няма резултати“. */
+  /** The first row of the list, above the saved ones. */
   readonly addRow?: ComboboxAddRow | undefined;
   /** Under the add row when the empty search finds nothing, e.g. „Още няма записани контрагенти“ (INV-227 К4, К9). */
   readonly emptyLabel?: string | undefined;
@@ -77,7 +70,7 @@ type Results =
 // arrows and Enter, or with the mouse; Esc closes the list. With `listOnClick` the list drops at a click, with `addRow`
 // its first row adds a new one (INV-227).
 export function Combobox(props: ComboboxProps) {
-  const { value, onChange, search, onAddNew, onTextChange, addRow, listOnClick = false } = props;
+  const { value, onChange, search, onTextChange, addRow, listOnClick = false } = props;
   const freeText = onTextChange !== undefined;
   const listId = useId();
   const [ownText, setOwnText] = useState(value?.label ?? '');
@@ -136,12 +129,15 @@ export function Combobox(props: ComboboxProps) {
     );
   };
 
+  // The text typed, or nothing while the field shows the chosen option.
+  const typed = !freeText && value !== null ? '' : text.trim();
+
   // INV-227 К1, К6: the list at once, for the text typed, or all of it when the field is empty or shows the choice; a
   // click after a failed search asks again.
   const openList = () => {
     if (!listOnClick || results.kind === 'options' || results.kind === 'loading') return;
     clearTimeout(timer.current);
-    runSearch(!freeText && value !== null ? '' : text.trim());
+    runSearch(typed);
   };
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -171,9 +167,10 @@ export function Combobox(props: ComboboxProps) {
   const addRows = addRow !== undefined && expanded ? 1 : 0;
   const rowCount = addRows + options.length;
 
+  // The text typed now, not the one last searched: Enter right after typing comes before the search (INV-227 К5).
   const selectAdd = () => {
     close();
-    addRow?.onSelect(query);
+    addRow?.onSelect(typed);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -200,7 +197,7 @@ export function Combobox(props: ComboboxProps) {
     }
   };
 
-  // The list closes when the focus leaves the combobox ("Добави нов" is inside it).
+  // The list closes when the focus leaves the combobox.
   const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
     close();
@@ -256,8 +253,8 @@ export function Combobox(props: ComboboxProps) {
               >
                 <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
                 <span>
-                  {addRow.label(query)}
-                  {addRow.note !== undefined && <span className="text-sm font-normal text-muted-foreground">{` · ${addRow.note(query)}`}</span>}
+                  {addRow.label(typed)}
+                  {addRow.note !== undefined && <span className="text-sm font-normal text-muted-foreground">{` · ${addRow.note(typed)}`}</span>}
                 </span>
               </li>
             )}
@@ -295,7 +292,6 @@ export function Combobox(props: ComboboxProps) {
               {status}
             </p>
           )}
-          {props.hint !== undefined && <p className="mt-1 border-t px-2.5 pt-2 pb-1 text-sm text-muted-foreground">{props.hint}</p>}
         </div>
       )}
       {addRow === undefined && (results.kind === 'none' || results.kind === 'failed') && (
@@ -303,25 +299,6 @@ export function Combobox(props: ComboboxProps) {
           <p role="status" className="px-2.5 py-1.5 text-muted-foreground">
             {results.kind === 'failed' ? t('form.searchFailed') : (props.noResultsLabel?.(text.trim()) ?? t('form.noResults'))}
           </p>
-          {results.kind === 'none' && onAddNew !== undefined && (
-            <div className="flex flex-col border-t pt-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="justify-start"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  const query = text.trim();
-                  close();
-                  onAddNew(query);
-                }}
-              >
-                <PlusIcon aria-hidden="true" />
-                {props.addNewLabel ?? t('form.addNew')}
-              </Button>
-            </div>
-          )}
         </div>
       )}
     </div>

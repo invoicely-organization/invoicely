@@ -27,6 +27,18 @@ test('К13: the street is before „№“ and the number after it, up to „о�
     city: 'СОФИЯ',
     postalCode: '1766',
   });
+  expect(addressPartsOf(' жк ж.к. Банишора ул. Скопие  №1А обл.СОФИЯ, гр.СОФИЯ 1233')).toEqual({
+    street: 'жк ж.к. Банишора ул. Скопие',
+    streetNumber: '1А',
+    city: 'СОФИЯ',
+    postalCode: '1233',
+  });
+  expect(addressPartsOf('Тодор Александров  №117 обл.СОФИЯ, гр.СОФИЯ 1303')).toEqual({
+    street: 'Тодор Александров',
+    streetNumber: '117',
+    city: 'СОФИЯ',
+    postalCode: '1303',
+  });
   expect(addressPartsOf('ул. Тестова  №5 ет.2 обл.СОФИЯ, гр.СОФИЯ 1000')).toEqual({ street: 'ул. Тестова', streetNumber: '5 ет.2', city: 'СОФИЯ', postalCode: '1000' });
 });
 
