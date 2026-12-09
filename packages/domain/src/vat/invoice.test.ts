@@ -2,7 +2,7 @@
 // (К3: 1 200,00 €, 240,00 €, 1 440,00 €) and of the law (ЗДДС чл. 113, ал. 4: five days from the tax event), written
 // by hand.
 import { describe, expect, test } from 'vitest';
-import { invoiceTotals, invoiceVatPeriod, lateInvoiceDays, missingRecipientInvoiceData } from './index.ts';
+import { invoiceAccountingPeriod, invoiceTotals, invoiceVatPeriod, lateInvoiceDays, missingRecipientInvoiceData } from './index.ts';
 
 const STANDARD = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c51';
 const REDUCED = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c52';
@@ -82,5 +82,12 @@ describe('К11: the data of the recipient an invoice carries (ЗДДС чл. 114
 
   test('К11: blank is missing', () => {
     expect(missingRecipientInvoiceData({ name: ' ', street: 'ул. Тестова', city: '' })).toEqual(['name', 'city']);
+  });
+});
+
+describe('invoiceAccountingPeriod: the accounting month of an issued invoice', () => {
+  test('it is the month of the tax event, also for an invoice issued in the next month', () => {
+    expect(invoiceAccountingPeriod('2026-11-30')).toBe('2026-11');
+    expect(invoiceAccountingPeriod('2026-10-31')).toBe('2026-10');
   });
 });

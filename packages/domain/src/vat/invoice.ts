@@ -74,6 +74,11 @@ export function invoiceVatPeriod(issueDate: LocalDate, taxEventDate: LocalDate):
   return date.slice(0, 7);
 }
 
+// The accounting month of an issued invoice: the month of its tax event, when the income is earned.
+export function invoiceAccountingPeriod(taxEventDate: LocalDate): YearMonth {
+  return taxEventDate.slice(0, 7);
+}
+
 // The data of the recipient an invoice carries (ЗДДС чл. 114, ал. 1, т. 7: "име и адрес на получателя по
 // доставката"), in the order a message names them.
 const RECIPIENT_FIELDS = ['name', 'street', 'city'] as const;

@@ -2,7 +2,7 @@
 // quantity times the price of a unit, rounded to the cent with the half away from zero; the VAT of a line is its value
 // times the rate. The numbers are worked out by hand here, never with the functions under test.
 import { describe, expect, test } from 'vitest';
-import { formatCents, lineNetCents, sumCents, vatCentsOf } from './index.ts';
+import { formatCents, formatRateBp, lineNetCents, sumCents, vatCentsOf } from './index.ts';
 
 describe('К3: the value of a line is quantity times unit price, to the cent', () => {
   test('К3: 10 × 100 is 1 000,00 € and 1 × 200 is 200,00 € (the lines of the criterion)', () => {
@@ -88,5 +88,23 @@ describe('formatCents: a sum as an issued document prints it (INV-219 К6)', () 
 
   test('a number that is not whole cents is refused', () => {
     expect(() => formatCents(1.5)).toThrow();
+  });
+});
+
+describe('formatRateBp: a rate as a document prints it', () => {
+  test('2000 is "20%", 900 is "9%", 0 is "0%"', () => {
+    expect(formatRateBp(2000)).toBe('20%');
+    expect(formatRateBp(900)).toBe('9%');
+    expect(formatRateBp(0)).toBe('0%');
+  });
+
+  test('a rate with a fraction keeps it: 950 is "9,5%", 925 is "9,25%"', () => {
+    expect(formatRateBp(950)).toBe('9,5%');
+    expect(formatRateBp(925)).toBe('9,25%');
+  });
+
+  test('a negative or a broken rate is refused', () => {
+    expect(() => formatRateBp(-100)).toThrow();
+    expect(() => formatRateBp(20.5)).toThrow();
   });
 });

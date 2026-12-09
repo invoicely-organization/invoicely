@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
-import { formatCents } from '@invoicely/domain/money';
+import { formatCents, formatRateBp } from '@invoicely/domain/money';
 import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, UNITS, type UnitCode, bgDate } from '@invoicely/shared';
 
 // The PDF of an issued invoice (INV-219 К6; ЗДДС чл. 114, ал. 1: what an invoice carries), drawn with pdfkit and the
@@ -86,12 +86,9 @@ function unitPriceText(value: string): string {
   return `${whole},${fraction.padEnd(2, '0')}`;
 }
 
-// 2000 is "20%", 950 is "9,5%"; a supply without a rate prints none.
+// A supply without a rate prints none.
 function rateText(rateBp: number | null): string {
-  if (rateBp === null) return '';
-  const hundredths = rateBp % 100;
-  const fraction = hundredths === 0 ? '' : `,${String(hundredths).padStart(2, '0').replace(/0$/, '')}`;
-  return `${Math.trunc(rateBp / 100)}${fraction}%`;
+  return rateBp === null ? '' : formatRateBp(rateBp);
 }
 
 function unitText(code: UnitCode): string {

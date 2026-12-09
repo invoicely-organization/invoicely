@@ -63,3 +63,11 @@ export function formatCents(value: number): string {
   const euros = digits.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ' ');
   return `${value < 0 ? '-' : ''}${euros},${digits.slice(-2)}`;
 }
+
+// A rate in basis points as a document and a screen print it: 2000 is "20%", 950 is "9,5%".
+export function formatRateBp(rateBp: number): string {
+  if (!Number.isSafeInteger(rateBp) || rateBp < 0) throw new Error(`Not a rate in basis points: ${rateBp}`);
+  const hundredths = rateBp % 100;
+  const fraction = hundredths === 0 ? '' : `,${String(hundredths).padStart(2, '0').replace(/0$/, '')}`;
+  return `${Math.trunc(rateBp / 100)}${fraction}%`;
+}
