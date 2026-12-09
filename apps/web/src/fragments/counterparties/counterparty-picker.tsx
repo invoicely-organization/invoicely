@@ -20,6 +20,8 @@ interface CounterpartyPickerProps {
   readonly onChange: (value: PickedCounterparty | null) => void;
   /** The name of the field in that form (the `path` of an error from the api). */
   readonly name?: string;
+  /** The error of the field, e.g. „Избери контрагент“. */
+  readonly error?: string | undefined;
 }
 
 function pickedOf(c: Counterparty): PickedCounterparty {
@@ -34,7 +36,7 @@ function optionOf(c: PickedCounterparty): ComboboxOption {
 // The choice of a counterparty (INV-223 К14), for „Нова фактура“ and every later form: a field that searches the
 // counterparties of the company by name, ЕИК or VAT number as the list does (the server searches; „кун“ finds „Kunde“),
 // chosen with the arrows and Enter. With no results „Добави нов контрагент“ leads to „Нов контрагент“.
-export function CounterpartyPicker({ companyId, label, value, onChange, name = 'counterparty' }: CounterpartyPickerProps) {
+export function CounterpartyPicker({ companyId, label, value, onChange, name = 'counterparty', error }: CounterpartyPickerProps) {
   const navigate = useNavigate();
   // The counterparties of the last search, by id: the list gives back only the id of the chosen one.
   const found = useRef(new Map<string, PickedCounterparty>());
@@ -46,7 +48,7 @@ export function CounterpartyPicker({ companyId, label, value, onChange, name = '
   }
 
   return (
-    <FormField name={name} label={label}>
+    <FormField name={name} label={label} error={error}>
       <Combobox
         value={value === null ? null : optionOf(value)}
         onChange={(option) => onChange(option === null ? null : (found.current.get(option.value) ?? null))}

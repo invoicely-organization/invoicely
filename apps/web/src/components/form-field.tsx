@@ -19,12 +19,15 @@ export interface FormFieldProps {
   readonly label: string;
   readonly hint?: string | undefined;
   readonly error?: string | undefined;
+  /** In a row of a table of fields, under a head that names the columns: the label is kept only for a screen reader
+   * from 768 px (md) up; on a phone, where the head is not shown, it stays. */
+  readonly labelInHead?: boolean | undefined;
   /** The field: it gets `id`, `aria-invalid` and `aria-describedby`. */
   readonly children: ReactElement<FieldChildProps>;
 }
 
 // The label, the field, the hint and the error; the error is tied to the field with aria-describedby (ADR-001 §16).
-export function FormField({ name, label, hint, error, children }: FormFieldProps) {
+export function FormField({ name, label, hint, error, labelInHead = false, children }: FormFieldProps) {
   const id = fieldId(name);
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -39,7 +42,9 @@ export function FormField({ name, label, hint, error, children }: FormFieldProps
   });
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={labelInHead ? 'md:sr-only' : undefined}>
+        {label}
+      </Label>
       {field}
       {hint !== undefined && (
         <p id={hintId} className="text-sm text-muted-foreground">
