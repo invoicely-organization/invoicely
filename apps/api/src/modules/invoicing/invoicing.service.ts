@@ -6,8 +6,7 @@ import {
   type SequenceKind,
   type SetStartNumber,
   START_NUMBER_REQUIRED_MESSAGE,
-  numberAtLeastMessage,
-  numberNotAfterLastMessage,
+  refusedNumberMessage,
   sequenceNumberOf,
   startNumberAlreadySetMessage,
   startNumberTooLowMessage,
@@ -98,17 +97,13 @@ export class InvoicingService {
     // two documents with the same number at once the second reads the number of the first.
     await repository.lockSequence(tx, kind);
     const row = await repository.findSequence(tx, kind);
-    const last = row?.largestKnown ?? null;
-    if (row === null || row.startNumberSetAt === null) {
-      const start = requested === null ? (row?.afterLargestKnown ?? sequenceNumberOf('1')) : sequenceNumberOf(requested);
-      if (last !== null && Number(start) <= Number(last)) throw numberNotAfterLast(numberNotAfterLastMessage(last));
-      if (!(await this.start(tx, kind, row, Number(start), at))) throw new Error(CHANGED_UNDER_LOCK);
-    } else if (requested !== null && Number(requested) < Number(row.afterCounter)) {
-      // After the last issued number when the next one follows it, else (a start number above every known number) at
-      // least the next one.
-      const follows = last !== null && Number(last) + 1 === Number(row.afterCounter);
-      throw numberNotAfterLast(follows ? numberNotAfterLastMessage(last) : numberAtLeastMessage(row.afterCounter));
-    }
+    const started = row !== null && row.startNumberSetAt !== null;
+    // The first number the sequence can give: the next one, or, before the first document, the one after every known.
+    const next = started ? row.afterCounter : (row?.afterLargestKnown ?? sequenceNumberOf('1'));
+    const refusal = requested === null ? null : refusedNumberMessage(row?.largestKnown ?? null, next, requested);
+    if (refusal !== null) throw numberNotAfterLast(refusal);
+    // The first invoice starts the sequence with its number, or with the suggestion when none is written.
+    if (!started && !(await this.start(tx, kind, row, Number(requested ?? next), at))) throw new Error(CHANGED_UNDER_LOCK);
     const number =
       requested === null
         ? await repository.takeNextNumber(tx, kind, at)

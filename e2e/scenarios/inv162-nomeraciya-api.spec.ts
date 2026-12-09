@@ -12,10 +12,9 @@ import { accessToken } from '../support/registration';
 import { createCompany, FIRMA_A, FIRMA_B, FIRMA_V } from '../support/companies';
 import { errorOf, expectContract, inCompanyTx, loggableCompanyOwner } from '../support/counterparties';
 import {
-  bgDay, expectAppError, getSequences, invoicingService, issuedNumbersOf, KINDS, patchStartNumber, seedExternalNumber,
+  bgDay, expectAppError, getSequences, invoicingQueries, invoicingService, issuedNumbersOf, KINDS, patchStartNumber, seedExternalNumber,
   SEQ, sequenceOf, sequenceRowsOf, sequencesOf, setStartNumber, UNSET,
 } from '../support/sequences';
-import * as invoicingQueries from '../../apps/api/src/modules/invoicing/invoicing.queries.ts';
 
 test.skip(!isLocal, 'local stack only');
 
@@ -128,8 +127,8 @@ test('К4: with the number 151 known to the sequence a start number of 151 or 10
 
   // The largest number of the sequence with its document, for the check of the order of the dates (ADR-009 §7).
   const last = await inCompanyTx(m.userId, m.companyId, async (tx) => ({
-    invoice: await invoicingQueries.lastIssued(tx, 'invoice'),
-    protocol: await invoicingQueries.lastIssued(tx, 'protocol_117'),
+    invoice: await invoicingQueries().lastIssued(tx, 'invoice'),
+    protocol: await invoicingQueries().lastIssued(tx, 'protocol_117'),
   }));
   expect(last).toEqual({ invoice: { number: '0000000151', documentId: null }, protocol: null });
 
@@ -180,7 +179,7 @@ test('К7: takeNumber after the start number 150 gives 0000000150, then 00000001
   expect(taken).toEqual(['0000000150', '0000000151']); // К7
   expect((await sequenceRowsOf(m.companyId))[0]?.lastNumber).toBe(151);
 
-  const sequence = await inCompanyTx(m.userId, m.companyId, (tx) => invoicingQueries.getSequence(tx, 'invoice'));
+  const sequence = await inCompanyTx(m.userId, m.companyId, (tx) => invoicingQueries().getSequence(tx, 'invoice'));
   expect(sequence).toEqual(await sequenceOf(m.token, m.companyId, 'invoice')); // the same sequence GET /sequences gives
   expect(sequence).toMatchObject({ kind: 'invoice', nextNumber: '0000000152' });
 
@@ -190,7 +189,7 @@ test('К7: takeNumber after the start number 150 gives 0000000150, then 00000001
   await seedExternalNumber(m.firmaB, m.userId, 'invoice', 151);
   await expectAppError(inCompanyTx(m.userId, m.firmaB, (tx) => invoicing.takeNumber(tx, 'invoice')), required);
   expect(await sequenceRowsOf(m.firmaB)).toMatchObject([{ kind: 'invoice', lastNumber: 0, startNumberSetAt: null }]);
-  expect(await inCompanyTx(m.userId, m.firmaB, (tx) => invoicingQueries.getSequence(tx, 'sales_report'))).toEqual({ kind: 'sales_report', ...UNSET, version: 1 });
+  expect(await inCompanyTx(m.userId, m.firmaB, (tx) => invoicingQueries().getSequence(tx, 'sales_report'))).toEqual({ kind: 'sales_report', ...UNSET, version: 1 });
 });
 
 test('К8: two transactions that take a number at once get 150 and 151; the number of a transaction that is rolled back is given again', async ({ kantora }) => {

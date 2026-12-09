@@ -17,6 +17,7 @@ import process from 'node:process';
 import { expect } from '@playwright/test';
 import type * as ClockFile from '../../apps/api/src/common/clock/clock.ts';
 import type * as DatabaseFile from '../../apps/api/src/common/db/database.ts';
+import type * as InvoicingQueriesFile from '../../apps/api/src/modules/invoicing/invoicing.queries.ts';
 import type * as InvoicingServiceFile from '../../apps/api/src/modules/invoicing/invoicing.service.ts';
 import { call, type Answer } from './companies';
 import { expectContract } from './counterparties';
@@ -154,6 +155,12 @@ export function invoicingService(): InvoicingServiceFile.InvoicingService {
   const { Database } = apiBuild<typeof DatabaseFile>('common/db/database.js');
   const { Clock } = apiBuild<typeof ClockFile>('common/clock/clock.js');
   return new InvoicingService(new Database(dbUrl(), 0), new Clock(false));
+}
+
+// The queries of module invoicing from the build too: since INV-226 they read the dates of issue through module
+// documents, whose Nest classes Playwright cannot load from the source.
+export function invoicingQueries(): typeof InvoicingQueriesFile {
+  return apiBuild<typeof InvoicingQueriesFile>('modules/invoicing/invoicing.queries.js');
 }
 
 // What a refused takeNumber throws: the AppError of the api (code, status, message).

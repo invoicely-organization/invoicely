@@ -88,6 +88,16 @@ export function skippedNumbers(nextNumber: string | null, requested: string): { 
   return { from: nextNumber, to: sequenceNumberOf(String(before)) };
 }
 
+// Why a number written in an invoice is refused (INV-226 К15), or null when it may be taken: it may not be before
+// `nextNumber`, the first number the sequence can give. The message names the last issued number when the next one
+// follows it, else (a start number above every known number) the next one. The api refuses with it; the form says it
+// before it asks.
+export function refusedNumberMessage(lastNumber: string | null, nextNumber: string, requested: string): string | null {
+  if (Number(requested) >= Number(nextNumber)) return null;
+  const follows = lastNumber !== null && Number(lastNumber) + 1 === Number(nextNumber);
+  return follows ? numberNotAfterLastMessage(lastNumber) : numberAtLeastMessage(nextNumber);
+}
+
 // The three sequences of the company, always in the order invoice, protocol_117, sales_report.
 export const listSequences = {
   name: 'listSequences',

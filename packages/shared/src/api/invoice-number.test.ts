@@ -7,6 +7,7 @@ import {
   numberAtLeastMessage,
   numberNotAfterLastMessage,
   numberSequenceSchema,
+  refusedNumberMessage,
   sequenceNumberOf,
   skippedNumbers,
 } from './sequences.ts';
@@ -53,6 +54,21 @@ describe('К15: a number not after the last one', () => {
   test('К15: „Номерът трябва да е след последния издаден 0000000032“', () => {
     expect(numberNotAfterLastMessage('0000000032')).toBe('Номерът трябва да е след последния издаден 0000000032');
     expect(numberAtLeastMessage('0000000150')).toBe('Номерът трябва да е поне 0000000150');
+  });
+
+  test('К15: after the last 0000000032, 30, 32 and 0000000032 are refused, 33 and 40 are taken', () => {
+    const after32 = 'Номерът трябва да е след последния издаден 0000000032';
+    expect(refusedNumberMessage('0000000032', '0000000033', '30')).toBe(after32);
+    expect(refusedNumberMessage('0000000032', '0000000033', '32')).toBe(after32);
+    expect(refusedNumberMessage('0000000032', '0000000033', '0000000032')).toBe(after32);
+    expect(refusedNumberMessage('0000000032', '0000000033', '33')).toBeNull();
+    expect(refusedNumberMessage('0000000032', '0000000033', '40')).toBeNull();
+  });
+
+  test('К15: with the start number 150 above every issued number, 100 is refused with „Номерът трябва да е поне 0000000150“', () => {
+    expect(refusedNumberMessage(null, '0000000150', '100')).toBe('Номерът трябва да е поне 0000000150');
+    expect(refusedNumberMessage('0000000032', '0000000150', '100')).toBe('Номерът трябва да е поне 0000000150');
+    expect(refusedNumberMessage(null, '0000000150', '150')).toBeNull();
   });
 
   test('К15: „Издай“ answers 422 NUMBER_NOT_AFTER_LAST and no more START_NUMBER_REQUIRED', () => {
