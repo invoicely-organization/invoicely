@@ -10386,6 +10386,17 @@
                         }
                       ]
                     },
+                    "requestedNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{10}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "counterpartyId": {
                       "anyOf": [
                         {
@@ -10816,6 +10827,7 @@
                     "id",
                     "status",
                     "number",
+                    "requestedNumber",
                     "counterpartyId",
                     "counterparty",
                     "issuer",
@@ -11044,6 +11056,18 @@
                         "vatTreatmentId"
                       ]
                     }
+                  },
+                  "requestedNumber": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?=\\d*[1-9])\\d{1,10}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -11113,6 +11137,17 @@
                       ]
                     },
                     "number": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{10}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "requestedNumber": {
                       "anyOf": [
                         {
                           "type": "string",
@@ -11553,6 +11588,7 @@
                     "id",
                     "status",
                     "number",
+                    "requestedNumber",
                     "counterpartyId",
                     "counterparty",
                     "issuer",
@@ -11709,6 +11745,17 @@
                         }
                       ]
                     },
+                    "requestedNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{10}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "counterpartyId": {
                       "anyOf": [
                         {
@@ -12139,6 +12186,7 @@
                     "id",
                     "status",
                     "number",
+                    "requestedNumber",
                     "counterpartyId",
                     "counterparty",
                     "issuer",
@@ -12378,6 +12426,18 @@
                       ]
                     }
                   },
+                  "requestedNumber": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?=\\d*[1-9])\\d{1,10}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 1,
@@ -12462,6 +12522,17 @@
                       ]
                     },
                     "number": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{10}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "requestedNumber": {
                       "anyOf": [
                         {
                           "type": "string",
@@ -12902,6 +12973,7 @@
                     "id",
                     "status",
                     "number",
+                    "requestedNumber",
                     "counterpartyId",
                     "counterparty",
                     "issuer",
@@ -12977,7 +13049,7 @@
             }
           },
           "422": {
-            "description": "START_NUMBER_REQUIRED, INVOICE_DATE_OUT_OF_ORDER, COUNTERPARTY_DATA_MISSING, ISSUER_DATA_MISSING",
+            "description": "NUMBER_NOT_AFTER_LAST, INVOICE_DATE_OUT_OF_ORDER, COUNTERPARTY_DATA_MISSING, ISSUER_DATA_MISSING",
             "content": {
               "application/json": {
                 "schema": {
@@ -13561,6 +13633,18 @@
                         "vatTreatmentId"
                       ]
                     }
+                  },
+                  "requestedNumber": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?=\\d*[1-9])\\d{1,10}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -15268,6 +15352,18 @@
                               }
                             ]
                           },
+                          "lastIssueDate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "nextNumber": {
                             "anyOf": [
                               {
@@ -15300,6 +15396,7 @@
                           "kind",
                           "startNumberSetAt",
                           "lastNumber",
+                          "lastIssueDate",
                           "nextNumber",
                           "suggestedStartNumber",
                           "version"
@@ -15457,6 +15554,18 @@
                         }
                       ]
                     },
+                    "lastIssueDate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "nextNumber": {
                       "anyOf": [
                         {
@@ -15489,6 +15598,7 @@
                     "kind",
                     "startNumberSetAt",
                     "lastNumber",
+                    "lastIssueDate",
                     "nextNumber",
                     "suggestedStartNumber",
                     "version"

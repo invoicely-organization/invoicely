@@ -68,6 +68,7 @@ const SET_SEQUENCE = {
   kind: 'invoice',
   startNumberSetAt: '2026-12-01T08:05:00Z',
   lastNumber: '0000000151',
+  lastIssueDate: '2026-12-01', // INV-226 К18
   nextNumber: '0000000152',
   suggestedStartNumber: null,
   version: 1,
@@ -78,6 +79,7 @@ const UNSET_SEQUENCE = {
   kind: 'invoice',
   startNumberSetAt: null,
   lastNumber: null,
+  lastIssueDate: null, // INV-226 К18
   nextNumber: null,
   suggestedStartNumber: '0000000001',
   version: 1,

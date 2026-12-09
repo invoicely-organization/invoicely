@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SEQUENCE_KINDS } from '../enums.ts';
-import { companyParamsSchema, listOf, momentSchema, versionSchema } from './primitives.ts';
+import { companyParamsSchema, listOf, localDateSchema, momentSchema, versionSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
 // The number sequences of a company and their start number (INV-160; ADR-009 §1, §4; ADR-002 §9 `GET, PATCH
@@ -22,6 +22,21 @@ export function startNumberTooLowMessage(number: string): string {
 // The message of START_NUMBER_REQUIRED, answered by the issuing of a document.
 export const START_NUMBER_REQUIRED_MESSAGE = 'Първо задай началния номер на поредицата';
 
+// The message of NUMBER_NOT_AFTER_LAST (INV-226 К15): the number written in an invoice is the last issued one or
+// before it; `number` is the last issued number, 10 digits.
+export function numberNotAfterLastMessage(number: string): string {
+  return `Номерът трябва да е след последния издаден ${number}`;
+}
+
+// The message of NUMBER_NOT_AFTER_LAST while nothing is issued yet and the start number is set: `number` is the start
+// number, the smallest one a document may take.
+export function numberAtLeastMessage(number: string): string {
+  return `Номерът трябва да е поне ${number}`;
+}
+
+// A number of a sequence has 10 digits with leading zeros (ADR-009 §1).
+const SEQUENCE_NUMBER_DIGITS = 10;
+
 // A number of a sequence in an answer: exactly 10 digits with leading zeros ("0000000151"; ADR-009 §1).
 export const sequenceNumberSchema = z.string().regex(/^\d{10}$/);
 
@@ -38,6 +53,9 @@ export const numberSequenceSchema = z.object({
   startNumberSetAt: momentSchema.nullable(),
   // The last number taken; null while nothing is issued.
   lastNumber: sequenceNumberSchema.nullable(),
+  // The date of issue of the document of the last number (INV-226 К18); null while nothing is issued or when the
+  // number came from elsewhere and has no document here.
+  lastIssueDate: localDateSchema.nullable(),
   // The number the next document gets; null until the start number is set.
   nextNumber: sequenceNumberSchema.nullable(),
   // The largest known number plus one, else "0000000001"; null once the start number is set.
@@ -54,6 +72,21 @@ export const setStartNumberSchema = z.object({
   version: versionSchema,
 });
 export type SetStartNumber = z.infer<typeof setStartNumberSchema>;
+
+/** A number as it is written ("32") as the sequence shows it: "0000000032". */
+export function sequenceNumberOf(number: string): string {
+  return number.padStart(SEQUENCE_NUMBER_DIGITS, '0');
+}
+
+// The numbers a number written in an invoice skips (INV-226 К16): from the next number of the sequence to the one
+// before the written number; null when it skips none, when it is not a number, or when the sequence has no next number
+// yet (the first invoice starts the sequence, К13). A jump is allowed: the missing numbers may be of another program.
+export function skippedNumbers(nextNumber: string | null, requested: string): { from: string; to: string } | null {
+  if (nextNumber === null || !startNumberSchema.safeParse(requested).success) return null;
+  const before = Number(requested) - 1;
+  if (before < Number(nextNumber)) return null;
+  return { from: nextNumber, to: sequenceNumberOf(String(before)) };
+}
 
 // The three sequences of the company, always in the order invoice, protocol_117, sales_report.
 export const listSequences = {

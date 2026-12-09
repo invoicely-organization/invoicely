@@ -19,7 +19,7 @@ const FIRST_NUMBER = '0000000001';
 const companies = new Map<string, Map<SequenceKind, NumberSequence>>();
 
 function unset(kind: SequenceKind): NumberSequence {
-  return { kind, startNumberSetAt: null, lastNumber: null, nextNumber: null, suggestedStartNumber: FIRST_NUMBER, version: 1 };
+  return { kind, startNumberSetAt: null, lastNumber: null, lastIssueDate: null, nextNumber: null, suggestedStartNumber: FIRST_NUMBER, version: 1 };
 }
 
 function sequencesOf(companyId: string): Map<SequenceKind, NumberSequence> {
@@ -94,6 +94,7 @@ export const sequencesHandlers = [
       kind: current.kind,
       startNumberSetAt: SET_AT,
       lastNumber: null,
+      lastIssueDate: null,
       nextNumber: input.data.startNumber.padStart(10, '0'),
       suggestedStartNumber: null,
       version: current.version + 1,

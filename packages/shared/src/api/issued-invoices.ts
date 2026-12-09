@@ -18,11 +18,11 @@ import {
   versionSchema,
 } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
-import { sequenceNumberSchema } from './sequences.ts';
+import { sequenceNumberSchema, startNumberSchema } from './sequences.ts';
 
 // The issued invoices of a company (INV-219; ADR-009; ADR-003 §7): a draft is saved as it is and has no number; „Издай“
-// gives it the next number of the sequence, the snapshots of the two sides and a PDF, and after that it is not
-// changed. Owned by `invoicing` (ADR-011); the rows are `documents` and `document_lines` of module documents. The
+// gives it the number written in it, when it is after the last one (INV-226), else the next number of the sequence,
+// the snapshots of the two sides and a PDF, and after that it is not changed. Owned by `invoicing` (ADR-011); the rows are `documents` and `document_lines` of module documents. The
 // currency of an invoice is the euro: another currency comes with its own task (INV-173).
 
 export const INVOICE_CURRENCY = 'EUR';
@@ -149,6 +149,9 @@ const invoiceFields = {
   bankAccountId: uuidSchema.nullable(),
   note: z.string().max(INVOICE_NOTE_MAX_LENGTH, INVOICE_NOTE_TOO_LONG_MESSAGE).nullable(),
   lines: z.array(issuedInvoiceLineInputSchema).max(MAX_DOCUMENT_LINES),
+  // The number written in „Фактура №“ (INV-226 К12–К16; ADR-009 §4), 1 to 10 digits; empty or left out: „Издай“ takes
+  // the next number of the sequence. The draft keeps it; whether it is after the last one is checked at „Издай“.
+  requestedNumber: startNumberSchema.nullable().default(null),
 };
 
 // The tax event is not after the issue (an advance payment is its own tax event), the payment term not before it.
@@ -264,6 +267,8 @@ export const issuedInvoiceSchema = z.object({
   id: uuidSchema,
   status: z.enum(ISSUED_DOCUMENT_STATUSES),
   number: sequenceNumberSchema.nullable(),
+  // The number written in the draft, as 10 digits; null when the field is empty (INV-226).
+  requestedNumber: sequenceNumberSchema.nullable(),
   counterpartyId: uuidSchema.nullable(),
   counterparty: invoicePartySchema.nullable(),
   issuer: invoiceIssuerSchema,
@@ -406,7 +411,7 @@ export const issueInvoice = {
     'VERSION_CONFLICT',
     ...IDEMPOTENCY_ERRORS,
     'ALREADY_ISSUED',
-    'START_NUMBER_REQUIRED',
+    'NUMBER_NOT_AFTER_LAST',
     'INVOICE_DATE_OUT_OF_ORDER',
     'COUNTERPARTY_DATA_MISSING',
     'ISSUER_DATA_MISSING',

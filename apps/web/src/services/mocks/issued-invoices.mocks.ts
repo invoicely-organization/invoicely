@@ -17,6 +17,7 @@ import {
   issuedInvoicesQuerySchema,
   lateInvoiceMessage,
   saveIssuedInvoiceSchema,
+  sequenceNumberOf,
   updateIssuedInvoiceSchema,
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
@@ -94,6 +95,7 @@ function draftOf(id: string, version: number, input: SaveIssuedInvoice): IssuedI
     id,
     status: 'draft',
     number: null,
+    requestedNumber: input.requestedNumber === null ? null : sequenceNumberOf(input.requestedNumber),
     counterpartyId: input.counterpartyId,
     counterparty: input.counterpartyId === null ? null : COUNTERPARTY,
     issuer: { ...ISSUER, iban: input.bankAccountId === null ? null : BANK.iban, bankName: input.bankAccountId === null ? null : BANK.bankName },
@@ -234,17 +236,19 @@ export const issuedInvoicesHandlers = [
     }
     const issuable = issuableInvoiceSchema.safeParse(current);
     if (!issuable.success) return wrong(issuableInvoiceSchema, issuable.error, current);
+    // INV-226: the number written in the draft, else the next one.
+    const number = current.requestedNumber ?? sequenceNumberOf(String(company.nextNumber));
     const issued: IssuedInvoice = {
       ...current,
       status: 'issued',
-      number: String(company.nextNumber).padStart(10, '0'),
+      number,
       vatPeriod: current.issueDate.slice(0, 7),
       issuedAt: new Date().toISOString(),
       issuedBy: ISSUED_BY,
       pdf: 'pending',
       version: current.version + 1,
     };
-    company.nextNumber += 1;
+    company.nextNumber = Number(number) + 1;
     company.invoices.set(issued.id, issued);
     return HttpResponse.json(issued);
   }),

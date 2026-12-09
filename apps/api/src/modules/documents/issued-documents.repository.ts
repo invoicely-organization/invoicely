@@ -19,6 +19,8 @@ export interface IssuedDocumentRow {
   // Of the database: draft, ready, posted, exported or void.
   readonly status: string;
   readonly number: string | null;
+  // The number written in the draft (INV-226), 10 digits; null when the field is empty.
+  readonly requestedNumber: string | null;
   readonly counterpartyId: string | null;
   readonly issueDate: string;
   readonly taxEventDate: string;
@@ -39,7 +41,8 @@ export interface IssuedDocumentRow {
 }
 
 // The sums are bigint in the database; a document is far below the 2^53 cents a number holds exactly.
-const COLUMNS = `d.id::text as id, d.kind, d.status, d.number, d.counterparty_id::text as "counterpartyId",
+const COLUMNS = `d.id::text as id, d.kind, d.status, d.number, d.requested_number as "requestedNumber",
+    d.counterparty_id::text as "counterpartyId",
     d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.due_date::text as "dueDate",
     d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
     d.vat_cents::float8 as "vatCents", d.gross_cents::float8 as "grossCents", d.vat_period as "vatPeriod",
@@ -90,6 +93,7 @@ export async function findLines(tx: ReadTx, documentId: string): Promise<IssuedD
 export interface DraftFields {
   readonly kind: DocumentKind;
   readonly docTypeCode: string | null;
+  readonly requestedNumber: string | null;
   readonly counterpartyId: string | null;
   readonly issueDate: string;
   readonly taxEventDate: string;
@@ -106,12 +110,13 @@ export async function insertDraft(tx: CompanyTx, draft: DraftFields & { readonly
     `insert into app.documents
        (id, created_at, created_by, updated_at, company_id, direction, kind, doc_type_code, status, source,
         totals_source, counterparty_id, issue_date, tax_event_date, due_date, bank_account_id, note, net_cents,
-        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents)
+        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, requested_number)
      values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, '${DRAFT}', 'issued', 'lines', $7, $8, $9, $10, $11, $12, $13, $14,
-             $15, $13, $14, $15)`,
+             $15, $13, $14, $15, $16)`,
     [
       draft.id, draft.at, tx.userId, tx.companyId, draft.kind, draft.docTypeCode, draft.counterpartyId, draft.issueDate,
       draft.taxEventDate, draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents,
+      draft.requestedNumber,
     ],
   );
 }
@@ -125,12 +130,14 @@ export async function updateDraft(
     `update app.documents d
         set doc_type_code = $4, counterparty_id = $5, issue_date = $6, tax_event_date = $7, due_date = $8,
             bank_account_id = $9, note = $10, net_cents = $11, vat_cents = $12, gross_cents = $13, net_eur_cents = $11,
-            vat_eur_cents = $12, gross_eur_cents = $13, updated_at = $14, version = d.version + 1
+            vat_eur_cents = $12, gross_eur_cents = $13, updated_at = $14, version = d.version + 1,
+            requested_number = $15
       where ${OURS} and d.id = $2 and d.version = $3 and d.status = '${DRAFT}'
       returning d.id::text as id`,
     [
       tx.companyId, draft.id, draft.version, draft.docTypeCode, draft.counterpartyId, draft.issueDate, draft.taxEventDate,
       draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents, draft.at,
+      draft.requestedNumber,
     ],
   );
   return rows.length === 1;

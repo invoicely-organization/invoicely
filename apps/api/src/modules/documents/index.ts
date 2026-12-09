@@ -8,7 +8,8 @@
 // documents a company issues: IssuedDocumentsService writes a draft with its lines, marks it issued and gives it its
 // PDF, each in the transaction of module invoicing, which decides what is written; documentsQueries.getIssuedDocument,
 // listIssuedDocuments, issuedDocumentsTotals and getIssueDate read them. After „Издай“ the triggers of migration 0038
-// keep the document and its lines. The other tables and the queue come with their tasks.
+// keep the document and its lines. INV-226: a draft keeps the number written in it (requested_number, migration 0039).
+// The other tables and the queue come with their tasks.
 // Import it only through this file.
 export { DocumentsModule } from './documents.module.js';
 export { DocumentsService } from './documents.service.js';

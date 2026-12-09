@@ -103,6 +103,8 @@ export const documents = app.table(
     // The code of the column „Вид на документа“ of the VAT journals, copied from the kind at the save.
     docTypeCode: text('doc_type_code'),
     number: text('number'),
+    // The number written in a draft (INV-226; ADR-009 §4), 10 digits; „Издай“ takes it when it is after the last one.
+    requestedNumber: text('requested_number'),
     issueDate: date('issue_date', { mode: 'string' }),
     taxEventDate: date('tax_event_date', { mode: 'string' }),
     dueDate: date('due_date', { mode: 'string' }),
@@ -150,6 +152,7 @@ export const documents = app.table(
     check('documents_totals_source_check', oneOf(t.totalsSource, TOTALS_SOURCES)),
     check('documents_fx_rate_source_check', oneOf(t.fxRateSource, FX_RATE_SOURCES)),
     check('documents_doc_type_code_check', sql`${sql.identifier(t.docTypeCode.name)} ~ '^[0-9]{2}$'`),
+    check('documents_requested_number_check', sql`${sql.identifier(t.requestedNumber.name)} ~ '^[0-9]{10}$'`),
     check('documents_currency_check', sql`${sql.identifier(t.currency.name)} ~ '^[A-Z]{3}$'`),
     check('documents_vat_period_check', sql`${sql.identifier(t.vatPeriod.name)} ~ ${sql.raw(PERIOD)}`),
     check('documents_accounting_period_check', sql`${sql.identifier(t.accountingPeriod.name)} ~ ${sql.raw(PERIOD)}`),
