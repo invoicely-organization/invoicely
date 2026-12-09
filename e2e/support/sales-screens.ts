@@ -9,6 +9,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { main } from './counterparty-screens';
 import { web } from './env';
+import type { LoginCredentials } from './kantora';
+import { logIn, loggedIn } from './test';
 
 export const S = {
   nav: 'Продажби',
@@ -50,6 +52,8 @@ export const EDIT_PATH = /\/sales\/invoices\/([0-9a-f-]{36})\/edit$/;
 export const INVOICE_PATH = /\/sales\/invoices\/([0-9a-f-]{36})$/;
 
 export const heading = (page: Page, name: string): Locator => main(page).getByRole('heading', { level: 1, name, exact: true });
+// The title of an issued invoice: its number, with the badge of its status after it.
+export const invoiceHeading = (page: Page, number: string): Locator => main(page).getByRole('heading', { level: 1, name: new RegExp(`^${S.invoiceTitle(number)}`) });
 export const invoiceRows = (page: Page): Locator => main(page).getByRole('table', { name: S.table }).locator('tbody tr');
 export const totalRow = (page: Page): Locator => main(page).getByRole('table', { name: S.table }).locator('tfoot tr');
 export const lineOf = (page: Page, n: number): Locator => main(page).getByRole('group', { name: S.line(n), exact: true });
@@ -57,6 +61,13 @@ export const totals = (page: Page): Locator => main(page).getByRole('region', { 
 export const button = (page: Page, name: string): Locator => main(page).getByRole('button', { name, exact: true });
 export const dateBox = (page: Page, name: string): Locator => main(page).getByRole('textbox', { name, exact: true });
 export const questionDialog = (page: Page): Locator => page.getByRole('dialog');
+
+// The login page, then the account is in: a page of the app can be opened by its address after this.
+export async function logInAs(page: Page, account: LoginCredentials): Promise<void> {
+  await page.goto(web('/'));
+  await logIn(page, account);
+  await expect(loggedIn(page)).toBeVisible();
+}
 
 // The text of a row of a table, its cells joined with " · ".
 export async function rowText(row: Locator): Promise<string> {

@@ -6,6 +6,7 @@ import {
   getIssuedInvoicePdf,
   getListIssuedInvoicesQueryKey,
   listIssuedInvoices,
+  previewIssuedInvoice,
   useGetIssuedInvoice,
 } from './generated';
 import type {
@@ -37,8 +38,13 @@ export interface IssuedInvoiceFilters {
   readonly q: string;
 }
 
+// The key of the sums while there is no draft to ask for; never sent.
+const EMPTY_DRAFT: InvoiceDraft = { counterpartyId: null, issueDate: '', taxEventDate: '', dueDate: null, currency: 'EUR', bankAccountId: null, note: null, lines: [] };
+
 // How often the PDF of an issued invoice is asked for while it is being made (К6: it is there within 30 seconds).
 const PDF_POLL_MS = 2000;
+// The sums of the same draft are not asked again within this time.
+const SUMS_FRESH_MS = 30_000;
 // A signed address is valid for 5 minutes: it is read again before that.
 const PDF_FRESH_MS = 4 * 60_000;
 
@@ -48,6 +54,7 @@ export const issuedInvoiceKeys = {
   pages: (companyId: string, filters: IssuedInvoiceFilters) => [...getListIssuedInvoicesQueryKey(companyId), 'pages', filters] as const,
   one: (companyId: string, invoiceId: string) => getGetIssuedInvoiceQueryKey(companyId, invoiceId),
   pdf: (companyId: string, invoiceId: string) => getGetIssuedInvoicePdfQueryKey(companyId, invoiceId),
+  sums: (companyId: string, draft: InvoiceDraft) => [...getListIssuedInvoicesQueryKey(companyId), 'preview', draft] as const,
 };
 
 function pagesOptions(companyId: string, filters: IssuedInvoiceFilters) {
@@ -93,6 +100,26 @@ export function useIssuedInvoicePdf(companyId: string, invoiceId: string) {
     refetchInterval: (query) => (query.state.data?.status === 'ready' ? PDF_FRESH_MS : PDF_POLL_MS),
     staleTime: 0,
   });
+}
+
+function sumsOptions(companyId: string, draft: InvoiceDraft) {
+  return {
+    queryKey: issuedInvoiceKeys.sums(companyId, draft),
+    queryFn: ({ signal }: { signal: AbortSignal }) => previewIssuedInvoice(companyId, draft, { signal }),
+    staleTime: SUMS_FRESH_MS,
+    retry: false,
+  };
+}
+
+// The sums of a draft as the server works them out (ADR-001 §5: the browser multiplies nothing), with its warnings;
+// nothing is written. While another draft is asked for, the sums of the last one stay. `draft` null asks nothing.
+export function useInvoiceSums(companyId: string, draft: InvoiceDraft | null) {
+  return useQuery({ ...sumsOptions(companyId, draft ?? EMPTY_DRAFT), enabled: draft !== null, placeholderData: keepPreviousData });
+}
+
+/** The sums of this very draft, from the cache when they are fresh. */
+export function readInvoiceSums(companyId: string, draft: InvoiceDraft): Promise<InvoiceSums> {
+  return queryClient.fetchQuery(sumsOptions(companyId, draft));
 }
 
 // After a draft is saved or an invoice issued: the invoice itself is in the cache at once, the lists are read again,

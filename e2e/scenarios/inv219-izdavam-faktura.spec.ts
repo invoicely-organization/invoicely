@@ -18,10 +18,12 @@ import {
   editUrl,
   heading,
   INVOICE_PATH,
+  invoiceHeading,
   invoiceRows,
   invoiceUrl,
   issueAndConfirm,
   lineOf,
+  logInAs,
   newInvoiceUrl,
   openDetails,
   questionDialog,
@@ -40,9 +42,8 @@ test('S-34 (К1–К7): от „Продажби“ без фактури пре
   test.skip(!isLocal, 'local stack only');
   test.setTimeout(120_000);
   const s = await salesFirm(kantora);
-  await page.goto(web('/'));
-  await logIn(page, s);
-  await main(page).getByRole('link', { name: FIRMA_A.name }).first().click();
+  await logInAs(page, s);
+  await page.goto(web(`/c/${s.companyId}/tasks`)); // the firm opens on „Задачи“
 
   await test.step('К1: „Продажби“ от менюто: „Още няма фактури“ и „Нова фактура“', async () => {
     await page.getByRole('navigation', { name: 'Меню на фирмата' }).getByRole('link', { name: S.nav, exact: true }).click();
@@ -91,7 +92,7 @@ test('S-34 (К1–К7): от „Продажби“ без фактури пре
     await expect(question).toContainText(S.question('0000000150', 'Клиент Едно ООД', '1 440,00 €'));
     await expect(question).toContainText(S.noChange);
     await question.getByRole('button', { name: S.issue, exact: true }).click();
-    await expect(heading(page, S.invoiceTitle('0000000150'))).toBeVisible();
+    await expect(invoiceHeading(page, '0000000150')).toBeVisible();
     await expect(page.getByText(S.issuedToast('0000000150'), { exact: true })).toBeVisible();
     await expect(main(page).getByText(S.issued, { exact: true })).toBeVisible();
     await expect(page).toHaveURL(INVOICE_PATH);
@@ -124,8 +125,7 @@ test('S-35 (К8–К11): фактурата не се издава без кон
   test.setTimeout(120_000);
   const s = await salesFirm(kantora);
   await issueNew(s); // 0000000150 of 30.11.2026
-  await page.goto(web('/'));
-  await logIn(page, s);
+  await logInAs(page, s);
   await page.goto(newInvoiceUrl(s.companyId));
   await expect(heading(page, S.newInvoice)).toBeVisible();
 
@@ -181,7 +181,7 @@ test('S-35 (К8–К11): фактурата не се издава без кон
   await test.step('К9: с „Клиент Едно ООД“ фактурата е 0000000151', async () => {
     await chooseCounterparty(page, 'Клиент Едн', 'Клиент Едно ООД');
     await issueAndConfirm(page);
-    await expect(heading(page, S.invoiceTitle('0000000151'))).toBeVisible();
+    await expect(invoiceHeading(page, '0000000151')).toBeVisible();
   });
 });
 
@@ -189,8 +189,7 @@ test('S-36 (К12, К13): „Издай“ два пъти бързо дава е
   test.skip(!isLocal, 'local stack only');
   test.setTimeout(120_000);
   const s = await salesFirm(kantora);
-  await page.goto(web('/'));
-  await logIn(page, s);
+  await logInAs(page, s);
 
   await test.step('К12: два бързи клика на „Издай“ във въпроса: една фактура 0000000150', async () => {
     await page.goto(newInvoiceUrl(s.companyId));
@@ -198,7 +197,7 @@ test('S-36 (К12, К13): „Издай“ два пъти бързо дава е
     await addLine(page, 1, 'Лапт', /Лаптоп/, '1', '200');
     await button(page, S.issue).click();
     await questionDialog(page).getByRole('button', { name: S.issue, exact: true }).dblclick();
-    await expect(heading(page, S.invoiceTitle('0000000150'))).toBeVisible();
+    await expect(invoiceHeading(page, '0000000150')).toBeVisible();
     expect((await issuedNumberRowsOf(s.companyId)).map((row) => row.number)).toEqual([150]);
     await page.goto(salesUrl(s.companyId));
     await expect(invoiceRows(page)).toHaveCount(1);
@@ -209,7 +208,7 @@ test('S-36 (К12, К13): „Издай“ два пъти бързо дава е
     await chooseCounterparty(page, 'Клиент Едн', 'Клиент Едно ООД');
     await addLine(page, 1, 'Лапт', /Лаптоп/, '1', '200');
     await issueAndConfirm(page);
-    await expect(heading(page, S.invoiceTitle('0000000151'))).toBeVisible();
+    await expect(invoiceHeading(page, '0000000151')).toBeVisible();
   });
 
   await test.step('К13: черновата в два таба: издадена в първия, „Издай“ във втория казва № 0000000152', async () => {
@@ -220,7 +219,7 @@ test('S-36 (К12, К13): „Издай“ два пъти бързо дава е
     await expect(totals(second)).toContainText('1 440,00 €');
     await expect(totals(page)).toContainText('1 440,00 €');
     await issueAndConfirm(page);
-    await expect(heading(page, S.invoiceTitle('0000000152'))).toBeVisible();
+    await expect(invoiceHeading(page, '0000000152')).toBeVisible();
     await issueAndConfirm(second);
     await expect(second.getByRole('main').getByText(INV.alreadyIssued('0000000152'), { exact: true })).toBeVisible();
     expect((await issuedNumberRowsOf(s.companyId)).map((row) => row.number)).toEqual([150, 151, 152]);
@@ -232,8 +231,7 @@ test('S-44 (К14): Иван от „Кантора Б“ вижда „Няма�
   const s = await salesFirm(kantora);
   const issued = await issueNew(s);
   const ivan = await kantora(IVAN);
-  await page.goto(web('/'));
-  await logIn(page, ivan);
+  await logInAs(page, ivan);
   for (const url of [salesUrl(s.companyId), invoiceUrl(s.companyId, issued.id), editUrl(s.companyId, issued.id), newInvoiceUrl(s.companyId), web(`/c/${s.companyId}/counterparties`), web(`/c/${s.companyId}/products`), web(`/c/${s.companyId}/numbering`)]) {
     await page.goto(url);
     await expect(main(page).getByText(N.noAccess, { exact: true })).toBeVisible(); // К14

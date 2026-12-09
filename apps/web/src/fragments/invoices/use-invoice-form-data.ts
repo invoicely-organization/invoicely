@@ -1,0 +1,43 @@
+import { INVOICE_CURRENCY } from '@invoicely/shared';
+import { isNoAccess } from '../company/company-no-access';
+import { todaySofia } from '../../helpers/date';
+import { useBankAccounts, type BankAccount } from '../../services/bank-accounts';
+import { useCompany } from '../../services/companies';
+import { useSequences } from '../../services/sequences';
+import { useVatTreatments, type VatTreatment } from '../../services/vat-treatments';
+
+export type InvoiceFormData =
+  | { readonly state: 'no-access' | 'loading' }
+  | { readonly state: 'error'; readonly retry: () => void }
+  | {
+      readonly state: 'ready';
+      readonly companyName: string;
+      readonly accounts: readonly BankAccount[];
+      readonly treatments: readonly VatTreatment[];
+      readonly nextNumber: string | null;
+    };
+
+// What „Нова фактура“ and a draft need before the form is drawn: the company (its name and the access), its bank
+// accounts in the currency of an invoice, what an invoice may carry on `date`, and the next number of the sequence.
+export function useInvoiceFormData(companyId: string, date: string = todaySofia()): InvoiceFormData & { readonly companyName?: string | undefined } {
+  const company = useCompany(companyId);
+  const accounts = useBankAccounts(companyId);
+  const treatments = useVatTreatments(companyId, 'invoice', date);
+  const sequences = useSequences(companyId);
+  const all = [company, accounts, treatments, sequences];
+
+  if (all.some((query) => isNoAccess(query.error))) return { state: 'no-access' };
+  if (company.data !== undefined && accounts.data !== undefined && treatments.data !== undefined && sequences.data !== undefined) {
+    return {
+      state: 'ready',
+      companyName: company.data.name,
+      accounts: accounts.data.items.filter((account) => account.currency === INVOICE_CURRENCY),
+      treatments: treatments.data.items,
+      nextNumber: sequences.data.items.find((sequence) => sequence.kind === 'invoice')?.nextNumber ?? null,
+    };
+  }
+  if (all.some((query) => query.isError)) {
+    return { state: 'error', companyName: company.data?.name, retry: () => all.filter((query) => query.isError).forEach((query) => void query.refetch()) };
+  }
+  return { state: 'loading', companyName: company.data?.name };
+}

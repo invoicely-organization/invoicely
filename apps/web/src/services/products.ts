@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
-import { getGetNextProductCodeQueryKey, getListProductsQueryKey, getNextProductCode, listProducts } from './generated';
+import { getGetNextProductCodeQueryKey, getGetProductQueryKey, getListProductsQueryKey, getNextProductCode, getProduct, listProducts } from './generated';
 import type { GetProduct200, UpdateProductBody } from './generated/model';
 import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
@@ -16,6 +16,7 @@ export const productKeys = {
   lists: (companyId: string) => [...getListProductsQueryKey(companyId), 'pages'] as const,
   pages: (companyId: string, q: string) => [...getListProductsQueryKey(companyId), 'pages', q] as const,
   nextCode: (companyId: string) => getGetNextProductCodeQueryKey(companyId),
+  one: (companyId: string, productId: string) => getGetProductQueryKey(companyId, productId),
 };
 
 // One page of the list by code: 100 products and the cursor of the next page.
@@ -61,4 +62,20 @@ export function prefetchNextProductCode(companyId: string): void {
 export async function refreshProducts(cache: QueryClient, companyId: string): Promise<void> {
   void cache.invalidateQueries({ queryKey: productKeys.nextCode(companyId), refetchType: 'none' });
   await cache.invalidateQueries({ queryKey: productKeys.lists(companyId) });
+}
+
+// The products with these ids, by id (the lines of a saved draft name their products by id): one request each, kept
+// in the cache. A failed one fails the whole read.
+export function useProductsById(companyId: string, productIds: readonly string[]) {
+  const ids = [...new Set(productIds)].sort();
+  return useQuery({
+    queryKey: [...getListProductsQueryKey(companyId), 'by-id', ids] as const,
+    queryFn: async ({ signal }): Promise<ReadonlyMap<string, Product>> => {
+      const products = await Promise.all(
+        ids.map((id) => queryClient.fetchQuery({ queryKey: productKeys.one(companyId, id), queryFn: () => getProduct(companyId, id, { signal }) })),
+      );
+      return new Map(products.map((product) => [product.id, product]));
+    },
+    retry: false,
+  });
 }
