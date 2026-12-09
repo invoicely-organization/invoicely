@@ -72,10 +72,13 @@ export const rowOf = (page: Page, name: string): Locator => listRows(page).filte
 export const searchBox = (page: Page): Locator => main(page).getByRole('searchbox', { name: K.search, exact: true });
 export const kind = (page: Page, name: string): Locator => main(page).getByRole('group', { name: K.type, exact: true }).getByRole('button', { name, exact: true });
 
+// Мария Тестова of „Кантора Продажби“ (the doc, „Данните“), as the fixture `kantora` takes her.
+export const MARIA_PRODAZHBI = { name: 'Кантора Продажби', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-prodazhbi.test' } as const;
+
 // The seed „Кантора Продажби“, празна (the doc, „Данните“): Мария Тестова with Фирма А ЕООД and Фирма Б ООД, no
 // counterparties; logged in. The bank accounts of the seed are not needed by the scenarios of the counterparties.
 export async function kantoraProdazhbi(page: Page, kantora: (o?: KantoraOptions) => Promise<Kantora>) {
-  const maria = await kantora({ name: 'Кантора Продажби', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-prodazhbi.test' });
+  const maria = await kantora(MARIA_PRODAZHBI);
   const token = await accessToken(maria.email, maria.password);
   const firmaA = await createCompany(token, maria.workspaceId, FIRMA_A);
   await createCompany(token, maria.workspaceId, FIRMA_B);

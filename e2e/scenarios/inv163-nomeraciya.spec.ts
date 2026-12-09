@@ -8,11 +8,11 @@ import { createCompany, FIRMA_A, FIRMA_B, FIRMA_V } from '../support/companies';
 import { expectContract } from '../support/counterparties';
 import { routes } from '../../packages/shared/src/index.ts';
 import { getSequences, KINDS, seedStartNumbers, sequencesOf, setStartNumber, UNSET } from '../support/sequences';
-import { main, N, numberingUrl } from '../support/numbering-screens';
+import { main, MARIA_PRODAZHBI } from '../support/counterparty-screens';
+import { N, numberingUrl } from '../support/numbering-screens';
 
 test.skip(!isLocal, 'local stack only');
 
-const MARIA = { name: 'Кантора Продажби', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-prodazhbi.test' };
 const IVAN = { name: 'Кантора Б', fullName: 'Иван Тестов', emailLocal: 'ivan', emailDomain: 'kantora-b.test' };
 
 test('К7: GET /sequences and PATCH /sequences/{kind} are in the registry and in the api, their answers pass their schemas; the seed sets 0000000150, 0000000029 and 0000000001', async ({ kantora }) => {
@@ -20,7 +20,7 @@ test('К7: GET /sequences and PATCH /sequences/{kind} are in the registry and in
   const registered = routes.filter((r) => r.path.startsWith('/companies/{companyId}/sequences')).map((r) => `${r.method} ${r.path}`);
   expect(registered.sort()).toEqual(['GET /companies/{companyId}/sequences', 'PATCH /companies/{companyId}/sequences/{kind}']);
 
-  const maria = await kantora(MARIA);
+  const maria = await kantora(MARIA_PRODAZHBI);
   const token = await accessToken(maria.email, maria.password);
   const firmaA = await createCompany(token, maria.workspaceId, FIRMA_A);
   const firmaB = await createCompany(token, maria.workspaceId, FIRMA_B);
@@ -49,7 +49,7 @@ test('К7: GET /sequences and PATCH /sequences/{kind} are in the registry and in
 });
 
 test('К8: Иван от Кантора Б отваря /c/{Фирма А}/numbering: „Нямаш достъп до тази фирма“ и нищо от поредиците ѝ', async ({ page, kantora }) => {
-  const maria = await kantora(MARIA);
+  const maria = await kantora(MARIA_PRODAZHBI);
   const mariaToken = await accessToken(maria.email, maria.password);
   const firmaA = await createCompany(mariaToken, maria.workspaceId, FIRMA_A);
   await setStartNumber(mariaToken, firmaA, 'invoice', '150');

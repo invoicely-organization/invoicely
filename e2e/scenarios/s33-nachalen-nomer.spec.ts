@@ -5,13 +5,14 @@ import { expect, test } from '../support/test';
 import { apiUrl, isLocal, web } from '../support/env';
 import { errorCode, FIRMA_A, FIRMA_B, type Answer } from '../support/companies';
 import { expectContract } from '../support/counterparties';
-import { kantoraProdazhbi } from '../support/counterparty-screens';
+import { kantoraProdazhbi, main } from '../support/counterparty-screens';
 import { patchStartNumber, sequenceOf } from '../support/sequences';
-import { confirmation, expectNoneSet, main, N, openNumberingOf, sequence, setButton, startField } from '../support/numbering-screens';
+import { confirmation, expectNoneSet, N, openNumberingOf, sequence, setButton, startField } from '../support/numbering-screens';
 
 test.skip(!isLocal, 'local stack only');
 
-const SEQUENCES_PATH = /^\/api\/v1\/companies\/[0-9a-f-]{36}\/sequences(\/[a-z_0-9]+)?$/;
+// A request for the sequences of a company, wherever it is sent (a file of the web named after them is not one).
+const SEQUENCES_PATH = /\/companies\/[0-9a-f-]{36}\/sequences(\/[a-z_0-9]+)?$/;
 
 test('S-33 Началният номер се задава веднъж (К1, К2, К3, К4, К5, К6, К7, К9)', async ({ page, kantora }) => {
   const { token, firmaA } = await kantoraProdazhbi(page, kantora);
@@ -21,7 +22,7 @@ test('S-33 Началният номер се задава веднъж (К1, К
   const answers: Promise<{ method: string; answer: Answer }>[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (url.pathname.includes('/sequences')) requests.push({ method: request.method(), origin: url.origin });
+    if (SEQUENCES_PATH.test(url.pathname)) requests.push({ method: request.method(), origin: url.origin });
   });
   page.on('response', (response) => {
     const url = new URL(response.url());

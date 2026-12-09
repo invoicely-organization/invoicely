@@ -8,7 +8,7 @@ import { accessToken } from '../support/registration';
 import { addColleague, createCompany, FIRMA_A, FIRMA_B, FIRMA_V, workspaceIdOf } from '../support/companies';
 import { createProduct, LAPTOP, patchProduct, productsOf, USLUGI } from '../support/products';
 import { focusIsVisible, focusedLabel, orangeButtons, seriousOrCritical } from '../support/a11y';
-import { kantoraProdazhbi, main, openFromMore } from '../support/counterparty-screens';
+import { kantoraProdazhbi, main, MARIA_PRODAZHBI, openFromMore } from '../support/counterparty-screens';
 import {
   addButton, chooseUnit, dialog, dialogBox, dialogButton, openDetails, openNewProduct, P, productRow, productRows, productsUrl, rowAction, rowText,
   summary, unitField,
@@ -65,7 +65,7 @@ test('К5: the unit follows the kind („час“ for a service, „бр.“ fo
 test('К8: „Промени“ на „Лаптоп“, цена 950: редът показва 950,00 € и „Записано: Лаптоп“; a colleague changes it meanwhile: „… Твоите промени не са записани.“ and my price stays', async ({ page, kantora }) => {
   test.skip(!isLocal, 'local stack only');
   // The colleague is in the workspace before the company is made, so he has access to it.
-  const maria = await kantora({ name: 'Кантора Продажби', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-prodazhbi.test' });
+  const maria = await kantora(MARIA_PRODAZHBI);
   const georgi = await addColleague(maria, 'Георги Тестов', 'georgi');
   const token = await accessToken(maria.email, maria.password);
   const firmaA = await createCompany(token, maria.workspaceId, FIRMA_A);
@@ -106,7 +106,7 @@ test('К8: „Промени“ на „Лаптоп“, цена 950: редъ�
 
 test('К11: Иван от Кантора Б отваря по адрес „Продукти и услуги“ на Фирма А: „Нямаш достъп до тази фирма“ с връзка към таблото', async ({ page, kantora }) => {
   test.skip(!isLocal, 'local stack only');
-  const maria = await kantora({ name: 'Кантора Продажби', fullName: 'Мария Тестова', emailLocal: 'maria', emailDomain: 'kantora-prodazhbi.test' });
+  const maria = await kantora(MARIA_PRODAZHBI);
   const mariaToken = await accessToken(maria.email, maria.password);
   const firmaA = await createCompany(mariaToken, maria.workspaceId, FIRMA_A);
   await createProduct(mariaToken, firmaA, USLUGI);

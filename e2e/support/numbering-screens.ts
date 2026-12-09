@@ -6,11 +6,10 @@
 // title; the start number is a textbox „Начален номер“ with the button „Задай“; the confirmation is a dialog named by
 // its first sentence.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { main, openFromMore } from './counterparty-screens';
 import { web } from './env';
 
 export const N = {
-  nav: 'Меню на фирмата',
-  more: 'Още',
   title: 'Номерация',
   sequences: ['Фактури и известия', 'Протоколи по чл. 117', 'Отчети за продажби'], // К1
   invoices: 'Фактури и известия',
@@ -30,8 +29,6 @@ export const N = {
 
 export const numberingUrl = (companyId: string): string => web(`/c/${companyId}/numbering`);
 
-export const main = (page: Page): Locator => page.getByRole('main');
-export const numberingTitle = (page: Page): Locator => main(page).getByRole('heading', { level: 1, name: N.title, exact: true });
 export const sequence = (page: Page, name: string): Locator => main(page).getByRole('region', { name, exact: true });
 export const startField = (row: Locator): Locator => row.getByRole('textbox', { name: N.field, exact: true });
 export const setButton = (row: Locator): Locator => row.getByRole('button', { name: N.set, exact: true });
@@ -40,9 +37,7 @@ export const confirmation = (page: Page): Locator => page.getByRole('dialog', { 
 // From the dashboard: the company, „Още“, then the row „Номерация“ of its panel (К1).
 export async function openNumberingOf(page: Page, company: string): Promise<void> {
   await main(page).getByRole('link', { name: company }).first().click();
-  await page.getByRole('banner').getByRole('navigation', { name: N.nav }).getByRole('button', { name: N.more, exact: true }).click();
-  await page.getByRole('dialog', { name: N.more }).getByRole('link', { name: new RegExp(`^${N.title}`) }).click();
-  await expect(numberingTitle(page)).toBeVisible();
+  await openFromMore(page, N.title);
   await expect(main(page).getByText(company, { exact: true })).toBeVisible(); // the line under the title
 }
 

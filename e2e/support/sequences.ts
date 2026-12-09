@@ -67,11 +67,12 @@ export async function sequenceOf(token: string, companyId: string, kind: Kind): 
   return found;
 }
 
-// Sets the start number with the version GET /sequences gives (200), the answer.
+// Sets the start number with the version GET /sequences gives (200, by the schema of the contract), the answer.
 export async function setStartNumber(token: string, companyId: string, kind: Kind, startNumber: string): Promise<SequenceAnswer> {
   const { version } = await sequenceOf(token, companyId, kind);
   const r = await patchStartNumber(token, companyId, kind, { startNumber, version });
   if (r.status !== 200) throw new Error(`setting the start number: HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 400)}`);
+  expectContract('setSequenceStartNumber', r);
   return r.body as SequenceAnswer;
 }
 
@@ -81,12 +82,7 @@ export async function setStartNumber(token: string, companyId: string, kind: Kin
 export const SEED_START_NUMBERS: Readonly<Record<Kind, string>> = { invoice: '150', protocol_117: '29', sales_report: '1' };
 
 export async function seedStartNumbers(token: string, companyId: string): Promise<void> {
-  for (const kind of KINDS) {
-    const { version } = await sequenceOf(token, companyId, kind);
-    const r = await patchStartNumber(token, companyId, kind, { startNumber: SEED_START_NUMBERS[kind], version });
-    if (r.status !== 200) throw new Error(`the start number of ${kind}: HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 400)}`);
-    expectContract('setSequenceStartNumber', r);
-  }
+  for (const kind of KINDS) await setStartNumber(token, companyId, kind, SEED_START_NUMBERS[kind]);
 }
 
 // "2026-11-30T08:00:00Z" -> "30.11.2026", the day in Bulgaria (the date in the message of К3).
