@@ -25,7 +25,7 @@ import {
   versionSchema,
 } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
-import { latinLowerOf, searchTermsOf } from './transliteration.ts';
+import { latinLowerOf, matchesSearch } from './transliteration.ts';
 
 // The counterparties of a company (INV-132; ADR-003 §5 `counterparties`, `counterparty_ibans`, `vies_checks`; ADR-012
 // §1 т. 4; ADR-002 §9 "Контрагенти"). Owned by `counterparties` (ADR-011, L1). A counterparty is the recipient of an
@@ -427,9 +427,7 @@ export function counterpartyTypeOf(c: { readonly isPerson: boolean; readonly cou
 // Whether a counterparty matches `q` (`searchTermsOf`): its name (also in small Latin letters, `latinLowerOf`, INV-227
 // К3), its name in Latin, ЕИК or VAT number contains one of the terms of `q`, in small letters, as the query of the api.
 export function counterpartyMatches(c: Pick<Counterparty, 'name' | 'nameLatin' | 'eik' | 'vatNumber'>, q: string): boolean {
-  const terms = searchTermsOf(q);
-  const values = [c.name, latinLowerOf(c.name), c.nameLatin ?? '', c.eik ?? '', c.vatNumber ?? ''];
-  return terms.length === 0 || terms.some((term) => values.some((v) => v.toLocaleLowerCase('bg').includes(term)));
+  return matchesSearch([c.name, latinLowerOf(c.name), c.nameLatin ?? '', c.eik ?? '', c.vatNumber ?? ''], q);
 }
 
 // The order of the list: by name, the Cyrillic alphabet first, then the Latin one (INV-143 К6; the collation of "bg").

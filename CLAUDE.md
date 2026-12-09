@@ -346,8 +346,9 @@ the habits that keep a review to one round.
   api and the mock share (`counterpartyAfterChanges` for a PATCH, `counterpartyIdTypeOf`, `counterpartyTypeOf`,
   `counterpartyMatches`), the countries of the EU (`countries.ts`). The search of a list (INV-227, `transliteration.ts`):
   `searchTermsOf(q)` (the text in small letters and its transliteration) and `latinLowerOf` (a name in small Latin
-  letters, the same as the SQL function `app.latin_lower` of migration 0040); `counterpartyMatches` and
-  `productMatches` (`products.ts`) are the rule of the api for the mocks.
+  letters, the same as the SQL function `app.latin_lower` of migration 0040) and `matchesSearch(values, q)` (one of the
+  values contains a term); `counterpartyMatches` and `productMatches` (`products.ts`) use it and are the rule of the
+  api for the mocks.
   The numbers of a sequence (`sequences.ts`): `sequenceNumberOf` (a written number as 10 digits) and, INV-226,
   `skippedNumbers` (the numbers a number written in an invoice skips, for the warning of the form).
 - `apps/api/src/common/errors` (`AppError`, `ApiExceptionFilter`), `common/validation` (`ZodValidationPipe`, a thin pipe

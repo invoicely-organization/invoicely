@@ -67,3 +67,10 @@ export function searchTermsOf(q: string): string[] {
   const latin = latinOf(text);
   return latin === text ? [text] : [text, latin];
 }
+
+// Whether one of `values` contains one of the terms of `q` (`searchTermsOf`), in small letters: the rule of a list
+// with a search, the same as its query in the api (`counterpartyMatches`, `productMatches`). Everything for an empty `q`.
+export function matchesSearch(values: readonly string[], q: string): boolean {
+  const terms = searchTermsOf(q);
+  return terms.length === 0 || terms.some((term) => values.some((v) => v.toLocaleLowerCase('bg').includes(term)));
+}
