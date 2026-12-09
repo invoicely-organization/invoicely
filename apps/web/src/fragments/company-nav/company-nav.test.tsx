@@ -119,11 +119,10 @@ function rowsOf(panel: HTMLElement): string[][] {
 const enable = (...ids: string[]) => companyNavItems.map((item) => (ids.includes(item.id) ? { ...item, enabled: true } : item));
 
 describe('К10, К11: the points of the bar', () => {
-  test('К10: on /c/{companyId} the menu has „Табло“, „Задачи“ and „Още“, in this order; no „Документи“ and „Продажби“ while they are off', async () => {
+  test('К10: on /c/{companyId} the menu has „Табло“, „Задачи“, „Продажби“ (on since INV-219) and „Още“, in this order; no „Документи“ while it is off', async () => {
     await renderNav(C);
-    expect(widePoints().map((el) => el.textContent)).toEqual([T.dashboard, T.tasks, T.more]);
+    expect(widePoints().map((el) => el.textContent)).toEqual([T.dashboard, T.tasks, T.sales, T.more]);
     expect(within(nav()).queryByText(T.documents)).toBeNull();
-    expect(within(nav()).queryByText(T.sales)).toBeNull();
   });
 
   test('К10: the current point of /c/{companyId} is „Още“ (its row „Данни на фирмата“ is in the panel), a black pill with white text', async () => {
@@ -140,9 +139,9 @@ describe('К10, К11: the points of the bar', () => {
     expect(navItem(T.tasks).getAttribute('href')).toBe(`${C}/tasks`);
   });
 
-  test('К11: „Документи“ with `enabled: true` stands between „Задачи“ and „Още“ and is current on every address under /c/{companyId}/documents', async () => {
+  test('К11: „Документи“ with `enabled: true` stands between „Задачи“ and „Продажби“ and is current on every address under /c/{companyId}/documents', async () => {
     await renderNav(`${C}/documents/0193e5a2-7b3c-7d4e-8f50-6a7b8c9d9999`, enable('documents'));
-    expect(widePoints().map((el) => el.textContent)).toEqual([T.dashboard, T.tasks, T.documents, T.more]);
+    expect(widePoints().map((el) => el.textContent)).toEqual([T.dashboard, T.tasks, T.documents, T.sales, T.more]);
     expect(navItem(T.documents).getAttribute('href')).toBe(`${C}/documents`);
     expect(current()).toEqual([T.documents]);
   });
@@ -262,10 +261,10 @@ describe('К19: the panel „Меню“ of a phone', () => {
     for (const name of [T.dashboard, T.tasks, T.more]) expect(navItem(name).className.split(/\s+/)).toContain('max-md:hidden');
   });
 
-  test('К19: „Меню“ opens the panel „Меню“: first „Табло“ and „Задачи“, then the rows of „Още“ with their sentences; no „Още“', async () => {
+  test('К19: „Меню“ opens the panel „Меню“: first „Табло“, „Задачи“ and „Продажби“, then the rows of „Още“ with their sentences; no „Още“', async () => {
     await renderNav(`${C}/tasks`);
     const panel = await openPanel(T.menu);
-    expect(rowsOf(panel)).toEqual([[T.dashboard], [T.tasks], ...MORE_ROWS.map((row) => [...row])]);
+    expect(rowsOf(panel)).toEqual([[T.dashboard], [T.tasks], [T.sales], ...MORE_ROWS.map((row) => [...row])]);
     expect(within(panel).queryByText(T.more)).toBeNull();
     expect(within(panel).getByRole('link', { name: T.tasks }).getAttribute('aria-current')).toBe('page');
   });
@@ -303,6 +302,6 @@ describe('К19: the panel „Меню“ of a phone', () => {
     fireEvent.keyDown(panel, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), WAIT);
     panel = await openPanel(T.menu);
-    expect(rowsOf(panel).slice(0, 3)).toEqual([[T.dashboard], [T.tasks], ['Качи документи', 'Снимай или избери файлове']]);
+    expect(rowsOf(panel).slice(0, 4)).toEqual([[T.dashboard], [T.tasks], [T.sales], ['Качи документи', 'Снимай или избери файлове']]);
   });
 });

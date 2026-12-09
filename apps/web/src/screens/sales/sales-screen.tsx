@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
+import { INVOICE_CURRENCY } from '@invoicely/shared';
 import { Button } from '../../components/button';
 import { DataTable, type DataTableColumn } from '../../components/data-table';
 import { DateInput } from '../../components/date-input';
@@ -32,7 +33,6 @@ interface SalesScreenProps {
   readonly onFilters: (filters: IssuedInvoiceFilters) => void;
 }
 
-const CURRENCY = 'EUR';
 const STATUSES: readonly (IssuedInvoiceStatus | '')[] = ['', 'draft', 'issued', 'void'];
 
 // The page „Продажби“ of a company (INV-219 К1, К7; the approved sketch) at /c/$companyId/sales: the invoices, the
@@ -67,22 +67,22 @@ export function SalesScreen({ companyId, filters, onFilters }: SalesScreenProps)
         id: 'net',
         header: t('sales.column.net'),
         numeric: true,
-        cell: (row) => <MoneyCell cents={row.netCents} currency={CURRENCY} columnCurrency={CURRENCY} />,
-        total: (totals) => <MoneyCell cents={totals.netCents} currency={CURRENCY} columnCurrency={CURRENCY} />,
+        cell: (row) => <MoneyCell cents={row.netCents} currency={INVOICE_CURRENCY} columnCurrency={INVOICE_CURRENCY} />,
+        total: (totals) => <MoneyCell cents={totals.netCents} currency={INVOICE_CURRENCY} columnCurrency={INVOICE_CURRENCY} />,
       },
       {
         id: 'vat',
         header: t('sales.column.vat'),
         numeric: true,
-        cell: (row) => <MoneyCell cents={row.vatCents} currency={CURRENCY} columnCurrency={CURRENCY} />,
-        total: (totals) => <MoneyCell cents={totals.vatCents} currency={CURRENCY} columnCurrency={CURRENCY} />,
+        cell: (row) => <MoneyCell cents={row.vatCents} currency={INVOICE_CURRENCY} columnCurrency={INVOICE_CURRENCY} />,
+        total: (totals) => <MoneyCell cents={totals.vatCents} currency={INVOICE_CURRENCY} columnCurrency={INVOICE_CURRENCY} />,
       },
       {
         id: 'gross',
         header: t('sales.column.gross'),
         numeric: true,
-        cell: (row) => <MoneyCell cents={row.grossCents} currency={CURRENCY} columnCurrency={CURRENCY} />,
-        total: (totals) => <MoneyCell cents={totals.grossCents} currency={CURRENCY} columnCurrency={CURRENCY} />,
+        cell: (row) => <MoneyCell cents={row.grossCents} currency={INVOICE_CURRENCY} columnCurrency={INVOICE_CURRENCY} />,
+        total: (totals) => <MoneyCell cents={totals.grossCents} currency={INVOICE_CURRENCY} columnCurrency={INVOICE_CURRENCY} />,
       },
       { id: 'status', header: t('sales.column.status'), cell: (row) => <StatusBadge {...invoiceStatusBadge(row.status)} /> },
     ],

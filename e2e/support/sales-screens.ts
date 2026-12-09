@@ -30,18 +30,14 @@ export const S = {
   unitPrice: 'Единична цена',
   totals: 'Общо',
   saveDraft: 'Запази чернова', // К4
-  draftSaved: 'Черновата е записана.',
   draft: 'чернова', // К4
   issue: 'Издай',
-  cancel: 'Откажи',
   question: (number: string, name: string, sum: string) => `Да издам ли фактура № ${number} на ${name} за ${sum}?`, // К5
   noChange: 'После не се променя.', // К5
   invoiceTitle: (number: string) => `Фактура № ${number}`, // К5
   issued: 'издадена', // К5
   issuedToast: (number: string) => `Фактура ${number} е издадена`, // К5
-  pdfPending: 'PDF се подготвя',
   downloadPdf: 'Свали PDF', // К6
-  total: 'Общо',
 } as const;
 
 export const salesUrl = (companyId: string): string => web(`/c/${companyId}/sales`);

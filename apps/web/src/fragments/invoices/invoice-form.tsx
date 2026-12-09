@@ -186,10 +186,11 @@ export function InvoiceForm({ companyId, initial, invoice, accounts, treatments:
     });
   }
 
-  // „Издай“ (К5, К8): the form is checked first; then the question names the number and the sum.
+  // „Издай“ (К5, К8): the form is checked first, by the rules of the contract for an invoice that can be issued (they
+  // hold those of a draft); then the question names the number and the sum.
   function askIssue(): Promise<void> {
-    const wrong = [...draftErrors(draft), ...issueErrors(draft)];
-    if (wrong.length > 0) return Promise.resolve(form.showErrors(wrong.filter((error, i) => wrong.findIndex((other) => other.path === error.path) === i)));
+    const wrong = issueErrors(draft);
+    if (wrong.length > 0) return Promise.resolve(form.showErrors(wrong));
     const { counterparty } = values;
     if (counterparty === null) return Promise.resolve();
     if (nextNumber === null) {

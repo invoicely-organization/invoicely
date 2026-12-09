@@ -308,9 +308,9 @@ the habits that keep a review to one round.
   them on, INV-132). `vat` also holds the rule of the sales (INV-119): which VAT treatments a kind of document may carry
   (`SALES_TREATMENT_CODES`, `salesTreatmentCodes(documentKind, vatRegistered)`) and whether a company is registered for
   VAT on a date (`isVatRegisteredOn`), and, INV-219, the rules of an issued invoice (`invoiceTotals`, `lateInvoiceDays`
-  with the 5 days of ЗДДС чл. 113, ал. 4, `invoiceVatPeriod`, `missingRecipientInvoiceData`). `money` (INV-219) is the
+  with the 5 days of ЗДДС чл. 113, ал. 4, `invoiceVatPeriod`, `invoiceAccountingPeriod`, `missingRecipientInvoiceData`). `money` (INV-219) is the
   arithmetic on sums without a float: `lineNetCents` (quantity times price, decimals as text, to the cent with the half
-  away from zero), `vatCentsOf`, `sumCents`, and `formatCents` for a printed document.
+  away from zero), `vatCentsOf`, `sumCents`, and `formatCents` and `formatRateBp` for a printed document.
 - `packages/db`: Drizzle schema and data access for Supabase Postgres; `packages/db/owners.ts` names the owner of every
   table. Tables per module (`@invoicely/db/workspaces`, `@invoicely/db/audit`, `@invoicely/db/files`,
   `@invoicely/db/tasks`,
@@ -377,6 +377,23 @@ the habits that keep a review to one round.
   (`use-product-active.ts`), `productConflictOf` for a 409 (`product-conflict.ts`), and `ProductPicker` (`product-picker.tsx`), the choice of an active product for the lines
   of the documents; its „Добави нов“ opens the same dialog. The short name of a unit is `unitShortName` of
   `helpers/units.ts`.
+- The sales of a firm (INV-219, against the api of the issued invoices; the point „Продажби“ of the bar): four pages,
+  `screens/sales` (the list at `/c/$companyId/sales`, the filters in the address as `?status=&from=&to=&q=`, the row
+  „Общо“ from `totals` of the server), `screens/invoice-new` (`.../sales/invoices/new`), `screens/invoice-edit` (a
+  draft, `.../sales/invoices/$invoiceId/edit`) and `screens/invoice` (an issued invoice, `.../sales/invoices/$invoiceId`;
+  a draft and an issued invoice opened by the other's address lead to their own), routes in `app/routes/sales.tsx`,
+  requests and cache keys in `services/issued-invoices.ts` (`keepIssuedInvoice` after a write, `useInvoiceSums` for the
+  sums of a draft from `previewIssuedInvoice`, `useIssuedInvoicePdf`, asked again while the PDF is made) and
+  `services/vat-treatments.ts`. Their parts are in `fragments/invoices`: `invoice-form.tsx` („Запази чернова“, and
+  „Издай“: the check, the question with the number and the sum, the save and the issuing with one Idempotency-Key per
+  intent, what the server refused with the link to where it is fixed), its state (`use-invoice-form.ts`, the errors by
+  the path of the contract) and `invoice-values.ts` (the body of a draft; the checks are `saveIssuedInvoiceSchema` and
+  `issuableInvoiceSchema` of the contract), the collapsed „Дати, валута, сметка“ (`invoice-details.tsx`), the lines
+  (`invoice-lines.tsx`), „Общо“ (`invoice-totals.tsx`), what both forms load first (`use-invoice-form-data.ts`), and for
+  an issued invoice `invoice-document.tsx` and „Свали PDF“ (`invoice-pdf-button.tsx`). The browser multiplies no sum:
+  every one is the server's. `Textarea` of `components` is the field of several lines; `useDebounced` of
+  `helpers/use-debounced.ts` a value after the typing pauses; `useProductsById` of `services/products.ts` the products
+  of the lines of a draft.
 - The collapsed details of a form (the rule "детайлите са скрити" of the flow sketches) are `DetailsSummary` with
   `SummaryValue` of `components/details-summary.tsx`. A list that comes by a cursor takes its query from
   `cursorPagesOptions` of `services/cursor-pages.ts`. A dialog opened without a trigger gives the focus back to the

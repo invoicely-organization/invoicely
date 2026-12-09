@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react';
+import { INVOICE_CURRENCY } from '@invoicely/shared';
 import { Button } from '../../components/button';
 import { DecimalInput } from '../../components/decimal-input';
 import { FieldMessage } from '../../components/field-message';
@@ -25,9 +26,10 @@ interface InvoiceLinesProps {
   readonly sums: InvoiceSums | undefined;
 }
 
-// The columns of a line from 768 px (md) up, of 12: the product, the quantity, the price, the VAT, the value, „Махни“.
+// The columns of a line from 768 px (md) up, of 12: the product 3, the quantity, the price, the VAT and the value 2
+// each, „Махни“ 1.
 const ROW = 'grid gap-3 md:grid-cols-12 md:items-start';
-const WIDE = 'md:col-span-4';
+const WIDE = 'md:col-span-3';
 const NARROW = 'md:col-span-2';
 const LINES_ERROR_ID = `${fieldId(LINES_PATH)}-error`;
 
@@ -134,7 +136,12 @@ function InvoiceLine({ companyId, index, line, treatments, errors, detailsOpen, 
         </div>
         <div className="flex items-center justify-between gap-3 md:col-span-2 md:h-10 md:justify-end">
           <span className="text-sm text-muted-foreground md:hidden">{t('invoices.line.value')}</span>
-          <span className="font-semibold tabular-nums">{netCents === undefined ? t('invoices.noValue') : formatMoney(netCents, 'EUR')}</span>
+          <span className="font-semibold tabular-nums">{netCents === undefined ? t('invoices.noValue') : formatMoney(netCents, INVOICE_CURRENCY)}</span>
+        </div>
+        <div className="flex md:h-10 md:items-center md:justify-end">
+          <Button type="button" variant="link" size="inline" aria-label={t('invoices.line.removeLabel', { n })} onClick={onRemove}>
+            {t('invoices.line.remove')}
+          </Button>
         </div>
       </div>
       {detailsOpen && (
@@ -151,12 +158,7 @@ function InvoiceLine({ companyId, index, line, treatments, errors, detailsOpen, 
           </div>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="text-sm text-muted-foreground">{detailsOpen ? null : hint}</p>
-        <Button type="button" variant="link" size="inline" aria-label={t('invoices.line.removeLabel', { n })} onClick={onRemove}>
-          {t('invoices.line.remove')}
-        </Button>
-      </div>
+      {!detailsOpen && hint !== null && <p className="text-sm text-muted-foreground">{hint}</p>}
     </div>
   );
 }

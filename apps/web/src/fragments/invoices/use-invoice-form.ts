@@ -74,7 +74,11 @@ export function useInvoiceForm(initial: InvoiceValues): InvoiceForm {
     },
     setLine: (index, changes) => {
       setValues((prev) => ({ ...prev, lines: prev.lines.map((line, i) => (i === index ? { ...line, ...changes } : line)) }));
-      const changed = new Set(Object.keys(changes).map((field) => `${LINES_PATH}.${index}.${LINE_PATH[field as LineField]}`));
+      const changed = new Set(
+        Object.entries(LINE_PATH)
+          .filter(([field]) => field in changes)
+          .map(([, path]) => `${LINES_PATH}.${index}.${path}`),
+      );
       setErrors((prev) => without(prev, (path) => changed.has(path)));
     },
     addLine: (line) => {

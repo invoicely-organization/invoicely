@@ -8,7 +8,8 @@ import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-
 import { InvoiceDocument } from '../../fragments/invoices/invoice-document';
 import { InvoicePdfButton } from '../../fragments/invoices/invoice-pdf-button';
 import { invoiceStatusBadge } from '../../fragments/invoices/invoice-status';
-import { formatDateSofia, formatTimeSofia } from '../../helpers/date';
+import { vatRowLabel } from '../../fragments/invoices/invoice-totals';
+import { formatDate, formatDateSofia, formatTimeSofia } from '../../helpers/date';
 import { groupedIban } from '../../helpers/iban';
 import { formatMoney } from '../../helpers/money';
 import { t } from '../../i18n/t';
@@ -83,15 +84,22 @@ export function InvoiceScreen({ companyId, invoiceId }: InvoiceScreenProps) {
   );
 }
 
+// The rows under the sum (the prototype's D2): what the document is and of when, who it is for, the base with the VAT
+// by rate, and where it is paid.
 function InvoiceFacts({ invoice }: { readonly invoice: IssuedInvoice }) {
-  const { issuer, totals } = invoice;
+  const { issuer, totals, counterparty, currency } = invoice;
+  const client = [counterparty?.name, counterparty?.eik == null ? null : t('invoices.party.eik', { eik: counterparty.eik })].filter(Boolean);
+  const sums = [
+    formatMoney(totals.netCents, currency),
+    ...invoice.vatBreakdown.map((row) => t('invoices.facts.vatRow', { label: vatRowLabel(row), sum: formatMoney(row.vatCents, currency) })),
+  ];
   return (
     <KeyValueList>
-      <KeyValue label={t('invoices.facts.document')}>{t('invoices.numberTitle', { number: invoice.number ?? '' })}</KeyValue>
-      <KeyValue label={t('invoices.facts.client')}>{invoice.counterparty?.name}</KeyValue>
-      <KeyValue label={t('invoices.facts.netAndVat')}>
-        {t('invoices.facts.netAndVatValue', { net: formatMoney(totals.netCents, invoice.currency), vat: formatMoney(totals.vatCents, invoice.currency) })}
+      <KeyValue label={t('invoices.facts.document')}>
+        {t('invoices.facts.documentValue', { number: invoice.number ?? '', date: formatDate(invoice.issueDate) })}
       </KeyValue>
+      <KeyValue label={t('invoices.facts.client')}>{client.join(t('invoices.partSeparator'))}</KeyValue>
+      <KeyValue label={t('invoices.facts.netAndVat')}>{sums.join(t('invoices.facts.plus'))}</KeyValue>
       <KeyValue label={t('invoices.facts.payment')}>
         {issuer.iban === null ? null : t('invoices.accountLine', { iban: groupedIban(issuer.iban), bank: issuer.bankName ?? '' })}
       </KeyValue>

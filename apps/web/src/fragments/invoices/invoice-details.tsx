@@ -69,9 +69,6 @@ export function InvoiceDetails({ form, accounts }: InvoiceDetailsProps) {
         <FormField name={headPath('bankAccountId')} label={t('invoices.field.bankAccount')} error={errors[headPath('bankAccountId')]}>
           <BankAccountSelect accounts={accounts} value={values.bankAccountId} onChange={(id) => form.set('bankAccountId', id)} />
         </FormField>
-        <FormField name="currency" label={t('invoices.field.currency')}>
-          <CurrencySelect value={INVOICE_CURRENCY} onChange={() => undefined} disabled />
-        </FormField>
         <FormField name={headPath('issueDate')} label={t('invoices.field.issueDate')} error={errors[headPath('issueDate')]}>
           <DateInput value={values.issueDate} onChange={(date) => form.set('issueDate', date)} />
         </FormField>
@@ -80,6 +77,9 @@ export function InvoiceDetails({ form, accounts }: InvoiceDetailsProps) {
         </FormField>
         <FormField name={headPath('dueDate')} label={t('invoices.field.dueDate')} error={errors[headPath('dueDate')]}>
           <DateInput value={values.dueDate} onChange={(date) => form.set('dueDate', date)} />
+        </FormField>
+        <FormField name="currency" label={t('invoices.field.currency')}>
+          <CurrencySelect value={INVOICE_CURRENCY} onChange={() => undefined} disabled />
         </FormField>
       </div>
       <FormField

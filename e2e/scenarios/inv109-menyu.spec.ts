@@ -24,6 +24,7 @@ const M = {
   nav: 'Меню на фирмата',
   dashboard: 'Табло', // К10, К18, К19
   tasks: 'Задачи', // К10, К19, К23
+  sales: 'Продажби', // К10; on since INV-219
   more: 'Още', // К10, К14
   menu: 'Меню', // К19
   bankAccounts: 'Банкови сметки', // К14, К15
@@ -114,7 +115,7 @@ test('К20, К21, К23, К18: at 1280 px one row; the avatar menu holds „Ка�
     });
     expect(outside).toEqual(['Invoicely', 'dialog', 'menu']); // К20: no „?“, bell or theme
     const points = companyNav(page).locator('a:visible, button:visible');
-    await expect(points).toHaveText([M.dashboard, M.tasks, M.more]); // К10
+    await expect(points).toHaveText([M.dashboard, M.tasks, M.sales, M.more]); // К10
   });
 
   await test.step('К23 (INV-90 К3): from „Данни на фирмата“ of Фирма А ЕООД the switch leads to „Данни на фирмата“ of Фирма Б ООД', async () => {
@@ -143,9 +144,9 @@ test('К12, К14–К17: the menu and the panel „Още“ with the keyboard o
   const id = await openFromSwitcher(page, FIRMA_A.name);
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
 
-  await test.step('К12: Tab from the switcher goes through „Табло“, „Задачи“ and „Още“, the focus seen on each', async () => {
+  await test.step('К12: Tab from the switcher goes through „Табло“, „Задачи“, „Продажби“ and „Още“, the focus seen on each', async () => {
     await switcher(page).focus();
-    for (const name of [M.dashboard, M.tasks, M.more]) {
+    for (const name of [M.dashboard, M.tasks, M.sales, M.more]) {
       await page.keyboard.press('Tab');
       await expect(companyNav(page).getByRole(name === M.more ? 'button' : 'link', { name, exact: true })).toBeFocused();
       const seen = await focusIsVisible(page);
@@ -225,7 +226,7 @@ test('К19, К12: under 768 px the bar has only „Меню“; its panel holds 
   await companyNav(page).getByRole('button', { name: M.menu, exact: true }).click();
   const menu = panel(page, M.menu);
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('link')).toHaveText([M.dashboard, M.tasks, ...MORE_ROWS].map((name) => new RegExp(`^${name}`)));
+  await expect(menu.getByRole('link')).toHaveText([M.dashboard, M.tasks, M.sales, ...MORE_ROWS].map((name) => new RegExp(`^${name}`)));
   await expect(menu.getByText(M.more, { exact: true })).toHaveCount(0);
   await expect(menu.getByRole('link', { name: M.tasks, exact: true })).toHaveAttribute('aria-current', 'page');
   await page.waitForTimeout(400); // the slide in
@@ -254,6 +255,6 @@ test('К22: between 768 and 980 px the top part is in rows: the logo and the ava
     expect(await companyNav(page).evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto');
     expect(n.x + n.width).toBeLessThanOrEqual(width);
     expect(await scrollsSideways(page), `${width}px`).toBe(false);
-    await expect(companyNav(page).locator('a:visible, button:visible')).toHaveText([M.dashboard, M.tasks, M.more]);
+    await expect(companyNav(page).locator('a:visible, button:visible')).toHaveText([M.dashboard, M.tasks, M.sales, M.more]);
   }
 });

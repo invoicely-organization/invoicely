@@ -6,9 +6,10 @@ import { useCompany } from '../../services/companies';
 import { useSequences } from '../../services/sequences';
 import { useVatTreatments, type VatTreatment } from '../../services/vat-treatments';
 
+/** `companyName` is the muted line under the title; it comes before the rest is ready. */
 export type InvoiceFormData =
-  | { readonly state: 'no-access' | 'loading' }
-  | { readonly state: 'error'; readonly retry: () => void }
+  | { readonly state: 'no-access' | 'loading'; readonly companyName?: string | undefined }
+  | { readonly state: 'error'; readonly companyName?: string | undefined; readonly retry: () => void }
   | {
       readonly state: 'ready';
       readonly companyName: string;
@@ -19,7 +20,7 @@ export type InvoiceFormData =
 
 // What „Нова фактура“ and a draft need before the form is drawn: the company (its name and the access), its bank
 // accounts in the currency of an invoice, what an invoice may carry on `date`, and the next number of the sequence.
-export function useInvoiceFormData(companyId: string, date: string = todaySofia()): InvoiceFormData & { readonly companyName?: string | undefined } {
+export function useInvoiceFormData(companyId: string, date: string = todaySofia()): InvoiceFormData {
   const company = useCompany(companyId);
   const accounts = useBankAccounts(companyId);
   const treatments = useVatTreatments(companyId, 'invoice', date);

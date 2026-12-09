@@ -1,3 +1,4 @@
+import { formatDecimalText } from '../../components/decimal-text';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/table';
 import { formatDate } from '../../helpers/date';
 import { groupedIban } from '../../helpers/iban';
@@ -55,7 +56,7 @@ export function InvoiceDocument({ invoice }: { readonly invoice: IssuedInvoice }
           {invoice.lines.map((line, index) => (
             <TableRow key={index}>
               <TableCell>{line.description}</TableCell>
-              <TableCell className="text-right tabular-nums">{t('invoices.document.quantityOf', { quantity: line.quantity.replace('.', ','), unit: unitShortName(line.unitCode) })}</TableCell>
+              <TableCell className="text-right tabular-nums">{t('invoices.document.quantityOf', { quantity: formatDecimalText(line.quantity), unit: unitShortName(line.unitCode) })}</TableCell>
               <TableCell className="text-right tabular-nums">{formatUnitPrice(line.unitPrice)}</TableCell>
               <TableCell className="text-right tabular-nums">{formatMoney(line.netCents, invoice.currency)}</TableCell>
             </TableRow>
