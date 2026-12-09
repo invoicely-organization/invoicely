@@ -5,8 +5,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './sh
 
 // The panel that slides in from the right (the pattern of the stories is described in button.stories.tsx), as „Още“ of
 // the menu of a company (INV-109): a button opens it; the rows are the rows of a list, each a link with its sentence
-// (in the app router Links; here plain <a> to "#" anchors). e2e/list-organisms-browser.test.mjs opens it with the
-// keyboard, at 1280 and 375 px.
+// (in the app router Links; here plain <a> to "#" anchors).
 const meta = {
   title: 'components/Sheet',
   component: Sheet,

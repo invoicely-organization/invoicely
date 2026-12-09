@@ -1,5 +1,6 @@
-// INV-118: the sample documents, their generator and samples.json (К1–К13; К14, what the
-// task's branch changed, has no test).
+// INV-118: the sums, numbers and data of the sample documents and samples.json (К3–К11). Since 09.12.2026 the project
+// tests only the money (Yoan): К1, К2 (the generator writes the files, the same bytes twice), К12 and К13 (the image,
+// the blank page, size, font, README) are no longer tested.
 //
 // The contract these tests set (the task names the folder, the command and the fields; the names below are decided here):
 // - `pnpm --filter @invoicely/api samples:generate` writes the ten files and samples.json into
@@ -12,9 +13,9 @@
 //   An identifier the document does not have is the empty string. nechetim.pdf has `readable: false`.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PDFParse } from 'pdf-parse';
 import { describe, expect, test } from 'vitest';
@@ -121,58 +122,6 @@ async function pdfText(file: string): Promise<{ text: string; pages: string[]; t
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-
-// К1: "Когато пусна pnpm --filter @invoicely/api samples:generate, тогава в apps/api/fixtures/documents/samples/ са
-// десетте файла от таблицата и samples.json."
-test('К1: samples:generate writes the ten files of the table and samples.json', { timeout: GENERATE_TIMEOUT }, () => {
-  generate();
-  const present = readdirSync(SAMPLES_DIR).sort();
-  for (const f of [...FILES, 'samples.json']) expect(present, `${f} is missing`).toContain(f); // К1
-  expect(present.filter((f) => !f.startsWith('.')).sort()).toEqual([...FILES, 'samples.json'].sort()); // К1: only these
-});
-
-// К2: "Когато пусна командата втори път, тогава файловете са байт по байт същите (git status е чист): датата на
-// създаване в PDF-а е твърдо 01.12.2026 и няма случайни стойности."
-describe('К2: a second run gives the same bytes', () => {
-  test('К2: running samples:generate again changes no byte of any file', { timeout: 2 * GENERATE_TIMEOUT }, () => {
-    generate();
-    const first = hashes(SAMPLES_DIR);
-    generate();
-    expect(hashes(SAMPLES_DIR)).toEqual(first); // К2: байт по байт същите
-    // К2: `git status` is clean for the committed files of the folder
-    const diff = execFileSync('git', ['diff', '--name-only', '--', 'apps/api/fixtures/documents/samples'], {
-      cwd: root,
-      encoding: 'utf8',
-    });
-    expect(diff.trim()).toBe('');
-  });
-
-  test('К2: two runs into two empty folders give the same sha256 for every file (no random values)', { timeout: 2 * GENERATE_TIMEOUT }, () => {
-    const a = mkdtempSync(join(tmpdir(), 'inv118-a-'));
-    const b = mkdtempSync(join(tmpdir(), 'inv118-b-'));
-    try {
-      generate(a);
-      generate(b);
-      const ha = hashes(a);
-      const hb = hashes(b);
-      for (const f of Object.keys(ha)) expect(hb[f], `${f} differs between two runs`).toBe(ha[f]); // К2
-    } finally {
-      rmSync(a, { recursive: true, force: true });
-      rmSync(b, { recursive: true, force: true });
-    }
-  });
-
-  test.each(PDFS)('К2: the creation date of %s is 01.12.2026', async (file) => {
-    const parser = new PDFParse({ data: new Uint8Array(readFileSync(join(SAMPLES_DIR, file))) });
-    try {
-      const info = (await parser.getInfo()).info as { CreationDate?: unknown } | undefined;
-      const created = typeof info?.CreationDate === 'string' ? info.CreationDate : '';
-      expect(created.slice(0, 10), `${file} has no fixed CreationDate`).toBe('D:20261201'); // К2: твърдо 01.12.2026
-    } finally {
-      await parser.destroy();
-    }
-  });
-});
 
 // К3: "Когато тестът в CI направи файловете наново във временна папка, тогава всеки е със същия sha256 като
 // записания; иначе тестът пада и казва кой файл се различава."
@@ -492,62 +441,4 @@ test('К11: every EIK in samples.json is 9 digits, has a valid check digit and i
       if (p && p.vatNumber?.startsWith('BG')) expect(p.vatNumber).toBe(`BG${p.eik}`); // the table: BG plus the EIK
     }
   }
-});
-
-// К12: kasov-bon.png is a PNG at least 800 px wide; nechetim.pdf is a valid PDF with one page and no text.
-describe('К12: the receipt image and the blank page', () => {
-  test('К12: kasov-bon.png is a PNG at least 800 px wide', () => {
-    const buf = readFileSync(join(SAMPLES_DIR, 'kasov-bon.png'));
-    expect([...buf.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); // К12: PNG
-    expect(buf.subarray(12, 16).toString('ascii')).toBe('IHDR');
-    expect(buf.readUInt32BE(16)).toBeGreaterThanOrEqual(800); // К12: широк поне 800 px
-  });
-
-  test('К12: nechetim.pdf is a valid PDF with one page and no text', async () => {
-    const buf = readFileSync(join(SAMPLES_DIR, 'nechetim.pdf'));
-    expect(buf.subarray(0, 5).toString('latin1')).toBe('%PDF-'); // К12: валиден PDF
-    const { pages, total } = await pdfText('nechetim.pdf');
-    expect(total).toBe(1); // К12: една страница
-    expect(pages.join('')).toBe(''); // К12: без текст
-  });
-});
-
-// К13: under 2 MB, the Cyrillic font in apps/api with its free licence, the README.
-describe('К13: size, font and README', () => {
-  test('К13: the samples folder exists in apps/api', () => {
-    expect(existsSync(SAMPLES_DIR)).toBe(true);
-  });
-
-  test('К13: the files of the folder are together under 2 MB', () => {
-    const total = readdirSync(SAMPLES_DIR).reduce((s, f) => s + statSync(join(SAMPLES_DIR, f)).size, 0);
-    expect(total).toBeLessThan(2 * 1024 * 1024); // К13: под 2 MB
-    expect(total).toBeGreaterThan(0);
-  });
-
-  function walk(dir: string): string[] {
-    return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-      if (e.name === 'node_modules' || e.name === 'dist' || e.name.startsWith('.')) return [];
-      const p = join(dir, e.name);
-      return e.isDirectory() ? walk(p) : [p];
-    });
-  }
-
-  test('К13: a Cyrillic font is in apps/api next to its free licence (e.g. SIL OFL)', () => {
-    const fonts = walk(apiDir).filter((p) => /\.(ttf|otf)$/i.test(p));
-    expect(fonts.length, 'no .ttf or .otf font in apps/api').toBeGreaterThan(0); // К13
-    for (const font of fonts) {
-      const licences = readdirSync(dirname(font)).filter((f) => /ofl|licen[cs]e/i.test(f));
-      expect(licences.length, `no licence next to ${basename(font)}`).toBeGreaterThan(0); // К13: с лиценза си
-      const text = licences.map((f) => readFileSync(join(dirname(font), f), 'utf8')).join('\n');
-      // К13: свободен, например SIL OFL; also the free DejaVu licence (Bitstream Vera derivative) or Apache 2.0
-      expect(text).toMatch(/SIL Open Font License|Apache License|Bitstream Vera Fonts Copyright/);
-    }
-  });
-
-  test('К13: README says how to run the generator and that the files are not edited by hand', () => {
-    const readme = readFileSync(join(root, 'README.md'), 'utf8');
-    expect(readme).toContain('samples:generate'); // К13: как се пуска генераторът
-    expect(readme).toContain('apps/api/fixtures/documents/samples');
-    expect(readme).toMatch(/не се (редактират|пипат|променят) на ръка/); // К13: файловете не се редактират на ръка
-  });
 });

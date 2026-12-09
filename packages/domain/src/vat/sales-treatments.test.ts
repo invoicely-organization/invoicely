@@ -1,6 +1,6 @@
 // INV-119 "API: справочните данни за продажбите": which VAT treatments a kind of document may carry, and whether the
 // company is registered for VAT on the date. Written from the task (К3 to К6) and from the table of INV-115 ("В кой
-// документ"), not from the code. The route and the database are tested in e2e/scenarios/inv119-spravochni-prodazhbi.spec.ts.
+// документ"), not from the code.
 import { describe, expect, test } from 'vitest';
 import { isVatRegisteredOn, SALES_TREATMENT_CODES, salesTreatmentCodes } from './index.js';
 

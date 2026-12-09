@@ -7,8 +7,8 @@ import { StatusBadge, type StatusTone } from './status-badge';
 
 // The table of the lists (INV-109; the pattern of the stories is described in components/button.stories.tsx), with
 // made-up contractors as on „Документи“ (D1-dokumenti.png): its four states, a few rows with the row „Общо“ of the
-// server, and a long list of 250 rows that asks for more. e2e/list-organisms-browser.test.mjs opens them by name: a row
-// that opens writes "#open-<id>" into the address, and `Long` counts the calls for the next page in `data-load-more`.
+// server, and a long list of 250 rows that asks for more. A row that opens writes "#open-<id>" into the address, and
+// `Long` counts the calls for the next page in `data-load-more`.
 const meta = {
   title: 'components/DataTable',
   component: DataTable,

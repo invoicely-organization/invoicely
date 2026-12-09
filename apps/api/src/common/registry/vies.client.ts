@@ -29,7 +29,7 @@ function text(value: unknown): string | null {
 }
 
 // The client of VIES (ADR-011: the registry clients are in common/registry). It asks the REST service of VIES,
-// GET {baseUrl}/rest-api/ms/{prefix}/vat/{number}; in the E2E stack the base address is the fake VIES (tools/e2e). The
+// GET {baseUrl}/rest-api/ms/{prefix}/vat/{number}; a local run may point it at a fake VIES. The
 // log never has the number or the name (INV-143 К13): only the HTTP status or the kind of the failure.
 export class ViesClient {
   private readonly logger = new Logger(ViesClient.name);

@@ -6,12 +6,12 @@
 //     { code: 'company.missing-invoice-data', run(input): FindingDraft[] }
 //   and package.json of @invoicely/domain exports "./checks".
 // - input: { companyId, period: null, company: { name, eik, street, city, postalCode, country, vatNumber,
-//   vatRegisteredFrom } } — the camelCase fields of the company in the api (e2e/support/companies.ts); an empty field is
+//   vatRegisteredFrom } } — the camelCase fields of the company in the api; an empty field is
 //   null or ''. A check on the level of the company has an empty period (Agent notes).
 // - a FindingDraft: { checkCode, fingerprint, severity, source, entityType, entityId, period, details }, with
 //   details.missingFields the missing fields as the field names above, in the order of the task's table:
 //   name, eik, street, city, postalCode, country, vatNumber. The words on the card ("град, пощенски код") are made by
-//   the web from this list (i18n/bg.json, ADR-001 §14) and are checked in the browser (e2e/scenarios/inv84-*.spec.ts).
+//   the web from this list (i18n/bg.json, ADR-001 §14).
 //   `message` is the text of the finding (ADR-003 §17 `findings.message`; ADR-010 правило 1 "обновява съобщението"):
 //   the task's "Текстът на картата". The api stores and returns it, the card shows it as it is, so the api and the
 //   screen cannot drift apart.
@@ -29,7 +29,7 @@
 import { describe, expect, test } from 'vitest';
 import { type CompanyInvoiceData, companyMissingInvoiceData } from './index.js';
 
-// Made-up data: Фирма Б ООД of the E2E seeds, ЕИК 204561239 (valid check digit, e2e/support/companies.ts).
+// Made-up data: Фирма Б ООД, ЕИК 204561239 (valid check digit).
 const COMPANY_ID = '0193a2c4-9001-7a1b-8c9d-0e1f2a3b4c31';
 type Company = CompanyInvoiceData;
 const FULL: Company = {

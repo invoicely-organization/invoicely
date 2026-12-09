@@ -23,7 +23,7 @@ const say = (line) => process.stdout.write(`${line}\n`);
 const WORKSPACE_NAME = 'Тестова кантора';
 // INV-82 (Agent notes; doc "Регресионни сценарии (E2E)", seed „Тестова кантора“): Фирма А ЕООД with VAT registration
 // from 01.03.2024 and start 01.09.2026, Фирма Б ООД without VAT and start 01.11.2026. Made-up ЕИК with a valid check
-// digit, the same the scenarios use (e2e/support/companies.ts).
+// digit.
 const COMPANIES = [
   {
     eik: '203456783', name: 'Фирма А ЕООД', vatNumber: 'BG203456783', vatRegisteredFrom: '2024-03-01',

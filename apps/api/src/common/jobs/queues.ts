@@ -106,8 +106,7 @@ export const DAILY_QUEUES = ['jobs.cleanup', 'audit.partitions'] as const satisf
 export const CHECKS_DEBOUNCE_SECONDS = 30;
 
 // How often a worker asks the database for jobs of its queue, in seconds: the default of pg-boss's work()
-// (pollingIntervalSeconds). Only the test runs give a shorter one (JOBS_POLLING_SECONDS of common/config,
-// tools/e2e/stack.mjs: INV-86), so the scenarios do not wait for the jobs of the many companies they make at once.
+// (pollingIntervalSeconds). A local run may give a shorter one (JOBS_POLLING_SECONDS of common/config, INV-86).
 export const JOBS_POLLING_SECONDS = 2;
 
 // How many jobs of a queue a worker takes with one question; a full batch makes it ask again at once (INV-221).
