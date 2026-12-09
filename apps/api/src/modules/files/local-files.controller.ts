@@ -4,7 +4,7 @@ import { fileNotFound } from './files.errors.js';
 import { LOCAL_FILES_ROUTE, LocalFileStorage } from './local.storage.js';
 
 // The files of the local driver (INV-125 К9). This controller is registered only when the api starts with
-// FILES_DRIVER=local (FilesModule.forRoot): the tests and the local E2E stack; on staging and in production the route
+// FILES_DRIVER=local (FilesModule.forRoot): a local run; on staging and in production the route
 // does not exist and answers 404. No login: as with Storage, the signed address itself is the access, for the 5
 // minutes it is valid.
 @Public()

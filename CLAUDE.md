@@ -297,11 +297,8 @@ the habits that keep a review to one round.
     `checks.run`, in the transaction of the change; `Jobs.enqueueCompanyRefresh(tx, requestedBy)` the only sender of
     `tasks.refresh` (the creation of a company, „Провери сега“, the first login of the day, the night), with its row in `operations` (the jobId; one
     queued or running per company); `common/jobs` marks the operation running, succeeded or, after the last attempt,
-    failed, and answers `GET /companies/{companyId}/jobs/{jobId}`; with `INVOICELY_TEST_STACK=true` `POST
-    /api/v1/test/jobs/tasks.nightly` sends the night now. A job works in `Database.withSystemCompanyTx` (one company, no
-    user) or `withSystemTx`. `common/clock` is the one source of
-    "now"; with `INVOICELY_TEST_STACK=true` (the E2E stack had it) it starts at 30.11.2026, 10:00 Sofia time and the
-    test-only routes `/api/v1/test/clock` set and move it; without the setting they do not exist (404).
+    failed, and answers `GET /companies/{companyId}/jobs/{jobId}`. A job works in `Database.withSystemCompanyTx` (one
+    company, no user) or `withSystemTx`. `common/clock` is the one source of "now", the system clock.
 - `packages/domain`: business rules (money, calendar, VAT, posting, bank, checks). Pure, no I/O. Each area is imported
   as `@invoicely/domain/<area>`; `calendar` gives the legal deadline (`dueDate(rule, 'YYYY-MM', holidays)`), the months
   and the first fiscal year of a company (`companyPeriods`, `firstFiscalYear`) and the day in Bulgaria (`sofiaDate`),
