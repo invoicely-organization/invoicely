@@ -2,7 +2,7 @@
 # secret scan.
 # Agents cannot change workflows (the bot has no Workflows permission and the role guard locks .github/), so this file
 # is the contract the code must meet: Node 22 and pnpm 10.34.9 (pinned in .github/actions/setup, so CI does not change
-# by itself), a pnpm-lock.yaml, and the root scripts typecheck, lint, contract:check and test.
+# by itself), a pnpm-lock.yaml, and the root scripts typecheck, lint, contract:check and test, and check:reference-migrations of packages/db.
 # On 09.12.2026 Yoan kept only the tests of the money (the sums, VAT, the numbers and the data of an invoice) and let
 # the repo-level tests of e2e/ and the Playwright scenarios go: they took 4 and 6.5 minutes of every run and 60% of the
 # tests were on screens.
@@ -31,6 +31,10 @@ jobs:
         run: pnpm lint
       - name: The contract and its generated client are current
         run: pnpm contract:check
+      # The reference tables (the VAT treatments and their cells among them) change only by new rows, never by an
+      # UPDATE or DELETE in a migration (ADR-006). Static, a second.
+      - name: The reference tables change only by new rows
+        run: pnpm --filter @invoicely/db run check:reference-migrations
       - name: The tests of the money
         run: pnpm test
 

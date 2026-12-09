@@ -3,9 +3,8 @@
 node_modules/
 .pnpm-store/
 dist/
-# The temporary api builds of the e2e tests (apps/api/.e2e-*) and of the E2E stack (apps/api, apps/web).
+# Left by the E2E tests removed on 09.12.2026 (temporary api builds, files of a failed run) in older checkouts.
 .e2e-*/
-# INV-94 К4: the files of a failed E2E run (trace, screenshot, the api and web logs); `pnpm e2e` prints the folder.
 test-results/
 .env
 .env.*

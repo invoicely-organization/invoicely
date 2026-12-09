@@ -47,7 +47,7 @@ merge.
    access or the setup gets no test and no browser scenario: Yoan checks screens on staging.
 4. Before every push: `pnpm typecheck`, `pnpm lint`, `pnpm contract:check`, `pnpm test` (the tests of the money, a few
    seconds) and the build; a task that changes a reference table also
-   `pnpm --filter @invoicely/db run check:reference-migrations`.
+   `pnpm --filter @invoicely/db run check:reference-migrations` (CI runs it on every PR).
    A screen: run the `design-reviewer` agent and fix its critical and nit-now findings. Then go through the diff along
    the six dimensions of `reviewer.md` (correctness, security, scope, code-quality, test-quality, design) and fix what
    the CI reviewer would flag. The aim is a review that passes on the first push.
@@ -337,7 +337,7 @@ the habits that keep a review to one round.
     from empty, the EXCLUDE on btree_gist, SELECT only for `app_api` and `app_worker`, a read-only policy, the audit
     trigger). The rows with fixed ids are in `packages/db/reference/<table>.json` and come in by numbered seed
     migrations, never by UPDATE of a value or DELETE. Checks: `check:reference` (the tables against the files, on a
-    migrated database) and `check:reference-migrations` (static; run it when a task changes a reference table).
+    migrated database) and `check:reference-migrations` (static, in CI).
 - `packages/shared`: the contract shared by web and api: zod schemas, enums, error codes. The route registry is in
   `src/api/` (`routes.ts`); `pnpm contract:build` writes `openapi.json` and the Orval client
   `apps/web/src/services/generated/`, `pnpm contract:check` (in CI) fails when they are stale. Changed only
@@ -458,8 +458,8 @@ Packages may import (ADR-002 Backend и API): `shared` nothing of ours; `domain`
   ЕООД" and "Фирма Б ООД" (made-up ЕИК) through the api
   (`tools/staging/seed.mjs`; idempotent; without the account in the environment or `~/.invoicely/staging-test.env` it
   skips).
-- CI runs `pnpm typecheck`, `pnpm lint`, `pnpm contract:check` and `pnpm test` in one job, and the secret scan; both
-  must pass on every PR.
+- CI runs `pnpm typecheck`, `pnpm lint`, `pnpm contract:check`, `check:reference-migrations` of `packages/db` and
+  `pnpm test` in one job, and the secret scan; both must pass on every PR.
 
 ## Modules and data ownership (ADR-011 Модули и собственост на данните)
 

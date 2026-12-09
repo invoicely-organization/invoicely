@@ -99,7 +99,8 @@ pnpm --filter @invoicely/api samples:generate
 - Файловете не се редактират на ръка: стойностите са в `apps/api/scripts/samples/data.ts`; след промяна там командата се
   пуска пак и новите файлове влизат в същия PR. Номерата, датите, сумите и имената са обвързващи за M3.
 - Командата дава същите байтове при всяко пускане (датата на създаване на PDF-ите е 01.12.2026, случайни стойности няма).
-  С `SAMPLES_OUT_DIR=<абсолютна папка>` файловете отиват там.
+  Тестът `apps/api/scripts/samples/samples.test.ts` ги прави наново във временна папка и пада, ако sha256 на някой файл се
+  различава от записания. С `SAMPLES_OUT_DIR=<абсолютна папка>` файловете отиват там.
 - `samples.json` минава през zod схемата `apps/api/scripts/samples/schema.ts`; сумите са в цели центове.
 - Шрифтът с кирилица е DejaVu Sans 2.37 (`DejaVuSans.ttf` и `DejaVuSans-Bold.ttf`, от npm пакета `dejavu-fonts-ttf`),
   записан в `apps/api/assets/fonts/` с лиценза си `LICENSE`: DejaVu Fonts License, производен на Bitstream
