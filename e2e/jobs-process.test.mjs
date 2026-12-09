@@ -3,7 +3,8 @@
 // send SIGTERM or keep the 30 s start of checks.run, which the stack shortens). The other criteria are in
 // e2e/scenarios/inv84-proverki.spec.ts and s08-lipsvashti-danni.spec.ts. Every test has its own database and its own
 // api, so the tests run at the same time; К14 and К15 start checks.run 3 s after a change (CHECKS_DEBOUNCE_SECONDS),
-// К8 keeps the 30 s of ADR-002 §6 правило 5.
+// К8 keeps the 30 s of ADR-002 §6 правило 5. INV-225: the К15 test of SIGTERM failed once in CI with only the state
+// of the job in its message; its failure now names the job as pg-boss kept it and the output of the api.
 //
 // Contract this file assumes (the task gives the behaviour, not these names; the test author decided them, see the PR):
 // - The setting is the environment variable JOBS_ENABLED ("true" / "false"; apps/api/src/common/config);
@@ -91,6 +92,14 @@ describe('INV-84 К8, К14, К15: the background jobs in the api process', { ski
   const jobsOf = (db, companyId) =>
     rows(pg.name, db, `select name, state, singleton_key, to_json(created_on)#>>'{}' as created_on, to_json(started_on)#>>'{}' as started_on
       from pgboss.job where name = 'checks.run' and singleton_key = '${companyId}:company' order by created_on`);
+  // What pg-boss kept for the checks.run of a company: its state, its attempts and the error of the last one.
+  const attemptsOf = (db, companyId) =>
+    rows(pg.name, db, `select state, retry_count, output, to_json(started_on)#>>'{}' as started_on, to_json(completed_on)#>>'{}' as completed_on
+      from pgboss.job where name = 'checks.run' and singleton_key = '${companyId}:company' order by created_on`);
+  // INV-225 К1: the message of a failed check of the job of a company, so the failure names its cause: the job as
+  // pg-boss kept it and the end of what the api printed (a failed attempt is a line `job.attempt-failed` there).
+  const whyNotDone = (db, printed, companyId) =>
+    `checks.run in pgboss.job: ${JSON.stringify(attemptsOf(db, companyId))}\nthe api printed:\n${printed.slice(-6000)}`;
   const openFindings = (db, companyId) =>
     rows(pg.name, db, `select id from app.findings where company_id = '${companyId}' and check_code = 'company.missing-invoice-data' and status = 'open'`);
 
@@ -161,7 +170,7 @@ describe('INV-84 К8, К14, К15: the background jobs in the api process', { ski
     await stopApi(api);
   });
 
-  test('К15: on SIGTERM while checks.run runs, the api takes no new job, waits for the running one and stops', { timeout: 420_000 }, async () => {
+  test('К15: on SIGTERM while checks.run runs, the api takes no new job, waits for the running one and stops; INV-225 К1, К2: the job is done on its first attempt, and a failure of that check names the job and the output of the api', { timeout: 420_000 }, async () => {
     const db = newDatabase();
     const api = await startOn(db, { jobs: true, debounce: 3 });
     const workspaceId = await workspaceOf(api);
@@ -178,7 +187,15 @@ describe('INV-84 К8, К14, К15: the background jobs in the api process', { ski
       lock.release();
       released = true;
       await waitFor('the api stopped after the job', () => api.exited, 120_000, 200); // К15 "и спира"
-      assert.deepEqual(jobsOf(db, a).map((j) => j.state), ['completed']); // the running job finished
+      // The running job finished, on its first attempt (INV-225 К2). When it did not, the failure names why (INV-225 К1).
+      const printed = api.out;
+      const why = whyNotDone(db, printed, a);
+      assert.deepEqual(jobsOf(db, a).map((j) => j.state), ['completed'], why);
+      assert.deepEqual(attemptsOf(db, a).map((j) => j.retry_count), [0], why);
+      // INV-225 К1: the message has what pg-boss kept for the job and the last lines the api printed.
+      assert.match(why, /"state":"completed","retry_count":0,"output":/);
+      assert.match(why, /"started_on":"\d{4}-.*"completed_on":"\d{4}-/);
+      assert.ok(printed.length > 0 && why.endsWith(printed.slice(-6000)), 'the message ends with the last 6000 characters of the output of the api');
       assert.equal(openFindings(db, a).length, 1);
     } finally {
       if (!released) lock.release();
