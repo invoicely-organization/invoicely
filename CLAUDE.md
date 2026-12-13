@@ -111,6 +111,11 @@ the habits that keep a review to one round.
 - A screen uses only the shared parts and the theme's tokens: no arbitrary Tailwind value, no inline style, no literal
   colour, no Bulgarian text outside `i18n/bg.json`, one main (orange) action per screen. A part two fragments need
   moves to `components/` or `helpers/`.
+- One form per thing, for a new one and for a change, wherever it stands (the page, the card, a block in another
+  form): `fragments/counterparties/counterparty-form.tsx`, `fragments/products/product-form.tsx`. A part used in one
+  file stays in that file; a file of its own is for a part two files use. A folder of `fragments` holds a few files
+  that each say what they are (`<thing>-form`, `<thing>-fields`, `use-<thing>-form`, `<thing>-values`,
+  `<thing>-picker`), not one file per small piece (Yoan, 13.12.2026).
 - Names: the words of the Речник; one name for one thing (the table of the modules). A comment says why, never what
   the next line does.
 - A route, a schema or an error code changes in `packages/shared` first (`pnpm contract:build`), then the api and the
@@ -373,18 +378,18 @@ the habits that keep a review to one round.
   `screens/counterparties` (the list at `/c/$companyId/counterparties`, the search in the address as `?q=`),
   `screens/counterparty-new` (`.../new`) and `screens/counterparty-card` (`.../$counterpartyId`), routes in
   `app/routes/counterparties.tsx`, requests and cache keys in `services/counterparties.ts`. Their parts are in
-  `fragments/counterparties`: the two forms share the state (`use-counterparty-form.ts`), the fields
-  (`counterparty-fields.tsx`, `counterparty-ibans.tsx`, the collapsed line `counterparty-details-summary.tsx`) and
+  `fragments/counterparties`, five files: `counterparty-form.tsx` is the one form of a counterparty, in three places
+  (the page „Нов контрагент“, the card with the changes and, INV-226, the block „Нов контрагент“ of „Нова фактура“ in
+  place of the field, written with the invoice); `counterparty-fields.tsx` its fields (the type, the numbers, the
+  address, the accounts, „Свързано лице“, the collapsed line, the check in VIES of the card); `use-counterparty-form.ts`
+  its state (a new ЕИК asked in VIES with no button, the name, the VAT number and the address from it, the POST and its
+  409 `COUNTERPARTY_EXISTS`, the PATCH of the changed fields with the version and its 409 `VERSION_CONFLICT`);
   `counterparty-values.ts`, which asks the rules of the contract (`createCounterpartySchema`) and makes the body of the
-  POST and the changed fields of the PATCH; `use-eik-lookup.ts` is the lookup by ЕИК, `counterparty-vies-check.tsx` the
-  check in VIES of the card. A new counterparty, on its page and in the block of a document, is
-  `use-counterparty-create.ts` (the ЕИК in VIES, the name and VAT number from it, the write and its 409
-  `COUNTERPARTY_EXISTS`) with the chips of its type (`counterparty-type-chips.tsx`). `CounterpartyPicker` (`counterparty-picker.tsx`) is the choice of a counterparty for the
-  forms of the documents („Нова фактура“): a click drops the saved ones under „+ Добави нов контрагент“ (INV-227), which
-  opens, INV-226, the block „Нов контрагент“ in place of the field (`counterparty-new-block.tsx`, its state
-  `use-new-counterparty.ts`: from an empty field the type and the ЕИК alone, the ЕИК in VIES, the write when the
-  document is issued or saved). The address VIES gives is split into its fields by `vies-address.ts` (the real shape
-  `<address> обл.<ОБЛ>, гр.<ГРАД> <код>`, INV-227), on the page and in the block. The names of the countries are in
+  POST and the changed fields of the PATCH; and `CounterpartyPicker` (`counterparty-picker.tsx`), the choice of a
+  counterparty for the forms of the documents: a click drops the saved ones under „+ Добави нов контрагент“ (INV-227),
+  a whole ЕИК adds the company of VIES (INV-228). What VIES answers is read in `services/companies.ts` (`findEik`,
+  `viesCompanyOf`, and `addressPartsOf`, the address split into its fields by the real shape `<address> обл.<ОБЛ>,
+  гр.<ГРАД> <код>`, INV-227). The names of the countries are in
   `helpers/countries.ts`.
 - The products and services of a firm (INV-224, against the api of INV-156; the row „Продукти и услуги“ of „Още“): one
   page, `screens/products` (the list at `/c/$companyId/products`, the search in the address as `?q=`), route in

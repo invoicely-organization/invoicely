@@ -3,7 +3,7 @@ import { Card, CardContent } from '../../components/card';
 import { PageHeader } from '../../components/page-header';
 import { PageState } from '../../components/page-state';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
-import { CounterpartyEditForm } from '../../fragments/counterparties/counterparty-edit-form';
+import { CounterpartyForm } from '../../fragments/counterparties/counterparty-form';
 import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
 import { useCompany } from '../../services/companies';
@@ -29,7 +29,7 @@ export function CounterpartyCardScreen({ companyId, counterpartyId }: Counterpar
     body = (
       <Card>
         <CardContent>
-          <CounterpartyEditForm companyId={companyId} counterparty={counterparty.data} />
+          <CounterpartyForm key={counterparty.data.id} companyId={companyId} counterparty={counterparty.data} />
         </CardContent>
       </Card>
     );
