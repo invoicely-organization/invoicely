@@ -115,7 +115,8 @@ the habits that keep a review to one round.
   form): `fragments/counterparties/counterparty-form.tsx`, `fragments/products/product-form.tsx`. A part used in one
   file stays in that file; a file of its own is for a part two files use. A folder of `fragments` holds a few files
   that each say what they are (`<thing>-form`, `<thing>-fields`, `use-<thing>-form`, `<thing>-values`,
-  `<thing>-picker`), not one file per small piece (Yoan, 13.12.2026).
+  `<thing>-picker`), not one file per small piece (Yoan, 13.12.2026); `pnpm lint` fails on a folder of `fragments` with
+  more than 8 files besides its tests (`scripts/check-fragment-folders.mjs`).
 - Names: the words of the Речник; one name for one thing (the table of the modules). A comment says why, never what
   the next line does.
 - A route, a schema or an error code changes in `packages/shared` first (`pnpm contract:build`), then the api and the
@@ -150,7 +151,7 @@ the habits that keep a review to one round.
   - Size (ADR-001 §15): of
     Supabase only the login (`@supabase/auth-js`, `helpers/auth/supabase-client.ts`); every screen is a file of its own
     (`lazyRouteComponent`), the dashboard too; a modal with a form is asked at its opening
-    (`lazyModal` of `components/lazy-modal.tsx`, as `fragments/bank-accounts/lazy-bank-account-modal.tsx`), so are the panel of the menu of a firm
+    (`lazyModal` of `components/lazy-modal.tsx`, as in `fragments/bank-accounts/bank-accounts-section.tsx`), so are the panel of the menu of a firm
     (`fragments/company-nav/company-nav-panel.tsx`) and the notifications (`toast` of `components/toast.ts`, never
     `sonner` itself). A file of the first load takes a constant of the contract from `services/generated/model`, not
     from `@invoicely/shared`, whose schemas bring zod. `fetch` is allowed only in `services` and `helpers/auth`; Radix
@@ -407,19 +408,18 @@ the habits that keep a review to one round.
   a draft and an issued invoice opened by the other's address lead to their own), routes in `app/routes/sales.tsx`,
   requests and cache keys in `services/issued-invoices.ts` (`keepIssuedInvoice` after a write, `useInvoiceSums` for the
   sums of a draft from `previewIssuedInvoice`, `useDownloadIssuedInvoicePdf`, the PDF at the click, INV-228) and
-  `services/vat-treatments.ts`. Their parts are in `fragments/invoices`: `invoice-form.tsx` („Запази чернова“, and
-  „Издай“: the check, the question in place of the buttons (`invoice-question.tsx`, no window, INV-226) with the number
-  and the sum, then the new counterparty, the new products of the lines (`line-products.ts`), the save and the issuing
-  with one Idempotency-Key per intent, what the server refused with the link to where it is fixed), its state
-  (`use-invoice-form.ts`, the errors by the path of the contract) and `invoice-values.ts` (the body of a draft; the
-  checks are `saveIssuedInvoiceSchema` and `issuableInvoiceSchema` of the contract; the form opens with one empty line,
-  and a line not touched is left out at a save and at „Издай“, INV-227), „Фактура №“
-  (`invoice-number-field.tsx`; a written number refused or skipping, `invoice-number.ts`; no text for the next number,
-  INV-228), the VAT of
-  the lines by the client (`invoice-party-vat.ts`), the collapsed „Дати, валута, сметка“ (`invoice-details.tsx`), the
-  lines (`invoice-lines.tsx`), „Общо“ (`invoice-totals.tsx`), what both forms load first (`use-invoice-form-data.ts`,
-  the sequence read anew before the form opens), and for
-  an issued invoice `invoice-document.tsx` and „Свали PDF“ (`invoice-pdf-button.tsx`). The browser multiplies no sum:
+  `services/vat-treatments.ts`. Their parts are in `fragments/invoices`, five files: `invoice-form.tsx` (the form of
+  „Нова фактура“ and of a draft: „Запази чернова“, and „Издай“: the check, the question in place of the buttons with the
+  number and the sum (no window, INV-226), then the new counterparty, the new products of the lines, the save and the
+  issuing with one Idempotency-Key per intent, what the server refused with the link to where it is fixed),
+  `invoice-fields.tsx` (its parts: who the invoice is for, „Фактура №“ with no text for the next number (INV-228), the
+  collapsed „Дати, валута, сметка“, the lines, „Общо“ and the question), `use-invoice-form.ts` (what both forms load
+  first, the sequence read anew before the form opens; the state, with the errors by the path of the contract; the
+  products „Издай“ writes for the lines typed with no product), `invoice-values.ts` (the rules with no screen, their
+  money tests in `invoice-values.test.ts`: the body of a draft, checked by `saveIssuedInvoiceSchema` and
+  `issuableInvoiceSchema` of the contract; the form opens with one empty line, and a line not touched is left out at a
+  save and at „Издай“ (INV-227); a written number refused or skipping; the VAT of the lines by the client; the names of
+  the rows of the VAT and of the status) and `invoice-document.tsx` (an issued invoice and „Свали PDF“). The browser multiplies no sum:
   every one is the server's. `Textarea` of `components` is the field of several lines; `useDebounced` of
   `helpers/use-debounced.ts` a value after the typing pauses; `useProductsById` of `services/products.ts` the products
   of the lines of a draft.

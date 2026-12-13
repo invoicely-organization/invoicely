@@ -12,9 +12,10 @@
     "contract:check": "node --experimental-strip-types --no-warnings=ExperimentalWarning packages/shared/scripts/contract.ts check",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm lint:eslint; eslint_status=$?; pnpm lint:deps && exit $eslint_status",
+    "lint": "pnpm lint:eslint; eslint_status=$?; pnpm lint:deps && pnpm lint:folders && exit $eslint_status",
     "lint:eslint": "eslint .",
     "lint:deps": "depcruise apps packages --config .dependency-cruiser.mjs --output-type err",
+    "lint:folders": "node scripts/check-fragment-folders.mjs",
     "test": "vitest run",
     "seed:staging": "node tools/staging/seed.mjs"
   },
