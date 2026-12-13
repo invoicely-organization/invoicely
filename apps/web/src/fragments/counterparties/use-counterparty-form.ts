@@ -69,6 +69,8 @@ export interface CounterpartyFormState {
   readonly vies: EikFound['vies'] | null;
   /** VIES knows the company of the ЕИК; null otherwise. */
   readonly fromVies: FromVies | null;
+  /** The name in the field is the one VIES gave (it says „от VIES“). */
+  readonly nameFromVies: boolean;
   /** The counterparty with the same ЕИК or VAT number already in „Контрагенти“ (409 COUNTERPARTY_EXISTS). */
   readonly existingId: string | null;
   readonly changedMeanwhile: ChangedMeanwhile | null;
@@ -293,9 +295,9 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
       intent.complete();
       queryClient.setQueryData(counterpartyKeys.one(companyId, created.id), created);
       void queryClient.invalidateQueries({ queryKey: counterpartyKeys.lists(companyId) });
-      // INV-226 К5: the VAT number of a company of the EU is checked in VIES once it is written; the answer is kept as
-      // evidence on its card (INV-143). A VIES that does not answer stops nothing here.
-      if (created.type === 'eu_company' && created.vatNumber !== null) {
+      // INV-226 К5: the VAT number of a company of the EU written with an invoice is checked in VIES once it is written;
+      // the answer is kept as evidence on its card (INV-143). A VIES that does not answer stops nothing here.
+      if (forInvoice && created.type === 'eu_company' && created.vatNumber !== null) {
         void checkCounterpartyVies(companyId, created.id, { 'Idempotency-Key': crypto.randomUUID() }).catch(() => undefined);
       }
       return created;
@@ -370,6 +372,7 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     checking,
     vies: lookedUp?.vies ?? null,
     fromVies,
+    nameFromVies: fromVies !== null && values.name === fromVies.name,
     existingId,
     changedMeanwhile,
     dirty: saved === null ? !isUntouched(values) : Object.keys(changesOf(saved, values)).length > 0,

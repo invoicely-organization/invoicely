@@ -81,9 +81,7 @@ export function CounterpartyIdFields({ form, eikHint, vatNumberFooter, leading }
   return (
     <div className={cn('grid items-start gap-4', leading === undefined ? 'md:grid-cols-2' : 'md:grid-cols-3')}>
       {leading}
-      {hasField(type, 'eik') && (
-        <CounterpartyTextField form={form} field="eik" hint={eikHint} inputMode="numeric" className="font-mono tabular-nums" onValueChange={form.changeEik} />
-      )}
+      {hasField(type, 'eik') && <CounterpartyEikField form={form} hint={eikHint} />}
       {hasField(type, 'country') && <CountryField form={form} />}
       {hasField(type, 'vatNumber') && (
         <div className="flex flex-col gap-2">
@@ -97,6 +95,50 @@ export function CounterpartyIdFields({ form, eikHint, vatNumberFooter, leading }
         </div>
       )}
       {hasField(type, 'registrationNumber') && <CounterpartyTextField form={form} field="registrationNumber" placeholder={t('counterparties.optional')} />}
+    </div>
+  );
+}
+
+interface EikFieldProps {
+  readonly form: CounterpartyFormState;
+  readonly hint?: string | undefined;
+  readonly placeholder?: string | undefined;
+}
+
+// The ЕИК: digits of one width; a new counterparty asks VIES for it as soon as it is whole (`changeEik`, INV-223 К3).
+export function CounterpartyEikField({ form, hint, placeholder }: EikFieldProps) {
+  return (
+    <CounterpartyTextField
+      form={form}
+      field="eik"
+      hint={hint}
+      placeholder={placeholder}
+      inputMode="numeric"
+      className="font-mono tabular-nums"
+      onValueChange={form.changeEik}
+    />
+  );
+}
+
+// The name, with „от VIES“ under it while it is the one VIES gave.
+export function CounterpartyNameField({ form }: { readonly form: CounterpartyFormState }) {
+  return <CounterpartyTextField form={form} field="name" hint={form.nameFromVies ? t('counterparties.fromVies') : undefined} />;
+}
+
+// The company VIES gave for the ЕИК (INV-223 К4, INV-227 К5): its name with „от VIES“ and its numbers in a line. In the
+// block of an invoice it is a white box on the tint and says the ЕИК too, whose field is gone (the sketch 2б of „Нова
+// фактура“); on the page the ЕИК field stays above it.
+export function ViesCompanyBox({ form, inBlock }: { readonly form: CounterpartyFormState; readonly inBlock: boolean }) {
+  const { name, eik, vatNumber } = form.values;
+  let numbers: string | null = vatNumber === '' ? null : t('counterparties.vatLine', { vatNumber });
+  if (inBlock) numbers = vatNumber === '' ? t('counterparties.eikLine', { eik }) : t('counterparties.eikVatLine', { eik, vatNumber });
+  return (
+    <div className={cn('flex flex-col gap-1 rounded-xl px-4.5 py-3.5', inBlock ? 'bg-card' : 'bg-muted')}>
+      <p className="flex flex-wrap items-center gap-2 font-semibold">
+        <span>{name}</span>
+        {form.nameFromVies && <StatusBadge tone="neutral" label={t('counterparties.fromVies')} />}
+      </p>
+      {numbers !== null && <p className="font-mono text-sm text-muted-foreground">{numbers}</p>}
     </div>
   );
 }

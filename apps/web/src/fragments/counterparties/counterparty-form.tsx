@@ -5,7 +5,6 @@ import { CircleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { fieldId } from '../../components/form-field';
-import { StatusBadge } from '../../components/status-badge';
 import { toast } from '../../components/toast';
 import { UnsavedChangesGuard } from '../../components/unsaved-changes-guard';
 import { formatTimeSofia } from '../../helpers/date';
@@ -15,12 +14,15 @@ import {
   CounterpartyAddressFields,
   CounterpartyBlockSummary,
   CounterpartyDetailsSummary,
+  CounterpartyEikField,
   CounterpartyIbans,
   CounterpartyIdFields,
+  CounterpartyNameField,
   CounterpartyTextField,
   CounterpartyTypeChips,
   CounterpartyViesCheck,
   RelatedPartyCheckbox,
+  ViesCompanyBox,
 } from './counterparty-fields';
 import { useCounterpartyForm, type CounterpartyFormState } from './use-counterparty-form';
 
@@ -199,41 +201,23 @@ function FormError({ form }: { readonly form: CounterpartyFormState }) {
 // type collapsed in a line. The Latin name, the accounts and „Свързано лице“ are on the card.
 function BlockFields({ form }: { readonly form: CounterpartyFormState }) {
   const { values, detailsOpen, fromVies, vies } = form;
-  const nameFromVies = fromVies !== null && values.name === fromVies.name;
   return (
     <>
       {detailsOpen && <CounterpartyTypeChips value={values.type} onChoose={form.chooseType} hideLabel />}
       {form.eikAlone ? (
         <div className="md:max-w-sm">
-          <CounterpartyTextField
-            form={form}
-            field="eik"
-            hint={form.checking ? t('counterparties.checking') : t('counterparties.eikHint')}
-            inputMode="numeric"
-            className="font-mono tabular-nums"
-            onValueChange={form.changeEik}
-          />
+          <CounterpartyEikField form={form} hint={form.checking ? t('counterparties.checking') : t('counterparties.eikHint')} />
         </div>
       ) : (
         <>
           {form.checking && <p className="text-sm text-muted-foreground">{t('counterparties.checking')}</p>}
           {vies !== null && vies.status !== 'found' && <p>{t(vies.status === 'not_found' ? 'counterparties.viesNoData' : 'counterparties.viesDown')}</p>}
           {fromVies !== null && !detailsOpen ? (
-            <div className="flex flex-col gap-1 rounded-xl bg-card px-4.5 py-3.5">
-              <p className="flex flex-wrap items-center gap-2 font-semibold">
-                <span>{values.name}</span>
-                {nameFromVies && <StatusBadge tone="neutral" label={t('counterparties.fromVies')} />}
-              </p>
-              <p className="font-mono text-sm text-muted-foreground">
-                {values.vatNumber === ''
-                  ? t('counterparties.eikLine', { eik: values.eik })
-                  : t('counterparties.eikVatLine', { eik: values.eik, vatNumber: values.vatNumber })}
-              </p>
-            </div>
+            <ViesCompanyBox form={form} inBlock />
           ) : (
             <CounterpartyIdFields
               form={form}
-              leading={<CounterpartyTextField form={form} field="name" hint={nameFromVies ? t('counterparties.fromVies') : undefined} />}
+              leading={<CounterpartyNameField form={form} />}
             />
           )}
           <CounterpartyAddressFields
@@ -253,7 +237,6 @@ function BlockFields({ form }: { readonly form: CounterpartyFormState }) {
 function FormFields({ companyId, form }: { readonly companyId: string; readonly form: CounterpartyFormState }) {
   const { values, detailsOpen, fromVies, vies, saved } = form;
   const isNew = saved === null;
-  const nameFromVies = fromVies !== null && values.name === fromVies.name;
   const openDetails = () => form.setDetailsOpen(true);
 
   // A new one: first the ЕИК alone (INV-223 К3, К4); once VIES knows the company, its name and VAT number in a line,
@@ -262,14 +245,10 @@ function FormFields({ companyId, form }: { readonly companyId: string; readonly 
     return (
       <>
         <div className="md:max-w-sm">
-          <CounterpartyTextField
+          <CounterpartyEikField
             form={form}
-            field="eik"
             hint={form.checking ? t('counterparties.checking') : vies === null ? t('counterparties.eikHint') : undefined}
-            inputMode="numeric"
             placeholder={t('counterparties.eikPlaceholder')}
-            className="font-mono tabular-nums"
-            onValueChange={form.changeEik}
           />
         </div>
         {fromVies === null ? (
@@ -288,13 +267,7 @@ function FormFields({ companyId, form }: { readonly companyId: string; readonly 
           </div>
         ) : (
           <>
-            <div className="flex flex-col gap-1 rounded-xl bg-muted px-4.5 py-3.5">
-              <p className="flex flex-wrap items-center gap-2 font-semibold">
-                <span>{values.name}</span>
-                {nameFromVies && <StatusBadge tone="neutral" label={t('counterparties.fromVies')} />}
-              </p>
-              {values.vatNumber !== '' && <p className="font-mono text-sm text-muted-foreground">{t('counterparties.vatLine', { vatNumber: values.vatNumber })}</p>}
-            </div>
+            <ViesCompanyBox form={form} inBlock={false} />
             <CounterpartyAddressFields
               form={form}
               title={fromVies.address === null ? t('counterparties.invoiceAddress') : t('counterparties.invoiceAddressFromVies')}
@@ -328,7 +301,7 @@ function FormFields({ companyId, form }: { readonly companyId: string; readonly 
         vatNumberFooter={canCheckVies ? <CounterpartyViesCheck companyId={companyId} form={form} /> : undefined}
       />
       <div className="grid items-start gap-4 md:grid-cols-2">
-        <CounterpartyTextField form={form} field="name" hint={nameFromVies ? t('counterparties.fromVies') : undefined} />
+        <CounterpartyNameField form={form} />
         {detailsOpen && <CounterpartyTextField form={form} field="nameLatin" placeholder={t('counterparties.optional')} />}
       </div>
       <CounterpartyAddressFields form={form} title={t('counterparties.address')} compact={false} />
