@@ -5,10 +5,8 @@ import { PageHeader } from '../../components/page-header';
 import { PageState } from '../../components/page-state';
 import { CompanyNoAccess } from '../../fragments/company/company-no-access';
 import { InvoiceForm } from '../../fragments/invoices/invoice-form';
-import { initialNumber } from '../../fragments/invoices/invoice-number';
-import { lineTreatmentOf } from '../../fragments/invoices/invoice-party-vat';
-import { newInvoiceValues } from '../../fragments/invoices/invoice-values';
-import { useInvoiceFormData } from '../../fragments/invoices/use-invoice-form-data';
+import { initialNumber, lineTreatmentOf, newInvoiceValues } from '../../fragments/invoices/invoice-values';
+import { useInvoiceFormData } from '../../fragments/invoices/use-invoice-form';
 import { todaySofia } from '../../helpers/date';
 import { t } from '../../i18n/t';
 

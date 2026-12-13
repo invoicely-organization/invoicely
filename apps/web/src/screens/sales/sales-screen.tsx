@@ -14,7 +14,7 @@ import { PageState } from '../../components/page-state';
 import { SearchField } from '../../components/search-field';
 import { StatusBadge } from '../../components/status-badge';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
-import { invoiceStatusBadge } from '../../fragments/invoices/invoice-status';
+import { invoiceStatusBadge } from '../../fragments/invoices/invoice-values';
 import { formatDate } from '../../helpers/date';
 import { t } from '../../i18n/t';
 import { useCompany } from '../../services/companies';

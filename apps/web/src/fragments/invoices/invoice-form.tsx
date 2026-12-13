@@ -22,20 +22,28 @@ import { refreshProducts } from '../../services/products';
 import { sequenceKeys } from '../../services/sequences';
 import { useIntent } from '../../services/use-intent';
 import { useVatTreatments, type VatTreatment } from '../../services/vat-treatments';
-import { CounterpartyNewBlock } from '../counterparties/counterparty-new-block';
-import { CounterpartyPicker, type PickedCounterparty } from '../counterparties/counterparty-picker';
-import { useNewCounterparty } from '../counterparties/use-new-counterparty';
-import { InvoiceCounterpartyBox } from './invoice-counterparty-box';
-import { InvoiceDetails } from './invoice-details';
-import { InvoiceLines } from './invoice-lines';
-import { numberStateOf, numberToIssue, type InvoiceNumbering } from './invoice-number';
-import { InvoiceNumberField } from './invoice-number-field';
-import { EXPORT_GOODS_TREATMENT, lineTreatmentOf, partyKindOf, type PartyKind } from './invoice-party-vat';
-import { InvoiceQuestion, type IssueQuestion } from './invoice-question';
-import { InvoiceTotals } from './invoice-totals';
-import { draftErrors, draftOf, issueCheckOf, issueErrors, previewDraftOf, withoutUntouched, type InvoiceLineValues, type InvoiceValues } from './invoice-values';
-import { linesWithProducts } from './line-products';
-import { headPath, useInvoiceForm } from './use-invoice-form';
+import { CounterpartyInvoiceBlock } from '../counterparties/counterparty-form';
+import { CounterpartyPicker, pickedOf, type PickedCounterparty } from '../counterparties/counterparty-picker';
+import { useCounterpartyForm } from '../counterparties/use-counterparty-form';
+import { InvoiceCounterpartyBox, InvoiceDetails, InvoiceLines, InvoiceNumberField, InvoiceQuestion, InvoiceTotals, type IssueQuestion } from './invoice-fields';
+import {
+  draftErrors,
+  draftOf,
+  EXPORT_GOODS_TREATMENT,
+  issueCheckOf,
+  issueErrors,
+  lineTreatmentOf,
+  numberStateOf,
+  numberToIssue,
+  partyKindOf,
+  previewDraftOf,
+  withoutUntouched,
+  type InvoiceLineValues,
+  type InvoiceNumbering,
+  type InvoiceValues,
+  type PartyKind,
+} from './invoice-values';
+import { headPath, linesWithProducts, useInvoiceForm } from './use-invoice-form';
 
 // The sums follow the typing after this pause.
 const SUMS_DELAY_MS = 300;
@@ -78,7 +86,9 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const form = useInvoiceForm(initial);
-  const newCounterparty = useNewCounterparty(companyId);
+  // The block „Нов контрагент“ in place of „Контрагент“ (INV-226), with the one form of a counterparty.
+  const newCounterparty = useCounterpartyForm(companyId, { forInvoice: true });
+  const [addingCounterparty, setAddingCounterparty] = useState(false);
   const { values, errors } = form;
   const draft = useMemo(() => draftOf(values), [values]);
   const text = textOf(draft);
@@ -88,7 +98,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   // The question stands for the form as it was asked about; a change takes it away.
-  const asked = `${text}|${newCounterparty.isOpen ? JSON.stringify(newCounterparty.form.values) : ''}`;
+  const asked = `${text}|${addingCounterparty ? JSON.stringify(newCounterparty.values) : ''}`;
   const [question, setQuestion] = useState<(IssueQuestion & { readonly asked: string }) | null>(null);
   const inFlight = useRef(false);
   const noticeBox = useRef<HTMLDivElement>(null);
@@ -100,9 +110,9 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
 
   // К6: the VAT of the lines follows the client: the block while it is open, else the chosen counterparty once read.
   const chosen = useCounterparty(companyId, values.counterparty?.id ?? null);
-  const blockValues = newCounterparty.form.values;
+  const blockValues = newCounterparty.values;
   let partyKind: PartyKind | null = 'domestic';
-  if (newCounterparty.isOpen) partyKind = partyKindOf(blockValues.type, blockValues.vatNumber);
+  if (addingCounterparty) partyKind = partyKindOf(blockValues.type, blockValues.vatNumber);
   else if (values.counterparty !== null) partyKind = chosen.data === undefined ? null : partyKindOf(chosen.data.type, chosen.data.vatNumber);
   const lineTreatment = lineTreatmentOf(treatments, partyKind ?? 'domestic')?.id ?? '';
   const shownTreatment = useRef<string | null>(null);
@@ -208,7 +218,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
 
   function chooseCounterparty(counterparty: PickedCounterparty | null): void {
     form.set('counterparty', counterparty);
-    if (counterparty !== null && newCounterparty.isOpen) newCounterparty.close();
+    if (counterparty !== null && addingCounterparty) closeCounterparty();
   }
 
   // „+ Добави нов контрагент“ (INV-227 К5): the block opens in place of the field with what was typed; the rest of the
@@ -216,6 +226,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   function addCounterparty(typed: string): void {
     form.set('counterparty', null);
     newCounterparty.start(typed);
+    setAddingCounterparty(true);
   }
 
   // The row „от VIES“ of „Контрагент“ (INV-228 К5): the block opens filled with the company VIES gave, VIES is not asked
@@ -223,20 +234,27 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   function addFromVies(found: EikFound): void {
     form.set('counterparty', null);
     newCounterparty.startFromVies(found);
+    setAddingCounterparty(true);
   }
 
   // „Откажи“ of the block (К7): nothing is kept, „Контрагент“ is back, empty, and has the focus again.
+  function closeCounterparty(): void {
+    newCounterparty.clear();
+    setAddingCounterparty(false);
+  }
+
   function cancelCounterparty(): void {
-    newCounterparty.close();
+    closeCounterparty();
     requestAnimationFrame(() => document.getElementById(fieldId(headPath('counterparty')))?.focus());
   }
 
   // К7: the counterparty of the block is written into „Контрагенти“ and becomes the one of the invoice; null when the
   // api refused it (said in the block).
   async function counterpartyToSave(): Promise<{ readonly counterparty: PickedCounterparty | null } | null> {
-    if (!newCounterparty.isOpen) return { counterparty: values.counterparty };
-    const created = await newCounterparty.save();
-    if (created === null) return null;
+    if (!addingCounterparty) return { counterparty: values.counterparty };
+    const written = await newCounterparty.save();
+    if (written === null) return null;
+    const created = pickedOf(written);
     chooseCounterparty(created);
     return { counterparty: created };
   }
@@ -252,10 +270,10 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   // What stops the form, by the rules of the contract (`errorsOf` of `checked`), and the block of a new counterparty:
   // each under its field. The block stands for the counterparty while it is open.
   function stopped(errorsOf: (draft: InvoiceDraft) => readonly FieldError[], checked: InvoiceDraft, extra: readonly FieldError[] = []): boolean {
-    const wrong = [...errorsOf(checked).filter((error) => !(newCounterparty.isOpen && error.path === headPath('counterparty'))), ...extra];
+    const wrong = [...errorsOf(checked).filter((error) => !(addingCounterparty && error.path === headPath('counterparty'))), ...extra];
     if (wrong.length > 0) form.showErrors(wrong);
     else form.clearErrors();
-    const blockReady = !newCounterparty.isOpen || newCounterparty.check();
+    const blockReady = !addingCounterparty || newCounterparty.check();
     return wrong.length > 0 || !blockReady;
   }
 
@@ -281,7 +299,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     const refused: FieldError[] =
       number.kind === 'refused' ? [{ path: headPath('requestedNumber'), code: 'NUMBER_NOT_AFTER_LAST', message: number.message }] : [];
     if (stopped(issueErrors, issueCheckOf({ ...values, lines: keptLines() }), refused)) return Promise.resolve();
-    const name = newCounterparty.isOpen ? blockValues.name.trim() : values.counterparty?.name;
+    const name = addingCounterparty ? blockValues.name.trim() : values.counterparty?.name;
     if (name === undefined) return Promise.resolve();
     setQuestion(null);
     return run(async () => {
@@ -328,13 +346,13 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
 
   return (
     <form className="flex flex-col gap-6" noValidate onSubmit={onSubmit}>
-      <UnsavedChangesGuard dirty={text !== clean || newCounterparty.isOpen} />
+      <UnsavedChangesGuard dirty={text !== clean || addingCounterparty} />
       <div className="grid gap-5 wide:grid-cols-2 wide:items-start">
-        {newCounterparty.isOpen ? (
+        {addingCounterparty ? (
           // INV-227 К5: the block stands in place of the field, under its label.
           <div className="flex flex-col gap-1.5">
             <p className="text-sm font-semibold leading-none text-muted-foreground">{t('invoices.field.counterparty')}</p>
-            <CounterpartyNewBlock block={newCounterparty} onCancel={cancelCounterparty} onChooseExisting={chooseCounterparty} />
+            <CounterpartyInvoiceBlock form={newCounterparty} onCancel={cancelCounterparty} onChooseExisting={(c) => chooseCounterparty(pickedOf(c))} />
           </div>
         ) : (
           <div className="flex flex-col gap-3">
