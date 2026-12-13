@@ -1,3 +1,5 @@
+import { Download } from 'lucide-react';
+import { Button } from '../../components/button';
 import { formatDecimalText } from '../../components/decimal-text';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/table';
 import { formatDate } from '../../helpers/date';
@@ -5,8 +7,10 @@ import { groupedIban } from '../../helpers/iban';
 import { formatMoney, formatUnitPrice } from '../../helpers/money';
 import { unitShortName } from '../../helpers/units';
 import { t } from '../../i18n/t';
-import type { IssuedInvoice } from '../../services/issued-invoices';
-import { vatRowLabel } from './invoice-totals';
+import { useDownloadIssuedInvoicePdf, type IssuedInvoice } from '../../services/issued-invoices';
+import { vatRowLabel } from './invoice-values';
+
+// An issued invoice: the document and „Свали PDF“.
 
 type Party = NonNullable<IssuedInvoice['counterparty']>;
 
@@ -89,5 +93,29 @@ export function InvoiceDocument({ invoice }: { readonly invoice: IssuedInvoice }
         <p>{t('invoices.document.madeIn')}</p>
       </footer>
     </article>
+  );
+}
+
+interface InvoicePdfButtonProps {
+  readonly companyId: string;
+  readonly invoiceId: string;
+}
+
+// „Свали PDF“ of an issued invoice (INV-228 К6, К8): ready at once after „Издай“; a click makes the file and saves it.
+// When it fails, a line under the button says so and the button stays for another try.
+export function InvoicePdfButton({ companyId, invoiceId }: InvoicePdfButtonProps) {
+  const download = useDownloadIssuedInvoicePdf(companyId, invoiceId);
+  return (
+    <div className="grid gap-2">
+      <Button type="button" className="w-full" disabled={download.isPending} aria-busy={download.isPending} onClick={() => download.mutate()}>
+        <Download aria-hidden="true" />
+        {t('invoices.downloadPdf')}
+      </Button>
+      {download.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('invoices.pdfFailed')}
+        </p>
+      )}
+    </div>
   );
 }

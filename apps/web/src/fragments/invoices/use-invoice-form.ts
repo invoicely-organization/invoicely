@@ -1,7 +1,71 @@
 import { useEffect, useState } from 'react';
-import type { FieldError } from '@invoicely/shared';
+import { INVOICE_CURRENCY, PRODUCT_NAME_MAX_LENGTH, type FieldError } from '@invoicely/shared';
 import { fieldId } from '../../components/form-field';
-import { inDetails, isUntouched, type InvoiceLineValues, type InvoiceValues } from './invoice-values';
+import { ApiError } from '../../helpers/api-error';
+import { todaySofia } from '../../helpers/date';
+import { useBankAccounts, type BankAccount } from '../../services/bank-accounts';
+import { useCompany } from '../../services/companies';
+import { createProduct, getNextProductCode } from '../../services/generated';
+import { findProductNamed, type Product, type ProductKind } from '../../services/products';
+import { useSequences } from '../../services/sequences';
+import { useVatTreatments, type VatTreatment } from '../../services/vat-treatments';
+import { isNoAccess } from '../company/company-no-access';
+import {
+  inDetails,
+  isUntouched,
+  numberingOf,
+  productKindOfLine,
+  type InvoiceLineValues,
+  type InvoiceNumbering,
+  type InvoiceValues,
+} from './invoice-values';
+
+// The state of the form „Нова фактура“ and of a draft: the data it needs before it is drawn, the values with the
+// errors by field, and the products „Издай“ writes for the lines typed with no product.
+
+/** `companyName` is the muted line under the title; it comes before the rest is ready. */
+export type InvoiceFormData =
+  | { readonly state: 'no-access' | 'loading'; readonly companyName?: string | undefined }
+  | { readonly state: 'error'; readonly companyName?: string | undefined; readonly retry: () => void }
+  | {
+      readonly state: 'ready';
+      readonly companyName: string;
+      readonly bankAccounts: readonly BankAccount[];
+      readonly treatments: readonly VatTreatment[];
+      readonly numbering: InvoiceNumbering;
+    };
+
+// What „Нова фактура“ and a draft need before the form is drawn: the company (its name and the access), its bank
+// bank accounts in the currency of an invoice, what an invoice may carry on `date`, and the sequence of the invoices,
+// read anew when the cache holds an old one: „Фактура №“ is filled from it (INV-226 К14), and the next number of before
+// an invoice issued a moment ago would be refused. Once the form is drawn, a later refresh does not take it away.
+export function useInvoiceFormData(companyId: string, date: string = todaySofia()): InvoiceFormData {
+  const company = useCompany(companyId);
+  const bankAccounts = useBankAccounts(companyId);
+  const treatments = useVatTreatments(companyId, 'invoice', date);
+  const sequences = useSequences(companyId);
+  const all = [company, bankAccounts, treatments, sequences];
+  const [numberingRead, setNumberingRead] = useState(false);
+  const numberingCurrent = numberingRead || !sequences.isFetching || sequences.isFetchedAfterMount;
+  useEffect(() => {
+    if (numberingCurrent && sequences.data !== undefined) setNumberingRead(true);
+  }, [numberingCurrent, sequences.data]);
+
+  if (all.some((query) => isNoAccess(query.error))) return { state: 'no-access' };
+  if (company.data !== undefined && bankAccounts.data !== undefined && treatments.data !== undefined && sequences.data !== undefined && numberingCurrent) {
+    return {
+      state: 'ready',
+      companyName: company.data.name,
+      bankAccounts: bankAccounts.data.items.filter((account) => account.currency === INVOICE_CURRENCY),
+      treatments: treatments.data.items,
+      numbering: numberingOf(sequences.data.items.find((sequence) => sequence.kind === 'invoice')),
+    };
+  }
+  if (all.some((query) => query.isError)) {
+    return { state: 'error', companyName: company.data?.name, retry: () => all.filter((query) => query.isError).forEach((query) => void query.refetch()) };
+  }
+  return { state: 'loading', companyName: company.data?.name };
+}
 
 type HeadField = Exclude<keyof InvoiceValues, 'lines'>;
 type LineField = Exclude<keyof InvoiceLineValues, 'key'>;
@@ -114,4 +178,46 @@ export function useInvoiceForm(initial: InvoiceValues): InvoiceForm {
     },
     clearErrors: () => setErrors({}),
   };
+}
+
+// Another user may take the next code between the ask and the write (409 PRODUCT_CODE_EXISTS): it is asked again.
+const CODE_TRIES = 3;
+
+async function newProductOf(companyId: string, line: InvoiceLineValues, kind: ProductKind): Promise<Product> {
+  for (let attempt = 1; ; attempt += 1) {
+    const { code } = await getNextProductCode(companyId);
+    try {
+      return await createProduct(
+        companyId,
+        { code, name: line.description.trim(), kind, unitCode: line.unitCode, ...(line.unitPrice === null ? {} : { defaultUnitPrice: line.unitPrice }) },
+        // A new key for each code: a retry after an unknown answer finds the product by its name before it gets here.
+        { 'Idempotency-Key': crypto.randomUUID() },
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === 'PRODUCT_CODE_EXISTS') || attempt >= CODE_TRIES) throw error;
+    }
+  }
+}
+
+/**
+ * „Издай“ keeps what was sold (INV-226 К10): every line typed with no product becomes a product of „Продукти и услуги“
+ * with its unit and price, unless a product of that name is there already. The lines come back with the new products,
+ * so the invoice is issued with them. A text longer than the name of a product stays only the text of its line.
+ */
+export async function linesWithProducts(
+  companyId: string,
+  lines: readonly InvoiceLineValues[],
+  treatments: readonly VatTreatment[],
+): Promise<InvoiceLineValues[]> {
+  const out: InvoiceLineValues[] = [];
+  for (const line of lines) {
+    const name = line.description.trim();
+    if (line.product !== null || name === '' || name.length > PRODUCT_NAME_MAX_LENGTH || (await findProductNamed(companyId, name)) !== undefined) {
+      out.push(line);
+      continue;
+    }
+    const kind = productKindOfLine(line, treatments.find((treatment) => treatment.id === line.vatTreatmentId));
+    out.push({ ...line, product: await newProductOf(companyId, line, kind) });
+  }
+  return out;
 }

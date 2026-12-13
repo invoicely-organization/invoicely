@@ -25,17 +25,25 @@ import { useVatTreatments, type VatTreatment } from '../../services/vat-treatmen
 import { CounterpartyInvoiceBlock } from '../counterparties/counterparty-form';
 import { CounterpartyPicker, pickedOf, type PickedCounterparty } from '../counterparties/counterparty-picker';
 import { useCounterpartyForm } from '../counterparties/use-counterparty-form';
-import { InvoiceCounterpartyBox } from './invoice-counterparty-box';
-import { InvoiceDetails } from './invoice-details';
-import { InvoiceLines } from './invoice-lines';
-import { numberStateOf, numberToIssue, type InvoiceNumbering } from './invoice-number';
-import { InvoiceNumberField } from './invoice-number-field';
-import { EXPORT_GOODS_TREATMENT, lineTreatmentOf, partyKindOf, type PartyKind } from './invoice-party-vat';
-import { InvoiceQuestion, type IssueQuestion } from './invoice-question';
-import { InvoiceTotals } from './invoice-totals';
-import { draftErrors, draftOf, issueCheckOf, issueErrors, previewDraftOf, withoutUntouched, type InvoiceLineValues, type InvoiceValues } from './invoice-values';
-import { linesWithProducts } from './line-products';
-import { headPath, useInvoiceForm } from './use-invoice-form';
+import { InvoiceCounterpartyBox, InvoiceDetails, InvoiceLines, InvoiceNumberField, InvoiceQuestion, InvoiceTotals, type IssueQuestion } from './invoice-fields';
+import {
+  draftErrors,
+  draftOf,
+  EXPORT_GOODS_TREATMENT,
+  issueCheckOf,
+  issueErrors,
+  lineTreatmentOf,
+  numberStateOf,
+  numberToIssue,
+  partyKindOf,
+  previewDraftOf,
+  withoutUntouched,
+  type InvoiceLineValues,
+  type InvoiceNumbering,
+  type InvoiceValues,
+  type PartyKind,
+} from './invoice-values';
+import { headPath, linesWithProducts, useInvoiceForm } from './use-invoice-form';
 
 // The sums follow the typing after this pause.
 const SUMS_DELAY_MS = 300;
