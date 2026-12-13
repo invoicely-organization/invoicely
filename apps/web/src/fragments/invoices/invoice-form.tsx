@@ -344,7 +344,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
           // INV-227 К5: the block stands in place of the field, under its label.
           <div className="flex flex-col gap-1.5">
             <p className="text-sm font-semibold leading-none text-muted-foreground">{t('invoices.field.counterparty')}</p>
-            <CounterpartyInvoiceBlock companyId={companyId} form={newCounterparty} onCancel={cancelCounterparty} onChooseExisting={(c) => chooseCounterparty(pickedOf(c))} />
+            <CounterpartyInvoiceBlock form={newCounterparty} onCancel={cancelCounterparty} onChooseExisting={(c) => chooseCounterparty(pickedOf(c))} />
           </div>
         ) : (
           <div className="flex flex-col gap-3">

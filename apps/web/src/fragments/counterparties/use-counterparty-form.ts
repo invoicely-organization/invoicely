@@ -32,6 +32,8 @@ import {
 const ADDRESS_FIELDS: readonly (keyof AddressParts)[] = ['street', 'streetNumber', 'city', 'postalCode'];
 // What a new counterparty shows while its details are collapsed: the ЕИК and the address (INV-223 К4).
 const SHOWN_COLLAPSED: readonly string[] = ['eik', ...ADDRESS_FIELDS];
+// What the block of an invoice shows in place of the line of VIES once „Промени“ opens it (INV-226).
+const ID_FIELDS: readonly string[] = ['name', 'eik', 'vatNumber', 'country', 'registrationNumber'];
 // The address an invoice is printed with (INV-226 К8): the contract keeps it optional, an invoice needs it.
 const INVOICE_ADDRESS: readonly ('street' | 'city')[] = ['street', 'city'];
 const DIGITS = /^\d+$/;
@@ -57,6 +59,8 @@ export interface CounterpartyFormState {
   readonly formError: string | null;
   /** The collapsed part of the form is shown. */
   readonly detailsOpen: boolean;
+  /** The block of an invoice opened from an empty „Контрагент“ asks for the type and the ЕИК alone (INV-227 К5). */
+  readonly eikAlone: boolean;
   /** The counterparty as the server keeps it, on its card; null for a new one. */
   readonly saved: Counterparty | null;
   /** The ЕИК is asked from VIES now. */
@@ -114,6 +118,7 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
   const [errors, setErrors] = useState<CounterpartyFormState['errors']>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [onlyEik, setOnlyEik] = useState(false);
   const [focusOn, setFocusOn] = useState<string | null>(null);
   const [found, setFound] = useState<EikFound | null>(null);
   const [checking, setChecking] = useState(false);
@@ -154,10 +159,11 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     clearErrors();
   }
 
-  // An error of a field the collapsed form hides opens the details: on a new one everything but the ЕИК and the address,
-  // on the card the Latin name.
+  // An error of a field the collapsed form hides opens the details: on the card the Latin name, in the block of an invoice
+  // the fields the line of VIES stands for, on the page everything but the ЕИК and the address.
   function inDetails(field: string): boolean {
-    return saved === null ? !SHOWN_COLLAPSED.includes(field) : field === 'nameLatin';
+    if (saved !== null) return field === 'nameLatin';
+    return forInvoice ? ID_FIELDS.includes(field) : !SHOWN_COLLAPSED.includes(field);
   }
 
   // Each error under its field and the focus on the first wrong one (ADR-001 §11); an error of no field over „Запиши“.
@@ -194,17 +200,22 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
   }
 
   // What VIES answered for the ЕИК: its name, VAT number and address go into the fields (each may be changed after);
-  // without data in VIES everything is typed by hand: the details open, the name first (INV-223 К5, INV-226 К4).
+  // without data in VIES everything is typed by hand, the name first (INV-223 К5, INV-226 К4). On the page the details
+  // open for it; the block of an invoice shows its fields with the type still collapsed (INV-227 К5, К13).
   function accept(answer: EikFound): void {
     askedEik.current = answer.eik;
     setChecking(false);
     setFound(answer);
     const known = viesCompanyOf(answer);
+    if (forInvoice) {
+      setOnlyEik(false);
+      setDetailsOpen(false);
+    }
     if (known === null) {
-      setDetailsOpen(true);
-      // When the field typed in went away with the details; a field still being typed in keeps the focus.
+      if (!forInvoice) setDetailsOpen(true);
+      // After the fields are drawn; on the page a field still being typed in keeps the focus.
       requestAnimationFrame(() => {
-        if (document.activeElement === null || document.activeElement === document.body) document.getElementById(fieldId('name'))?.focus();
+        if (forInvoice || document.activeElement === null || document.activeElement === document.body) document.getElementById(fieldId('name'))?.focus();
       });
       return;
     }
@@ -238,8 +249,10 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     const text = typed.trim();
     const digits = DIGITS.test(text);
     reset({ ...emptyValues('bg_company'), ...(digits ? { eik: text } : { name: text }) });
-    // Typed as a name, the type is asked first (INV-226 К5); an ЕИК is a Bulgarian company until „Промени“.
-    setDetailsOpen(text !== '' && !digits);
+    // Typed as a name, the type is asked first (INV-226 К5); an ЕИК is a Bulgarian company until „Промени“. From an empty
+    // field the type and the ЕИК alone (INV-227 К5).
+    setDetailsOpen(!digits);
+    setOnlyEik(text === '');
     setExistingId(null);
     lookup(digits ? text : '');
   }
@@ -247,6 +260,7 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
   function startFromVies(answer: EikFound): void {
     reset({ ...emptyValues('bg_company'), eik: answer.eik });
     setDetailsOpen(false);
+    setOnlyEik(false);
     setExistingId(null);
     accept(answer);
   }
@@ -255,6 +269,7 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     lookup('');
     reset(emptyValues('bg_company'));
     setDetailsOpen(false);
+    setOnlyEik(false);
     setExistingId(null);
   }
 
@@ -350,6 +365,7 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     errors,
     formError,
     detailsOpen,
+    eikAlone: onlyEik && values.type === 'bg_company',
     saved,
     checking,
     vies: lookedUp?.vies ?? null,

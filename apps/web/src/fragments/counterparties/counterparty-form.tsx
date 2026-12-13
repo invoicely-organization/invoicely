@@ -8,12 +8,12 @@ import { fieldId } from '../../components/form-field';
 import { StatusBadge } from '../../components/status-badge';
 import { toast } from '../../components/toast';
 import { UnsavedChangesGuard } from '../../components/unsaved-changes-guard';
-import { cn } from '../../components/utils';
 import { formatTimeSofia } from '../../helpers/date';
 import { t } from '../../i18n/t';
 import type { Counterparty } from '../../services/counterparties';
 import {
   CounterpartyAddressFields,
+  CounterpartyBlockSummary,
   CounterpartyDetailsSummary,
   CounterpartyIbans,
   CounterpartyIdFields,
@@ -29,11 +29,6 @@ import { useCounterpartyForm, type CounterpartyFormState } from './use-counterpa
 // фактура“ (written with the invoice). A new one asks first for the ЕИК alone; a right ЕИК brings the name, the VAT
 // number and the address from VIES, and the rest is collapsed in one line; without data in VIES, or for a counterparty
 // that is not a Bulgarian company, the details open and everything is typed by hand.
-
-/** Whether the ЕИК alone is asked: a new counterparty before VIES answered and before its details were opened. */
-function asksEikOnly(form: CounterpartyFormState): boolean {
-  return form.saved === null && !form.detailsOpen && form.fromVies === null;
-}
 
 interface CounterpartyFormProps {
   readonly companyId: string;
@@ -82,7 +77,7 @@ export function CounterpartyForm({ companyId, counterparty }: CounterpartyFormPr
           </Link>
         )}
       </ExistsAlert>
-      <FormFields companyId={companyId} form={form} compact={false} />
+      <FormFields companyId={companyId} form={form} />
       {form.changedMeanwhile !== null && (
         <Alert variant="destructive">
           <CircleAlertIcon aria-hidden="true" />
@@ -104,7 +99,6 @@ export function CounterpartyForm({ companyId, counterparty }: CounterpartyFormPr
 }
 
 interface CounterpartyInvoiceBlockProps {
-  readonly companyId: string;
   /** The state is the invoice's: it reads the type for the VAT of the lines and writes the counterparty at „Издай“. */
   readonly form: CounterpartyFormState;
   /** „Откажи“ or Esc (INV-226 К7): the invoice closes the block and empties „Контрагент“. */
@@ -115,11 +109,11 @@ interface CounterpartyInvoiceBlockProps {
 
 // In „Нова фактура“, in place of „Контрагент“ (INV-226 К2 to К8, INV-227 К5): the same form in a block with
 // „Откажи“, without „Запиши“; the counterparty is written into „Контрагенти“ when the invoice is saved or issued.
-export function CounterpartyInvoiceBlock({ companyId, form, onCancel, onChooseExisting }: CounterpartyInvoiceBlockProps) {
+export function CounterpartyInvoiceBlock({ form, onCancel, onChooseExisting }: CounterpartyInvoiceBlockProps) {
   const headingId = useId();
   const box = useRef<HTMLElement>(null);
   // The block opens on the ЕИК when it asks for it alone, else on itself.
-  const opensOnEik = useRef(asksEikOnly(form));
+  const opensOnEik = useRef(form.eikAlone);
 
   useEffect(() => {
     const eik = opensOnEik.current ? document.getElementById(fieldId('eik')) : null;
@@ -160,7 +154,7 @@ export function CounterpartyInvoiceBlock({ companyId, form, onCancel, onChooseEx
           {t('counterparties.chooseExisting')}
         </Button>
       </ExistsAlert>
-      <FormFields companyId={companyId} form={form} compact />
+      <BlockFields form={form} />
       <FormError form={form} />
       <p className="text-sm text-muted-foreground">{t('counterparties.savedWithInvoice')}</p>
     </section>
@@ -199,14 +193,64 @@ function FormError({ form }: { readonly form: CounterpartyFormState }) {
   );
 }
 
-interface FormFieldsProps {
-  readonly companyId: string;
-  readonly form: CounterpartyFormState;
-  /** In the block of an invoice: a narrower place on a muted ground. */
-  readonly compact: boolean;
+// The block of an invoice (INV-226 К2 to К8, INV-227 К5, К13; the sketches of „Нова фактура“ 2 to 2г): the type only
+// when it is asked (from an empty field or a name, and after „Промени“), the ЕИК alone from an empty field, then the
+// company VIES gave in a line, or the name, the ЕИК and the VAT number in one row, the address of the invoice and the
+// type collapsed in a line. The Latin name, the accounts and „Свързано лице“ are on the card.
+function BlockFields({ form }: { readonly form: CounterpartyFormState }) {
+  const { values, detailsOpen, fromVies, vies } = form;
+  const nameFromVies = fromVies !== null && values.name === fromVies.name;
+  return (
+    <>
+      {detailsOpen && <CounterpartyTypeChips value={values.type} onChoose={form.chooseType} hideLabel />}
+      {form.eikAlone ? (
+        <div className="md:max-w-sm">
+          <CounterpartyTextField
+            form={form}
+            field="eik"
+            hint={form.checking ? t('counterparties.checking') : t('counterparties.eikHint')}
+            inputMode="numeric"
+            className="font-mono tabular-nums"
+            onValueChange={form.changeEik}
+          />
+        </div>
+      ) : (
+        <>
+          {form.checking && <p className="text-sm text-muted-foreground">{t('counterparties.checking')}</p>}
+          {vies !== null && vies.status !== 'found' && <p>{t(vies.status === 'not_found' ? 'counterparties.viesNoData' : 'counterparties.viesDown')}</p>}
+          {fromVies !== null && !detailsOpen ? (
+            <div className="flex flex-col gap-1 rounded-xl bg-card px-4.5 py-3.5">
+              <p className="flex flex-wrap items-center gap-2 font-semibold">
+                <span>{values.name}</span>
+                {nameFromVies && <StatusBadge tone="neutral" label={t('counterparties.fromVies')} />}
+              </p>
+              <p className="font-mono text-sm text-muted-foreground">
+                {values.vatNumber === ''
+                  ? t('counterparties.eikLine', { eik: values.eik })
+                  : t('counterparties.eikVatLine', { eik: values.eik, vatNumber: values.vatNumber })}
+              </p>
+            </div>
+          ) : (
+            <CounterpartyIdFields
+              form={form}
+              leading={<CounterpartyTextField form={form} field="name" hint={nameFromVies ? t('counterparties.fromVies') : undefined} />}
+            />
+          )}
+          <CounterpartyAddressFields
+            form={form}
+            title={fromVies === null || fromVies.address === null ? t('counterparties.invoiceAddress') : t('counterparties.invoiceAddressFromVies')}
+            compact
+          />
+          {values.type === 'non_eu_company' && <p className="text-sm text-muted-foreground">{t('counterparties.nonEuNoVies')}</p>}
+          {!detailsOpen && <CounterpartyBlockSummary values={values} onChange={() => form.setDetailsOpen(true)} />}
+        </>
+      )}
+    </>
+  );
 }
 
-function FormFields({ companyId, form, compact }: FormFieldsProps) {
+// On the page „Нов контрагент“ and on the card.
+function FormFields({ companyId, form }: { readonly companyId: string; readonly form: CounterpartyFormState }) {
   const { values, detailsOpen, fromVies, vies, saved } = form;
   const isNew = saved === null;
   const nameFromVies = fromVies !== null && values.name === fromVies.name;
@@ -244,7 +288,7 @@ function FormFields({ companyId, form, compact }: FormFieldsProps) {
           </div>
         ) : (
           <>
-            <div className={cn('flex flex-col gap-1 rounded-xl px-4.5 py-3.5', compact ? 'bg-card' : 'bg-muted')}>
+            <div className="flex flex-col gap-1 rounded-xl bg-muted px-4.5 py-3.5">
               <p className="flex flex-wrap items-center gap-2 font-semibold">
                 <span>{values.name}</span>
                 {nameFromVies && <StatusBadge tone="neutral" label={t('counterparties.fromVies')} />}
@@ -254,16 +298,9 @@ function FormFields({ companyId, form, compact }: FormFieldsProps) {
             <CounterpartyAddressFields
               form={form}
               title={fromVies.address === null ? t('counterparties.invoiceAddress') : t('counterparties.invoiceAddressFromVies')}
-              compact={compact}
+              compact={false}
             />
-            <CounterpartyDetailsSummary
-              values={values}
-              withType
-              withExtras={!compact}
-              changeLabel={compact ? t('counterparties.changeNew') : t('counterparties.changeDetails')}
-              onChange={openDetails}
-              inline={compact}
-            />
+            <CounterpartyDetailsSummary values={values} withType changeLabel={t('counterparties.changeDetails')} onChange={openDetails} />
           </>
         )}
       </>
@@ -271,9 +308,8 @@ function FormFields({ companyId, form, compact }: FormFieldsProps) {
   }
 
   // Everything: a new one with its details open, and the card (INV-223 К11), which keeps the Latin name, the accounts
-  // and „Свързано лице“ collapsed; the block of an invoice does not ask for those three (INV-226), the card has them.
-  // The check in VIES is of the number the server keeps: a number changed in the field is saved first.
-  const withExtras = !(isNew && compact);
+  // and „Свързано лице“ collapsed. The check in VIES is of the number the server keeps: a number changed in the field is
+  // saved first.
   const canCheckVies = saved !== null && saved.vatNumber !== null && values.type === saved.type && values.vatNumber.trim() === saved.vatNumber;
   return (
     <>
@@ -291,20 +327,15 @@ function FormFields({ companyId, form, compact }: FormFieldsProps) {
         eikHint={isNew && form.checking ? t('counterparties.checking') : undefined}
         vatNumberFooter={canCheckVies ? <CounterpartyViesCheck companyId={companyId} form={form} /> : undefined}
       />
-      {isNew && values.type === 'non_eu_company' && <p className="text-sm text-muted-foreground">{t('counterparties.nonEuNoVies')}</p>}
       <div className="grid items-start gap-4 md:grid-cols-2">
         <CounterpartyTextField form={form} field="name" hint={nameFromVies ? t('counterparties.fromVies') : undefined} />
-        {detailsOpen && withExtras && <CounterpartyTextField form={form} field="nameLatin" placeholder={t('counterparties.optional')} />}
+        {detailsOpen && <CounterpartyTextField form={form} field="nameLatin" placeholder={t('counterparties.optional')} />}
       </div>
-      <CounterpartyAddressFields form={form} title={t('counterparties.address')} compact={compact} />
+      <CounterpartyAddressFields form={form} title={t('counterparties.address')} compact={false} />
       {detailsOpen ? (
         <>
-          {withExtras && (
-            <>
-              <CounterpartyIbans form={form} />
-              <RelatedPartyCheckbox form={form} />
-            </>
-          )}
+          <CounterpartyIbans form={form} />
+          <RelatedPartyCheckbox form={form} />
           {(!isNew || fromVies !== null) && (
             <div>
               <Button type="button" variant="link" size="inline" onClick={() => form.setDetailsOpen(false)}>
@@ -314,7 +345,7 @@ function FormFields({ companyId, form, compact }: FormFieldsProps) {
           )}
         </>
       ) : (
-        <CounterpartyDetailsSummary values={values} withType={false} withExtras changeLabel={t('counterparties.changeCardDetails')} onChange={openDetails} inline={false} />
+        <CounterpartyDetailsSummary values={values} withType={false} changeLabel={t('counterparties.changeCardDetails')} onChange={openDetails} />
       )}
     </>
   );

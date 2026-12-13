@@ -10,6 +10,7 @@ import { Input } from '../../components/input';
 import { Label } from '../../components/label';
 import { SectionLabel } from '../../components/section-label';
 import { StatusBadge } from '../../components/status-badge';
+import { cn } from '../../components/utils';
 import { ApiError } from '../../helpers/api-error';
 import { EU_COUNTRIES_ABROAD, NON_EU_COUNTRIES } from '../../helpers/countries';
 import { formatDateSofia, formatTimeSofia } from '../../helpers/date';
@@ -65,18 +66,21 @@ function CountryField({ form }: { readonly form: CounterpartyFormState }) {
 
 /** The fields that say who the counterparty is, by its type (INV-223 К6): ЕИК and VAT number, country and VAT number,
  * country and registration number, or none for a person. `vatNumberFooter` stands under the VAT number (the check in
- * VIES of the card). */
+ * VIES of the card). `leading` is a field put first in the same row („Име“ of „Нов контрагент“ in an invoice, INV-226):
+ * the row has 3 columns. */
 interface IdFieldsProps {
   readonly form: CounterpartyFormState;
   readonly eikHint?: string | undefined;
   readonly vatNumberFooter?: ReactNode;
+  readonly leading?: ReactNode;
 }
 
-export function CounterpartyIdFields({ form, eikHint, vatNumberFooter }: IdFieldsProps) {
+export function CounterpartyIdFields({ form, eikHint, vatNumberFooter, leading }: IdFieldsProps) {
   const { type } = form.values;
-  if (!hasField(type, 'eik') && !hasField(type, 'vatNumber') && !hasField(type, 'registrationNumber')) return null;
+  if (leading === undefined && !hasField(type, 'eik') && !hasField(type, 'vatNumber') && !hasField(type, 'registrationNumber')) return null;
   return (
-    <div className="grid items-start gap-4 md:grid-cols-2">
+    <div className={cn('grid items-start gap-4', leading === undefined ? 'md:grid-cols-2' : 'md:grid-cols-3')}>
+      {leading}
       {hasField(type, 'eik') && (
         <CounterpartyTextField form={form} field="eik" hint={eikHint} inputMode="numeric" className="font-mono tabular-nums" onValueChange={form.changeEik} />
       )}
@@ -133,12 +137,19 @@ export function RelatedPartyCheckbox({ form }: { readonly form: CounterpartyForm
   return <Checkbox label={t('counterparties.related')} name="related" checked={form.values.related} onChange={(e) => form.setRelated(e.target.checked)} />;
 }
 
+interface TypeChipsProps {
+  readonly value: CounterpartyType;
+  readonly onChoose: (type: CounterpartyType) => void;
+  /** „Вид“ is said only to a screen reader (the block of an invoice, where the chips stand under „Нов контрагент“). */
+  readonly hideLabel?: boolean;
+}
+
 // The four types as chips (INV-223 К6, INV-226 К5): „Българска фирма“, „Фирма от ЕС“, „Фирма извън ЕС“, „Физическо лице“.
-export function CounterpartyTypeChips({ value, onChoose }: { readonly value: CounterpartyType; readonly onChoose: (type: CounterpartyType) => void }) {
+export function CounterpartyTypeChips({ value, onChoose, hideLabel = false }: TypeChipsProps) {
   const labelId = useId();
   return (
     <div className="flex flex-col gap-2">
-      <Label asChild id={labelId}>
+      <Label asChild id={labelId} className={hideLabel ? 'sr-only' : undefined}>
         <span>{t('counterparties.type')}</span>
       </Label>
       <div role="group" aria-labelledby={labelId} className="flex flex-wrap gap-2">
@@ -228,30 +239,36 @@ interface DetailsSummaryProps {
   readonly values: CounterpartyValues;
   /** A new counterparty says the type too; on the card the type is on the page. */
   readonly withType: boolean;
-  /** The Latin name, the accounts and „Свързано лице“; the block of an invoice does not ask for them (INV-226). */
-  readonly withExtras: boolean;
   /** The text of the link that opens the details, e.g. „Промени вид, име, латиница, сметки“. */
   readonly changeLabel: string;
   readonly onChange: () => void;
-  /** Inside the block of an invoice, which is tinted already: one line, no box of its own. */
-  readonly inline: boolean;
 }
 
 // The details while they are collapsed (INV-223 К4, К11; the rule "details hidden" of the flow sketches): one muted line
 // that says what they hold now, and the link that opens them.
-export function CounterpartyDetailsSummary({ values, withType, withExtras, changeLabel, onChange, inline }: DetailsSummaryProps) {
+export function CounterpartyDetailsSummary({ values, withType, changeLabel, onChange }: DetailsSummaryProps) {
   const nameLatin = values.nameLatin.trim();
-  const parts: ReactNode[] = withExtras
-    ? [
-        nameLatin === '' ? t('counterparties.summary.noNameLatin') : t('counterparties.summary.nameLatin', { name: nameLatin }),
-        values.ibans.length === 0 ? t('counterparties.summary.noIbans') : t('counterparties.summary.ibans', { n: values.ibans.length }),
-        t(values.related ? 'counterparties.summary.related' : 'counterparties.summary.notRelated'),
-      ]
-    : [];
-  if (withType) {
-    parts.unshift(<SummaryValue label={t('counterparties.summary.type')} value={t(`counterparties.typeInLine.${values.type}`)} />);
-  }
-  return <DetailsSummary label={t('counterparties.details')} parts={parts} changeLabel={changeLabel} onChange={onChange} inline={inline} />;
+  const parts: ReactNode[] = [
+    nameLatin === '' ? t('counterparties.summary.noNameLatin') : t('counterparties.summary.nameLatin', { name: nameLatin }),
+    ibansPart(values),
+    t(values.related ? 'counterparties.summary.related' : 'counterparties.summary.notRelated'),
+  ];
+  if (withType) parts.unshift(typePart(values));
+  return <DetailsSummary label={t('counterparties.details')} parts={parts} changeLabel={changeLabel} onChange={onChange} />;
+}
+
+// The line of the block of an invoice (INV-226, the sketches 2б and 2в): the type and the accounts, in the tinted block
+// without a box of its own; the block asks for neither the Latin name nor „Свързано лице“.
+export function CounterpartyBlockSummary({ values, onChange }: { readonly values: CounterpartyValues; readonly onChange: () => void }) {
+  return <DetailsSummary label={t('counterparties.details')} parts={[typePart(values), ibansPart(values)]} changeLabel={t('counterparties.changeNew')} onChange={onChange} inline />;
+}
+
+function typePart(values: CounterpartyValues): ReactNode {
+  return <SummaryValue key="type" label={t('counterparties.summary.type')} value={t(`counterparties.typeInLine.${values.type}`)} />;
+}
+
+function ibansPart(values: CounterpartyValues): string {
+  return values.ibans.length === 0 ? t('counterparties.summary.noIbans') : t('counterparties.summary.ibans', { n: values.ibans.length });
 }
 
 // The check of the VAT number in VIES, under the number on the card (INV-223 К11): the last answer with its day and
