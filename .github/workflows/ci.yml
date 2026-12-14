@@ -1,11 +1,7 @@
-# CI of the product (INV-64): types, lint, the contract and the tests of the money on every PR and on main, and a
-# secret scan.
-# Agents cannot change workflows (the bot has no Workflows permission and the role guard locks .github/), so this file
-# is the contract the code must meet: Node 22 and pnpm 10.34.9 (pinned in .github/actions/setup, so CI does not change
-# by itself), a pnpm-lock.yaml, and the root scripts typecheck, lint, contract:check and test, and check:reference-migrations of packages/db.
-# On 09.12.2026 Yoan kept only the tests of the money (the sums, VAT, the numbers and the data of an invoice) and let
-# the repo-level tests of e2e/ and the Playwright scenarios go: they took 4 and 6.5 minutes of every run and 60% of the
-# tests were on screens.
+# CI on every PR and on main: types, lint, the contract, the reference migrations and the tests, and a secret scan.
+# This file is the contract the code must meet: Node 22 and pnpm 10.34.9 (pinned in .github/actions/setup, so CI does
+# not change by itself), a pnpm-lock.yaml, the root scripts typecheck, lint, contract:check and test, and
+# check:reference-migrations of packages/db.
 name: CI
 
 on:
@@ -19,7 +15,7 @@ concurrency:
 
 jobs:
   checks:
-    name: types, lint and money tests
+    name: types, lint and tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -32,10 +28,10 @@ jobs:
       - name: The contract and its generated client are current
         run: pnpm contract:check
       # The reference tables (the VAT treatments and their cells among them) change only by new rows, never by an
-      # UPDATE or DELETE in a migration (ADR-006). Static, a second.
+      # UPDATE or DELETE in a migration, so a document keeps the rate it was made with. Static, a second.
       - name: The reference tables change only by new rows
         run: pnpm --filter @invoicely/db run check:reference-migrations
-      - name: The tests of the money
+      - name: The tests
         run: pnpm test
 
   secrets:
@@ -56,7 +52,7 @@ jobs:
           ./gitleaks version
       # A pull request is scanned for what it adds to its base branch; a push to main is scanned over main's history.
       # Without --log-opts gitleaks reads `git log --all`, so one flagged commit on any open branch failed the scan of
-      # every other pull request (01.12.2026: the branch of INV-160 blocked six pull requests).
+      # every other pull request.
       - name: Scan the history of this change
         env:
           EVENT: ${{ github.event_name }}

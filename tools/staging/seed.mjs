@@ -1,11 +1,10 @@
-// INV-80 "Готово е, когато": the seed of staging gives the test account the workspace "Тестова кантора" (К15). Run
-// after a deploy with `pnpm seed:staging`; running it again changes nothing.
+// The seed of staging: the test account gets one workspace, "Тестово пространство", with two companies. Run after a
+// deploy with `pnpm seed:staging`; running it again changes nothing.
 //
 // It goes through the product, as the account itself would: a login to Supabase Auth, then GET /api/v1/me (the first
-// request creates the user, his workspace and the owner membership in one transaction) and, when the name is another
-// one, PATCH /api/v1/workspaces/{workspaceId} to "Тестова кантора". So the seed needs no database password.
-// INV-82: then POST /api/v1/workspaces/{workspaceId}/companies for "Фирма А ЕООД" and "Фирма Б ООД"; a company that
-// is already there (409) is left as it is.
+// request creates the user, his workspace and the membership in one transaction) and, when the name is another one,
+// PATCH /api/v1/workspaces/{workspaceId}; then POST /api/v1/workspaces/{workspaceId}/companies for each company, and a
+// company that is already there (409) is left as it is. So the seed needs no database password.
 //
 // What it reads: STAGING_TEST_EMAIL, STAGING_TEST_PASSWORD, STAGING_SUPABASE_URL and STAGING_SUPABASE_PUBLISHABLE_KEY
 // (the public key of the staging project, Project Settings → API Keys) from the environment, else from
@@ -20,9 +19,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const { fetch } = globalThis;
 const say = (line) => process.stdout.write(`${line}\n`);
 
-const WORKSPACE_NAME = 'Тестова кантора';
-// INV-82 (Agent notes; doc "Регресионни сценарии (E2E)", seed „Тестова кантора“): Фирма А ЕООД with VAT registration
-// from 01.03.2024 and start 01.09.2026, Фирма Б ООД without VAT and start 01.11.2026. Made-up ЕИК with a valid check
+const WORKSPACE_NAME = 'Тестово пространство';
+// One company registered for VAT and one without, so both kinds of invoice can be tried. Made-up ЕИК with a valid check
 // digit.
 const COMPANIES = [
   {
@@ -113,7 +111,7 @@ async function main() {
     say(`Тестовият акаунт е в „${WORKSPACE_NAME}“.`);
   }
 
-  // INV-82: the two companies of the seed. A company already in the workspace answers 409 and stays as it is.
+  // A company already in the workspace answers 409 and stays as it is.
   for (const company of COMPANIES) {
     const res = await fetch(`${apiUrl}/api/v1/workspaces/${ws.id}/companies`, {
       method: 'POST',
@@ -121,7 +119,7 @@ async function main() {
       body: JSON.stringify(company),
     });
     if (res.status === 409) {
-      say(`„${company.name}“ вече е в кантората.`);
+      say(`„${company.name}“ вече е в пространството.`);
       continue;
     }
     await json(res, `POST /api/v1/workspaces/{id}/companies (${company.name})`);
