@@ -6,12 +6,9 @@
  * OpenAPI spec version: 1
  */
 
-export type GetDashboardState = typeof GetDashboardState[keyof typeof GetDashboardState];
-
-
-export const GetDashboardState = {
-  red: 'red',
-  yellow: 'yellow',
-  green: 'green',
-  red_yellow: 'red_yellow',
-} as const;
+export type ListCompaniesParams = {
+  /** @maxLength 200 */
+  q?: string;
+  /** @pattern ^\d+$ */
+  cursor?: string;
+};

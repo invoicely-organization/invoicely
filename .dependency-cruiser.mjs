@@ -26,7 +26,6 @@ const MODULES = {
   checks: { level: 3, alsoUses: ['tasks'] },
   reports: { level: 3, alsoUses: [] },
   onboarding: { level: 3, alsoUses: [] },
-  dashboard: { level: 3, alsoUses: ['tasks'] },
 };
 
 // ADR-011: every other module uses workspaces (the access guard) and audit; workspaces uses only audit; audit uses

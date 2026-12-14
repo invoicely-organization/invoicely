@@ -288,6 +288,13 @@
       "when": 1796811828559,
       "tag": "0040_search_latin",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797213040391,
+      "tag": "0041_drop_company_transfers",
+      "breakpoints": true
     }
   ]
 }

@@ -186,7 +186,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       // INV-217 К2: the toast at the bottom; the user stays on the card.
       toast(t('companyEdit.saved'));
       queryClient.setQueryData(companyKeys.company(next.id), next);
-      void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(next.workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: companyKeys.listAll(next.workspaceId) });
       // A new start date makes the months and the fiscal year again (INV-83 К7).
       if ('startDate' in changed) void queryClient.invalidateQueries({ queryKey: periodKeys.list(next.id) });
     } catch (error) {

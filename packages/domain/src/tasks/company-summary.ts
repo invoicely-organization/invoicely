@@ -3,7 +3,7 @@
 // documents to review and today come in as arguments; module tasks writes the result into company_states.
 import {
   DEADLINE_RULE_CODES,
-  type DashboardState,
+  type CompanyStateColor,
   type DeadlineRuleCode,
   type NextActionKind,
 } from '@invoicely/shared';
@@ -45,7 +45,7 @@ export interface SummaryAction {
 }
 
 export interface CompanySummary {
-  readonly state: DashboardState;
+  readonly state: CompanyStateColor;
   readonly nextAction: SummaryAction | null;
   // The nearest legal deadline without a submission: the first key of the order of „Днес“.
   readonly nextDueDate: string | null;
@@ -80,7 +80,7 @@ export function companySummary({ today, deadlines, findings, documentsToReview }
   const next = nearest(deadlines);
   const daysLeft = next === null ? null : daysBetween(today, next.dueDate);
   const serious = findings.blocking + findings.critical;
-  let state: DashboardState = 'green';
+  let state: CompanyStateColor = 'green';
   if ((daysLeft !== null && deadlineUrgency(daysLeft) !== null) || serious > 0) state = 'red';
   else if ((daysLeft !== null && daysLeft <= YELLOW_WITHIN_DAYS) || findings.warning > 0 || documentsToReview > 0) state = 'yellow';
 
@@ -99,41 +99,4 @@ export function companySummary({ today, deadlines, findings, documentsToReview }
     warningFindings: findings.warning,
     documentsToReview,
   };
-}
-
-// What the order of the dashboard needs of a company.
-export interface DashboardOrderItem {
-  readonly name: string;
-  readonly state: DashboardState;
-  readonly nextDueDate: string | null;
-  readonly blockingFindings: number;
-  readonly criticalFindings: number;
-  readonly documentsToReview: number;
-}
-
-const collator = new Intl.Collator('bg', { sensitivity: 'base' });
-
-// Two names of firms in the order of the Bulgarian alphabet, whatever the case („Фирма А ЕООД“ before „фирма б ООД“).
-export function compareNames(a: string, b: string): number {
-  return collator.compare(a, b);
-}
-
-// ADR-001 §8, "Днес": "(1) най-близкия законов срок без подаване, изтеклите първи; (2) броя блокиращи и критични
-// находки, повече първо; (3) броя документи за преглед, повече първо; (4) името". The list "Всички фирми": "същият
-// приоритет, зелените по име": the red and yellow ones in that order, then the green ones by name.
-export function compareDashboardCompanies(a: DashboardOrderItem, b: DashboardOrderItem): number {
-  const aGreen = a.state === 'green';
-  const bGreen = b.state === 'green';
-  if (aGreen !== bGreen) return aGreen ? 1 : -1;
-  if (!aGreen) {
-    if (a.nextDueDate !== b.nextDueDate) {
-      if (a.nextDueDate === null) return 1;
-      if (b.nextDueDate === null) return -1;
-      return a.nextDueDate < b.nextDueDate ? -1 : 1;
-    }
-    const serious = b.blockingFindings + b.criticalFindings - (a.blockingFindings + a.criticalFindings);
-    if (serious !== 0) return serious;
-    if (a.documentsToReview !== b.documentsToReview) return b.documentsToReview - a.documentsToReview;
-  }
-  return compareNames(a.name, b.name);
 }

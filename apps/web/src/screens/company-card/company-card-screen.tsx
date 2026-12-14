@@ -5,7 +5,6 @@ import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-
 import { CompanySectionNav } from '../../fragments/company/company-section-nav';
 import { useCompany } from '../../services/companies';
 import { CompanyEditForm } from '../../fragments/company-edit/company-edit-form';
-import { CompanyTransfer } from '../../fragments/company-transfer/company-transfer';
 import { PageState } from '../../components/page-state';
 import { formatDate } from '../../helpers/date';
 import { Card, CardContent } from '../../components/card';
@@ -68,8 +67,6 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
           </CardContent>
         </Card>
         <BankAccountsSection companyId={c.id} />
-        {/* INV-87: "Премести в друга кантора", at the bottom of the page. */}
-        <CompanyTransfer company={c} />
       </>
     );
   }

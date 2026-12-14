@@ -1,7 +1,6 @@
 import { createBankAccount, listBankAccounts, removeBankAccount, updateBankAccount } from './bank-accounts.ts';
 import { listChartAccounts } from './chart.ts';
-import { createCompany, getCompany, updateCompany } from './companies.ts';
-import { getDashboard } from './dashboard.ts';
+import { createCompany, getCompany, listCompanies, updateCompany } from './companies.ts';
 import {
   checkCounterpartyVies,
   createCounterparty,
@@ -35,14 +34,6 @@ import {
   listMembers,
   removeMember,
 } from './team.ts';
-import {
-  acceptCompanyTransfer,
-  cancelCompanyTransfer,
-  createCompanyTransfer,
-  declineCompanyTransfer,
-  listCompanyTransfers,
-  listWorkspaceTransfers,
-} from './transfers.ts';
 import { getMe, getWorkspace, renameWorkspace } from './workspaces.ts';
 
 // The registry of the routes ("Договор", INV-106). Every route of the API under /api/v1 is one record here: a "Договор"
@@ -59,6 +50,7 @@ export const routes: readonly ApiRoute[] = [
   createInvitation,
   cancelInvitation,
   acceptInvitation,
+  listCompanies,
   createCompany,
   getCompany,
   updateCompany,
@@ -92,13 +84,6 @@ export const routes: readonly ApiRoute[] = [
   listTasks,
   getCompanyState,
   refreshCompany,
-  // INV-87: the move of a company into another workspace: the request, its cancel, the lists, the accept and decline.
-  createCompanyTransfer,
-  listCompanyTransfers,
-  cancelCompanyTransfer,
-  listWorkspaceTransfers,
-  acceptCompanyTransfer,
-  declineCompanyTransfer,
   // INV-132: the counterparties of a company and the check of a VAT number in VIES; GET /registry/eik/{eik} of INV-82
   // (outside the company), described here unchanged.
   listCounterparties,
@@ -116,6 +101,4 @@ export const routes: readonly ApiRoute[] = [
   updateIssuedInvoice,
   issueInvoice,
   getIssuedInvoicePdf,
-  // INV-88: the dashboard "Всички фирми", the only read across the companies of a workspace (ADR-002 §5).
-  getDashboard,
 ];

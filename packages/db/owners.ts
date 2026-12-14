@@ -10,7 +10,7 @@ export const owners = {
   files: ['files'],
   chart: ['chart_accounts', 'chart_templates', 'categories', 'posting_rules', 'company_posting_rules', 'vat_treatments', 'parameters'],
   periods: ['periods', 'submissions', 'fiscal_years', 'holidays', 'deadline_rules'],
-  companies: ['companies', 'vehicles', 'bank_accounts', 'company_vat_regimes', 'company_transfers'],
+  companies: ['companies', 'vehicles', 'bank_accounts', 'company_vat_regimes'],
   // L1
   counterparties: ['counterparties', 'counterparty_ibans', 'vies_checks'],
   documents: ['documents', 'document_lines', 'document_kinds', 'products', 'ai_extractions', 'company_memory'],
@@ -25,7 +25,6 @@ export const owners = {
   checks: ['findings'],
   reports: [],
   onboarding: ['onboarding_imports', 'import_consents'],
-  dashboard: [],
   // Infrastructure (apps/api/src/common)
   'common/jobs': ['operations'],
   'common/idempotency': ['idempotency_keys'],

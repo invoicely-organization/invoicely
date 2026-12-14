@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Company, EikLookup, FieldError } from '@invoicely/shared';
+import type { Company, CompanyListItem, CompanyListQuery, EikLookup, FieldError } from '@invoicely/shared';
 import {
   BG_POSTAL_CODE,
   BG_POSTAL_CODE_MESSAGE,
@@ -18,7 +18,8 @@ import { Jobs } from '../../common/jobs/index.js';
 import { ViesClient } from '../../common/registry/index.js';
 import { ChartService } from '../chart/index.js';
 import { PeriodsService } from '../periods/index.js';
-import { type CompanyAccessRole, noCompanyAccess, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
+import { type CompanyAccessRole, noCompanyAccess, noWorkspaceAccess, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
+import { listInWorkspace } from './companies.queries.js';
 import { CompanyRecords } from './companies.records.js';
 import * as repository from './companies.repository.js';
 
@@ -39,6 +40,23 @@ export type CompanyView = Company;
 // not asked); `vatNumber` is BG + ЕИК when VIES knows the company (INV-82 К2). The form of the answer is the schema of
 // the route in the registry of packages/shared (INV-132).
 export type { EikLookup };
+
+// A page of the list of the companies: 100.
+const LIST_PAGE_SIZE = 100;
+
+// The list is by name in the order of the Bulgarian alphabet, whatever the case; one more key, the id, keeps the pages
+// stable for two companies of one name.
+const collator = new Intl.Collator('bg', { sensitivity: 'base' });
+function byName(a: CompanyListItem, b: CompanyListItem): number {
+  return collator.compare(a.name, b.name) || (a.id < b.id ? -1 : 1);
+}
+
+// The search of the list: a part of the name in any case ("фирма а" finds "Фирма А ЕООД") or a part of the ЕИК.
+function matches(company: CompanyListItem, q: string): boolean {
+  const query = q.trim().toLocaleLowerCase('bg');
+  if (query === '') return true;
+  return company.name.toLocaleLowerCase('bg').includes(query) || company.eik.includes(query);
+}
 
 // К7: the ЕИК is already a company of the workspace: 409 ("дубликат", ADR-002 §8) with the company in details.companyId
 // for the link.
@@ -162,6 +180,21 @@ export class CompaniesService {
         if (row === null) throw noCompanyAccess();
         return view(row, 'accountant', false);
       });
+    });
+  }
+
+  // GET /workspaces/{workspaceId}/companies?q=&cursor=: the companies of the workspace the user has an access to, by name,
+  // in pages. The one read across the companies of a workspace (ADR-0005), in its own read-only transaction: RLS shows
+  // only the companies the user has an access to, and the active accesses of the user are checked here once more. Not a
+  // member: 403.
+  async list(user: AuthUser, workspaceId: string, query: CompanyListQuery): Promise<{ items: CompanyListItem[]; nextCursor: string | null }> {
+    return this.db.withWorkspaceReadTx({ userId: user.id, workspaceId }, async (tx) => {
+      if (!(await workspacesQueries.isMember(tx, workspaceId))) throw noWorkspaceAccess();
+      const roles = await workspacesQueries.companyRoles(tx);
+      const found = (await listInWorkspace(tx, workspaceId)).filter((c) => roles.has(c.id) && matches(c, query.q ?? '')).sort(byName);
+      const offset = Number(query.cursor ?? '0');
+      const end = offset + LIST_PAGE_SIZE;
+      return { items: found.slice(offset, end), nextCursor: end < found.length ? String(end) : null };
     });
   }
 

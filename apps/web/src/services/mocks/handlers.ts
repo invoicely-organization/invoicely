@@ -3,7 +3,6 @@ import { bankAccountsHandlers } from './bank-accounts.mocks';
 import { chartAccountsHandlers } from './chart-accounts.mocks';
 import { companiesHandlers } from './companies.mocks';
 import { counterpartiesHandlers } from './counterparties';
-import { dashboardHandlers } from './dashboard.mocks';
 import { filesHandlers } from './files.mocks';
 import { findingsHandlers } from './findings.mocks';
 import { issuedInvoicesHandlers } from './issued-invoices.mocks';
@@ -13,7 +12,6 @@ import { registryHandlers } from './registry.mocks';
 import { sequencesHandlers } from './sequences.mocks';
 import { tasksHandlers } from './tasks.mocks';
 import { teamHandlers } from './team.mocks';
-import { transfersHandlers } from './transfers.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
 import { workspacesHandlers } from './workspaces.mocks';
 
@@ -32,14 +30,10 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   'bank-accounts': bankAccountsHandlers,
   // INV-86: the deadlines, the tasks and the state of a company, and „Провери сега“.
   tasks: tasksHandlers,
-  // INV-87: the move of a company into another workspace.
-  transfers: transfersHandlers,
   // INV-132: the counterparties of a company (mocks/counterparties.ts, the name the task gives) and GET
   // /registry/eik/{eik} of INV-82.
   counterparties: counterpartiesHandlers,
   registry: registryHandlers,
-  // INV-88: the dashboard „Табло“.
-  dashboard: dashboardHandlers,
   // INV-222: the routes of the first stage: the user and his workspace, the team, a company, its findings.
   workspaces: workspacesHandlers,
   team: teamHandlers,

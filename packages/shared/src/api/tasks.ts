@@ -18,6 +18,20 @@ export type DeadlineRuleCode = (typeof DEADLINE_RULE_CODES)[number];
 export const REMINDER_RULE_CODES = ['cit_annual_return', 'annual_financial_statements', 'cit_quarterly_advance', 'nssi_appendix_9'] as const;
 export type ReminderRuleCode = (typeof REMINDER_RULE_CODES)[number];
 
+// The state of a company in company_states, counted by tasks: `red` "спешно", `yellow` "има работа", `green` "наред".
+export const COMPANY_STATES = ['red', 'yellow', 'green'] as const;
+export type CompanyStateColor = (typeof COMPANY_STATES)[number];
+
+// What the next action of a company in company_states is about: its nearest legal deadline, its open findings or its
+// documents to review.
+export const NEXT_ACTION_KINDS = [...DEADLINE_RULE_CODES, 'findings', 'documents_review'] as const;
+export type NextActionKind = (typeof NEXT_ACTION_KINDS)[number];
+
+// Why a legal deadline is on another day than the one of its rule (ДОПК чл. 22, ал. 7): the day of the rule is a
+// Saturday, a Sunday or an official non-working day (КТ чл. 154).
+export const DEADLINE_SHIFT_REASONS = ['saturday', 'sunday', 'holiday'] as const;
+export type DeadlineShiftReason = (typeof DEADLINE_SHIFT_REASONS)[number];
+
 // A deadline that is passed (`overdue`), or today or in up to 3 days (`due_soon`): the task is red (ADR-010 "Приоритет по
 // законовия срок"). A deadline further ahead has none.
 export const DEADLINE_URGENCIES = ['overdue', 'due_soon'] as const;

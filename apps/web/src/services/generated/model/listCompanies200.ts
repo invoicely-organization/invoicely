@@ -5,10 +5,10 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
-import type { GetDashboard200CompaniesItemsItem } from './getDashboard200CompaniesItemsItem.ts';
+import type { ListCompanies200ItemsItem } from './listCompanies200ItemsItem.ts';
 
-export type GetDashboard200Companies = {
-  items: GetDashboard200CompaniesItemsItem[];
+export type ListCompanies200 = {
+  items: ListCompanies200ItemsItem[];
   /** @nullable */
   nextCursor: string | null;
 };

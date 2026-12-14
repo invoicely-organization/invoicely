@@ -23,9 +23,9 @@ export interface CompanyTxContext {
   readonly requestId?: string | null;
 }
 
-// A read-only transaction across the companies of a workspace (ADR-002 §5 "Четене през фирми: само таблото"): only
+// A read-only transaction across the companies of a workspace (ADR-0005, the one read across companies): only
 // Database.withWorkspaceReadTx creates it; it sets app.user_id and no app.company_id, so RLS shows only the companies
-// the user has an access to. Only module dashboard asks for it.
+// the user has an access to. Only the list of the companies of module companies asks for it.
 export class WorkspaceReadTx {
   constructor(
     private readonly client: PoolClient,

@@ -1,9 +1,8 @@
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { companyStateLabel } from '../company/company-state';
-import type { DashboardCompany } from '../../services/companies';
+import type { CompanyListItem } from '../../services/companies';
 import { useCompanyId } from '../../helpers/use-company-id';
-import { useDashboard } from '../../services/companies';
+import { useAllCompanies } from '../../services/companies';
 import { useCurrentWorkspace } from '../../services/workspaces';
 import { PageState } from '../../components/page-state';
 import { Button } from '../../components/button';
@@ -35,13 +34,13 @@ function RowText({ name, line }: { readonly name: string; readonly line: string 
 
 interface FirmGroupProps {
   readonly label: string;
-  readonly firms: readonly DashboardCompany[];
+  readonly firms: readonly CompanyListItem[];
   readonly currentId: string | undefined;
-  readonly onChoose: (firm: DashboardCompany) => void;
+  readonly onChoose: (firm: CompanyListItem) => void;
 }
 
-// К16: a group of firms under its label, each with its square (the same as in the pill), its name and its ЕИК (К13)
-// with the state of the firm in the words of the dashboard (INV-88 К27): „ЕИК 175074752 · спешно“.
+// К16: a group of firms under its label, each with its square (the same as in the pill), its name and its ЕИК (К13):
+// „ЕИК 175074752“.
 function FirmGroup({ label, firms, currentId, onChoose }: FirmGroupProps) {
   const labelId = useId();
   return (
@@ -52,17 +51,17 @@ function FirmGroup({ label, firms, currentId, onChoose }: FirmGroupProps) {
       </div>
       <ul aria-labelledby={labelId} className="grid gap-0.5">
         {firms.map((firm) => (
-          <li key={firm.companyId}>
+          <li key={firm.id}>
             <Button
               type="button"
               variant="ghost"
               data-switch-stop
-              aria-current={firm.companyId === currentId ? 'true' : undefined}
+              aria-current={firm.id === currentId ? 'true' : undefined}
               className={ROW}
               onClick={() => onChoose(firm)}
             >
-              <FirmDot name={firm.companyName} />
-              <RowText name={firm.companyName} line={t('companySwitch.eikAndState', { eik: firm.eik, state: companyStateLabel(firm.state) })} />
+              <FirmDot name={firm.name} />
+              <RowText name={firm.name} line={t('companies.eik', { eik: firm.eik })} />
             </Button>
           </li>
         ))}
@@ -84,10 +83,10 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
 
 // INV-90: the switcher of the firm in the top bar (ADR-001 §3 „Смяна на фирма“). The pill shows the firm of the address
 // with its square, or „Всички фирми“ outside a firm (К1, К15); it opens a floating panel, not a modal (К16), with the
-// search by name or ЕИК through the dashboard of the workspace (К2), „Всички фирми“ (К4), the last opened firms (К5) and
+// search by name or ЕИК through the list of the companies of the workspace (К2), „Всички фирми“ (К4), the last opened firms (К5) and
 // the others. A choice closes the panel and opens the same section of the new firm (К3, К17); the screens of a firm are
 // created anew for it (`key={companyId}` on their routes), and a form with changes asks first (components
-// UnsavedChangesGuard, К6). The names, ЕИК and the last opened come from the same answer of the dashboard, so a firm the
+// UnsavedChangesGuard, К6). The names, ЕИК and the last opened come from the same answer of the list, so a firm the
 // user does not see is never in the menu (К9).
 export function CompanySwitch() {
   const navigate = useNavigate();
@@ -98,14 +97,14 @@ export function CompanySwitch() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   // Every firm is read when the menu opens, or on a page of a firm (its name is on the pill, also past the hundredth).
-  // On „Табло“ with the menu closed nothing is read, so the list there takes its pages only near its end (INV-88 К13).
-  const all = useDashboard(workspaceId, '', { enabled: open || companyId !== undefined });
-  const found = useDashboard(workspaceId, q.trim(), { enabled: open });
+  // On „/“ with the menu closed nothing is read, so the list there takes its pages only near its end.
+  const all = useAllCompanies(workspaceId, '', { enabled: open || companyId !== undefined });
+  const found = useAllCompanies(workspaceId, q.trim(), { enabled: open });
 
   // A user without a workspace yet has no firms.
-  const firms = noWorkspace ? [] : all.data?.companies.items;
-  const current = firms?.find((firm) => firm.companyId === companyId);
-  const currentId = current?.companyId;
+  const firms = noWorkspace ? [] : all.data;
+  const current = firms?.find((firm) => firm.id === companyId);
+  const currentId = current?.id;
 
   // К5: a firm of the user, once open, goes first among the last opened.
   useEffect(() => {
@@ -124,12 +123,12 @@ export function CompanySwitch() {
 
   const searching = q.trim() !== '';
   const query = searching ? found : all;
-  const listed = searching ? (noWorkspace ? [] : found.data?.companies.items) : firms;
+  const listed = searching ? (noWorkspace ? [] : found.data) : firms;
   // Read from the browser while the menu is open, so they are the ones of this moment.
   const recentIds = open && !searching && userId !== undefined ? recentCompanyIds(userId) : [];
-  const recent = firms === undefined ? [] : recentIds.flatMap((id) => firms.filter((firm) => firm.companyId === id));
+  const recent = firms === undefined ? [] : recentIds.flatMap((id) => firms.filter((firm) => firm.id === id));
   const others = listed?.filter((firm) => !recent.includes(firm));
-  const pick = (firm: DashboardCompany) => choose(switchPath(pathname, firm.companyId));
+  const pick = (firm: CompanyListItem) => choose(switchPath(pathname, firm.id));
 
   let body: ReactNode;
   if (me.isError || query.isError) {
@@ -165,7 +164,7 @@ export function CompanySwitch() {
   return (
     <Popover open={open} onOpenChange={change}>
       <PopoverTrigger asChild>
-        <FirmPill firmName={current?.companyName ?? null} noFirmText={t('companySwitch.allFirms')} expanded={open} />
+        <FirmPill firmName={current?.name ?? null} noFirmText={t('companySwitch.allFirms')} expanded={open} />
       </PopoverTrigger>
       <PopoverContent
         label={t('companySwitch.menu')}

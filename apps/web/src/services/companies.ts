@@ -1,18 +1,11 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { getCompany, getDashboard, getGetCompanyQueryKey, lookupEik, useGetCompany } from './generated';
+import { getCompany, getGetCompanyQueryKey, listCompanies, lookupEik, useGetCompany } from './generated';
 import { prefetch, READ_ONCE } from './query-client';
-import type {
-  GetCompany200,
-  GetDashboard200,
-  GetDashboard200CompaniesItemsItem,
-  GetDashboard200WeekItem,
-  GetDashboardState,
-  LookupEik200,
-} from './generated/model';
+import type { GetCompany200, ListCompanies200ItemsItem, LookupEik200 } from './generated/model';
 
-// A company and the dashboard (ADR-002 §9) through the generated client (ADR-001 §4): GET /companies/{companyId} (in
-// the registry since INV-222) and GET /workspaces/{workspaceId}/dashboard (INV-88). The lookup by ЕИК,
-// GET /registry/eik/{eik}, is `findEik` below.
+// A company and the list of the companies of a workspace (ADR-002 §9) through the generated client (ADR-001 §4):
+// GET /companies/{companyId} and GET /workspaces/{workspaceId}/companies. The lookup by ЕИК, GET /registry/eik/{eik},
+// is `findEik` below.
 export type Company = GetCompany200;
 
 // The fields of the card a person enters.
@@ -21,30 +14,18 @@ export type CompanyFieldsValues = Pick<
   'name' | 'vatNumber' | 'vatRegisteredFrom' | 'street' | 'streetNo' | 'city' | 'postalCode' | 'region' | 'country' | 'phone' | 'email'
 >;
 
-// The dashboard (INV-88; ADR-001 §8): the counts, „Днес“, „Следващите 7 дни“ and a page of the companies with their state
-// and next action.
-export type Dashboard = GetDashboard200;
-export type DashboardCompany = GetDashboard200CompaniesItemsItem;
-export type DashboardState = DashboardCompany['state'];
-export type DashboardFilter = GetDashboardState;
-export type NextAction = NonNullable<DashboardCompany['nextAction']>;
-export type UpcomingDeadline = GetDashboard200WeekItem;
-
-export interface DashboardFilters {
-  readonly q: string;
-  readonly state: DashboardFilter | undefined;
-}
+// A company of the list: its id, name and ЕИК.
+export type CompanyListItem = ListCompanies200ItemsItem;
 
 // The check digit and the data of VIES for an ЕИК (INV-82 К1–К4), as the contract answers.
 export type EikLookup = LookupEik200;
 
-// ADR-001 §4: the key of a company starts with ["company", companyId]; the dashboard is on the level of the workspace.
+// ADR-001 §4: the key of a company starts with ["company", companyId]; the list is on the level of the workspace.
 export const companyKeys = {
   company: (companyId: string) => getGetCompanyQueryKey(companyId),
-  dashboard: (workspaceId: string, q: string) => ['workspace', workspaceId, 'dashboard', q] as const,
-  dashboardPages: (workspaceId: string, filters: DashboardFilters) =>
-    ['workspace', workspaceId, 'dashboard', 'pages', { q: filters.q, state: filters.state ?? null }] as const,
-  dashboardAll: (workspaceId: string) => ['workspace', workspaceId, 'dashboard'] as const,
+  list: (workspaceId: string, q: string) => ['workspace', workspaceId, 'companies', q] as const,
+  listPages: (workspaceId: string, q: string) => ['workspace', workspaceId, 'companies', 'pages', q] as const,
+  listAll: (workspaceId: string) => ['workspace', workspaceId, 'companies'] as const,
 };
 
 // A failed load is shown at once (ADR-001 §13); the user repeats it, not the cache. The company is read once (ADR-001
@@ -53,53 +34,43 @@ export function useCompany(companyId: string) {
   return useGetCompany(companyId, { query: { retry: false, staleTime: READ_ONCE } });
 }
 
-// The dashboard with every firm of the search, all its pages of 100 read one after another into one list (ADR-002 §9:
-// "от него търси и превключвателят на фирмата"; INV-90 needs every firm, also past the hundredth). `enabled: false`
-// waits until the caller needs the firms, so a closed switcher on „Табло“ does not read every page (К13).
-export function useDashboard(workspaceId: string | undefined, q: string, { enabled = true }: { enabled?: boolean } = {}) {
+// Every company of the search, all its pages of 100 read one after another into one list: the switcher needs every
+// company, also past the hundredth. `enabled: false` waits until the caller needs them, so a closed switcher on „/“
+// does not read every page.
+export function useAllCompanies(workspaceId: string | undefined, q: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: companyKeys.dashboard(workspaceId ?? '', q),
-    queryFn: async ({ signal }): Promise<Dashboard> => {
-      const first = await getDashboard(workspaceId ?? '', { q }, { signal });
-      const items = [...first.companies.items];
-      let cursor = first.companies.nextCursor;
+    queryKey: companyKeys.list(workspaceId ?? '', q),
+    queryFn: async ({ signal }): Promise<CompanyListItem[]> => {
+      const first = await listCompanies(workspaceId ?? '', { q }, { signal });
+      const items = [...first.items];
+      let cursor = first.nextCursor;
       while (cursor !== null) {
-        const page = await getDashboard(workspaceId ?? '', { q, cursor }, { signal });
-        items.push(...page.companies.items);
-        cursor = page.companies.nextCursor;
+        const page = await listCompanies(workspaceId ?? '', { q, cursor }, { signal });
+        items.push(...page.items);
+        cursor = page.nextCursor;
       }
-      return { ...first, companies: { items, nextCursor: null } };
+      return items;
     },
     enabled: workspaceId !== undefined && enabled,
     placeholderData: keepPreviousData,
   });
 }
 
-// The dashboard follows the server while it is open (INV-88 К14; ADR-001 §8): every 60 s, and at once when the tab is
-// shown again, whatever the age of the data. TanStack Query does not ask while the tab is hidden. An answer younger than
-// 10 s is not asked again when "/" mounts it a second time (the choice of the first screen and the dashboard read the
-// same first page: one request, ADR-001 §8); a change of the user (a new firm) invalidates it at once.
-const DASHBOARD_REFRESH_MS = 60_000;
-const DASHBOARD_FRESH_MS = 10_000;
+// An answer younger than 10 s is not asked again when "/" mounts it a second time (the choice of the first screen and
+// the list read the same first page: one request).
+const LIST_FRESH_MS = 10_000;
 
-// „Табло“ (INV-88): the dashboard by the filters of the list, page after page (ADR-001 §15: pages of 100, the next one
-// near the end of the list). The first page carries the counts, „Днес“ and the days; the next ones only add companies.
-export function useDashboardPages(workspaceId: string | undefined, filters: DashboardFilters) {
+// The list of „/“ by its search, page after page (ADR-001 §15: pages of 100, the next one near the end of the list).
+export function useCompanyListPages(workspaceId: string | undefined, q: string) {
   return useInfiniteQuery({
-    queryKey: companyKeys.dashboardPages(workspaceId ?? '', filters),
+    queryKey: companyKeys.listPages(workspaceId ?? '', q),
     queryFn: ({ signal, pageParam }) =>
-      getDashboard(
-        workspaceId ?? '',
-        { ...(filters.q === '' ? {} : { q: filters.q }), ...(filters.state === undefined ? {} : { state: filters.state }), ...(pageParam === null ? {} : { cursor: pageParam }) },
-        { signal },
-      ),
+      listCompanies(workspaceId ?? '', { ...(q === '' ? {} : { q }), ...(pageParam === null ? {} : { cursor: pageParam }) }, { signal }),
     initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.companies.nextCursor,
+    getNextPageParam: (last) => last.nextCursor,
     enabled: workspaceId !== undefined,
     placeholderData: keepPreviousData,
-    staleTime: DASHBOARD_FRESH_MS,
-    refetchInterval: DASHBOARD_REFRESH_MS,
-    refetchOnWindowFocus: 'always',
+    staleTime: LIST_FRESH_MS,
   });
 }
 

@@ -1,7 +1,7 @@
 // The tables of module tasks (ADR-011): deadlines, tasks and company_states (ADR-003 §17; the rules are ADR-010 "Задачи"
 // and "Приоритет по законовия срок"; INV-86). RLS, the grants, the foreign keys to the tables of other modules and the
 // audit triggers are in the SQL migrations, so this schema does not import the tables of another module.
-import { DASHBOARD_STATES, FINDING_SEVERITIES, NEXT_ACTION_KINDS } from '@invoicely/shared';
+import { COMPANY_STATES, FINDING_SEVERITIES, NEXT_ACTION_KINDS } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { check, date, index, integer, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, oneOf } from '../app-schema.js';
@@ -104,7 +104,7 @@ export const companyStates = app.table(
     companyId: uuid('company_id').primaryKey(),
     refreshedAt: timestamp('refreshed_at', { withTimezone: true }),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-    state: text('state', { enum: DASHBOARD_STATES }).notNull().default('green'),
+    state: text('state', { enum: COMPANY_STATES }).notNull().default('green'),
     nextActionKind: text('next_action_kind', { enum: NEXT_ACTION_KINDS }),
     nextActionPeriod: text('next_action_period'),
     nextDueDate: date('next_due_date', { mode: 'string' }),
@@ -114,7 +114,7 @@ export const companyStates = app.table(
     documentsToReview: integer('documents_to_review').notNull().default(0),
   },
   (t) => [
-    check('company_states_state_check', oneOf(t.state, DASHBOARD_STATES)),
+    check('company_states_state_check', oneOf(t.state, COMPANY_STATES)),
     check('company_states_next_action_kind_check', oneOf(t.nextActionKind, NEXT_ACTION_KINDS)),
     check('company_states_next_action_period_check', sql`${sql.identifier(t.nextActionPeriod.name)} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check(
