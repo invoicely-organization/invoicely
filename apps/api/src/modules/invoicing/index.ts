@@ -1,19 +1,5 @@
-// invoicing (L1): owns number_sequences, issued_numbers; queue invoicing.pdf; uses workspaces, audit, counterparties,
-// documents and the modules of L0 (companies, files).
-// The number sequences of a company: the routes
-// listSequences and setSequenceStartNumber of the registry (the start number is set once, above every number the
-// sequence knows), InvoicingService.takeNumber for the issuing of a document (the next number, taken in the transaction
-// of the issuing with UPDATE ... RETURNING), and invoicingQueries for the other modules: getSequence and lastIssued
-// (the largest number of a sequence and its document); the issued invoices (IssuedInvoicesService): the routes
-// listIssuedInvoices, createIssuedInvoice, previewIssuedInvoice, getIssuedInvoice, updateIssuedInvoice, issueInvoice and
-// getIssuedInvoicePdf of the registry. A draft is saved as it is; „Издай“ checks it, takes the next number under the
-// lock of the sequence, writes the snapshots of the two sides and, where Storage is set up, sends the job invoicing.pdf,
-// all in one transaction. getIssuedInvoicePdf draws the PDF with pdfkit (invoice-pdf.ts) at the click from the
-// snapshots and answers it; the handler of the queue (InvoicingJobs) keeps only the archive copy through module files.
-// The numbering is checked by issued_numbers, never by the PDFs. The rows are documents and document_lines
-// of module documents, written through its IssuedDocumentsService; the sums come from packages/domain (money, vat). A draft keeps the number written in it, and „Издай“ takes
-// it through InvoicingService.takeIssueNumber only forward; the first invoice starts the
-// sequence; a sequence answers the date of issue of its last number. Import it only through this file.
+// The numbering is checked by issued_numbers, never by the PDFs: the PDF is drawn from the snapshots at each click, and
+// the queue keeps only an archive copy.
 export { InvoicingModule } from './invoicing.module.js';
 export { InvoicingService } from './invoicing.service.js';
 export * as invoicingQueries from './invoicing.queries.js';

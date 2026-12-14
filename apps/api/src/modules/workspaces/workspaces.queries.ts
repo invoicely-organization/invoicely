@@ -12,14 +12,14 @@ export async function companyRole(tx: WorkspaceTx | CompanyTx, companyId: string
   return rows[0]?.role ?? null;
 }
 
-// The roles of the user of the transaction in the companies he has an active access to, by company id.
-export async function companyRoles(tx: WorkspaceReadTx): Promise<ReadonlyMap<string, CompanyAccessRole>> {
-  const rows = await tx.query<{ companyId: string; role: CompanyAccessRole }>(
-    `select company_id::text as "companyId", role from app.company_access
+// The ids of the companies the user of the transaction has an active access to.
+export async function accessibleCompanyIds(tx: WorkspaceReadTx): Promise<ReadonlySet<string>> {
+  const rows = await tx.query<{ companyId: string }>(
+    `select company_id::text as "companyId" from app.company_access
       where user_id = $1 and revoked_at is null`,
     [tx.userId],
   );
-  return new Map(rows.map((r) => [r.companyId, r.role]));
+  return new Set(rows.map((r) => r.companyId));
 }
 
 // The name of the user who changed a record of the company of the transaction, as the screens show it ("Контрагентът е

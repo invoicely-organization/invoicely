@@ -1,7 +1,6 @@
-import { useCallback } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useCompanyListPages } from '../../services/companies';
+import { useCompanies } from '../../services/companies';
 import { useCurrentWorkspace } from '../../services/workspaces';
 import { PageState } from '../../components/page-state';
 import { Button } from '../../components/button';
@@ -21,16 +20,11 @@ interface CompaniesScreenProps {
 }
 
 // "/": the companies of the workspace the user has an access to, by name: the title with the search and „Добави фирма“
-// on the right, then the list, page after page.
+// on the right, then the list.
 export function CompaniesScreen({ search, onSearchChange }: CompaniesScreenProps) {
   const { me, workspaceId, noWorkspace } = useCurrentWorkspace();
   const q = search.q ?? '';
-  const list = useCompanyListPages(workspaceId, q);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
-
-  const nextPage = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const list = useCompanies(workspaceId, q);
 
   function retry(): void {
     void me.refetch();
@@ -43,7 +37,7 @@ export function CompaniesScreen({ search, onSearchChange }: CompaniesScreenProps
   }
 
   // A user without a workspace yet has no companies.
-  const companies = noWorkspace ? [] : list.data?.pages.flatMap((p) => p.items);
+  const companies = noWorkspace ? [] : list.data;
 
   let body;
   if (me.isError || list.isError) {
@@ -53,7 +47,7 @@ export function CompaniesScreen({ search, onSearchChange }: CompaniesScreenProps
   } else if (companies.length === 0) {
     body = <PageState kind="empty" title={q === '' ? t('company.list.empty') : t('company.list.noMatch')} />;
   } else {
-    body = <CompanyTable companies={companies} onNearEnd={nextPage} />;
+    body = <CompanyTable companies={companies} />;
   }
 
   return (

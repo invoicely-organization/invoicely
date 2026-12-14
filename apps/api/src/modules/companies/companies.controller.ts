@@ -47,13 +47,13 @@ function changedFields(b: UpdateBody): CompanyChange {
 export class CompaniesController {
   constructor(private readonly companies: CompaniesService) {}
 
-  // GET /api/v1/workspaces/{workspaceId}/companies?q=&cursor=: the companies of the workspace the user has an access to.
+  // GET /api/v1/workspaces/{workspaceId}/companies?q=: the companies of the workspace the user has an access to.
   @Get('workspaces/:workspaceId/companies')
   list(
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
     @Query(new ZodValidationPipe(companyListQuerySchema)) query: CompanyListQuery,
-  ): Promise<{ items: CompanyListItem[]; nextCursor: string | null }> {
+  ): Promise<{ items: CompanyListItem[] }> {
     return this.companies.list(user, params.workspaceId, query);
   }
 

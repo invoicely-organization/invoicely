@@ -18,7 +18,7 @@ const journalSchema = z.object({
   entries: z.array(z.object({ tag: z.string().min(1), when: z.number().int() })),
 });
 
-interface Migration {
+export interface Migration {
   readonly tag: string;
   readonly when: number;
   readonly hash: string;
@@ -45,6 +45,26 @@ function readMigrations(folder: string): Migration[] {
   });
 }
 
+// A row of drizzle.__drizzle_migrations: a migration done.
+export interface DoneMigration {
+  readonly hash: string;
+  readonly createdAt: number;
+}
+
+// The migrations after the last one done. A database whose history has a migration that is not in the journal is of
+// the old chain: it is not migrated (its 0000_initial would fail on the tables it already has) but recreated.
+export function pendingMigrations(done: readonly DoneMigration[], migrations: readonly Migration[]): Migration[] {
+  const known = new Set(migrations.map((m) => m.hash));
+  if (done.some((d) => !known.has(d.hash))) {
+    throw new Error(
+      'The database holds the old chain of migrations, which the journal no longer has. It is not migrated: recreate it ' +
+        'as the README says (DROP SCHEMA IF EXISTS app, pgboss, drizzle CASCADE; as postgres), then start the api again.',
+    );
+  }
+  const lastWhen = Math.max(-1, ...done.map((d) => d.createdAt));
+  return migrations.filter((m) => m.when > lastWhen);
+}
+
 // What went wrong, from Postgres or the driver; never the address of the database (it holds the password).
 function reason(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
@@ -64,11 +84,13 @@ export async function runMigrations(connectionString: string, logger: LoggerServ
     await client.query(
       'create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)',
     );
-    const last = await client.query<{ when: string | null }>(
-      'select max(created_at)::text as "when" from drizzle.__drizzle_migrations',
+    const done = await client.query<{ hash: string; createdAt: string | null }>(
+      'select hash, created_at::text as "createdAt" from drizzle.__drizzle_migrations',
     );
-    const lastWhen = Number(last.rows[0]?.when ?? -1);
-    const pending = migrations.filter((m) => m.when > lastWhen);
+    const pending = pendingMigrations(
+      done.rows.map((r) => ({ hash: r.hash, createdAt: Number(r.createdAt ?? -1) })),
+      migrations,
+    );
     if (pending.length === 0) {
       logger.log(`No new migrations: the database is at ${migrations.at(-1)?.tag ?? 'no migration'}`);
       return true;

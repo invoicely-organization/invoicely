@@ -16,8 +16,6 @@ type Story = StoryObj<typeof meta>;
 
 const LINKS = [
   { label: 'Фирми', href: '#companies' },
-  { label: 'Задачи', href: '#tasks' },
-  { label: 'Документи', href: '#documents' },
   { label: 'Продажби', href: '#sales' },
 ] as const;
 
@@ -38,9 +36,9 @@ function MenuWithMore(props: { readonly label: string; readonly current: string 
   );
 }
 
-// Five points, the current one „Задачи“.
+// Two points and „Още“, the current one „Продажби“.
 export const WithCurrent: Story = {
-  render: (args) => <MenuWithMore label={args.label} current="Задачи" />,
+  render: (args) => <MenuWithMore label={args.label} current="Продажби" />,
 };
 
 // The point „Още“ is a button that opens a panel: Enter and Space work it, aria-expanded follows.

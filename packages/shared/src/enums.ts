@@ -23,26 +23,6 @@ export type DocumentDirection = (typeof DOCUMENT_DIRECTIONS)[number];
 export const DOCUMENT_SOURCES = ['upload', 'issued', 'import'] as const;
 export type DocumentSource = (typeof DOCUMENT_SOURCES)[number];
 
-// The state of the AI extraction of one document: queued, running, done, failed, skipped because the AI
-// limit is reached, AI turned off, or no extraction for this document.
-export const EXTRACTION_STATES = ['queued', 'running', 'done', 'failed', 'skipped_limit', 'off', 'none'] as const;
-export type ExtractionState = (typeof EXTRACTION_STATES)[number];
-
-// Where the value of a field came from (`field_sources`): AI, a rule, the company memory, an import or a
-// human. AI does not overwrite a field from `human` or `rule`.
-export const FIELD_SOURCES = ['ai', 'rule', 'memory', 'import', 'human'] as const;
-export type FieldSourceKind = (typeof FIELD_SOURCES)[number];
-
-// The deterministic checks behind the confidence of a value, never the number of the model.
-export const VERIFIED_BY = [
-  'sums_match',
-  'eik_checksum',
-  'vies_valid',
-  'known_counterparty',
-  'buyer_is_company',
-] as const;
-export type VerifiedBy = (typeof VERIFIED_BY)[number];
-
 // The role of a member of a workspace, here so the schemas of the contract (GET /me, the members of a workspace) use
 // it.
 export const WORKSPACE_MEMBER_ROLES = ['workspace_owner', 'accountant'] as const;
@@ -58,10 +38,6 @@ export type CompanyAccessRole = (typeof COMPANY_ACCESS_ROLES)[number];
 // keeps it.
 export const INVITATION_ROLES = ['accountant', 'company_owner'] as const;
 export type InvitationRole = (typeof INVITATION_ROLES)[number];
-
-// The group of a category (`categories.group`).
-export const CATEGORY_GROUPS = ['expense', 'income', 'movement'] as const;
-export type CategoryGroup = (typeof CATEGORY_GROUPS)[number];
 
 // The status of a document in the database. `draft` is the draft of an issued document; an issued document is `ready` with `issued_at` set.
 export const DOCUMENT_STATUSES = [

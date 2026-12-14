@@ -16,6 +16,7 @@ import { withIdempotency } from '../../common/idempotency/index.js';
 import { ViesClient } from '../../common/registry/index.js';
 import { type CompanyAccessRole, noCompanyAccess, noWorkspaceAccess, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
 import { listInWorkspace } from './companies.queries.js';
+import { companyList } from './company-list.js';
 import { CompanyRecords } from './companies.records.js';
 import * as repository from './companies.repository.js';
 
@@ -36,23 +37,6 @@ export type CompanyView = Company;
 // not asked); `vatNumber` is BG + ЕИК when VIES knows the company. The form of the answer is the schema of
 // the route in the registry of packages/shared.
 export type { EikLookup };
-
-// A page of the list of the companies: 100.
-const LIST_PAGE_SIZE = 100;
-
-// The list is by name in the order of the Bulgarian alphabet, whatever the case; one more key, the id, keeps the pages
-// stable for two companies of one name.
-const collator = new Intl.Collator('bg', { sensitivity: 'base' });
-function byName(a: CompanyListItem, b: CompanyListItem): number {
-  return collator.compare(a.name, b.name) || (a.id < b.id ? -1 : 1);
-}
-
-// The search of the list: a part of the name in any case ("фирма а" finds "Фирма А ЕООД") or a part of the ЕИК.
-function matches(company: CompanyListItem, q: string): boolean {
-  const query = q.trim().toLocaleLowerCase('bg');
-  if (query === '') return true;
-  return company.name.toLocaleLowerCase('bg').includes(query) || company.eik.includes(query);
-}
 
 // The ЕИК is already a company of the workspace: 409 with the company in details.companyId
 // for the link.
@@ -163,18 +147,15 @@ export class CompaniesService {
     });
   }
 
-  // GET /workspaces/{workspaceId}/companies?q=&cursor=: the companies of the workspace the user has an access to, by name,
-  // in pages. The one read across the companies of a workspace (ADR-0005), in its own read-only transaction: RLS shows
-  // only the companies the user has an access to, and the active accesses of the user are checked here once more. Not a
-  // member: 403.
-  async list(user: AuthUser, workspaceId: string, query: CompanyListQuery): Promise<{ items: CompanyListItem[]; nextCursor: string | null }> {
+  // GET /workspaces/{workspaceId}/companies?q=: every company of the workspace the user has an access to, by name. The
+  // one read across the companies of a workspace (ADR-0005), in its own read-only transaction: RLS shows only the
+  // companies the user has an access to, and the active accesses of the user are checked here once more. Not a member:
+  // 403.
+  async list(user: AuthUser, workspaceId: string, query: CompanyListQuery): Promise<{ items: CompanyListItem[] }> {
     return this.db.withWorkspaceReadTx({ userId: user.id, workspaceId }, async (tx) => {
       if (!(await workspacesQueries.isMember(tx, workspaceId))) throw noWorkspaceAccess();
-      const roles = await workspacesQueries.companyRoles(tx);
-      const found = (await listInWorkspace(tx, workspaceId)).filter((c) => roles.has(c.id) && matches(c, query.q ?? '')).sort(byName);
-      const offset = Number(query.cursor ?? '0');
-      const end = offset + LIST_PAGE_SIZE;
-      return { items: found.slice(offset, end), nextCursor: end < found.length ? String(end) : null };
+      const accessible = await workspacesQueries.accessibleCompanyIds(tx);
+      return { items: companyList(await listInWorkspace(tx, workspaceId), accessible, query.q) };
     });
   }
 

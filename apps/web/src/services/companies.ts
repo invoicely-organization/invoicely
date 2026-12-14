@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getCompany, getGetCompanyQueryKey, listCompanies, lookupEik, useGetCompany } from './generated';
 import { prefetch, READ_ONCE } from './query-client';
 import type { GetCompany200, ListCompanies200ItemsItem, LookupEik200 } from './generated/model';
@@ -24,7 +24,6 @@ export type EikLookup = LookupEik200;
 export const companyKeys = {
   company: (companyId: string) => getGetCompanyQueryKey(companyId),
   list: (workspaceId: string, q: string) => ['workspace', workspaceId, 'companies', q] as const,
-  listPages: (workspaceId: string, q: string) => ['workspace', workspaceId, 'companies', 'pages', q] as const,
   listAll: (workspaceId: string) => ['workspace', workspaceId, 'companies'] as const,
 };
 
@@ -33,41 +32,19 @@ export function useCompany(companyId: string) {
   return useGetCompany(companyId, { query: { retry: false, staleTime: READ_ONCE } });
 }
 
-// Every company of the search, all its pages of 100 read one after another into one list: the switcher needs every
-// company, also past the hundredth. `enabled: false` waits until the caller needs them, so a closed switcher on „/“
-// does not read every page.
-export function useAllCompanies(workspaceId: string | undefined, q: string, { enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery({
-    queryKey: companyKeys.list(workspaceId ?? '', q),
-    queryFn: async ({ signal }): Promise<CompanyListItem[]> => {
-      const first = await listCompanies(workspaceId ?? '', { q }, { signal });
-      const items = [...first.items];
-      let cursor = first.nextCursor;
-      while (cursor !== null) {
-        const page = await listCompanies(workspaceId ?? '', { q, cursor }, { signal });
-        items.push(...page.items);
-        cursor = page.nextCursor;
-      }
-      return items;
-    },
-    enabled: workspaceId !== undefined && enabled,
-    placeholderData: keepPreviousData,
-  });
-}
-
-// An answer younger than 10 s is not asked again when "/" mounts it a second time (the choice of the first screen and
-// the list read the same first page: one request).
+// An answer younger than 10 s is not asked again when another screen mounts it („/“, its first choice and the
+// switcher read the same list: one request).
 const LIST_FRESH_MS = 10_000;
 
-// The list of „/“ by its search, page after page (pages of 100, the next one near the end of the list).
-export function useCompanyListPages(workspaceId: string | undefined, q: string) {
-  return useInfiniteQuery({
-    queryKey: companyKeys.listPages(workspaceId ?? '', q),
-    queryFn: ({ signal, pageParam }) =>
-      listCompanies(workspaceId ?? '', { ...(q === '' ? {} : { q }), ...(pageParam === null ? {} : { cursor: pageParam }) }, { signal }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.nextCursor,
-    enabled: workspaceId !== undefined,
+// Every company of the workspace the user has an access to that matches `q` (trimmed; empty is no search), by name, in
+// one answer. `enabled: false` waits until the caller needs them, so a closed switcher reads nothing.
+export function useCompanies(workspaceId: string | undefined, q: string, { enabled = true }: { enabled?: boolean } = {}) {
+  const search = q.trim();
+  return useQuery({
+    queryKey: companyKeys.list(workspaceId ?? '', search),
+    queryFn: async ({ signal }): Promise<CompanyListItem[]> =>
+      (await listCompanies(workspaceId ?? '', search === '' ? {} : { q: search }, { signal })).items,
+    enabled: workspaceId !== undefined && enabled,
     placeholderData: keepPreviousData,
     staleTime: LIST_FRESH_MS,
   });

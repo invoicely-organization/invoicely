@@ -9,14 +9,12 @@ import { t } from '../../i18n/t';
 
 interface CompanyTableProps {
   readonly companies: readonly CompanyListItem[];
-  // Near the end of the loaded rows: the next page of 100.
-  readonly onNearEnd: () => void;
 }
 
 // The companies of the workspace on „/“: a table in a white card, the name with „ЕИК 999000113“ under it and „Отвори“
 // at the end. A click anywhere on the row opens the company too. The list is virtual: only the rows near the window are
 // in the page.
-export function CompanyTable({ companies, onNearEnd }: CompanyTableProps) {
+export function CompanyTable({ companies }: CompanyTableProps) {
   const navigate = useNavigate();
   const open = (companyId: string) => void navigate({ href: companyHomePath(companyId) });
   return (
@@ -34,7 +32,6 @@ export function CompanyTable({ companies, onNearEnd }: CompanyTableProps) {
           items={companies}
           rowKey={(c) => c.id}
           columns={2}
-          onNearEnd={onNearEnd}
           renderRow={(c, row) => (
             <TableRow {...row} className="cursor-pointer" onClick={() => open(c.id)}>
               <TableCell className="whitespace-normal">

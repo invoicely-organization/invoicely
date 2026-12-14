@@ -9,6 +9,4 @@
 export type ListCompaniesParams = {
   /** @maxLength 200 */
   q?: string;
-  /** @pattern ^\d+$ */
-  cursor?: string;
 };

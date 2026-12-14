@@ -51,7 +51,7 @@ function matches(company: CompanyListItem, q: string): boolean {
 export const companiesHandlers = [
   http.get('*/api/v1/workspaces/:workspaceId/companies', ({ request }) => {
     const q = new URL(request.url).searchParams.get('q') ?? '';
-    return HttpResponse.json({ items: MOCK_COMPANY_LIST.filter((c) => matches(c, q)), nextCursor: null });
+    return HttpResponse.json({ items: MOCK_COMPANY_LIST.filter((c) => matches(c, q)) });
   }),
   http.post('*/api/v1/workspaces/:workspaceId/companies', ({ params }) =>
     HttpResponse.json(company(NEW_COMPANY_ID, String(params['workspaceId'])), { status: 201 }),
