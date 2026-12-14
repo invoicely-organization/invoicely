@@ -82,7 +82,6 @@ export * from './getIssuedInvoicePdf200.ts';
 export * from './getJob200.ts';
 export * from './getJob200Error.ts';
 export * from './getJob200Progress.ts';
-export * from './getJob200Result.ts';
 export * from './getJob200Status.ts';
 export * from './getMe200.ts';
 export * from './getMe200WorkspacesItem.ts';

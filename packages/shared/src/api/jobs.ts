@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { DOCUMENT_STATUSES } from '../enums.ts';
-import { companyParamsSchema, momentSchema, uuidSchema } from './primitives.ts';
+import { companyParamsSchema, uuidSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
 // The status of a long operation (the `operations` of common/jobs). A route that answers 202 with a `jobId` adds the form of its `result` here.
@@ -13,21 +12,9 @@ export type JobStatus = (typeof JOB_STATUSES)[number];
 export const jobProgressSchema = z.object({ done: z.int().min(0), total: z.int().min(0) });
 export type JobProgress = z.infer<typeof jobProgressSchema>;
 
-// The result of the extraction of a document: the document and its status after it.
-export const extractionResultSchema = z.object({
-  documentId: uuidSchema,
-  documentStatus: z.enum(DOCUMENT_STATUSES),
-});
-export type ExtractionResult = z.infer<typeof extractionResultSchema>;
-
-// The result of the refresh of a company: the time of its last check.
-export const refreshResultSchema = z.object({ refreshedAt: momentSchema });
-export type RefreshResult = z.infer<typeof refreshResultSchema>;
-
-// The result of a succeeded operation, one form per kind of operation; null until it succeeds. A route that answers 202
-// adds its form as a new member of this union, so the forms already here do not change. Today: the extraction and the
-// refresh of a company.
-export const jobResultSchema = z.union([extractionResultSchema, refreshResultSchema]);
+// The result of a succeeded operation, one form per kind of operation; null until it succeeds. No operation gives a
+// result yet: a route that answers 202 with one puts its form here.
+export const jobResultSchema = z.null();
 export type JobResult = z.infer<typeof jobResultSchema>;
 
 // The error of a failed operation: a code and a message in Bulgarian, as in the error answers.
@@ -38,7 +25,7 @@ export const jobSchema = z.object({
   jobId: uuidSchema,
   status: z.enum(JOB_STATUSES),
   progress: jobProgressSchema.nullable(),
-  result: jobResultSchema.nullable(),
+  result: jobResultSchema,
   error: jobErrorSchema.nullable(),
 });
 export type Job = z.infer<typeof jobSchema>;

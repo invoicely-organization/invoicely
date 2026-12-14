@@ -7,7 +7,6 @@
  */
 import type { GetJob200Error } from './getJob200Error.ts';
 import type { GetJob200Progress } from './getJob200Progress.ts';
-import type { GetJob200Result } from './getJob200Result.ts';
 import type { GetJob200Status } from './getJob200Status.ts';
 
 export type GetJob200 = {
@@ -15,6 +14,7 @@ export type GetJob200 = {
   jobId: string;
   status: GetJob200Status;
   progress: GetJob200Progress;
-  result: GetJob200Result;
+  /** @nullable */
+  result: null;
   error: GetJob200Error;
 };
