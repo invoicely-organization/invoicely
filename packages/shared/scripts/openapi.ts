@@ -62,7 +62,7 @@ function parameters(route: ApiRoute): Json[] {
 
 function responses(route: ApiRoute): JsonObject {
   const status = successStatus(route);
-  // A 204 has no body (INV-135 DELETE /company-memory/{memoryId}), so it has no content.
+  // A 204 has no body, so it has no content.
   const out: JsonObject = {
     [String(status)]:
       status === 204
