@@ -18,6 +18,9 @@ API иска база: без `MIGRATIONS_DATABASE_URL` и `DATABASE_URL` спи
 BYPASSRLS, CREATE на базата) и `app_api` (LOGIN, NOBYPASSRLS); `app_worker` и `audit_writer` ги създава миграцията.
 `GET /health/ready` връща 200, когато базата отговаря, и 503, когато не. Проверката на ролите (схема `app` затворена,
 `public` празна): `pnpm --filter @invoicely/db run check:roles` с `MIGRATIONS_DATABASE_URL` на базата.
+Миграциите започват отначало с една начална (`0000_initial.sql`). Локална база от старата верига не се мигрира, а се
+пресъздава: `DROP SCHEMA IF EXISTS app, pgboss, drizzle CASCADE;` като `postgres`, ролите остават, и при следващия
+старт api пуска началната миграция в празната база.
 
 Входът е през Supabase Auth. За да работи локално, web иска `VITE_SUPABASE_URL` и `VITE_SUPABASE_PUBLISHABLE_KEY` (например в `apps/web/.env.local`, който не влиза в git), а api иска `SUPABASE_URL`: с публичните ключове на този проект (JWKS) api проверява токена от входа. Без `SUPABASE_URL` всеки защитен маршрут, например `GET /api/v1/me`, връща 401.
 
@@ -132,6 +135,10 @@ Render даде друг адрес на услуга, той се сменя в
 transaction pooler-а на порт 6543: `postgresql://<роля>.<project ref>:<парола>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres`,
 с `<роля>` `app_owner` или `app_api`. Паролите на двете роли са само в Render; в repo-то няма парола на роля или адрес
 с парола. Ролите и тайните на staging са сложени на 30.11.2026.
+
+С началната миграция базата на staging се пресъздава по същия начин като локалната (данните на staging са тестови):
+схемите `app`, `pgboss` и `drizzle` се трият, ролите остават, следващият деплой пуска началната миграция, после
+`pnpm seed:staging`.
 
 Файловете (INV-125): със `SUPABASE_SECRET_KEY` api пази файловете на фирмите (PDF-ите на издадените документи) в
 частната кофа `company-files` на Supabase Storage, която създава сам при старт, ако я няма, и издава подписан адрес за

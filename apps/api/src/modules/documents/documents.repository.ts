@@ -13,7 +13,7 @@ const COLUMNS = `p.id::text as id, p.code, p.name, p.kind, p.unit_code as "unitC
     trim_scale(p.default_unit_price)::text as "defaultUnitPrice", p.is_active as "isActive", p.version`;
 
 // The order of the list (INV-156 К6): the codes that are numbers first, by size ("2" before "10"), then the other codes
-// by the alphabet of ICU for Bulgarian (the collation app.bg of migration 0024). Two codes of one number ("1", "01")
+// by the alphabet of ICU for Bulgarian (the collation app.bg of the initial migration). Two codes of one number ("1", "01")
 // are told apart by the code itself; a code is once in a company, so the order is total.
 const KEYED = `select p.*, p.code !~ '^[0-9]+$' as is_text,
          case when p.code ~ '^[0-9]+$' then p.code::numeric else 0 end as code_number

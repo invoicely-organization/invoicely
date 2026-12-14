@@ -61,7 +61,7 @@ export async function findCounterparty(tx: CompanyTx, id: string): Promise<Count
 // One page of the list (INV-143 К6): by name in the order of ICU for Bulgarian (the collation app.bg of migration
 // 0024: the Cyrillic alphabet, then the Latin one), then by id; after the counterparty `afterId`, the last one of the
 // page before. A term (`searchTermsOf`) matches when the name, the name in small Latin letters (app.latin_lower of
-// migration 0040, INV-227 К3), the name in Latin, the ЕИК or the VAT number in small letters contains it, as
+// the initial migration, INV-227 К3), the name in Latin, the ЕИК or the VAT number in small letters contains it, as
 // `counterpartyMatches`.
 export async function listCounterparties(
   tx: CompanyTx,

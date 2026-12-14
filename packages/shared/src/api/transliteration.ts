@@ -54,7 +54,7 @@ export function latinOf(text: string): string {
 }
 
 // The text in small Latin letters: "ДСВ Технолоджис" is "dsv tehnolodzhis". The SQL function app.latin_lower of
-// migration 0040 gives the same, so the api and the mocks find a Cyrillic name by a Latin search alike (INV-227 К3).
+// the initial migration gives the same, so the api and the mocks find a Cyrillic name by a Latin search alike (INV-227 К3).
 export function latinLowerOf(text: string): string {
   return latinOf(text.toLocaleLowerCase('bg'));
 }

@@ -185,7 +185,7 @@ export async function replaceLines(
   );
 }
 
-// What „Издай“ writes on a draft (ADR-009 §2): after it the triggers of migration 0038 keep the document.
+// What „Издай“ writes on a draft (ADR-009 §2): after it the triggers of the initial migration keep the document.
 export interface IssuedFields {
   readonly id: string;
   readonly version: number;
