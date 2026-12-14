@@ -42,7 +42,7 @@ export const listVatTreatments = {
   name: 'listVatTreatments',
   method: 'GET',
   path: '/companies/{companyId}/vat-treatments',
-  module: 'chart',
+  module: 'documents',
   access: 'read',
   idempotencyKey: false,
   params: companyParamsSchema,

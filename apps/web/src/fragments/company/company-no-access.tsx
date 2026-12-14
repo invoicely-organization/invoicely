@@ -10,8 +10,7 @@ export function isNoAccess(error: unknown): boolean {
 }
 
 // The answer 403 on a screen of a company (ADR-001 §11): "Нямаш достъп до тази фирма" with the link to the dashboard,
-// and nothing of the company. One place for every screen of a company („Данни на фирмата“, „Номерация“, „Периоди“,
-// „Сметкоплан“).
+// and nothing of the company. One place for every screen of a company („Данни на фирмата“, „Номерация“, …).
 export function CompanyNoAccess() {
   return (
     <Alert variant="destructive">

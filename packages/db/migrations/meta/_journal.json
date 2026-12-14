@@ -295,6 +295,13 @@
       "when": 1797213040391,
       "tag": "0041_drop_company_transfers",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797213785224,
+      "tag": "0042_drop_chart_periods_tasks_checks",
+      "breakpoints": true
     }
   ]
 }

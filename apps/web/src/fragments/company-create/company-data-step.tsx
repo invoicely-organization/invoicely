@@ -10,7 +10,6 @@ import { ApiError } from '../../helpers/api-error';
 import { useIntent } from '../../services/use-intent';
 import { createCompany } from '../../services/generated';
 import { applyApiErrors } from '../../components/apply-api-errors';
-import { companyNavItems } from '../company-nav/company-nav-items';
 import { DateInput } from '../../components/date-input';
 import { FormErrorSummary } from '../../components/form-error-summary';
 import { FormField } from '../../components/form-field';
@@ -28,7 +27,7 @@ type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postal
 type DateField = 'vatRegisteredFrom' | 'startDate' | 'registeredOn';
 // The dates of the start of the company (INV-83): their limits are checked while they are typed (К9, К10).
 type StartField = 'startDate' | 'registeredOn';
-// „Има служители“ (INV-86 К6): on by default; the deadlines of обр. 1 и обр. 6 come from it.
+// „Има служители“ (INV-86 К6): on by default.
 type CompanyData = Record<TextField, string> & Record<DateField, string | null> & { hasEmployees: boolean };
 
 const ADDRESS_FIELDS: readonly TextField[] = ['street', 'streetNo', 'city', 'postalCode', 'region', 'country'];
@@ -144,13 +143,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       queryClient.setQueryData(companyKeys.company(created.id), created);
       void queryClient.invalidateQueries({ queryKey: companyKeys.listAll(workspaceId) });
       toast(t('companyCreate.added', { name: created.name }));
-      // К7: "Документи" of the company when that point of its menu is on (company-nav-items.ts), else the card, as before.
-      const documents = companyNavItems.find((item) => item.id === 'documents');
-      if (documents?.enabled === true) {
-        await navigate({ href: documents.to.replace('$companyId', encodeURIComponent(created.id)) });
-      } else {
-        await navigate({ to: '/c/$companyId', params: { companyId: created.id } });
-      }
+      await navigate({ to: '/c/$companyId', params: { companyId: created.id } });
     } catch (error) {
       // 409 with the company already in the workspace (details.companyId); the code is not in the contract yet.
       const existing = error instanceof ApiError && error.status === 409 ? error.details['companyId'] : undefined;

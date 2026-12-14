@@ -5,16 +5,20 @@ import {
   PRODUCTS_PAGE_SIZE,
   type Product,
   type ProductChanges,
+  type VatTreatment,
   createProductSchema,
   productCodeExistsMessage,
   searchTermsOf,
 } from '@invoicely/shared';
+import { isVatRegisteredOn } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
+import { companiesQueries } from '../companies/index.js';
+import { listSalesTreatments, type SalesTreatmentsFilter } from './documents.queries.js';
 import * as repository from './documents.repository.js';
 
 // The texts of 404 and of 409 VERSION_CONFLICT, the ones the mocks of the contract answer with (INV-150).
@@ -132,6 +136,28 @@ export class DocumentsService {
       const product = await repository.findProduct(tx, id);
       if (product === null) throw notFound();
       return product;
+    });
+  }
+
+  // GET /companies/{companyId}/vat-treatments (INV-119): the treatments a document of this kind may carry on this date
+  // for this company, by whether it is registered for VAT that day; the guard checked the access.
+  async listVatTreatments(user: AuthUser, companyId: string, query: Pick<SalesTreatmentsFilter, 'documentKind' | 'date'>): Promise<{ items: VatTreatment[]; nextCursor: null }> {
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const registration = await companiesQueries.vatRegistration(tx);
+      if (registration === null) throw new Error('documents: the company of the transaction is not there');
+      const versions = await listSalesTreatments(tx, { ...query, vatRegistered: isVatRegisteredOn(registration, query.date) });
+      return {
+        items: versions.map((v) => ({
+          id: v.id,
+          code: v.code,
+          title: v.title,
+          vatRateBp: v.rateBp,
+          legalBasis: v.legalBasis,
+          requiresVatNumber: v.requiresVatNumber,
+          viesKind: v.viesKind,
+        })),
+        nextCursor: null,
+      };
     });
   }
 }

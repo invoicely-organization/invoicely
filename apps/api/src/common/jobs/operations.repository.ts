@@ -18,18 +18,7 @@ export interface OperationRow {
   readonly error: OperationError | null;
 }
 
-// The operation of `kind` of the company that is queued or running now, else null.
-export async function activeOperationId(tx: OperationTx, kind: string): Promise<string | null> {
-  const rows = await tx.query<{ id: string }>(
-    `select id::text as id from app.operations
-      where company_id = $1 and kind = $2 and status in ('queued', 'running')
-      order by created_at limit 1`,
-    [tx.companyId, kind],
-  );
-  return rows[0]?.id ?? null;
-}
-
-// A new queued operation; false when one of its kind is already queued or running (operations_one_refresh_key).
+// A new queued operation; false when its id is already there.
 export async function insertOperation(
   tx: OperationTx,
   op: { readonly id: string; readonly kind: string; readonly requestedBy: string | null; readonly at: Date },

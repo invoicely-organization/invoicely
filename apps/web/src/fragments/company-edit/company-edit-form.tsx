@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { COMPANY_ACCESS_ROLES } from '@invoicely/shared';
 import type { Company } from '../../services/companies';
 import { companyKeys } from '../../services/companies';
-import { periodKeys } from '../../services/periods';
 import { ApiError } from '../../helpers/api-error';
 import { updateCompany } from '../../services/generated';
 import type { UpdateCompanyBody } from '../../services/generated/model';
@@ -187,8 +186,6 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       toast(t('companyEdit.saved'));
       queryClient.setQueryData(companyKeys.company(next.id), next);
       void queryClient.invalidateQueries({ queryKey: companyKeys.listAll(next.workspaceId) });
-      // A new start date makes the months and the fiscal year again (INV-83 К7).
-      if ('startDate' in changed) void queryClient.invalidateQueries({ queryKey: periodKeys.list(next.id) });
     } catch (error) {
       const theirs = versionConflictOf(error);
       if (theirs !== null) {

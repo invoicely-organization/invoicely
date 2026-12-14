@@ -8,7 +8,6 @@ export const ERROR_CODES = [
   'VERSION_CONFLICT',
   'IDEMPOTENCY_KEY_REQUIRED',
   'IDEMPOTENCY_KEY_REUSED',
-  'PERIOD_LOCKED',
   'FORBIDDEN',
   'NOT_FOUND',
   'INTERNAL_ERROR',
@@ -22,9 +21,8 @@ export const ERROR_CODES = [
   // INV-115: no rate of the source up to the date; the file storage has no key on this server.
   'FX_RATE_NOT_FOUND',
   'STORAGE_NOT_CONFIGURED',
-  // INV-104: the codes several tasks of M3 share. A document with an open blocking finding is not booked; the AI is
-  // still reading the document; the document is void; the AI limit of the company is reached; AI is turned off.
-  'DOCUMENT_HAS_BLOCKING_FINDING',
+  // INV-104: the AI is still reading the document; the document is void; the AI limit of the company is reached; AI is
+  // turned off.
   'EXTRACTION_IN_PROGRESS',
   'DOCUMENT_VOID',
   'AI_LIMIT_REACHED',
@@ -112,8 +110,6 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   CANNOT_LEAVE: 409,
   ALREADY_ISSUED: 409,
   NOT_ISSUED: 409,
-  PERIOD_LOCKED: 422,
-  DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,
   AI_LIMIT_REACHED: 422,
   AI_OFF: 422,

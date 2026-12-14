@@ -33,6 +33,8 @@ import type {
   GetProduct200,
   ListProducts200,
   ListProductsParams,
+  ListVatTreatments200,
+  ListVatTreatmentsParams,
   UpdateProduct200,
   UpdateProductBody
 } from '../model';
@@ -502,6 +504,111 @@ export function useGetNextProductCode<TData = Awaited<ReturnType<typeof getNextP
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = useGetNextProductCodeQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListVatTreatmentsUrl = (companyId: string,
+    params: ListVatTreatmentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/companies/${companyId}/vat-treatments?${stringifiedParams}` : `/api/v1/companies/${companyId}/vat-treatments`
+}
+
+export const listVatTreatments = async (companyId: string,
+    params: ListVatTreatmentsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ListVatTreatments200> => {
+
+  return apiFetch<ListVatTreatments200>(getListVatTreatmentsUrl(companyId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVatTreatmentsQueryKey = (companyId: string,
+    params?: ListVatTreatmentsParams,) =>
+    buildQueryKey({ companyId,params }, { url: `/api/v1/companies/${companyId}/vat-treatments` });
+
+
+export const useListVatTreatmentsQueryOptions = <TData = Awaited<ReturnType<typeof listVatTreatments>>, TError = ErrorType<ApiError>>(companyId: string,
+    params: ListVatTreatmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVatTreatments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId,params }, { url: `/api/v1/companies/${companyId}/vat-treatments`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVatTreatments>>> = ({ signal }) => listVatTreatments(companyId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVatTreatments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListVatTreatmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listVatTreatments>>>
+export type ListVatTreatmentsQueryError = ErrorType<ApiError>
+
+
+export function useListVatTreatments<TData = Awaited<ReturnType<typeof listVatTreatments>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    params: ListVatTreatmentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVatTreatments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVatTreatments>>,
+          TError,
+          Awaited<ReturnType<typeof listVatTreatments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVatTreatments<TData = Awaited<ReturnType<typeof listVatTreatments>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    params: ListVatTreatmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVatTreatments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVatTreatments>>,
+          TError,
+          Awaited<ReturnType<typeof listVatTreatments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVatTreatments<TData = Awaited<ReturnType<typeof listVatTreatments>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    params: ListVatTreatmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVatTreatments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVatTreatments<TData = Awaited<ReturnType<typeof listVatTreatments>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    params: ListVatTreatmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVatTreatments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useListVatTreatmentsQueryOptions(companyId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -12,19 +12,7 @@ import { Clock } from '../../common/clock/index.js';
 import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
-import { ChartService } from '../chart/index.js';
 import * as repository from './bank-accounts.repository.js';
-
-// The parent of the sub-account of a bank account (INV-92, the table "Подсметката"; ADR-003 §3): 503 „Разплащателна
-// сметка в основна валута“ for euro, 504 „Разплащателна сметка във валута“ for any other currency.
-function parentCodeOf(currency: string): string {
-  return currency === 'EUR' ? '503' : '504';
-}
-
-// The name of the sub-account: the bank and the last 4 characters of the IBAN, „Банка ДСК …5678“ (INV-92 К5).
-export function subaccountName(bankName: string, iban: string): string {
-  return `${bankName} …${iban.slice(-4)}`;
-}
 
 function view(row: repository.BankAccountRow): BankAccount {
   return {
@@ -34,7 +22,6 @@ function view(row: repository.BankAccountRow): BankAccount {
     bankName: row.bankName,
     currency: row.currency,
     isDefault: row.isDefault,
-    chartAccountId: row.chartAccountId,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -57,15 +44,13 @@ function alreadyAdded(): AppError {
 }
 
 // The bank accounts of a company (INV-92; ADR-003 §3; ADR-002 §9): the only writer of bank_accounts (ADR-011). Each
-// scenario is one transaction of the company (ADR-002 §5) with the sub-account the module chart makes, renames or
-// removes in it: when that fails, nothing of the account is written (К12). Every write first waits for the one before
+// scenario is one transaction of the company (ADR-002 §5). Every write first waits for the one before
 // it on the same company, so "по подразбиране" stays exactly one (К6).
 @Injectable()
 export class BankAccountsService {
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
-    private readonly chart: ChartService,
   ) {}
 
   // GET /companies/{companyId}/bank-accounts: the oldest first; the guard checked the access (К15).
@@ -76,8 +61,7 @@ export class BankAccountsService {
     }));
   }
 
-  // POST /companies/{companyId}/bank-accounts with Idempotency-Key (ADR-002 §8): the account and its sub-account on 503
-  // or 504 (К5). The IBAN once in the company (К7); the first account is the default (К4); the same key and body
+  // POST /companies/{companyId}/bank-accounts with Idempotency-Key (ADR-002 §8). The IBAN once in the company (К7); the first account is the default (К4); the same key and body
   // return the first answer, so "Запиши" twice makes one account (К13).
   async create(user: AuthUser, companyId: string, input: NewBankAccount, key: string): Promise<unknown> {
     const at = this.clock.now();
@@ -86,7 +70,6 @@ export class BankAccountsService {
         await repository.lockBankAccounts(tx);
         if ((await repository.findIdByIban(tx, input.iban)) !== null) throw alreadyAdded();
         const isDefault = !(await repository.hasBankAccounts(tx));
-        const sub = await this.chart.createSubaccount(tx, parentCodeOf(input.currency), subaccountName(input.bankName, input.iban));
         const id = uuidV7(at.getTime());
         await repository.insertBankAccount(tx, {
           id,
@@ -94,7 +77,6 @@ export class BankAccountsService {
           bankCode: bgBankCodeOf(input.iban),
           bankName: input.bankName,
           currency: input.currency,
-          chartAccountId: sub.id,
           isDefault,
           at,
         });
@@ -106,7 +88,7 @@ export class BankAccountsService {
   }
 
   // PATCH /companies/{companyId}/bank-accounts/{bankAccountId} with the version the user saw (ADR-002 §8): a new name of
-  // the bank, which renames the sub-account too (К8), and "по подразбиране", which leaves every other account (К6).
+  // the bank and "по подразбиране", which leaves every other account (К6).
   // Another IBAN or currency is 422 (К9); another version is 409 VERSION_CONFLICT with the account as it is now and who
   // changed it when (К14).
   async update(user: AuthUser, companyId: string, id: string, change: BankAccountChanges): Promise<BankAccount> {
@@ -135,17 +117,13 @@ export class BankAccountsService {
         at,
       });
       if (!updated) throw notFound();
-      if (change.bankName !== undefined && change.bankName !== before.bankName) {
-        await this.chart.renameSubaccount(tx, before.chartAccountId, subaccountName(change.bankName, before.iban));
-      }
       const row = await repository.findBankAccount(tx, id);
       if (row === null) throw notFound();
       return view(row);
     });
   }
 
-  // DELETE /companies/{companyId}/bank-accounts/{bankAccountId}: the account and its sub-account; when it was the
-  // default, the oldest of the others becomes it (К10).
+  // DELETE /companies/{companyId}/bank-accounts/{bankAccountId}: the account; when it was the default, the oldest of the others becomes it (К10).
   async remove(user: AuthUser, companyId: string, id: string): Promise<void> {
     const at = this.clock.now();
     await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
@@ -153,7 +131,6 @@ export class BankAccountsService {
       const before = await repository.findBankAccount(tx, id);
       if (before === null) throw notFound();
       await repository.deleteBankAccount(tx, id);
-      await this.chart.removeSubaccount(tx, before.chartAccountId);
       if (before.isDefault) await repository.makeOldestDefault(tx, at);
     });
   }

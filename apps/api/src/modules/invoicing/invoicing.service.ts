@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { sofiaDate } from '@invoicely/domain/calendar';
 import {
   type NumberSequence,
   SEQUENCE_KINDS,
@@ -12,7 +11,7 @@ import {
   startNumberTooLowMessage,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
-import { Clock } from '../../common/clock/index.js';
+import { Clock, sofiaDate } from '../../common/clock/index.js';
 import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { readSequence } from './invoicing.queries.js';

@@ -1,5 +1,18 @@
-import { daysBetween, type LocalDate, type YearMonth } from '../calendar/index.ts';
 import { lineNetCents, sumCents, vatCentsOf } from '../money/index.ts';
+
+// A calendar date as text, 'YYYY-MM-DD', and a month as text, 'YYYY-MM'.
+type LocalDate = string;
+type YearMonth = string;
+
+// The days from `from` to `to`: 0 the same day, 1 the next, -14 fourteen days before. Date.UTC counts in UTC, so the
+// time zone of the process changes nothing.
+function daysBetween(from: LocalDate, to: LocalDate): number {
+  const utc = (date: LocalDate): number => {
+    const [year, month, day] = date.split('-').map(Number);
+    return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1);
+  };
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
+}
 
 // The rules of an issued invoice that need no database (INV-219): its sums, the term of чл. 113, ал. 4 ЗДДС, its VAT
 // month and the data of the recipient it carries.
@@ -88,4 +101,25 @@ export type RecipientInvoiceData = Readonly<Record<RecipientInvoiceField, string
 // The fields of the recipient that are missing or blank.
 export function missingRecipientInvoiceData(recipient: RecipientInvoiceData): RecipientInvoiceField[] {
   return RECIPIENT_FIELDS.filter((field) => (recipient[field] ?? '').trim() === '');
+}
+
+// The data of the company an invoice carries as its issuer (ЗДДС чл. 114, ал. 1, т. 4 and 5: name, address and the
+// number of чл. 94, ал. 2, else the ЕИК of чл. 84 ДОПК), in the order a message names them. The VAT number is asked
+// only of a company registered for VAT.
+const ISSUER_FIELDS = ['name', 'eik', 'street', 'city', 'postalCode', 'country', 'vatNumber'] as const;
+export type IssuerInvoiceField = (typeof ISSUER_FIELDS)[number];
+export type IssuerInvoiceData = Readonly<Record<IssuerInvoiceField, string | null>> & {
+  // "ДДС регистрация от", 'YYYY-MM-DD'; null when the company is not registered for VAT.
+  readonly vatRegisteredFrom: string | null;
+};
+
+function isBlank(value: string | null): boolean {
+  return (value ?? '').trim() === '';
+}
+
+// The fields of the issuer that are missing or blank.
+export function missingIssuerInvoiceData(issuer: IssuerInvoiceData): IssuerInvoiceField[] {
+  return ISSUER_FIELDS.filter((field) =>
+    field === 'vatNumber' ? !isBlank(issuer.vatRegisteredFrom) && isBlank(issuer.vatNumber) : isBlank(issuer[field]),
+  );
 }

@@ -15,7 +15,6 @@ import {
 } from '@invoicely/shared';
 import type { BankAccount } from '../../services/bank-accounts';
 import { bankAccountKeys } from '../../services/bank-accounts';
-import { chartAccountKeys } from '../../services/chart-accounts';
 import { createBankAccount, updateBankAccount } from '../../services/generated';
 import { useIntent } from '../../services/use-intent';
 import { applyApiErrors } from '../../components/apply-api-errors';
@@ -125,10 +124,7 @@ function BankAccountForm({ companyId, account, onDone }: BankAccountFormProps) {
   }
 
   async function refresh(): Promise<void> {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) }),
-      queryClient.invalidateQueries({ queryKey: chartAccountKeys.list(companyId) }),
-    ]);
+    await queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) });
   }
 
   async function send(write: () => Promise<string>): Promise<void> {

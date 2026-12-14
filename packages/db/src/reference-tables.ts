@@ -4,13 +4,7 @@
 // referenceColumns(), and set up by `CALL app.make_reference_table('<table>')` in its migration.
 export const REFERENCE_TABLES = [
   'vat_treatments',
-  'categories',
-  'posting_rules',
-  'parameters',
-  'deadline_rules',
-  'holidays',
   'document_kinds',
-  'chart_templates',
 ] as const;
 
 export type ReferenceTable = (typeof REFERENCE_TABLES)[number];

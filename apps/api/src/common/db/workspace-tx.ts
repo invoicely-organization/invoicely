@@ -21,7 +21,7 @@ export class WorkspaceTx {
 
   // The creation of a company (ADR-002 §5): from here on the transaction is in the context of the new company
   // (app.company_id), so its rows and their audit carry it. The answer is the same transaction as the CompanyTx of
-  // the new company, for the services that write the rows of one company (the chart, the periods).
+  // the new company.
   async enterCompany(companyId: string): Promise<CompanyTx> {
     await this.client.query("select set_config('app.company_id', $1, true)", [companyId]);
     return new CompanyTx(this.client, this.userId, companyId);

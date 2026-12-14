@@ -17,8 +17,7 @@ interface PanelRowProps {
 
 // A row of a panel (the prototype's „Още“, More-oshte.png): the grey row of a list with the name, the sentence under it
 // and the arrow, all one link. The link is named by the label and described by the sentence (hidden from the name, so
-// the name is the label a person sees in bold), so a screen reader says „Срокове, link, Законовите срокове и
-// напомнянията“. The row of the open section is marked (К15, К19).
+// the name is the label a person sees in bold), so a screen reader says „Номерация, link, …“ and its sentence. The row of the open section is marked (К15, К19).
 function PanelRow({ item, companyId, current, onOpen }: PanelRowProps) {
   const hintId = useId();
   const { path, hash } = companyNavTarget(item, companyId);

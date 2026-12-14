@@ -5,3 +5,8 @@ export class Clock {
     return new Date();
   }
 }
+
+// The day in Bulgaria of a moment, 'YYYY-MM-DD': 30.11.2026, 22:30 UTC is 01.12.2026.
+export function sofiaDate(at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}

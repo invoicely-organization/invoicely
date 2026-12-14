@@ -1,5 +1,6 @@
-// The tables of module documents (ADR-011, L1). Today `products` (INV-156; ADR-003 §5) and the reference table
-// `document_kinds` (INV-119; ADR-003 §4; the rows are packages/db/reference/document_kinds.json) and, INV-219,
+// The tables of module documents (ADR-011, L1). Today `products` (INV-156; ADR-003 §5), the reference tables
+// `document_kinds` and `vat_treatments` (INV-119; ADR-003 §4; the rows are packages/db/reference/document_kinds.json and
+// vat_treatments.json) and, INV-219,
 // `documents` and `document_lines` (ADR-003 §7). The foreign keys to the tables of other modules, RLS, the grants, the
 // audit trigger and the triggers that keep an issued document are in the SQL migration, so this schema does not import
 // the tables of another module.
@@ -14,6 +15,7 @@ import {
   PRODUCT_NAME_MAX_LENGTH,
   SERVICE_CN8_CODE,
   UNITS,
+  VIES_KINDS,
 } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
@@ -204,5 +206,35 @@ export const documentLines = app.table(
     check('document_lines_line_no_check', sql`${sql.identifier(t.lineNo.name)} >= 1`),
     check('document_lines_unit_code_check', oneOf(t.unitCode, UNITS.map((u) => u.code))),
     check('document_lines_rate_bp_check', sql`${sql.identifier(t.rateBp.name)} between 0 and 10000`),
+  ],
+);
+
+// The right to a tax credit a treatment gives (ADR-003 §4 `credit`); `none` for every sale.
+export const VAT_CREDITS = ['full', 'none', 'partial'] as const;
+export type VatCredit = (typeof VAT_CREDITS)[number];
+
+// "ДДС третиране" (ADR-003 §4; ADR-006 §1): the rate, the ground printed on the document and where the line goes in the
+// VAT return. `rate_bp` is in basis points, empty when the document carries no rate (without VAT or exempt) and 0 for a
+// zero rate. `cells` holds the cell of the base (`base`) and of the tax (`vat`) of the return (ППЗДДС, Приложение 13);
+// an empty object: the line writes nothing in the VAT return. `saft_tax_code` stays empty until the export of SAF-T.
+export const vatTreatments = app.table(
+  'vat_treatments',
+  {
+    ...referenceColumns(),
+    title: text('title').notNull(),
+    legalBasis: text('legal_basis'),
+    rateBp: integer('rate_bp'),
+    credit: text('credit', { enum: VAT_CREDITS }).notNull(),
+    cells: jsonb('cells').notNull(),
+    requiresProtocol117: boolean('requires_protocol_117').notNull(),
+    requiresVatNumber: boolean('requires_vat_number').notNull(),
+    viesKind: text('vies_kind', { enum: VIES_KINDS }),
+    saftTaxCode: text('saft_tax_code'),
+  },
+  (t) => [
+    check('vat_treatments_rate_bp_check', sql`${sql.identifier(t.rateBp.name)} between 0 and 10000`),
+    check('vat_treatments_credit_check', oneOf(t.credit, VAT_CREDITS)),
+    check('vat_treatments_cells_check', sql`jsonb_typeof(${sql.identifier(t.cells.name)}) = 'object'`),
+    check('vat_treatments_vies_kind_check', oneOf(t.viesKind, VIES_KINDS)),
   ],
 );

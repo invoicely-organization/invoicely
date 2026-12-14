@@ -1,5 +1,5 @@
 // invoicing (L1): owns number_sequences, issued_numbers; queue invoicing.pdf; uses workspaces, audit, counterparties,
-// documents and the modules of L0 (chart, companies, files).
+// documents and the modules of L0 (companies, files).
 // Why: ADR-011 Модули и собственост на данните. INV-162: the number sequences of a company (ADR-009): the routes
 // listSequences and setSequenceStartNumber of the registry (the start number is set once, above every number the
 // sequence knows), InvoicingService.takeNumber for the issuing of a document (the next number, taken in the transaction

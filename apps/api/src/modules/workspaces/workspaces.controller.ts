@@ -36,12 +36,12 @@ export class WorkspacesController {
   ) {}
 
   // GET /api/v1/me (ADR-002 §9, Профил): the user, his workspaces and his role in each; the first request after the
-  // registration creates the workspace (INV-80). The first one of the day also starts the work of the day of his
-  // workspaces and of the server (INV-221 т. 3, т. 4); the answer does not wait for it.
+  // registration creates the workspace (INV-80). The first one of the day also starts the work of the day of the
+  // server (INV-221 т. 3, т. 4); the answer does not wait for it.
   @Get('me')
   async me(@CurrentUser() user: AuthUser): Promise<MeResponse> {
     const me = await this.workspaces.me(user);
-    this.daily.start(me.workspaces.map((w) => w.id));
+    this.daily.start();
     return me;
   }
 

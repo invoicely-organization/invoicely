@@ -4,11 +4,13 @@ import {
   type NextProductCode,
   type Product,
   type ProductChanges,
+  type VatTreatment,
   companyParamsSchema,
   createProductSchema,
   productParamsSchema,
   productsQuerySchema,
   updateProductSchema,
+  vatTreatmentsQuerySchema,
 } from '@invoicely/shared';
 import type { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
@@ -18,7 +20,7 @@ import { CompanyAccessGuard } from '../workspaces/index.js';
 import { DocumentsService } from './documents.service.js';
 
 // The addresses of the routes listProducts, createProduct, getNextProductCode, getProduct and updateProduct of the
-// registry (packages/shared/src/api/products.ts, INV-150).
+// registry (packages/shared/src/api/products.ts, INV-150), and of listVatTreatments (reference.ts, INV-119).
 const PRODUCTS = 'companies/:companyId/products';
 const PRODUCT = `${PRODUCTS}/:productId`;
 
@@ -28,6 +30,16 @@ const PRODUCT = `${PRODUCTS}/:productId`;
 @UseGuards(CompanyAccessGuard)
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
+
+  // GET /api/v1/companies/{companyId}/vat-treatments?documentKind=&date= (ADR-002 §9).
+  @Get('companies/:companyId/vat-treatments')
+  listVatTreatments(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(companyParamsSchema)) params: z.infer<typeof companyParamsSchema>,
+    @Query(new ZodValidationPipe(vatTreatmentsQuerySchema)) query: z.infer<typeof vatTreatmentsQuerySchema>,
+  ): Promise<{ items: VatTreatment[]; nextCursor: null }> {
+    return this.documents.listVatTreatments(user, params.companyId, query);
+  }
 
   @Get(PRODUCTS)
   listProducts(

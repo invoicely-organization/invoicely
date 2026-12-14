@@ -2,7 +2,7 @@
 // (К3: 1 200,00 €, 240,00 €, 1 440,00 €) and of the law (ЗДДС чл. 113, ал. 4: five days from the tax event), written
 // by hand.
 import { describe, expect, test } from 'vitest';
-import { invoiceAccountingPeriod, invoiceTotals, invoiceVatPeriod, lateInvoiceDays, missingRecipientInvoiceData } from './index.ts';
+import { invoiceAccountingPeriod, invoiceTotals, invoiceVatPeriod, lateInvoiceDays, missingIssuerInvoiceData, missingRecipientInvoiceData } from './index.ts';
 
 const STANDARD = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c51';
 const REDUCED = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c52';
@@ -82,6 +82,36 @@ describe('К11: the data of the recipient an invoice carries (ЗДДС чл. 114
 
   test('К11: blank is missing', () => {
     expect(missingRecipientInvoiceData({ name: ' ', street: 'ул. Тестова', city: '' })).toEqual(['name', 'city']);
+  });
+});
+
+describe('ISSUER_DATA_MISSING: the data of the company an invoice carries (ЗДДС чл. 114, ал. 1, т. 4 и 5)', () => {
+  const FULL = {
+    name: 'Фирма А ЕООД',
+    eik: '200000001',
+    street: 'ул. Тестова',
+    city: 'Пловдив',
+    postalCode: '4000',
+    country: 'BG',
+    vatNumber: 'BG200000001',
+    vatRegisteredFrom: '2026-01-01',
+  };
+
+  test('a company with every field lacks nothing', () => {
+    expect(missingIssuerInvoiceData(FULL)).toEqual([]);
+  });
+
+  test('without a city and a postal code it lacks „град“ and „пощенски код“, in the order of the message', () => {
+    expect(missingIssuerInvoiceData({ ...FULL, postalCode: null, city: null })).toEqual(['city', 'postalCode']);
+  });
+
+  test('the VAT number is asked only of a company registered for VAT', () => {
+    expect(missingIssuerInvoiceData({ ...FULL, vatNumber: null })).toEqual(['vatNumber']);
+    expect(missingIssuerInvoiceData({ ...FULL, vatNumber: null, vatRegisteredFrom: null })).toEqual([]);
+  });
+
+  test('blank is missing', () => {
+    expect(missingIssuerInvoiceData({ ...FULL, name: ' ', street: '' })).toEqual(['name', 'street']);
   });
 });
 
