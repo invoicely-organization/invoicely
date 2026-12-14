@@ -1,4 +1,4 @@
-// The polling of a long operation (ADR-001 §11 "Фонови задачи (202)"): GET /companies/{companyId}/jobs/{jobId} every
+// The polling of a long operation (an answer 202): GET /companies/{companyId}/jobs/{jobId} every
 // 1 s the first 10 s, then every 3 s up to 2 minutes, then every 10 s, and no more once it is `succeeded` or `failed`.
 // The time is counted in reads, not by the clock: the first 10 reads 1 s apart, the next 37 (110 s) 3 s apart.
 // TanStack Query does not ask while the tab is hidden and goes on when it is back.

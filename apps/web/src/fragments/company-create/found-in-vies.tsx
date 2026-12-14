@@ -2,9 +2,9 @@ import { KeyValue, KeyValueList } from '../../components/key-value-list';
 import type { EikFound } from '../../services/companies';
 import { t } from '../../i18n/t';
 
-// What "Намери" gave, at the top of the step "Данни" (INV-210, the table of "Какво правим"; К3, К5, К13): for a found
+// What "Намери" gave, at the top of the step "Данни" (the table of "Какво правим"): for a found
 // company the line "Намерихме фирмата във VIES." and under it a column of pairs with a muted label in a column of one
-// width (KeyValueList, INV-217 К6); a pair VIES did not give is left out; else the line that says the data is typed by
+// width (KeyValueList); a pair VIES did not give is left out; else the line that says the data is typed by
 // hand.
 export function FoundInVies({ vies }: { readonly vies: EikFound['vies'] }) {
   if (vies.status !== 'found') {

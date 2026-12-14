@@ -9,14 +9,14 @@ export interface ConfirmDialogProps {
   readonly title: string;
   readonly description?: string | undefined;
   readonly actionLabel: string;
-  /** The text of the button that closes the dialog without the action; „Откажи“ unless the screen names it (INV-92 К20: „Отказ“). */
+  /** The text of the button that closes the dialog without the action; „Откажи“ unless the screen names it („Отказ“). */
   readonly cancelLabel?: string | undefined;
   /** Runs once per opening: while its promise is pending, another click does nothing. The dialog closes on success. */
   readonly onConfirm: () => void | Promise<unknown>;
 }
 
 // A question, the action and "Откажи" (or the screen's own cancelLabel). The dialog of components keeps the focus inside,
-// closes on Esc and gives the focus back to the button that opened it (ADR-001 §16).
+// closes on Esc and gives the focus back to the button that opened it.
 export function ConfirmDialog({ open, onOpenChange, title, description, actionLabel, cancelLabel, onConfirm }: ConfirmDialogProps) {
   const once = useRunOnce();
   const returnFocus = useReturnFocus(open);
@@ -27,7 +27,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, actionLa
         await onConfirm();
         onOpenChange(false);
       } catch {
-        // The action failed: the dialog stays open and the caller shows its error (ADR-001 §11).
+        // The action failed: the dialog stays open and the caller shows its error.
       }
     });
 

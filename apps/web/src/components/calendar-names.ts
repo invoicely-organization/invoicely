@@ -1,6 +1,6 @@
 import { t, type TextKey } from '../i18n/t';
 
-// The names of the days and the months, Monday first (ADR-001 §14: the texts are keys of bg.json).
+// The names of the days and the months, Monday first (the texts are keys of bg.json).
 const MONTHS = [
   'form.months.0', 'form.months.1', 'form.months.2', 'form.months.3', 'form.months.4', 'form.months.5',
   'form.months.6', 'form.months.7', 'form.months.8', 'form.months.9', 'form.months.10', 'form.months.11',
@@ -33,8 +33,7 @@ export function weekdayName(weekday: number): string {
   return textAt(WEEKDAYS, weekday);
 }
 
-/** "октомври 2026" for the header of the calendar; with `capital`, "Октомври 2026" for the label of a group of rows
- * (INV-86 К22). */
+/** "октомври 2026" for the header of the calendar; with `capital`, "Октомври 2026" for the label of a group of rows. */
 export function monthTitle(year: number, month: number, capital = false): string {
   const name = textAt(MONTHS, month - 1);
   return `${capital ? `${name.charAt(0).toUpperCase()}${name.slice(1)}` : name} ${String(year)}`;

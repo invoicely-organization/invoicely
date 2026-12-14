@@ -13,7 +13,7 @@ interface PageHeaderProps extends Omit<React.ComponentProps<'div'>, 'title'> {
   readonly title: React.ReactNode;
   /** The muted line under the title, e.g. „Всички фирми · октомври 2026“. */
   readonly description?: React.ReactNode;
-  /** The link back, e.g. <Link to="/">Табло</Link>. */
+  /** The link back, e.g. <Link to="/">Фирми</Link>. */
   readonly back?: React.ReactElement;
   /** The buttons (and the search) on the right. */
   readonly actions?: React.ReactNode;

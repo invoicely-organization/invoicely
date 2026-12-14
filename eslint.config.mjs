@@ -5,30 +5,30 @@ import tseslint from 'typescript-eslint';
 const drizzleOnlyInData = {
   group: ['drizzle-orm', 'drizzle-orm/*'],
   message:
-    'drizzle-orm is allowed only in *.repository.ts, *.queries.ts and apps/api/src/common/db (ADR-011 Модули и собственост на данните).',
+    'drizzle-orm is allowed only in *.repository.ts, *.queries.ts and apps/api/src/common/db: a module touches its tables only through its own queries and repositories (ADR-0004).',
 };
 
 const supabaseOnlyInAuth = {
   group: ['@supabase/*'],
-  message: 'Supabase is allowed only in apps/web/src/helpers/auth, for the login (ADR-001 Frontend архитектура, 2.).',
+  message: 'Supabase is allowed only in apps/web/src/helpers/auth: the browser uses it only for the login, the data goes through the API (ADR-0005).',
 };
 
-// INV-100 "Вид и компоненти", ADR-001 "2. Папки", правило 2: Radix only inside apps/web/src/components. The frame of a
-// modal is components/modal and of a section components/section; a fragment never draws its own.
+// Radix only inside apps/web/src/components, so every screen gets the same look and behaviour. The frame of a modal is
+// components/modal and of a section components/section; a fragment never draws its own.
 const radixOnlyInComponents = {
   group: ['@radix-ui/*', 'radix-ui'],
   message:
-    'Radix only inside apps/web/src/components: draw a modal with components/modal and take the other parts from components (INV-100, ADR-001 2., правило 2).',
+    'Radix only inside apps/web/src/components: draw a modal with components/modal and take the other parts from components, so every screen looks and behaves the same.',
 };
 
-// ADR-001 "2. Папки", правило 5 and "4. Данни от API и състояние": no global store.
+// No global store: the state of the API lives in the cache of the requests, the rest in the address and the component.
 const noGlobalStore = {
   group: ['redux', 'redux/*', 'react-redux', '@reduxjs/*', 'zustand', 'zustand/*', 'jotai', 'jotai/*', 'mobx', 'mobx/*', 'mobx-react', 'mobx-react-lite'],
   message:
-    'No global store (redux, zustand, jotai, mobx): the state is in the cache of the requests, the address and the component (ADR-001 4.).',
+    'No global store (redux, zustand, jotai, mobx): the state is in the cache of the requests, the address and the component.',
 };
 
-// INV-100 "Вид и компоненти": no arbitrary values in Tailwind classes outside apps/web/src/components (w-[13px],
+// No arbitrary values in Tailwind classes outside apps/web/src/components (w-[13px],
 // bg-[#f97316], w-(--x), [mask-type:alpha]). The sizes come from the Tailwind scale and everything else from the tokens
 // of the theme (apps/web/src/components/theme.css); a new size or colour is a new token there.
 const CLASS_HELPERS = new Set(['cn', 'clsx', 'cva', 'twMerge']);
@@ -71,14 +71,14 @@ const noArbitraryTailwindValues = {
 const CYRILLIC = /[\u0400-\u04FF]/;
 const TEXT_ATTRIBUTES = new Set(['aria-label', 'title', 'placeholder', 'alt']);
 
-// ADR-001 "14. Текстове и език": no Bulgarian text in JSX or in aria-label, title, placeholder and alt; the screen
+// No Bulgarian text in JSX or in aria-label, title, placeholder and alt; the screen
 // writes t('bankAccounts.add') and the text is a key of apps/web/src/i18n/bg.json.
 const noBulgarianText = {
   meta: {
     type: 'problem',
     schema: [],
     messages: {
-      text: 'Bulgarian text in the code: put it in apps/web/src/i18n/bg.json and write t(\'<key>\') (ADR-001 14.).',
+      text: 'Bulgarian text in the code: put it in apps/web/src/i18n/bg.json and write t(\'<key>\'), so every text of the screens is in one place.',
     },
   },
   create(context) {
@@ -101,14 +101,14 @@ const noBulgarianText = {
   },
 };
 
-// ADR-001 "2. Папки", правило 6: no index.ts that exports a folder; an import names the file.
+// No index.ts that exports a folder; an import names the file.
 const noFolderIndex = {
   meta: {
     type: 'problem',
     schema: [],
     messages: {
       index:
-        'No index.ts that exports a folder: it brings the whole folder into every screen that uses one thing of it. Import from the file itself (ADR-001 2., правило 6).',
+        'No index.ts that exports a folder: it brings the whole folder into every screen that uses one thing of it. Import from the file itself.',
     },
   },
   create(context) {
@@ -135,13 +135,13 @@ const tokensOnlyRules = {
     {
       selector: "JSXAttribute[name.name='style']",
       message:
-        'No inline style outside the base parts of the theme (themeParts in eslint.config.mjs): use Tailwind classes with the tokens of the theme (apps/web/src/components/theme.css), or a component of components (INV-100).',
+        'No inline style outside the base parts of the theme (themeParts in eslint.config.mjs): use Tailwind classes with the tokens of the theme (apps/web/src/components/theme.css), or a component of components.',
     },
   ],
 };
 
 // The base parts of the theme in apps/web/src/components: the only files that may hold an arbitrary Tailwind value or
-// an inline style (INV-100). A new one is added here by the task that brings it.
+// an inline style. A new one is added here together with its file.
 const themeParts = [
   'ai-box',
   'ai-line',
@@ -178,20 +178,15 @@ const themeParts = [
 ];
 
 export default tseslint.config(
-  // `.e2e-*`: the temporary api builds of the e2e tests (inside apps/api, at the depth of dist).
-  // `generated/`: the Orval client of `pnpm contract:build`, never edited or formatted by hand (INV-106).
-  // `e2e-results`, `test-results`: the files of the Playwright runs (INV-94).
-  // `storybook-static`: the built Storybook of apps/web (INV-212).
+  // `generated/`: the Orval client of `pnpm contract:build`, never edited or formatted by hand.
+  // `storybook-static`: the built Storybook of apps/web.
   {
     ignores: [
       '**/dist/**',
-      '**/.e2e-*/**',
       '**/node_modules/**',
       'fixtures/**',
       '.claude/**',
       'apps/web/src/services/generated/**',
-      'e2e-results/**',
-      'test-results/**',
       '**/storybook-static/**',
     ],
   },
@@ -204,12 +199,12 @@ export default tseslint.config(
       '@typescript-eslint/ban-ts-comment': 'error',
     },
   },
-  // ADR-011 "Как се проверява": drizzle-orm (and with it raw SQL) only in *.repository.ts, *.queries.ts and common/db.
+  // drizzle-orm (and with it raw SQL) only in *.repository.ts, *.queries.ts and common/db (ADR-0004).
   {
     files: ['apps/**/*.{ts,tsx,mts,cts,js,mjs,cjs}'],
     rules: { 'no-restricted-imports': ['error', { patterns: [drizzleOnlyInData] }] },
   },
-  // ADR-001 "2. Папки": Supabase only in apps/web/src/helpers/auth, for the login; @radix-ui/* only in
+  // Supabase only in apps/web/src/helpers/auth, for the login; @radix-ui/* only in
   // apps/web/src/components; no global store anywhere.
   {
     files: ['apps/web/**/*.{ts,tsx,mts,cts,js,mjs,cjs}'],
@@ -226,20 +221,20 @@ export default tseslint.config(
     files: ['apps/web/src/components/**/*.{ts,tsx,mts,cts,js,mjs,cjs}'],
     rules: { 'no-restricted-imports': ['error', { patterns: [drizzleOnlyInData, supabaseOnlyInAuth, noGlobalStore] }] },
   },
-  // ADR-001 "2. Папки", правило 9: the network only through apps/web/src/services (the login of Supabase asks its own
-  // server from helpers/auth).
+  // The network only through apps/web/src/services, so every request gets the same errors, retries and keys (the login
+  // of Supabase asks its own server from helpers/auth).
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     ignores: ['apps/web/src/services/**', 'apps/web/src/helpers/auth/**', 'apps/web/src/**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-globals': [
         'error',
-        { name: 'fetch', message: 'The network goes only through apps/web/src/services (ADR-001 2., правило 9).' },
-        { name: 'XMLHttpRequest', message: 'The network goes only through apps/web/src/services (ADR-001 2., правило 9).' },
+        { name: 'fetch', message: 'The network goes only through apps/web/src/services ' },
+        { name: 'XMLHttpRequest', message: 'The network goes only through apps/web/src/services.' },
       ],
     },
   },
-  // ADR-001 "2. Папки", правило 6, and "14. Текстове и език". The tests, the stories and the made-up answers of the
+  // No folder index anywhere; no Bulgarian text in the screens. The tests, the stories and the made-up answers of the
   // mocks show sample texts of their own.
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
@@ -252,16 +247,16 @@ export default tseslint.config(
     plugins: { invoicely: invoicelyPlugin },
     rules: { 'invoicely/no-bulgarian-text': 'error' },
   },
-  // INV-100 "Вид и компоненти": no arbitrary Tailwind values and no inline style, except in the base parts of the
-  // theme (the shadcn/ui components and the parts drawn next to them, the former shared/ui). The other shared parts of
-  // components (DataTable, Section, the forms) keep the rule, as before INV-220.
+  // No arbitrary Tailwind values and no inline style, except in the base parts of the theme (the shadcn/ui components
+  // and the parts drawn next to them). The other shared parts of components (DataTable, Section, the forms) keep the
+  // rule.
   {
     files: ['apps/web/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: themeParts.map((name) => `apps/web/src/components/${name}.tsx`),
     plugins: { invoicely: invoicelyPlugin },
     rules: tokensOnlyRules,
   },
-  // INV-212: a story is laid out like a screen, so the stories next to the components of components (and the
+  // A story is laid out like a screen, so the stories next to the components of components (and the
   // configuration of Storybook) keep the same rules; only the components themselves are exempt.
   {
     files: ['apps/web/src/**/*.stories.tsx', 'apps/web/.storybook/**/*.{ts,tsx}'],

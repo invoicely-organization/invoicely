@@ -4,7 +4,7 @@ import { cn } from './utils';
 
 // The floating panel of the prototype (invoicly-ui Popover; the HTML prototype `.pop`, `.firm-pop`; А1 „Меню за
 // фирма“): the shadcn popover on Radix. A white panel with a hairline, rounded-2xl and the one shadow of what floats,
-// 8px under the button that opens it. Radix gives the behaviour of ADR-001 §16: the button carries aria-expanded, the
+// 8px under the button that opens it. Radix gives the accessible behaviour: the button carries aria-expanded, the
 // focus goes into the panel when it opens, Esc closes it and gives the focus back to the button, a click outside closes
 // it. `align` puts its left (`start`) or right (`end`) edge under the same edge of the button; near the edge of the
 // window it moves to stay 16px (the page gutter) inside. It is w-popover wide (the token of the theme, narrower on a

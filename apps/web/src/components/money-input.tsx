@@ -12,7 +12,7 @@ export interface MoneyInputProps extends ControlledFieldProps<number> {
   readonly allowNegative?: boolean | undefined;
 }
 
-// ADR-001 §5: the only field for an amount. The value is integer euro cents (116050), the text "1 160,50".
+// The only field for an amount. The value is integer euro cents (116050), the text "1 160,50".
 export function MoneyInput({ value, onChange, onBlur, allowNegative = false, className, ref, ...rest }: MoneyInputProps) {
   const parse = useCallback(
     (text: string): ParsedText<number> => {

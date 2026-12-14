@@ -4,9 +4,9 @@ import type { ReactNode } from 'react';
 import { Button } from './button';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 
-// The floating panel, opened by the pill „Всички фирми“ as in А1 (A1-tablo--menyu-za-firma.png; the pattern is
+// The floating panel, opened by the pill „Всички фирми“ as in the prototype (the pattern is
 // described in button.stories.tsx): closed, open under the left edge and under the right edge of its button, and with
-// content higher than the panel. The list of the firms in it is INV-90; here the panel holds placeholder rows.
+// content higher than the panel. In the app it holds the list of the firms; here the panel holds placeholder rows.
 const meta = {
   title: 'components/Popover',
   component: Popover,

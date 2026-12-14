@@ -9,13 +9,13 @@ const invoicesService = () => import('../../services/issued-invoices');
 const sequencesService = () => import('../../services/sequences');
 const bankAccountsService = () => import('../../services/bank-accounts');
 
-// Each screen is a separate file, loaded the first time its address is opened (ADR-001 §15: code splitting per route).
+// Each screen is a separate file, loaded the first time its address is opened (code splitting per route).
 const SalesScreen = lazyRouteComponent(() => import('../../screens/sales/sales-screen'), 'SalesScreen');
 const InvoiceNewScreen = lazyRouteComponent(() => import('../../screens/invoice-new/invoice-new-screen'), 'InvoiceNewScreen');
 const InvoiceEditScreen = lazyRouteComponent(() => import('../../screens/invoice-edit/invoice-edit-screen'), 'InvoiceEditScreen');
 const InvoiceScreen = lazyRouteComponent(() => import('../../screens/invoice/invoice-screen'), 'InvoiceScreen');
 
-// The statuses of the contract, from the generated model: this file is in the initial load (ADR-001 §15).
+// The statuses of the contract, from the generated model: this file is in the initial load.
 const STATUSES = Object.values(ListIssuedInvoicesStatus);
 type Status = ListIssuedInvoicesStatus;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -31,8 +31,8 @@ function isStatus(value: unknown): value is Status {
   return STATUSES.some((status) => status === value);
 }
 
-// The filters of the list are in the address (ADR-001 §2; INV-219 К7): "/c/<id>/sales?status=issued&from=2026-11-01".
-// Checked by hand, not with zod: this file is in the initial load (ADR-001 §15).
+// The filters of the list are in the address: "/c/<id>/sales?status=issued&from=2026-11-01".
+// Checked by hand, not with zod: this file is in the initial load.
 function salesSearch(search: Record<string, unknown>): SalesSearch {
   const { q, status, from, to } = search;
   return {
@@ -45,8 +45,8 @@ function salesSearch(search: Record<string, unknown>): SalesSearch {
 
 const filtersOf = (search: SalesSearch) => ({ status: search.status ?? ('' as const), from: search.from ?? '', to: search.to ?? '', q: search.q ?? '' });
 
-// "/c/$companyId/sales": the page „Продажби“ of a company (INV-219). The company comes only from the address (ADR-001
-// §3); the screen is created anew for another company (`key`).
+// "/c/$companyId/sales": the page „Продажби“ of a company. The company comes only from the address
+// (everything of a company is under /c/$companyId); the screen is created anew for another company (`key`).
 export const salesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId/sales',

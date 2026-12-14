@@ -6,7 +6,7 @@ import { cn } from './utils';
 // The AI box of the prototype (HTML prototype `.aibox`, lines 455–460; reports/prototype-design-diff.md, section 3,
 // „AI кутия“): the spark, a bold heading and a line of text under it, where the AI says what it found or asks
 // („AI: Необичайна сума“). The ordinary box is grey; the variant `signal` is the soft yellow with the heading in the
-// colour of a warning, and its heading starts with words, so the meaning is never only in the colour (ADR-001 §16). It
+// colour of a warning, and its heading starts with words, so the meaning is never only in the colour. It
 // only shows: the heading and the text come ready from the screen, and so do the buttons under the text („Наред е“,
 // „Защо е наред?“), in one row in the order given and one under the other on a phone.
 // Not the status block (`Alert`, HTML:231–238): that one is a role="alert" announced at once, with its own size and

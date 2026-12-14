@@ -6,7 +6,7 @@ import { cn } from './utils';
 // name. The mark is two overlapping squares, the orange one behind on the top left and the black one in front on the
 // bottom right; it is decoration, so a screen reader reads only the name. The name comes from outside (children), as
 // every text of a screen.
-// INV-213 К2: with `asChild` the one child (a router Link) becomes the logo, with the mark put inside it, so the whole
+// With `asChild` the one child (a router Link) becomes the logo, with the mark put inside it, so the whole
 // pill is the link: Tab reaches it and the focus ring shows. Without it the logo is a <span> that Tab does not reach.
 // `compact` is the smaller text and the narrower padding of the prototype (`.top.compact .logo`).
 interface LogoProps extends React.ComponentProps<'span'> {

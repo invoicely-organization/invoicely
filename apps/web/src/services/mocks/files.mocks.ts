@@ -1,7 +1,7 @@
 import type { FileDownloadUrl } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 
-// The mock of GET /companies/{companyId}/files/{fileId}/download-url (INV-115): a made-up signed address, valid for
+// The mock of GET /companies/{companyId}/files/{fileId}/download-url: a made-up signed address, valid for
 // 5 minutes from the request.
 const VALID_FOR_MS = 5 * 60 * 1000;
 

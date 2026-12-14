@@ -1,5 +1,5 @@
 // The text of MoneyInput and DecimalInput, parsed and shown with operations on the text only: no parseFloat, no
-// floating point (ADR-001 §5). A comma or a point is the decimal sign; spaces (also no-break) may split the thousands.
+// floating point. A comma or a point is the decimal sign; spaces (also no-break) may split the thousands.
 
 import { NO_BREAK_SPACE } from '../helpers/number';
 

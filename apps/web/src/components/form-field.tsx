@@ -14,7 +14,7 @@ interface FieldChildProps {
 }
 
 export interface FormFieldProps {
-  /** The name of the field in the form, the same as the `path` of an error from the API (ADR-001 §11). */
+  /** The name of the field in the form, the same as the `path` of an error from the API. */
   readonly name: string;
   readonly label: string;
   readonly hint?: string | undefined;
@@ -26,7 +26,7 @@ export interface FormFieldProps {
   readonly children: ReactElement<FieldChildProps>;
 }
 
-// The label, the field, the hint and the error; the error is tied to the field with aria-describedby (ADR-001 §16).
+// The label, the field, the hint and the error; the error is tied to the field with aria-describedby.
 export function FormField({ name, label, hint, error, labelInHead = false, children }: FormFieldProps) {
   const id = fieldId(name);
   const hintId = `${id}-hint`;

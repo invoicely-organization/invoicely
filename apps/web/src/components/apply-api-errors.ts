@@ -1,6 +1,6 @@
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 
-/** One error of `details.fields` of the API (ADR-001 §11): `path` is the name of the field in the form. */
+/** One error of `details.fields` of the API: `path` is the name of the field in the form. */
 export interface ApiFieldError {
   readonly path: string;
   readonly message: string;

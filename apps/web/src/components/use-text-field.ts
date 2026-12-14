@@ -28,7 +28,7 @@ interface Options<V> {
   readonly describedBy?: string | undefined;
   readonly ariaInvalid?: boolean | 'true' | 'false' | undefined;
   // Told whether the text is a value or empty (true) or not a value (false), on every change: both give the form null,
-  // so a form that must stop on a wrong text (INV-83 К9) learns it here.
+  // so a form that must stop on a wrong text learns it here.
   readonly onTextValidity?: ((valid: boolean) => void) | undefined;
 }
 

@@ -26,12 +26,12 @@ import type { z } from 'zod';
 import { errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
 import { invoiceSequenceOf, recordIssuedInvoice } from './sequences.mocks';
 
-// The mocks of the issued invoices (INV-219): the list, a draft, the preview of the sums, „Издай“ and the PDF. The
+// The mocks of the issued invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF. The
 // invoices are kept in memory per company; a company the mock has not seen has none. „Издай“ takes the number written
-// in the draft or the next one of the sequence of the mock of the sequences (INV-226). The two sides and the rate are made up: every line is at 20%, the counterparty is
+// in the draft or the next one of the sequence of the mock of the sequences. The two sides and the rate are made up: every line is at 20%, the counterparty is
 // „Клиент Едно ООД“. The real sums, checks and snapshots are the api's (modules/invoicing).
 const RATE_BP = 2000;
-// A PDF of one empty page stands for the file the api draws (INV-228 К6).
+// A PDF of one empty page stands for the file the api draws.
 const MOCK_PDF_BASE64 = btoa(
   [
     '%PDF-1.4',
@@ -243,7 +243,7 @@ export const issuedInvoicesHandlers = [
     }
     const issuable = issuableInvoiceSchema.safeParse(current);
     if (!issuable.success) return wrong(issuableInvoiceSchema, issuable.error, current);
-    // INV-226 (ADR-009 §4): the number written in the draft, only forward; else the next one, or the suggestion for the
+    // The number written in the draft, only forward; else the next one, or the suggestion for the
     // first invoice.
     const sequence = invoiceSequenceOf(path.data.companyId);
     const next = (sequence.startNumberSetAt === null ? sequence.suggestedStartNumber : sequence.nextNumber) ?? sequenceNumberOf('1');
@@ -271,7 +271,7 @@ export const issuedInvoicesHandlers = [
     const invoice = company.invoices.get(path.data.invoiceId);
     if (invoice === undefined) return notFound();
     if (invoice.status === 'draft') return errorAnswer(409, 'NOT_ISSUED', NOT_ISSUED_MESSAGE);
-    // The file at once, as the api makes it at the click (INV-228 К6): a PDF of one empty page stands for it.
+    // The file at once, as the api makes it at the click: a PDF of one empty page stands for it.
     const pdf: IssuedInvoicePdf = { fileName: `faktura-${invoice.number ?? ''}.pdf`, contentBase64: MOCK_PDF_BASE64 };
     return HttpResponse.json(pdf);
   }),

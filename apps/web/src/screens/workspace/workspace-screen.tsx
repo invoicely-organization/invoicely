@@ -7,9 +7,9 @@ import { Card, CardContent } from '../../components/card';
 import { PageHeader } from '../../components/page-header';
 import { t } from '../../i18n/t';
 
-// The screen "Кантора" (INV-80): the name of the workspace of the user, and the way to its team (INV-85: "Кантора" →
-// "Екип"). The workspace is the one of GET /me (ADR-001 §3); loading and error are the states of ADR-001 §13. INV-217 К4:
-// the start of the screen is PageHeader: „Табло“, the title „Кантора“ and under it the name of the workspace; „Запиши“
+// The screen "Кантора": the name of the workspace of the user, and the way to its team ("Кантора" → "Екип"). The
+// workspace is the one of GET /me; loading and error are the usual states of a screen. The start of the screen is
+// PageHeader: the link back to the list of the companies, the title „Кантора“ and under it the name of the workspace; „Запиши“
 // of the name is the one orange button, „Екип“ is white with an outline.
 export function WorkspaceScreen() {
   const me = useMe();

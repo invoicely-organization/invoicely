@@ -15,7 +15,7 @@ import { Input } from '../../components/input';
 import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
-// INV-80, the table: "Име на кантората" is required and up to 200 characters (the api checks the same).
+// "Име на кантората" is required and up to 200 characters (the api checks the same).
 const nameSchema = z
   .string()
   .trim()
@@ -33,8 +33,8 @@ interface WorkspaceRenameFormProps {
   readonly workspace: Workspace;
 }
 
-// The name of the workspace with "Запиши" (К10). The version is the one the user opened the form with (ADR-002 §8): a
-// change made meanwhile in another tab gives 409 and the dialog of ADR-001 §11 (К12); nothing is written over it
+// The name of the workspace with "Запиши". The version is the one the user opened the form with: a
+// change made meanwhile in another tab gives 409 and the dialog of the version conflict; nothing is written over it
 // without the user's choice.
 export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
   const queryClient = useQueryClient();
@@ -68,7 +68,7 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
       setName(saved.name);
       setVersion(saved.version);
       show(saved);
-      // INV-217 К4: the toast „Записано“ at the bottom; the user stays on „Кантора“.
+      // The toast „Записано“ at the bottom; the user stays on „Кантора“.
       toast(t('workspaceRename.saved'));
     } catch (error) {
       const theirs = versionConflictOf(error);

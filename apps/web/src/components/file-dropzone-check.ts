@@ -1,6 +1,6 @@
 import { t } from '../i18n/t';
 
-// INV-105: which files FileDropzone accepts. The limits come from props; the defaults are PDF, JPG and PNG, up to 20 MB
+// Which files FileDropzone accepts. The limits come from props; the defaults are PDF, JPG and PNG, up to 20 MB
 // each and up to 50 at once (20 MB is under the 32 MB of a PDF request to Claude).
 
 export type FileDropzoneResult =

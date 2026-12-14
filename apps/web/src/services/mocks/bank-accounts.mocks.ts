@@ -1,7 +1,7 @@
 import type { BankAccount } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 
-// The mocks of the bank accounts of a company (INV-92): the examples of the task, Банка ДСК in EUR (the default) and
+// The mocks of the bank accounts of a company: made-up examples, Банка ДСК in EUR (the default) and
 // УниКредит Булбанк in USD. Made-up IBANs with a right check sum.
 const dsk: BankAccount = {
   id: '01a23290-0000-7000-8000-000000000001',

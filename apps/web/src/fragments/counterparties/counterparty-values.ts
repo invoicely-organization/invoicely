@@ -3,7 +3,7 @@ import type { CreateCounterpartyBody } from '../../services/generated/model';
 import type { Counterparty, CounterpartyChanges, CounterpartyType } from '../../services/counterparties';
 import { todaySofia } from '../../helpers/date';
 
-// What the forms of a counterparty hold („Нов контрагент“ and the card, INV-223): every field as the text typed in it,
+// What the forms of a counterparty hold („Нов контрагент“ and the card): every field as the text typed in it,
 // the accounts as kept (without spaces, in capitals) and „Свързано лице“ as a yes or no. The rules themselves (which
 // fields a type has, the ЕИК, the prefix of the VAT number, the postal code) are the ones of the contract
 // (`createCounterpartySchema` of packages/shared); here they are only asked.
@@ -33,7 +33,7 @@ const WITH_COUNTRY: readonly CounterpartyType[] = ['eu_company', 'non_eu_company
 
 const TEXT_FIELDS: readonly string[] = ['name', ...OPTIONAL_FIELDS];
 
-/** Is the path of an error (ADR-001 §11) a field of the form? */
+/** Is the path of an error a field of the form? */
 export function isFormField(path: string): boolean {
   return TEXT_FIELDS.includes(path);
 }
@@ -108,7 +108,7 @@ export function fieldErrorsOfValues(values: CounterpartyValues): FieldError[] {
   return parsed.success ? [] : fieldErrorsOf(createCounterpartySchema, parsed.error.issues, body);
 }
 
-/** The fields changed against the counterparty as it was opened, as PATCH takes them (ADR-002 §8: only the changed ones). */
+/** The fields changed against the counterparty as it was opened, as PATCH takes them (only the changed ones). */
 export function changesOf(base: Counterparty, values: CounterpartyValues): CounterpartyChanges {
   const out: CounterpartyChanges = {};
   const typeChanged = values.type !== base.type;

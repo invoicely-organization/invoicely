@@ -12,11 +12,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// With an address: a link to „Табло“, reached by Tab.
+// With an address: a link to the list of the companies, reached by Tab.
 export const AsLink: Story = {
   render: ({ children, ...args }) => (
     <Logo {...args} asChild>
-      <a href="#dashboard">{children}</a>
+      <a href="#companies">{children}</a>
     </Logo>
   ),
 };

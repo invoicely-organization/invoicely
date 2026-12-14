@@ -8,7 +8,7 @@ interface LogoutMenuItemProps {
   readonly onLoggedOut: () => void;
 }
 
-// "Изход" in the menu of the avatar: ends the session in this browser, then the screen goes to the login (INV-68 К7).
+// "Изход" in the menu of the avatar: ends the session in this browser, then the screen goes to the login.
 export function LogoutMenuItem({ onLoggedOut }: LogoutMenuItemProps) {
   const [pending, setPending] = useState(false);
 

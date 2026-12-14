@@ -12,12 +12,12 @@ const VARIANT = {
 
 interface StatusBadgeProps {
   readonly tone: StatusTone;
-  /** The status in words: the colour is never the only sign (ADR-001 §16). */
+  /** The status in words: the colour is never the only sign. */
   readonly label: string;
 }
 
-// INV-109 "Какво правим": the status of a row or a document, its text with one of four tones. The one status chip of
-// the screens (INV-107 builds DocumentStatusBadge on it).
+// The status of a row or a document, its text with one of four tones. The one status chip of
+// the screens (DocumentStatusBadge is built on it).
 export function StatusBadge({ tone, label }: StatusBadgeProps) {
   return (
     <Badge variant={VARIANT[tone]} data-tone={tone}>
