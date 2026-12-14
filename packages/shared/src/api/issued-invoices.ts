@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import { ISSUED_DOCUMENT_STATUSES, UNITS, type UnitCode } from '../enums.ts';
-import { DATE_IN_FUTURE_MESSAGE } from './document-upload.ts';
-import { MAX_DOCUMENT_LINES, userRefSchema } from './documents.ts';
 import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import {
   REQUIRED_FIELD_MESSAGE,
@@ -13,6 +11,7 @@ import {
   localDateSchema,
   momentSchema,
   periodSchema,
+  userRefSchema,
   uuidSchema,
   vatRateBpSchema,
   versionSchema,
@@ -29,6 +28,7 @@ export const INVOICE_CURRENCY = 'EUR';
 export const INVOICE_NOTE_MAX_LENGTH = 500;
 export const INVOICE_LINE_DESCRIPTION_MAX_LENGTH = 300;
 export const ISSUED_INVOICES_PAGE_SIZE = 100;
+export const MAX_DOCUMENT_LINES = 200;
 
 // The texts of the errors and of the warning (INV-219 К8–К13).
 export const CHOOSE_COUNTERPARTY_MESSAGE = 'Избери контрагент';
@@ -49,7 +49,7 @@ export const NO_SUCH_COUNTERPARTY_MESSAGE = 'Няма такъв контраг�
 export const NO_SUCH_BANK_ACCOUNT_MESSAGE = 'Няма такава банкова сметка';
 export const NO_SUCH_PRODUCT_MESSAGE = 'Няма такъв активен продукт';
 export const VAT_TREATMENT_NOT_ALLOWED_MESSAGE = 'Това ДДС третиране не е за фактура на тази дата';
-export { DATE_IN_FUTURE_MESSAGE };
+export const DATE_IN_FUTURE_MESSAGE = 'Датата не може да е в бъдещето';
 
 /** "2026-11-30" as a message and a printed document show it: "30.11.2026". */
 export function bgDate(date: string): string {

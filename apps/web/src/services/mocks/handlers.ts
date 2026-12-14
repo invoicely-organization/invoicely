@@ -1,19 +1,13 @@
 import type { HttpHandler } from 'msw';
-import { documentManualHandlers } from './document-manual.mocks';
-import { documentUploadHandlers } from './document-upload.mocks';
 import { bankAccountsHandlers } from './bank-accounts.mocks';
-import { categoriesHandlers } from './categories';
 import { chartAccountsHandlers } from './chart-accounts.mocks';
 import { companiesHandlers } from './companies.mocks';
-import { companyMemoryHandlers } from './company-memory';
 import { counterpartiesHandlers } from './counterparties';
 import { dashboardHandlers } from './dashboard.mocks';
-import { documentHandlers } from './document';
 import { filesHandlers } from './files.mocks';
 import { findingsHandlers } from './findings.mocks';
 import { issuedInvoicesHandlers } from './issued-invoices.mocks';
 import { periodsHandlers } from './periods.mocks';
-import { fxRatesHandlers } from './fx-rates.mocks';
 import { productsHandlers } from './products';
 import { registryHandlers } from './registry.mocks';
 import { sequencesHandlers } from './sequences.mocks';
@@ -28,18 +22,9 @@ import { workspacesHandlers } from './workspaces.mocks';
 // response schema of its route. A "Договор" task adds the file of its resource here.
 export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>> = {
   'vat-treatments': vatTreatmentsHandlers,
-  'fx-rates': fxRatesHandlers,
   files: filesHandlers,
   products: productsHandlers,
   sequences: sequencesHandlers,
-  'document-upload': documentUploadHandlers,
-  'document-manual': documentManualHandlers,
-  // INV-116: the document of the work screen and the categories (mocks/document.ts and mocks/categories.ts, the names
-  // the task gives).
-  document: documentHandlers,
-  categories: categoriesHandlers,
-  // INV-135: the company memory (mocks/company-memory.ts, the name the task gives).
-  'company-memory': companyMemoryHandlers,
   // INV-83: the months, the fiscal years and the chart of accounts of a company.
   periods: periodsHandlers,
   'chart-accounts': chartAccountsHandlers,
