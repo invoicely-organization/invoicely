@@ -16,8 +16,8 @@ interface InvoiceEditScreenProps {
   readonly invoiceId: string;
 }
 
-// A draft of an invoice (INV-219 К4) at /c/$companyId/sales/invoices/$invoiceId/edit: the form of „Нова фактура“ with
-// what was saved, the badge „чернова“ and no number. An invoice already issued is not changed (К5): its address here
+// A draft of an invoice at /c/$companyId/sales/invoices/$invoiceId/edit: the form of „Нова фактура“ with
+// what was saved, the badge „чернова“ and no number. An invoice already issued is not changed: its address here
 // leads to the invoice itself.
 export function InvoiceEditScreen({ companyId, invoiceId }: InvoiceEditScreenProps) {
   const invoice = useIssuedInvoice(companyId, invoiceId);

@@ -1,9 +1,8 @@
-# Render Blueprint for staging (ADR-013 Хостинг, данни и операции). Every merge to main deploys both services.
-# Yoan creates the services in Render from this file; agents do not deploy and do not use the Render API.
-# Secrets are never written here: when they come, they are `sync: false` and Yoan sets them in Render.
+# Render Blueprint for staging. Every merge to main deploys both services.
+# Secrets are never written here: they are `sync: false` and are set by hand in Render (README "Staging").
 # If Render gives a service another onrender.com address, change it here and in README "Staging".
 services:
-  # The SPA (ADR-001), served from the Render CDN; a static site has no region.
+  # The SPA, served from the Render CDN; a static site has no region.
   - type: web
     runtime: static
     name: invoicely-web
@@ -17,7 +16,7 @@ services:
         source: /*
         destination: /index.html
     headers:
-      # INV-220: Vite names every file of /assets by its content, so the browser keeps it for a year and never asks
+      # Vite names every file of /assets by its content, so the browser keeps it for a year and never asks
       # again; index.html has no rule and is asked for on every visit.
       - path: /assets/*
         name: Cache-Control
@@ -28,8 +27,7 @@ services:
       # Read by Vite at build time (apps/web/src/config.ts).
       - key: VITE_API_URL
         value: https://invoicely-api-maco.onrender.com
-      # The staging Supabase project and its publishable key, for the login (apps/web/src/helpers/auth). Yoan sets them
-      # in Render.
+      # The staging Supabase project and its publishable key, for the login (apps/web/src/helpers/auth).
       - key: VITE_SUPABASE_URL
         sync: false
       - key: VITE_SUPABASE_PUBLISHABLE_KEY
@@ -51,26 +49,26 @@ services:
       # The only origin CORS allows (apps/api/src/main.ts).
       - key: WEB_ORIGIN
         value: https://invoicely-web.onrender.com
-      # INV-84: the api takes the background jobs itself (pg-boss in its process); there is no separate worker while the
-      # api is on the free plan (ADR-013 "В разработката"). When the worker comes, this becomes "false" here and "true"
+      # The api takes the background jobs itself (pg-boss in its process); there is no separate worker while the api is
+      # on the free plan. When the worker comes, this becomes "false" here and "true"
       # there. Without the variable the api takes them too.
       - key: JOBS_ENABLED
         value: "true"
       # The staging Supabase project: the api checks login tokens with its public keys (JWKS,
-      # apps/api/src/common/auth). Without it every protected route answers 401. Yoan sets it in Render.
+      # apps/api/src/common/auth). Without it every protected route answers 401.
       - key: SUPABASE_URL
         sync: false
-      # The database (ADR-013 "Връзката към базата"): Render reaches Supabase only over IPv4, so both addresses go
+      # The database: Render reaches Supabase only over IPv4, so both addresses go
       # through the session pooler of Supabase, aws-0-eu-central-1.pooler.supabase.com, port 5432 (never the transaction
       # pooler on 6543), database postgres, user `<role>.<project ref>`. The api stops at start without either one.
       # The role app_owner: the migrations, run at the start of the api before it takes requests (no pre-deploy on the
-      # free plan). Yoan sets it in Render.
+      # free plan).
       - key: MIGRATIONS_DATABASE_URL
         sync: false
-      # The role app_api: the requests of the api, under RLS. Yoan sets it in Render.
+      # The role app_api: the requests of the api, under RLS (ADR-0005).
       - key: DATABASE_URL
         sync: false
       # The secret key of the staging Supabase project, for Storage: the api signs the addresses of the private files
-      # with it (ADR-002 §13). Never given to the web. Yoan sets it in Render.
+      # with it, so the browser gets a file only through a short-lived link (ADR-0005). Never given to the web.
       - key: SUPABASE_SECRET_KEY
         sync: false

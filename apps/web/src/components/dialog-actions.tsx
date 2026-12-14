@@ -4,10 +4,10 @@ import { t } from '../i18n/t';
 
 interface DialogActionsProps {
   readonly actionLabel: string;
-  /** The text of the button that closes the dialog; „Откажи“ unless the screen names it (INV-92 К19, К20: „Отказ“). */
+  /** The text of the button that closes the dialog; „Откажи“ unless the screen names it („Отказ“). */
   readonly cancelLabel?: string | undefined;
   readonly pending: boolean;
-  /** The action is not possible yet, e.g. while a field is wrong (INV-92 К2: „Запиши“ не е активен). */
+  /** The action is not possible yet, e.g. while a field is wrong („Запиши“ не е активен). */
   readonly disabled?: boolean | undefined;
   readonly onCancel: () => void;
   /** The action on a click; without it the action is the submit button of the dialog's form. */

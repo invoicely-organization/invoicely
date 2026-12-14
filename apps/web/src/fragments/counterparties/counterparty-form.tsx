@@ -26,7 +26,7 @@ import {
 } from './counterparty-fields';
 import { useCounterpartyForm, type CounterpartyFormState } from './use-counterparty-form';
 
-// The one form of a counterparty (INV-223, INV-226, INV-227, INV-228), in three places: the page „Нов контрагент“, the
+// The one form of a counterparty, in three places: the page „Нов контрагент“, the
 // card of a counterparty (the same form, filled, with „Запиши“ of the changes) and the block „Нов контрагент“ of „Нова
 // фактура“ (written with the invoice). A new one asks first for the ЕИК alone; a right ЕИК brings the name, the VAT
 // number and the address from VIES, and the rest is collapsed in one line; without data in VIES, or for a counterparty
@@ -39,7 +39,7 @@ interface CounterpartyFormProps {
 }
 
 // On its own page: „Запиши“ is the one main action. A new one goes to its card with a toast; a change stays with
-// „Записано“. A change of a colleague meanwhile is said in a line over „Запиши“ (ADR-002 §8), not in a dialog.
+// „Записано“. A change of a colleague meanwhile is said in a line over „Запиши“, not in a dialog.
 export function CounterpartyForm({ companyId, counterparty }: CounterpartyFormProps) {
   const navigate = useNavigate();
   const form = useCounterpartyForm(companyId, { counterparty });
@@ -88,7 +88,7 @@ export function CounterpartyForm({ companyId, counterparty }: CounterpartyFormPr
           </AlertDescription>
         </Alert>
       )}
-      {/* What is typed and not saved asks before the page is left (ADR-001 §3). */}
+      {/* What is typed and not saved asks before the page is left. */}
       <UnsavedChangesGuard dirty={!leaving && form.dirty} />
       <FormError form={form} />
       <div className="flex justify-end border-t pt-5">
@@ -103,13 +103,13 @@ export function CounterpartyForm({ companyId, counterparty }: CounterpartyFormPr
 interface CounterpartyInvoiceBlockProps {
   /** The state is the invoice's: it reads the type for the VAT of the lines and writes the counterparty at „Издай“. */
   readonly form: CounterpartyFormState;
-  /** „Откажи“ or Esc (INV-226 К7): the invoice closes the block and empties „Контрагент“. */
+  /** „Откажи“ or Esc: the invoice closes the block and empties „Контрагент“. */
   readonly onCancel: () => void;
-  /** „Избери го“ of „Контрагентът вече съществува.“ (INV-226 К8): the invoice takes the counterparty that exists. */
+  /** „Избери го“ of „Контрагентът вече съществува.“: the invoice takes the counterparty that exists. */
   readonly onChooseExisting: (counterparty: Counterparty) => void;
 }
 
-// In „Нова фактура“, in place of „Контрагент“ (INV-226 К2 to К8, INV-227 К5): the same form in a block with
+// In „Нова фактура“, in place of „Контрагент“: the same form in a block with
 // „Откажи“, without „Запиши“; the counterparty is written into „Контрагенти“ when the invoice is saved or issued.
 export function CounterpartyInvoiceBlock({ form, onCancel, onChooseExisting }: CounterpartyInvoiceBlockProps) {
   const headingId = useId();
@@ -163,7 +163,7 @@ export function CounterpartyInvoiceBlock({ form, onCancel, onChooseExisting }: C
   );
 }
 
-// „Контрагентът вече съществува.“ with the way to it (INV-223 К9, INV-226 К8): at the top of the form; it takes the
+// „Контрагентът вече съществува.“ with the way to it: at the top of the form; it takes the
 // focus, so the page goes up to it.
 function ExistsAlert({ form, children }: { readonly form: CounterpartyFormState; readonly children: ReactNode }) {
   const alert = useRef<HTMLDivElement>(null);
@@ -195,7 +195,7 @@ function FormError({ form }: { readonly form: CounterpartyFormState }) {
   );
 }
 
-// The block of an invoice (INV-226 К2 to К8, INV-227 К5, К13; the sketches of „Нова фактура“ 2 to 2г): the type only
+// The block of an invoice (the sketches of „Нова фактура“ 2 to 2г): the type only
 // when it is asked (from an empty field or a name, and after „Промени“), the ЕИК alone from an empty field, then the
 // company VIES gave in a line, or the name, the ЕИК and the VAT number in one row, the address of the invoice and the
 // type collapsed in a line. The Latin name, the accounts and „Свързано лице“ are on the card.
@@ -239,7 +239,7 @@ function FormFields({ companyId, form }: { readonly companyId: string; readonly 
   const isNew = saved === null;
   const openDetails = () => form.setDetailsOpen(true);
 
-  // A new one: first the ЕИК alone (INV-223 К3, К4); once VIES knows the company, its name and VAT number in a line,
+  // A new one: first the ЕИК alone; once VIES knows the company, its name and VAT number in a line,
   // the address in its fields and the rest collapsed.
   if (isNew && !detailsOpen) {
     return (
@@ -280,7 +280,7 @@ function FormFields({ companyId, form }: { readonly companyId: string; readonly 
     );
   }
 
-  // Everything: a new one with its details open, and the card (INV-223 К11), which keeps the Latin name, the accounts
+  // Everything: a new one with its details open, and the card, which keeps the Latin name, the accounts
   // and „Свързано лице“ collapsed. The check in VIES is of the number the server keeps: a number changed in the field is
   // saved first.
   const canCheckVies = saved !== null && saved.vatNumber !== null && values.type === saved.type && values.vatNumber.trim() === saved.vatNumber;

@@ -15,7 +15,7 @@ import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
 import { errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
 
-// The mocks of the counterparties of a company (INV-132): GET and POST /counterparties, GET and PATCH
+// The mocks of the counterparties of a company: GET and POST /counterparties, GET and PATCH
 // /counterparties/{counterpartyId} and POST .../vies-check. The four counterparties are the made-up data of the task
 // (ЕИК with the right check digit); the ids are made up. The mocks keep no state: a created or changed counterparty is
 // answered, not stored. The rules are those of the contract (the schemas, `counterpartyAfterChanges`,
@@ -111,10 +111,10 @@ const COUNTERPARTIES: readonly Counterparty[] = [
 // The id of a new counterparty in the mock.
 const NEW_COUNTERPARTY_ID = '0193d132-00ff-7a00-8000-0000000000ff';
 
-// "Now" of the mock: 01.12.2026, 10:05 in Sofia (INV-138 К10 "Валиден във VIES на 01.12.2026, 10:05").
+// "Now" of the mock: 01.12.2026, 10:05 in Sofia ("Валиден във VIES на 01.12.2026, 10:05").
 const CHECKED_AT = '2026-12-01T08:05:00Z';
 
-// The colleague who changed the counterparty meanwhile (INV-138 К11 "променен от Мария Тестова в 14:05").
+// The colleague who changed the counterparty meanwhile ("променен от Мария Тестова в 14:05").
 const CHANGED_BY = { id: '0193d132-0100-7a00-8000-000000000100', name: 'Мария Тестова' };
 const CHANGED_AT = '2026-12-01T12:05:00Z';
 
@@ -190,7 +190,7 @@ export const counterpartiesHandlers = [
         changedAt: CHANGED_AT,
       });
     }
-    // The rules between the fields, on the counterparty after the change (as the api does, INV-143).
+    // The rules between the fields, on the counterparty after the change (as the api does).
     const after = counterpartyAfterChanges(found, parsed.data);
     const checked = createCounterpartySchema.safeParse(after);
     if (!checked.success) return invalid(createCounterpartySchema, checked.error, after);

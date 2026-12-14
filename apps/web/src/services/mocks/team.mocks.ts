@@ -2,7 +2,7 @@ import type { AcceptedInvitation, CreatedInvitation, Invitation, Member } from '
 import { http, HttpResponse } from 'msw';
 import { MOCK_USER, MOCK_WORKSPACE_ID } from './workspaces.mocks';
 
-// The mocks of the team of a workspace (INV-85; in the registry since INV-222): the members, the pending invitations,
+// The mocks of the team of a workspace: the members, the pending invitations,
 // the invitation with its link, its cancel and its accept. The api answers these routes already, so they are not in
 // enabled.ts. The data are those of the task: Георги Тестов is invited on 30.11.2026, valid until 07.12.2026.
 const member: Member = { userId: MOCK_USER.id, fullName: MOCK_USER.fullName, email: MOCK_USER.email, role: 'workspace_owner', isCreator: true, canRemove: false };

@@ -1,6 +1,6 @@
-// The accounting date is the text "YYYY-MM-DD" and the period the text "YYYY-MM" (ADR-001 §6). Everything here works on
-// the text and on whole numbers, so the time zone of the browser never moves a date: 31.10.2026 stays 31.10.2026 in
-// Europe/Sofia and in America/Los_Angeles.
+// The accounting date is the text "YYYY-MM-DD" and the period the text "YYYY-MM" (ADR-0006: dates without time).
+// Everything here works on the text and on whole numbers, so the time zone of the browser never moves a date:
+// 31.10.2026 stays 31.10.2026 in Europe/Sofia and in America/Los_Angeles.
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
@@ -59,20 +59,19 @@ export function parseDateInput(text: string): string | null | 'invalid' {
   return dateParts(iso) === null ? 'invalid' : iso;
 }
 
-/** "2026-10-31" as "31.10.2026" (ADR-001 §7: without "г."). A text that is not a date is returned as it is. */
+/** "2026-10-31" as "31.10.2026" (without "г."). A text that is not a date is returned as it is. */
 export function formatDate(iso: string): string {
   const p = dateParts(iso);
   return p === null ? iso : `${pad2(p.day)}.${pad2(p.month)}.${String(p.year).padStart(4, '0')}`;
 }
 
-/** "2026-11-30" as "30.11": the day and the month, without the year (INV-88: the days of „Следващите 7 дни“, "14.11 е
- * събота"). A text that is not a date is returned as it is. */
+/** "2026-11-30" as "30.11": the day and the month, without the year ("14.11 е събота"). A text that is not a date is returned as it is. */
 export function formatDayMonth(iso: string): string {
   const p = dateParts(iso);
   return p === null ? iso : `${pad2(p.day)}.${pad2(p.month)}`;
 }
 
-/** "2026-10" as "10.2026", the period in a table (ADR-001 §7). A text that is not a period is returned as it is. */
+/** "2026-10" as "10.2026", the period in a table. A text that is not a period is returned as it is. */
 export function formatPeriod(period: string): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
   return m === null ? period : `${m[2] ?? ''}.${m[1] ?? ''}`;
@@ -123,7 +122,7 @@ export function weekdayMondayFirst(parts: DateParts): number {
   return (h + 5) % 7;
 }
 
-/** The hour of a moment in Bulgaria: "14:05" for "2026-11-30T12:05:00Z" (ADR-001 §7). A text that is not a moment is
+/** The hour of a moment in Bulgaria: "14:05" for "2026-11-30T12:05:00Z". A text that is not a moment is
  * returned as it is. */
 export function formatTimeSofia(moment: string): string {
   const at = new Date(moment);
@@ -146,7 +145,7 @@ function sofiaIsoDate(at: Date): string {
   }).format(at);
 }
 
-/** The day of a moment in Bulgaria: "01.12.2026" for "2026-11-30T22:30:00Z" (ADR-001 §7). A text that is not a moment
+/** The day of a moment in Bulgaria: "01.12.2026" for "2026-11-30T22:30:00Z". A text that is not a moment
  * is returned as it is. */
 export function formatDateSofia(moment: string): string {
   const at = new Date(moment);

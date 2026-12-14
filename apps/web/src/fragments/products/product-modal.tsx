@@ -16,11 +16,11 @@ export interface ProductModalProps {
   readonly onSaved?: ((product: Product) => void) | undefined;
 }
 
-// The dialog „Нов продукт или услуга“ (INV-224 К4, К8, К12; the approved sketch), over the page that opened it: the
+// The dialog „Нов продукт или услуга“ (the approved sketch), over the page that opened it: the
 // list „Продукти и услуги“ or a form with the choice of a product. The same dialog changes a product. „Откажи“, Esc and
 // the cross close it without a save and the focus goes back to the button that opened it; the form is made anew at every
 // opening. Its file is asked at the first opening,
-// not with the screen (ADR-001 §15).
+// not with the screen.
 export function ProductModal({ companyId, product, initialName, open, onOpenChange, onSaved }: ProductModalProps) {
   const returnFocus = useReturnFocus(open);
   return (

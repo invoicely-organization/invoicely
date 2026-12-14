@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cn } from './utils';
 
-// A field of several lines (INV-219: „Бележка“ of an invoice), drawn as Input: white, rounded-md, the dark edge on
+// A field of several lines („Бележка“ of an invoice), drawn as Input: white, rounded-md, the dark edge on
 // hover and focus with the ring of the theme. It grows with the hand of the person, down only.
 function Textarea({ className, rows = 3, ...props }: React.ComponentProps<'textarea'>) {
   return (

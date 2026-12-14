@@ -72,14 +72,14 @@ function skippedText(from: string, to: string): string {
   return from === to ? t('invoices.number.skippedOne', { n: from }) : t('invoices.number.skipped', { from, to });
 }
 
-// Only the first invoice has a line under the field; the next number needs none (INV-228 К1).
+// Only the first invoice has a line under the field; the next number needs none.
 function hintOf(state: NumberState): string | undefined {
   return state.kind === 'first' ? t('invoices.number.first') : undefined;
 }
 
-// „Фактура №“ of „Нова фактура“ (INV-226 К12–К16; the approved sketches 1, 3б, 3д): the number is written in the invoice
+// „Фактура №“ of „Нова фактура“ (the approved sketches 1, 3б, 3д): the number is written in the invoice
 // itself. Before the first invoice it is empty with the suggestion of the server; after it, the next number, with no
-// text under it (INV-228 К1); a jump forward is allowed with a yellow warning and „Върни …“. A number that is issued or
+// text under it; a jump forward is allowed with a yellow warning and „Върни …“. A number that is issued or
 // before the last one is said under it at „Издай“ (the rule of the contract, the same the api refuses with).
 export function InvoiceNumberField({ form, numbering }: InvoiceNumberFieldProps) {
   const warningId = useId();
@@ -135,7 +135,7 @@ function accountText(account: BankAccount): string {
 }
 
 // „Дати, валута, сметка“ of „Нова фактура“ (the approved sketches): collapsed, one line says what the invoice will
-// carry (the rule "детайлите са скрити"); open, the bank account, the three dates, the currency (the euro, ADR-003 §1)
+// carry (the rule "детайлите са скрити"); open, the bank account, the three dates, the currency (the euro)
 // and the note.
 export function InvoiceDetails({ form, bankAccounts }: InvoiceDetailsProps) {
   const { values, errors } = form;
@@ -210,7 +210,7 @@ interface BankAccountSelectProps {
   readonly bankAccounts: readonly BankAccount[];
   readonly value: string | null;
   readonly onChange: (id: string | null) => void;
-  /** Given by FormField: the label points to the trigger, the error is tied to it (ADR-001 §16). */
+  /** Given by FormField: the label points to the trigger, the error is tied to it. */
   readonly id?: string | undefined;
   readonly 'aria-invalid'?: boolean | undefined;
   readonly 'aria-describedby'?: string | undefined;
@@ -239,9 +239,9 @@ interface InvoiceLinesProps {
   readonly form: InvoiceForm;
   /** What a line of an invoice may carry on its date. */
   readonly treatments: readonly VatTreatment[];
-  /** The treatment a new line starts with: the one of the client (INV-226 К6). */
+  /** The treatment a new line starts with: the one of the client. */
   readonly lineTreatment: string;
-  /** Said under the lines, e.g. what the VAT of a client outside the EU is (К6). */
+  /** Said under the lines, e.g. what the VAT of a client outside the EU is. */
   readonly note?: string | undefined;
   /** The sums of the lines as the server worked them out, in the order of the lines; undefined before the first answer. */
   readonly sums: InvoiceSums | undefined;
@@ -252,9 +252,9 @@ interface InvoiceLinesProps {
 const ROW = 'grid gap-3 md:grid-cols-12 md:items-start';
 const LINES_ERROR_ID = `${fieldId(LINES_PATH)}-error`;
 
-// The lines of „Нова фактура“ (INV-219 К3, К8; INV-226 К9–К11, the approved sketches 3, 3а): on each row what is sold,
+// The lines of „Нова фактура“ (the approved sketches 3, 3а): on each row what is sold,
 // typed or taken from „Продукти и услуги“, the quantity, the unit, the price of a unit, the VAT and the value. No code
-// of a product; a new line is 1 „бр.“. The value of a line comes from the server (ADR-001 §5).
+// of a product; a new line is 1 „бр.“. The value of a line comes from the server.
 export function InvoiceLines({ companyId, form, treatments, lineTreatment, note, sums }: InvoiceLinesProps) {
   const { values, errors } = form;
   const linesError = errors[LINES_PATH];
@@ -364,7 +364,7 @@ interface VatTreatmentSelectProps {
   readonly treatments: readonly VatTreatment[];
   readonly value: string;
   readonly onChange: (id: string) => void;
-  /** Given by FormField: the label points to the trigger, the error is tied to it (ADR-001 §16). */
+  /** Given by FormField: the label points to the trigger, the error is tied to it. */
   readonly id?: string | undefined;
   readonly 'aria-invalid'?: boolean | undefined;
   readonly 'aria-describedby'?: string | undefined;
@@ -392,8 +392,8 @@ interface InvoiceTotalsProps {
   readonly sums: Pick<InvoiceSums, 'netCents' | 'vatCents' | 'grossCents' | 'vatBreakdown'> | undefined;
 }
 
-// „Общо“ of „Нова фактура“ (INV-219 К3; the approved sketches): the sum to pay in large type, the tax base and the VAT
-// by rate. Every sum is the server's (ADR-001 §5). The number is in „Фактура №“ (INV-226), not here.
+// „Общо“ of „Нова фактура“ (the approved sketches): the sum to pay in large type, the tax base and the VAT
+// by rate. Every sum is the server's. The number is in „Фактура №“, not here.
 export function InvoiceTotals({ sums }: InvoiceTotalsProps) {
   const money = (cents: number | undefined): string => (cents === undefined ? t('invoices.noValue') : formatMoney(cents, INVOICE_CURRENCY));
   return (
@@ -431,7 +431,7 @@ interface InvoiceQuestionProps {
   readonly onIssue: () => void;
 }
 
-// The question before an invoice is issued (INV-226 К17, К16; the approved sketches 3в, 3д): it takes the place of the
+// The question before an invoice is issued (the approved sketches 3в, 3д): it takes the place of the
 // buttons at the end of the form, which stays in view; no window. „Издай“ takes the focus and is described by the
 // question, so a screen reader says it and Enter answers it.
 export function InvoiceQuestion({ question, pending, onCancel, onIssue }: InvoiceQuestionProps) {

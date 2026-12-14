@@ -14,17 +14,17 @@ import { Input } from '../../components/input';
 import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
-// INV-85, the table "Поле": the email is required and valid; `emailSchema` of the contract, the one the api checks.
+// The email is required and valid; `emailSchema` of the contract, the one the api checks.
 type CreatedInvitation = CreateInvitation201;
 
 interface TeamInviteFormProps {
   readonly workspaceId: string;
 }
 
-// "Покани" (К1, К2): only the email, no choice of companies or rights (in v1 the invitee gets the rights of the one who
-// invites). The answer is the link with "Копирай линка" and "Важи до"; in M1 the one who invites sends it himself, and
-// the link is shown only now, because the database keeps only the hash of its token (К3). A double click sends one
-// request, with one Idempotency-Key (ADR-001 §11).
+// "Покани": only the email, no choice of companies or rights (in v1 the invitee gets the rights of the one who
+// invites). The answer is the link with "Копирай линка" and "Важи до"; in v1 the one who invites sends it himself, and
+// the link is shown only now, because the database keeps only the hash of its token. A double click sends one
+// request, with one Idempotency-Key.
 export function TeamInviteForm({ workspaceId }: TeamInviteFormProps) {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState('');
@@ -52,7 +52,7 @@ export function TeamInviteForm({ workspaceId }: TeamInviteFormProps) {
       intent.complete();
       void queryClient.invalidateQueries({ queryKey: teamKeys.invitations(workspaceId) });
     } catch (failure) {
-      // A message of the api is Bulgarian and shown as it is, under the field (ADR-001 §14: "… вече е в екипа",
+      // A message of the api is Bulgarian and shown as it is, under the field ("… вече е в екипа",
       // "Невалиден имейл"); anything else (a network failure) gets ours.
       if (failure instanceof ApiError) {
         setError(failure.fields.find((f) => f.path === 'email')?.message ?? failure.message);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// INV-105: FileViewer gets the file by a signed address that lives 5 minutes (ADR-013 "Затворен Supabase" т. 7), so the
+// FileViewer gets the file by a signed address that lives 5 minutes (ADR-0005), so the
 // screen gives a function for a fresh address, not an address. The file is read once into a Blob: the same bytes are
 // shown and downloaded under the name from props (a cross-origin address ignores the name of a download).
 
@@ -26,7 +26,7 @@ async function readOnce(getUrl: () => Promise<string>, signal: AbortSignal): Pro
 }
 
 /**
- * Reads the file. When the address fails (403: it has expired), asks `getUrl()` once more by itself (ADR-001 §9); when
+ * Reads the file. When the address fails (403: it has expired), asks `getUrl()` once more by itself; when
  * that fails too, the source is an error and only `retry` (the button „Опитай пак“) tries again.
  */
 export function useFileSource(getUrl: (() => Promise<string>) | null): { readonly source: FileSource; readonly retry: () => void } {

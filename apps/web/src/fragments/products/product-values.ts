@@ -58,7 +58,7 @@ export function createBodyOf(product: NewProduct): CreateProductBody {
   };
 }
 
-/** Only what differs from the product that was opened (ADR-002 §8: the changed fields with the version). */
+/** Only what differs from the product that was opened (the changed fields with the version). */
 export function changesOf(base: Product, next: NewProduct): ProductChanges {
   return {
     ...(next.name === base.name ? {} : { name: next.name }),

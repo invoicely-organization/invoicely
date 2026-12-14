@@ -11,9 +11,9 @@ interface CounterpartyNewScreenProps {
   readonly companyId: string;
 }
 
-// The page „Нов контрагент“ (INV-223 К3, К15; the sketches of the flow) at /c/$companyId/counterparties/new: a page, not
+// The page „Нов контрагент“ (the sketches of the flow) at /c/$companyId/counterparties/new: a page, not
 // a dialog, with the link back to the list and one main action, „Запиши“. It waits for the company (the muted line
-// under the title, and the access): 403 is only "Нямаш достъп до тази фирма" (ADR-001 §11).
+// under the title, and the access): 403 is only "Нямаш достъп до тази фирма".
 export function CounterpartyNewScreen({ companyId }: CounterpartyNewScreenProps) {
   const company = useCompany(companyId);
 

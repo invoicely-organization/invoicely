@@ -6,7 +6,7 @@ import {
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 
-// The mock of GET /companies/{companyId}/vat-treatments (INV-115): the sale treatments of the task, for a VAT-registered
+// The mock of GET /companies/{companyId}/vat-treatments: the sale treatments of the task, for a VAT-registered
 // company, so without `sale_not_registered`. Made-up ids; the codes, titles, rates and grounds are those of the task.
 
 const INVOICE_AND_NOTES: readonly DocumentKind[] = ['invoice', 'debit_note', 'credit_note'];

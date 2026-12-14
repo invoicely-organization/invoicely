@@ -21,7 +21,7 @@ import type { VatTreatment } from '../../services/vat-treatments';
 import type { PickedCounterparty } from '../counterparties/counterparty-picker';
 
 // The rules of an invoice, with no screen in them (the money tests are in invoice-values.test.ts): the values of the
-// form „Нова фактура“ (INV-219) and what is made of them, the body of a draft by the contract and the errors the form
+// form „Нова фактура“ and what is made of them, the body of a draft by the contract and the errors the form
 // shows before it asks the server; the numbers of „Фактура №“; the VAT a line starts with for the client; the kind of
 // product a typed line becomes; the names of the rows of the VAT and of the status of an invoice.
 
@@ -39,7 +39,7 @@ export interface InvoiceLineValues {
 
 export interface InvoiceValues {
   readonly counterparty: PickedCounterparty | null;
-  /** „Фактура №“ as written (INV-226 К12–К16); empty: the next number, or the suggestion for the first invoice. */
+  /** „Фактура №“ as written; empty: the next number, or the suggestion for the first invoice. */
   readonly requestedNumber: string;
   readonly issueDate: string | null;
   readonly taxEventDate: string | null;
@@ -62,35 +62,35 @@ export function emptyLine(vatTreatmentId: string): InvoiceLineValues {
   return { key: nextKey(), product: null, description: '', unitCode: DEFAULT_UNIT, quantity: DEFAULT_QUANTITY, unitPrice: null, vatTreatmentId };
 }
 
-/** A line as it was added, not touched since (INV-227 К10): no text, product or price, quantity 1, „бр.“. */
+/** A line as it was added, not touched since: no text, product or price, quantity 1, „бр.“. */
 export function isUntouched(line: InvoiceLineValues): boolean {
   return line.product === null && line.description.trim() === '' && line.unitPrice === null && line.quantity === DEFAULT_QUANTITY && line.unitCode === DEFAULT_UNIT;
 }
 
-/** The lines of the form without the untouched ones (К10); all of them when none has anything in it. */
+/** The lines of the form without the untouched ones; all of them when none has anything in it. */
 export function withoutUntouched(lines: readonly InvoiceLineValues[]): readonly InvoiceLineValues[] {
   const touched = lines.filter((line) => !isUntouched(line));
   return touched.length > 0 ? touched : lines;
 }
 
-/** A line takes its text, unit and price from the product chosen for it (INV-226 К11); they stay changeable. */
+/** A line takes its text, unit and price from the product chosen for it; they stay changeable. */
 export function lineWithProduct(line: InvoiceLineValues, product: Product): InvoiceLineValues {
   return { ...line, product, description: product.name, unitCode: product.unitCode, unitPrice: product.defaultUnitPrice === null ? line.unitPrice : unitPriceWithCents(product.defaultUnitPrice) };
 }
 
-/** The text of a line typed (INV-226 К10): it stays the product chosen only while it is that product's name. */
+/** The text of a line typed: it stays the product chosen only while it is that product's name. */
 export function lineWithText(line: InvoiceLineValues, description: string): InvoiceLineValues {
   return { ...line, description, product: line.product !== null && line.product.name === description ? line.product : null };
 }
 
-/** „Нова фактура“ as it opens: today's dates and one empty line with `lineTreatment` (INV-227 К7). */
+/** „Нова фактура“ as it opens: today's dates and one empty line with `lineTreatment`. */
 export function newInvoiceValues(today: string, bankAccountId: string | null, requestedNumber: string, lineTreatment: string): InvoiceValues {
   return { counterparty: null, requestedNumber, issueDate: today, taxEventDate: today, dueDate: null, bankAccountId, note: '', lines: [emptyLine(lineTreatment)] };
 }
 
 /**
  * A saved draft as the values of the form; `products` are the products of its lines, by id. A draft without lines opens
- * with one empty line with `lineTreatment` (INV-227 К7).
+ * with one empty line with `lineTreatment`.
  */
 export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<string, Product>, lineTreatment: string): InvoiceValues {
   const { counterparty, counterpartyId } = invoice;
@@ -133,7 +133,7 @@ function lineBodyOf(line: InvoiceLineValues): InvoiceDraft['lines'][number] {
 
 /**
  * The values as the body of a draft. A field left empty goes as it is: the schema of the contract names it. An
- * untouched line is left out (INV-227 К10).
+ * untouched line is left out.
  */
 export function draftOf(values: InvoiceValues): InvoiceDraft {
   return {
@@ -149,7 +149,7 @@ export function draftOf(values: InvoiceValues): InvoiceDraft {
   };
 }
 
-/** What „Издай“ checks (К10): the draft, and a lone untouched line in it, so the check says what it lacks under it. */
+/** What „Издай“ checks: the draft, and a lone untouched line in it, so the check says what it lacks under it. */
 export function issueCheckOf(values: InvoiceValues): InvoiceDraft {
   const draft = draftOf(values);
   const lone = values.lines[0];
@@ -162,7 +162,7 @@ export function draftErrors(draft: InvoiceDraft): readonly FieldError[] {
   return parsed.success ? [] : fieldErrorsOf(saveIssuedInvoiceSchema, parsed.error.issues, draft);
 }
 
-/** What stops „Издай“ (К8): no counterparty, no line, a line without a description or with a quantity of 0. */
+/** What stops „Издай“: no counterparty, no line, a line without a description or with a quantity of 0. */
 export function issueErrors(draft: InvoiceDraft): readonly FieldError[] {
   const parsed = issuableInvoiceSchema.safeParse(draft);
   return parsed.success ? [] : fieldErrorsOf(issuableInvoiceSchema, parsed.error.issues, draft);
@@ -178,9 +178,9 @@ export function previewDraftOf(draft: InvoiceDraft): InvoiceDraft {
   return { ...draft, lines: draft.lines.map((line) => ({ ...line, quantity: line.quantity === '' ? '0' : line.quantity, unitPrice: line.unitPrice === '' ? '0' : line.unitPrice })) };
 }
 
-// „Фактура №“ (INV-226 К12–К16).
+// „Фактура №“.
 
-/** The sequence of the invoices as „Фактура №“ needs it (INV-226 К12–К16; ADR-009 §4). */
+/** The sequence of the invoices as „Фактура №“ needs it. */
 export interface InvoiceNumbering {
   /** The sequence has its start: the first invoice or „Номерация“ set it. */
   readonly started: boolean;
@@ -193,15 +193,15 @@ export interface InvoiceNumbering {
 
 /** What „Фактура №“ says under itself for what is written in it. */
 export type NumberState =
-  /** Empty before the first invoice (К12): the suggestion is the placeholder. */
+  /** Empty before the first invoice: the suggestion is the placeholder. */
   | { readonly kind: 'first'; readonly suggested: string }
   /** Not a number of 1 to 10 digits above 0: the contract says it at „Издай“. */
   | { readonly kind: 'invalid' }
-  /** Issued already or before the last (К15). */
+  /** Issued already or before the last. */
   | { readonly kind: 'refused'; readonly message: string }
-  /** A jump forward (К16): the numbers left out and the next one in order. */
+  /** A jump forward: the numbers left out and the next one in order. */
   | { readonly kind: 'skip'; readonly number: string; readonly from: string; readonly to: string; readonly next: string }
-  /** The number the invoice will take (К13). */
+  /** The number the invoice will take. */
   | { readonly kind: 'ok'; readonly number: string };
 
 export function numberingOf(sequence: NumberSequence | undefined): InvoiceNumbering {
@@ -213,7 +213,7 @@ export function numberingOf(sequence: NumberSequence | undefined): InvoiceNumber
   };
 }
 
-/** „Фактура №“ of a new invoice (К12, К14): the next number once the sequence is started, else empty. */
+/** „Фактура №“ of a new invoice: the next number once the sequence is started, else empty. */
 export function initialNumber(numbering: InvoiceNumbering): string {
   return numbering.started ? (numbering.nextNumber ?? '') : '';
 }
@@ -231,31 +231,31 @@ export function numberStateOf(numbering: InvoiceNumbering, typed: string): Numbe
   const refusal = refusedNumberMessage(numbering.lastNumber, firstFree(numbering), text);
   if (refusal !== null) return { kind: 'refused', message: refusal };
   const number = sequenceNumberOf(text);
-  // Before the start there is nothing to leave out: the first invoice sets where the numbers begin (К13).
+  // Before the start there is nothing to leave out: the first invoice sets where the numbers begin.
   const skipped = numbering.started ? skippedNumbers(numbering.nextNumber, text) : null;
   if (skipped !== null && numbering.nextNumber !== null) return { kind: 'skip', number, ...skipped, next: numbering.nextNumber };
   return { kind: 'ok', number };
 }
 
-/** The number „Издай“ asks about (К12, К16, К17): the one written, else the next, else the suggestion. */
+/** The number „Издай“ asks about: the one written, else the next, else the suggestion. */
 export function numberToIssue(numbering: InvoiceNumbering, typed: string): string {
   const text = typed.trim();
   return startNumberSchema.safeParse(text).success ? sequenceNumberOf(text) : firstFree(numbering);
 }
 
-// The VAT of the lines by the client (INV-226 К6).
+// The VAT of the lines by the client.
 
-/** Who the invoice is for, as far as the VAT of its lines goes (INV-226 К6). */
+/** Who the invoice is for, as far as the VAT of its lines goes. */
 export type PartyKind = 'domestic' | 'eu_vat' | 'non_eu';
 
 // The treatment a line starts with for a client of the EU with a VAT number and for one outside the EU (ЗДДС чл. 21,
 // ал. 2: the place of a service to a business is where the client is). The codes are of the reference table
-// `vat_treatments` (INV-119).
+// `vat_treatments`.
 const PARTY_TREATMENT: Readonly<Record<Exclude<PartyKind, 'domestic'>, string>> = {
   eu_vat: 'sale_eu_services',
   non_eu: 'sale_non_eu_services',
 };
-/** The treatment the note under the lines offers for goods sold outside the EU (К6). */
+/** The treatment the note under the lines offers for goods sold outside the EU. */
 export const EXPORT_GOODS_TREATMENT = 'sale_export_goods';
 
 export function partyKindOf(type: CounterpartyType, vatNumber: string | null): PartyKind {
@@ -271,16 +271,16 @@ export function lineTreatmentOf(treatments: readonly VatTreatment[], kind: Party
   return treatments.find((treatment) => treatment.code === PARTY_TREATMENT[kind]) ?? fallback;
 }
 
-// The product a line typed with no product becomes at „Издай“ (INV-226 К10).
+// The product a line typed with no product becomes at „Издай“.
 
 // The units of time: a line sold by the hour, day, month or year is a service.
 const SERVICE_UNITS: readonly UnitCode[] = ['HUR', 'DAY', 'MON', 'ANN'];
-// The treatments that say what is sold: the export of goods, and the services to a business abroad (INV-119).
+// The treatments that say what is sold: the export of goods, and the services to a business abroad.
 const GOODS_TREATMENTS: readonly string[] = [EXPORT_GOODS_TREATMENT];
 const SERVICE_TREATMENTS: readonly string[] = ['sale_eu_services', 'sale_non_eu_services'];
 
 /**
- * Whether a line typed with no product is goods or a service (a product must be one, INV-150): its VAT says it when it
+ * Whether a line typed with no product is goods or a service (a product must be one): its VAT says it when it
  * is the export of goods or a service abroad; else a unit of time is a service and any other unit goods. The kind can
  * be changed in „Продукти и услуги“.
  */
@@ -291,8 +291,8 @@ export function productKindOfLine(line: Pick<InvoiceLineValues, 'unitCode'>, tre
 }
 
 /**
- * The name of a row of the VAT by rate: „ДДС 20%“; a supply without VAT by its ground, „Без ДДС, чл. 21, ал. 2 ЗДДС“
- * (INV-226 К6), or by its treatment when it has none.
+ * The name of a row of the VAT by rate: „ДДС 20%“; a supply without VAT by its ground, „Без ДДС, чл. 21, ал. 2 ЗДДС“,
+ * or by its treatment when it has none.
  */
 export function vatRowLabel(row: InvoiceSums['vatBreakdown'][number]): string {
   if (row.vatRateBp !== null) return t('invoices.totals.vat', { rate: row.title });

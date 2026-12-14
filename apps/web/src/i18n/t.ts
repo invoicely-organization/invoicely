@@ -1,6 +1,6 @@
 import bg from './bg.json';
 
-// The texts of the app (ADR-001 §14): every Bulgarian text a person reads is a key of bg.json, flat, named
+// The texts of the app: every Bulgarian text a person reads is a key of bg.json, flat, named
 // "<тема>.<какво>". A value is a text, with places as {name}, or the two forms of a count: { one, other } with {n}
 // ("1 срок", "3 срока": only 1 takes `one`, as the screens have always written it). A key that is not in bg.json does
 // not pass the typecheck; a key nobody uses fails i18n/t.test.ts. No library and no second language before v1.

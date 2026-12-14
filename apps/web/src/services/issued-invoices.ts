@@ -21,8 +21,8 @@ import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
 import { sequenceKeys } from './sequences';
 
-// The issued invoices of a company (INV-219; ADR-009): the routes under /companies/{companyId}/issued-invoices through
-// the generated client (ADR-001 §4).
+// The issued invoices of a company: the routes under /companies/{companyId}/issued-invoices through the
+// generated client.
 export type IssuedInvoice = GetIssuedInvoice200;
 export type IssuedInvoiceRow = ListIssuedInvoices200ItemsItem;
 export type IssuedInvoiceTotals = ListIssuedInvoices200['totals'];
@@ -41,7 +41,7 @@ export interface IssuedInvoiceFilters {
 // The sums of the same draft are not asked again within this time.
 const SUMS_FRESH_MS = 30_000;
 
-// ADR-001 §4: the keys start with the company; a write refreshes the lists under `lists`.
+// The keys start with the company; a write refreshes the lists under `lists`.
 export const issuedInvoiceKeys = {
   lists: (companyId: string) => [...getListIssuedInvoicesQueryKey(companyId), 'pages'] as const,
   pages: (companyId: string, filters: IssuedInvoiceFilters) => [...getListIssuedInvoicesQueryKey(companyId), 'pages', filters] as const,
@@ -75,7 +75,7 @@ export function prefetchIssuedInvoices(companyId: string, filters: IssuedInvoice
   void queryClient.prefetchInfiniteQuery(pagesOptions(companyId, filters));
 }
 
-// A failed load is shown at once with "Опитай пак" (ADR-001 §13); the user repeats it, not the cache.
+// A failed load is shown at once with "Опитай пак"; the user repeats it, not the cache.
 export function useIssuedInvoice(companyId: string, invoiceId: string) {
   return useGetIssuedInvoice(companyId, invoiceId, { query: { retry: false } });
 }
@@ -84,7 +84,7 @@ export function prefetchIssuedInvoice(companyId: string, invoiceId: string): voi
   prefetch(issuedInvoiceKeys.one(companyId, invoiceId), (signal) => getIssuedInvoice(companyId, invoiceId, { signal }));
 }
 
-// „Свали PDF“ (INV-228 К6): the server makes the PDF of the issued invoice at the click and the browser saves it.
+// „Свали PDF“: the server makes the PDF of the issued invoice at the click and the browser saves it.
 export function useDownloadIssuedInvoicePdf(companyId: string, invoiceId: string) {
   return useMutation({
     mutationFn: async () => {
@@ -94,7 +94,7 @@ export function useDownloadIssuedInvoicePdf(companyId: string, invoiceId: string
   });
 }
 
-// The sums of a draft as the server works them out (ADR-001 §5: the browser multiplies nothing), with its warnings;
+// The sums of a draft as the server works them out (the browser multiplies nothing), with its warnings;
 // nothing is written. While another draft is asked for, the sums of the last one stay. `draft` null asks nothing.
 export function useInvoiceSums(companyId: string, draft: InvoiceDraft | null) {
   return useQuery({

@@ -3,7 +3,7 @@ import { ApiError } from '../helpers/api-error';
 
 const MAX_RETRIES = 2;
 
-// ADR-001 §4 and §13: what the browser already has is shown at once and counts as fresh for a minute; it is kept for
+// What the browser already has is shown at once and counts as fresh for a minute; it is kept for
 // 30 minutes after its screen is left, so a screen opened again shows its data with no skeleton. The reference lists
 // change rarely: fresh for an hour. The user and his workspace are read once and change only
 // through a write of this browser, which marks them old itself.
@@ -18,7 +18,7 @@ function shouldRetry(failureCount: number, error: unknown): boolean {
   return failureCount < MAX_RETRIES;
 }
 
-// The one cache of the app (ADR-001 §4: no global store; the state is in the cache, the address and the component).
+// The one cache of the app (no global store; the state is in the cache, the address and the component).
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {

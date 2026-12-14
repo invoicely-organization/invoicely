@@ -27,7 +27,7 @@ function weeksOf(year: number, month: number): (number | null)[][] {
   return weeks;
 }
 
-// The calendar of DateInput, on the text "YYYY-MM-DD" only (ADR-001 §6): no `Date`, so the time zone never moves a day.
+// The calendar of DateInput, on the text "YYYY-MM-DD" only: no `Date`, so the time zone never moves a day.
 // Keyboard: the arrows move by a day or a week, PageUp and PageDown by a month, Enter picks, Tab stays inside, Esc closes.
 export function Calendar({ initial, selected, onSelect, onClose }: CalendarProps) {
   const [focusDay, setFocusDay] = useState(initial);
@@ -65,7 +65,7 @@ export function Calendar({ initial, selected, onSelect, onClose }: CalendarProps
     }
   };
 
-  // ADR-001 §16: the focus stays inside the calendar until it closes.
+  // The focus stays inside the calendar until it closes.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();

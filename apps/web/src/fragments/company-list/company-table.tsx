@@ -9,7 +9,7 @@ import { t } from '../../i18n/t';
 
 interface CompanyTableProps {
   readonly companies: readonly CompanyListItem[];
-  // Near the end of the loaded rows: the next page of 100 (ADR-001 §15).
+  // Near the end of the loaded rows: the next page of 100.
   readonly onNearEnd: () => void;
 }
 

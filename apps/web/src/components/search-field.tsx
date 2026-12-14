@@ -3,7 +3,7 @@ import { Search, X } from 'lucide-react';
 import { Button } from './button';
 import { cn } from './utils';
 
-// How long the field waits after the last letter before it searches (INV-215 К8; the same delay as the suggestions of
+// How long the field waits after the last letter before it searches (the same delay as the suggestions of
 // Combobox in components).
 const SEARCH_DELAY_MS = 300;
 

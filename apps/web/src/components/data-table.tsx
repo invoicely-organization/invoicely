@@ -11,7 +11,7 @@ import { useSlow } from './use-slow';
 import { t } from '../i18n/t';
 
 const SKELETON_ROWS = 5;
-// ADR-001 §15: a list of more than 100 rows draws only the rows near the screen (TanStack Virtual).
+// A list of more than 100 rows draws only the rows near the screen (TanStack Virtual).
 const VIRTUAL_FROM = 101;
 // The height of a row before it is measured (a cell has 16px above and below one line of text, and the line under it).
 const ROW_HEIGHT = 54;
@@ -27,9 +27,9 @@ export interface DataTableColumn<TRow extends RowData, TTotals = never> {
   /** The header is only for a screen reader: a column of the actions of a row, which the sketches draw without a title. */
   readonly headerHidden?: boolean;
   readonly cell: (row: TRow) => ReactNode;
-  /** A number or a sum: on the right, with digits of one width (ADR-001 §7). */
+  /** A number or a sum: on the right, with digits of one width. */
   readonly numeric?: boolean;
-  /** What the row „Общо“ shows in this column, from `totals` of the server (ADR-001 §5); the first column without it
+  /** What the row „Общо“ shows in this column, from `totals` of the server; the first column without it
    * says „Общо“. */
   readonly total?: (totals: TTotals) => ReactNode;
 }
@@ -42,7 +42,7 @@ export interface DataTableEmpty {
 }
 
 export interface DataTableError {
-  /** The number of the request, by which support finds it in the logs (ADR-001 §13). */
+  /** The number of the request, by which support finds it in the logs. */
   readonly requestId?: string;
   readonly onRetry: () => void;
 }
@@ -60,7 +60,7 @@ export interface DataTableProps<TRow extends RowData, TTotals = never> {
   /** The rows loaded so far, page after page; undefined while the first page loads. */
   readonly rows: readonly TRow[] | undefined;
   readonly rowId: (row: TRow) => string;
-  /** Required: the text and the main action of a list with no rows (ADR-001 §13). */
+  /** Required: the text and the main action of a list with no rows. */
   readonly empty: DataTableEmpty;
   /** The request failed: „Не успяхме да заредим данните“ with „Опитай пак“. */
   readonly error?: DataTableError;
@@ -75,12 +75,11 @@ export interface DataTableProps<TRow extends RowData, TTotals = never> {
   readonly search?: DataTableSearch;
 }
 
-// INV-109: the table of every list (ADR-001 §2, §5, §13, §15), on TanStack Table, in a white card as on „Документи“
-// (D1-dokumenti.png). The columns are described, not drawn: a number is on the right with digits of one width. The four
-// states: the skeleton of the same columns after 200 ms (К4), the error with „Опитай пак“ and the number of the request
-// (К5), the empty state from `empty` (К3), or „Няма резултати по търсенето“ while a search is on, and the rows. Over 100 rows only those near the screen are drawn, and the end
-// near asks for the next page once (К6). The row „Общо“ shows `totals` of the server and never adds the rows itself
-// (К7). A row opens with a click and with Enter (К8). The search is SearchField (К9).
+// The table of every list, on TanStack Table, in a white card. The columns are described, not drawn: a number is on the right with digits of one width. The four
+// states: the skeleton of the same columns after 200 ms, the error with „Опитай пак“ and the number of the request,
+// the empty state from `empty`, or „Няма резултати по търсенето“ while a search is on, and the rows. Over 100 rows only those near the screen are drawn, and the end
+// near asks for the next page once. The row „Общо“ shows `totals` of the server and never adds the rows itself.
+// A row opens with a click and with Enter. The search is SearchField.
 export function DataTable<TRow extends RowData, TTotals = never>(props: DataTableProps<TRow, TTotals>) {
   const { label, columns, rows, rowId, empty, error, totals, onRowOpen, hasMore = false, onLoadMore, search } = props;
   const slow = useSlow(rows === undefined && error === undefined);
@@ -129,7 +128,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
     tableRef.current?.style.setProperty('--virtual-after', `${after}px`);
   });
 
-  // К6: the next page once per page, when the last drawn row is near the end of the loaded ones.
+  // The next page once per page, when the last drawn row is near the end of the loaded ones.
   const askedAt = useRef(-1);
   const lastIndex = last?.index ?? -1;
   useEffect(() => {

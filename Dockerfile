@@ -1,5 +1,5 @@
-# The image of the api (ADR-013 Хостинг, данни и операции), built from the root of the monorepo (dockerContext: .).
-# The start command is the CMD, not the ENTRYPOINT. The api takes the background jobs itself (JOBS_ENABLED, INV-84); a
+# The image of the api for staging (render.yaml), built from the root of the monorepo (dockerContext: .).
+# The start command is the CMD, not the ENTRYPOINT. The api takes the background jobs itself (JOBS_ENABLED); a
 # worker of its own will run the same image and command, with the setting on there and off in the api.
 
 FROM node:22-slim AS build
@@ -14,7 +14,7 @@ RUN CI=true pnpm install --frozen-lockfile --prod --offline
 
 FROM node:22-slim AS runtime
 ENV NODE_ENV=production
-# The commit GET /health shows (INV-98). Render gives RENDER_GIT_COMMIT to the running service and passes its variables
+# The commit GET /health shows. Render gives RENDER_GIT_COMMIT to the running service and passes its variables
 # to the Docker build as build arguments; the build argument is the fallback, and the runtime value wins. Empty or
 # missing is "unknown" (apps/api/src/common/config).
 ARG RENDER_GIT_COMMIT

@@ -10,10 +10,10 @@ import { t } from '../../i18n/t';
 
 type State = { kind: 'form' } | { kind: 'unavailable' } | { kind: 'sent'; email: string };
 
-// INV-80 К1, К2, К8: "Име", "Имейл", "Парола" and "Създай профил" (INV-211 К1). A form with a wrong field sends
+// "Име", "Имейл", "Парола" and "Създай профил". A form with a wrong field sends
 // nothing; after the registration (also with an email that already has an account) the same "Пратихме ти писмо на
 // {имейл}…".
-// `returnTo`: the path the login after the confirmation leads to (INV-85: the link of an invitation, so the
+// `returnTo`: the path the login after the confirmation leads to (the link of an invitation, so the
 // registration through the link makes no workspace of its own).
 export function RegistrationForm({ returnTo }: { readonly returnTo?: string | undefined }) {
   const {

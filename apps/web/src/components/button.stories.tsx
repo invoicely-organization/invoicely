@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Plus, X } from 'lucide-react';
 import { Button } from './button';
 
-// INV-212: the pattern for the stories of components. One file next to the component, the title "components/<Name>", and
+// The pattern for the stories of components. One file next to the component, the title "components/<Name>", and
 // one story for each thing a screen can choose (the variants, the sizes, the states), with every choice side by side.
 // A story is laid out with the classes of the theme, like a screen: no inline style, no value of its own.
 const meta = {
@@ -61,7 +61,7 @@ export const Sizes: Story = {
       <Button {...args} size="icon" variant="outline" aria-label="Затвори">
         <X />
       </Button>
-      {/* `inline`: a link inside a line of text (INV-88, the names of the firms in „Следващите 7 дни“). */}
+      {/* `inline`: a link inside a line of text (e.g. the names of the firms in a sentence). */}
       <p className="text-sm text-muted-foreground">
         12 фирми:{' '}
         <Button {...args} variant="link" size="inline">

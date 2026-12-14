@@ -9,7 +9,7 @@ import { t } from '../../i18n/t';
 const EIK_FORMAT = /^\d{9}(\d{4})?$/;
 
 // What is wrong with the ЕИК: nothing typed ("Задължително поле") or not an ЕИК ("Невалиден ЕИК", which also stops
-// "Намери", К2).
+// "Намери").
 type EikError = 'required' | 'invalid';
 const ERROR_TEXT: Readonly<Record<EikError, string>> = { required: t('companyCreate.required'), invalid: t('companyCreate.invalidEik') };
 
@@ -17,7 +17,7 @@ interface EikStepProps {
   readonly onFound: (found: EikFound) => void;
 }
 
-// The step "ЕИК" of "Добави фирма" (INV-210 К1–К3): one field and "Намери". The api checks the ЕИК (the check digit,
+// The step "ЕИК" of "Добави фирма": one field and "Намери". The api checks the ЕИК (the check digit,
 // then VIES, at most 5 s) as soon as it has 9 or 13 digits, so a wrong one shows "Невалиден ЕИК" and stops "Намери"
 // before it is pressed; "Намери" (or Enter) waits for that same answer and opens the step "Данни".
 export function EikStep({ onFound }: EikStepProps) {
@@ -29,7 +29,7 @@ export function EikStep({ onFound }: EikStepProps) {
   const answers = useRef(new Map<string, Promise<EikLookup | null>>());
   const current = useRef('');
 
-  // The focus is on the only field of the step, also after "Друг ЕИК" (К4, К11).
+  // The focus is on the only field of the step, also after "Друг ЕИК".
   useEffect(() => {
     field.current?.focus();
   }, []);

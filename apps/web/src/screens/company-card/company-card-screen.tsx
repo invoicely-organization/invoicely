@@ -15,8 +15,8 @@ interface CompanyCardScreenProps {
   readonly companyId: string;
 }
 
-// INV-217 К1: the muted line under the title, „Фирма А ЕООД · ЕИК 175074752 · Води се от 01.12.2026“, with
-// „Регистрирана на“ at its end when the company has it (INV-83). Each part is its own element, so it is found by itself;
+// The muted line under the title, „Фирма А ЕООД · ЕИК 175074752 · Води се от 01.12.2026“, with
+// „Регистрирана на“ at its end when the company has it. Each part is its own element, so it is found by itself;
 // on a phone the line breaks only between the parts, except inside a long name.
 function CompanyLine({ company }: { readonly company: Company }) {
   const facts = [
@@ -37,11 +37,11 @@ function CompanyLine({ company }: { readonly company: Company }) {
   );
 }
 
-// "/c/$companyId": „Данни на фирмата“, the card of a company (ADR-001 §3; INV-82 К6, К9, К12). INV-217 К1, К2: the start
-// of the screen is PageHeader: „Табло“, the title „Данни на фирмата“ and under it the line of the company; then the data
-// with „Запиши“ (the one orange button of the screen) and the bank accounts. К3: without an access the api answers
-// 403 and only „Нямаш достъп до тази фирма“ with the link to the dashboard is shown, nothing of the company (ADR-001
-// §11), as on its other screens (CompanyNoAccess).
+// "/c/$companyId": „Данни на фирмата“, the card of a company. The start of the screen is
+// PageHeader: the link back to the list of the companies, the title „Данни на фирмата“ and under it the line of the company; then the data
+// with „Запиши“ (the one orange button of the screen) and the bank accounts. Without an access the api answers
+// 403 and only „Нямаш достъп до тази фирма“ with the link to the list of the companies is shown, nothing of the
+// company, as on its other screens (CompanyNoAccess).
 export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
   const company = useCompany(companyId);
 

@@ -15,11 +15,11 @@ interface InvitationScreenProps {
 
 type Session = 'checking' | 'none' | 'present';
 
-// "/invitations/{token}", the link of an invitation (INV-85): without a login, the login or the registration (which
+// "/invitations/{token}", the link of an invitation: without a login, the login or the registration (which
 // leads back here after the confirmation); with a login, the acceptance, then the workspace on "/". A refusal stays on
 // the page with its text and the two ways out: "Изход" (to come back with the invited email) and "Към началото". The
 // page is outside the frame of the app: the frame asks GET /me, which would give a user without a workspace one of his
-// own (К4). It looks like the login screen: one card on the grey canvas.
+// own. It looks like the login screen: one card on the grey canvas.
 export function InvitationScreen({ token }: InvitationScreenProps) {
   const router = useRouter();
   const queryClient = useQueryClient();

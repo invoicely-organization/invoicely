@@ -6,8 +6,8 @@ import { Card, CardContent } from '../../components/card';
 import { PageHeader } from '../../components/page-header';
 import { t } from '../../i18n/t';
 
-// "/companies/new": the page "Добави фирма" in the workspace of the user (INV-82; ADR-001 §3: workspaceId from GET
-// /me). INV-210 К12: a page, not a dialog: the link back "Табло", the title, a muted line (PageHeader, INV-217 К6) and
+// "/companies/new": the page "Добави фирма" in the workspace of the user (workspaceId from GET /me). A
+// page, not a dialog: the link back "Фирми", the title, a muted line (PageHeader) and
 // the two steps in one white card of the width of a form.
 export function CompanyNewScreen() {
   const me = useMe();

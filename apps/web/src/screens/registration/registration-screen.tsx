@@ -5,12 +5,12 @@ import { Card, CardContent, CardHeader } from '../../components/card';
 import { t } from '../../i18n/t';
 
 interface RegistrationScreenProps {
-  // The address to come back to after the confirmation and the login (INV-85: the link of an invitation).
+  // The address to come back to after the confirmation and the login (e.g. the link of an invitation).
   readonly redirect?: string | undefined;
 }
 
-// INV-80: the registration, opened by "Създай профил" on the login screen or on the page of an invitation (INV-85).
-// INV-211 К10: the same card as the login, in the same frame (screens/guest-layout): the title "Създай профил", the
+// The registration, opened by "Създай профил" on the login screen or on the page of an invitation.
+// The same card as the login, in the same frame (screens/guest-layout): the title "Създай профил", the
 // form with its one orange button and under it "Имам акаунт: към входа".
 export function RegistrationScreen({ redirect }: RegistrationScreenProps) {
   return (

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-// INV-212: the tokens of the theme that no component uses yet, so that they can be seen (and checked) before the
+// The tokens of the theme that no component uses yet, so that they can be seen (and checked) before the
 // components that need them are built: the eight colours of the firms and the "hot" background of a KPI tile.
 const meta = {
   title: 'components/Theme',

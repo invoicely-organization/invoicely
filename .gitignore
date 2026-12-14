@@ -3,11 +3,8 @@
 node_modules/
 .pnpm-store/
 dist/
-# Left by the E2E tests removed on 09.12.2026 (temporary api builds, files of a failed run) in older checkouts.
-.e2e-*/
-test-results/
 .env
 .env.*
 
-# INV-212: the static Storybook of `pnpm --filter @invoicely/web build-storybook`.
+# The static Storybook of `pnpm --filter @invoicely/web build-storybook`.
 storybook-static/

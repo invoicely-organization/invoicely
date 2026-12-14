@@ -2,9 +2,9 @@ import * as React from 'react';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { cn } from './utils';
 
-// The body of a table whose list can pass 100 rows (ADR-001 §15: "Списък, който може да мине 100 реда ... е виртуален
+// The body of a table whose list can pass 100 rows ("Списък, който може да мине 100 реда ... е виртуален
 // с TanStack Virtual. Данните идват на страници по 100; следващата страница се тегли при доближаване до края"). The
-// page itself scrolls, as on „Табло“ (A1-tablo.png: the list of the firms is the bottom of the page): only the rows
+// page itself scrolls (the list is the bottom of the page): only the rows
 // near the window are in the document, between two empty rows that keep the height of the others, so the table keeps
 // its columns and a screen reader still reads a table. Each row is measured, so rows of different heights (a long
 // name on a phone) do not overlap. `onNearEnd` is called when the rows within `nearEnd` of the last one are drawn: the
@@ -28,7 +28,7 @@ interface VirtualTableBodyProps<Item> {
   readonly className?: string;
 }
 
-// A row of the prototype's table is about 68 px high (A1-tablo.png); 20 rows more on each side keep a fast scroll from
+// A row of the prototype's table is about 68 px high; 20 rows more on each side keep a fast scroll from
 // showing empty space, and a list of up to 20 rows below the window is in the page whole.
 const ROW_HEIGHT = 68;
 const OVERSCAN = 20;

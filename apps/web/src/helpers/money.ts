@@ -1,6 +1,6 @@
-// A sum of integer cents as text (ADR-001 §5, §7; INV-109 К1): 116000 EUR is "1 160,00 €", 100000 USD "1 000,00 USD".
+// A sum of integer cents as text (ADR-0006): 116000 EUR is "1 160,00 €", 100000 USD "1 000,00 USD".
 // The one place of the frontend that works on sums: on the digits of their text, never with arithmetic, parseFloat or
-// toFixed. The thousands, the space before the sign and the minus are the ones of ADR-001 §7.
+// toFixed. The thousands, the space before the sign and the minus follow the Bulgarian format.
 import { groupThousands, NO_BREAK_SPACE } from './number';
 
 // The sign of the euro after the sum; any other currency shows its code ("USD").
@@ -11,7 +11,7 @@ function checkCents(cents: number): void {
   if (!Number.isSafeInteger(cents)) throw new RangeError(`not an integer number of cents: ${String(cents)}`);
 }
 
-/** The sum without its currency, for a column whose header names it (ADR-001 §7 "В колона „Сума, €“"): "1 160,00". */
+/** The sum without its currency, for a column whose header names it („Сума, €“): "1 160,00". */
 export function formatMoneyAmount(cents: number): string {
   checkCents(cents);
   const text = String(cents);

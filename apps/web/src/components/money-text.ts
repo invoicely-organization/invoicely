@@ -1,4 +1,4 @@
-// MoneyInput's text and integer euro cents, with operations on the text only (ADR-001 §5): "1 160,5" and "1160.50"
+// MoneyInput's text and integer euro cents, with operations on the text only: "1 160,5" and "1160.50"
 // give 116050; 116050 is shown as "1 160,50".
 import { isZero, parseDecimalText } from './number-text';
 

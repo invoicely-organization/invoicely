@@ -6,10 +6,10 @@ import { IconButton } from './icon-button';
 import { cn } from './utils';
 import { t } from '../i18n/t';
 
-// The panel that slides in from the right (shadcn/ui Sheet, on the Dialog of Radix; INV-109: „Още“ and „Меню“ of the
-// menu of a company, Yoan's "сгъващо се меню от дясно като drawer"). A white panel of the whole height at the right
+// The panel that slides in from the right (shadcn/ui Sheet, on the Dialog of Radix: „Още“ and „Меню“ of the
+// menu of a company, a menu that folds out from the right as a drawer). A white panel of the whole height at the right
 // edge, never wider than the window less a strip of the page; the page behind is dimmed, and a click on it or Esc closes
-// the panel. ADR-001 §16: the focus stays inside while it is open and goes back when it closes (Radix does both; a
+// the panel. The focus stays inside while it is open and goes back when it closes (Radix does both; a
 // panel opened without SheetTrigger gives it back through `onCloseAutoFocus`). It slides in and out, unless the person
 // asks for less motion. The dimmed page is the one of Dialog; the close button is IconButton on the white panel.
 function Sheet(props: React.ComponentProps<typeof DialogPrimitive.Root>) {

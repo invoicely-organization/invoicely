@@ -12,9 +12,9 @@ import {
 } from './file-dropzone-check';
 import { t } from '../i18n/t';
 
-// INV-105: FileDropzone takes files (dropped on it, chosen with „Избери файлове“ or the keyboard) and gives the screen,
-// for every file, "accepted" or "rejected" with the reason. It uploads nothing itself. On a phone (under 768 px,
-// ADR-001 §17) the button is „Снимай документ“ and opens the camera directly (`capture`).
+// FileDropzone takes files (dropped on it, chosen with „Избери файлове“ or the keyboard) and gives the screen,
+// for every file, "accepted" or "rejected" with the reason. It uploads nothing itself. On a phone (under 768 px)
+// the button is „Снимай документ“ and opens the camera directly (`capture`).
 
 export interface FileDropzoneProps {
   /** Called once for each drop or choice, with one result per file in the order of the files. */
@@ -54,7 +54,7 @@ export function FileDropzone({
     event.target.value = '';
   };
 
-  // ADR-001 §16, INV-105 К11: Enter and Space open the choice of files at once, on the key press itself. A button
+  // Enter and Space open the choice of files at once, on the key press itself. A button
   // reacts to Space only when the key is released, a step later than to Enter; here both keys take the same path.
   const openOnKey = (input: RefObject<HTMLInputElement | null>) => (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;

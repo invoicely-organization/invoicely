@@ -30,22 +30,22 @@ import {
 } from './counterparty-values';
 
 const ADDRESS_FIELDS: readonly (keyof AddressParts)[] = ['street', 'streetNumber', 'city', 'postalCode'];
-// What a new counterparty shows while its details are collapsed: the ЕИК and the address (INV-223 К4).
+// What a new counterparty shows while its details are collapsed: the ЕИК and the address.
 const SHOWN_COLLAPSED: readonly string[] = ['eik', ...ADDRESS_FIELDS];
-// What the block of an invoice shows in place of the line of VIES once „Промени“ opens it (INV-226).
+// What the block of an invoice shows in place of the line of VIES once „Промени“ opens it.
 const ID_FIELDS: readonly string[] = ['name', 'eik', 'vatNumber', 'country', 'registrationNumber'];
-// The address an invoice is printed with (INV-226 К8): the contract keeps it optional, an invoice needs it.
+// The address an invoice is printed with: the contract keeps it optional, an invoice needs it.
 const INVOICE_ADDRESS: readonly ('street' | 'city')[] = ['street', 'city'];
 const DIGITS = /^\d+$/;
 
-/** What VIES gave for the ЕИК in the field: the name, the VAT number and the address it filled (INV-227 К13). */
+/** What VIES gave for the ЕИК in the field: the name, the VAT number and the address it filled. */
 export interface FromVies {
   readonly name: string;
   readonly vatNumber: string;
   readonly address: AddressParts | null;
 }
 
-/** A colleague changed the counterparty while it was open here: who and when (ADR-002 §8). */
+/** A colleague changed the counterparty while it was open here: who and when. */
 export interface ChangedMeanwhile {
   readonly who: string;
   readonly at: string;
@@ -59,7 +59,7 @@ export interface CounterpartyFormState {
   readonly formError: string | null;
   /** The collapsed part of the form is shown. */
   readonly detailsOpen: boolean;
-  /** The block of an invoice opened from an empty „Контрагент“ asks for the type and the ЕИК alone (INV-227 К5). */
+  /** The block of an invoice opened from an empty „Контрагент“ asks for the type and the ЕИК alone. */
   readonly eikAlone: boolean;
   /** The counterparty as the server keeps it, on its card; null for a new one. */
   readonly saved: Counterparty | null;
@@ -84,11 +84,11 @@ export interface CounterpartyFormState {
   /** The ЕИК typed: a new counterparty asks VIES for it as soon as it is whole. */
   readonly changeEik: (eik: string) => void;
   readonly chooseType: (type: CounterpartyType) => void;
-  /** A new one from what was typed in „Контрагент“ of an invoice (INV-226 К2): digits are the ЕИК, anything else the name. */
+  /** A new one from what was typed in „Контрагент“ of an invoice: digits are the ЕИК, anything else the name. */
   readonly start: (typed: string) => void;
-  /** A new one from the company VIES gave in the list of „Контрагент“, filled, without asking VIES again (INV-228 К5). */
+  /** A new one from the company VIES gave in the list of „Контрагент“, filled, without asking VIES again. */
   readonly startFromVies: (found: EikFound) => void;
-  /** Empty again, nothing kept („Откажи“ of the block of an invoice, INV-226 К7). */
+  /** Empty again, nothing kept („Откажи“ of the block of an invoice). */
   readonly clear: () => void;
   /** What stops the counterparty from being written, under its fields; true when nothing does. */
   readonly check: () => boolean;
@@ -104,11 +104,11 @@ export interface CounterpartyFormState {
 interface CounterpartyFormOptions {
   /** The card: the counterparty to change. Without it the form is of a new one. */
   readonly counterparty?: Counterparty | undefined;
-  /** In „Нова фактура“: the address the invoice is printed with is required too (INV-226 К8). */
+  /** In „Нова фактура“: the address the invoice is printed with is required too. */
   readonly forInvoice?: boolean;
 }
 
-// The one state of the form of a counterparty (INV-223, INV-226, INV-227, INV-228), for „Нов контрагент“, its card and
+// The one state of the form of a counterparty, for „Нов контрагент“, its card and
 // the block „Нов контрагент“ of „Нова фактура“: the values, the errors under the fields, the lookup of a new ЕИК in VIES
 // (no button: a whole ЕИК with the right check digit is asked at once, GET /registry/eik/{eik}, at most 5 s) with the
 // name, the VAT number and the address it fills, and the write: POST for a new one, PATCH of only the changed fields for
@@ -168,7 +168,7 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     return forInvoice ? ID_FIELDS.includes(field) : !SHOWN_COLLAPSED.includes(field);
   }
 
-  // Each error under its field and the focus on the first wrong one (ADR-001 §11); an error of no field over „Запиши“.
+  // Each error under its field and the focus on the first wrong one; an error of no field over „Запиши“.
   function showErrors(fields: readonly FieldError[]): void {
     const ofFields = fields.filter((f) => isFormField(f.path));
     // The first text of a field stays: the contract may refuse one field twice.
@@ -202,8 +202,8 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
   }
 
   // What VIES answered for the ЕИК: its name, VAT number and address go into the fields (each may be changed after);
-  // without data in VIES everything is typed by hand, the name first (INV-223 К5, INV-226 К4). On the page the details
-  // open for it; the block of an invoice shows its fields with the type still collapsed (INV-227 К5, К13).
+  // without data in VIES everything is typed by hand, the name first. On the page the details
+  // open for it; the block of an invoice shows its fields with the type still collapsed.
   function accept(answer: EikFound): void {
     askedEik.current = answer.eik;
     setChecking(false);
@@ -251,8 +251,8 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     const text = typed.trim();
     const digits = DIGITS.test(text);
     reset({ ...emptyValues('bg_company'), ...(digits ? { eik: text } : { name: text }) });
-    // Typed as a name, the type is asked first (INV-226 К5); an ЕИК is a Bulgarian company until „Промени“. From an empty
-    // field the type and the ЕИК alone (INV-227 К5).
+    // Typed as a name, the type is asked first; an ЕИК is a Bulgarian company until „Промени“. From an empty
+    // field the type and the ЕИК alone.
     setDetailsOpen(!digits);
     setOnlyEik(text === '');
     setExistingId(null);
@@ -295,8 +295,8 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
       intent.complete();
       queryClient.setQueryData(counterpartyKeys.one(companyId, created.id), created);
       void queryClient.invalidateQueries({ queryKey: counterpartyKeys.lists(companyId) });
-      // INV-226 К5: the VAT number of a company of the EU written with an invoice is checked in VIES once it is written;
-      // the answer is kept as evidence on its card (INV-143). A VIES that does not answer stops nothing here.
+      // The VAT number of a company of the EU written with an invoice is checked in VIES once it is written;
+      // the answer is kept as evidence on its card. A VIES that does not answer stops nothing here.
       if (forInvoice && created.type === 'eu_company' && created.vatNumber !== null) {
         void checkCounterpartyVies(companyId, created.id, { 'Idempotency-Key': crypto.randomUUID() }).catch(() => undefined);
       }

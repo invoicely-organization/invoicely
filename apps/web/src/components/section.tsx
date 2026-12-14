@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { PageState } from './page-state';
 import { cn } from './utils';
 
-// ADR-001 "2. Папки", правило 2, and "13. Четирите състояния на екрана": the one frame of a section. The title, the
+// The one frame of a section, so every section of a screen shows its four states the same way. The title, the
 // place of an action on its right, and under them one of the four states: the first loading (a skeleton, only after
 // 200 ms), empty, error, or the data, which are the children. A fragment gives it the texts and the data and never
 // draws a frame of its own. With data already in the cache the fragment gives `data`: a refresh shows no skeleton.

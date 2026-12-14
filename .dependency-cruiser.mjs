@@ -148,8 +148,7 @@ export default {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    // `.e2e-*`: the temporary api builds of the e2e tests.
-    exclude: { path: '(^|/)(node_modules|dist|\\.e2e-[^/]*)/' },
+    exclude: { path: '(^|/)(node_modules|dist)/' },
     tsPreCompilationDeps: true,
     // The workspace packages expose their sources through "exports" (for example "./src/index.ts").
     enhancedResolveOptions: {

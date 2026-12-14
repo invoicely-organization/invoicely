@@ -4,7 +4,7 @@ import { Button } from './button';
 
 // The AI box (the pattern is described in button.stories.tsx), with the signals of Д2 „Документ“
 // (D2-dokument--signal-neobichayna-suma.png, D2-dokument--signal-nared-e.png). A finding is accepted with „Наред е“,
-// which asks „Защо е наред?“ (the words of INV-84); the screen gives the buttons.
+// which asks „Защо е наред?“; the screen gives the buttons.
 const meta = {
   title: 'components/AiBox',
   component: AiBox,

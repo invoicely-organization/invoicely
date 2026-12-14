@@ -10,7 +10,7 @@ interface DetailsSummaryProps {
   readonly changeLabel: string;
   readonly onChange: () => void;
   /** One line with the link at its end and no box of its own, for a summary inside a block that is tinted already
-   * („Нов контрагент“ in an invoice, INV-226). */
+   * („Нов контрагент“ in an invoice). */
   readonly inline?: boolean;
 }
 

@@ -17,7 +17,7 @@ interface PanelRowProps {
 
 // A row of a panel (the prototype's „Още“, More-oshte.png): the grey row of a list with the name, the sentence under it
 // and the arrow, all one link. The link is named by the label and described by the sentence (hidden from the name, so
-// the name is the label a person sees in bold), so a screen reader says „Номерация, link, …“ and its sentence. The row of the open section is marked (К15, К19).
+// the name is the label a person sees in bold), so a screen reader says „Номерация, link, …“ and its sentence. The row of the open section is marked.
 function PanelRow({ item, companyId, current, onOpen }: PanelRowProps) {
   const hintId = useId();
   const { path, hash } = companyNavTarget(item, companyId);
@@ -61,7 +61,7 @@ interface CompanyNavPanelProps {
   readonly returnFocusTo: RefObject<HTMLButtonElement | null>;
 }
 
-// The panel from the right of the menu of a company (INV-109 К14–К16, К19): the title, the name of the company under it
+// The panel from the right of the menu of a company: the title, the name of the company under it
 // and the rows. A row opens its section and closes the panel; Esc and a click outside close it.
 export function CompanyNavPanel({ open, title, companyId, companyName, rows, current, onClose, returnFocusTo }: CompanyNavPanelProps) {
   return (
@@ -69,8 +69,8 @@ export function CompanyNavPanel({ open, title, companyId, companyName, rows, cur
       <SheetContent
         {...(companyName === undefined ? { 'aria-describedby': undefined } : {})}
         onCloseAutoFocus={(event) => {
-          // The panel opens without a trigger of Radix, so the focus goes back to its button here (К16), without a
-          // scroll of the page (a row may have opened a section further down, К15).
+          // The panel opens without a trigger of Radix, so the focus goes back to its button here, without a
+          // scroll of the page (a row may have opened a section further down).
           event.preventDefault();
           returnFocusTo.current?.focus({ preventScroll: true });
         }}

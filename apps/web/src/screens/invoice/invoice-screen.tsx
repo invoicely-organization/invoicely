@@ -19,7 +19,7 @@ interface InvoiceScreenProps {
   readonly invoiceId: string;
 }
 
-// An issued invoice (INV-219 К5, К6; the approved sketch) at /c/$companyId/sales/invoices/$invoiceId: the document on
+// An issued invoice (the approved sketch) at /c/$companyId/sales/invoices/$invoiceId: the document on
 // the left, on the right the sum, what it is, and „Свали PDF“, the one main action. Nothing is changed here: no field
 // and no button for it. A draft opened by this address leads to its form. 403 is only "Нямаш достъп до тази фирма".
 export function InvoiceScreen({ companyId, invoiceId }: InvoiceScreenProps) {

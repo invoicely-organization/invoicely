@@ -4,8 +4,8 @@ import { hasSession, safeReturnPath } from '../../helpers/auth/auth';
 import { preloadAppLayout } from './app';
 import { guestRoute } from './guest';
 
-// "/login?redirect=<the address opened without login>" (ADR-001 "11.": к входа и обратно на същия адрес).
-// Checked by hand, not with zod: this file is in the initial load, and zod is not (ADR-001 §15: 230 KB for a first opening).
+// "/login?redirect=<the address opened without login>" (to the login and back to the same address).
+// Checked by hand, not with zod: this file is in the initial load, and zod is not (230 KB for a first opening).
 function loginSearch(search: Record<string, unknown>): { redirect?: string } {
   return typeof search['redirect'] === 'string' ? { redirect: search['redirect'] } : {};
 }

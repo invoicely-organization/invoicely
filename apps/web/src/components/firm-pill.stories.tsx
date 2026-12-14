@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { FirmPill } from './firm-pill';
 
-// The pill of the chosen firm (the pattern of the stories is described in button.stories.tsx). The list of the firms
-// that it opens comes with INV-90; here a click only flips aria-expanded.
+// The pill of the chosen firm (the pattern of the stories is described in button.stories.tsx). In the app it opens
+// the list of the firms; here a click only flips aria-expanded.
 const meta = {
   title: 'components/FirmPill',
   component: FirmPill,

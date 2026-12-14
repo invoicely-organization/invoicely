@@ -1,18 +1,11 @@
 # Findings of the secret scan (gitleaks, "secret scan" in CI) that are not secrets, one exact fingerprint each:
 # <commit>:<file>:<rule>:<line>. Never a path or a rule as a whole.
 #
-# Add a line only when a made-up value is already in an earlier commit of the branch (besides `gitleaks:allow` on the
-# same line of the test), with the fingerprint the check's log gives and a comment for the task. The line is needed
-# only until the branch is merged: the squash makes another commit on main, and the branch commit is gone.
+# Add a line only when a made-up value is already in a commit the scan reads (besides `gitleaks:allow` on the same line
+# of the test), with the fingerprint the check's log gives and a comment. A pull request is scanned only over its own
+# commits, so a line for a branch commit is needed only until the branch is squash-merged; a line for a commit on main
+# stays, because a push to main scans main's whole history.
 #
-# INV-106: a made-up Idempotency-Key (a UUID) of the e2e test of the contract; gitleaks' generic-api-key rule reads the
-# name INTENT_KEY and the 36-character value as an API key. Two lines for the same finding (INV-189):
-# - 4be65bc…: the commit on the branch of INV-106, added by INV-106; kept.
-# - 116588a…: the squash commit of INV-106 on main; the full-history scan of every PR finds the value there.
-4be65bcc7e6618cadf8bcb921691d64d8948ccec:e2e/contract-foundation.test.mjs:generic-api-key:46
+# A made-up Idempotency-Key (a UUID) in a contract test of an early commit on main; gitleaks' generic-api-key rule reads
+# the name INTENT_KEY and the 36-character value as an API key.
 116588a5456cce185a426cb313ec3125bb93ca9a:e2e/contract-foundation.test.mjs:generic-api-key:46
-# INV-203: made-up UUIDs in early test commits of the open branches of INV-160 (COMPANY_KEY) and INV-150 (REQUEST_KEY);
-# the scan reads every branch CI fetches, so they fail every PR and main. Needed only until those branches are merged.
-2813e4a530e19d217959020e678e9136c7894360:apps/web/src/shared/api/mocks/sequences.test.ts:generic-api-key:27
-# INV-150: измислена стойност в по-ранен commit на клона; редът е нужен само докато клонът се слее със squash.
-2ff5fcdade0c5605bb29fff8556324c2332bdd35:apps/web/src/shared/api/mocks/products.test.ts:generic-api-key:23

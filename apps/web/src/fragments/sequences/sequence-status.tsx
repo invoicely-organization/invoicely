@@ -7,9 +7,9 @@ interface SequenceStatusProps {
   readonly sequence: NumberSequence;
 }
 
-// A sequence with its start number set (INV-161, the table of the states): the last issued number while there is one,
-// with the day it was issued (INV-226 К18), the next number and the day the start number was set (in Bulgaria, ADR-001 §7). It takes the focus after the number
-// is set, so the focus is not lost when the field and its button go away (ADR-001 §16).
+// A sequence with its start number set (the table of the states): the last issued number while there is one,
+// with the day it was issued, the next number and the day the start number was set (in Bulgaria). It takes the focus after the number
+// is set, so the focus is not lost when the field and its button go away.
 export const SequenceStatus = forwardRef<HTMLDivElement, SequenceStatusProps>(function SequenceStatus({ sequence }, ref) {
   return (
     <div

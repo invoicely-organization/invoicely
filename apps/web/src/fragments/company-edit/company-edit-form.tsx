@@ -21,10 +21,10 @@ import { StartDateField, startDateError } from './start-date-field';
 import { t } from '../../i18n/t';
 
 type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postalCode' | 'region' | 'country' | 'phone' | 'email';
-// The dates of the form: "ДДС регистрация от" and "Дата на старт" (INV-83 К7: changed while the company has no records).
+// The dates of the form: "ДДС регистрация от" and "Дата на старт" (changed while the company has no records).
 type DateField = 'vatRegisteredFrom' | 'startDate';
 type Field = TextField | DateField;
-// The text fields and „Има служители“ (INV-86 К6), a yes or no.
+// The text fields and „Има служители“, a yes or no.
 type Values = Record<Field, string> & { hasEmployees: boolean };
 // What the PATCH sends: the changed fields and „Има служители“ when it changed. An emptied field is null; a required
 // one (the name, the country, the start date) goes empty as it is, and the api answers with its text under the field.
@@ -50,7 +50,7 @@ function valuesOf(c: Company): Values {
     phone: c.phone ?? '',
     email: c.email ?? '',
     startDate: c.startDate,
-    // On by default (INV-86 К6), also for a company the api sent before the setting was there.
+    // On by default, also for a company the api sent before the setting was there.
     hasEmployees: c.hasEmployees !== false,
   };
 }
@@ -123,8 +123,8 @@ interface CompanyEditFormProps {
   readonly company: Company;
 }
 
-// The data of the company on its card, with "Запиши" (К9). Only the fields the user changed go with the version he
-// opened (ADR-002 §8): a change of a colleague meanwhile gives 409 and the dialog of ADR-001 §11 (К10); nothing is
+// The data of the company on its card, with "Запиши". Only the fields the user changed go with the version he
+// opened: a change of a colleague meanwhile gives 409 and the dialog of the version conflict; nothing is
 // written over it without the user's choice.
 export function CompanyEditForm({ company }: CompanyEditFormProps) {
   const queryClient = useQueryClient();
@@ -182,7 +182,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       setConflict(null);
       setBase(next);
       setValues(valuesOf(next));
-      // INV-217 К2: the toast at the bottom; the user stays on the card.
+      // The toast at the bottom; the user stays on the card.
       toast(t('companyEdit.saved'));
       queryClient.setQueryData(companyKeys.company(next.id), next);
       void queryClient.invalidateQueries({ queryKey: companyKeys.listAll(next.workspaceId) });
@@ -213,7 +213,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
     setConflict(null);
   }
 
-  // The limits of a start date the user changed (INV-83 К9). A text that is not a date is said by the field itself
+  // The limits of a start date the user changed. A text that is not a date is said by the field itself
   // (DateInput) and reaches the form as an empty value.
   const startIssue =
     values.startDate === base.startDate || values.startDate === ''
@@ -293,7 +293,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
           <p className="text-sm">{t('companyEdit.conflictField', { label: t('companyEdit.hasEmployees'), theirs: yesNo(conflict.hasEmployees), mine: yesNo(values.hasEmployees) })}</p>
         )}
       </VersionConflictDialog>
-      {/* INV-90 К6: a change not saved asks before the card is left (another firm from the switcher, a link). */}
+      {/* A change not saved asks before the card is left (another firm from the switcher, a link). */}
       <UnsavedChangesGuard dirty={Object.keys(changes(valuesOf(base), values)).length > 0} />
     </form>
   );

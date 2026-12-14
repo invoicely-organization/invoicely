@@ -12,7 +12,7 @@ import { PageHeader } from '../../components/page-header';
 import { Section } from '../../components/section';
 import { t } from '../../i18n/t';
 
-// A list of the team: white rows on the grey canvas, as the list of the dashboard.
+// A list of the team: white rows on the grey canvas, as the list of the companies.
 const LIST = 'flex flex-col divide-y overflow-hidden rounded-3xl bg-card';
 const ROW = 'flex flex-wrap items-center gap-3 px-card py-4';
 
@@ -22,7 +22,7 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
   const members = useMembers(workspaceId);
   const invitations = usePendingInvitations(workspaceId);
 
-  // The error is for a first load: a refresh in the background that fails keeps the team shown (ADR-001 §13).
+  // The error is for a first load: a refresh in the background that fails keeps the team shown.
   if ((members.isError && members.data === undefined) || (invitations.isError && invitations.data === undefined)) {
     return (
       <PageState
@@ -85,8 +85,8 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
   );
 }
 
-// The screen "Екип" at /workspace/team (INV-85), reached from "Кантора". The workspace is the one of GET /me (ADR-001
-// §3); loading and error are the states of ADR-001 §13.
+// The screen "Екип" at /workspace/team, reached from "Кантора". The workspace is the one of GET /me; loading and error
+// are the usual states of a screen.
 export function TeamScreen() {
   const me = useMe();
   const workspaceId = currentWorkspace(me.data)?.id;
@@ -102,7 +102,7 @@ export function TeamScreen() {
 
   return (
     <section className="flex flex-col gap-6">
-      {/* INV-217: the start of the screen is PageHeader, as on „Кантора“: the link back to it, the title, the line. */}
+      {/* The start of the screen is PageHeader, as on „Кантора“: the link back to it, the title, the line. */}
       <PageHeader
         back={<Link to="/workspace">{t('teamScreen.toWorkspace')}</Link>}
         title={t('teamScreen.title')}

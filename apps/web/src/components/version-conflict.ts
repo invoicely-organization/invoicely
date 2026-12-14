@@ -1,6 +1,6 @@
 import { ApiError } from '../helpers/api-error';
 
-/** What a 409 VERSION_CONFLICT carries in details.current (ADR-002 §8): the record as it is now, who changed it and when. */
+/** What a 409 VERSION_CONFLICT carries in details.current: the record as it is now, who changed it and when. */
 export interface VersionConflict {
   readonly current: Readonly<Record<string, unknown>>;
   readonly version: number;
