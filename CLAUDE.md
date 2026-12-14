@@ -11,7 +11,6 @@ pnpm monorepo, strict TypeScript, Node 22.
 - `packages/shared`: the API contract (OpenAPI + generated client).
 - `packages/domain`: domain logic.
 - `packages/db`: Postgres schema and migrations (Supabase).
-- `docs/sources/`: the product idea, ADR drafts, law sources and flow sketches (see its README).
 
 ## Commands (from the root)
 
