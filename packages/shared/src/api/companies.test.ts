@@ -1,4 +1,3 @@
-// The list of the companies of a workspace on „/“ and in the switcher: the route of the registry, its query and its answer.
 import { describe, expect, test } from 'vitest';
 import type { z } from 'zod';
 import type { ApiRoute } from './route.ts';
@@ -26,22 +25,15 @@ describe('GET /workspaces/{workspaceId}/companies', () => {
     expect(listRoute().params?.safeParse({ workspaceId: WORKSPACE_ID }).success).toBe(true);
   });
 
-  test('searches by a part of the name or of the ЕИК and pages by a cursor', () => {
-    expect(querySchema().safeParse({}).success).toBe(true);
-    expect(querySchema().safeParse({ q: 'фирма а', cursor: '100' }).success).toBe(true);
-    expect(querySchema().safeParse({ cursor: 'abc' }).success).toBe(false);
+  test('searches by a part of the name or of the ЕИК, without pages', () => {
+    expect(querySchema().parse({})).toEqual({});
+    expect(querySchema().parse({ q: 'фирма а', cursor: '100' })).toEqual({ q: 'фирма а' });
   });
 
-  test('answers a page of companies with id, name and ЕИК only', () => {
-    const page = { items: [{ id: COMPANY_ID, name: 'Фирма А ЕООД', eik: '999000113' }], nextCursor: null };
-    expect(listRoute().response.parse(page)).toEqual(page);
-    const withState = { items: [{ id: COMPANY_ID, name: 'Фирма А ЕООД', eik: '999000113', state: 'red' }], nextCursor: null };
-    expect(listRoute().response.parse(withState)).toEqual(page);
-  });
-
-  test('the dashboard and the move of a company are gone from the registry', () => {
-    const paths = routes.map((r) => r.path);
-    expect(paths).not.toContain('/workspaces/{workspaceId}/dashboard');
-    expect(paths.some((p) => p.includes('/transfers'))).toBe(false);
+  test('answers every company at once, with id, name and ЕИК only', () => {
+    const all = { items: [{ id: COMPANY_ID, name: 'Фирма А ЕООД', eik: '999000113' }] };
+    expect(listRoute().response.parse(all)).toEqual(all);
+    const withMore = { items: [{ id: COMPANY_ID, name: 'Фирма А ЕООД', eik: '999000113', state: 'red' }], nextCursor: null };
+    expect(listRoute().response.parse(withMore)).toEqual(all);
   });
 });

@@ -4,7 +4,6 @@ import { isValidEik } from './eik.ts';
 import {
   emptyAsNull,
   isLocalDate,
-  listOf,
   localDateSchema,
   momentSchema,
   REQUIRED_FIELD_MESSAGE,
@@ -96,7 +95,7 @@ export const companySchema = z.object({
   country: z.string(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
-  // „Има служители“: the deadlines of обр. 1 и обр. 6 and the reminder of Приложение 9 come from it.
+  // „Има служители“: kept in companies.settings, on by default; the card shows and changes it.
   hasEmployees: z.boolean(),
   startDate: localDateSchema,
   // "Регистрирана на": optional, for a brand new company.
@@ -191,15 +190,14 @@ export const updateCompany = {
 export const companyListItemSchema = z.object({ id: uuidSchema, name: z.string(), eik: z.string() });
 export type CompanyListItem = z.infer<typeof companyListItemSchema>;
 
-// The search of the list: a part of the name in any case or of the ЕИК (`q`), and the page `nextCursor` gave.
+// The search of the list: a part of the name in any case or of the ЕИК (`q`).
 export const companyListQuerySchema = z.object({
   q: z.string().max(200).optional(),
-  cursor: z.string().regex(/^\d+$/).optional(),
 });
 export type CompanyListQuery = z.infer<typeof companyListQuerySchema>;
 
-// The companies of the workspace the user has an access to, by name, in pages of 100. The one read across the companies
-// of a workspace (ADR-0005). Not a member of the workspace: 403.
+// The companies of the workspace the user has an access to, by name, all in one answer. The one read across the
+// companies of a workspace (ADR-0005). Not a member of the workspace: 403.
 export const listCompanies = {
   name: 'listCompanies',
   method: 'GET',
@@ -209,6 +207,6 @@ export const listCompanies = {
   idempotencyKey: false,
   params: workspaceParamsSchema,
   query: companyListQuerySchema,
-  response: listOf(companyListItemSchema),
+  response: z.object({ items: z.array(companyListItemSchema) }),
   errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
 } as const satisfies ApiRoute;

@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from '
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import type { CompanyListItem } from '../../services/companies';
 import { useCompanyId } from '../../helpers/use-company-id';
-import { useAllCompanies } from '../../services/companies';
+import { useCompanies } from '../../services/companies';
 import { useCurrentWorkspace } from '../../services/workspaces';
 import { PageState } from '../../components/page-state';
 import { Button } from '../../components/button';
@@ -96,10 +96,9 @@ export function CompanySwitch() {
   const userId = me.data?.id;
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  // Every firm is read when the menu opens, or on a page of a firm (its name is on the pill, also past the hundredth).
-  // On „/“ with the menu closed nothing is read, so the list there takes its pages only near its end.
-  const all = useAllCompanies(workspaceId, '', { enabled: open || companyId !== undefined });
-  const found = useAllCompanies(workspaceId, q.trim(), { enabled: open });
+  // Every firm is read when the menu opens, or on a page of a firm (its name is on the pill).
+  const all = useCompanies(workspaceId, '', { enabled: open || companyId !== undefined });
+  const found = useCompanies(workspaceId, q, { enabled: open });
 
   // A user without a workspace yet has no firms.
   const firms = noWorkspace ? [] : all.data;

@@ -9,6 +9,4 @@ import type { ListCompanies200ItemsItem } from './listCompanies200ItemsItem.ts';
 
 export type ListCompanies200 = {
   items: ListCompanies200ItemsItem[];
-  /** @nullable */
-  nextCursor: string | null;
 };

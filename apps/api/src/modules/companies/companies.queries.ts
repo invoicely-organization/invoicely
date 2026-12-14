@@ -1,19 +1,14 @@
 import type { IssuerInvoiceData, VatRegistration } from '@invoicely/domain/vat';
+import type { CompanyListItem } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx, WorkspaceReadTx } from '../../common/db/index.js';
 
 // The read-only queries of module companies for other modules (ADR-0004): ready objects, not rows of its table.
 
-export interface CompanyListItem {
-  readonly id: string;
-  readonly name: string;
-  readonly eik: string;
-}
-
-// The companies of the workspace the user of the transaction has an access to (RLS), by name (ADR-0005: the read across
-// the companies of a workspace, without app.company_id).
+// The companies of the workspace the user of the transaction has an access to (RLS), unordered: the list orders them
+// (ADR-0005: the read across the companies of a workspace, without app.company_id).
 export async function listInWorkspace(tx: WorkspaceReadTx, workspaceId: string): Promise<CompanyListItem[]> {
   return tx.query<CompanyListItem>(
-    'select id::text as id, name, eik from app.companies where workspace_id = $1 order by name, id',
+    'select id::text as id, name, eik from app.companies where workspace_id = $1',
     [workspaceId],
   );
 }
