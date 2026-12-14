@@ -2,7 +2,6 @@ import { createBankAccount, listBankAccounts, removeBankAccount, updateBankAccou
 import { listChartAccounts } from './chart.ts';
 import { createCompany, getCompany, updateCompany } from './companies.ts';
 import { getDashboard } from './dashboard.ts';
-import { forgetCompanyMemory, listCompanyMemory } from './company-memory.ts';
 import {
   checkCounterpartyVies,
   createCounterparty,
@@ -10,17 +9,8 @@ import {
   listCounterparties,
   updateCounterparty,
 } from './counterparties.ts';
-import { createDocument, createFileUploadUrl, createManualDocument } from './document-upload.ts';
 import { dismissFinding, listFindings } from './findings.ts';
 import { getJob } from './jobs.ts';
-import {
-  confirmDocument,
-  getDocument,
-  getNextDocument,
-  listCategories,
-  updateDocument,
-  voidDocument,
-} from './documents.ts';
 import { listPeriods } from './periods.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import {
@@ -32,7 +22,7 @@ import {
   previewIssuedInvoice,
   updateIssuedInvoice,
 } from './issued-invoices.ts';
-import { getFileDownloadUrl, getFxRate, listVatTreatments } from './reference.ts';
+import { getFileDownloadUrl, listVatTreatments } from './reference.ts';
 import { lookupEik } from './registry.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
@@ -76,26 +66,12 @@ export const routes: readonly ApiRoute[] = [
   dismissFinding,
   // INV-115: the read-only reference routes of a company.
   listVatTreatments,
-  getFxRate,
   getFileDownloadUrl,
   // INV-160: the number sequences and their start number.
   listSequences,
   setSequenceStartNumber,
-  // INV-133: the upload of a document, the expense without a document and the status of a long operation.
-  createFileUploadUrl,
-  createDocument,
-  createManualDocument,
+  // The status of a long operation.
   getJob,
-  // INV-116: the document of the work screen and the categories of a line.
-  getDocument,
-  updateDocument,
-  confirmDocument,
-  getNextDocument,
-  voidDocument,
-  listCategories,
-  // INV-135: the company memory, the remembered category of a supplier.
-  listCompanyMemory,
-  forgetCompanyMemory,
   // INV-150: the products of a company. next-code before {productId}, so a router that matches in order does not read
   // "next-code" as an id.
   listProducts,

@@ -8,7 +8,6 @@ import {
   isEuCountry,
   vatPrefixOf,
 } from './countries.ts';
-import { DOCUMENT_FIELD_ERROR_MESSAGES, countryCodeSchema, tooLongMessage, userRefSchema } from './documents.ts';
 import { EIK_FORMAT, isValidEik, vatNumberOf } from './eik.ts';
 import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import {
@@ -21,6 +20,8 @@ import {
   localDateSchema,
   momentSchema,
   requiredOr,
+  tooLongMessage,
+  userRefSchema,
   uuidSchema,
   versionSchema,
 } from './primitives.ts';
@@ -74,7 +75,7 @@ export const COUNTERPARTIES_PAGE_SIZE = 100;
 export const COUNTERPARTY_MESSAGES = {
   invalidEik: 'Невалиден ЕИК',
   vatNumberNotBgEik: 'ДДС номерът трябва да е BG и ЕИК-ът',
-  invalidVatNumber: DOCUMENT_FIELD_ERROR_MESSAGES.INVALID_VAT_NUMBER,
+  invalidVatNumber: 'Невалиден ДДС номер',
   invalidIban: INVALID_IBAN_MESSAGE,
   ibanTwice: BANK_ACCOUNT_EXISTS_MESSAGE,
   notForType: 'Този вид контрагент няма това поле',
@@ -84,7 +85,7 @@ export const COUNTERPARTY_MESSAGES = {
   countryEu: 'Избери държава от ЕС без България',
   countryNonEu: 'Избери държава извън ЕС',
   postalCodeBg: BG_POSTAL_CODE_MESSAGE,
-  invalidDate: DOCUMENT_FIELD_ERROR_MESSAGES.INVALID_DATE,
+  invalidDate: 'Невалидна дата',
   relatedPartyToBeforeFrom: 'Датата „до“ е преди датата „от“',
   // The messages of the codes of the routes.
   exists: 'Контрагентът вече съществува',
@@ -294,7 +295,7 @@ export const counterpartySchema = z.object({
   eik: z.string().regex(EIK_FORMAT).nullable(),
   vatNumber: z.string().nullable(),
   registrationNumber: z.string().nullable(),
-  country: countryCodeSchema,
+  country: z.string().regex(COUNTRY_CODE),
   street: z.string().nullable(),
   streetNumber: z.string().nullable(),
   city: z.string().nullable(),

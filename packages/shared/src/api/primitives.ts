@@ -71,6 +71,14 @@ export function listWithTotalsOf<Item extends z.ZodType, Totals extends z.ZodTyp
 // The text of the error of a required field that is empty; one text for every module of the contract.
 export const REQUIRED_FIELD_MESSAGE = 'Задължително поле';
 
+// The message of a text longer than `max` characters.
+export function tooLongMessage(max: number): string {
+  return `Най-много ${max} знака`;
+}
+
+// Who did something, in an answer: the user's id and name.
+export const userRefSchema = z.object({ id: uuidSchema, name: z.string().min(1) });
+
 // The error of a field that refuses its value: "Задължително поле" when the value is missing, else `message`.
 export function requiredOr(message: string) {
   return (issue: { input?: unknown }) => (issue.input === undefined ? REQUIRED_FIELD_MESSAGE : message);
