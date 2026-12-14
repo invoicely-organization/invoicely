@@ -1,5 +1,5 @@
-// The one place the api takes the time from. Code that needs "now" for a business rule (deadlines, the
-// background jobs) asks the Clock, never Date.now() itself.
+// The one place the api takes the time from. Code that needs "now" for a business rule (the start date of a company,
+// the date of issue, the background jobs) asks the Clock, never Date.now() itself.
 export class Clock {
   now(): Date {
     return new Date();
