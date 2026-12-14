@@ -3,14 +3,14 @@ import { DOCUMENT_KINDS } from '../enums.ts';
 import { companyParamsSchema, listOf, localDateSchema, momentSchema, uuidSchema, vatRateBpSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
-// The read-only reference routes of a company (INV-115; ADR-002 §9): the VAT treatments of a kind of document and the
+// The read-only reference routes of a company: the VAT treatments of a kind of document and the
 // signed address of a file.
 
-// The kind of a VIES report a treatment goes to (ADR-003 §4 `vies_kind`).
+// The kind of a VIES report a treatment goes to (`vies_kind`).
 export const VIES_KINDS = ['goods', 'services'] as const;
 export type ViesKind = (typeof VIES_KINDS)[number];
 
-// A VAT treatment in an answer (ADR-003 §4 `vat_treatments`). `vatRateBp` is null when the supply has no rate on the
+// A VAT treatment in an answer (`vat_treatments`). `vatRateBp` is null when the supply has no rate on the
 // document (without VAT or exempt) and 0 for a zero rate; `legalBasis` is the ground printed on the document (ЗДДС
 // чл. 114, ал. 1, т. 12), null for a taxed supply.
 export const vatTreatmentSchema = z.object({
@@ -31,7 +31,7 @@ export const vatTreatmentsQuerySchema = z.object({
 
 export const fileParamsSchema = companyParamsSchema.extend({ fileId: uuidSchema });
 
-// A signed address to a private file in Storage, valid for 5 minutes (ADR-002 §13).
+// A signed address to a private file in Storage, valid for 5 minutes: the browser never reads Storage itself (ADR-0005).
 export const fileDownloadUrlSchema = z.object({
   url: z.url(),
   expiresAt: momentSchema,

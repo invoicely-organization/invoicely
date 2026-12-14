@@ -1,15 +1,15 @@
 import type { DocumentKind, UnitCode } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
-// The queries of module documents on its tables documents and document_lines for the documents the company issues
-// (INV-219; ADR-003 §7; ADR-009; ADR-011), private to the module. RLS shows the rows of the company of the transaction
-// only; every query also names the company (ADR-002 §5). Every document here is outgoing and made on the platform
+// The queries of module documents on its tables documents and document_lines for the documents the company issues,
+// private to the module. RLS shows the rows of the company of the transaction
+// only; every query also names the company. Every document here is outgoing and made on the platform
 // (`direction` outgoing, `source` issued), in euro, so its sums in euro are its sums.
 
 // A document is read by a user of the company, or by a job of the system for it (the PDF).
 type ReadTx = CompanyTx | SystemCompanyTx;
 
-// The status of a document that is issued and not posted yet (ADR-003 §7 "Статуси": изходящ: draft → ready).
+// The status of a document that is issued and not posted yet (an outgoing document goes draft → ready).
 const ISSUED = 'ready';
 const DRAFT = 'draft';
 
@@ -19,7 +19,7 @@ export interface IssuedDocumentRow {
   // Of the database: draft, ready, posted, exported or void.
   readonly status: string;
   readonly number: string | null;
-  // The number written in the draft (INV-226), 10 digits; null when the field is empty.
+  // The number written in the draft, 10 digits; null when the field is empty.
   readonly requestedNumber: string | null;
   readonly counterpartyId: string | null;
   readonly issueDate: string;
@@ -57,7 +57,7 @@ export interface IssuedDocumentLineRow {
   readonly productId: string | null;
   readonly description: string;
   readonly unitCode: UnitCode;
-  // numeric(18,4) as text without the zeros at the end ("10.0000" is "10"): never a float (ADR-003 §1).
+  // numeric(18,4) as text without the zeros at the end ("10.0000" is "10"): never a float.
   readonly quantity: string;
   readonly unitPrice: string;
   readonly vatTreatmentId: string;
@@ -67,7 +67,7 @@ export interface IssuedDocumentLineRow {
 }
 
 // The document `id`; with `lock` its row is held until the end of the transaction, so of two „Издай“ at once the
-// second sees the first (INV-219 К13).
+// second sees the first.
 export async function findIssuedDocument(tx: ReadTx, id: string, lock = false): Promise<IssuedDocumentRow | null> {
   const rows = await tx.query<IssuedDocumentRow>(
     `select ${COLUMNS} from app.documents d where ${OURS} and d.id = $2 ${lock ? 'for update of d' : ''}`,
@@ -185,7 +185,7 @@ export async function replaceLines(
   );
 }
 
-// What „Издай“ writes on a draft (ADR-009 §2): after it the triggers of the initial migration keep the document.
+// What „Издай“ writes on a draft: after it the triggers of the initial migration keep the document.
 export interface IssuedFields {
   readonly id: string;
   readonly version: number;
@@ -267,7 +267,7 @@ function filterValues(tx: CompanyTx, filter: IssuedDocumentsFilter): unknown[] {
   return [tx.companyId, filter.kind, filter.status, filter.q, filter.from, filter.to];
 }
 
-// One page of the list (INV-219 К7), after the document `afterId`, the last one of the page before: the drafts first,
+// One page of the list, after the document `afterId`, the last one of the page before: the drafts first,
 // the newest first, then the issued ones by number, the largest first. An id is a UUID v7, so it grows with the time.
 export async function listIssuedDocuments(
   tx: CompanyTx,
@@ -298,7 +298,7 @@ export interface IssuedDocumentsTotals {
   readonly grossCents: number;
 }
 
-// The sums of the issued documents of the whole filter, without the drafts and the void ones (INV-219 К7 „Общо“).
+// The sums of the issued documents of the whole filter, without the drafts and the void ones („Общо“).
 export async function totalsOfIssuedDocuments(tx: CompanyTx, filter: IssuedDocumentsFilter): Promise<IssuedDocumentsTotals> {
   const rows = await tx.query<IssuedDocumentsTotals>(
     `with filtered as (${FILTERED})
@@ -310,7 +310,7 @@ export async function totalsOfIssuedDocuments(tx: CompanyTx, filter: IssuedDocum
   return rows[0] ?? { count: 0, netCents: 0, vatCents: 0, grossCents: 0 };
 }
 
-// The date of issue of the document `id` (the order of the dates of a sequence, ADR-009 §7); null without one.
+// The date of issue of the document `id` (the order of the dates of a sequence, ADR-0001); null without one.
 export async function findIssueDate(tx: CompanyTx, id: string): Promise<string | null> {
   const rows = await tx.query<{ issueDate: string | null }>(
     'select d.issue_date::text as "issueDate" from app.documents d where d.company_id = $1 and d.id = $2',

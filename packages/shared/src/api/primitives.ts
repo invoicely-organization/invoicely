@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// The bricks of every route (ADR-002 §8 "Конвенции на API").
+// The bricks of every route.
 
 // Money: integer euro cents, never a fractional number ("amountCents": 116000).
 export const centsSchema = z.int();
@@ -8,7 +8,7 @@ export const centsSchema = z.int();
 // The currency of an amount: ISO 4217 ("EUR").
 export const currencySchema = z.string().regex(/^[A-Z]{3}$/);
 
-// An accounting date: text YYYY-MM-DD, never a JavaScript Date (ADR-001 §6).
+// An accounting date: text YYYY-MM-DD, never a JavaScript Date: accounting dates have no time (ADR-0006).
 export const localDateSchema = z.iso.date();
 
 /** A real date as "2026-11-30". */
@@ -33,23 +33,23 @@ export const momentSchema = z.iso.datetime({ offset: true });
 // An identifier: a UUID (v7 for the records the api creates).
 export const uuidSchema = z.uuid();
 
-// An exchange rate: text with a decimal point and exactly 6 decimals, units of the currency for 1 euro ("1.083000";
-// ADR-003 §20 numeric(18,6)). A number is refused.
+// An exchange rate: text with a decimal point and exactly 6 decimals, units of the currency for 1 euro ("1.083000",
+// numeric(18,6) in the database). A number is refused.
 export const fxRateSchema = z.string().regex(/^\d+\.\d{6}$/);
 
 // A VAT rate in basis points: 2000 is 20%.
 export const vatRateBpSchema = z.int().min(0).max(10000);
 
-// The version of a record with state (ADR-002 §8 "Версия").
+// The version of a record with state: a change sends the version it read, so a concurrent change is not overwritten.
 export const versionSchema = z.int().min(1);
 
-// Who made the last change of a record: the "кой и кога" of a 409 VERSION_CONFLICT, with `updatedAt` (ADR-001 §11).
+// Who made the last change of a record: the "кой и кога" of a 409 VERSION_CONFLICT, with `updatedAt`.
 export const updatedBySchema = z.object({ id: uuidSchema, fullName: z.string() });
 
 // The path parameter of every route under /companies/{companyId}.
 export const companyParamsSchema = z.object({ companyId: uuidSchema });
 
-// The path parameter of every route under /workspaces/{workspaceId} (the text of INV-80 К11).
+// The path parameter of every route under /workspaces/{workspaceId}.
 export const workspaceParamsSchema = z.object({ workspaceId: z.uuid({ error: 'Невалидна кантора' }) });
 
 // The cursor of the next page; null on the last page.
@@ -58,7 +58,7 @@ export const nextCursorSchema = z.string().nullable();
 // The query of a list: the cursor of the page to read.
 export const listQuerySchema = z.object({ cursor: z.string().optional() });
 
-// A list: { items, nextCursor } (ADR-002 §8 "Списъци").
+// A list: { items, nextCursor }.
 export function listOf<Item extends z.ZodType>(item: Item) {
   return z.object({ items: z.array(item), nextCursor: nextCursorSchema });
 }
@@ -84,8 +84,7 @@ export function requiredOr(message: string) {
   return (issue: { input?: unknown }) => (issue.input === undefined ? REQUIRED_FIELD_MESSAGE : message);
 }
 
-// An email a person types (an invitation to the team, INV-85; the member of another workspace, INV-87): required, an
-// email, at most 254 characters (RFC 5321); spaces around it are dropped.
+// An email a person types (an invitation to the workspace): required, an email, at most 254 characters (RFC 5321); spaces around it are dropped.
 export const INVALID_EMAIL_MESSAGE = 'Невалиден имейл';
 export const emailSchema = z
   .string({ error: REQUIRED_FIELD_MESSAGE })

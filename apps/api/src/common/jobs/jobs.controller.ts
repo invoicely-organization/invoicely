@@ -7,8 +7,8 @@ import { AppError } from '../errors/index.js';
 import { ZodValidationPipe } from '../validation/index.js';
 import * as operations from './operations.repository.js';
 
-// GET /api/v1/companies/{companyId}/jobs/{jobId} (ADR-002 §8 "Дълги операции"; the registry, getJob): the status of a
-// long operation of the company; the screen polls it (ADR-001 §11). common never imports a module, so the access is
+// GET /api/v1/companies/{companyId}/jobs/{jobId} (the registry, getJob): the status of a
+// long operation of the company; the screen polls it. common never imports a module, so the access is
 // checked here through the database (app.accessible_company_ids, the same function as the policies): without an access
 // to the company the answer is 403 "Нямаш достъп до тази фирма", the same for a foreign and for a missing company.
 @Controller('companies/:companyId/jobs')

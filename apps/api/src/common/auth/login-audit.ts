@@ -6,7 +6,7 @@ import type { AuthUser } from './auth-user.js';
 // the database itself writes one login per session (app.audit_event), across restarts and instances.
 const MAX_REMEMBERED = 10_000;
 
-// The login into the audit (INV-76, ADR-003 §19): the login itself is in Supabase Auth, so the api writes it at the
+// The login into the audit: the login itself is in Supabase Auth, so the api writes it at the
 // first request of a new session. One login is one row; later requests and token refreshes of the session add none.
 @Injectable()
 export class LoginAudit {

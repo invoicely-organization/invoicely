@@ -32,11 +32,10 @@ import {
 } from './team.ts';
 import { getMe, getWorkspace, renameWorkspace } from './workspaces.ts';
 
-// The registry of the routes ("Договор", INV-106). Every route of the API under /api/v1 is one record here: a "Договор"
-// task adds its routes, then runs `pnpm contract:build`.
+// The registry of the routes. Every route of the API under /api/v1 is one record here: a change of a route is followed
+// by `pnpm contract:build`.
 export const routes: readonly ApiRoute[] = [
-  // INV-222: the routes of the first stage (INV-80, INV-82, INV-84, INV-85): the user and his workspace, the team and
-  // its invitations, a company.
+  // The user and his workspace, its members and invitations.
   getMe,
   getWorkspace,
   renameWorkspace,
@@ -46,39 +45,39 @@ export const routes: readonly ApiRoute[] = [
   createInvitation,
   cancelInvitation,
   acceptInvitation,
+  // The companies of the workspace.
   listCompanies,
   createCompany,
   getCompany,
   updateCompany,
-  // INV-115: the read-only reference routes of a company.
+  // The read-only reference routes of a company: the VAT rates and the download link of a file.
   listVatTreatments,
   getFileDownloadUrl,
-  // INV-160: the number sequences and their start number.
+  // The number sequences and their start number.
   listSequences,
   setSequenceStartNumber,
   // The status of a long operation.
   getJob,
-  // INV-150: the products of a company. next-code before {productId}, so a router that matches in order does not read
+  // The products of a company. next-code before {productId}, so a router that matches in order does not read
   // "next-code" as an id.
   listProducts,
   createProduct,
   getNextProductCode,
   getProduct,
   updateProduct,
-  // INV-92: the bank accounts of a company.
+  // The bank accounts of a company.
   listBankAccounts,
   createBankAccount,
   updateBankAccount,
   removeBankAccount,
-  // INV-132: the counterparties of a company and the check of a VAT number in VIES; GET /registry/eik/{eik} of INV-82
-  // (outside the company), described here unchanged.
+  // The counterparties of a company, the check of a VAT number in VIES and the lookup of an ЕИК (outside the company).
   listCounterparties,
   createCounterparty,
   getCounterparty,
   updateCounterparty,
   checkCounterpartyVies,
   lookupEik,
-  // INV-219: the issued invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF. The preview before
+  // The sales invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF. The preview before
   // {invoiceId}, so a router that matches in order does not read "preview" as an id.
   listIssuedInvoices,
   createIssuedInvoice,

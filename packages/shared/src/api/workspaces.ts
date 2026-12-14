@@ -3,7 +3,7 @@ import { WORKSPACE_MEMBER_ROLES } from '../enums.ts';
 import { momentSchema, REQUIRED_FIELD_MESSAGE, updatedBySchema, uuidSchema, workspaceParamsSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
-// The user and his workspace (ADR-002 §9 "Профил", "Кантора"; INV-80), described as the api answers since M1 (INV-222).
+// The user and his workspace, described as the api answers.
 
 export const WORKSPACE_NAME_MAX = 200;
 
@@ -25,8 +25,8 @@ export const workspaceSchema = z.object({
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 
-// The body of PATCH /workspaces/{workspaceId}: the new name and the `version` the client read (ADR-002 §8). The
-// messages are the texts of INV-80 К11.
+// The body of PATCH /workspaces/{workspaceId}: the new name and the `version` the client read, and the texts of
+// the screen.
 export const renameWorkspaceSchema = z.object({
   name: z
     .string({ error: REQUIRED_FIELD_MESSAGE })
@@ -37,7 +37,7 @@ export const renameWorkspaceSchema = z.object({
 });
 export type RenameWorkspaceInput = z.output<typeof renameWorkspaceSchema>;
 
-// The first request after the registration creates the user, his workspace and the owner membership (INV-80).
+// The first request after the registration creates the user, his workspace and the owner membership.
 export const getMe = {
   name: 'getMe',
   method: 'GET',

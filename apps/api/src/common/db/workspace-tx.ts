@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { PoolClient, QueryResultRow } from 'pg';
 import { CompanyTx } from './company-tx.js';
 
-// A transaction on the level of a workspace (ADR-002 §5 "WorkspaceTx"): the registration, the members, the invitations.
+// A transaction on the level of a workspace: the registration, the members, the invitations.
 // Only Database.withWorkspaceTx creates it; it has set app.user_id (and app.workspace_id when the workspace is known),
 // app.actor_kind and app.request_id, so RLS and the audit trigger see who acts. A repository takes it as its first
 // argument and runs its queries through it.
@@ -19,7 +19,7 @@ export class WorkspaceTx {
     return result.rows;
   }
 
-  // The creation of a company (ADR-002 §5): from here on the transaction is in the context of the new company
+  // The creation of a company: from here on the transaction is in the context of the new company
   // (app.company_id), so its rows and their audit carry it. The answer is the same transaction as the CompanyTx of
   // the new company.
   async enterCompany(companyId: string): Promise<CompanyTx> {
@@ -35,7 +35,7 @@ export interface WorkspaceTxContext {
   readonly requestId?: string | null;
 }
 
-// A UUID v7 (ADR-003 §1: "генериран от приложението"): 48 bits of Unix milliseconds, the version 7, the variant 10 and
+// A UUID v7, made by the application: 48 bits of Unix milliseconds, the version 7, the variant 10 and
 // random bits, so new rows are ordered by time.
 export function uuidV7(now: number = Date.now()): string {
   const bytes = randomBytes(16);

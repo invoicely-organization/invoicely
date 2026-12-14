@@ -1,7 +1,7 @@
-// The enums of documents, sequences, rates and units (INV-115). The statuses are CHECKs in the database (ADR-003 §1);
-// the kinds of documents are also rows of the reference table `document_kinds` (ADR-003 §4).
+// The enums of documents, sequences, rates and units. The statuses are CHECKs in the database; the kinds of documents
+// are also rows of the reference table `document_kinds`.
 
-// The kind of a document (ADR-003 §7). `sales_report` is the report under чл. 119 ЗДДС (code 81 in the sales journal).
+// The kind of a document. `sales_report` is the report under чл. 119 ЗДДС (code 81 in the sales journal).
 export const DOCUMENT_KINDS = [
   'invoice',
   'debit_note',
@@ -10,30 +10,30 @@ export const DOCUMENT_KINDS = [
   'sales_report',
   'customs_declaration',
   'other',
-  // A cash register receipt („Касов бон“, INV-104): without it a receipt and a contract are the same `other`.
+  // A cash register receipt („Касов бон“): without it a receipt and a contract are the same `other`.
   'receipt',
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
-// The direction of a document (ADR-003 §7): a purchase („Покупка“) or a sale („Продажба“).
+// The direction of a document: a purchase („Покупка“) or a sale („Продажба“).
 export const DOCUMENT_DIRECTIONS = ['incoming', 'outgoing'] as const;
 export type DocumentDirection = (typeof DOCUMENT_DIRECTIONS)[number];
 
-// Where a document came from (ADR-003 §7 `source`).
+// Where a document came from (`source`).
 export const DOCUMENT_SOURCES = ['upload', 'issued', 'import'] as const;
 export type DocumentSource = (typeof DOCUMENT_SOURCES)[number];
 
-// The state of the AI extraction of one document (INV-104): queued, running, done, failed, skipped because the AI
+// The state of the AI extraction of one document: queued, running, done, failed, skipped because the AI
 // limit is reached, AI turned off, or no extraction for this document.
 export const EXTRACTION_STATES = ['queued', 'running', 'done', 'failed', 'skipped_limit', 'off', 'none'] as const;
 export type ExtractionState = (typeof EXTRACTION_STATES)[number];
 
-// Where the value of a field came from (ADR-003 §6 `field_sources`): AI, a rule, the company memory, an import or a
+// Where the value of a field came from (`field_sources`): AI, a rule, the company memory, an import or a
 // human. AI does not overwrite a field from `human` or `rule`.
 export const FIELD_SOURCES = ['ai', 'rule', 'memory', 'import', 'human'] as const;
 export type FieldSourceKind = (typeof FIELD_SOURCES)[number];
 
-// The deterministic checks behind the confidence of a value (ADR-002 §7), never the number of the model.
+// The deterministic checks behind the confidence of a value, never the number of the model.
 export const VERIFIED_BY = [
   'sums_match',
   'eik_checksum',
@@ -43,28 +43,27 @@ export const VERIFIED_BY = [
 ] as const;
 export type VerifiedBy = (typeof VERIFIED_BY)[number];
 
-// The role of a member of a workspace (Речник, "Кантора и достъп"). Here since INV-222, so the schemas of the contract
-// (GET /me, the members of a workspace) use it.
+// The role of a member of a workspace, here so the schemas of the contract (GET /me, the members of a workspace) use
+// it.
 export const WORKSPACE_MEMBER_ROLES = ['workspace_owner', 'accountant'] as const;
 export type WorkspaceMemberRole = (typeof WORKSPACE_MEMBER_ROLES)[number];
 
-// The role of a user in one company (ADR-004 "Роли"): `accountant` works with the company, `company_owner` only views his
-// own (after v1). In the contract since INV-88 (the role of a firm on the dashboard); the table company_access keeps it.
+// The role of a user in one company: `accountant` works with the company, `company_owner` only views his own (after
+// v1). The table company_access keeps it.
 export const COMPANY_ACCESS_ROLES = ['accountant', 'company_owner'] as const;
 export type CompanyAccessRole = (typeof COMPANY_ACCESS_ROLES)[number];
 
-// The kind of an invitation (ADR-004 "Покани"): to the team (`accountant`, in v1 always with all companies and the
-// rights of the one who invites) or as the owner of exactly one company (`company_owner`). In the contract since
-// INV-222 (the invitations of a workspace); the table invitations keeps it.
+// The kind of an invitation: to the workspace (`accountant`, in v1 always with all companies and the
+// rights of the one who invites) or as the owner of exactly one company (`company_owner`). The table invitations
+// keeps it.
 export const INVITATION_ROLES = ['accountant', 'company_owner'] as const;
 export type InvitationRole = (typeof INVITATION_ROLES)[number];
 
-// The group of a category (ADR-003 §4 `categories.group`).
+// The group of a category (`categories.group`).
 export const CATEGORY_GROUPS = ['expense', 'income', 'movement'] as const;
 export type CategoryGroup = (typeof CATEGORY_GROUPS)[number];
 
-// The status of a document in the database (ADR-003 §7). `draft` is the draft of an issued document (ADR-009 §2); an
-// issued document is `ready` with `issued_at` set.
+// The status of a document in the database. `draft` is the draft of an issued document; an issued document is `ready` with `issued_at` set.
 export const DOCUMENT_STATUSES = [
   'draft',
   'uploaded',
@@ -77,15 +76,15 @@ export const DOCUMENT_STATUSES = [
 ] as const;
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 
-// The status of an issued document in the API of issuing (ADR-009).
+// The status of an issued document in the API of issuing.
 export const ISSUED_DOCUMENT_STATUSES = ['draft', 'issued', 'void'] as const;
 export type IssuedDocumentStatus = (typeof ISSUED_DOCUMENT_STATUSES)[number];
 
-// The kind of a number sequence (ADR-003 §8, ADR-009): invoices and notes share `invoice`.
+// The kind of a number sequence: invoices and notes share `invoice` (ADR-0001).
 export const SEQUENCE_KINDS = ['invoice', 'protocol_117', 'sales_report'] as const;
 export type SequenceKind = (typeof SEQUENCE_KINDS)[number];
 
-// The source of an exchange rate (ADR-003 §20).
+// The source of an exchange rate.
 export const FX_RATE_SOURCES = ['ecb', 'bnb', 'fixed', 'manual'] as const;
 export type FxRateSource = (typeof FX_RATE_SOURCES)[number];
 
@@ -124,7 +123,7 @@ export const CURRENCIES = [
 ] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
-// The units of a line (ADR-003 §5 `unit_code`): codes of UN/ECE Recommendation 20, with the name and the short name
+// The units of a line (`unit_code`): codes of UN/ECE Recommendation 20, with the name and the short name
 // shown on the screen and on the document.
 export const UNITS = [
   { code: 'H87', name: 'брой', shortName: 'бр.' },

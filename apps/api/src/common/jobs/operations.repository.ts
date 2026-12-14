@@ -2,7 +2,7 @@ import type { JobProgress, JobStatus } from '@invoicely/shared';
 import type { QueryResultRow } from 'pg';
 import type { OperationError } from './operations.js';
 
-// The queries of common/jobs on its table operations (ADR-011 infrastructure; ADR-003 §19), private to common/jobs. A
+// The queries of common/jobs on its table operations, private to common/jobs. A
 // transaction of one company: RLS shows only that company (a user with an access to it, or the system).
 export interface OperationTx {
   readonly companyId: string;
@@ -72,7 +72,7 @@ export async function findOperation(tx: OperationTx, id: string): Promise<Operat
   return rows[0] ?? null;
 }
 
-// Whether the user of the transaction has an access to its company (app.accessible_company_ids, ADR-004): the answer is
+// Whether the user of the transaction has an access to its company (app.accessible_company_ids): the answer is
 // then 403, the same for a foreign and for a missing company.
 export async function companyAccessible(tx: OperationTx): Promise<boolean> {
   const rows = await tx.query<{ ok: boolean }>('select $1::uuid in (select app.accessible_company_ids()) as ok', [tx.companyId]);

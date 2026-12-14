@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { AuthUser } from './auth-user.js';
 
-// ADR-002 "13. Сигурност": the JWT from Supabase Auth is checked with Supabase's public keys (JWKS). Only asymmetric
+// The JWT from Supabase Auth is checked with Supabase's public keys (JWKS). Only asymmetric
 // algorithms are accepted, so a token signed with a shared secret (or "none") never passes.
 const ALGORITHMS = ['ES256', 'RS256'];
 const AUDIENCE = 'authenticated';
@@ -68,6 +68,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function readSupabaseUrl(): string | null {
   const raw = process.env['SUPABASE_URL']?.trim();
   if (raw === undefined || raw === '') return null;
-  const url = new URL(raw); // a malformed address stops the process at start (ADR-002 "11. Правила за кода")
+  const url = new URL(raw); // a malformed address stops the process at start
   return url.origin;
 }

@@ -1,16 +1,16 @@
 import { Logger } from '@nestjs/common';
 
-// The answer of VIES for a VAT number (ADR-002 "Решени въпроси" т. 5: manual entry plus VIES): the Bulgarian one of a
-// company (INV-82) or the number of a counterparty of any member state (INV-143).
-// - found: VIES knows the number; the name and the address (one line, INV-82 "Какво правим") when it gives them;
+// The answer of VIES for a VAT number (manual entry plus VIES): the Bulgarian one of a
+// company or the number of a counterparty of any member state.
+// - found: VIES knows the number; the name and the address (one line) when it gives them;
 // - not_found: VIES answered that the number is not registered for VAT;
-// - unavailable: an error, an answer VIES does not stand behind, or no answer within the time (INV-82 К4).
+// - unavailable: an error, an answer VIES does not stand behind, or no answer within the time.
 export type ViesAnswer =
   | { readonly status: 'found'; readonly name: string | null; readonly address: string | null }
   | { readonly status: 'not_found' }
   | { readonly status: 'unavailable' };
 
-// INV-82 К4: "VIES не отговори до 5 секунди".
+// VIES has 5 seconds to answer.
 export const VIES_TIMEOUT_MS = 5_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,9 +28,9 @@ function text(value: unknown): string | null {
   return t === '' || t === '---' ? null : t;
 }
 
-// The client of VIES (ADR-011: the registry clients are in common/registry). It asks the REST service of VIES,
+// The client of VIES (the registry clients are in common/registry). It asks the REST service of VIES,
 // GET {baseUrl}/rest-api/ms/{prefix}/vat/{number}; a local run may point it at a fake VIES. The
-// log never has the number or the name (INV-143 К13): only the HTTP status or the kind of the failure.
+// log never has the number or the name: only the HTTP status or the kind of the failure.
 export class ViesClient {
   private readonly logger = new Logger(ViesClient.name);
 
@@ -39,13 +39,13 @@ export class ViesClient {
     private readonly timeoutMs: number = VIES_TIMEOUT_MS,
   ) {}
 
-  // The Bulgarian VAT number of the ЕИК (INV-82).
+  // The Bulgarian VAT number of the ЕИК.
   lookupBg(eik: string): Promise<ViesAnswer> {
     return this.ask('BG', eik);
   }
 
   // A VAT number of a member state as the contract keeps it: the prefix of the state (EL for Greece, as VIES has it)
-  // and the number, "DE999000138" (INV-143).
+  // and the number, "DE999000138".
   lookup(vatNumber: string): Promise<ViesAnswer> {
     return this.ask(vatNumber.slice(0, 2), vatNumber.slice(2));
   }

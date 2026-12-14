@@ -5,7 +5,7 @@ import { LocalFileStorage } from './local.storage.js';
 import { SupabaseFileStorage, supabaseStorageApi } from './supabase.storage.js';
 
 // The storage of the settings of the api (FILES_DRIVER of common/config). With the driver supabase and no key (or no
-// address of the project) the log says so once, at start, and the storage answers 503 to every action (INV-125 К7).
+// address of the project) the log says so once, at start, and the storage answers 503 to every action.
 export function fileStorageOf(config: FilesConfig, clock: Clock, log: FilesLog): FileStorage {
   if (config.driver === 'local') return new LocalFileStorage(config.localDir, clock);
   if (config.secretKey === null || config.supabaseUrl === null) {

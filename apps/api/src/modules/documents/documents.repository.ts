@@ -3,16 +3,16 @@ import type { DocumentKindDirection, VatCredit } from '@invoicely/db/documents';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 import { inForceOn } from '../../common/reference/index.js';
 
-// The queries of module documents on its table products (INV-156; ADR-003 §5; ADR-011), private to the module. RLS shows
+// The queries of module documents on its table products, private to the module. RLS shows
 // the rows of the company of the transaction only, and only to a user with an access to it; every query also names the
-// company (ADR-002 §5).
+// company.
 
-// A product as the contract gives it (INV-150). The price is numeric(18,4) and leaves the database as text without the
-// zeros at the end ("100.0000" is "100"): it is never a float (ADR-003 §1).
+// A product as the contract gives it. The price is numeric(18,4) and leaves the database as text without the
+// zeros at the end ("100.0000" is "100"): it is never a float.
 const COLUMNS = `p.id::text as id, p.code, p.name, p.kind, p.unit_code as "unitCode", p.cn8_code as "cn8Code",
     trim_scale(p.default_unit_price)::text as "defaultUnitPrice", p.is_active as "isActive", p.version`;
 
-// The order of the list (INV-156 К6): the codes that are numbers first, by size ("2" before "10"), then the other codes
+// The order of the list: the codes that are numbers first, by size ("2" before "10"), then the other codes
 // by the alphabet of ICU for Bulgarian (the collation app.bg of the initial migration). Two codes of one number ("1", "01")
 // are told apart by the code itself; a code is once in a company, so the order is total.
 const KEYED = `select p.*, p.code !~ '^[0-9]+$' as is_text,
@@ -21,7 +21,7 @@ const KEYED = `select p.*, p.code !~ '^[0-9]+$' as is_text,
 const ORDER = 'p.is_text, p.code_number, p.code collate app.bg';
 
 // Every change of the products of one company waits here for the one before it, until the end of its transaction: of
-// two products with one code at the same time the second sees the first (INV-156 К4).
+// two products with one code at the same time the second sees the first.
 export async function lockProducts(tx: CompanyTx): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtextextended('app.product:' || $1, 0))", [tx.companyId]);
 }
@@ -40,9 +40,9 @@ export async function findProductsByIds(tx: CompanyTx, ids: readonly string[]): 
   );
 }
 
-// One page of the list (INV-156 К6), after the product `afterId`, the last one of the page before. A term
-// (`searchTermsOf`) matches when the code, the name or the name in small Latin letters (app.latin_lower of migration
-// 0040, INV-227 К8) contains it, as `productMatches`; `activeOnly` leaves out the stopped products.
+// One page of the list, after the product `afterId`, the last one of the page before. A term
+// (`searchTermsOf`) matches when the code, the name or the name in small Latin letters (app.latin_lower of the
+// initial migration) contains it, as `productMatches`; `activeOnly` leaves out the stopped products.
 export async function listProducts(
   tx: CompanyTx,
   page: { terms: readonly string[]; activeOnly: boolean; afterId: string | null; limit: number },
@@ -66,7 +66,7 @@ export async function listProducts(
   );
 }
 
-// Whether a product of the company, other than `exceptId`, has the code (INV-156 К4).
+// Whether a product of the company, other than `exceptId`, has the code.
 export async function codeTaken(tx: CompanyTx, code: string, exceptId: string | null): Promise<boolean> {
   const rows = await tx.query<{ taken: boolean }>(
     `select exists (select 1 from app.products
@@ -76,7 +76,7 @@ export async function codeTaken(tx: CompanyTx, code: string, exceptId: string | 
   return rows[0]?.taken === true;
 }
 
-// The next number after the largest number among the codes of the company; "1" when no code is a number (INV-156 К7).
+// The next number after the largest number among the codes of the company; "1" when no code is a number.
 // The sum is made by Postgres on numeric, not on a float. A code of 35 digits does not count: the number after it
 // could take 36, more than a code may have (PRODUCT_CODE_MAX_LENGTH).
 export async function nextProductCode(tx: CompanyTx): Promise<string> {
@@ -101,7 +101,7 @@ export async function insertProduct(tx: CompanyTx, row: { id: string; at: Date; 
   );
 }
 
-// Sets every field when the version is still `version` and raises it by 1 (ADR-003 §1); false when it is another one.
+// Sets every field when the version is still `version` and raises it by 1; false when it is another one.
 export async function updateProduct(
   tx: CompanyTx,
   change: { id: string; version: number; at: Date; product: NewProduct },
@@ -117,7 +117,7 @@ export async function updateProduct(
   return rows.length === 1;
 }
 
-// One version of a kind of document (INV-119; ADR-003 §4): a row of the reference table document_kinds, the same for
+// One version of a kind of document: a row of the reference table document_kinds, the same for
 // every company. `direction`: the purchases, the sales or both; `napDocTypeCode`: the code of the column „Вид на
 // документа“ of the VAT journals.
 export interface DocumentKindVersion {
@@ -128,7 +128,7 @@ export interface DocumentKindVersion {
   readonly napDocTypeCode: string;
 }
 
-// The version of the kind in force on `date` ('YYYY-MM-DD'; ADR-006 §2, §3).
+// The version of the kind in force on `date` ('YYYY-MM-DD').
 export async function findDocumentKind(tx: CompanyTx | SystemCompanyTx, code: DocumentKind, date: string): Promise<DocumentKindVersion | null> {
   const rows = await tx.query<DocumentKindVersion>(
     `select id::text as id, code, title, direction, nap_doc_type_code as "napDocTypeCode"
@@ -139,8 +139,8 @@ export async function findDocumentKind(tx: CompanyTx | SystemCompanyTx, code: Do
   return rows[0] ?? null;
 }
 
-// One version of a VAT treatment (INV-119; ADR-003 §4), a row of the reference table vat_treatments, the same for every
-// company: a line of a document keeps its id (ADR-006 §3). `cells` is the cell of the base and of the tax in the VAT
+// One version of a VAT treatment: a row of the reference table vat_treatments, the same for every
+// company: a line of a document keeps its id. `cells` is the cell of the base and of the tax in the VAT
 // return; both missing: the line writes nothing there.
 export interface VatTreatmentVersion {
   readonly id: string;
@@ -158,13 +158,13 @@ export interface VatTreatmentVersion {
 const VAT_TREATMENT_COLUMNS = `id::text as id, code, title, legal_basis as "legalBasis", rate_bp as "rateBp", credit, cells,
   requires_protocol_117 as "requiresProtocol117", requires_vat_number as "requiresVatNumber", vies_kind as "viesKind"`;
 
-// The version with this id, in force or not: a document keeps the version it was made with (ADR-006 §3).
+// The version with this id, in force or not: a document keeps the version it was made with.
 export async function findVatTreatment(tx: CompanyTx | SystemCompanyTx, id: string): Promise<VatTreatmentVersion | null> {
   const rows = await tx.query<VatTreatmentVersion>(`select ${VAT_TREATMENT_COLUMNS} from app.vat_treatments where id = $1`, [id]);
   return rows[0] ?? null;
 }
 
-// The treatments of `codes`, each in the version in force on `date` (ADR-006 §2), in the order of `codes`.
+// The treatments of `codes`, each in the version in force on `date`, in the order of `codes`.
 export async function findVatTreatmentsInForce(
   tx: CompanyTx | SystemCompanyTx,
   codes: readonly string[],

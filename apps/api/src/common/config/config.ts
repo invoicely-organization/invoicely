@@ -1,17 +1,17 @@
 import { z } from 'zod';
 import { JOBS_POLLING_SECONDS } from '../jobs/queues.js';
 
-// The configuration the api needs to start, checked with zod at start; a missing or wrong variable stops the process
-// (ADR-002 "11. Правила за кода"). The two database secrets come from Render (render.yaml, sync: false; README):
+// The configuration the api needs to start, checked with zod at start; a missing or wrong variable stops the process.
+// The two database secrets come from Render (render.yaml, sync: false; README):
 // MIGRATIONS_DATABASE_URL is the role app_owner, for the migrations; DATABASE_URL is the role app_api, for requests.
-// Both go through the session pooler of Supabase, port 5432 (ADR-013 "Връзката към базата").
+// Both go through the session pooler of Supabase, port 5432.
 const databaseUrl = z
   .string({ error: 'is missing' })
   .trim()
   .min(1, { error: 'is missing' })
   .refine((v) => /^postgres(ql)?:\/\//.test(v), { error: 'is not a postgresql:// address' });
 
-// The deployed commit (INV-98): Render sets RENDER_GIT_COMMIT itself; locally and in CI it is missing, so "unknown".
+// The deployed commit: Render sets RENDER_GIT_COMMIT itself; locally and in CI it is missing, so "unknown".
 const commit = z
   .string()
   .optional()
@@ -26,7 +26,7 @@ const optionalText = z
   .optional()
   .transform((v) => (v === undefined || v.trim() === '' ? null : v.trim()));
 
-// Where the files of the companies are kept (INV-125, FILES_DRIVER).
+// Where the files of the companies are kept (FILES_DRIVER).
 export const FILES_DRIVERS = ['supabase', 'local'] as const;
 
 const schema = z.object({
@@ -34,18 +34,18 @@ const schema = z.object({
   DATABASE_URL: databaseUrl,
   RENDER_GIT_COMMIT: commit,
   // The address of the web (render.yaml on staging; locally Vite of `pnpm dev`): CORS and the
-  // links of the invitations (INV-85).
+  // links of the invitations.
   WEB_ORIGIN: z
     .string()
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_WEB_ORIGIN : v.trim().replace(/\/+$/, ''))),
-  // INV-82: the base address of VIES (common/registry). Without it: the real VIES.
+  // The base address of VIES (common/registry). Without it: the real VIES.
   VIES_URL: z
     .string()
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_VIES_URL : v.trim()))
     .refine((v) => /^https?:\/\//.test(v), { error: 'is not an http(s):// address' }),
-  // INV-84: whether this process takes the background jobs (ADR-002 §6; ADR-013 "В разработката"). Until the worker is
+  // Whether this process takes the background jobs. Until the worker is
   // a process of its own the api is the only one that can take them, so without the variable they are on; the api that
   // runs next to a worker gets "false". Sending a job does not depend on it.
   JOBS_ENABLED: z
@@ -53,7 +53,7 @@ const schema = z.object({
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? 'true' : v.trim()))
     .refine((v) => v === 'true' || v === 'false', { error: 'must be "true" or "false"' }),
-  // INV-86: how often a worker asks for jobs, in seconds (pg-boss's default 2). A local run may give a shorter one; staging and
+  // How often a worker asks for jobs, in seconds (pg-boss's default 2). A local run may give a shorter one; staging and
   // production do not set it.
   JOBS_POLLING_SECONDS: z
     .string()
@@ -65,14 +65,14 @@ const schema = z.object({
         .min(0.5, { error: 'must be 0.5 to 60 seconds' })
         .max(60, { error: 'must be 0.5 to 60 seconds' }),
     ),
-  // INV-221 т. 6: how many connections to the database the api keeps open while it runs, so a request after a pause
-  // does not pay for a new one (the session pooler of Supabase, ADR-013). 0 lets the pool close them all, as before.
+  // How many connections to the database the api keeps open while it runs, so a request after a pause
+  // does not pay for a new one (the session pooler of Supabase). 0 lets the pool close them all, as before.
   DATABASE_POOL_MIN: z
     .string()
     .optional()
     .transform((v) => (v === undefined || v.trim() === '' ? DATABASE_POOL_MIN : Number(v.trim())))
     .pipe(z.int({ error: 'must be a whole number, 0 to 5' }).min(0, { error: 'must be 0 to 5' }).max(5, { error: 'must be 0 to 5' })),
-  // INV-125: where the files are kept. `supabase` (without the variable) is the private bucket of Supabase Storage;
+  // Where the files are kept. `supabase` (without the variable) is the private bucket of Supabase Storage;
   // `local` is a folder on the disk, for a local run without Storage.
   FILES_DRIVER: z
     .string()
@@ -83,7 +83,7 @@ const schema = z.object({
   FILES_LOCAL_DIR: optionalText,
   // The address of the Supabase project (common/auth reads it for the login; Storage is under it) and its secret key,
   // the access of the api to Storage with FILES_DRIVER=supabase. Both are optional here: without the key the api starts
-  // and works, and only the store and the download of a file answer 503 STORAGE_NOT_CONFIGURED (INV-125 К7), so staging
+  // and works, and only the store and the download of a file answer 503 STORAGE_NOT_CONFIGURED, so staging
   // does not stop while the key is not in Render.
   SUPABASE_URL: optionalText,
   SUPABASE_SECRET_KEY: optionalText,
@@ -95,7 +95,7 @@ export const DATABASE_POOL_MIN = 1;
 // The web of `pnpm dev`.
 export const DEFAULT_WEB_ORIGIN = 'http://localhost:5173';
 
-// The settings of the files (INV-125). The secret key is never logged.
+// The settings of the files. The secret key is never logged.
 export type FilesConfig =
   | { readonly driver: 'local'; readonly localDir: string }
   | { readonly driver: 'supabase'; readonly supabaseUrl: string | null; readonly secretKey: string | null };
@@ -107,15 +107,15 @@ export interface AppConfig {
   readonly commit: string;
   // The address of the web, without a trailing slash.
   readonly webOrigin: string;
-  // The base address of VIES (INV-82).
+  // The base address of VIES.
   readonly viesUrl: string;
-  // This process takes the background jobs (INV-84, JOBS_ENABLED).
+  // This process takes the background jobs (JOBS_ENABLED).
   readonly jobsEnabled: boolean;
-  // How often a worker asks for jobs (INV-86, JOBS_POLLING_SECONDS).
+  // How often a worker asks for jobs (JOBS_POLLING_SECONDS).
   readonly jobsPollingSeconds: number;
-  // The connections to the database the api keeps open (INV-221, DATABASE_POOL_MIN).
+  // The connections to the database the api keeps open (DATABASE_POOL_MIN).
   readonly databasePoolMin: number;
-  // Where the files are kept and the access to them (INV-125).
+  // Where the files are kept and the access to them.
   readonly files: FilesConfig;
 }
 

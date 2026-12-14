@@ -5,13 +5,13 @@ import type { LoggerService } from '@nestjs/common';
 import { Client } from 'pg';
 import { z } from 'zod';
 
-// The migrations run when the api starts, before it takes requests, with the role app_owner (ADR-013 "В разработката:
-// безплатният план на Render"). They are the committed SQL of drizzle-kit in packages/db/migrations (ADR-003 §23), in
+// The migrations run when the api starts, before it takes requests, with the role app_owner.
+// They are the committed SQL of drizzle-kit in packages/db/migrations, in
 // the order of its journal; each runs in its own transaction and is written into drizzle.__drizzle_migrations, the
 // table drizzle-kit itself keeps, so a migration never runs twice. A failed migration stops the start.
 
 const BREAKPOINT = '--> statement-breakpoint';
-// One api at a time migrates: during a deploy the old and the new version run together (ADR-013 "Миграции").
+// One api at a time migrates: during a deploy the old and the new version run together.
 const LOCK_KEY = 7_600_076;
 
 const journalSchema = z.object({

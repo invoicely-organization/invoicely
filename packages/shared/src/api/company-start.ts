@@ -1,15 +1,14 @@
 import { z } from 'zod';
 import { isLocalDate } from './primitives.ts';
 
-// The rules of "Дата на старт" and "Регистрирана на" of a company (INV-83, the table of "Какво правим"; ADR-005 §1).
+// The rules of "Дата на старт" and "Регистрирана на" of a company.
 // One implementation for the check of the api (`checkStartDate`) and the form of the web (`companyStartSchema`), so
 // the two never differ. Dates are text 'YYYY-MM-DD'; `today` is the day in Bulgaria.
 
-// Before 01.01.2026 the books are in leva: they come in as history and opening balances (ADR-008), not as months.
+// Before 01.01.2026 the books are in leva: they come in as history and opening balances, not as months.
 export const EARLIEST_START_DATE = '2026-01-01';
 
-// What stops a start date from being saved, with the field it is shown under and its text on the screen (INV-83 К8,
-// К9, К10).
+// What stops a start date from being saved, with the field it is shown under and its text on the screen.
 export const START_DATE_ISSUES = {
   INVALID_DATE: { field: 'startDate', message: 'Невалидна дата' },
   REGISTERED_ON_INVALID: { field: 'registeredOn', message: 'Невалидна дата' },
@@ -51,8 +50,7 @@ export function checkStartDate(input: StartDateInput): StartDateIssue[] {
   return issues;
 }
 
-// The same rules as a schema, for the form of the web (ADR-001 §2: the web takes schemas from packages/shared, not
-// functions): `{ startDate, registeredOn }` on `today`; every issue is on its field, with the text of the screen and its
+// The same rules as a schema, for the form of the web (the web takes schemas from packages/shared, not functions): `{ startDate, registeredOn }` on `today`; every issue is on its field, with the text of the screen and its
 // code in `params.issue`.
 export function companyStartSchema(today: string) {
   return z.object({ startDate: z.string(), registeredOn: z.string().nullable() }).superRefine((value, ctx) => {

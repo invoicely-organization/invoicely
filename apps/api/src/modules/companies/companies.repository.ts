@@ -1,9 +1,9 @@
 import type { CompanyTx, WorkspaceTx } from '../../common/db/index.js';
 
-// The queries of module companies on its table companies (ADR-011), private to the module. RLS shows a company only to
-// a user with an active access to it (ADR-004), and in a CompanyTx only that company.
+// The queries of module companies on its table companies (ADR-0004), private to the module. RLS shows a company only to
+// a user with an active access to it (ADR-0005), and in a CompanyTx only that company.
 
-// The fields of a company a person enters (INV-82, the table of "Какво правим"), as the api names them.
+// The fields of a company a person enters , as the api names them.
 export interface CompanyFields {
   readonly name: string;
   readonly vatNumber: string | null;
@@ -16,7 +16,7 @@ export interface CompanyFields {
   readonly country: string;
   readonly phone: string | null;
   readonly email: string | null;
-  // "Има служители" (INV-86 К6), kept in companies.settings (ADR-003 §3).
+  // "Има служители", kept in companies.settings.
   readonly hasEmployees: boolean;
 }
 
@@ -32,7 +32,7 @@ export interface CompanyRow extends CompanyFields {
   readonly updatedByName: string | null;
 }
 
-// What a change may set: the fields a person enters and the start date (while the company has no records, INV-83 К7).
+// What a change may set: the fields a person enters and the start date (while the company has no records).
 export type CompanyChange = Partial<CompanyFields> & { readonly startDate?: string };
 
 // The column of each field that a change may set; "Има служители" is a key of the settings, set below.
@@ -51,7 +51,7 @@ const COLUMN_OF: Readonly<Record<Exclude<keyof CompanyChange, 'hasEmployees'>, s
   startDate: 'start_date',
 };
 
-// Dates as text 'YYYY-MM-DD' (ADR-002 §11), never a JavaScript Date.
+// Dates as text 'YYYY-MM-DD', never a JavaScript Date.
 const COMPANY_COLUMNS = `c.id::text as id, c.workspace_id::text as "workspaceId", c.eik, c.name,
   c.vat_number as "vatNumber", c.vat_registered_from::text as "vatRegisteredFrom", c.street, c.street_no as "streetNo",
   c.city, c.postal_code as "postalCode", c.region, c.country, c.phone, c.email, c.start_date::text as "startDate",
@@ -120,7 +120,7 @@ export async function findCompany(tx: WorkspaceTx | CompanyTx, companyId: string
   return rows[0] ?? null;
 }
 
-// Sets the given fields when the version is still `version` (ADR-003 §1: every change raises the version by 1); false
+// Sets the given fields when the version is still `version` (every change raises the version by 1); false
 // when the version is another one.
 export async function updateCompany(
   tx: CompanyTx,

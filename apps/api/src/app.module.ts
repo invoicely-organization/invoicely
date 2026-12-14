@@ -14,14 +14,14 @@ import { FilesModule } from './modules/files/index.js';
 import { InvoicingModule } from './modules/invoicing/index.js';
 import { WorkspacesModule } from './modules/workspaces/index.js';
 
-// The root module, built from the checked configuration. Feature modules (src/modules, ADR-011) are added here as tasks
+// The root module, built from the checked configuration. Feature modules (src/modules) are added here as tasks
 // need them. AuthModule guards every route; a route without login is marked @Public(). Without `commit` (a test that
 // builds the app from the two database addresses) the commit is "unknown", as readConfig gives it without
 // RENDER_GIT_COMMIT.
 // Without `viesUrl` the registry client asks the real VIES; without `webOrigin` the links of the invitations point to
 // the web of `pnpm dev`. Without `jobsEnabled` the app takes no background job; pg-boss connects only when main.ts
 // calls Jobs.start, so such a test still needs no database; without `jobsPollingSeconds` a worker asks for jobs every 2 s; without `databasePoolMin` the pool keeps
-// 1 connection open; without `files` the storage is the one of an api without the key: the files answer 503 (INV-125).
+// 1 connection open; without `files` the storage is the one of an api without the key: the files answer 503.
 type OptionalConfig =
   | 'commit'
   | 'viesUrl'

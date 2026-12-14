@@ -1,13 +1,13 @@
 // kasov-bon.png: the "photo" of a cash register receipt, drawn with @napi-rs/canvas. The text uses only the registered
 // font, the portable renderer and a fixed `lang`, so it is drawn the same way on every OS; the pixels are then made
-// black or white, which removes the one colour level x64 and arm64 may differ by on an edge pixel (К2, К3).
+// black or white, which removes the one colour level x64 and arm64 may differ by on an edge pixel.
 import { GlobalFonts, createCanvas } from '@napi-rs/canvas';
 import { FOOTER, type ReceiptSample, type SampleFonts } from './data.ts';
 import { formatCents, formatRateBp } from '@invoicely/domain/money';
 import { formatDate } from './format.ts';
 
 const FAMILY = 'InvoicelySampleSans';
-const WIDTH = 820; // К12: at least 800 px
+const WIDTH = 820; // at least 800 px
 const HEIGHT = 1300;
 const MARGIN = 60;
 
@@ -66,7 +66,7 @@ export function receiptPng(sample: ReceiptSample, fonts: SampleFonts): Buffer {
   row(`Касов бон № ${v.number}`, '', 26, 38);
   row(formatDate(v.issueDate), sample.time, 26, 38);
 
-  // К10: най-долу.
+  // At the bottom.
   ctx.font = `24px ${FAMILY}`;
   ctx.textAlign = 'center';
   ctx.fillText(FOOTER, WIDTH / 2, HEIGHT - 40);

@@ -18,7 +18,7 @@ export interface LocalFile {
 }
 
 // The files in a folder on the disk (FILES_DRIVER=local, FILES_LOCAL_DIR): for a local run, which
-// has no Storage (INV-125 К9). A signed address is a route of the api: it carries when it ends and an HMAC over the
+// has no Storage. A signed address is a route of the api: it carries when it ends and an HMAC over the
 // path and the end, made with a key this process draws at its start, so an address lives no longer than the process.
 export class LocalFileStorage implements FileStorage {
   readonly configured = true;
@@ -47,7 +47,7 @@ export class LocalFileStorage implements FileStorage {
     return Promise.resolve(`${validity.apiOrigin}${API_PREFIX}/${LOCAL_FILES_ROUTE}/${path}?${query.toString()}`);
   }
 
-  // The file of an address this storage signed, until its end by the clock of the api; else null (К5).
+  // The file of an address this storage signed, until its end by the clock of the api; else null.
   async read(path: string, expires: string, signature: string): Promise<LocalFile | null> {
     const file = this.fileOf(path);
     if (file === null || !/^\d{1,16}$/.test(expires)) return null;

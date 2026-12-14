@@ -33,7 +33,7 @@ function notFound(): AppError {
   return new AppError({ code: 'NOT_FOUND', status: 404, message: 'Няма такава банкова сметка' });
 }
 
-// К7: the IBAN is already an account of the company: 409 (ADR-002 §8 "дубликат"), the message under the field IBAN.
+// The IBAN is already an account of the company: 409, the message under the field IBAN.
 function alreadyAdded(): AppError {
   return new AppError({
     code: 'BANK_ACCOUNT_EXISTS',
@@ -43,9 +43,9 @@ function alreadyAdded(): AppError {
   });
 }
 
-// The bank accounts of a company (INV-92; ADR-003 §3; ADR-002 §9): the only writer of bank_accounts (ADR-011). Each
-// scenario is one transaction of the company (ADR-002 §5). Every write first waits for the one before
-// it on the same company, so "по подразбиране" stays exactly one (К6).
+// The bank accounts of a company: the only writer of bank_accounts (ADR-0004). Each
+// scenario is one transaction of the company. Every write first waits for the one before
+// it on the same company, so "по подразбиране" stays exactly one.
 @Injectable()
 export class BankAccountsService {
   constructor(
@@ -53,7 +53,7 @@ export class BankAccountsService {
     private readonly clock: Clock,
   ) {}
 
-  // GET /companies/{companyId}/bank-accounts: the oldest first; the guard checked the access (К15).
+  // GET /companies/{companyId}/bank-accounts: the oldest first; the guard checked the access.
   async list(user: AuthUser, companyId: string): Promise<{ items: BankAccount[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => ({
       items: (await repository.listBankAccounts(tx)).map(view),
@@ -61,8 +61,8 @@ export class BankAccountsService {
     }));
   }
 
-  // POST /companies/{companyId}/bank-accounts with Idempotency-Key (ADR-002 §8). The IBAN once in the company (К7); the first account is the default (К4); the same key and body
-  // return the first answer, so "Запиши" twice makes one account (К13).
+  // POST /companies/{companyId}/bank-accounts with Idempotency-Key. The IBAN once in the company; the first account is the default; the same key and body
+  // return the first answer, so "Запиши" twice makes one account.
   async create(user: AuthUser, companyId: string, input: NewBankAccount, key: string): Promise<unknown> {
     const at = this.clock.now();
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
@@ -87,10 +87,10 @@ export class BankAccountsService {
     );
   }
 
-  // PATCH /companies/{companyId}/bank-accounts/{bankAccountId} with the version the user saw (ADR-002 §8): a new name of
-  // the bank and "по подразбиране", which leaves every other account (К6).
-  // Another IBAN or currency is 422 (К9); another version is 409 VERSION_CONFLICT with the account as it is now and who
-  // changed it when (К14).
+  // PATCH /companies/{companyId}/bank-accounts/{bankAccountId} with the version the user saw: a new name of
+  // the bank and "по подразбиране", which leaves every other account.
+  // Another IBAN or currency is 422; another version is 409 VERSION_CONFLICT with the account as it is now and who
+  // changed it when.
   async update(user: AuthUser, companyId: string, id: string, change: BankAccountChanges): Promise<BankAccount> {
     const at = this.clock.now();
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
@@ -123,7 +123,7 @@ export class BankAccountsService {
     });
   }
 
-  // DELETE /companies/{companyId}/bank-accounts/{bankAccountId}: the account; when it was the default, the oldest of the others becomes it (К10).
+  // DELETE /companies/{companyId}/bank-accounts/{bankAccountId}: the account; when it was the default, the oldest of the others becomes it.
   async remove(user: AuthUser, companyId: string, id: string): Promise<void> {
     const at = this.clock.now();
     await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {

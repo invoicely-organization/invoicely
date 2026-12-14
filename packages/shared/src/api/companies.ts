@@ -14,8 +14,7 @@ import {
 } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
-// A company of a workspace (ADR-002 §9 "Фирми"; INV-82, INV-83), described as the api answers since M1 (INV-222). The
-// rules and messages of the input are those of the table of INV-82 "Какво правим".
+// A company of a workspace, described as the api answers, with the rules and messages of its input.
 
 const TEXT_MAX = 200;
 const TEXT_MAX_MESSAGE = 'До 200 знака';
@@ -62,7 +61,7 @@ const country = z
   .transform((v) => v.toUpperCase())
   .refine((v) => /^[A-Z]{2}$/.test(v), { error: 'Код на държава от 2 букви' });
 
-// "Дата на старт" ('YYYY-MM-DD'); its limits are checked by the api, which has the clock (INV-83 К9).
+// "Дата на старт" ('YYYY-MM-DD'); its limits are checked by the api, which has the clock.
 const startDate = z
   .string({ error: REQUIRED_FIELD_MESSAGE })
   .trim()
@@ -97,12 +96,12 @@ export const companySchema = z.object({
   country: z.string(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
-  // „Има служители“ (INV-86 К6): the deadlines of обр. 1 и обр. 6 and the reminder of Приложение 9 come from it.
+  // „Има служители“: the deadlines of обр. 1 и обр. 6 and the reminder of Приложение 9 come from it.
   hasEmployees: z.boolean(),
   startDate: localDateSchema,
-  // "Регистрирана на" (INV-83): optional, for a brand new company.
+  // "Регистрирана на": optional, for a brand new company.
   registeredOn: localDateSchema.nullable(),
-  // The company has records, so its start date does not change (INV-83 К8).
+  // The company has records, so its start date does not change.
   startDateLocked: z.boolean(),
   version: z.int(),
   // The role of the user in the company; null for a member of the workspace without an access of his own.
@@ -130,8 +129,8 @@ export const createCompanySchema = z.object({
 export type CreateCompanyInput = z.input<typeof createCompanySchema>;
 export type NewCompanyInput = z.output<typeof createCompanySchema>;
 
-// The body of PATCH /companies/{companyId}: the changed fields and the `version` the client read (ADR-002 §8). A
-// missing field is not changed. The start date changes only while the company has no records (INV-83 К7, К8).
+// The body of PATCH /companies/{companyId}: the changed fields and the `version` the client read. A
+// missing field is not changed. The start date changes only while the company has no records.
 export const updateCompanySchema = z.object({
   name: name.optional(),
   ...editableFields,
@@ -143,7 +142,7 @@ export const updateCompanySchema = z.object({
 export type UpdateCompanyInput = z.input<typeof updateCompanySchema>;
 export type CompanyChanges = z.output<typeof updateCompanySchema>;
 
-// The path parameter of the card of a company (the text of INV-82).
+// The path parameter of the card of a company.
 export const companyCardParamsSchema = z.object({ companyId: z.uuid({ error: 'Невалидна фирма' }) });
 
 // The company in one transaction. The ЕИК is once in a

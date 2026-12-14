@@ -4,7 +4,7 @@ import type { ErrorCode } from './errors.ts';
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 export type HttpMethod = (typeof HTTP_METHODS)[number];
 
-// One route of the API: one record of the registry ("Договор"). OpenAPI, the Orval client, the MSW mocks and the
+// One route of the API: one record of the registry. OpenAPI, the Orval client, the MSW mocks and the
 // checks of the api are all built from it.
 export interface ApiRoute {
   // camelCase; the OpenAPI operationId, so Orval names the function `name` and the hook `use<Name>`.
@@ -12,10 +12,10 @@ export interface ApiRoute {
   readonly method: HttpMethod;
   // Without /api/v1, with {param}: "/companies/{companyId}/documents".
   readonly path: string;
-  // The module of ADR-011 that owns the route.
+  // The module that owns the route (ADR-0004).
   readonly module: string;
   readonly access: 'read' | 'write';
-  // The route asks for the Idempotency-Key header (ADR-002 §8 "Ключ за повторение").
+  // The route asks for the Idempotency-Key header, so a repeated request does not act twice.
   readonly idempotencyKey: boolean;
   readonly params?: z.ZodObject;
   readonly query?: z.ZodObject;

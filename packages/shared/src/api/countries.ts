@@ -1,11 +1,10 @@
-// The countries of the contract (INV-132): a country is its ISO 3166-1 alpha-2 code ("BG"; ADR-003 §3 "country (ISO
-// код)"); the member states of the EU decide the type of a counterparty and the prefix of its VAT number.
+// The countries of the contract: a country is its ISO 3166-1 alpha-2 code ("BG"); the member states of the EU decide the type of a counterparty and the prefix of its VAT number.
 
 // The 27 member states of the EU in the protocol order, with the short name in Bulgarian and the prefix of the VAT
 // number. Source: Междуинституционално ръководство за изготвяне на публикациите, 7.1.1 „Наименования и съкращения,
 // които следва да бъдат използвани“, https://style-guide.europa.eu/bg/content/-/isg/topic?identifier=7.1.1-designations-and-abbreviations,
 // read on 01.12.2026: the code is the ISO code, except Greece, for which EL is used (the ISO code is GR). The VAT number
-// of a Greek company starts with EL (INV-132 "Полетата": "за Гърция EL").
+// of a Greek company starts with EL.
 export const EU_COUNTRIES = [
   { code: 'BE', vatPrefix: 'BE', name: 'Белгия' },
   { code: 'BG', vatPrefix: 'BG', name: 'България' },
@@ -38,13 +37,13 @@ export const EU_COUNTRIES = [
 export type EuCountry = (typeof EU_COUNTRIES)[number];
 export type EuCountryCode = EuCountry['code'];
 
-// Bulgaria, the country of every Bulgarian company (INV-132 "Полетата": "bg_company е винаги BG").
+// Bulgaria, the country of every Bulgarian company (a counterparty of type bg_company is always BG).
 export const HOME_COUNTRY = 'BG';
 
 // A country code: two capital letters (ISO 3166-1 alpha-2).
 export const COUNTRY_CODE = /^[A-Z]{2}$/;
 
-// The Bulgarian postal code: 4 digits (INV-82, the address of a company; INV-132, of a counterparty).
+// The Bulgarian postal code: 4 digits, in the address of a company and of a counterparty.
 export const BG_POSTAL_CODE = /^\d{4}$/;
 export const BG_POSTAL_CODE_MESSAGE = 'Пощенският код е 4 цифри';
 

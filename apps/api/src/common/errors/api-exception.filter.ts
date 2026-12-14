@@ -33,7 +33,7 @@ const HTTP_ERRORS: Readonly<Partial<Record<number, HttpError>>> = {
   [HttpStatus.TOO_MANY_REQUESTS]: { code: 'REQUEST_REJECTED', message: 'Твърде много заявки. Опитай пак след малко.' },
 };
 
-// Any other 4xx keeps its status with this code and message: a 4xx is no error of the server (ADR-002 §8, INV-188 К1).
+// Any other 4xx keeps its status with this code and message: a 4xx is no error of the server.
 const OTHER_4XX: HttpError = { code: 'REQUEST_REJECTED', message: 'Заявката не може да бъде изпълнена' };
 
 function httpError(status: number): HttpError | null {
@@ -46,7 +46,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-// A body that already has the error format ({ error: { code, message } }), as the M1 guards throw it.
+// A body that already has the error format ({ error: { code, message } }), as the guards throw it.
 function contractBody(value: unknown): ErrorBody | null {
   if (!isRecord(value) || !isRecord(value['error'])) return null;
   const { code, message, details } = value['error'];
@@ -69,7 +69,7 @@ function bodyOf(exception: unknown): { status: number; body: ErrorBody } | null 
   return null;
 }
 
-// The one exception filter of the api (ADR-002 §3, §8): every error leaves in the format of the contract,
+// The one exception filter of the api: every error leaves in the format of the contract,
 // { "error": { "code", "message", "details"? } }. An unknown error is 500 INTERNAL_ERROR without details; it goes only
 // into the log.
 @Catch()

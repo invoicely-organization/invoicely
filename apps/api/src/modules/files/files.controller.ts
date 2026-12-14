@@ -6,9 +6,8 @@ import { ZodValidationPipe } from '../../common/validation/index.js';
 import { CompanyAccessGuard } from '../workspaces/index.js';
 import { FilesService } from './files.service.js';
 
-// The route getFileDownloadUrl of the registry (packages/shared/src/api/reference.ts; ADR-002 §9). A thin handler
-// (ADR-002 §3): the input by the schema of the registry, then FilesService. It needs an access to the company (the
-// guard; else 403, К6).
+// The route getFileDownloadUrl of the registry (packages/shared/src/api/reference.ts). A thin handler: the input
+// by the schema of the registry, then FilesService. It needs an access to the company (the guard; else 403).
 @Controller()
 @UseGuards(CompanyAccessGuard)
 export class FilesController {

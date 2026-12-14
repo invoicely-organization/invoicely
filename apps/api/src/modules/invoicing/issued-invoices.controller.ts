@@ -21,17 +21,16 @@ import { ZodValidationPipe } from '../../common/validation/index.js';
 import { CompanyAccessGuard } from '../workspaces/index.js';
 import { IssuedInvoicesService } from './issued-invoices.service.js';
 
-// The addresses of the routes of the issued invoices of the registry (packages/shared/src/api/issued-invoices.ts;
-// ADR-002 §9).
+// The addresses of the routes of the issued invoices of the registry (packages/shared/src/api/issued-invoices.ts).
 const LIST = 'companies/:companyId/issued-invoices';
 const ONE = `${LIST}/:invoiceId`;
 
 type CompanyParams = z.infer<typeof companyParamsSchema>;
 type InvoiceParams = z.infer<typeof issuedInvoiceParamsSchema>;
 
-// Thin handlers (ADR-002 §3): check the input by the schemas of the registry, call IssuedInvoicesService, return its
+// Thin handlers: check the input by the schemas of the registry, call IssuedInvoicesService, return its
 // answer. Every route needs an access to the company, and every one that is not a GET the role `accountant` (the
-// guard; else 403, К14).
+// guard; else 403).
 @Controller()
 @UseGuards(CompanyAccessGuard)
 export class IssuedInvoicesController {

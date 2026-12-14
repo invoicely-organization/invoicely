@@ -3,8 +3,7 @@ import { INVITATION_ROLES, WORKSPACE_MEMBER_ROLES } from '../enums.ts';
 import { emailSchema, momentSchema, REQUIRED_FIELD_MESSAGE, uuidSchema, workspaceParamsSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
-// The team of a workspace: its members and its invitations (ADR-002 §9 "Кантора", ADR-004 "Покани"; INV-85), described
-// as the api answers since M1 (INV-222).
+// The members of a workspace and its invitations, described as the api answers.
 
 export const memberSchema = z.object({
   userId: uuidSchema,
@@ -13,7 +12,7 @@ export const memberSchema = z.object({
   role: z.enum(WORKSPACE_MEMBER_ROLES),
   // "създал кантората".
   isCreator: z.boolean(),
-  // ADR-001 §4: the api says whether the user may remove this member; the screen only hides the button.
+  // The api says whether the user may remove this member; the screen only hides the button.
   canRemove: z.boolean(),
 });
 export type Member = z.infer<typeof memberSchema>;
@@ -36,7 +35,7 @@ export const acceptedInvitationSchema = z.object({ workspaceId: uuidSchema, role
 export type AcceptedInvitation = z.infer<typeof acceptedInvitationSchema>;
 
 // The body of POST /invitations. The email is the one field of the screen; the owner of a company (role company_owner
-// with companyId) is invited only through the api (INV-85 К15).
+// with companyId) is invited only through the api.
 export const createInvitationSchema = z
   .object({
     email: emailSchema,

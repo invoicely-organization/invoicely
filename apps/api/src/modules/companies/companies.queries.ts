@@ -1,7 +1,7 @@
 import type { IssuerInvoiceData, VatRegistration } from '@invoicely/domain/vat';
 import type { CompanyTx, SystemCompanyTx, WorkspaceReadTx } from '../../common/db/index.js';
 
-// The read-only queries of module companies for other modules (ADR-011): ready objects, not rows of its table.
+// The read-only queries of module companies for other modules (ADR-0004): ready objects, not rows of its table.
 
 export interface CompanyListItem {
   readonly id: string;
@@ -18,7 +18,7 @@ export async function listInWorkspace(tx: WorkspaceReadTx, workspaceId: string):
   );
 }
 
-// The company as the issuer of a document (INV-219; ADR-003 §7 "issuer_snapshot"): the data an invoice carries
+// The company as the issuer of a document (issuer_snapshot): the data an invoice carries
 // (ЗДДС чл. 114, ал. 1, т. 4 and 5) with the number of the street. The company of the transaction; null when it is not
 // there.
 export interface CompanyIssuer extends IssuerInvoiceData {
@@ -35,7 +35,7 @@ export async function issuer(tx: CompanyTx | SystemCompanyTx): Promise<CompanyIs
   return rows[0] ?? null;
 }
 
-// A bank account of the company a document is paid to (INV-219).
+// A bank account of the company a document is paid to.
 export interface CompanyBankAccount {
   readonly id: string;
   readonly iban: string;
@@ -53,7 +53,7 @@ export async function bankAccount(tx: CompanyTx, id: string): Promise<CompanyBan
   return rows[0] ?? null;
 }
 
-// The VAT registration of the company (INV-119; the input of isVatRegisteredOn of packages/domain), which decides the
+// The VAT registration of the company (the input of isVatRegisteredOn of packages/domain), which decides the
 // VAT treatments its documents may carry (module documents). The company of the transaction; null when it is not there.
 export async function vatRegistration(tx: CompanyTx | SystemCompanyTx): Promise<VatRegistration | null> {
   const rows = await tx.query<VatRegistration>(

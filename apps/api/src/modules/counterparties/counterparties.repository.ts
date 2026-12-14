@@ -1,9 +1,9 @@
 import type { CounterpartyIdType } from '@invoicely/shared';
 import type { CompanyTx } from '../../common/db/index.js';
 
-// The queries of module counterparties on its tables counterparties, counterparty_ibans and vies_checks (INV-143;
-// ADR-003 §5; ADR-011), private to the module. RLS shows the rows of the company of the transaction only, and only to a
-// user with an access to it; every query also names the company (ADR-002 §5).
+// The queries of module counterparties on its tables counterparties, counterparty_ibans and vies_checks, private
+// to the module. RLS shows the rows of the company of the transaction only, and only to a
+// user with an access to it; every query also names the company.
 
 // A counterparty as stored, with its IBANs (the older first) and the last check in VIES of its current VAT number.
 export interface CounterpartyRow {
@@ -48,7 +48,7 @@ const SELECT = `select c.id::text as id, c.name, c.name_latin as "nameLatin", c.
   ) v on true`;
 
 // Every change of the counterparties of one company waits here for the one before it, until the end of its
-// transaction: of two counterparties with one ЕИК at the same time the second sees the first (INV-143 К4).
+// transaction: of two counterparties with one ЕИК at the same time the second sees the first.
 export async function lockCounterparties(tx: CompanyTx): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtextextended('app.counterparty:' || $1, 0))", [tx.companyId]);
 }
@@ -58,10 +58,10 @@ export async function findCounterparty(tx: CompanyTx, id: string): Promise<Count
   return rows[0] ?? null;
 }
 
-// One page of the list (INV-143 К6): by name in the order of ICU for Bulgarian (the collation app.bg of migration
+// One page of the list: by name in the order of ICU for Bulgarian (the collation app.bg of migration
 // 0024: the Cyrillic alphabet, then the Latin one), then by id; after the counterparty `afterId`, the last one of the
 // page before. A term (`searchTermsOf`) matches when the name, the name in small Latin letters (app.latin_lower of
-// the initial migration, INV-227 К3), the name in Latin, the ЕИК or the VAT number in small letters contains it, as
+// the initial migration), the name in Latin, the ЕИК or the VAT number in small letters contains it, as
 // `counterpartyMatches`.
 export async function listCounterparties(
   tx: CompanyTx,
@@ -87,7 +87,7 @@ export async function listCounterparties(
   );
 }
 
-// The counterparty of the company, other than `exceptId`, with the ЕИК or the VAT number (INV-143 К4).
+// The counterparty of the company, other than `exceptId`, with the ЕИК or the VAT number.
 export async function findIdByIdentifier(
   tx: CompanyTx,
   identifier: { eik: string | null; vatNumber: string | null },
@@ -102,7 +102,7 @@ export async function findIdByIdentifier(
   return rows[0]?.id ?? null;
 }
 
-// The fields of a counterparty as stored (ADR-003 §5).
+// The fields of a counterparty as stored.
 export interface CounterpartyFields {
   readonly name: string;
   readonly nameLatin: string | null;
@@ -138,7 +138,7 @@ export async function insertCounterparty(tx: CompanyTx, row: { id: string; at: D
   );
 }
 
-// Sets every field when the version is still `version` and raises it by 1 (ADR-003 §1); false when it is another one.
+// Sets every field when the version is still `version` and raises it by 1; false when it is another one.
 export async function updateCounterparty(
   tx: CompanyTx,
   change: { id: string; version: number; at: Date; fields: CounterpartyFields },
@@ -155,7 +155,7 @@ export async function updateCounterparty(
   return rows.length === 1;
 }
 
-// The IBANs of the counterparty become exactly `ibans` (INV-143 К8): the ones not in it are deleted, the new ones added;
+// The IBANs of the counterparty become exactly `ibans`: the ones not in it are deleted, the new ones added;
 // the ones that stay keep their row.
 export async function setIbans(
   tx: CompanyTx,

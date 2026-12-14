@@ -21,7 +21,7 @@ import { companiesQueries } from '../companies/index.js';
 import { listSalesTreatments, type SalesTreatmentsFilter } from './documents.queries.js';
 import * as repository from './documents.repository.js';
 
-// The texts of 404 and of 409 VERSION_CONFLICT, the ones the mocks of the contract answer with (INV-150).
+// The texts of 404 and of 409 VERSION_CONFLICT, the ones the mocks of the contract answer with.
 const PRODUCT_NOT_FOUND_MESSAGE = 'Няма такъв продукт';
 const PRODUCT_VERSION_CONFLICT_MESSAGE = 'Някой друг е сменил продукта. Отвори го наново.';
 
@@ -29,14 +29,14 @@ function notFound(): AppError {
   return new AppError({ code: 'NOT_FOUND', status: 404, message: PRODUCT_NOT_FOUND_MESSAGE });
 }
 
-// INV-156 К4: the company has a product with the code.
+// The company has a product with the code.
 function codeExists(code: string): AppError {
   return new AppError({ code: 'PRODUCT_CODE_EXISTS', status: 409, message: productCodeExistsMessage(code) });
 }
 
 // The stored product with the changes of a PATCH, as a body for `createProductSchema`, which then holds the rules
-// between the fields (INV-150, the comment of `updateProductSchema`): a service takes no code by the Combined
-// Nomenclature but "00000000" and always gets it (К9); a service that becomes goods without a new code does not keep
+// between the fields (the comment of `updateProductSchema`): a service takes no code by the Combined
+// Nomenclature but "00000000" and always gets it; a service that becomes goods without a new code does not keep
 // "00000000". A field that is not sent stays; the unit stays too when the kind changes.
 function productAfterChanges(stored: Product, changes: ProductChanges): Record<string, unknown> {
   const kind = changes.kind ?? stored.kind;
@@ -54,9 +54,9 @@ function productAfterChanges(stored: Product, changes: ProductChanges): Record<s
   };
 }
 
-// The products of a company (INV-156; ADR-003 §5; the contract of INV-150): the only writer of products (ADR-011). Each
-// scenario is one transaction of the company (ADR-002 §5); every write first waits for the one before it on the same
-// company, so one code stays once (К4). The rules of the fields are those of the contract, the same the mocks of the
+// The products of a company: the only writer of products (ADR-0004). Each
+// scenario is one transaction of the company; every write first waits for the one before it on the same
+// company, so one code stays once. The rules of the fields are those of the contract, the same the mocks of the
 // web use.
 @Injectable()
 export class DocumentsService {
@@ -65,7 +65,7 @@ export class DocumentsService {
     private readonly clock: Clock,
   ) {}
 
-  // GET /companies/{companyId}/products: by code, 100 a page (К6); `q` by `searchTermsOf` in the code and the name,
+  // GET /companies/{companyId}/products: by code, 100 a page; `q` by `searchTermsOf` in the code and the name,
   // as `productMatches`; `active=true` gives only the active ones.
   async listProducts(
     user: AuthUser,
@@ -82,7 +82,7 @@ export class DocumentsService {
     });
   }
 
-  // GET /companies/{companyId}/products/next-code (К7).
+  // GET /companies/{companyId}/products/next-code.
   async nextProductCode(user: AuthUser, companyId: string): Promise<NextProductCode> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => ({ code: await repository.nextProductCode(tx) }));
   }
@@ -95,7 +95,7 @@ export class DocumentsService {
     });
   }
 
-  // POST /companies/{companyId}/products with Idempotency-Key (ADR-002 §8; К3); a code the company has is 409 (К4).
+  // POST /companies/{companyId}/products with Idempotency-Key; a code the company has is 409.
   async createProduct(user: AuthUser, companyId: string, input: NewProduct, key: string): Promise<unknown> {
     const at = this.clock.now();
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
@@ -111,9 +111,9 @@ export class DocumentsService {
     );
   }
 
-  // PATCH /companies/{companyId}/products/{productId} with the version the user saw (ADR-002 §8): another version is
-  // 409 VERSION_CONFLICT with the product as it is now (К8). The rules between the fields are checked on the product
-  // after the change (`productAfterChanges`; К9); `isActive` false stops the product.
+  // PATCH /companies/{companyId}/products/{productId} with the version the user saw: another version is
+  // 409 VERSION_CONFLICT with the product as it is now. The rules between the fields are checked on the product
+  // after the change (`productAfterChanges`); `isActive` false stops the product.
   async updateProduct(user: AuthUser, companyId: string, id: string, changes: ProductChanges): Promise<Product> {
     const at = this.clock.now();
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
@@ -139,7 +139,7 @@ export class DocumentsService {
     });
   }
 
-  // GET /companies/{companyId}/vat-treatments (INV-119): the treatments a document of this kind may carry on this date
+  // GET /companies/{companyId}/vat-treatments: the treatments a document of this kind may carry on this date
   // for this company, by whether it is registered for VAT that day; the guard checked the access.
   async listVatTreatments(user: AuthUser, companyId: string, query: Pick<SalesTreatmentsFilter, 'documentKind' | 'date'>): Promise<{ items: VatTreatment[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {

@@ -14,11 +14,11 @@ function daysBetween(from: LocalDate, to: LocalDate): number {
   return Math.round((utc(to) - utc(from)) / 86_400_000);
 }
 
-// The rules of an issued invoice that need no database (INV-219): its sums, the term of чл. 113, ал. 4 ЗДДС, its VAT
+// The rules of an issued invoice that need no database: its sums, the term of чл. 113, ал. 4 ЗДДС, its VAT
 // month and the data of the recipient it carries.
 
 export interface InvoiceLineInput {
-  // Decimals as text, up to 4 digits after the point (ADR-003 §1).
+  // Decimals as text, up to 4 digits after the point.
   readonly quantity: string;
   readonly unitPrice: string;
   readonly vatTreatmentId: string;
@@ -45,7 +45,7 @@ export interface InvoiceTotals extends LineSums {
   readonly byTreatment: readonly TreatmentSums[];
 }
 
-// The sums of an outgoing document (ADR-003 §7 "Тоталите": the totals are the sum of the lines). The value and the VAT
+// The sums of an outgoing document: the totals are the sum of the lines. The value and the VAT
 // are rounded on each line, so the totals and the rows by treatment are sums of whole cents and always agree.
 export function invoiceTotals(lines: readonly InvoiceLineInput[]): InvoiceTotals {
   const sums = lines.map((line) => {
@@ -70,7 +70,7 @@ export function invoiceTotals(lines: readonly InvoiceLineInput[]): InvoiceTotals
   return { lines: sums, netCents, vatCents, grossCents: sumCents([netCents, vatCents]), byTreatment: [...byTreatment.values()] };
 }
 
-// The term for issuing an invoice, in days from the tax event (INV-219 К10: „срокът е 5 дни (чл. 113, ал. 4 ЗДДС)“).
+// The term for issuing an invoice, in days from the tax event (чл. 113, ал. 4 ЗДДС).
 export const INVOICE_TERM_DAYS = 5;
 
 // How many days after the tax event the invoice is issued, when that is more than the 5 days of the law; null for an
@@ -80,7 +80,7 @@ export function lateInvoiceDays(issueDate: LocalDate, taxEventDate: LocalDate): 
   return days > INVOICE_TERM_DAYS ? days : null;
 }
 
-// The VAT month of an issued invoice (the rule of the task of the issuing, INV-167): the month of its issue; an
+// The VAT month of an issued invoice: the month of its issue; an
 // invoice issued late goes to the month of its tax event.
 export function invoiceVatPeriod(issueDate: LocalDate, taxEventDate: LocalDate): YearMonth {
   const date = lateInvoiceDays(issueDate, taxEventDate) === null ? issueDate : taxEventDate;

@@ -1,4 +1,4 @@
-// common/registry: the clients of the public registers (ADR-002 "3. Модули", ADR-011): so far VIES (INV-82).
+// common/registry: the clients of the public registers: so far VIES.
 // Infrastructure: it never imports a module.
 import { type DynamicModule, Module } from '@nestjs/common';
 import { ViesClient } from './vies.client.js';

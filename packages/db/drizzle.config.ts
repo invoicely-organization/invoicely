@@ -1,5 +1,5 @@
 // drizzle-kit: `pnpm --filter @invoicely/db run generate` writes the SQL of a schema change into migrations/; the SQL is
-// read in review and committed (ADR-003 §23). RLS, roles, triggers and the audit log are hand-written migrations
+// read in review and committed. RLS, roles, triggers and the audit log are hand-written migrations
 // (`drizzle-kit generate --custom`), so src/audit/schema.ts is not given to drizzle-kit (Drizzle cannot say PARTITION BY).
 import { defineConfig } from 'drizzle-kit';
 

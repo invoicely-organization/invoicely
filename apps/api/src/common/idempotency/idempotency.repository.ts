@@ -1,6 +1,6 @@
 import type { QueryResultRow } from 'pg';
 
-// The queries of common/idempotency on its table idempotency_keys (ADR-011 infrastructure), in the transaction of the
+// The queries of common/idempotency on its table idempotency_keys, in the transaction of the
 // request it guards (a WorkspaceTx or a CompanyTx: both set app.user_id, which the policy of the table checks).
 export interface IdempotencyTx {
   readonly userId: string;
@@ -14,7 +14,7 @@ export interface StoredAnswer {
 }
 
 // Requests with the same key of the same user wait for each other here, until the end of the first transaction, so the
-// second one finds the answer the first one wrote (ADR-003 §18; INV-82 К11).
+// second one finds the answer the first one wrote.
 export async function lockKey(tx: IdempotencyTx, key: string): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtextextended('app.idempotency:' || $1 || ':' || $2, 0))", [
     tx.userId,
@@ -42,7 +42,7 @@ export async function insertAnswer(
   );
 }
 
-// jobs.cleanup (ADR-002 §6; ADR-003 §18: "Пази се 7 дни"): deletes the keys written before `before` and returns how
+// jobs.cleanup (a key is kept 7 days): deletes the keys written before `before` and returns how
 // many. The table shows a role only the keys of its own user, so the delete goes through the function of the initial
 // migration, in a transaction of the system.
 export async function deleteKeysBefore(tx: Pick<IdempotencyTx, 'query'>, before: Date): Promise<number> {

@@ -9,8 +9,8 @@ import { LocalFilesController } from './local-files.controller.js';
 import { LocalFileStorage } from './local.storage.js';
 import { fileStorageOf } from './storage-of.js';
 
-// Module files (INV-125). Built from the settings of the files (common/config), read once at start: they pick the
-// storage, and the route of the local files exists only with the local driver. Global, so a module that keeps a file (the PDF of an invoice, INV-168) gets FilesService
+// Module files. Built from the settings of the files (common/config), read once at start: they pick the
+// storage, and the route of the local files exists only with the local driver. Global, so a module that keeps a file (the PDF of an invoice) gets FilesService
 // without building the module again.
 @Module({})
 export class FilesModule {
