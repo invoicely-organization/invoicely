@@ -3,7 +3,7 @@
 //
 // Drizzle cannot say PARTITION BY, so drizzle-kit does not generate this table (drizzle.config.ts leaves this file
 // out): the table, its monthly parts, its policies and the functions that write it are in the hand-written migration
-// migrations/0001_closed_database.sql. This file describes the same columns for typed reads.
+// migrations/0000_initial.sql. This file describes the same columns for typed reads.
 import { AUDIT_ACTIONS, AUDIT_ACTOR_KINDS } from '@invoicely/shared';
 import { jsonb, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { app } from '../app-schema.js';

@@ -10,8 +10,8 @@
 // documentsQueries.getVatTreatment and listSalesTreatments. INV-219: the tables documents and document_lines for the
 // documents a company issues: IssuedDocumentsService writes a draft with its lines, marks it issued and gives it its
 // PDF, each in the transaction of module invoicing, which decides what is written; documentsQueries.getIssuedDocument,
-// listIssuedDocuments, issuedDocumentsTotals and getIssueDate read them. After „Издай“ the triggers of migration 0038
-// keep the document and its lines. INV-226: a draft keeps the number written in it (requested_number, migration 0039).
+// listIssuedDocuments, issuedDocumentsTotals and getIssueDate read them. After „Издай“ the triggers of the initial migration
+// keep the document and its lines. INV-226: a draft keeps the number written in it (requested_number, the initial migration).
 // The other tables and the queue come with their tasks.
 // Import it only through this file.
 export { DocumentsModule } from './documents.module.js';

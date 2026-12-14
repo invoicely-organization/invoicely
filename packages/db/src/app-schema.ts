@@ -26,7 +26,7 @@ export function editableRowColumns() {
 // ADR-006 §2: the common columns of every reference table. One row is one version of a code; a row is never changed
 // except valid_to and superseded_by_id, once each, from empty. The constraints, the EXCLUDE, the trigger, the grants and
 // the read-only policy come from `CALL app.make_reference_table('<table>')` in a hand-written migration
-// (migrations/0003_reference_framework.sql); a new reference table is listed in src/reference-tables.ts.
+// (migrations/0000_initial.sql); a new reference table is listed in src/reference-tables.ts.
 // created_at is when the seed migration wrote the row; there is no created_by: only migrations write these tables.
 export function referenceColumns() {
   return {
