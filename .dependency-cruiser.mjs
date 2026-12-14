@@ -55,6 +55,10 @@ const moduleLevelRules = Object.keys(MODULES).map((name) => {
   };
 });
 
+// A folder under modules/ that is not in MODULES: its files, with imports or without.
+const UNKNOWN_MODULE = `${MODULES_DIR}/(?!(${Object.keys(MODULES).join('|')})/)[^/]+/`;
+const unknownModuleComment = 'Every folder under apps/api/src/modules is a module of MODULES in .dependency-cruiser.mjs (ADR-0004).';
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 export default {
   forbidden: [
@@ -73,6 +77,14 @@ export default {
       to: { path: `${MODULES_DIR}/[^/]+/`, pathNot: [`${MODULES_DIR}/$1/`, `${MODULES_DIR}/[^/]+/index\\.ts$`] },
     },
     ...moduleLevelRules,
+    { name: 'module-is-listed', comment: unknownModuleComment, severity: 'error', from: { path: UNKNOWN_MODULE }, to: {} },
+    {
+      name: 'module-is-listed-orphan',
+      comment: unknownModuleComment,
+      severity: 'error',
+      from: { path: UNKNOWN_MODULE, orphan: true },
+      to: {},
+    },
     {
       name: 'common-not-to-modules',
       comment: 'Infrastructure (common/) does not import modules: every module may use it, so it cannot depend on one.',
