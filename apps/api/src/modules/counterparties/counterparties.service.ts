@@ -49,7 +49,7 @@ function view(row: repository.CounterpartyRow): Counterparty {
 }
 
 // The counterparty as stored: the type of the contract becomes `is_person` and the country, `id_type` is derived on the
-// server (ADR-003 §5; INV-143 К2).
+// server.
 function fieldsOf(c: NewCounterparty): repository.CounterpartyFields {
   return {
     name: c.name,
@@ -70,7 +70,7 @@ function fieldsOf(c: NewCounterparty): repository.CounterpartyFields {
   };
 }
 
-// New rows of the IBANs of a counterparty (ids made by the application, ADR-003 §1).
+// New rows of the IBANs of a counterparty (ids made by the application).
 function ibanRows(ibans: readonly string[], at: Date): { id: string; iban: string }[] {
   return ibans.map((iban) => ({ id: uuidV7(at.getTime()), iban }));
 }
@@ -79,15 +79,15 @@ function notFound(): AppError {
   return new AppError({ code: 'NOT_FOUND', status: 404, message: COUNTERPARTY_MESSAGES.notFound });
 }
 
-// INV-143 К4: the company has a counterparty with the ЕИК or the VAT number: 409 with its id, for the link to it.
+// The company has a counterparty with the ЕИК or the VAT number: 409 with its id, for the link to it.
 function alreadyExists(existingId: string): AppError {
   return new AppError({ code: 'COUNTERPARTY_EXISTS', status: 409, message: COUNTERPARTY_MESSAGES.exists, details: { existingId } });
 }
 
-// The counterparties of a company (INV-143; ADR-003 §5; ADR-002 §9 "Контрагенти"): the only writer of counterparties,
-// counterparty_ibans and vies_checks (ADR-011). Each scenario is one transaction of the company (ADR-002 §5); every
-// write first waits for the one before it on the same company, so one ЕИК or VAT number stays once (К4). The rules of the
-// fields are those of the contract (INV-132), the same the mocks of the web use.
+// The counterparties of a company: the only writer of counterparties,
+// counterparty_ibans and vies_checks (ADR-0004). Each scenario is one transaction of the company; every
+// write first waits for the one before it on the same company, so one ЕИК or VAT number stays once. The rules of the
+// fields are those of the contract, the same the mocks of the web use.
 @Injectable()
 export class CounterpartiesService {
   constructor(
@@ -96,7 +96,7 @@ export class CounterpartiesService {
     private readonly vies: ViesClient,
   ) {}
 
-  // GET /companies/{companyId}/counterparties: by name, 100 a page (К6); `q` by `searchTermsOf`, as `counterpartyMatches`.
+  // GET /companies/{companyId}/counterparties: by name, 100 a page; `q` by `searchTermsOf`, as `counterpartyMatches`.
   async list(
     user: AuthUser,
     companyId: string,
@@ -120,8 +120,8 @@ export class CounterpartiesService {
     });
   }
 
-  // POST /companies/{companyId}/counterparties with Idempotency-Key (ADR-002 §8; К3): the counterparty and its IBANs
-  // (К1); a ЕИК or VAT number the company has is 409 (К4).
+  // POST /companies/{companyId}/counterparties with Idempotency-Key: the counterparty and its IBANs;
+  // a ЕИК or VAT number the company has is 409.
   async create(user: AuthUser, companyId: string, input: NewCounterparty, key: string): Promise<unknown> {
     const at = this.clock.now();
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
@@ -139,10 +139,10 @@ export class CounterpartiesService {
     );
   }
 
-  // PATCH /companies/{companyId}/counterparties/{counterpartyId} with the version the user saw (ADR-002 §8): another
-  // version is 409 VERSION_CONFLICT with the counterparty as it is now, who changed it and when (К7). The rules between
-  // the fields are checked on the counterparty after the change (INV-132 `counterpartyAfterChanges`); `ibans` is the
-  // whole new list (К8).
+  // PATCH /companies/{companyId}/counterparties/{counterpartyId} with the version the user saw: another
+  // version is 409 VERSION_CONFLICT with the counterparty as it is now, who changed it and when. The rules between
+  // the fields are checked on the counterparty after the change (`counterpartyAfterChanges`); `ibans` is the
+  // whole new list.
   async update(user: AuthUser, companyId: string, id: string, changes: CounterpartyChanges): Promise<Counterparty> {
     const at = this.clock.now();
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
@@ -176,8 +176,8 @@ export class CounterpartiesService {
     });
   }
 
-  // POST /companies/{companyId}/counterparties/{counterpartyId}/vies-check with Idempotency-Key (К9, К10). VIES is asked
-  // outside a transaction (ADR-002 §6): a short one reads the counterparty, then VIES (at most 5 seconds), then another
+  // POST /companies/{companyId}/counterparties/{counterpartyId}/vies-check with Idempotency-Key. VIES is asked
+  // outside a transaction: a short one reads the counterparty, then VIES (at most 5 seconds), then another
   // short one keeps the answer in vies_checks. No answer is 503 and keeps nothing; no VAT number is 422.
   async checkVies(user: AuthUser, companyId: string, id: string, key: string): Promise<unknown> {
     const context = { userId: user.id, companyId };

@@ -1,7 +1,7 @@
-// The IBAN of a bank account (INV-92): the check by ISO 13616 and the bank of a Bulgarian IBAN. One rule for the api and
+// The IBAN of a bank account: the check by ISO 13616 and the bank of a Bulgarian IBAN. One rule for the api and
 // the web: the form says "Невалиден IBAN" and fills "Банка" with the same functions the api checks with.
 
-// What the user types: "bg21 stsa 9300 0012 3456 78" is "BG21STSA93000012345678" (INV-92 К3).
+// What the user types: "bg21 stsa 9300 0012 3456 78" is "BG21STSA93000012345678".
 export function normalizeIban(text: string): string {
   return text.replace(/\s+/g, '').toUpperCase();
 }
@@ -26,7 +26,7 @@ function mod97(iban: string): number {
   return rest;
 }
 
-/** A normalized IBAN that passes the check of ISO 13616 for every country, and the format of BNB for BG (К2, К11). */
+/** A normalized IBAN that passes the check of ISO 13616 for every country, and the format of BNB for BG. */
 export function isValidIban(iban: string): boolean {
   if (!IBAN_FORMAT.test(iban)) return false;
   if (iban.startsWith('BG') && !BG_IBAN_FORMAT.test(iban)) return false;
@@ -37,7 +37,7 @@ export function isValidIban(iban: string): boolean {
 // IBAN carries in characters 5 to 8 (the first four of the BIC). Source: БНБ, „Регистър на БАЕ кодовете, предоставени от
 // БНБ на доставчици на платежни услуги (ДПУ) от 13.11.2026“,
 // https://www.bnb.bg/RegistersAndServices/RSBAEAndBIC/index.htm, read on 01.12.2026. The name is the one of the register
-// without the legal form and the branch („Банка ДСК АД“ is „Банка ДСК“), as the screen shows it (INV-92 К3).
+// without the legal form and the branch („Банка ДСК АД“ is „Банка ДСК“), as the screen shows it.
 export const BG_BANKS: Readonly<Record<string, string>> = {
   BGUS: 'Българо-американска кредитна банка',
   BIGK: 'Бигбанк',
@@ -84,7 +84,7 @@ export function bgBankCodeOf(iban: string): string | null {
   return iban.startsWith('BG') && isValidIban(iban) ? iban.slice(4, 8) : null;
 }
 
-/** The bank of a valid Bulgarian IBAN by its code; null for a foreign IBAN or a code the register does not know (К11). */
+/** The bank of a valid Bulgarian IBAN by its code; null for a foreign IBAN or a code the register does not know. */
 export function bankNameOfIban(iban: string): string | null {
   const code = bgBankCodeOf(iban);
   return code === null ? null : (BG_BANKS[code] ?? null);

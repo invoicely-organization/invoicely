@@ -1,5 +1,5 @@
-// The reference tables against their files (ADR-006 §4: "CI прилага всички миграции върху празна база и сравнява
-// справочните таблици с файловете"), on a migrated database:
+// The reference tables against their files, on a migrated database (CI applies every migration to an empty database
+// and compares the reference tables with the files):
 //   pnpm --filter @invoicely/db run check:reference [dir]
 // with MIGRATIONS_DATABASE_URL (or DATABASE_URL). dir holds one <table>.json per reference table (default:
 // packages/db/reference): a JSON array of rows, keys = the columns except created_at, values as to_jsonb gives them.

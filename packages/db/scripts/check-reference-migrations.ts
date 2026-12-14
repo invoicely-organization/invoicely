@@ -1,5 +1,5 @@
-// The static check of the migrations on reference tables (ADR-006 §4: "Статична проверка отказва миграция с UPDATE или
-// DELETE върху справочна таблица извън двете позволени колони"):
+// The static check of the migrations on reference tables: a migration with an UPDATE or DELETE on a reference table
+// outside the two allowed columns is refused:
 //   pnpm --filter @invoicely/db run check:reference-migrations [dir]
 // checks every *.sql file in dir (default: packages/db/migrations). A migration is refused, by name, when it deletes or
 // truncates rows of a reference table, turns its triggers off, or updates a column other than valid_to and
@@ -68,13 +68,13 @@ function refusedStatements(sql: string): string[] {
   for (const statement of stripComments(sql).split(';')) {
     for (const { re, what } of REFUSED) {
       const m = re.exec(statement);
-      if (m !== null) found.push(`${what} on app.${m[1] ?? '?'}: a reference row is never deleted (ADR-006 §2, §4)`);
+      if (m !== null) found.push(`${what} on app.${m[1] ?? '?'}: a reference row is never deleted`);
     }
     const u = UPDATE_RE.exec(statement);
     if (u !== null) {
       const other = setColumns(u[2] ?? '').filter((c) => !ALLOWED.has(c));
       if (other.length > 0) {
-        found.push(`UPDATE of ${other.join(', ')} on app.${u[1] ?? '?'}: only ${[...ALLOWED].join(' and ')} may be set (ADR-006 §2, §4)`);
+        found.push(`UPDATE of ${other.join(', ')} on app.${u[1] ?? '?'}: only ${[...ALLOWED].join(' and ')} may be set`);
       }
     }
   }

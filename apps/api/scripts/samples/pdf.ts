@@ -1,11 +1,11 @@
 // The PDF samples, made with pdfkit and the embedded Cyrillic font. Every text is placed at a fixed position without
-// line breaks, so a document is always one page, and the footer is drawn last (К10: it is the last text of the page).
+// line breaks, so a document is always one page, and the footer is drawn last: it is the last text of the page.
 import PDFDocument from 'pdfkit';
 import { FOOTER, type InvoiceSample, type SampleFonts } from './data.ts';
 import { formatCents, formatRateBp } from '@invoicely/domain/money';
 import { formatDate } from './format.ts';
 
-// К2: the creation date of every PDF is fixed; with it the file id pdfkit derives is fixed too.
+// The creation date of every PDF is fixed; with it the file id pdfkit derives is fixed too.
 const CREATION_DATE = new Date(Date.UTC(2026, 11, 1, 0, 0, 0));
 
 const LEFT = 50;
@@ -211,7 +211,7 @@ export async function invoicePdf(sample: InvoiceSample, fonts: SampleFonts): Pro
     at(doc, l.note, LEFT, y, 10);
   }
 
-  // К10: най-долу, the last text of the page.
+  // At the bottom: the last text of the page.
   at(doc, FOOTER, LEFT, FOOTER_Y, 8, WIDTH, 'center');
   doc.end();
   return done;

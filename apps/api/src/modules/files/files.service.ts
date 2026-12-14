@@ -16,7 +16,7 @@ export interface FileToStore {
   readonly originalName: string;
 }
 
-// The files of a company (INV-125; ADR-003 §6): the only writer of `files` (ADR-011) and the only user of the storage.
+// The files of a company: the only writer of `files` (ADR-0004) and the only user of the storage.
 @Injectable()
 export class FilesService {
   constructor(
@@ -25,20 +25,20 @@ export class FilesService {
     @Inject(FILE_STORAGE) private readonly storage: FileStorage,
   ) {}
 
-  // Whether files can be kept: false when the api has no access to Storage (INV-228 К10).
+  // Whether files can be kept: false when the api has no access to Storage.
   get canStore(): boolean {
     return this.storage.configured;
   }
 
   // Keeps a file of the company of `tx`: the bytes in the storage under "{companyId}/{sha256}", the row in the
-  // transaction of the caller. The same bytes a second time give the first record (К2). The bytes go first: when the
-  // storage fails, no row is written (К3); when the transaction is rolled back after it, the bytes stay in the storage
+  // transaction of the caller. The same bytes a second time give the first record. The bytes go first: when the
+  // storage fails, no row is written; when the transaction is rolled back after it, the bytes stay in the storage
   // without a row, and the next store of the same file finds them under the same path.
   async store(tx: CompanyTx, file: FileToStore): Promise<StoredFile> {
     return this.keep(tx, file, tx.userId);
   }
 
-  // The same for a job of the system, which has no user (INV-219: the PDF of an issued document): `createdBy` is the
+  // The same for a job of the system, which has no user (the PDF of an issued document): `createdBy` is the
   // user the job works for, the one who issued the document.
   async storeForJob(tx: SystemCompanyTx, file: FileToStore, createdBy: string): Promise<StoredFile> {
     return this.keep(tx, file, createdBy);
@@ -68,15 +68,15 @@ export class FilesService {
     return first;
   }
 
-  // GET /companies/{companyId}/files/{fileId}/download-url: a signed address of the file, valid for 5 minutes (К4). A
-  // file of another company is not found (К6). The storage is asked after the transaction: it is a network call.
+  // GET /companies/{companyId}/files/{fileId}/download-url: a signed address of the file, valid for 5 minutes. A
+  // file of another company is not found. The storage is asked after the transaction: it is a network call.
   async downloadUrl(user: AuthUser, companyId: string, fileId: string, apiOrigin: string): Promise<FileDownloadUrl> {
     const file = await this.db.withCompanyTx({ userId: user.id, companyId }, (tx) => repository.findFile(tx, fileId));
     if (file === null) throw fileNotFound();
     return this.signedUrlOf(file, apiOrigin);
   }
 
-  // A signed address of a file its owner module has already read in its own transaction (INV-219: the PDF of an issued
+  // A signed address of a file its owner module has already read in its own transaction (the PDF of an issued
   // invoice), valid for 5 minutes.
   async signedUrlOf(file: Pick<StoredFile, 'storagePath'>, apiOrigin: string): Promise<FileDownloadUrl> {
     const expiresAt = new Date(this.clock.now().getTime() + SIGNED_URL_SECONDS * 1000);

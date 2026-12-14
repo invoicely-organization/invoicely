@@ -1,4 +1,4 @@
-// The contract between apps/web and apps/api (ADR-002 "Решени въпроси" т. 1): the route registry and its bricks.
+// The contract between apps/web and apps/api: the route registry and its bricks.
 export * from './bank-accounts.ts';
 export * from './check.ts';
 export * from './companies.ts';

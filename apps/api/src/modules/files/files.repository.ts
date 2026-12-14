@@ -1,11 +1,11 @@
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
-// The transaction of a user of the company, or of a job of the system for it (INV-219: the PDF of an issued document).
+// The transaction of a user of the company, or of a job of the system for it (the PDF of an issued document).
 type FilesTx = CompanyTx | SystemCompanyTx;
 
-// The queries of module files on its table files (INV-125; ADR-003 §6; ADR-011), private to the module. RLS shows the
+// The queries of module files on its table files, private to the module. RLS shows the
 // rows of the company of the transaction only, and only to a user with an access to it; every query also names the
-// company (ADR-002 §5). A row is added and read, never changed or deleted.
+// company. A row is added and read, never changed or deleted.
 
 // A file as the other modules get it: where it is in the storage and what it is.
 export interface StoredFile {
@@ -33,7 +33,7 @@ export async function findFileBySha256(tx: FilesTx, sha256: string): Promise<Sto
 }
 
 // Adds the row of a file; null when the company already has these bytes (UNIQUE (company_id, sha256)): of two stores
-// of one file at the same time the second waits here for the first and adds nothing (INV-125 К2). `createdBy` is the
+// of one file at the same time the second waits here for the first and adds nothing. `createdBy` is the
 // user of the transaction, or the one a job works for.
 export async function insertFile(
   tx: FilesTx,

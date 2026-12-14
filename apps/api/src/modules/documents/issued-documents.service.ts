@@ -11,8 +11,8 @@ export interface IssuedDraft extends Omit<repository.DraftFields, 'docTypeCode'>
 
 export type IssuedMark = Omit<repository.IssuedFields, 'at'>;
 
-// The documents a company issues (INV-219; ADR-003 §7; ADR-009): the only writer of `documents` and `document_lines`
-// (ADR-011). Module invoicing decides what is written (the checks, the sums, the number); every method works in the
+// The documents a company issues: the only writer of `documents` and `document_lines`
+// (ADR-0004). Module invoicing decides what is written (the checks, the sums, the number); every method works in the
 // transaction of its caller, so a draft, its lines, its number and its job are one change.
 @Injectable()
 export class IssuedDocumentsService {
@@ -46,7 +46,7 @@ export class IssuedDocumentsService {
     return repository.setPdfFile(tx, documentId, fileId, this.clock.now());
   }
 
-  // The code of the kind in the VAT journals, in the version in force on the date of the tax event (ADR-006 §3).
+  // The code of the kind in the VAT journals, in the version in force on the date of the tax event.
   private async docTypeCode(tx: CompanyTx, draft: IssuedDraft): Promise<string | null> {
     return (await findDocumentKind(tx, draft.kind, draft.taxEventDate))?.napDocTypeCode ?? null;
   }

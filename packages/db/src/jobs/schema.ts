@@ -1,11 +1,10 @@
-// The table of common/jobs (ADR-011 infrastructure): `operations` (ADR-003 §19; ADR-002 §6, §8 "Дълги операции"). The
-// routes that make operations write it with their tasks. RLS, the grants, the foreign key to the company and the audit
+// The table of common/jobs: `operations`, the long operations of the API. The routes that make operations write it with their tasks. RLS, the grants, the foreign key to the company and the audit
 // trigger are in the SQL migrations.
 import { JOB_STATUSES } from '@invoicely/shared';
 import { check, index, integer, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { app, oneOf } from '../app-schema.js';
 
-// "Операция" (Речник): one long operation that was asked for. Its id is the `jobId` of the API; pg-boss cleans its own
+// An operation: one long operation that was asked for. Its id is the `jobId` of the API; pg-boss cleans its own
 // jobs, the operation stays, so its status is read from here. `requested_by` is empty for one the system started.
 // company_id points to app.companies (module companies); the foreign key is in the migration, so this schema does not
 // import the tables of a module.

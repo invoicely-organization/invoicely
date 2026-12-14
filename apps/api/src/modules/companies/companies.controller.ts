@@ -17,8 +17,8 @@ import { ZodValidationPipe } from '../../common/validation/index.js';
 import { CompanyAccessGuard } from '../workspaces/index.js';
 import { type CompanyChange, type CompanyView, CompaniesService, type EikLookup } from './companies.service.js';
 
-// The input of the routes of companies (ADR-002 §9) is checked by their schemas of the registry of packages/shared
-// (companies.ts; INV-222).
+// The input of the routes of companies is checked by their schemas of the registry of packages/shared
+// (companies.ts).
 const eikParams = z.object({ eik: z.string().trim() });
 
 type UpdateBody = CompanyChanges;
@@ -42,7 +42,7 @@ function changedFields(b: UpdateBody): CompanyChange {
   };
 }
 
-// Thin handlers (ADR-002 §3): check the input, call CompaniesService, return its answer.
+// Thin handlers: check the input, call CompaniesService, return its answer.
 @Controller()
 export class CompaniesController {
   constructor(private readonly companies: CompaniesService) {}
@@ -57,7 +57,7 @@ export class CompaniesController {
     return this.companies.list(user, params.workspaceId, query);
   }
 
-  // POST /api/v1/workspaces/{workspaceId}/companies with Idempotency-Key (ADR-002 §8, §9): 201 with the company.
+  // POST /api/v1/workspaces/{workspaceId}/companies with Idempotency-Key: 201 with the company.
   @Post('workspaces/:workspaceId/companies')
   create(
     @CurrentUser() user: AuthUser,
@@ -90,7 +90,7 @@ export class CompaniesController {
     );
   }
 
-  // GET /api/v1/companies/{companyId} (ADR-002 §9): only with an access to the company (the guard; else 403).
+  // GET /api/v1/companies/{companyId}: only with an access to the company (the guard; else 403).
   @Get('companies/:companyId')
   @UseGuards(CompanyAccessGuard)
   get(
@@ -100,7 +100,7 @@ export class CompaniesController {
     return this.companies.get(user, params.companyId);
   }
 
-  // PATCH /api/v1/companies/{companyId} with the changed fields and { version } (ADR-002 §8).
+  // PATCH /api/v1/companies/{companyId} with the changed fields and { version }.
   @Patch('companies/:companyId')
   @UseGuards(CompanyAccessGuard)
   update(
@@ -111,7 +111,7 @@ export class CompaniesController {
     return this.companies.update(user, params.companyId, { fields: changedFields(body), version: body.version });
   }
 
-  // GET /api/v1/registry/eik/{eik} (ADR-002 §9): the check digit and the data of VIES.
+  // GET /api/v1/registry/eik/{eik}: the check digit and the data of VIES.
   @Get('registry/eik/:eik')
   lookupEik(@Param(new ZodValidationPipe(eikParams)) params: z.infer<typeof eikParams>): Promise<EikLookup> {
     return this.companies.lookupEik(params.eik);

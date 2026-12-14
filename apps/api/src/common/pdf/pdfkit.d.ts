@@ -1,5 +1,5 @@
-// The part of pdfkit (a dependency of apps/api since INV-106) that the api and the sample generator use: the PDF of an
-// issued invoice (modules/invoicing, INV-219) and scripts/samples. pdfkit ships no types and @types/pdfkit is not a
+// The part of pdfkit (a dependency of apps/api) that the api and the sample generator use: the PDF of an
+// issued invoice (modules/invoicing) and scripts/samples. pdfkit ships no types and @types/pdfkit is not a
 // dependency, so only what is called is declared.
 declare module 'pdfkit' {
   interface PDFDocumentOptions {

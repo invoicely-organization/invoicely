@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import type { ApiRoute } from './route.ts';
 
-// GET /registry/eik/{eik} (INV-82; ADR-002 §9 "Фирми": "контролна цифра и данните от VIES"; outside the company, ADR-002
-// §9). INV-132 describes it here as the api of INV-82 answers, unchanged, so the forms of a company and of a counterparty
-// get a generated hook for it. The api waits for VIES at most 5 seconds; VIES that does not answer is `unavailable`,
-// not an error.
+// GET /registry/eik/{eik}: the check digit of an ЕИК and what VIES knows about it, outside any company. It is in the
+// contract so the forms of a company and of a counterparty get a generated hook for it. The api waits for VIES at most
+// 5 seconds; VIES that does not answer is `unavailable`, not an error.
 
 // What VIES knows about the Bulgarian VAT number of the ЕИК: found, with the name and the address it gives (null when
 // it gives none); not found; or no answer.

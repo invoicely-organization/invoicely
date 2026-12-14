@@ -1,10 +1,10 @@
-// INV-82 К1: the check digits of an ЕИК and the VAT number built from it.
+// The check digits of an ЕИК and the VAT number built from it.
 import { describe, expect, test } from 'vitest';
 import * as shared from '@invoicely/shared';
 import { isValidEik, vatNumberOf } from './index.js';
 
 describe('isValidEik', () => {
-  test('К1: 175074752 is valid and 175074753, with the wrong check digit, is not', () => {
+  test('175074752 is valid and 175074753, with the wrong check digit, is not', () => {
     expect(isValidEik('175074752')).toBe(true);
     expect(isValidEik('175074753')).toBe(false);
   });
@@ -37,7 +37,7 @@ test('vatNumberOf: BG plus the ЕИК', () => {
   expect(vatNumberOf('175074752')).toBe('BG175074752');
 });
 
-// INV-132 Agent notes: the check of the ЕИК moved to packages/shared, so the web and the api check the same way; this
+// The check of the ЕИК lives in packages/shared, so the web and the api check the same way; this
 // place calls it, and there is no second check.
 test('the check of the ЕИК and the VAT number are the functions of packages/shared', () => {
   expect(isValidEik).toBe(shared.isValidEik);

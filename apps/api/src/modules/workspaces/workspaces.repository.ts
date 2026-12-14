@@ -2,7 +2,7 @@ import type { WorkspaceMemberRole } from '@invoicely/shared';
 import type { CompanyAccessRole, InvitationRole } from '@invoicely/db/workspaces';
 import type { WorkspaceTx } from '../../common/db/index.js';
 
-// The queries of module workspaces on its tables (ADR-011), private to the module. Every query runs in the transaction
+// The queries of module workspaces on its tables, private to the module (ADR-0004). Every query runs in the transaction
 // of withWorkspaceTx, so RLS shows only the user himself and the workspaces he is a member of.
 
 export interface UserRow {
@@ -27,7 +27,7 @@ export interface WorkspaceRow {
 }
 
 // Two requests of one user that would both register him (a double click, a retry, two in parallel) wait for each
-// other here, until the end of the first transaction (К7).
+// other here, until the end of the first transaction.
 export async function lockRegistration(tx: WorkspaceTx): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtextextended('app.registration:' || $1, 0))", [tx.userId]);
 }
@@ -67,7 +67,7 @@ export async function insertMember(
   );
 }
 
-// The open workspaces of the user with his role in each (a closed one is not shown; ADR-004).
+// The open workspaces of the user with his role in each (a closed one is not shown).
 export async function memberWorkspaces(tx: WorkspaceTx): Promise<MemberWorkspaceRow[]> {
   return tx.query<MemberWorkspaceRow>(
     `select w.id::text as id, w.name, m.role
@@ -92,7 +92,7 @@ export async function findWorkspace(tx: WorkspaceTx, workspaceId: string): Promi
 }
 
 // The members of the workspace who get an access to a new company: the creator and every member with "всички фирми"
-// (ADR-004 "Регистрация и фирми" т. 3; in v1 every member).
+// (in v1 every member).
 export async function membersForNewCompany(tx: WorkspaceTx, workspaceId: string): Promise<string[]> {
   const rows = await tx.query<{ userId: string }>(
     `select user_id::text as "userId" from app.workspace_members
@@ -115,7 +115,7 @@ export async function insertCompanyAccess(
   );
 }
 
-// Renames the workspace when its version is still `version` (ADR-003 §1: every change raises the version by 1); false
+// Renames the workspace when its version is still `version` (every change raises the version by 1); false
 // when the version is another one or the workspace is not the user's.
 export async function renameWorkspace(
   tx: WorkspaceTx,
@@ -131,7 +131,7 @@ export async function renameWorkspace(
   return rows.length === 1;
 }
 
-// The team (INV-85). ----------------------------------------------------------------------------------------------
+// The team. -------------------------------------------------------------------------------------------------------
 
 // Whether the user is a member of an open workspace, or has an active access to a company (an owner of a company).
 export async function hasWorkspaceOrAccess(tx: WorkspaceTx): Promise<boolean> {
@@ -277,7 +277,7 @@ export async function invitationByTokenHash(tx: WorkspaceTx, tokenHash: string):
 }
 
 // Whether the company is one of the workspace and the user has an active accountant access to it: only then he invites
-// its owner (ADR-004 "Роли": "Кани собственик на фирма").
+// its owner.
 export async function isAccountantOfWorkspaceCompany(
   tx: WorkspaceTx,
   workspaceId: string,
@@ -294,7 +294,7 @@ export async function isAccountantOfWorkspaceCompany(
 }
 
 // The companies of the workspace, for a member of it (app.workspace_company_ids: a new member has no access to them
-// yet, so he reads them through the function; ADR-004 "Регистрация и фирми" т. 4).
+// yet, so he reads them through the function).
 export async function workspaceCompanyIds(tx: WorkspaceTx, workspaceId: string): Promise<string[]> {
   const rows = await tx.query<{ companyId: string }>(
     'select c::text as "companyId" from app.workspace_company_ids($1) as c order by 1',
@@ -310,8 +310,8 @@ export interface OwnWorkspaceRow {
   readonly openInvitations: number;
 }
 
-// The other open workspaces of the user, with what makes one not empty (ADR-004 "Регистрация и фирми" т. 5: no
-// companies, no other members and no pending invitations at `now`).
+// The other open workspaces of the user, with what makes one not empty (empty means no companies, no
+// other members and no pending invitations at `now`).
 export async function otherOwnWorkspaces(tx: WorkspaceTx, exceptWorkspaceId: string, now: Date): Promise<OwnWorkspaceRow[]> {
   return tx.query<OwnWorkspaceRow>(
     `select w.id::text as id,
@@ -349,8 +349,8 @@ export async function markInvitationAccepted(tx: WorkspaceTx, invitationId: stri
   return rows.length === 1;
 }
 
-// Takes away every active access of a user to the companies of the workspace (ADR-004: "отнемането попълва
-// revoked_at"; the audit keeps who and when).
+// Takes away every active access of a user to the companies of the workspace (the access row stays, with
+// revoked_at set; the audit keeps who and when).
 export async function revokeAccess(tx: WorkspaceTx, workspaceId: string, userId: string, at: Date): Promise<void> {
   await tx.query(
     `update app.company_access

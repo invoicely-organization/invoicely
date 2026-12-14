@@ -13,12 +13,12 @@ import { CompanyAccessGuard } from '../workspaces/index.js';
 import { InvoicingService } from './invoicing.service.js';
 
 // The addresses of the routes listSequences and setSequenceStartNumber of the registry
-// (packages/shared/src/api/sequences.ts; ADR-002 §9).
+// (packages/shared/src/api/sequences.ts).
 const LIST = 'companies/:companyId/sequences';
 
-// Thin handlers (ADR-002 §3): check the input by the schemas of the registry, call InvoicingService, return its answer.
+// Thin handlers: check the input by the schemas of the registry, call InvoicingService, return its answer.
 // Every route needs an access to the company, and the setting of a start number the role `accountant` (the guard; else
-// 403, К10).
+// 403).
 @Controller()
 @UseGuards(CompanyAccessGuard)
 export class InvoicingController {

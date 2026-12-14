@@ -15,7 +15,7 @@ import { SupabaseJwtVerifier } from './supabase-jwt.verifier.js';
 
 const BEARER = /^Bearer\s+(\S+)$/i;
 
-// Global guard: every route needs a valid Supabase JWT unless it is marked @Public(). ADR-002 "3. Модули": the path of
+// Global guard: every route needs a valid Supabase JWT unless it is marked @Public(). The path of
 // a request starts with the JWT check.
 @Injectable()
 export class AuthGuard implements CanActivate {

@@ -3,7 +3,7 @@ import PDFDocument from 'pdfkit';
 import { formatCents, formatRateBp } from '@invoicely/domain/money';
 import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, UNITS, type UnitCode, bgDate } from '@invoicely/shared';
 
-// The PDF of an issued invoice (INV-219 К6; ЗДДС чл. 114, ал. 1: what an invoice carries), drawn with pdfkit and the
+// The PDF of an issued invoice (ЗДДС чл. 114, ал. 1: what an invoice carries), drawn with pdfkit and the
 // embedded Cyrillic font of apps/api/assets/fonts. Only the layout is here: every sum comes ready, in cents.
 
 export interface InvoicePdfLine {

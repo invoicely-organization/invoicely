@@ -1,10 +1,10 @@
 import type { SequenceKind } from '@invoicely/shared';
 import type { CompanyTx } from '../../common/db/index.js';
 
-// The queries of module invoicing on its tables number_sequences and issued_numbers (INV-162; ADR-009; ADR-011),
+// The queries of module invoicing on its tables number_sequences and issued_numbers,
 // private to the module. RLS shows the rows of the company of the transaction only, and only to a user with an access
-// to it; every query also names the company (ADR-002 §5). A number is a whole number in the database and text with
-// leading zeros outside it, made here by the width of its sequence (ADR-009 §1).
+// to it; every query also names the company. A number is a whole number in the database and text with
+// leading zeros outside it, made here by the width of its sequence.
 
 // A sequence as stored, with the numbers its answer needs.
 export interface SequenceRow {
@@ -16,7 +16,7 @@ export interface SequenceRow {
   readonly afterCounter: string;
   // The largest number of the sequence in issued_numbers; null when it knows none.
   readonly largestKnown: string | null;
-  // The document of the largest number; null when it knows none or the number has no document here (INV-226 К18).
+  // The document of the largest number; null when it knows none or the number has no document here.
   readonly largestKnownDocumentId: string | null;
   // The number after the largest known one; the first number when it knows none.
   readonly afterLargestKnown: string;
@@ -34,7 +34,7 @@ const SELECT = `select s.id::text as id, s.kind, s.version, s.start_number_set_a
   ) m on true`;
 
 // The setting of the start number of one sequence waits here for the one before it, until the end of its transaction:
-// of two at the same time the second sees the number the first one set (INV-162 К3). The sequence may have no row yet,
+// of two at the same time the second sees the number the first one set. The sequence may have no row yet,
 // so there is no row to lock.
 export async function lockSequence(tx: CompanyTx, kind: SequenceKind): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtextextended('app.number_sequence:' || $1 || ':' || $2, 0))", [tx.companyId, kind]);
@@ -50,7 +50,7 @@ export async function findSequence(tx: CompanyTx, kind: SequenceKind): Promise<S
 }
 
 // The row of a sequence that had none, with its start number set: the counter is the start number minus one, so the
-// first document gets the start number (INV-162 К2). A sequence with no row is version 1, and this is its first change.
+// first document gets the start number. A sequence with no row is version 1, and this is its first change.
 export async function insertStartedSequence(
   tx: CompanyTx,
   sequence: { id: string; kind: SequenceKind; startNumber: number; at: Date },
@@ -79,9 +79,10 @@ export async function startSequence(
   return rows.length === 1;
 }
 
-// Takes the next number of the sequence (ADR-009 §2): the UPDATE locks the row until the end of the transaction, so
-// two takes at once get different numbers, and a transaction that fails gives its number back. Not SELECT MAX + 1 and
-// not a SEQUENCE of Postgres (ADR-009 "Отхвърлени варианти"). Null when the sequence has no start number.
+// Takes the next number of the sequence: the UPDATE locks the row until the end of the transaction, so
+// two takes at once get different numbers, and a transaction that fails gives its number back. Not SELECT MAX + 1
+// (two takes at once would get the same number) and not a SEQUENCE of Postgres (it does not give a number back).
+// Null when the sequence has no start number.
 export async function takeNextNumber(tx: CompanyTx, kind: SequenceKind, at: Date): Promise<string | null> {
   const rows = await tx.query<{ number: string }>(
     `update app.number_sequences
@@ -93,7 +94,7 @@ export async function takeNextNumber(tx: CompanyTx, kind: SequenceKind, at: Date
   return rows[0]?.number ?? null;
 }
 
-// Takes the number `number` written in a document (ADR-009 §4, the decision of 09.12.2026; INV-226 К13–К16): only
+// Takes the number `number` written in a document: only
 // forward, so the counter becomes `number` when it is below it. A number after a gap is taken; the missing numbers
 // may be of another program. Under the lock of the row, as takeNextNumber: of two documents with the same number at
 // once the second finds the counter at it. Null when the counter is at `number` or above, or the sequence has no start
@@ -109,7 +110,7 @@ export async function takeNumberAfterLast(tx: CompanyTx, kind: SequenceKind, num
   return rows[0]?.number ?? null;
 }
 
-// The number a document of the platform took, with its document (ADR-009 §1): a row that is never deleted.
+// The number a document of the platform took, with its document: a row that is never deleted.
 export async function insertIssuedNumber(
   tx: CompanyTx,
   issued: { id: string; kind: SequenceKind; number: string; documentId: string; at: Date },
@@ -138,7 +139,7 @@ export async function findLargestIssued(
   return rows[0] ?? null;
 }
 
-// The event of the audit for a start number (ADR-003 §19; INV-162 К11): the sequence and the number as the user gave
+// The event of the audit for a start number: the sequence and the number as the user gave
 // it. The row change of the trigger holds the counter, which is the start number minus one.
 export async function recordStartNumberSet(
   tx: CompanyTx,

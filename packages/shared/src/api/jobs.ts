@@ -3,10 +3,9 @@ import { DOCUMENT_STATUSES } from '../enums.ts';
 import { companyParamsSchema, momentSchema, uuidSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
-// The status of a long operation (ADR-002 §8 "Дълги операции"; the `operations` of common/jobs, ADR-003 §19). A route
-// that answers 202 with a `jobId` adds the form of its `result` here.
+// The status of a long operation (the `operations` of common/jobs). A route that answers 202 with a `jobId` adds the form of its `result` here.
 
-// The status of an operation (ADR-003 §19 `operations.status`).
+// The status of an operation (`operations.status`).
 export const JOB_STATUSES = ['queued', 'running', 'succeeded', 'failed'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
@@ -14,15 +13,14 @@ export type JobStatus = (typeof JOB_STATUSES)[number];
 export const jobProgressSchema = z.object({ done: z.int().min(0), total: z.int().min(0) });
 export type JobProgress = z.infer<typeof jobProgressSchema>;
 
-// The result of the extraction of a document (POST /documents, INV-133): the document and its status after it.
+// The result of the extraction of a document: the document and its status after it.
 export const extractionResultSchema = z.object({
   documentId: uuidSchema,
   documentStatus: z.enum(DOCUMENT_STATUSES),
 });
 export type ExtractionResult = z.infer<typeof extractionResultSchema>;
 
-// The result of the refresh of a company (POST /companies/{companyId}/refresh, INV-86): the new time of
-// company_states.refreshed_at, the "Последна проверка" of the screen.
+// The result of the refresh of a company: the time of its last check.
 export const refreshResultSchema = z.object({ refreshedAt: momentSchema });
 export type RefreshResult = z.infer<typeof refreshResultSchema>;
 
@@ -32,7 +30,7 @@ export type RefreshResult = z.infer<typeof refreshResultSchema>;
 export const jobResultSchema = z.union([extractionResultSchema, refreshResultSchema]);
 export type JobResult = z.infer<typeof jobResultSchema>;
 
-// The error of a failed operation: a code and a message in Bulgarian, as in the error answers (ADR-002 §8).
+// The error of a failed operation: a code and a message in Bulgarian, as in the error answers.
 export const jobErrorSchema = z.object({ code: z.string(), message: z.string() });
 export type JobError = z.infer<typeof jobErrorSchema>;
 
@@ -47,7 +45,7 @@ export type Job = z.infer<typeof jobSchema>;
 
 export const jobParamsSchema = companyParamsSchema.extend({ jobId: uuidSchema });
 
-// The status of one operation of the company; the screen polls it (ADR-001 §11).
+// The status of one operation of the company; the screen polls it.
 export const getJob = {
   name: 'getJob',
   method: 'GET',

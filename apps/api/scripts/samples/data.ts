@@ -1,6 +1,6 @@
-// The ten sample documents of INV-118, the one source of both the files and samples.json. The numbers, dates, sums and
-// names are binding (the E2E scenarios of M3 and the criteria of the other M3 tasks are written on them): never change
-// them. The EIKs are made up, with a valid check digit; the addresses are „ул. „Тестова““ with a number.
+// The ten sample documents, the one source of both the files and samples.json. The numbers, dates, sums and names are
+// binding (the tests of the scanning are written on them): never change them. The EIKs are made up, with a valid check
+// digit; the addresses are „ул. „Тестова““ with a number.
 import type { ReadableSample, SampleLine, SampleParty, SampleSupplier } from './schema.ts';
 
 // A party as the document prints it: the values of samples.json plus the address.
@@ -40,7 +40,7 @@ export type SampleFonts = { regular: string; bold: string };
 
 export const FOOTER ='Примерен документ за тестове. Данните са измислени.';
 
-// The company of the samples (seed „Кантора Документи“ of the E2E document of M3).
+// The company of the samples.
 const PRIMERNA: PrintedSupplier = {
   name: 'Примерна Фирма ЕООД',
   eik: '999000113',
@@ -269,7 +269,7 @@ export const SAMPLES: SampleDocument[] = [
     },
   },
   {
-    // ADR-003 §7: the printed totals lead. VAT per line on the gross prices gives 4,66; computed from the total it
+    // The printed totals lead. VAT per line on the gross prices gives 4,66; computed from the total it
     // would be 4,65.
     layout: 'receipt',
     file: 'kasov-bon.png',

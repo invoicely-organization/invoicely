@@ -21,8 +21,7 @@ import {
 } from './queues.js';
 
 export interface JobsOptions {
-  // The address of the database for pg-boss: the session pooler, port 5432, never the transaction pooler
-  // (ADR-013 "Връзката към базата").
+  // The address of the database for pg-boss: the session pooler, port 5432, never the transaction pooler.
   readonly databaseUrl: string;
   // This process takes the jobs (JOBS_ENABLED). Sending does not depend on it.
   readonly enabled: boolean;
@@ -31,21 +30,21 @@ export interface JobsOptions {
 }
 
 // The transaction of the change that sends a job: the job is written in it, so a change that is rolled back leaves no
-// job, and a committed one never lacks it (ADR-002 §6).
+// job, and a committed one never lacks it.
 export interface JobTx {
   readonly companyId: string;
   query<R extends QueryResultRow>(text: string, values?: readonly unknown[]): Promise<R[]>;
 }
 
-// What the handler of a queue gets: the identifiers the job carries (ADR-002 §6: a job carries identifiers, not data).
+// What the handler of a queue gets: the identifiers the job carries (a job carries identifiers, not data).
 export interface TakenJob {
   readonly id: string;
   readonly data: unknown;
 }
-// A handler may give back the result of its operation (ADR-002 §8: `result` of GET /companies/{companyId}/jobs/{jobId}).
+// A handler may give back the result of its operation (`result` of GET /companies/{companyId}/jobs/{jobId}).
 export type JobHandler = (job: TakenJob) => Promise<unknown>;
 
-// A job carries identifiers only (ADR-002 §6); they are read with the schemas of the contract (packages/shared).
+// A job carries identifiers only; they are read with the schemas of the contract (packages/shared).
 const jobCompanySchema = z.object({ companyId: uuidSchema });
 // The job of a long operation also carries the id of its operation (the jobId of the api).
 const operationJobSchema = z.object({ companyId: uuidSchema, operationId: uuidSchema });
@@ -77,7 +76,7 @@ export function dailyJobId(queue: string, today: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
-// pg-boss in the process of the api (ADR-002 §3 `common/jobs`, §6; ADR-013 "В разработката"). Every process sends
+// pg-boss in the process of the api. Every process sends
 // jobs; the one with `enabled` also takes them. A module gives the handler of each of its queues with `register`
 // (common never imports a module), and main.ts calls `start` before the api takes requests and `stop` on SIGTERM.
 @Injectable()
@@ -94,7 +93,7 @@ export class Jobs {
     private readonly clock: Clock,
   ) {}
 
-  // The handler of a queue, given by its owner (ADR-011) before `start`.
+  // The handler of a queue, given by its owner before `start`.
   register(queue: QueueName, handler: JobHandler): void {
     if (this.handlers.has(queue)) throw new Error(`The queue ${queue} already has a handler`);
     this.handlers.set(queue, handler);
@@ -105,7 +104,7 @@ export class Jobs {
   // the api.
   async start(): Promise<void> {
     const { enabled } = this.options;
-    // Every queue has its owner's handler before the jobs start (ADR-011): a queue nobody takes would only fill up.
+    // Every queue has its owner's handler before the jobs start: a queue nobody takes would only fill up.
     const unhandled = (Object.keys(QUEUES) as QueueName[]).filter((queue) => !this.handlers.has(queue));
     if (enabled && unhandled.length > 0) throw new Error(`No handler for the queues ${unhandled.join(', ')}`);
     const boss = new PgBoss({
@@ -127,12 +126,12 @@ export class Jobs {
     this.boss = boss;
     if (!enabled) return;
 
-    // By the clock, for a process that does not sleep (a paid plan, ADR-013). The start itself sends nothing, and a run
-    // missed while the api slept is not sent at the start either (INV-221 т. 5): the work of the day starts at the first
+    // By the clock, for a process that does not sleep (a paid plan). The start itself sends nothing, and a run
+    // missed while the api slept is not sent at the start either: the work of the day starts at the first
     // login of the day (DailyWork, `sendDaily`).
     for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron, null, { tz: SCHEDULE_TIME_ZONE });
     // A worker takes up to JOBS_BATCH_SIZE jobs with one question and asks again at once while it gets a full batch: the
-    // work of the day of a workspace with hundreds of companies (INV-221) is over in seconds and holds no other company.
+    // work of the day of a workspace with hundreds of companies is over in seconds and holds no other company.
     // The jobs of a batch run one after another and each has its own outcome: one that failed is tried again by its
     // queue's settings, the others are done.
     for (const [queue, handler] of this.handlers) {
@@ -157,7 +156,7 @@ export class Jobs {
               }
               outcomes.push({ id: job.id, status: 'completed' });
             } catch (error) {
-              // INV-86 К13: after the last attempt the operation is failed; before it, the job runs again.
+              // After the last attempt the operation is failed; before it, the job runs again.
               try {
                 if (op !== null && isLastAttempt(job.retryCount, QUEUES[queue].retryLimit)) await this.failOperation(job.data);
               } catch (failError) {
@@ -181,7 +180,7 @@ export class Jobs {
     jobLog.log({ event: 'jobs.started', message: 'Background jobs started', queues: [...this.handlers.keys()] });
   }
 
-  // ADR-013 "Спиране без загуба": takes no new job, waits for the running ones and closes the connections. A job that
+  // Takes no new job, waits for the running ones and closes the connections. A job that
   // is still cut off runs again after its limit; the handlers are idempotent.
   async stop(): Promise<void> {
     const boss = this.boss;
@@ -191,7 +190,7 @@ export class Jobs {
     if (this.options.enabled) jobLog.log({ event: 'jobs.stopped', message: 'Background jobs stopped' });
   }
 
-  // The work of the day of the whole server (INV-221 т. 4): one jobs.cleanup and one audit.partitions for `today` (a
+  // The work of the day of the whole server: one jobs.cleanup and one audit.partitions for `today` (a
   // day in Sofia time), whoever asks first. The id of the job is made of the queue and the day, so a second send of
   // the day, also by another process or after a restart, adds nothing (pg-boss keeps a finished job for days).
   async sendDaily(today: string): Promise<void> {
@@ -201,9 +200,9 @@ export class Jobs {
     this.dailySent = today;
   }
 
-  // The PDF of the issued document `documentId` of the company of `tx` (INV-219; ADR-009 §2 "PDF се прави след
-  // commit"), sent in the transaction of the issuing: a document that is not issued leaves no job. The job carries
-  // only the two ids (ADR-002 §6 правило 1).
+  // The PDF of the issued document `documentId` of the company of `tx` , made after
+  // the commit and sent in the transaction of the issuing: a document that is not issued leaves no job. The job carries
+  // only the two ids.
   async enqueueDocumentPdf(tx: JobTx, documentId: string): Promise<void> {
     const data: DocumentPdfData = { companyId: tx.companyId, documentId };
     await this.started().send('invoicing.pdf', data, {
@@ -211,7 +210,7 @@ export class Jobs {
     });
   }
 
-  // A failed attempt of a job of a long operation, the last one: the operation shows the error of its kind (ADR-001 §11).
+  // A failed attempt of a job of a long operation, the last one: the operation shows the error of its kind.
   private async failOperation(data: unknown): Promise<void> {
     const op = operationOf(data);
     if (op === null) return;

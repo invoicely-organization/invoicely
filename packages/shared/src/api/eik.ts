@@ -1,5 +1,5 @@
-// The ЕИК (BULSTAT) and the Bulgarian VAT number built from it (INV-82; moved here by INV-132, so the web, the api and
-// the schemas of the contract check one way). packages/domain/vat calls these; there is no second check.
+// The ЕИК (BULSTAT) and the Bulgarian VAT number built from it, here so the web, the api and the schemas of the
+// contract check them one way. packages/domain/vat calls these; there is no second check.
 
 // The 9 digits of a company's ЕИК (BULSTAT), or 13 for a branch: the first 9 are the company's own.
 export const EIK_FORMAT = /^\d{9}(\d{4})?$/;

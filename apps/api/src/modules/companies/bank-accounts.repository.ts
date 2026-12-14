@@ -1,7 +1,7 @@
 import type { Currency } from '@invoicely/shared';
 import type { CompanyTx } from '../../common/db/index.js';
 
-// The queries of module companies on its table bank_accounts (INV-92; ADR-003 §3; ADR-011), private to the module. RLS
+// The queries of module companies on its table bank_accounts, private to the module. RLS
 // shows the rows of the company of the transaction only, and only to a user with an access to it.
 
 export interface BankAccountRow {
@@ -24,12 +24,12 @@ const COLUMNS = `b.id::text as id, b.iban, b.bank_code as "bankCode", b.bank_nam
   (select u.full_name from app.users u where u.id = coalesce(b.updated_by, b.created_by)) as "updatedByName"`;
 
 // Every change of the bank accounts of one company waits here for the one before it, until the end of its transaction:
-// of two "по подразбиране" at once the second sees the first (К6), and two first accounts are not both the default.
+// of two "по подразбиране" at once the second sees the first, and two first accounts are not both the default.
 export async function lockBankAccounts(tx: CompanyTx): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtextextended('app.bank-account:' || $1, 0))", [tx.companyId]);
 }
 
-// The oldest first (К10: the oldest becomes the default).
+// The oldest first (the oldest becomes the default).
 export async function listBankAccounts(tx: CompanyTx): Promise<BankAccountRow[]> {
   return tx.query<BankAccountRow>(
     `select ${COLUMNS} from app.bank_accounts b where b.company_id = $1 order by b.created_at, b.id`,
@@ -80,7 +80,7 @@ export async function insertBankAccount(tx: CompanyTx, row: NewBankAccountRow): 
   );
 }
 
-// The default of the company moves away from every other account (ADR-003 §1: every change raises the version by 1).
+// The default of the company moves away from every other account (every change raises the version by 1).
 export async function clearDefaultExcept(tx: CompanyTx, id: string, at: Date): Promise<void> {
   await tx.query(
     `update app.bank_accounts set is_default = false, version = version + 1, updated_at = $3, updated_by = $4
@@ -109,7 +109,7 @@ export async function deleteBankAccount(tx: CompanyTx, id: string): Promise<void
   await tx.query('delete from app.bank_accounts where company_id = $1 and id = $2', [tx.companyId, id]);
 }
 
-// After the removal of the default: the oldest of the others becomes it (К10), when there is one.
+// After the removal of the default: the oldest of the others becomes it, when there is one.
 export async function makeOldestDefault(tx: CompanyTx, at: Date): Promise<void> {
   await tx.query(
     `update app.bank_accounts set is_default = true, version = version + 1, updated_at = $2, updated_by = $3

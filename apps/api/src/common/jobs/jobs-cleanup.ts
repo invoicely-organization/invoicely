@@ -5,7 +5,7 @@ import { deleteExpiredKeys } from '../idempotency/index.js';
 import { jobLog } from './job-log.js';
 import { Jobs } from './jobs.js';
 
-// The handler of jobs.cleanup, the queue of common/jobs itself (ADR-002 §6; ADR-011 infrastructure): every night it
+// The handler of jobs.cleanup, the queue of common/jobs itself: every night it
 // deletes the idempotency keys older than 7 days. Running it twice deletes nothing more.
 @Injectable()
 export class JobsCleanup implements OnModuleInit {

@@ -6,8 +6,7 @@ import { Database } from '../db/index.js';
 export const DEPLOYED_COMMIT = Symbol('DEPLOYED_COMMIT');
 
 // Outside /api/v1 on purpose. GET /health: the process is up (liveness) and the commit it runs, so a smoke run after a
-// deploy knows the new code is there (INV-98). GET /health/ready: the database answers, 503 when it does not
-// (ADR-013 "Логове и наблюдение").
+// deploy knows the new code is there. GET /health/ready: the database answers, 503 when it does not.
 @Public()
 @Controller('health')
 export class HealthController {

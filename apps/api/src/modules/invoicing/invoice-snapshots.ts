@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, invoiceAddressOf } from '@invoicely/shared';
 import type { InvoicePdfData, InvoicePdfLine } from './invoice-pdf.js';
 
-// What an issued document keeps of its two sides (ADR-003 §7 `counterparty_snapshot`, `issuer_snapshot`): read back
+// What an issued document keeps of its two sides (`counterparty_snapshot`, `issuer_snapshot`): read back
 // from the jsonb of the document with these schemas. The snapshot of a counterparty holds more (the whole
 // CounterpartySnapshot of module counterparties); an invoice reads the part it prints.
 export const partySnapshotSchema = z.object({
@@ -56,7 +56,7 @@ export interface IssuedInvoiceRecord {
   readonly note: string | null;
 }
 
-// The data of the PDF of an issued invoice (INV-228 К9): its two sides as the snapshots kept them at „Издай“, never as
+// The data of the PDF of an issued invoice: its two sides as the snapshots kept them at „Издай“, never as
 // the company or the counterparty are now, so every download of the invoice prints the same; the VAT rows come ready.
 export function invoicePdfDataOf(document: IssuedInvoiceRecord, vatBreakdown: readonly InvoiceVatRow[]): InvoicePdfData {
   return {

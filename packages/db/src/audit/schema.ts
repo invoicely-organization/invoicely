@@ -1,5 +1,5 @@
-// The table of module audit (ADR-011): audit_log, written only by the audit trigger and app.audit_event(...) with the
-// rights of the role audit_writer (ADR-003 §19).
+// The table of module audit: audit_log, written only by the audit trigger and app.audit_event(...) with the rights of
+// the role audit_writer.
 //
 // Drizzle cannot say PARTITION BY, so drizzle-kit does not generate this table (drizzle.config.ts leaves this file
 // out): the table, its monthly parts, its policies and the functions that write it are in the hand-written migration

@@ -1,4 +1,4 @@
-// A quantity and a unit price have up to 4 decimals (numeric(18,4), ADR-003 §1): each is read as a whole number of
+// A quantity and a unit price have up to 4 decimals (numeric(18,4)): each is read as a whole number of
 // ten-thousandths.
 const DECIMALS = 4;
 const SCALE = 10n ** BigInt(DECIMALS);

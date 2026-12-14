@@ -1,6 +1,6 @@
 import type { DocumentKind } from '@invoicely/shared';
 
-// The VAT treatments of a sale (INV-115, INV-119): the codes of the rows of the reference table vat_treatments, in the
+// The VAT treatments of a sale: the codes of the rows of the reference table vat_treatments, in the
 // order a form offers them. The row carries the rate, the ground and the cells; which kind of document may carry which
 // treatment is a rule, kept here and not in a column.
 export const SALES_TREATMENT_CODES = [
@@ -54,7 +54,7 @@ export function salesTreatmentCodes(documentKind: DocumentKind, vatRegistered: b
   return registered === INVOICE_AND_NOTES ? [NOT_REGISTERED] : [];
 }
 
-// The VAT registration of a company (ADR-003 §3): from which day, and its last day when it ended.
+// The VAT registration of a company: from which day, and its last day when it ended.
 export interface VatRegistration {
   readonly vatRegisteredFrom: string | null;
   readonly vatDeregisteredAt: string | null;

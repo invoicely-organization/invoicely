@@ -1,13 +1,13 @@
-// The zod schema of samples.json (INV-118 К5): the true values of every sample document, by which the tests know what
+// The zod schema of samples.json: the true values of every sample document, by which the tests know what
 // the AI has to read. It is a fixture of apps/api, not the contract of the AI output (`ExtractionOutput` in
-// packages/shared, INV-112).
+// packages/shared).
 import { DOCUMENT_DIRECTIONS, DOCUMENT_KINDS } from '@invoicely/shared';
 import { z } from 'zod';
 
 const cents = z.number().int();
 const eik = z.string().regex(/^(\d{9})?$/, 'an EIK is 9 digits, or empty when the party has none');
 
-// The findings a sample is made to give (the codes of the checks of the documents, ADR-010).
+// The findings a sample is made to give (the codes of the checks of the documents).
 export const SAMPLE_FINDINGS = ['doc.arithmetic', 'doc.wrong-buyer', 'doc.missing-vat-number'] as const;
 
 // An identifier the document does not have is the empty string.
@@ -33,7 +33,7 @@ const lineSchema = z.strictObject({
   vatCents: cents,
 });
 
-// A document the AI can read. The totals are the printed ones (ADR-003 §7: for an incoming document they lead), so
+// A document the AI can read. The totals are the printed ones (for an expense the printed sums lead, ADR-0006), so
 // they may differ from the sum of the lines when the sample is made to.
 const readableSampleSchema = z.strictObject({
   file: z.string().min(1),

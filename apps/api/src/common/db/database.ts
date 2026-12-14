@@ -10,15 +10,15 @@ const PING_TIMEOUT_MS = 5000;
 const WORKSPACE_OF_COMPANY_SQL =
   "set_config('app.workspace_id', coalesce((select c.workspace_id::text from app.companies c where c.id = $1::uuid), ''), true)";
 
-// The client of the api to the database, as the role app_api (DATABASE_URL), through the session pooler of Supabase
-// (ADR-013 "Връзката към базата"): the readiness check, the login in the audit and the transaction of a workspace
-// (withWorkspaceTx, INV-80), the transaction of a company (withCompanyTx) and the read across the companies
-// (withWorkspaceReadTx, INV-82), and the transactions of the background jobs (withSystemCompanyTx, withSystemTx, INV-84).
+// The client of the api to the database, as the role app_api (DATABASE_URL), through the session pooler of Supabase:
+// the readiness check, the login in the audit and the transaction of a workspace (withWorkspaceTx), the transaction of
+// a company (withCompanyTx) and the read across the companies (withWorkspaceReadTx), and the transactions of the
+// background jobs (withSystemCompanyTx, withSystemTx).
 export class Database implements OnModuleDestroy {
   private readonly logger = new Logger(Database.name);
   private readonly pool: Pool;
 
-  // `poolMin` (DATABASE_POOL_MIN of common/config, INV-221 т. 6): the connections the pool keeps open after a pause, so
+  // `poolMin` (DATABASE_POOL_MIN of common/config): the connections the pool keeps open after a pause, so
   // the next request does not pay for a new one; the others close after 30 s without work.
   constructor(connectionString: string, poolMin: number) {
     this.pool = new Pool({
@@ -50,7 +50,7 @@ export class Database implements OnModuleDestroy {
     }
   }
 
-  // Writes the login of a user's session into the audit (ADR-003 §19) through app.audit_event, the only right app_api
+  // Writes the login of a user's session into the audit through app.audit_event, the only right app_api
   // has on the audit. The function writes one row per session_id, also for parallel first requests.
   async recordLogin(userId: string, sessionId: string): Promise<void> {
     await this.inTransaction(async (client) => {
@@ -62,7 +62,7 @@ export class Database implements OnModuleDestroy {
     });
   }
 
-  // ADR-002 §5: one transaction for one scenario on the level of a workspace, with the settings RLS and the audit read
+  // One transaction for one scenario on the level of a workspace, with the settings RLS and the audit read
   // (`true`: they hold only until the end of the transaction, so they never leak to another request through the pool).
   async withWorkspaceTx<T>(context: WorkspaceTxContext, work: (tx: WorkspaceTx) => Promise<T>): Promise<T> {
     const workspaceId = context.workspaceId ?? null;
@@ -77,9 +77,9 @@ export class Database implements OnModuleDestroy {
     });
   }
 
-  // ADR-002 §5: the transaction of one company. RLS shows only this company, and only with an access of the user. The
+  // The transaction of one company. RLS shows only this company, and only with an access of the user. The
   // workspace of the company goes into app.workspace_id too, so the audit of every row written here carries it, as the
-  // creation of a company does in its WorkspaceTx (ADR-003 §19 `workspace_id`; INV-92 К16, S-18). Without an access
+  // creation of a company does in its WorkspaceTx. Without an access
   // RLS gives no company and the setting stays empty.
   async withCompanyTx<T>(context: CompanyTxContext, work: (tx: CompanyTx) => Promise<T>): Promise<T> {
     return this.inTransaction(async (client) => {
@@ -88,7 +88,7 @@ export class Database implements OnModuleDestroy {
                 set_config('app.actor_kind', 'user', true), set_config('app.request_id', $3, true)`,
         [context.userId, context.companyId, context.requestId ?? ''],
       );
-      // INV-221 т. 7: the role of the user is read here, with the setting of the workspace, in the transaction of the
+      // The role of the user is read here, with the setting of the workspace, in the transaction of the
       // work: a route under /companies/{companyId} goes to the database once. Without the access the work never starts.
       const demand = pendingCompanyAccess();
       if (demand !== null && demand.companyId === context.companyId && demand.userId === context.userId) {
@@ -105,8 +105,8 @@ export class Database implements OnModuleDestroy {
     });
   }
 
-  // ADR-0005: the read across the companies of a workspace, for the list of the companies only; read only, without
-  // app.company_id.
+  // The read across the companies of a workspace (the one exception of ADR-0005), for the list of the companies
+  // only; read only, without app.company_id.
   async withWorkspaceReadTx<T>(
     context: { readonly userId: string; readonly workspaceId: string },
     work: (tx: WorkspaceReadTx) => Promise<T>,
@@ -122,7 +122,7 @@ export class Database implements OnModuleDestroy {
     });
   }
 
-  // ADR-002 §5: the transaction of a background job on one company. No user acts: the audit writes "system".
+  // The transaction of a background job on one company. No user acts: the audit writes "system".
   async withSystemCompanyTx<T>(companyId: string, work: (tx: SystemCompanyTx) => Promise<T>): Promise<T> {
     return this.inTransaction(async (client) => {
       await client.query(

@@ -1,7 +1,7 @@
 // The Bulgarian letters in Latin letters by Закон за транслитерацията (lex.bg, https://www.lex.bg/laws/ldoc/2135623667,
 // read on 01.12.2026): чл. 4 the letters, чл. 5, ал. 1 the combinations (дж, дз, ьо, йо are the letters one by one),
 // чл. 5, ал. 2 "ия" at the end of a word is "ia". A search uses it to find a Latin name by a Cyrillic query ("кун" finds
-// "Kunde GmbH", INV-138 К13).
+// "Kunde GmbH").
 
 // чл. 4: the small letters; a capital gives the same letters with the first one a capital (Ж is Zh).
 const LATIN: Readonly<Record<string, string>> = {
@@ -54,13 +54,13 @@ export function latinOf(text: string): string {
 }
 
 // The text in small Latin letters: "ДСВ Технолоджис" is "dsv tehnolodzhis". The SQL function app.latin_lower of
-// the initial migration gives the same, so the api and the mocks find a Cyrillic name by a Latin search alike (INV-227 К3).
+// the initial migration gives the same, so the api and the mocks find a Cyrillic name by a Latin search alike.
 export function latinLowerOf(text: string): string {
   return latinOf(text.toLocaleLowerCase('bg'));
 }
 
-// The terms of a search `q` (INV-132 "без значение главни или малки букви"): the text in small letters and its Latin
-// transliteration ("кун" finds "Kunde GmbH", INV-138 К13). Empty for an empty `q`.
+// The terms of a search `q`, whatever the case of its letters: the text in small letters and its Latin transliteration
+// ("кун" finds "Kunde GmbH"). Empty for an empty `q`.
 export function searchTermsOf(q: string): string[] {
   const text = q.trim().toLocaleLowerCase('bg');
   if (text === '') return [];

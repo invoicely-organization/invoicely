@@ -2,10 +2,10 @@ import type { CounterpartyIdType, ViesCheck } from '@invoicely/shared';
 import type { CompanyTx } from '../../common/db/index.js';
 import { type CounterpartyRow, findCounterparty } from './counterparties.repository.js';
 
-// The read-only queries of module counterparties for other modules (ADR-011): ready objects, not rows of its tables.
+// The read-only queries of module counterparties for other modules (ADR-0004): ready objects, not rows of its tables.
 // The company is the one of the transaction; a counterparty of another company is not there (RLS and the condition).
 
-// What the snapshot of the recipient on an issued invoice copies (ADR-003 §5 "Снимката на контрагента"; ЗДДС чл. 114,
+// What the snapshot of the recipient on an issued invoice copies (ЗДДС чл. 114,
 // ал. 1, т. 7 and 8: the name, the address and the identification number), with the last check in VIES of its current
 // VAT number, the evidence for an invoice without VAT within the EU.
 export interface CounterpartySnapshot {
@@ -26,7 +26,7 @@ export interface CounterpartySnapshot {
   readonly lastViesCheck: ViesCheck | null;
 }
 
-// INV-143 К14: the data of the snapshot of the counterparty `id` of the company; null when the company has none.
+// The data of the snapshot of the counterparty `id` of the company; null when the company has none.
 export async function getForSnapshot(tx: CompanyTx, id: string): Promise<CounterpartySnapshot | null> {
   const row = await findCounterparty(tx, id);
   if (row === null) return null;
@@ -56,7 +56,7 @@ export function lastViesCheckOf(row: CounterpartyRow): ViesCheck | null {
   return { valid: row.viesValid, checkedAt: row.viesCheckedAt.toISOString(), vatNumber: row.vatNumber, returnedName: row.viesReturnedName };
 }
 
-// Whether the company has the counterparty `id` (a document points to it, M2 and M3).
+// Whether the company has the counterparty `id` (a document points to it).
 export async function exists(tx: CompanyTx, id: string): Promise<boolean> {
   const rows = await tx.query<{ found: boolean }>(
     'select exists (select 1 from app.counterparties where company_id = $1 and id = $2) as found',

@@ -19,11 +19,10 @@ import { noCompanyAccess, noWorkspaceAccess } from './access-errors.js';
 import * as queries from './workspaces.queries.js';
 import * as repository from './workspaces.repository.js';
 
-// ADR-003 §3, ADR-004 "Покани": an invitation is valid 7 days.
+// An invitation is valid 7 days.
 const INVITATION_VALID_MS = 7 * 24 * 60 * 60 * 1000;
 
-// The texts of INV-85 (К2, К7, К8, К10, К11; "Предложение" in the Agent notes for the expired, cancelled and member
-// texts).
+// The texts of the team screens and of the invitation answers.
 export const TEAM_TEXTS = {
   alreadyMember: (email: string) => `${email} вече е в екипа`,
   used: 'Поканата вече е използвана',
@@ -46,7 +45,7 @@ export type MemberView = Member;
 export type InvitationView = Invitation;
 export type { AcceptedInvitation, CreatedInvitation };
 
-// The 409 answers of the team (К10, К11, К14), with their codes of the contract (INV-222).
+// The 409 answers of the team, with their codes of the contract.
 type TeamConflictCode = 'ALREADY_IN_WORKSPACE' | 'ALREADY_MEMBER' | 'INVITATION_UNAVAILABLE' | 'CANNOT_LEAVE';
 
 function conflict(code: TeamConflictCode, message: string): AppError {
@@ -57,7 +56,7 @@ function unavailable(message: string): AppError {
   return conflict('INVITATION_UNAVAILABLE', message);
 }
 
-// The hash of the token kept in the database (К3): SHA-256, from which the token is not rebuilt.
+// The hash of the token kept in the database: SHA-256, from which the token is not rebuilt.
 function tokenHashOf(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex');
 }
@@ -81,7 +80,7 @@ function view(row: repository.WorkspaceRow): WorkspaceView {
 }
 
 // The name the registration gave (user_metadata.full_name), else the email: it is the user's name and the name of his
-// new workspace (INV-80 "Какво правим").
+// new workspace.
 function registrationName(user: AuthUser): string {
   const name = user.fullName?.trim() ?? '';
   return name === '' ? user.email : name.slice(0, WORKSPACE_NAME_MAX);
@@ -96,10 +95,10 @@ export class WorkspacesService {
   ) {}
 
   // GET /me. The first request after the confirmed registration creates, in one transaction, the user, a new workspace
-  // with his name and his membership as workspace_owner with all companies (ADR-004 "Регистрация и фирми" т. 1; ADR-002
-  // §5). A user who is already there gets his workspaces: a new login, a repeated or a parallel request creates nothing
-  // (К6, К7). A user who is in no open workspace and has no access to a company (a member who was removed or left)
-  // gets a new empty workspace of his own the same way (INV-85 Agent notes, decision of 30.11.2026; ADR-004).
+  // with his name and his membership as workspace_owner with all companies. A user who is already there gets his workspaces: a new login, a
+  // repeated or a parallel request creates nothing. A user who is in no open workspace and has no access to a company
+  // (a member who was removed or left) gets a new empty workspace of his own the same way: every user has a workspace
+  // of his own (ADR-0002).
   async me(user: AuthUser): Promise<Me> {
     return this.db.withWorkspaceTx({ userId: user.id }, async (tx) => {
       await repository.lockRegistration(tx);
@@ -124,7 +123,7 @@ export class WorkspacesService {
     });
   }
 
-  // GET /workspaces/{workspaceId}: only for a member (К13).
+  // GET /workspaces/{workspaceId}: only for a member.
   async get(user: AuthUser, workspaceId: string): Promise<WorkspaceView> {
     return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
       const row = await repository.findWorkspace(tx, workspaceId);
@@ -133,13 +132,13 @@ export class WorkspacesService {
     });
   }
 
-  // 403 when the user of the transaction is not a member of the open workspace (ADR-004: an action on the workspace
-  // needs the membership).
+  // 403 when the user of the transaction is not a member of the open workspace: an action on the workspace needs
+  // the membership.
   async assertMember(tx: WorkspaceTx, workspaceId: string): Promise<void> {
     if (!(await queries.isMember(tx, workspaceId))) throw noWorkspaceAccess();
   }
 
-  // The accesses to a company just created, in the transaction of its creation (ADR-004 "Регистрация и фирми" т. 3):
+  // The accesses to a company just created, in the transaction of its creation:
   // `accountant` for the creator and every member with "всички фирми" (in v1 every member of the workspace).
   async grantAccessToNewCompany(tx: WorkspaceTx, company: { id: string; workspaceId: string }, at: Date): Promise<void> {
     for (const userId of await repository.membersForNewCompany(tx, company.workspaceId)) {
@@ -153,8 +152,8 @@ export class WorkspacesService {
     }
   }
 
-  // PATCH /workspaces/{workspaceId}: the new name with the version the user saw (ADR-002 §8). Another version is 409
-  // VERSION_CONFLICT with the workspace as it is now, and who changed it when (К12); not a member is 403 (К13).
+  // PATCH /workspaces/{workspaceId}: the new name with the version the user saw. Another version is 409
+  // VERSION_CONFLICT with the workspace as it is now, and who changed it when; not a member is 403.
   async rename(
     user: AuthUser,
     workspaceId: string,
@@ -176,17 +175,17 @@ export class WorkspacesService {
     });
   }
 
-  // The team (INV-85). -------------------------------------------------------------------------------------------
+  // The team. ----------------------------------------------------------------------------------------------------
 
-  // The open workspace of a member, or 403: a foreign, missing or closed workspace (ADR-004: a closed one takes no
-  // invitations; К9, К17).
+  // The open workspace of a member, or 403: a foreign, missing or closed workspace (a closed one takes no
+  // invitations).
   private async memberWorkspace(tx: WorkspaceTx, workspaceId: string): Promise<repository.WorkspaceRow> {
     const row = await repository.findWorkspace(tx, workspaceId);
     if (row === null) throw noWorkspaceAccess();
     return row;
   }
 
-  // GET /workspaces/{workspaceId}/members: "Екип" (К6, К13, К17).
+  // GET /workspaces/{workspaceId}/members: "Екип".
   async members(user: AuthUser, workspaceId: string): Promise<{ items: MemberView[] }> {
     return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
       await this.memberWorkspace(tx, workspaceId);
@@ -205,9 +204,9 @@ export class WorkspacesService {
   }
 
   // POST /workspaces/{workspaceId}/invitations: a team invitation (only the email: all companies and the rights of the
-  // one who invites, ADR-004) or, through the api only, the owner of one company the inviter has an accountant access
-  // to (К15). The token is random; only its hash is kept (К3). A repeated Idempotency-Key makes no second invitation
-  // (К1): the link cannot be given again, because the database does not keep the token (К3).
+  // one who invites) or, through the api only, the owner of one company the inviter has an accountant access to. The
+  // token is random; only its hash is kept. A repeated Idempotency-Key makes no second invitation: the link cannot be
+  // given again, because the database does not keep the token.
   async invite(
     user: AuthUser,
     workspaceId: string,
@@ -266,7 +265,7 @@ export class WorkspacesService {
     });
   }
 
-  // DELETE /workspaces/{workspaceId}/invitations/{id}: „Отмени“ (К7, К16).
+  // DELETE /workspaces/{workspaceId}/invitations/{id}: „Отмени“.
   async cancelInvitation(user: AuthUser, workspaceId: string, invitationId: string): Promise<void> {
     await this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
       await this.memberWorkspace(tx, workspaceId);
@@ -276,7 +275,7 @@ export class WorkspacesService {
   }
 
   // POST /invitations/{token}/accept. Only with a login of the same email (Supabase Auth gives a token only for a
-  // confirmed email). In one transaction (ADR-004 "Покани", "Регистрация и фирми" т. 2 and 5; К4, К5, К9 to К11, К15):
+  // confirmed email). In one transaction:
   // the user without a workspace of his own; for the team, an empty own workspace closed, the membership accountant
   // with all companies and an accountant access to each company of the workspace; for the owner of a company only his
   // company_owner access; the invitation used.
@@ -352,8 +351,8 @@ export class WorkspacesService {
     if (!(await repository.markInvitationAccepted(tx, invitationId, at))) throw unavailable(TEAM_TEXTS.cancelled);
   }
 
-  // DELETE /workspaces/{workspaceId}/members/{userId}: removal of another member or leaving (ADR-004 "Роли"; К12 to
-  // К14). Any member removes another, except the creator (403); the last member cannot leave, nor can the creator while
+  // DELETE /workspaces/{workspaceId}/members/{userId}: removal of another member or leaving. Any
+  // member removes another, except the creator (403); the last member cannot leave, nor can the creator while
   // there are others (409). The removed member loses every access to the companies of the workspace (revoked_at) from
   // his next request, because the guard reads company_access on every request; the invitations he made and nobody
   // accepted yet are cancelled, so he cannot come back through a link of his own.

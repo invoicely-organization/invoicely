@@ -9,7 +9,7 @@ interface DemandingRequest {
 }
 
 // The guard of a route under /companies/{companyId} (CompanyAccessGuard of module workspaces) writes down the access
-// the request asks for; it does not go to the database (INV-221 т. 7).
+// the request asks for; it does not go to the database.
 export function demandCompanyAccess(request: object, demand: Omit<CompanyAccessDemand, 'checked' | 'refused'>): void {
   (request as DemandingRequest).companyAccessDemand = { ...demand, checked: false, refused: false };
 }
