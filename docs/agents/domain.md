@@ -51,9 +51,3 @@ If the concept you need isn't in the glossary yet, that's a signal: either you'r
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
 
 > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
-
-## Raw sources
-
-`docs/sources/` (old glossary `architecture/Речник.md`, ADR-001…013 drafts, discovery, law, sketches) is read-only
-input. Once a term or decision is in `GLOSSARY.md` or `docs/adr/`, that version wins. Grep the Bulgarian term there
-when the glossary doesn't cover it yet.

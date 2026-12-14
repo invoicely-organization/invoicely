@@ -14,11 +14,11 @@ Issues and specs for this repo live in Linear, team **INV** (Invoicely). Use the
 - **Make an issue a sub-issue of a parent**: `save_issue` with `parentId: "INV-<parent>"`.
 - **Comment on an issue**: `save_comment` with the issue id.
 - **Apply / remove labels**: `save_issue` with `addLabels` / `removeLabels`. Never pass `labels`, which replaces the
-  whole set and drops the `Роля` and type labels.
+  whole set and drops the other labels.
 - **Close**: comment, then `save_issue` with `state: "Done"`. For won't-fix: add the `wontfix` label and set
   `state: "Canceled"`. For duplicates: `state: "Duplicate"` and link the original.
 
-Statuses in INV: Backlog, Ready, In Progress, In Review, Чака Йоан, Done, Canceled, Duplicate. Labels and statuses are
+Statuses in INV: Backlog, Ready, In Progress, In Review, Done, Canceled, Duplicate. Labels and statuses are
 per team; check `list_issue_labels` / `list_issue_statuses` for `INV` before using a new one.
 
 Issue titles and descriptions are in Bulgarian, like the screen texts; code names stay in English. Branches and PRs
