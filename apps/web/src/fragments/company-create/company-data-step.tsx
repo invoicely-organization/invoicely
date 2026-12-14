@@ -142,7 +142,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       const created = await createCompany(workspaceId, bodyOf(found.eik, data), { 'Idempotency-Key': intent.key });
       intent.complete();
       queryClient.setQueryData(companyKeys.company(created.id), created);
-      void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: companyKeys.listAll(workspaceId) });
       toast(t('companyCreate.added', { name: created.name }));
       // К7: "Документи" of the company when that point of its menu is on (company-nav-items.ts), else the card, as before.
       const documents = companyNavItems.find((item) => item.id === 'documents');

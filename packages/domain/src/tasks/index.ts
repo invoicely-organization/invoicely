@@ -42,5 +42,5 @@ export function compareTasks(a: OrderedTask, b: OrderedTask): number {
   return a.rank - b.rank;
 }
 
-// INV-88: the state of a company for the dashboard, its next action and the order of „Днес“ and of the list.
+// INV-88: the state of a company and its next action, written into company_states.
 export * from './company-summary.ts';

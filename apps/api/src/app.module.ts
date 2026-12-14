@@ -10,7 +10,6 @@ import { AuditModule } from './modules/audit/index.js';
 import { ChecksModule } from './modules/checks/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
 import { CounterpartiesModule } from './modules/counterparties/index.js';
-import { DashboardModule } from './modules/dashboard/index.js';
 import { DocumentsModule } from './modules/documents/index.js';
 import { FilesModule } from './modules/files/index.js';
 import { InvoicingModule } from './modules/invoicing/index.js';
@@ -64,7 +63,6 @@ export class AppModule {
         InvoicingModule,
         TasksModule,
         ChecksModule,
-        DashboardModule,
       ],
     };
   }

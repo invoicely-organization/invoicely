@@ -12,7 +12,7 @@ const WORKSPACE_OF_COMPANY_SQL =
 
 // The client of the api to the database, as the role app_api (DATABASE_URL), through the session pooler of Supabase
 // (ADR-013 "Връзката към базата"): the readiness check, the login in the audit and the transaction of a workspace
-// (withWorkspaceTx, INV-80), the transaction of a company (withCompanyTx) and the read of the dashboard
+// (withWorkspaceTx, INV-80), the transaction of a company (withCompanyTx) and the read across the companies
 // (withWorkspaceReadTx, INV-82), and the transactions of the background jobs (withSystemCompanyTx, withSystemTx, INV-84).
 export class Database implements OnModuleDestroy {
   private readonly logger = new Logger(Database.name);
@@ -105,7 +105,8 @@ export class Database implements OnModuleDestroy {
     });
   }
 
-  // ADR-002 §5: the read across the companies of a workspace, for the dashboard only; read only, without app.company_id.
+  // ADR-0005: the read across the companies of a workspace, for the list of the companies only; read only, without
+  // app.company_id.
   async withWorkspaceReadTx<T>(
     context: { readonly userId: string; readonly workspaceId: string },
     work: (tx: WorkspaceReadTx) => Promise<T>,

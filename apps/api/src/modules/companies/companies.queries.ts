@@ -11,8 +11,8 @@ export interface CompanyListItem {
   readonly eik: string;
 }
 
-// The companies of the workspace the user of the transaction has an access to (RLS), by name (ADR-002 §5: the read of
-// the dashboard, without app.company_id).
+// The companies of the workspace the user of the transaction has an access to (RLS), by name (ADR-0005: the read across
+// the companies of a workspace, without app.company_id).
 export async function listInWorkspace(tx: WorkspaceReadTx, workspaceId: string): Promise<CompanyListItem[]> {
   return tx.query<CompanyListItem>(
     'select id::text as id, name, eik from app.companies where workspace_id = $1 order by name, id',
@@ -20,22 +20,9 @@ export async function listInWorkspace(tx: WorkspaceReadTx, workspaceId: string):
   );
 }
 
-export interface CompanyFactsItem extends CompanyDeadlineFacts {
-  readonly id: string;
-}
-
-// The columns of CompanyDeadlineFacts, one list for the read of one company and of the whole workspace.
+// The columns of CompanyDeadlineFacts.
 const DEADLINE_FACT_COLUMNS = `start_date::text as "startDate", vat_registered_from::text as "vatRegisteredFrom",
   vat_deregistered_at::text as "vatDeregisteredAt", (settings ->> 'hasEmployees')::boolean as "hasEmployees"`;
-
-// What decides the legal deadlines and the reminders of every company of the workspace the user has an access to
-// (RLS), for „Следващите 7 дни“ of the dashboard (INV-88; the read of ADR-002 §5, without app.company_id).
-export async function deadlineFactsInWorkspace(tx: WorkspaceReadTx, workspaceId: string): Promise<CompanyFactsItem[]> {
-  return tx.query<CompanyFactsItem>(
-    `select id::text as id, ${DEADLINE_FACT_COLUMNS} from app.companies where workspace_id = $1`,
-    [workspaceId],
-  );
-}
 
 // The data of the company an invoice carries (ЗДДС чл. 114, ал. 1, т. 4, 5, 7 and 8), for the check
 // company.missing-invoice-data of module checks: the input of that check of packages/domain. The company of the

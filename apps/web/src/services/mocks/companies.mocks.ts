@@ -1,8 +1,9 @@
-import type { Company } from '@invoicely/shared';
+import type { Company, CompanyListItem } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 import { MOCK_USER, MOCK_WORKSPACE_ID } from './workspaces.mocks';
 
-// The mocks of a company (INV-82, INV-83; in the registry since INV-222): the creation, the card and its change. The
+// The mocks of a company (INV-82, INV-83; in the registry since INV-222): the list of the workspace, the creation, the
+// card and its change. The
 // api answers these routes already, so they are not in enabled.ts. The data are those of the scenarios: Фирма А ЕООД
 // (a made-up ЕИК with a right check digit) of "Кантора А", from 01.09.2026.
 function company(id: string, workspaceId: string): Company {
@@ -34,7 +35,24 @@ function company(id: string, workspaceId: string): Company {
 
 const NEW_COMPANY_ID = '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c04';
 
+// The companies of the workspace, by name.
+export const MOCK_COMPANY_LIST: readonly CompanyListItem[] = [
+  { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0881', name: 'Фирма А ЕООД', eik: '204567893' },
+  { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0882', name: 'Фирма Б ООД', eik: '999000121' },
+  { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0883', name: 'Фирма В ЕООД', eik: '999000139' },
+];
+
+// The search of the list, as the api does it: a part of the name in any case or a part of the ЕИК.
+function matches(company: CompanyListItem, q: string): boolean {
+  const query = q.trim().toLocaleLowerCase('bg');
+  return query === '' || company.name.toLocaleLowerCase('bg').includes(query) || company.eik.includes(query);
+}
+
 export const companiesHandlers = [
+  http.get('*/api/v1/workspaces/:workspaceId/companies', ({ request }) => {
+    const q = new URL(request.url).searchParams.get('q') ?? '';
+    return HttpResponse.json({ items: MOCK_COMPANY_LIST.filter((c) => matches(c, q)), nextCursor: null });
+  }),
   http.post('*/api/v1/workspaces/:workspaceId/companies', ({ params }) =>
     HttpResponse.json(company(NEW_COMPANY_ID, String(params['workspaceId'])), { status: 201 }),
   ),

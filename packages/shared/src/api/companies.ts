@@ -4,6 +4,7 @@ import { isValidEik } from './eik.ts';
 import {
   emptyAsNull,
   isLocalDate,
+  listOf,
   localDateSchema,
   momentSchema,
   REQUIRED_FIELD_MESSAGE,
@@ -185,4 +186,30 @@ export const updateCompany = {
   body: updateCompanySchema,
   response: companySchema,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'VERSION_CONFLICT', 'START_DATE_LOCKED'],
+} as const satisfies ApiRoute;
+
+// A company of the list on „/“ and in the switcher: its name and its ЕИК, nothing counted about it.
+export const companyListItemSchema = z.object({ id: uuidSchema, name: z.string(), eik: z.string() });
+export type CompanyListItem = z.infer<typeof companyListItemSchema>;
+
+// The search of the list: a part of the name in any case or of the ЕИК (`q`), and the page `nextCursor` gave.
+export const companyListQuerySchema = z.object({
+  q: z.string().max(200).optional(),
+  cursor: z.string().regex(/^\d+$/).optional(),
+});
+export type CompanyListQuery = z.infer<typeof companyListQuerySchema>;
+
+// The companies of the workspace the user has an access to, by name, in pages of 100. The one read across the companies
+// of a workspace (ADR-0005). Not a member of the workspace: 403.
+export const listCompanies = {
+  name: 'listCompanies',
+  method: 'GET',
+  path: '/workspaces/{workspaceId}/companies',
+  module: 'companies',
+  access: 'read',
+  idempotencyKey: false,
+  params: workspaceParamsSchema,
+  query: companyListQuerySchema,
+  response: listOf(companyListItemSchema),
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
 } as const satisfies ApiRoute;

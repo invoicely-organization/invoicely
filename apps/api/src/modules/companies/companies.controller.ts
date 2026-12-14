@@ -1,8 +1,11 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import {
   type CompanyChanges,
+  type CompanyListItem,
+  type CompanyListQuery,
   companyCardParamsSchema,
+  companyListQuerySchema,
   createCompanySchema,
   type NewCompanyInput,
   updateCompanySchema,
@@ -43,6 +46,16 @@ function changedFields(b: UpdateBody): CompanyChange {
 @Controller()
 export class CompaniesController {
   constructor(private readonly companies: CompaniesService) {}
+
+  // GET /api/v1/workspaces/{workspaceId}/companies?q=&cursor=: the companies of the workspace the user has an access to.
+  @Get('workspaces/:workspaceId/companies')
+  list(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
+    @Query(new ZodValidationPipe(companyListQuerySchema)) query: CompanyListQuery,
+  ): Promise<{ items: CompanyListItem[]; nextCursor: string | null }> {
+    return this.companies.list(user, params.workspaceId, query);
+  }
 
   // POST /api/v1/workspaces/{workspaceId}/companies with Idempotency-Key (ADR-002 §8, §9): 201 with the company.
   @Post('workspaces/:workspaceId/companies')
