@@ -7,53 +7,16 @@
 // 01.12.2026), so retryLimit = attempts − 1. "Пауза" is retryDelay in seconds, "нарастваща" is retryBackoff, "Лимит на
 // опит" is expireInSeconds.
 
-export const DEAD_LETTER_QUEUE = 'checks.dead-letter';
-
 export interface QueueSettings {
   readonly policy: 'standard' | 'stately';
   readonly retryLimit: number;
   readonly retryDelay: number;
   readonly retryBackoff: boolean;
   readonly expireInSeconds: number;
-  // ADR-002 §6 правило 3: every queue sends a job that failed its last attempt to checks.dead-letter.
-  readonly deadLetter?: typeof DEAD_LETTER_QUEUE;
 }
 
-// The dead letter queue is first: pg-boss wants it to exist before a queue points to it.
+// A job that failed its last attempt stays in pg-boss as failed, with the line job.attempt-failed in the log.
 export const QUEUES = {
-  // The jobs after their last failed attempt; its handler makes a finding. 5 attempts, 1 min pause, 1 min per attempt.
-  'checks.dead-letter': { policy: 'standard', retryLimit: 4, retryDelay: 60, retryBackoff: false, expireInSeconds: 60 },
-  // The checks of a company and a period. 3 attempts, 10 s growing pause, 2 min per attempt. `stately`: at most one
-  // waiting and one running job per key (ADR-002 §6 правило 5).
-  'checks.run': {
-    policy: 'stately',
-    retryLimit: 2,
-    retryDelay: 10,
-    retryBackoff: true,
-    expireInSeconds: 120,
-    deadLetter: DEAD_LETTER_QUEUE,
-  },
-  // INV-86: the deadlines, the tasks and the state of one company; sent when a company is created, by „Провери сега“,
-  // by the first login of the day in its workspace (INV-221) and by tasks.nightly (Jobs.enqueueCompanyRefresh). 3 attempts, 30 s pause, 2 min per attempt. `stately` with the
-  // key {companyId}:company: one refresh of a company waits at a time (К12).
-  'tasks.refresh': {
-    policy: 'stately',
-    retryLimit: 2,
-    retryDelay: 30,
-    retryBackoff: false,
-    expireInSeconds: 120,
-    deadLetter: DEAD_LETTER_QUEUE,
-  },
-  // INV-86: every night at 02:00 Sofia time, one tasks.refresh per company and the checks of its open periods. 2
-  // attempts, 5 min pause, 5 min per attempt.
-  'tasks.nightly': {
-    policy: 'standard',
-    retryLimit: 1,
-    retryDelay: 300,
-    retryBackoff: false,
-    expireInSeconds: 300,
-    deadLetter: DEAD_LETTER_QUEUE,
-  },
   // INV-219: the archive copy of the PDF of an issued document, sent by its issuing (Jobs.enqueueDocumentPdf) where
   // Storage is set up (INV-228). 3 attempts, 30 s growing pause, 2 min per attempt.
   'invoicing.pdf': {
@@ -62,7 +25,6 @@ export const QUEUES = {
     retryDelay: 30,
     retryBackoff: true,
     expireInSeconds: 120,
-    deadLetter: DEAD_LETTER_QUEUE,
   },
   // Every month, and at the first login of a day: the parts of the audit log 3 months ahead. 3 attempts, 1 h pause, 5 min per attempt.
   'audit.partitions': {
@@ -71,7 +33,6 @@ export const QUEUES = {
     retryDelay: 3600,
     retryBackoff: false,
     expireInSeconds: 300,
-    deadLetter: DEAD_LETTER_QUEUE,
   },
   // Every night, and at the first login of a day: deletes the idempotency keys older than 7 days. 2 attempts, 10 min pause, 5 min per attempt.
   'jobs.cleanup': {
@@ -80,7 +41,6 @@ export const QUEUES = {
     retryDelay: 600,
     retryBackoff: false,
     expireInSeconds: 300,
-    deadLetter: DEAD_LETTER_QUEUE,
   },
 } as const satisfies Readonly<Record<string, QueueSettings>>;
 
@@ -92,18 +52,11 @@ export type QueueName = keyof typeof QUEUES;
 export const SCHEDULES: readonly { readonly queue: QueueName; readonly cron: string }[] = [
   { queue: 'audit.partitions', cron: '0 3 1 * *' },
   { queue: 'jobs.cleanup', cron: '30 3 * * *' },
-  // ADR-002 §6: "в 02:00 софийско време".
-  { queue: 'tasks.nightly', cron: '0 2 * * *' },
 ];
 export const SCHEDULE_TIME_ZONE = 'Europe/Sofia';
 
-// INV-221 т. 4: the work of the whole server that the first GET /me of the day sends, once a day (Jobs.sendDaily). The
-// refresh of the companies is per workspace (module tasks), not tasks.nightly for every workspace.
+// INV-221 т. 4: the work of the whole server that the first GET /me of the day sends, once a day (Jobs.sendDaily).
 export const DAILY_QUEUES = ['jobs.cleanup', 'audit.partitions'] as const satisfies readonly QueueName[];
-
-// ADR-002 §6 правило 5: checks.run starts 30 s after the first change, so many changes give one run. The default of
-// CHECKS_DEBOUNCE_SECONDS of common/config.
-export const CHECKS_DEBOUNCE_SECONDS = 30;
 
 // How often a worker asks the database for jobs of its queue, in seconds: the default of pg-boss's work()
 // (pollingIntervalSeconds). A local run may give a shorter one (JOBS_POLLING_SECONDS of common/config, INV-86).

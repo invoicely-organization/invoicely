@@ -8,12 +8,10 @@ export const owners = {
   workspaces: ['users', 'workspaces', 'workspace_members', 'invitations', 'company_access'],
   audit: ['audit_log'],
   files: ['files'],
-  chart: ['chart_accounts', 'chart_templates', 'categories', 'posting_rules', 'company_posting_rules', 'vat_treatments', 'parameters'],
-  periods: ['periods', 'submissions', 'fiscal_years', 'holidays', 'deadline_rules'],
   companies: ['companies', 'vehicles', 'bank_accounts', 'company_vat_regimes'],
   // L1
   counterparties: ['counterparties', 'counterparty_ibans', 'vies_checks'],
-  documents: ['documents', 'document_lines', 'document_kinds', 'products', 'ai_extractions', 'company_memory'],
+  documents: ['documents', 'document_lines', 'document_kinds', 'vat_treatments', 'products', 'ai_extractions', 'company_memory'],
   invoicing: ['number_sequences', 'issued_numbers'],
   // L2
   posting: ['journal_entries', 'journal_lines', 'manual_entries', 'manual_entry_lines'],
@@ -21,8 +19,6 @@ export const owners = {
   vat: ['vat_returns', 'vat_refund_balances', 'vat_refund_uses', 'vat_credit_coefficients'],
   payroll: ['employees', 'employment_contracts', 'payroll_items'],
   // L3
-  tasks: ['deadlines', 'tasks', 'company_states'],
-  checks: ['findings'],
   reports: [],
   onboarding: ['onboarding_imports', 'import_consents'],
   // Infrastructure (apps/api/src/common)

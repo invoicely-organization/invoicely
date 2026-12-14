@@ -12,12 +12,9 @@ export interface OperationError {
   readonly message: string;
 }
 
-// The error a failed operation shows (ADR-001 §11: "кодът, съобщението и „Опитай пак“"), by its kind (the queue).
-const FAILED: Readonly<Record<string, OperationError>> = {
-  'tasks.refresh': { code: 'REFRESH_FAILED', message: 'Проверката не мина' },
-};
-const FAILED_ANY: OperationError = { code: 'JOB_FAILED', message: 'Операцията не мина' };
+// The error a failed operation shows (ADR-001 §11: "кодът, съобщението и „Опитай пак“").
+const FAILED: OperationError = { code: 'JOB_FAILED', message: 'Операцията не мина' };
 
-export function operationError(kind: string): OperationError {
-  return FAILED[kind] ?? FAILED_ANY;
+export function operationError(): OperationError {
+  return FAILED;
 }

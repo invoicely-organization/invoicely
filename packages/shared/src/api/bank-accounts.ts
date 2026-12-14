@@ -15,8 +15,7 @@ import type { ApiRoute } from './route.ts';
 
 // The bank accounts of a company (INV-92; ADR-003 §3 `bank_accounts`; ADR-002 §9, the row "Фирми": `/bank-accounts`
 // with `isDefault`). Owned by `companies` (ADR-011). A company has as many as it wants; exactly one is the default when
-// it has any. Every account has its sub-account in the chart of the company: on 503 for euro, on 504 for another
-// currency (ADR-012 §1). The IBAN and the currency do not change after the save; the name of the bank and the default
+// it has any. The IBAN and the currency do not change after the save; the name of the bank and the default
 // do.
 
 // The texts of the errors (INV-92 К2, К7, К11; "Задължително поле" is REQUIRED_FIELD_MESSAGE of primitives.ts).
@@ -51,7 +50,7 @@ export const bankNameSchema = z
 const currencyInputSchema = z.enum(CURRENCIES, { error: requiredOr(BANK_ACCOUNT_CURRENCY_MESSAGE) });
 
 // A bank account in an answer. `iban` is without spaces and in capitals; `bankCode` is the code of the bank of a
-// Bulgarian IBAN (characters 5 to 8), null for a foreign one; `chartAccountId` is its sub-account of 503 or 504.
+// Bulgarian IBAN (characters 5 to 8), null for a foreign one.
 export const bankAccountSchema = z.object({
   id: uuidSchema,
   iban: z.string(),
@@ -59,7 +58,6 @@ export const bankAccountSchema = z.object({
   bankName: z.string(),
   currency: z.enum(CURRENCIES),
   isDefault: z.boolean(),
-  chartAccountId: uuidSchema,
   version: versionSchema,
   createdAt: momentSchema,
   updatedAt: momentSchema,
@@ -106,7 +104,7 @@ export const listBankAccounts = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
 } as const satisfies ApiRoute;
 
-// The account and its sub-account in one transaction (К12); the first account of the company is the default (К4).
+// The first account of the company is the default (К4).
 export const createBankAccount = {
   name: 'createBankAccount',
   method: 'POST',
@@ -133,7 +131,7 @@ export const updateBankAccount = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'BANK_ACCOUNT_FIELD_LOCKED'],
 } as const satisfies ApiRoute;
 
-// "Махни": the account and its sub-account go; when it was the default, the oldest of the others becomes it (К10).
+// "Махни": the account goes; when it was the default, the oldest of the others becomes it (К10).
 export const removeBankAccount = {
   name: 'removeBankAccount',
   method: 'DELETE',

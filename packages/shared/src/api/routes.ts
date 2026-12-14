@@ -1,5 +1,4 @@
 import { createBankAccount, listBankAccounts, removeBankAccount, updateBankAccount } from './bank-accounts.ts';
-import { listChartAccounts } from './chart.ts';
 import { createCompany, getCompany, listCompanies, updateCompany } from './companies.ts';
 import {
   checkCounterpartyVies,
@@ -8,9 +7,7 @@ import {
   listCounterparties,
   updateCounterparty,
 } from './counterparties.ts';
-import { dismissFinding, listFindings } from './findings.ts';
 import { getJob } from './jobs.ts';
-import { listPeriods } from './periods.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import {
   createIssuedInvoice,
@@ -25,7 +22,6 @@ import { getFileDownloadUrl, listVatTreatments } from './reference.ts';
 import { lookupEik } from './registry.ts';
 import type { ApiRoute } from './route.ts';
 import { listSequences, setSequenceStartNumber } from './sequences.ts';
-import { getCompanyState, listDeadlines, listTasks, refreshCompany } from './tasks.ts';
 import {
   acceptInvitation,
   cancelInvitation,
@@ -40,7 +36,7 @@ import { getMe, getWorkspace, renameWorkspace } from './workspaces.ts';
 // task adds its routes, then runs `pnpm contract:build`.
 export const routes: readonly ApiRoute[] = [
   // INV-222: the routes of the first stage (INV-80, INV-82, INV-84, INV-85): the user and his workspace, the team and
-  // its invitations, a company, its findings.
+  // its invitations, a company.
   getMe,
   getWorkspace,
   renameWorkspace,
@@ -54,8 +50,6 @@ export const routes: readonly ApiRoute[] = [
   createCompany,
   getCompany,
   updateCompany,
-  listFindings,
-  dismissFinding,
   // INV-115: the read-only reference routes of a company.
   listVatTreatments,
   getFileDownloadUrl,
@@ -71,19 +65,11 @@ export const routes: readonly ApiRoute[] = [
   getNextProductCode,
   getProduct,
   updateProduct,
-  // INV-83: the months, the fiscal years and the chart of accounts of a company, read only.
-  listPeriods,
-  listChartAccounts,
-  // INV-92: the bank accounts of a company and their sub-accounts on 503 and 504.
+  // INV-92: the bank accounts of a company.
   listBankAccounts,
   createBankAccount,
   updateBankAccount,
   removeBankAccount,
-  // INV-86: the deadlines, the tasks and the state of a company, and „Провери сега“.
-  listDeadlines,
-  listTasks,
-  getCompanyState,
-  refreshCompany,
   // INV-132: the counterparties of a company and the check of a VAT number in VIES; GET /registry/eik/{eik} of INV-82
   // (outside the company), described here unchanged.
   listCounterparties,

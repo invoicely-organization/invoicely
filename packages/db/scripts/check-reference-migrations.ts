@@ -11,7 +11,7 @@ import { REFERENCE_MUTABLE_COLUMNS, REFERENCE_TABLES } from '../src/reference-ta
 
 const DEFAULT_DIR = fileURLToPath(new URL('../migrations', import.meta.url));
 
-// app.holidays, "app"."holidays", holidays (the schema is optional, the names may be quoted).
+// app.vat_treatments, "app"."vat_treatments", vat_treatments (the schema is optional, the names may be quoted).
 const TABLE = `(?:"?app"?\\s*\\.\\s*)?"?(${REFERENCE_TABLES.join('|')})"?(?![\\w"])`;
 const UPDATE_RE = new RegExp(`\\bupdate\\s+(?:only\\s+)?${TABLE}(?:\\s+(?:as\\s+)?(?!set\\b)\\w+)?\\s+set\\b([\\s\\S]*)`, 'i');
 const REFUSED: ReadonlyArray<{ re: RegExp; what: string }> = [

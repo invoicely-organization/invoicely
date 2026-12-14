@@ -131,8 +131,8 @@ describe('К10: the owners of the two tables', () => {
   const ownersOf = (table: string): string[] =>
     Object.entries(owners as Readonly<Record<string, readonly string[]>>).filter(([, tables]) => tables.includes(table)).map(([owner]) => owner);
 
-  test('К10: owners.ts has document_kinds at documents and vat_treatments at chart', () => {
+  test('К10: owners.ts has document_kinds and vat_treatments at documents', () => {
     expect(ownersOf('document_kinds')).toEqual(['documents']);
-    expect(ownersOf('vat_treatments')).toEqual(['chart']);
+    expect(ownersOf('vat_treatments')).toEqual(['documents']);
   });
 });

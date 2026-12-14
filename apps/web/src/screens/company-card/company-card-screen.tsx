@@ -2,7 +2,6 @@ import { Fragment } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { Company } from '../../services/companies';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
-import { CompanySectionNav } from '../../fragments/company/company-section-nav';
 import { useCompany } from '../../services/companies';
 import { CompanyEditForm } from '../../fragments/company-edit/company-edit-form';
 import { PageState } from '../../components/page-state';
@@ -10,7 +9,6 @@ import { formatDate } from '../../helpers/date';
 import { Card, CardContent } from '../../components/card';
 import { PageHeader } from '../../components/page-header';
 import { BankAccountsSection } from '../../fragments/bank-accounts/bank-accounts-section';
-import { CompanyFindings } from '../../fragments/findings/company-findings';
 import { t } from '../../i18n/t';
 
 interface CompanyCardScreenProps {
@@ -40,9 +38,8 @@ function CompanyLine({ company }: { readonly company: Company }) {
 }
 
 // "/c/$companyId": „Данни на фирмата“, the card of a company (ADR-001 §3; INV-82 К6, К9, К12). INV-217 К1, К2: the start
-// of the screen is PageHeader: „Табло“, the title „Данни на фирмата“ and under it the line of the company; then the
-// sections of the card (in every state, as on „Периоди“ and „Сметкоплан“), the findings, the data with „Запиши“ (the one
-// orange button of the screen), the bank accounts and „Премести в друга кантора“. К3: without an access the api answers
+// of the screen is PageHeader: „Табло“, the title „Данни на фирмата“ and under it the line of the company; then the data
+// with „Запиши“ (the one orange button of the screen) and the bank accounts. К3: without an access the api answers
 // 403 and only „Нямаш достъп до тази фирма“ with the link to the dashboard is shown, nothing of the company (ADR-001
 // §11), as on its other screens (CompanyNoAccess).
 export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
@@ -59,8 +56,6 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
   } else {
     body = (
       <>
-        {/* INV-84: the open findings of the checks of the company. */}
-        <CompanyFindings companyId={c.id} />
         <Card>
           <CardContent>
             <CompanyEditForm company={c} />
@@ -78,7 +73,6 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
         title={t('company.sections.data')}
         description={c === undefined ? undefined : <CompanyLine company={c} />}
       />
-      <CompanySectionNav companyId={companyId} current="data" />
       {body}
     </section>
   );

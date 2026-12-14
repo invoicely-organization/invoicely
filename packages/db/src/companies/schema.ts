@@ -5,7 +5,6 @@ import { CURRENCIES } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { boolean, check, date, index, jsonb, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns, oneOf } from '../app-schema.js';
-import { chartAccounts } from '../chart/schema.js';
 import { workspaces } from '../workspaces/schema.js';
 
 // "Фирма" (Речник): the client company whose books the workspace keeps. One ЕИК once in a workspace; the same ЕИК in
@@ -59,8 +58,7 @@ export const companies = app.table(
 );
 
 // "Банкова сметка" (Речник; in the code BankAccount): an account of the company in a bank (INV-92; ADR-003 §3). The IBAN
-// without spaces and in capitals, once in a company; it and the currency do not change after the save. Each account
-// points to its own sub-account of 503 (euro) or 504 (another currency) in the chart of the company. Exactly one
+// without spaces and in capitals, once in a company; it and the currency do not change after the save. Exactly one
 // account of a company is the default when it has any: the partial unique index keeps "at most one", the service of
 // companies keeps "one" (the first account is the default; the removal of the default gives it to the oldest).
 export const bankAccounts = app.table(
@@ -74,9 +72,6 @@ export const bankAccounts = app.table(
       .references(() => companies.id),
     iban: text('iban').notNull(),
     currency: text('currency').notNull().default('EUR'),
-    chartAccountId: uuid('chart_account_id')
-      .notNull()
-      .references(() => chartAccounts.id),
     // The code of the bank of a Bulgarian IBAN (characters 5 to 8); empty for a foreign IBAN.
     bankCode: text('bank_code'),
     // The name of the bank: from the code for BG, typed by hand otherwise, changed later (ADR-003 §3 has no column for
@@ -86,7 +81,6 @@ export const bankAccounts = app.table(
   },
   (t) => [
     unique('bank_accounts_company_id_iban_key').on(t.companyId, t.iban),
-    unique('bank_accounts_chart_account_id_key').on(t.chartAccountId),
     uniqueIndex('bank_accounts_one_default_idx').on(t.companyId).where(sql`${sql.identifier(t.isDefault.name)}`),
     check('bank_accounts_iban_check', sql`${sql.identifier(t.iban.name)} ~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$'`),
     check('bank_accounts_currency_check', oneOf(t.currency, CURRENCIES)),

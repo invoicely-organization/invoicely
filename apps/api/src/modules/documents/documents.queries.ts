@@ -1,6 +1,15 @@
+import { salesTreatmentCodes } from '@invoicely/domain/vat';
 import type { DocumentKind, Product } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
-import { type DocumentKindVersion, findDocumentKind, findProduct, findProductsByIds } from './documents.repository.js';
+import {
+  type DocumentKindVersion,
+  type VatTreatmentVersion,
+  findDocumentKind,
+  findProduct,
+  findProductsByIds,
+  findVatTreatment,
+  findVatTreatmentsInForce,
+} from './documents.repository.js';
 import {
   type IssuedDocumentLineRow,
   type IssuedDocumentListRow,
@@ -14,7 +23,7 @@ import {
   totalsOfIssuedDocuments,
 } from './issued-documents.repository.js';
 
-export type { DocumentKindVersion, IssuedDocumentLineRow, IssuedDocumentListRow, IssuedDocumentsFilter, IssuedDocumentsTotals };
+export type { DocumentKindVersion, VatTreatmentVersion, IssuedDocumentLineRow, IssuedDocumentListRow, IssuedDocumentsFilter, IssuedDocumentsTotals };
 
 // The read-only queries of module documents for other modules (ADR-011): ready objects, not rows of its tables. The
 // company is the one of the transaction; a product of another company is not there (RLS and the condition).
@@ -33,6 +42,26 @@ export function listProductsByIds(tx: CompanyTx, ids: readonly string[]): Promis
 // of this kind carries in the VAT journals; null for a kind without a row on that date.
 export function getDocumentKind(tx: CompanyTx | SystemCompanyTx, code: DocumentKind, date: string): Promise<DocumentKindVersion | null> {
   return findDocumentKind(tx, code, date);
+}
+
+// INV-119: the VAT treatment `id`, in force or not: a document keeps the version it was made with (ADR-006 §3). Null
+// when there is no such version.
+export function getVatTreatment(tx: CompanyTx | SystemCompanyTx, id: string): Promise<VatTreatmentVersion | null> {
+  return findVatTreatment(tx, id);
+}
+
+export interface SalesTreatmentsFilter {
+  readonly documentKind: DocumentKind;
+  // The date of the tax event of the document, else its date of issue ('YYYY-MM-DD'; ADR-006 §3).
+  readonly date: string;
+  // Whether the company is registered for VAT on that date (isVatRegisteredOn of packages/domain).
+  readonly vatRegistered: boolean;
+}
+
+// INV-119: the treatments a sale document of this kind may carry (salesTreatmentCodes of packages/domain), each in the
+// version in force on the date (ADR-006 §2), in the order of the rule.
+export function listSalesTreatments(tx: CompanyTx | SystemCompanyTx, filter: SalesTreatmentsFilter): Promise<VatTreatmentVersion[]> {
+  return findVatTreatmentsInForce(tx, salesTreatmentCodes(filter.documentKind, filter.vatRegistered), filter.date);
 }
 
 // INV-219: a document the company issues with its lines in their order; `status` is the one of the database (draft,

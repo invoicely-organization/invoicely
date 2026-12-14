@@ -4,8 +4,8 @@ import { ApiError } from '../helpers/api-error';
 const MAX_RETRIES = 2;
 
 // ADR-001 §4 and §13: what the browser already has is shown at once and counts as fresh for a minute; it is kept for
-// 30 minutes after its screen is left, so a screen opened again shows its data with no skeleton. The chart of accounts
-// and the reference lists change rarely: fresh for an hour. The user and his workspace are read once and change only
+// 30 minutes after its screen is left, so a screen opened again shows its data with no skeleton. The reference lists
+// change rarely: fresh for an hour. The user and his workspace are read once and change only
 // through a write of this browser, which marks them old itself.
 export const FRESH_MS = 60_000;
 export const KEEP_MS = 30 * 60_000;
@@ -35,7 +35,7 @@ export const queryClient = createQueryClient();
 
 // Brings the data of a key into the cache ahead of its screen; nothing is asked while the cache has it fresh. A failure
 // is left for the screen, which asks again and shows it.
-// A list that is fresh longer than the default (the chart, the reference lists) gives its freshness, else a link
+// A list that is fresh longer than the default (the reference lists) gives its freshness, else a link
 // pointed at would ask it again after a minute.
 export function prefetch<T>(queryKey: QueryKey, read: (signal: AbortSignal) => Promise<T>, staleTime: number = FRESH_MS): void {
   void queryClient.prefetchQuery({ queryKey, queryFn: ({ signal }) => read(signal), retry: false, staleTime });

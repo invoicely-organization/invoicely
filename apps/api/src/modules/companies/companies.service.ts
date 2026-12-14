@@ -7,17 +7,13 @@ import {
   START_DATE_ISSUES,
   VALIDATION_FAILED_MESSAGE,
 } from '@invoicely/shared';
-import { firstFiscalYear, sofiaDate } from '@invoicely/domain/calendar';
 import { isValidEik, vatNumberOf } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
-import { Clock } from '../../common/clock/index.js';
+import { Clock, sofiaDate } from '../../common/clock/index.js';
 import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
-import { Jobs } from '../../common/jobs/index.js';
 import { ViesClient } from '../../common/registry/index.js';
-import { ChartService } from '../chart/index.js';
-import { PeriodsService } from '../periods/index.js';
 import { type CompanyAccessRole, noCompanyAccess, noWorkspaceAccess, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
 import { listInWorkspace } from './companies.queries.js';
 import { CompanyRecords } from './companies.records.js';
@@ -136,16 +132,11 @@ export class CompaniesService {
     private readonly clock: Clock,
     private readonly workspaces: WorkspacesService,
     private readonly vies: ViesClient,
-    private readonly chart: ChartService,
-    private readonly periods: PeriodsService,
     private readonly records: CompanyRecords,
-    private readonly jobs: Jobs,
   ) {}
 
   // POST /workspaces/{workspaceId}/companies (ADR-002 §5, §8): in one transaction the company and the accesses of the
-  // creator and every member (ADR-004 т. 3), then, in the context of the new company, its chart of accounts from the
-  // template, its months from the start date and its fiscal year (INV-83; ADR-005 §1): when one of them fails, the
-  // company is not created. The ЕИК once in the workspace (К7: 409 with the company); the same key and body return
+  // creator and every member (ADR-004 т. 3). The ЕИК once in the workspace (К7: 409 with the company); the same key and body return
   // the first answer (К11). Only a member of the workspace creates (403).
   async create(user: AuthUser, workspaceId: string, input: NewCompany, key: string): Promise<unknown> {
     checkFields(input.eik, input);
@@ -162,20 +153,9 @@ export class CompaniesService {
         }
         const id = uuidV7(at.getTime());
         // ADR-002 §5: the rows of the new company and their audit are in its context.
-        const companyTx = await tx.enterCompany(id);
+        await tx.enterCompany(id);
         await repository.insertCompany(tx, { ...input, id, workspaceId, at });
         await this.workspaces.grantAccessToNewCompany(tx, { id, workspaceId }, at);
-        await this.chart.createForCompany(companyTx);
-        await this.periods.createForCompany(
-          companyTx,
-          input.startDate,
-          firstFiscalYear(input.startDate, input.registeredOn).startDate,
-        );
-        // INV-84: the checks of the new company, sent in the transaction that creates it (ADR-010). INV-86 К10: its
-        // deadlines and tasks too, without waiting for the night (ADR-002 §5; ADR-010 "Една точка пуска проверките"); a
-        // refused save leaves neither in the queue.
-        await this.jobs.enqueueChecks(companyTx, null, 'company.created');
-        await this.jobs.enqueueCompanyRefresh(companyTx, user.id);
         const row = await repository.findCompany(tx, id);
         if (row === null) throw noCompanyAccess();
         return view(row, 'accountant', false);
@@ -209,9 +189,7 @@ export class CompaniesService {
 
   // PATCH /companies/{companyId}: the changed fields with the version the user saw (ADR-002 §8). Another version is 409
   // VERSION_CONFLICT with the company as it is now, and who changed it when (К10); nothing of the colleague is lost.
-  // A new start date (INV-83 К7, К8, К12; ADR-005 §1) is taken only while the company has no records (else 422); the
-  // months and the fiscal year are then made again in the same transaction, after the change of the row has passed the
-  // version check, so of two changes at once only one makes them.
+  // A new start date (INV-83 К7, К8, К12; ADR-005 §1) is taken only while the company has no records (else 422).
   async update(
     user: AuthUser,
     companyId: string,
@@ -229,9 +207,6 @@ export class CompaniesService {
         checkStart({ startDate, registeredOn: before.registeredOn, today: sofiaDate(at), hasRecords });
       }
       const updated = await repository.updateCompany(tx, { ...change, at });
-      if (updated && newStart) {
-        await this.periods.recreateForCompany(tx, startDate, firstFiscalYear(startDate, before.registeredOn).startDate);
-      }
       const row = await repository.findCompany(tx, companyId);
       if (row === null) throw noCompanyAccess();
       const role = await workspacesQueries.companyRole(tx, companyId);
@@ -243,8 +218,6 @@ export class CompaniesService {
           details: { current: view(row, role, hasRecords) },
         });
       }
-      // INV-84: the checks of the company after the change, in its transaction; a refused save leaves no job (ADR-010).
-      await this.jobs.enqueueChecks(tx, null, 'company.updated');
       return view(row, role, hasRecords);
     });
   }

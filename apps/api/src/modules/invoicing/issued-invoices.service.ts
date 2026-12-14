@@ -1,6 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { sofiaDate } from '@invoicely/domain/calendar';
-import { companyMissingInvoiceData } from '@invoicely/domain/checks';
 import { sumCents } from '@invoicely/domain/money';
 import {
   invoiceAccountingPeriod,
@@ -8,6 +6,7 @@ import {
   invoiceVatPeriod,
   isVatRegisteredOn,
   lateInvoiceDays,
+  missingIssuerInvoiceData,
   missingRecipientInvoiceData,
 } from '@invoicely/domain/vat';
 import {
@@ -44,13 +43,12 @@ import {
   lateInvoiceMessage,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
-import { Clock } from '../../common/clock/index.js';
+import { Clock, sofiaDate } from '../../common/clock/index.js';
 import { type CompanyTx, Database, type SystemCompanyTx, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { type DocumentPdfData, Jobs } from '../../common/jobs/index.js';
 import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
-import { chartQueries } from '../chart/index.js';
 import { companiesQueries } from '../companies/index.js';
 import { counterpartiesQueries } from '../counterparties/index.js';
 import { type IssuedDocument, type IssuedDraft, IssuedDocumentsService, documentsQueries } from '../documents/index.js';
@@ -238,20 +236,18 @@ export class IssuedInvoicesService {
         // The number written in the draft, or the next one; the first invoice starts the sequence (INV-226).
         const number = await this.invoicing.takeIssueNumber(tx, SEQUENCE, saved.requestedNumber);
         await repository.insertIssuedNumber(tx, { id: uuidV7(at.getTime()), kind: SEQUENCE, number, documentId: id, at });
-        const accountingPeriod = invoiceAccountingPeriod(saved.taxEventDate);
         const issued = await this.documents.markIssued(tx, {
           id,
           version: before.version + 1,
           number,
           vatPeriod: invoiceVatPeriod(saved.issueDate, saved.taxEventDate),
-          accountingPeriod,
+          accountingPeriod: invoiceAccountingPeriod(saved.taxEventDate),
           counterpartySnapshot,
           issuerSnapshot,
         });
         if (!issued) throw notFound();
         // The archive copy of the PDF (INV-228 К10), only where Storage is set up; nobody waits for it.
         if (this.files.canStore) await this.jobs.enqueueDocumentPdf(tx, id);
-        await this.jobs.enqueueChecks(tx, accountingPeriod, 'invoice.issued');
         return this.view(tx, await this.found(tx, id));
       }),
     );
@@ -332,7 +328,7 @@ export class IssuedInvoicesService {
     const active = new Set(products.filter((product) => product.isActive).map((product) => product.id));
     // The treatments an invoice of this company may carry on the date of its tax event (ADR-006 §3).
     const registration = await companiesQueries.vatRegistration(tx);
-    const allowed = await chartQueries.listSalesTreatments(tx, {
+    const allowed = await documentsQueries.listSalesTreatments(tx, {
       documentKind: KIND,
       date: input.taxEventDate,
       vatRegistered: registration !== null && isVatRegisteredOn(registration, input.taxEventDate),
@@ -390,7 +386,7 @@ export class IssuedInvoicesService {
     const company = await companiesQueries.issuer(tx);
     if (company === null) throw notFound();
     if (strict) {
-      const missingFields = companyMissingInvoiceData.run({ companyId: tx.companyId, period: null, company })[0]?.details.missingFields ?? [];
+      const missingFields = missingIssuerInvoiceData(company);
       if (missingFields.length > 0) {
         throw new AppError({
           code: 'ISSUER_DATA_MISSING',
@@ -444,7 +440,7 @@ export class IssuedInvoicesService {
   ): Promise<InvoiceVatRow[]> {
     const rows: InvoiceVatRow[] = [];
     for (const sums of invoiceTotals(lines).byTreatment) {
-      const treatment = await chartQueries.getVatTreatment(tx, sums.vatTreatmentId);
+      const treatment = await documentsQueries.getVatTreatment(tx, sums.vatTreatmentId);
       rows.push({
         vatTreatmentId: sums.vatTreatmentId,
         title: treatment?.title ?? '',

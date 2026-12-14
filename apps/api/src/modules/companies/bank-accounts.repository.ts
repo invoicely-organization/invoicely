@@ -11,7 +11,6 @@ export interface BankAccountRow {
   readonly bankName: string;
   readonly currency: Currency;
   readonly isDefault: boolean;
-  readonly chartAccountId: string;
   readonly version: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -20,7 +19,7 @@ export interface BankAccountRow {
 }
 
 const COLUMNS = `b.id::text as id, b.iban, b.bank_code as "bankCode", b.bank_name as "bankName", b.currency,
-  b.is_default as "isDefault", b.chart_account_id::text as "chartAccountId", b.version, b.created_at as "createdAt",
+  b.is_default as "isDefault", b.version, b.created_at as "createdAt",
   b.updated_at as "updatedAt", coalesce(b.updated_by, b.created_by)::text as "updatedById",
   (select u.full_name from app.users u where u.id = coalesce(b.updated_by, b.created_by)) as "updatedByName"`;
 
@@ -68,17 +67,16 @@ export interface NewBankAccountRow {
   readonly bankCode: string | null;
   readonly bankName: string;
   readonly currency: Currency;
-  readonly chartAccountId: string;
   readonly isDefault: boolean;
   readonly at: Date;
 }
 
 export async function insertBankAccount(tx: CompanyTx, row: NewBankAccountRow): Promise<void> {
   await tx.query(
-    `insert into app.bank_accounts (id, created_at, created_by, updated_at, company_id, iban, currency, chart_account_id,
-       bank_code, bank_name, is_default)
-     values ($1, $2, $3, $2, $4, $5, $6, $7, $8, $9, $10)`,
-    [row.id, row.at, tx.userId, tx.companyId, row.iban, row.currency, row.chartAccountId, row.bankCode, row.bankName, row.isDefault],
+    `insert into app.bank_accounts (id, created_at, created_by, updated_at, company_id, iban, currency, bank_code,
+       bank_name, is_default)
+     values ($1, $2, $3, $2, $4, $5, $6, $7, $8, $9)`,
+    [row.id, row.at, tx.userId, tx.companyId, row.iban, row.currency, row.bankCode, row.bankName, row.isDefault],
   );
 }
 

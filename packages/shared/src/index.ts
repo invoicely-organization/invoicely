@@ -9,11 +9,6 @@ export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];
 export const AUDIT_ACTIONS = ['insert', 'update', 'delete', 'event'] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-// Whom a legal deadline rule (deadline_rules.applies_to) concerns: a VAT-registered company, an employer, or every
-// company (ADR-003 §4; the reminders of ЗКПО and ЗСч).
-export const DEADLINE_APPLIES_TO = ['vat_registered', 'employer', 'all_companies'] as const;
-export type DeadlineAppliesTo = (typeof DEADLINE_APPLIES_TO)[number];
-
 // Documents, sequences, rates, currencies and units (INV-115).
 export * from './enums.ts';
 

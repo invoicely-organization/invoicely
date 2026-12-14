@@ -1,16 +1,12 @@
 import type { HttpHandler } from 'msw';
 import { bankAccountsHandlers } from './bank-accounts.mocks';
-import { chartAccountsHandlers } from './chart-accounts.mocks';
 import { companiesHandlers } from './companies.mocks';
 import { counterpartiesHandlers } from './counterparties';
 import { filesHandlers } from './files.mocks';
-import { findingsHandlers } from './findings.mocks';
 import { issuedInvoicesHandlers } from './issued-invoices.mocks';
-import { periodsHandlers } from './periods.mocks';
 import { productsHandlers } from './products';
 import { registryHandlers } from './registry.mocks';
 import { sequencesHandlers } from './sequences.mocks';
-import { tasksHandlers } from './tasks.mocks';
 import { teamHandlers } from './team.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
 import { workspacesHandlers } from './workspaces.mocks';
@@ -23,22 +19,16 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   files: filesHandlers,
   products: productsHandlers,
   sequences: sequencesHandlers,
-  // INV-83: the months, the fiscal years and the chart of accounts of a company.
-  periods: periodsHandlers,
-  'chart-accounts': chartAccountsHandlers,
   // INV-92: the bank accounts of a company.
   'bank-accounts': bankAccountsHandlers,
-  // INV-86: the deadlines, the tasks and the state of a company, and „Провери сега“.
-  tasks: tasksHandlers,
   // INV-132: the counterparties of a company (mocks/counterparties.ts, the name the task gives) and GET
   // /registry/eik/{eik} of INV-82.
   counterparties: counterpartiesHandlers,
   registry: registryHandlers,
-  // INV-222: the routes of the first stage: the user and his workspace, the team, a company, its findings.
+  // INV-222: the routes of the first stage: the user and his workspace, the team, a company.
   workspaces: workspacesHandlers,
   team: teamHandlers,
   companies: companiesHandlers,
-  findings: findingsHandlers,
   // INV-219: the issued invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF.
   'issued-invoices': issuedInvoicesHandlers,
 };

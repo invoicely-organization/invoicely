@@ -1,8 +1,8 @@
 import type { BankAccount } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 
-// The mocks of the bank accounts of a company (INV-92): the examples of the task, Банка ДСК in EUR (the default, 503.1)
-// and УниКредит Булбанк in USD (504.1). Made-up IBANs with a right check sum.
+// The mocks of the bank accounts of a company (INV-92): the examples of the task, Банка ДСК in EUR (the default) and
+// УниКредит Булбанк in USD. Made-up IBANs with a right check sum.
 const dsk: BankAccount = {
   id: '01a23290-0000-7000-8000-000000000001',
   iban: 'BG21STSA93000012345678',
@@ -10,7 +10,6 @@ const dsk: BankAccount = {
   bankName: 'Банка ДСК',
   currency: 'EUR',
   isDefault: true,
-  chartAccountId: '01a23290-0000-7000-8000-000000000503',
   version: 1,
   createdAt: '2026-11-30T08:00:00.000Z',
   updatedAt: '2026-11-30T08:00:00.000Z',
@@ -24,7 +23,6 @@ const unicredit: BankAccount = {
   bankName: 'УниКредит Булбанк',
   currency: 'USD',
   isDefault: false,
-  chartAccountId: '01a23290-0000-7000-8000-000000000504',
 };
 
 const LIST = '*/api/v1/companies/:companyId/bank-accounts';

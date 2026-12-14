@@ -10,7 +10,6 @@ import { ApiError } from '../../helpers/api-error';
 import { groupedIban, shortIban } from '../../helpers/iban';
 import { t } from '../../i18n/t';
 import { bankAccountKeys, useBankAccounts, type BankAccount } from '../../services/bank-accounts';
-import { chartAccountKeys } from '../../services/chart-accounts';
 import { removeBankAccount, updateBankAccount } from '../../services/generated';
 import type { BankAccountModalProps } from './bank-account-form';
 
@@ -139,9 +138,8 @@ function MakeDefaultButton({ companyId, account }: AccountProps) {
   );
 }
 
-// „Махни“ on an account (INV-92 К10, К20, К21): the question with „Махни“ and „Отказ“, then DELETE. The api removes the
-// sub-account with it and, for the default, makes the oldest of the others the default; the list and the chart are
-// read again. A refusal keeps the dialog open and is a notification (ADR-001 §11).
+// „Махни“ on an account (INV-92 К10, К20, К21): the question with „Махни“ and „Отказ“, then DELETE. For the default the api
+// makes the oldest of the others the default; the list is read again. A refusal keeps the dialog open and is a notification (ADR-001 §11).
 function RemoveBankAccountButton({ companyId, account }: AccountProps) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -154,10 +152,7 @@ function RemoveBankAccountButton({ companyId, account }: AccountProps) {
       toast.error(error instanceof ApiError ? error.message : t('bankAccountRemove.notRemoved'));
       throw error;
     }
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) }),
-      queryClient.invalidateQueries({ queryKey: chartAccountKeys.list(companyId) }),
-    ]);
+    await queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) });
     toast(t('bankAccountRemove.removed', { shortIban: short }));
   }
 
@@ -170,7 +165,6 @@ function RemoveBankAccountButton({ companyId, account }: AccountProps) {
         open={open}
         onOpenChange={setOpen}
         title={t('bankAccountRemove.question', { shortIban: short })}
-        description={t('bankAccountRemove.consequence')}
         actionLabel={t('bankAccountRemove.remove')}
         cancelLabel={t('bankAccountRemove.cancel')}
         onConfirm={remove}

@@ -146,7 +146,7 @@ export type CompanyChanges = z.output<typeof updateCompanySchema>;
 // The path parameter of the card of a company (the text of INV-82).
 export const companyCardParamsSchema = z.object({ companyId: z.uuid({ error: 'Невалидна фирма' }) });
 
-// The company, its chart of accounts, its months and its fiscal year in one transaction. The ЕИК is once in a
+// The company in one transaction. The ЕИК is once in a
 // workspace: 409 COMPANY_ALREADY_IN_WORKSPACE with the company in `details.companyId`.
 export const createCompany = {
   name: 'createCompany',

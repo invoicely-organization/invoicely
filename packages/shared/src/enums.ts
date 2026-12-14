@@ -59,19 +59,6 @@ export type CompanyAccessRole = (typeof COMPANY_ACCESS_ROLES)[number];
 export const INVITATION_ROLES = ['accountant', 'company_owner'] as const;
 export type InvitationRole = (typeof INVITATION_ROLES)[number];
 
-// The severity of a finding (ADR-003 §17). An AI finding is never `blocking` or `critical` (ADR-010).
-export const FINDING_SEVERITIES = ['blocking', 'critical', 'warning', 'info'] as const;
-export type FindingSeverity = (typeof FINDING_SEVERITIES)[number];
-
-// The life of a finding (ADR-010 "Лог и затваряне"): open, resolved by a person, dismissed with a reason, or closed by
-// the check itself when the problem is gone. In the contract since INV-222 (the findings of a company).
-export const FINDING_STATUSES = ['open', 'resolved', 'dismissed', 'auto_closed'] as const;
-export type FindingStatus = (typeof FINDING_STATUSES)[number];
-
-// Where a finding comes from: a deterministic rule or the AI (ADR-010 "AI находките").
-export const FINDING_SOURCES = ['rule', 'ai'] as const;
-export type FindingSource = (typeof FINDING_SOURCES)[number];
-
 // The group of a category (ADR-003 §4 `categories.group`).
 export const CATEGORY_GROUPS = ['expense', 'income', 'movement'] as const;
 export type CategoryGroup = (typeof CATEGORY_GROUPS)[number];
@@ -158,19 +145,3 @@ export const UNITS = [
 ] as const;
 export type Unit = (typeof UNITS)[number];
 export type UnitCode = Unit['code'];
-
-// The kinds of a period (ADR-005 §1, ADR-003 §14): the accounting month and the VAT month, locked separately.
-export const PERIOD_KINDS = ['accounting', 'vat'] as const;
-export type PeriodKind = (typeof PERIOD_KINDS)[number];
-
-// The status of a fiscal year (ADR-003 §3): closed after the approved annual statement.
-export const FISCAL_YEAR_STATUSES = ['open', 'closed'] as const;
-export type FiscalYearStatus = (typeof FISCAL_YEAR_STATUSES)[number];
-
-// The kind of an account for SAF-T (ADR-003 §9, ADR-012 §1 т. 1): active, passive or both („двойна“).
-export const CHART_ACCOUNT_TYPES = ['active', 'passive', 'bifunctional'] as const;
-export type ChartAccountType = (typeof CHART_ACCOUNT_TYPES)[number];
-
-// What an account is kept by, besides its code (ADR-003 §9 `analytics`).
-export const CHART_ANALYTICS = ['counterparty', 'employee', 'vehicle', 'none'] as const;
-export type ChartAnalytics = (typeof CHART_ANALYTICS)[number];
