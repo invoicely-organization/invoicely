@@ -24,9 +24,22 @@ per team; check `list_issue_labels` / `list_issue_statuses` for `INV` before usi
 Issue titles and descriptions are in Bulgarian, like the screen texts; code names stay in English. Branches and PRs
 reference the issue id (`INV-123: …`) so the GitHub integration links them.
 
+## Projects and the initiative
+
+v1 work sits under one initiative, **Invoicely v1**. Each spec gets its own project under that initiative, and the
+spec's tickets go in the same project.
+
+- **A new spec** (`/to-spec`): create its project first with `save_project` (`name` in Bulgarian, short, e.g.
+  „Фактура за продажба“; `addTeams: ["INV"]`; `addInitiatives: ["Invoicely v1"]`; `state: "planned"`), then create
+  the spec issue with `project` set to it. Create a project only when its spec exists, never ahead of time.
+- **Tickets of a spec** (`/to-tickets`): pass the spec's `project` on every ticket as well as `parentId`. Linear does
+  not copy the project from the parent.
+- **Not in a project**: the closed Wayfinder map and its tickets, and issues from `/triage` until they belong to a
+  spec.
+
 ## When a skill says "publish to the issue tracker"
 
-Create a Linear issue in team INV.
+Create a Linear issue in team INV, in the project of the spec it belongs to (see above).
 
 ## When a skill says "fetch the relevant ticket"
 
