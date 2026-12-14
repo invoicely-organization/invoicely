@@ -37,7 +37,7 @@ export type InvoiceFormData =
 
 // What „Нова фактура“ and a draft need before the form is drawn: the company (its name and the access), its bank
 // bank accounts in the currency of an invoice, what an invoice may carry on `date`, and the sequence of the invoices,
-// read anew when the cache holds an old one: „Фактура №“ is filled from it (INV-226 К14), and the next number of before
+// read anew when the cache holds an old one: „Фактура №“ is filled from it, and the next number of before
 // an invoice issued a moment ago would be refused. Once the form is drawn, a later refresh does not take it away.
 export function useInvoiceFormData(companyId: string, date: string = todaySofia()): InvoiceFormData {
   const company = useCompany(companyId);
@@ -104,14 +104,14 @@ export interface InvoiceForm {
   readonly setLine: (index: number, changes: Partial<Omit<InvoiceLineValues, 'key'>>) => void;
   readonly addLine: (line: InvoiceLineValues) => void;
   readonly removeLine: (index: number) => void;
-  /** The lines in place of all of them (INV-227 К10: the untouched ones left out); the errors of the lines go. */
+  /** The lines in place of all of them (the untouched ones left out); the errors of the lines go. */
   readonly setLines: (lines: readonly InvoiceLineValues[]) => void;
   /**
-   * Every line with the treatment `from`, and every untouched line (INV-227 К7), takes `to`: the VAT follows the client
-   * (INV-226 К6). `from` is null the first time the client is known.
+   * Every line with the treatment `from`, and every untouched line, takes `to`: the VAT follows the client.
+   * `from` is null the first time the client is known.
    */
   readonly replaceTreatment: (from: string | null, to: string) => void;
-  /** Each error under its field and the focus on the first wrong one (ADR-001 §11); the details open when it is there. */
+  /** Each error under its field and the focus on the first wrong one; the details open when it is there. */
   readonly showErrors: (fields: readonly FieldError[]) => void;
   readonly clearErrors: () => void;
 }
@@ -120,7 +120,7 @@ function without(errors: InvoiceForm['errors'], gone: (path: string) => boolean)
   return Object.fromEntries(Object.entries(errors).filter(([path]) => !gone(path)));
 }
 
-// The state of the form „Нова фактура“ (INV-219): the values, the errors by field and whether the details are open.
+// The state of the form „Нова фактура“: the values, the errors by field and whether the details are open.
 // A value typed again takes the error of its field away.
 export function useInvoiceForm(initial: InvoiceValues): InvoiceForm {
   const [values, setValues] = useState(initial);
@@ -200,7 +200,7 @@ async function newProductOf(companyId: string, line: InvoiceLineValues, kind: Pr
 }
 
 /**
- * „Издай“ keeps what was sold (INV-226 К10): every line typed with no product becomes a product of „Продукти и услуги“
+ * „Издай“ keeps what was sold: every line typed with no product becomes a product of „Продукти и услуги“
  * with its unit and price, unless a product of that name is there already. The lines come back with the new products,
  * so the invoice is issued with them. A text longer than the name of a product stays only the text of its line.
  */

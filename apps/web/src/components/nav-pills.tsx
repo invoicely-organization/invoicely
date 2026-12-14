@@ -6,7 +6,7 @@ import { cn } from './utils';
 // the point of the open screen is a black pill with white text and aria-current="page". The name of the <nav> and the
 // points come from outside: a point is a <button> (as „Още“, which opens a panel and carries `expanded`), or, with
 // `asChild`, its one child (a router Link).
-// INV-213 К7: when the place is narrower than the points (a phone), the pill scrolls sideways inside itself and is
+// When the place is narrower than the points (a phone), the pill scrolls sideways inside itself and is
 // never wider than its place, so the page does not scroll; when it is drawn, the current point is scrolled into sight.
 interface NavPillsProps extends Omit<React.ComponentProps<'nav'>, 'aria-label' | 'ref'> {
   /** The name of the menu for a screen reader, e.g. „Меню на фирмата“. */

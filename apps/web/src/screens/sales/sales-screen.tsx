@@ -29,7 +29,7 @@ import {
 
 interface SalesScreenProps {
   readonly companyId: string;
-  /** The filters, kept in the address, so they survive a reload (ADR-001 §2). */
+  /** The filters, kept in the address, so they survive a reload. */
   readonly filters: IssuedInvoiceFilters;
   readonly onFilters: (filters: IssuedInvoiceFilters) => void;
 }
@@ -37,10 +37,10 @@ interface SalesScreenProps {
 // „Всички“ and then the statuses of the contract.
 const STATUSES: readonly (IssuedInvoiceStatus | '')[] = ['', ...Object.values(ListIssuedInvoicesStatus)];
 
-// The page „Продажби“ of a company (INV-219 К1, К7; the approved sketch) at /c/$companyId/sales: the invoices, the
+// The page „Продажби“ of a company (the approved sketch) at /c/$companyId/sales: the invoices, the
 // drafts first and then by number, with the base, the VAT and the total of each and the row „Общо“ of the issued ones
-// from the server (ADR-001 §5), the filters by status, dates and text, and „Нова фактура“, the one main action. A
-// draft opens its form, an issued invoice its page. The states of ADR-001 §13; 403 is only "Нямаш достъп до тази фирма".
+// from the server (the browser adds nothing up), the filters by status, dates and text, and „Нова фактура“, the one main action. A
+// draft opens its form, an issued invoice its page. The usual states of a screen; 403 is only "Нямаш достъп до тази фирма".
 export function SalesScreen({ companyId, filters, onFilters }: SalesScreenProps) {
   const navigate = useNavigate();
   const company = useCompany(companyId);

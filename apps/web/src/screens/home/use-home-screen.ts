@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useCompanyListPages } from '../../services/companies';
 import { currentWorkspace, useMe } from '../../services/workspaces';
-import { chooseDashboard, dashboardChosen } from '../../helpers/auth/session-choice';
+import { chooseCompanyList, companyListChosen } from '../../helpers/auth/session-choice';
 
 export type HomeScreen =
   | { readonly kind: 'loading' }
@@ -10,8 +10,8 @@ export type HomeScreen =
 
 type Shown = Exclude<HomeScreen['kind'], 'loading'>;
 
-// INV-211 К3, К5, К6: the screen of "/". A workspace without companies opens on "Добави първата си фирма" until "Към
-// таблото", which holds for the session (helpers/auth). A workspace with a company gets the list of the companies; so
+// The screen of "/". A workspace without companies opens on "Добави първата си фирма" until "Към фирмите", which
+// holds for the session (helpers/auth). A workspace with a company gets the list of the companies; so
 // do a user without a workspace yet and an error (the list shows it with "Опитай пак"). The list is its first page
 // without a search, the same request (and cache) as the list's. The answer stays while "/" is open: a new answer (after
 // the first company is saved, or on the focus of the window) does not change the screen under the hands of the user.
@@ -22,7 +22,7 @@ export function useHomeScreen(): HomeScreen {
   const [shown, setShown] = useState<Shown | null>(null);
 
   let now: HomeScreen['kind'];
-  if (dashboardChosen() || me.isError || list.isError || (me.data !== undefined && workspaceId === undefined)) {
+  if (companyListChosen() || me.isError || list.isError || (me.data !== undefined && workspaceId === undefined)) {
     now = 'companies';
   } else if (list.data === undefined) {
     now = 'loading';
@@ -38,7 +38,7 @@ export function useHomeScreen(): HomeScreen {
       kind,
       workspaceId,
       toCompanies: () => {
-        chooseDashboard();
+        chooseCompanyList();
         setShown('companies');
       },
     };

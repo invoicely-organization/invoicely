@@ -29,9 +29,9 @@ export interface ReasonDialogProps {
   readonly onConfirm: (reason: string) => Promise<unknown>;
 }
 
-// An action that asks why (ADR-010 "Отхвърлянето иска причина"; ADR-001 §12 "Отключи"): the question, the field
+// An action that asks why, so the reason is kept with it: the question, the field
 // "Причина", the action and "Откажи". An empty reason is "Въведи причина" under the field and nothing is sent. The
-// dialog of components keeps the focus inside and closes on Esc (ADR-001 §16).
+// dialog of components keeps the focus inside and closes on Esc.
 export function ReasonDialog(props: ReasonDialogProps) {
   const { trigger, title, description, actionLabel, maxLength, reason, onReasonChange, onConfirm } = props;
   const [open, setOpen] = useState(false);

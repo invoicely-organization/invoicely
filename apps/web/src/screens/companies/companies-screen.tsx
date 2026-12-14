@@ -10,7 +10,7 @@ import { SearchField } from '../../components/search-field';
 import { CompanyTable } from '../../fragments/company-list/company-table';
 import { t } from '../../i18n/t';
 
-// The search of the list, kept in the address by the route of "/" (ADR-001 §2).
+// The search of the list, kept in the address by the route of "/", so it survives a reload.
 export interface CompaniesSearch {
   readonly q?: string;
 }

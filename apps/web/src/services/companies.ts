@@ -3,7 +3,7 @@ import { getCompany, getGetCompanyQueryKey, listCompanies, lookupEik, useGetComp
 import { prefetch, READ_ONCE } from './query-client';
 import type { GetCompany200, ListCompanies200ItemsItem, LookupEik200 } from './generated/model';
 
-// A company and the list of the companies of a workspace (ADR-002 §9) through the generated client (ADR-001 §4):
+// A company and the list of the companies of a workspace through the generated client:
 // GET /companies/{companyId} and GET /workspaces/{workspaceId}/companies. The lookup by ЕИК, GET /registry/eik/{eik},
 // is `findEik` below.
 export type Company = GetCompany200;
@@ -17,10 +17,10 @@ export type CompanyFieldsValues = Pick<
 // A company of the list: its id, name and ЕИК.
 export type CompanyListItem = ListCompanies200ItemsItem;
 
-// The check digit and the data of VIES for an ЕИК (INV-82 К1–К4), as the contract answers.
+// The check digit and the data of VIES for an ЕИК, as the contract answers.
 export type EikLookup = LookupEik200;
 
-// ADR-001 §4: the key of a company starts with ["company", companyId]; the list is on the level of the workspace.
+// The key of a company starts with ["company", companyId]; the list is on the level of the workspace.
 export const companyKeys = {
   company: (companyId: string) => getGetCompanyQueryKey(companyId),
   list: (workspaceId: string, q: string) => ['workspace', workspaceId, 'companies', q] as const,
@@ -28,8 +28,7 @@ export const companyKeys = {
   listAll: (workspaceId: string) => ['workspace', workspaceId, 'companies'] as const,
 };
 
-// A failed load is shown at once (ADR-001 §13); the user repeats it, not the cache. The company is read once (ADR-001
-// §4): a save of its card writes the answer into the cache, and a write that changes it marks it stale.
+// A failed load is shown at once; the user repeats it, not the cache. The company is read once: a save of its card writes the answer into the cache, and a write that changes it marks it stale.
 export function useCompany(companyId: string) {
   return useGetCompany(companyId, { query: { retry: false, staleTime: READ_ONCE } });
 }
@@ -60,7 +59,7 @@ export function useAllCompanies(workspaceId: string | undefined, q: string, { en
 // the list read the same first page: one request).
 const LIST_FRESH_MS = 10_000;
 
-// The list of „/“ by its search, page after page (ADR-001 §15: pages of 100, the next one near the end of the list).
+// The list of „/“ by its search, page after page (pages of 100, the next one near the end of the list).
 export function useCompanyListPages(workspaceId: string | undefined, q: string) {
   return useInfiniteQuery({
     queryKey: companyKeys.listPages(workspaceId ?? '', q),
@@ -85,7 +84,7 @@ export interface EikFound {
   readonly vies: { readonly status: 'found'; readonly name: string | null; readonly address: string | null } | { readonly status: 'not_found' | 'unavailable' };
 }
 
-// An api that does not answer is the same for the user as a VIES that does not: the data is typed by hand (INV-82 К4).
+// An api that does not answer is the same for the user as a VIES that does not: the data is typed by hand.
 export function foundOf(eik: string, answer: EikLookup | null): EikFound {
   return { eik, vatNumber: answer?.vatNumber ?? null, vies: answer?.vies ?? { status: 'unavailable' } };
 }
@@ -123,8 +122,8 @@ const NO_ADDRESS = '---';
 // village, the postal code of 4 digits). A town is written without its „гр.“, a village keeps its „с.“.
 const PLACE = /^(?<address>.*?)\s*(?:обл\.[^,]*,\s*)?(?:гр\.\s*(?<town>.+?)|(?<village>с\.\s*.+?))\s+(?<postalCode>\d{4})$/u;
 
-// The one line of the address VIES gives for a Bulgarian company, split into the fields of a counterparty (INV-227
-// К13): „Марагидик  №19 ет.2 ап.офис 1 обл.БУРГАС, гр.БУРГАС 8000“ is the street before „№“, the number after it up to
+// The one line of the address VIES gives for a Bulgarian company, split into the fields of a counterparty:
+// „Марагидик  №19 ет.2 ап.офис 1 обл.БУРГАС, гр.БУРГАС 8000“ is the street before „№“, the number after it up to
 // „обл.“, the town and the postal code; the region does not go in. The text stays as VIES gives it, its spaces joined.
 // An address without „№“ is all street; a line of another shape goes whole into the street, so nothing is lost and the
 // user splits it by hand. Null when VIES has no address.

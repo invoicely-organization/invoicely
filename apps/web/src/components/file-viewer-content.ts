@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PdfFile } from './file-viewer-pdf';
 import type { FileSize } from './file-viewer-zoom';
 
-// INV-105: what FileViewer shows once the bytes are read: an image (JPG, PNG) or a PDF (through pdf.js, loaded only now).
+// What FileViewer shows once the bytes are read: an image (JPG, PNG) or a PDF (through pdf.js, loaded only now).
 
 export type FileContent =
   | { readonly status: 'loading' }

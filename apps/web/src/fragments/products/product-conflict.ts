@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { ApiError } from '../../helpers/api-error';
 import type { Product } from '../../services/products';
 
-// details of a 409 VERSION_CONFLICT (ADR-002 §8): the product as it is now. Who changed it and when are read when the
-// api says them (ADR-001 §11 "кой и кога"); the api of INV-156 answers only `current`.
+// details of a 409 VERSION_CONFLICT: the product as it is now. Who changed it and when are read when the
+// api says them ("кой и кога"); the api answers only `current` for now.
 const conflictDetailsSchema = z.object({
   current: productSchema,
   changedBy: z.object({ name: z.string() }).optional(),

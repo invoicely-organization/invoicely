@@ -14,7 +14,7 @@ interface InvoiceNewScreenProps {
   readonly companyId: string;
 }
 
-// The page „Нова фактура“ (INV-219 К2; the approved sketches) at /c/$companyId/sales/invoices/new: a page, not a
+// The page „Нова фактура“ (the approved sketches) at /c/$companyId/sales/invoices/new: a page, not a
 // dialog, with the link back to „Продажби“ and one main action, „Издай“. It opens with today's date for the issue and
 // the tax event, the euro and the default bank account of the company. 403 is only "Нямаш достъп до тази фирма".
 export function InvoiceNewScreen({ companyId }: InvoiceNewScreenProps) {

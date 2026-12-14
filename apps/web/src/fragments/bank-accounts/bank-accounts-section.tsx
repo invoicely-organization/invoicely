@@ -13,11 +13,11 @@ import { bankAccountKeys, useBankAccounts, type BankAccount } from '../../servic
 import { removeBankAccount, updateBankAccount } from '../../services/generated';
 import type { BankAccountModalProps } from './bank-account-form';
 
-// The anchor of the section: the row „Банкови сметки“ of „Още“ (INV-109) leads to /c/{companyId}#bank-accounts; the
-// section has no address of its own (INV-92 К18).
+// The anchor of the section: the row „Банкови сметки“ of „Още“ leads to /c/{companyId}#bank-accounts; the
+// section has no address of its own.
 export const BANK_ACCOUNTS_ANCHOR = 'bank-accounts';
 
-// The modal of a bank account with its form, asked at the first opening (ADR-001 §15).
+// The modal of a bank account with its form, asked at the first opening.
 const LazyBankAccountModal = lazyModal<BankAccountModalProps>(
   () => import('./bank-account-form').then((m) => m.BankAccountModal),
   () => t('bankAccountEdit.notOpened'),
@@ -27,12 +27,12 @@ interface BankAccountsSectionProps {
   readonly companyId: string;
 }
 
-// „Банкови сметки“ on the card of a company (INV-92 К1, К18, К20): the title with „Добави сметка“ on its right, then
+// „Банкови сметки“ on the card of a company: the title with „Добави сметка“ on its right, then
 // every account, the oldest first, with „Промени“, „Направи по подразбиране“ (not on the default) and „Махни“; the four
-// states of ADR-001 §13. The list is white rows on the grey canvas, as the lists of „Екип“.
+// states of a list (loading, error, empty, rows). The list is white rows on the grey canvas, as the lists of „Екип“.
 export function BankAccountsSection({ companyId }: BankAccountsSectionProps) {
   const accounts = useBankAccounts(companyId);
-  // A refresh in the background that fails keeps the list already shown (ADR-001 §13): the error is for a first load.
+  // A refresh in the background that fails keeps the list already shown: the error is for a first load.
   const state: SectionState =
     accounts.data === undefined
       ? accounts.isError
@@ -58,7 +58,7 @@ interface AccountProps {
   readonly account: BankAccount;
 }
 
-// One bank account (INV-92 К20): the IBAN in groups of four, under it the bank and the currency, muted, the chip „по
+// One bank account: the IBAN in groups of four, under it the bank and the currency, muted, the chip „по
 // подразбиране“ on the default, and the actions. The row of the lists of the app: white on the grey canvas (the list of
 // „Екип“).
 function BankAccountRow({ companyId, account }: AccountProps) {
@@ -86,9 +86,9 @@ interface BankAccountModalButtonProps {
   readonly account?: BankAccount;
 }
 
-// „Добави сметка“ (INV-92 К18, К19): white with an outline, next to the title of the section, it opens „Нова банкова
-// сметка“. „Промени“ on the row of an account (К20): the same modal, with the title „Банкова сметка“, where only „Банка“
-// changes (К9).
+// „Добави сметка“: white with an outline, next to the title of the section, it opens „Нова банкова
+// сметка“. „Промени“ on the row of an account: the same modal, with the title „Банкова сметка“, where only „Банка“
+// changes.
 function BankAccountModalButton({ companyId, account }: BankAccountModalButtonProps) {
   const [open, setOpen] = useState(false);
   return (
@@ -107,9 +107,9 @@ function BankAccountModalButton({ companyId, account }: BankAccountModalButtonPr
   );
 }
 
-// „Направи по подразбиране“ on an account that is not the default (INV-92 К6, К20, К21): PATCH with isDefault and the
+// „Направи по подразбиране“ on an account that is not the default: PATCH with isDefault and the
 // version the row shows; the api takes the default from the other account in the same transaction. A refusal (a
-// colleague changed the account) is a notification, and the list is read again (ADR-001 §11).
+// colleague changed the account) is a notification, and the list is read again.
 function MakeDefaultButton({ companyId, account }: AccountProps) {
   const queryClient = useQueryClient();
   const inFlight = useRef(false);
@@ -138,8 +138,8 @@ function MakeDefaultButton({ companyId, account }: AccountProps) {
   );
 }
 
-// „Махни“ on an account (INV-92 К10, К20, К21): the question with „Махни“ and „Отказ“, then DELETE. For the default the api
-// makes the oldest of the others the default; the list is read again. A refusal keeps the dialog open and is a notification (ADR-001 §11).
+// „Махни“ on an account: the question with „Махни“ and „Отказ“, then DELETE. For the default the api
+// makes the oldest of the others the default; the list is read again. A refusal keeps the dialog open and is a notification.
 function RemoveBankAccountButton({ companyId, account }: AccountProps) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);

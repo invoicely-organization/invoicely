@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Checkbox } from './checkbox';
 
-// INV-86: a yes-or-no setting of a form, the box with its text („Има служители“ on „Данни на фирмата“). One story for
+// A yes-or-no setting of a form, the box with its text („Има служители“ on „Данни на фирмата“). One story for
 // each state a form can show, side by side.
 const meta = {
   title: 'components/Checkbox',

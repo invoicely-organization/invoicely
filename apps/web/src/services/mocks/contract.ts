@@ -51,7 +51,7 @@ async function problemsOf(handler: HttpHandler, routes: readonly ApiRoute[]): Pr
   return issues.length === 0 ? null : describeIssues(route, issues);
 }
 
-// К4: calls every handler for its route and checks its answer by the route's response schema; rejects with the route
+// Calls every handler for its route and checks its answer by the route's response schema; rejects with the route
 // and the field of every answer that breaks it, and with every handler that has no route in the registry.
 export async function checkMocks(handlers: readonly HttpHandler[], routes: readonly ApiRoute[]): Promise<void> {
   const problems = (await Promise.all(handlers.map((h) => problemsOf(h, routes)))).filter((p) => p !== null);

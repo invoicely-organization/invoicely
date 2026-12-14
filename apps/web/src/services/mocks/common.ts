@@ -1,7 +1,7 @@
 import { type FieldError, IDEMPOTENCY_KEY_REQUIRED_MESSAGE, VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
 import { HttpResponse } from 'msw';
 
-// What the files of the mocks share: the error answers in the format of ADR-002 §8 and the check of Idempotency-Key.
+// What the files of the mocks share: the error answers in the format of the api and the check of Idempotency-Key.
 // A new mock takes them from here instead of writing its own copy.
 
 // An error answer: { "error": { "code", "message", "details"? } }.
@@ -23,7 +23,7 @@ export async function jsonBody(request: Request): Promise<unknown> {
   }
 }
 
-// ADR-002 §8: a POST that changes data asks for Idempotency-Key. The answer of a request without it, else null.
+// A POST that changes data asks for Idempotency-Key. The answer of a request without it, else null.
 export function withoutKey(request: Request) {
   if (request.headers.get('Idempotency-Key')) return null;
   return errorAnswer(400, 'IDEMPOTENCY_KEY_REQUIRED', IDEMPOTENCY_KEY_REQUIRED_MESSAGE);

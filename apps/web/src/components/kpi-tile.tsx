@@ -7,7 +7,7 @@ import { cn } from './utils';
 // a small muted label at the top, the big number (text-kpi, digits of one width) and one small muted line under it.
 // `hot` is the orange gradient with white text: the one main number of a screen (the screen keeps it to one).
 // The number and the texts come ready from outside: the tile does not count or format.
-// With `onClick` the whole tile is one button that filters (as on „Табло“): a toggle with aria-pressed, `pressed` drawing
+// With `onClick` the whole tile is one button that filters a list: a toggle with aria-pressed, `pressed` drawing
 // the 2 px outline, black on the white tile and white on the hot one (HTML `button.kpi[aria-pressed="true"]` and
 // `button.kpi.hot[aria-pressed="true"]`). Without it the tile is not a control and Tab does not reach it.
 const kpiTileVariants = cva(

@@ -19,7 +19,7 @@ const parse = (text: string): ParsedText<string> => {
   return r === 'invalid' ? { ok: false, message: t('form.dateInvalid') } : { ok: true, value: r };
 };
 
-// ADR-001 §6: the only field for a date. Shows "дд.мм.гггг", has a calendar and gives "2026-10-31"; it works on the
+// The only field for a date. Shows "дд.мм.гггг", has a calendar and gives "2026-10-31"; it works on the
 // text, never on `Date`, so the time zone of the browser cannot turn 31.10 into 30.10.
 export function DateInput({ value, onChange, onBlur, onTextValidity, className, ref, ...rest }: DateInputProps) {
   const field = useTextField({

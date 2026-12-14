@@ -76,17 +76,17 @@ interface InvoiceFormProps {
 
 const textOf = (draft: InvoiceDraft): string => JSON.stringify(draft);
 
-// „Нова фактура“ and a draft (INV-219 К2–К5, К8–К13; INV-226; the approved sketches): one question, „на кого и какво“.
+// „Нова фактура“ and a draft (the approved sketches): one question, „на кого и какво“.
 // The counterparty is chosen, or added in a block of the form itself; the number is written in „Фактура №“; the lines
 // are typed, with the unit on the row. The dates, the account and the note are collapsed in one line; the sums are
 // the server's. „Запази чернова“ saves the form as it is; „Издай“, the one main action, checks it and asks in place of
 // the buttons, then writes the new counterparty and products, saves and issues with one Idempotency-Key per intent.
-// No window opens on the way (INV-226 К19).
+// No window opens on the way.
 export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatments: initialTreatments, numbering }: InvoiceFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const form = useInvoiceForm(initial);
-  // The block „Нов контрагент“ in place of „Контрагент“ (INV-226), with the one form of a counterparty.
+  // The block „Нов контрагент“ in place of „Контрагент“, with the one form of a counterparty.
   const newCounterparty = useCounterpartyForm(companyId, { forInvoice: true });
   const [addingCounterparty, setAddingCounterparty] = useState(false);
   const { values, errors } = form;
@@ -105,10 +105,10 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   const saveIntent = useIntent(draft);
   const issueIntent = useIntent({ id: saved?.id, draft });
 
-  // The treatments follow the date of issue (a reference list with dates, ADR-006); while they load, the last ones stay.
+  // The treatments follow the date of issue (a reference list with dates); while they load, the last ones stay.
   const treatments = useVatTreatments(companyId, 'invoice', values.issueDate ?? todaySofia()).data?.items ?? initialTreatments;
 
-  // К6: the VAT of the lines follows the client: the block while it is open, else the chosen counterparty once read.
+  // The VAT of the lines follows the client: the block while it is open, else the chosen counterparty once read.
   const chosen = useCounterparty(companyId, values.counterparty?.id ?? null);
   const blockValues = newCounterparty.values;
   let partyKind: PartyKind | null = 'domestic';
@@ -119,7 +119,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
 
   useEffect(() => {
     // The client as opened is not a change: only another client moves the lines from its treatment to the new one. An
-    // untouched line always takes the treatment of the client (INV-227 К7), from the first time it is known.
+    // untouched line always takes the treatment of the client, from the first time it is known.
     if (partyKind === null || shownTreatment.current === lineTreatment) return;
     form.replaceTreatment(shownTreatment.current, lineTreatment);
     shownTreatment.current = lineTreatment;
@@ -166,7 +166,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     if (!(error instanceof ApiError)) return setNotice({ message: t('form.actionFailed') });
     if (error.fields.length > 0) return form.showErrors(error.fields);
     if (error.code === 'NUMBER_NOT_AFTER_LAST') {
-      // Another invoice took the number meanwhile (К15): it is said under „Фактура №“, and the sequence is read again.
+      // Another invoice took the number meanwhile: it is said under „Фактура №“, and the sequence is read again.
       void queryClient.invalidateQueries({ queryKey: sequenceKeys.list(companyId) });
       return form.showErrors([{ path: headPath('requestedNumber'), code: error.code, message: error.message }]);
     }
@@ -221,7 +221,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     if (counterparty !== null && addingCounterparty) closeCounterparty();
   }
 
-  // „+ Добави нов контрагент“ (INV-227 К5): the block opens in place of the field with what was typed; the rest of the
+  // „+ Добави нов контрагент“: the block opens in place of the field with what was typed; the rest of the
   // form stays.
   function addCounterparty(typed: string): void {
     form.set('counterparty', null);
@@ -229,7 +229,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     setAddingCounterparty(true);
   }
 
-  // The row „от VIES“ of „Контрагент“ (INV-228 К5): the block opens filled with the company VIES gave, VIES is not asked
+  // The row „от VIES“ of „Контрагент“: the block opens filled with the company VIES gave, VIES is not asked
   // again; it is written into „Контрагенти“ at „Издай“ or „Запази чернова“, as one typed by hand.
   function addFromVies(found: EikFound): void {
     form.set('counterparty', null);
@@ -237,7 +237,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     setAddingCounterparty(true);
   }
 
-  // „Откажи“ of the block (К7): nothing is kept, „Контрагент“ is back, empty, and has the focus again.
+  // „Откажи“ of the block: nothing is kept, „Контрагент“ is back, empty, and has the focus again.
   function closeCounterparty(): void {
     newCounterparty.clear();
     setAddingCounterparty(false);
@@ -248,7 +248,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     requestAnimationFrame(() => document.getElementById(fieldId(headPath('counterparty')))?.focus());
   }
 
-  // К7: the counterparty of the block is written into „Контрагенти“ and becomes the one of the invoice; null when the
+  // The counterparty of the block is written into „Контрагенти“ and becomes the one of the invoice; null when the
   // api refused it (said in the block).
   async function counterpartyToSave(): Promise<{ readonly counterparty: PickedCounterparty | null } | null> {
     if (!addingCounterparty) return { counterparty: values.counterparty };
@@ -259,7 +259,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     return { counterparty: created };
   }
 
-  // INV-227 К10: a line not touched since it was added is left out beside the lines with something in them, from the
+  // A line not touched since it was added is left out beside the lines with something in them, from the
   // form too, so the errors of the check and of the server stand under the lines they name.
   function keptLines(): readonly InvoiceLineValues[] {
     const kept = withoutUntouched(values.lines);
@@ -277,7 +277,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     return wrong.length > 0 || !blockReady;
   }
 
-  // „Запази чернова“ (К4; INV-226 К7): the form as it is; a new draft gets its own address, so a reload opens it again.
+  // „Запази чернова“: the form as it is; a new draft gets its own address, so a reload opens it again.
   function saveDraft(): Promise<void> {
     keptLines();
     if (stopped(draftErrors, draft)) return Promise.resolve();
@@ -292,7 +292,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     });
   }
 
-  // „Издай“ (К5, К8; INV-226 К15–К17): the form is checked first, by the rules of the contract for an invoice that can be
+  // „Издай“: the form is checked first, by the rules of the contract for an invoice that can be
   // issued and against the last number; then the question in place of the buttons names the number and the sum.
   function askIssue(): Promise<void> {
     const number = numberStateOf(numbering, values.requestedNumber);
@@ -309,7 +309,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     });
   }
 
-  // The answer „Издай“ of the question (К5, К12; INV-226 К7, К10): the new counterparty and the new products are
+  // The answer „Издай“ of the question: the new counterparty and the new products are
   // written, the draft is saved, then issued. A second click while it works does nothing; what the server refuses is
   // shown in the form, with the question gone.
   function issue(): Promise<void> {
@@ -349,7 +349,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
       <UnsavedChangesGuard dirty={text !== clean || addingCounterparty} />
       <div className="grid gap-5 wide:grid-cols-2 wide:items-start">
         {addingCounterparty ? (
-          // INV-227 К5: the block stands in place of the field, under its label.
+          // The block stands in place of the field, under its label.
           <div className="flex flex-col gap-1.5">
             <p className="text-sm font-semibold leading-none text-muted-foreground">{t('invoices.field.counterparty')}</p>
             <CounterpartyInvoiceBlock form={newCounterparty} onCancel={cancelCounterparty} onChooseExisting={(c) => chooseCounterparty(pickedOf(c))} />

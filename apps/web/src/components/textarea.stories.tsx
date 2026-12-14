@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { FormField } from './form-field';
 import { Textarea } from './textarea';
 
-// INV-219: the text of several lines of a form („Бележка“ of an invoice), with its label, hint and error from FormField.
+// The text of several lines of a form („Бележка“ of an invoice), with its label, hint and error from FormField.
 const meta = {
   title: 'components/Textarea',
   component: Textarea,

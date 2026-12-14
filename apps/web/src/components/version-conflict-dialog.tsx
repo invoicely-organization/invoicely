@@ -16,7 +16,7 @@ export interface VersionConflictDialogProps {
   readonly onDropMine: () => void;
 }
 
-// The window of a conflict of versions (ADR-001 §11): a colleague, or the user in another tab, saved the record first.
+// The window of a conflict of versions: a colleague, or the user in another tab, saved the record first.
 // The user chooses: his changes on the new version, or the new version as it is.
 export function VersionConflictDialog({ open, title, description, children, pending, onKeepMine, onDropMine }: VersionConflictDialogProps) {
   return (

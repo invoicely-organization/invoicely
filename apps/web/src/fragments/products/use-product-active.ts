@@ -22,7 +22,7 @@ async function setActive(queryClient: QueryClient, companyId: string, product: P
   }
 }
 
-// „Спри“ and „Пусни“ of a product (INV-224 К9): a stopped product stays in the list with the chip „спрян“ and is not
+// „Спри“ and „Пусни“ of a product: a stopped product stays in the list with the chip „спрян“ and is not
 // offered in new lines; nothing is deleted. One PATCH with the version of the row; a second press while it runs does
 // nothing. A change of a colleague meanwhile reads the list again and says the product was not stopped or started.
 export function useProductActive(companyId: string): (product: Product) => void {

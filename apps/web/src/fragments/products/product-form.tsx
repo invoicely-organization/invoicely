@@ -36,19 +36,19 @@ interface ProductFormProps {
   readonly companyId: string;
   /** The product to change; without it the form adds a new one. */
   readonly product?: Product | undefined;
-  /** The name a new product starts with: what was typed in the choice of a product (К10). */
+  /** The name a new product starts with: what was typed in the choice of a product. */
   readonly initialName?: string | undefined;
   /** Closes the dialog. */
   readonly onDone: () => void;
   readonly onSaved?: ((product: Product) => void) | undefined;
 }
 
-// The form of „Нов продукт или услуга“ and of the change of one (INV-224 К4 to К8; the approved sketch): two fields,
+// The form of „Нов продукт или услуга“ and of the change of one (the approved sketch): two fields,
 // „Име“ and „Цена без ДДС“, and the rest collapsed in one line with its defaults („вид услуга · код 3 · мярка час“; the
 // code is the next one of the api). „Промени вид, код, мярка“ opens the kind, the code, the unit and, for goods, the
 // code by КН; the unit follows the kind until it is chosen by hand. The values are checked by the schema of the
-// contract (createProductSchema), the same as the api's. A new product is one POST with one Idempotency-Key per intent
-// (ADR-001 §11); a change sends only the changed fields with the version that was opened (ADR-002 §8). A change of a
+// contract (createProductSchema), the same as the api's. A new product is one POST with one Idempotency-Key per intent;
+// a change sends only the changed fields with the version that was opened. A change of a
 // colleague meanwhile is said in a line over „Запиши“: what I typed stays, the rest is his, and the next „Запиши“
 // writes over the new version.
 export function ProductForm({ companyId, product, initialName = '', onDone, onSaved }: ProductFormProps) {

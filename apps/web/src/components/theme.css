@@ -1,11 +1,11 @@
 /*
- * The theme of apps/web: every token of the look in one place (INV-100). The only file under apps/web/src that may
+ * The theme of apps/web: every token of the look in one place. The only file under apps/web/src that may
  * hold a literal colour. Screens use the token classes (bg-primary, text-muted-foreground, rounded-lg, shadow-lg,
  * max-w-content), never a value: a new size or colour is a new token here.
  *
  * The values are those of the approved prototype (its Storybook tokens): a cool grey canvas, white cards without a
  * border or a shadow, pills for everything that is clicked, orange only for the one main action. Where the prototype
- * does not reach the contrast of ADR-001 §16 (4.5:1 for text, 3:1 for the edge of a control) the nearest value that
+ * does not reach an accessible contrast (4.5:1 for text, 3:1 for the edge of a control) the nearest value that
  * does is taken, and the token says so.
  */
 @import 'tailwindcss';
@@ -199,18 +199,18 @@
   --container-dialog: 33.75rem;
   --container-popover: min(22.5rem, 100vw - 2rem);
   /*
-   * INV-109: the panel that slides in from the right (Sheet: „Още“, „Меню“): 384px, but on a phone never wider than the
+   * The panel that slides in from the right (Sheet: „Още“, „Меню“): 384px, but on a phone never wider than the
    * window less 3rem, so a strip of the page stays to click outside it.
    */
   --container-sheet: min(24rem, 100vw - 3rem);
 
   /*
-   * INV-109 К20, К22: the top part of the screen is one row only wider than 980px (the prototype's Header.module.css,
-   * `width <= 980px`: in rows); `wide:` is from 981px. Under 768px (md) a phone (ADR-001 §17).
+   * The top part of the screen is one row only wider than 980px (the prototype's Header.module.css,
+   * `width <= 980px`: in rows); `wide:` is from 981px. Under 768px (md) a phone.
    */
   --breakpoint-wide: 61.3125rem;
 
-  /* INV-109: the panel slides in from the right and out again (Sheet); none when the person asks for less motion. */
+  /* The panel slides in from the right and out again (Sheet); none when the person asks for less motion. */
   --animate-sheet-in: sheet-in 200ms ease-out;
   --animate-sheet-out: sheet-out 150ms ease-in;
 
@@ -231,13 +231,13 @@
   --spacing-stack: 0.875rem;
 }
 
-/* INV-215: a row that scrolls sideways without showing a scrollbar (the tabs of Segmented; the prototype's .tabs). */
+/* A row that scrolls sideways without showing a scrollbar (the tabs of Segmented; the prototype's .tabs). */
 @utility scrollbar-none {
   scrollbar-width: none;
 }
 
 /*
- * INV-109: DataTable draws only the rows near the screen (TanStack Virtual, ADR-001 §15); these are the empty rows in
+ * DataTable draws only the rows near the screen (TanStack Virtual); these are the empty rows in
  * the place of the others, above and below. DataTable sets the heights through a ref, as FileViewer does.
  */
 @utility virtual-before {
@@ -248,13 +248,13 @@
   height: var(--virtual-after, 0);
 }
 
-/* INV-212: the background of the "hot" KPI tile, at the angle of the prototype (.kpi.hot). Its text is white. */
+/* The background of the "hot" KPI tile, at the angle of the prototype (.kpi.hot). Its text is white. */
 @utility bg-hot {
   background-image: linear-gradient(150deg, var(--color-hot-from), var(--color-hot-to));
 }
 
 /*
- * INV-105: the size of the file in FileViewer. The zoom and the rotation give a size in pixels that no step of the scale
+ * The size of the file in FileViewer. The zoom and the rotation give a size in pixels that no step of the scale
  * has, so FileViewer sets these variables through a ref and the classes read them: file-view-box is the box the file
  * takes on the screen (after the rotation), file-view-item the file itself (before the rotation).
  */
@@ -293,7 +293,7 @@
   }
 
   /*
-   * INV-215: SearchField draws its own clear button, so the browser does not add a second one to its type="search".
+   * SearchField draws its own clear button, so the browser does not add a second one to its type="search".
    * Only in SearchField: another search field keeps the browser's button until it moves to SearchField.
    */
   [data-slot='search-field'] input[type='search']::-webkit-search-cancel-button {

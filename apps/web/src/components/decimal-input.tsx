@@ -11,12 +11,12 @@ export interface DecimalInputProps extends ControlledFieldProps<string> {
   readonly allowNegative?: boolean | undefined;
   /** Told on every change whether the text is a number or empty (true) or not (false): both give the form null. */
   readonly onTextValidity?: ((valid: boolean) => void) | undefined;
-  /** What the empty field shows, as „0,00“ in the price of a line (the approved sketches of INV-227). */
+  /** What the empty field shows, as „0,00“ in the price of a line (as in the approved sketches). */
   readonly placeholder?: string | undefined;
 }
 
-// A quantity or a unit price (ADR-003 §1: numeric(18,4)): up to 4 decimals; the value is text with a decimal point,
-// "2,5" gives "2.5". The browser does not multiply it by anything: the totals come from the preview (ADR-001 §5).
+// A quantity or a unit price (numeric(18,4)): up to 4 decimals; the value is text with a decimal point,
+// "2,5" gives "2.5". The browser does not multiply it by anything: the totals come from the preview.
 export function DecimalInput({ value, onChange, onBlur, allowNegative = false, onTextValidity, className, ref, ...rest }: DecimalInputProps) {
   const parse = useCallback(
     (text: string): ParsedText<string> => {

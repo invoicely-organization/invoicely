@@ -2,14 +2,14 @@ import { createRoute, lazyRouteComponent, redirect } from '@tanstack/react-route
 import { hasSession } from '../../helpers/auth/auth';
 import { guestRoute } from './guest';
 
-// "/register?redirect=<path>" (INV-80; INV-85: from the link of an invitation, back to it after the confirmation).
-// Checked by hand, not with zod: this file is in the initial load, and zod is not (ADR-001 §15: 230 KB for a first opening).
+// "/register?redirect=<path>" (from the link of an invitation, back to it after the confirmation).
+// Checked by hand, not with zod: this file is in the initial load, and zod is not (230 KB for a first opening).
 function registerSearch(search: Record<string, unknown>): { redirect?: string } {
   return typeof search['redirect'] === 'string' ? { redirect: search['redirect'] } : {};
 }
 
-// Not part of the initial load (shell, login, dashboard): the screen is a separate file, loaded the first time the
-// address is opened (ADR-001 §15).
+// Not part of the initial load (shell, login, list of the companies): the screen is a separate file, loaded the first time the
+// address is opened.
 const RegistrationScreen = lazyRouteComponent(() => import('../../screens/registration/registration-screen'), 'RegistrationScreen');
 
 // Already logged in: the workspace, not the form.

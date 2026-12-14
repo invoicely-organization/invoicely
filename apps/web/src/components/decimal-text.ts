@@ -1,4 +1,4 @@
-// DecimalInput's text and the value for the API (ADR-003 §1: numeric(18,4)): "2,5" gives "2.5", "1 000" gives "1000";
+// DecimalInput's text and the value for the API (numeric(18,4)): "2,5" gives "2.5", "1 000" gives "1000";
 // "2.5" is shown as "2,5".
 import { groupThousands } from '../helpers/number';
 import { isZero, parseDecimalText } from './number-text';

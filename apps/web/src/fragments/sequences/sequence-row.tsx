@@ -11,9 +11,9 @@ interface SequenceRowProps {
   readonly sequence: NumberSequence;
 }
 
-// One sequence of the company (INV-161, the table of the states): without a start number, the form that sets it; with
+// One sequence of the company (the table of the states): without a start number, the form that sets it; with
 // one, the last issued and the next number. After the number is set, the focus moves to the new state, because the
-// field and the button it was on are gone (ADR-001 §16).
+// field and the button it was on are gone.
 export function SequenceRow({ companyId, sequence }: SequenceRowProps) {
   const headingId = useId();
   const status = useRef<HTMLDivElement>(null);

@@ -17,16 +17,16 @@ import { useProductPages, type Product } from '../../services/products';
 
 interface ProductsScreenProps {
   readonly companyId: string;
-  /** The search, kept in the address (`?q=`), so it survives a reload (ADR-001 §2). */
+  /** The search, kept in the address (`?q=`), so it survives a reload. */
   readonly q: string;
   readonly onSearch: (q: string) => void;
 }
 
-// The page „Продукти и услуги“ of a company (INV-224 К1, К2, К3, К9, К11, К12; the approved sketch) at
+// The page „Продукти и услуги“ of a company (the approved sketch) at
 // /c/$companyId/products: the products by code with the kind, the unit and the price of one unit without VAT, the
 // search by code or name done by the server, and „Добави“, the one main action. A product has no page of its own:
-// „Добави“ and „Промени“ open the dialog over the list, „Спри“ and „Пусни“ act in the row. The states of ADR-001 §13;
-// 403 is only "Нямаш достъп до тази фирма".
+// „Добави“ and „Промени“ open the dialog over the list, „Спри“ and „Пусни“ act in the row. The usual states of a
+// screen; 403 is only "Нямаш достъп до тази фирма".
 export function ProductsScreen({ companyId, q, onSearch }: ProductsScreenProps) {
   const company = useCompany(companyId);
   const list = useProductPages(companyId, q);

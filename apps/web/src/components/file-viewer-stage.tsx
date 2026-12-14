@@ -3,7 +3,7 @@ import { cn } from './utils';
 import type { PdfFile } from './file-viewer-pdf';
 import { applyLayout, type FileLayout, type FileRotation } from './file-viewer-zoom';
 
-// INV-105: the file itself on the screen. The size comes from the CSS variables of the theme (file-view-box,
+// The file itself on the screen. The size comes from the CSS variables of the theme (file-view-box,
 // file-view-item) set through a ref; the rotation of an image is a class of the Tailwind scale; a PDF page is drawn
 // already turned by pdf.js.
 

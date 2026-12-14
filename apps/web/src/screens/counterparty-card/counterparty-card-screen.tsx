@@ -14,10 +14,10 @@ interface CounterpartyCardScreenProps {
   readonly counterpartyId: string;
 }
 
-// The card of a counterparty (INV-223 К11, К12, К15; the sketch of the card) at
+// The card of a counterparty (the sketch of the card) at
 // /c/$companyId/counterparties/$counterpartyId: a page titled with its name, with the link back to the list and one main
-// action, „Запиши“. The states of ADR-001 §13: a counterparty that is not in this company is „Контрагентът не е
-// намерен“; 403 is only "Нямаш достъп до тази фирма" (ADR-001 §11).
+// action, „Запиши“. The usual states of a screen, and a counterparty that is not in this company is „Контрагентът не е
+// намерен“; 403 is only "Нямаш достъп до тази фирма".
 export function CounterpartyCardScreen({ companyId, counterpartyId }: CounterpartyCardScreenProps) {
   const company = useCompany(companyId);
   const counterparty = useCounterparty(companyId, counterpartyId);

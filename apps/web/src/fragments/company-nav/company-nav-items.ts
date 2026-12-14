@@ -9,16 +9,16 @@ interface CompanyNavPoint {
   readonly to: string;
   /** A point that is not on is not shown, and nothing leads to it. */
   readonly enabled: boolean;
-  /** Also in the panel „Меню“ of a phone (К19). */
+  /** Also in the panel „Меню“ of a phone. */
   readonly phone: boolean;
 }
 
-// A point of the bar has no sentence; a row of a panel has one, under its name (К14).
+// A point of the bar has no sentence; a row of a panel has one, under its name.
 export type CompanyNavItem = CompanyNavPoint &
   ({ readonly place: 'bar'; readonly hint?: undefined } | { readonly place: 'more' | 'phone'; readonly hint: string });
 
 export const companyNavItems: readonly CompanyNavItem[] = [
-  { id: 'dashboard', label: t('companyNav.dashboard'), to: '/', place: 'bar', enabled: true, phone: true },
+  { id: 'companies', label: t('companyNav.companies'), to: '/', place: 'bar', enabled: true, phone: true },
   { id: 'sales', label: t('companyNav.sales'), to: '/c/$companyId/sales', place: 'bar', enabled: true, phone: true },
   { id: 'data', label: t('companyNav.data'), hint: t('companyNav.dataHint'), to: '/c/$companyId', place: 'more', enabled: true, phone: true },
   {
@@ -32,7 +32,7 @@ export const companyNavItems: readonly CompanyNavItem[] = [
   },
   { id: 'products', label: t('companyNav.products'), hint: t('companyNav.productsHint'), to: '/c/$companyId/products', place: 'more', enabled: true, phone: true },
   { id: 'numbering', label: t('companyNav.numbering'), hint: t('companyNav.numberingHint'), to: '/c/$companyId/numbering', place: 'more', enabled: true, phone: true },
-  // INV-92 К18: the section of the card, with no address of its own.
+  // The section of the card, with no address of its own.
   {
     id: 'bank-accounts',
     label: t('companyNav.bankAccounts'),

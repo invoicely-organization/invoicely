@@ -6,7 +6,7 @@ import { Skeleton } from './skeleton';
 import { useSlow } from './use-slow';
 import { t } from '../i18n/t';
 
-// ADR-001 "13. Четирите състояния на екрана": loading (a skeleton, only after 200 ms), empty and error, each in a card;
+// Loading (a skeleton, only after 200 ms), empty and error, each in a card;
 // the data is the screen.
 // The empty state is the one of the prototype: a muted line of text in the card (what this is and how it fills up),
 // with no icon.

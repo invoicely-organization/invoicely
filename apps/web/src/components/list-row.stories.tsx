@@ -5,7 +5,7 @@ import { Card, CardContent } from './card';
 import { ListRow } from './list-row';
 
 // The row of a list (the pattern of the stories is described in button.stories.tsx). A row stands in a white card, as
-// on „Табло“ (A1-tablo.png, „Следващите 7 дни“). In the app a whole-row link is a router Link
+// in the prototype. In the app a whole-row link is a router Link
 // (`link={<Link to="…" />}`) and the names of firms are links to their screens; here plain <a>. The props of ListRow are
 // a union (a link, a button or neither), so each story draws its row in `render`.
 const meta = {

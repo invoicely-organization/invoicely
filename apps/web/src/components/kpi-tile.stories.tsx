@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { KpiTile, KpiTiles } from './kpi-tile';
 
-// The KPI tile (the pattern of the stories is described in button.stories.tsx). The texts are those of „Табло“ in the
-// prototype (A1-tablo.png); in the app the numbers come ready from the screen.
+// The KPI tile (the pattern of the stories is described in button.stories.tsx). The texts are those of the
+// prototype; in the app the numbers come ready from the screen.
 const meta = {
   title: 'components/KpiTile',
   component: KpiTile,
@@ -58,7 +58,7 @@ export const AsButton: Story = {
   ),
 };
 
-// Chosen: the black outline on the white tile, the white one on the hot tile (A1-tablo--filtar-chakat-men.png).
+// Chosen: the black outline on the white tile, the white one on the hot tile.
 export const Pressed: Story = {
   render: () => (
     <KpiTiles aria-label="Избрани плочки">
@@ -68,7 +68,7 @@ export const Pressed: Story = {
   ),
 };
 
-// The three tiles of „Табло“: each a filter of the list of firms, one on at a time (a second click turns it off).
+// Three tiles, each a filter of the list of firms, one on at a time (a second click turns it off).
 function Board() {
   const [filter, setFilter] = useState<string | null>(null);
   const tile = (key: string) => ({

@@ -6,7 +6,7 @@ import { prefetchWith } from './prefetch-with';
 // The requests of the counterparties come with the file of a screen, not in the first load (`prefetchWith`).
 const counterpartiesService = () => import('../../services/counterparties');
 
-// Each screen is a separate file, loaded the first time its address is opened (ADR-001 §15: code splitting per route).
+// Each screen is a separate file, loaded the first time its address is opened (code splitting per route).
 const CounterpartiesScreen = lazyRouteComponent(() => import('../../screens/counterparties/counterparties-screen'), 'CounterpartiesScreen');
 const CounterpartyNewScreen = lazyRouteComponent(() => import('../../screens/counterparty-new/counterparty-new-screen'), 'CounterpartyNewScreen');
 const CounterpartyCardScreen = lazyRouteComponent(() => import('../../screens/counterparty-card/counterparty-card-screen'), 'CounterpartyCardScreen');
@@ -15,15 +15,15 @@ interface CounterpartiesSearch {
   readonly q?: string;
 }
 
-// The search of the list is in the address (ADR-001 §2; INV-223 К2): "/c/<id>/counterparties?q=клиент". Checked by
-// hand, not with zod: this file is in the initial load (ADR-001 §15).
+// The search of the list is in the address: "/c/<id>/counterparties?q=клиент". Checked by
+// hand, not with zod: this file is in the initial load.
 function counterpartiesSearch(search: Record<string, unknown>): CounterpartiesSearch {
   const q = search['q'];
   return typeof q === 'string' && q !== '' ? { q } : {};
 }
 
-// "/c/$companyId/counterparties": the list „Контрагенти“ of a company (INV-223). The company comes only from the
-// address (ADR-001 §3); the screen is created anew for another company (`key`).
+// "/c/$companyId/counterparties": the list „Контрагенти“ of a company. The company comes only from the
+// address; the screen is created anew for another company (`key`).
 export const counterpartiesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'c/$companyId/counterparties',

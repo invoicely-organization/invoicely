@@ -5,8 +5,8 @@ import { DataTable, type DataTableColumn } from './data-table';
 import { MoneyCell } from './money-cell';
 import { StatusBadge, type StatusTone } from './status-badge';
 
-// The table of the lists (INV-109; the pattern of the stories is described in components/button.stories.tsx), with
-// made-up contractors as on „Документи“ (D1-dokumenti.png): its four states, a few rows with the row „Общо“ of the
+// The table of the lists (the pattern of the stories is described in components/button.stories.tsx), with
+// made-up contractors as in the prototype: its four states, a few rows with the row „Общо“ of the
 // server, and a long list of 250 rows that asks for more. A row that opens writes "#open-<id>" into the address, and
 // `Long` counts the calls for the next page in `data-load-more`.
 const meta = {

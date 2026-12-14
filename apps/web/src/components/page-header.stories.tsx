@@ -4,11 +4,11 @@ import { Button } from './button';
 import { PageHeader } from './page-header';
 
 // The start of every screen (the pattern of the stories is described in button.stories.tsx). In the app the link back
-// is a router Link (`back={<Link to="/">Табло</Link>}`); here a plain <a>.
+// is a router Link (`back={<Link to="/">Фирми</Link>}`); here a plain <a>.
 const meta = {
   title: 'components/PageHeader',
   component: PageHeader,
-  args: { title: 'Табло' },
+  args: { title: 'Фирми' },
 } satisfies Meta<typeof PageHeader>;
 
 export default meta;
@@ -16,7 +16,7 @@ type Story = StoryObj<typeof meta>;
 
 export const TitleOnly: Story = {};
 
-// „Табло“ of the prototype (A1-tablo.png): the title, the muted line and one button on the right.
+// As in the prototype: the title, the muted line and one button on the right.
 export const WithAction: Story = {
   args: {
     description: 'Всички фирми',
@@ -31,7 +31,7 @@ export const WithAction: Story = {
 
 // A screen inside a firm (A2-mesecat--prazna-firma.png): the link back, the title, the line and the actions.
 const full = {
-  back: <a href="#dashboard">Табло</a>,
+  back: <a href="#companies">Фирми</a>,
   title: 'Ведра Дизайн ЕООД',
   description: 'ЕИК 204715630 · октомври 2026',
   actions: (

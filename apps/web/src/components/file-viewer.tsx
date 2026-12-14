@@ -19,7 +19,7 @@ import { PageState } from './page-state';
 import { saveBlob } from '../helpers/save-file';
 import { t } from '../i18n/t';
 
-// INV-105, ADR-001 §9: FileViewer shows one file (PDF through pdf.js, JPG, PNG) with zoom, rotation, pages and the
+// FileViewer shows one file (PDF through pdf.js, JPG, PNG) with zoom, rotation, pages and the
 // download of the original. It knows nothing of documents and calls no API: the screen gives the file and a function
 // for a fresh signed address. The zoom, the rotation and the page are its own state and start again with a new file.
 
@@ -101,7 +101,7 @@ function OpenFile({ file, zoomLimits, className }: { readonly file: FileViewerFi
         tabIndex={0}
         className="min-h-0 flex-1 overflow-auto rounded-lg bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {/* The skeleton of PageState comes only after 200 ms (ADR-001 §13), so a fast file does not flash it. */}
+        {/* The skeleton of PageState comes only after 200 ms, so a fast file does not flash it. */}
         {status === 'loading' && <PageState kind="loading" />}
         {status === 'error' && <PageState kind="error" title={t('fileViewer.loadFailed')} onRetry={retry} />}
         {content.status === 'ready' && layout !== null && (

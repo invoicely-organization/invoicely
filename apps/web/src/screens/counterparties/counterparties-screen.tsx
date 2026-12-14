@@ -21,14 +21,14 @@ const COLUMNS: readonly DataTableColumn<Counterparty>[] = [
 
 interface CounterpartiesScreenProps {
   readonly companyId: string;
-  /** The search, kept in the address (`?q=`), so it survives a reload (ADR-001 §2). */
+  /** The search, kept in the address (`?q=`), so it survives a reload. */
   readonly q: string;
   readonly onSearch: (q: string) => void;
 }
 
-// The list „Контрагенти“ of a company (INV-223 К1, К2, К15; the sketch of the list) at /c/$companyId/counterparties:
+// The list „Контрагенти“ of a company (the sketch of the list) at /c/$companyId/counterparties:
 // the counterparties by name, the search by name, ЕИК or VAT number done by the server, and „Добави контрагент“, the
-// one main action. A row opens the card. The states of ADR-001 §13; 403 is only "Нямаш достъп до тази фирма".
+// one main action. A row opens the card. The usual states of a screen; 403 is only "Нямаш достъп до тази фирма".
 export function CounterpartiesScreen({ companyId, q, onSearch }: CounterpartiesScreenProps) {
   const navigate = useNavigate();
   const company = useCompany(companyId);
