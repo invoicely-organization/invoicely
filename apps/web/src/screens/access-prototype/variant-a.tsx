@@ -3,11 +3,12 @@
 // workspaces (own and invited), under it the companies of the chosen one, at the bottom „Хора и достъп“ and the user.
 // Access is a table: people × companies, with „Всички фирми“ as its own column. Login and registration are two tabs of
 // one card beside a dark panel.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   ChevronsUpDown,
   LogOut,
+  Menu,
   Plus,
   Search,
   Settings,
@@ -263,9 +264,12 @@ function ShellA({
     (c) => c.name.toLowerCase().includes(q.toLowerCase()) || c.eik.includes(q),
   );
 
-  return (
-    <div className="flex min-h-screen bg-canvas">
-      <aside className="sticky top-0 flex h-screen w-72 shrink-0 flex-col gap-4 bg-card p-4">
+  const [menuOpen, setMenuOpen] = useState(false);
+  // On a phone the sidebar is a panel behind „Меню“; any move closes it.
+  useEffect(() => setMenuOpen(false), [nav.screen, nav.ws, nav.company, nav.section]);
+  const openCompany = world.companies.find((c) => c.id === nav.company);
+  const sidebar = (
+    <>
         <Logo compact className="w-fit bg-canvas">
           Invoicely
         </Logo>
@@ -435,9 +439,33 @@ function ShellA({
             </button>
           </div>
         </div>
-      </aside>
+    </>
+  );
 
-      <main className="min-w-0 flex-1 px-8 pt-8 pb-24">
+  return (
+    <div className="flex min-h-screen bg-canvas max-md:flex-col">
+      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col gap-4 bg-card p-4 md:flex">
+        {sidebar}
+      </aside>
+      <header className="sticky top-0 z-10 flex items-center gap-2 bg-canvas/95 px-4 py-3 backdrop-blur md:hidden">
+        <button type="button" onClick={() => setMenuOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-card py-2 pr-4 pl-3 text-left">
+          <Menu className="size-4 shrink-0" />
+          {openCompany !== undefined && <FirmDot name={openCompany.name} />}
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate text-sm font-semibold">{openCompany?.name ?? ws?.name}</span>
+            {openCompany !== undefined && <span className="truncate text-xs text-muted-foreground">{ws?.name}</span>}
+          </span>
+        </button>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft font-display font-bold text-primary-text">{me?.name.charAt(0)}</span>
+      </header>
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent className="gap-4 p-4">
+          <SheetTitle className="sr-only">Меню</SheetTitle>
+          {sidebar}
+        </SheetContent>
+      </Sheet>
+
+      <main className="min-w-0 flex-1 px-4 pt-4 pb-24 md:px-8 md:pt-8">
         {ws === undefined ? null : nav.screen === "people" && manage ? (
           <PeopleA wsId={ws.id} me={nav.persona} />
         ) : nav.screen === "workspace" && manage ? (
@@ -608,17 +636,17 @@ function CompanyA({
         }
       />
       {tabs && (
-        <nav className="flex flex-wrap gap-1 rounded-full bg-card p-1 w-fit">
+        <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:w-fit md:flex-wrap md:rounded-full md:bg-card md:p-1">
           {SECTIONS.map((s) => (
             <button
               key={s.id}
               type="button"
               onClick={() => onSection(s.id)}
               className={cn(
-                "h-9 rounded-full px-4 text-sm font-semibold",
+                "h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-semibold",
                 section === s.id
                   ? "bg-inverse text-inverse-foreground"
-                  : "hover:bg-secondary",
+                  : "hover:bg-secondary max-md:bg-card",
               )}
             >
               {s.label}
