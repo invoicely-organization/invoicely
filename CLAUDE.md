@@ -5,7 +5,8 @@ code names in English.
 
 Every screen works on a phone (375px wide) as well as on a desktop: no sideways scrolling except inside a wide table.
 A prototype shows each variant at phone width, a spec puts it in the acceptance criteria of every ticket with screens,
-and the agent checks each changed screen at phone width on staging before merging.
+and the agent checks each changed screen at phone width in the running app (`pnpm dev`) before merging, and again on
+staging after the merge (staging deploys only from `main`).
 
 ## What Invoicely is
 
