@@ -24,18 +24,16 @@ per team; check `list_issue_labels` / `list_issue_statuses` for `INV` before usi
 Issue titles and descriptions are in Bulgarian, like the screen texts; code names stay in English. Branches and PRs
 reference the issue id (`INV-123: …`) so the GitHub integration links them.
 
-## Projects and the initiative
+## Initiatives, projects and the product's goal
 
-v1 work sits under one initiative, **Invoicely v1**. Each **sector** of the product (e.g. „Вход, фирми и достъп“,
-„Фактура за продажба“) is one project under that initiative, ordered by priority, so Linear shows the whole product as a
-roadmap. A sector's spec and its tickets go in the sector's project. Linear is the only roadmap: no other roadmap tool.
-
-- **The initiative's description** holds the product's end goal and the full list of sectors in priority order,
-  including those after v1. It is the one place the order lives.
-- **Sectors of v1**: a project per sector, created when the sector is named and prioritised with Yoan, empty until its
-  spec arrives (`save_project`: `name` in Bulgarian, short; `addTeams: ["INV"]`; `addInitiatives: ["Invoicely v1"]`;
-  `state: "backlog"`). Sectors after v1 stay a line in the description until they are next. Change the list or the
-  order only with Yoan.
+- **The product's goal** and the rough list of sectors toward it live in `CLAUDE.md` ("What Invoicely is"), so every
+  session reads them. Not in Linear.
+- **An initiative per release**: „Invoicely v1“, later „Invoicely v2“, and so on. Its description says which sectors
+  the release holds and in what order. Create the next release's initiative only when Yoan decides what goes in it.
+- **A project per sector** (e.g. „Вход, фирми и достъп“, „Фактура за продажба“) under its release's initiative,
+  created when the release's sectors are decided with Yoan, empty until its spec arrives (`save_project`: `name` in
+  Bulgarian, short; `addTeams: ["INV"]`; `addInitiatives: ["Invoicely v1"]`; `state: "backlog"`). Change the list or
+  the order only with Yoan. Linear is the only roadmap: no other roadmap tool.
 - **A new spec** (`/to-spec`): create the spec issue with `project` set to its sector's project, and move the project
   to `state: "planned"`. If the sector has no project yet, create it as above first.
 - **Tickets of a spec** (`/to-tickets`): pass the spec's `project` on every ticket as well as `parentId`. Linear does
