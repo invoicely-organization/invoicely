@@ -4,7 +4,9 @@ import {
   type AcceptedInvitation,
   type CreatedInvitation,
   ERROR_STATUS,
+  type ErrorCode,
   type Invitation,
+  type InvitationCard,
   type Me,
   type Member,
   WORKSPACE_NAME_MAX,
@@ -13,9 +15,18 @@ import {
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { WEB_ORIGIN } from '../../common/config/index.js';
-import { Database, isUniqueViolation, uuidV7, type WorkspaceTx } from '../../common/db/index.js';
+import { Database, isUniqueViolation, uuidV7, type WorkspaceReadTx, type WorkspaceTx } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
-import { type AccessAction, type AccessChanges, ACCESS_TEXTS, decide } from './access-rule.js';
+import {
+  type AccessAction,
+  type AccessChanges,
+  ACCESS_TEXTS,
+  type CompanyPeople,
+  decide,
+  type Scope,
+  viewOf,
+  type WorkspaceViewOfUser,
+} from './access-rule.js';
 import { noWorkspaceAccess } from './access-errors.js';
 import * as repository from './workspaces.repository.js';
 
@@ -32,7 +43,10 @@ export const WORKSPACE_TEXTS = {
 // team.ts).
 export type MemberView = Member;
 export type InvitationView = Invitation;
-export type { AcceptedInvitation, CreatedInvitation };
+export type { AcceptedInvitation, CreatedInvitation, InvitationCard };
+
+// The people with an access to each company the user has one to, by company id (the list of the companies).
+export type CompanyPeopleView = ReadonlyMap<string, CompanyPeople['people']>;
 
 // The accesses a company about to be created gets, once it is written (CompaniesService.create).
 export interface NewCompanyAccess {
@@ -44,8 +58,9 @@ function tokenHashOf(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex');
 }
 
-function invitationView(row: repository.InvitationRow): InvitationView {
-  return { id: row.id, email: row.email, allCompanies: row.allCompanies, expiresAt: row.expiresAt.toISOString() };
+// The scope of the contract: `allCompanies`, else the chosen `companyIds`.
+function scopeView(scope: Scope): { allCompanies: boolean; companyIds: string[] } {
+  return scope === 'all' ? { allCompanies: true, companyIds: [] } : { allCompanies: false, companyIds: [...scope] };
 }
 
 function unavailable(message: string): AppError {
@@ -137,34 +152,49 @@ export class WorkspacesService {
 
   // Members and invitations. --------------------------------------------------------------------------------------
 
-  // GET /workspaces/{workspaceId}/members: who is in the workspace; the rule says whom the user may remove.
+  // GET /workspaces/{workspaceId}/members: who is in the workspace and with which companies; the rule says whom the
+  // user may remove. Only for a member with all companies (403 otherwise).
   async members(user: AuthUser, workspaceId: string): Promise<{ items: MemberView[] }> {
-    return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
-      await this.memberWorkspace(tx, workspaceId);
-      const snapshot = await repository.loadSnapshot(tx, workspaceId, user.email, this.clock.now());
-      return {
-        items: snapshot.members.map((m) => ({
-          userId: m.userId,
-          fullName: m.fullName,
-          email: m.email,
-          allCompanies: m.scope === 'all',
-          isSelf: m.userId === user.id,
-          canRemove: decide(snapshot, { kind: 'removeMember', userId: m.userId }).ok,
-        })),
-      };
-    });
+    const view = await this.peopleView(user, workspaceId);
+    return {
+      items: view.members.map((m) => ({
+        userId: m.userId,
+        fullName: m.fullName,
+        email: m.email,
+        ...scopeView(m.scope),
+        isSelf: m.isSelf,
+        canRemove: m.canRemove,
+      })),
+    };
   }
 
-  // POST /workspaces/{workspaceId}/invitations: an invitation with all companies for an email. The token is random;
-  // only its hash is kept. A repeated Idempotency-Key makes no second invitation: the link cannot be given again,
-  // because the database does not keep the token.
-  async invite(user: AuthUser, workspaceId: string, email: string, idempotencyKey: string): Promise<CreatedInvitation> {
+  // Before the list of the companies of the workspace, in its read transaction: the people with an access to each
+  // company the user has one to, as the access rule lets him see them (names only).
+  async companyPeople(tx: WorkspaceReadTx, user: AuthUser, workspaceId: string): Promise<CompanyPeopleView> {
+    const view = viewOf(await repository.loadSnapshot(tx, workspaceId, user.email, this.clock.now()));
+    return new Map(view.companies.map((c) => [c.companyId, c.people]));
+  }
+
+  // POST /workspaces/{workspaceId}/invitations: an invitation for an email with all companies or with the chosen ones.
+  // The token is random; only its hash is kept. A repeated Idempotency-Key makes no second invitation: the link cannot
+  // be given again, because the database does not keep the token.
+  async invite(
+    user: AuthUser,
+    workspaceId: string,
+    input: { email: string; allCompanies: boolean; companyIds: readonly string[] },
+    idempotencyKey: string,
+  ): Promise<CreatedInvitation> {
     const token = randomBytes(32).toString('base64url');
+    const scope: Scope = input.allCompanies ? 'all' : input.companyIds;
     try {
       return await this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
         await this.memberWorkspace(tx, workspaceId);
-        if ((await repository.invitationByIdempotencyKey(tx, idempotencyKey)) !== null) throw repeatedKey();
-        const { createInvitation } = await this.decideLocked(tx, user, workspaceId, { kind: 'invite', email });
+        if (await repository.isInvitationKeyUsed(tx, idempotencyKey)) throw repeatedKey();
+        const { createInvitation } = await this.decideLocked(tx, user, workspaceId, {
+          kind: 'invite',
+          email: input.email,
+          scope,
+        });
         if (createInvitation === null) throw new Error('An invitation the access rule allowed has no invitation');
         const at = this.clock.now();
         const id = uuidV7(at.getTime());
@@ -172,8 +202,7 @@ export class WorkspacesService {
         await repository.insertInvitation(tx, {
           id,
           workspaceId,
-          email: createInvitation.email,
-          allCompanies: createInvitation.allCompanies,
+          ...createInvitation,
           tokenHash: tokenHashOf(token),
           idempotencyKey,
           expiresAt,
@@ -182,7 +211,7 @@ export class WorkspacesService {
         return {
           id,
           email: createInvitation.email,
-          allCompanies: createInvitation.allCompanies,
+          ...scopeView(createInvitation.scope),
           expiresAt: expiresAt.toISOString(),
           link: `${this.webOrigin}/invitations/${token}`,
         };
@@ -194,13 +223,36 @@ export class WorkspacesService {
     }
   }
 
-  // GET /workspaces/{workspaceId}/invitations: the pending invitations ("чакащите покани").
+  // GET /workspaces/{workspaceId}/invitations: the pending invitations ("чакащите покани"), the newest first. Only for a
+  // member with all companies (403 otherwise).
   async invitations(user: AuthUser, workspaceId: string): Promise<{ items: InvitationView[] }> {
-    return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
-      await this.memberWorkspace(tx, workspaceId);
-      const rows = await repository.pendingInvitations(tx, workspaceId, this.clock.now());
-      return { items: rows.map(invitationView) };
-    });
+    const view = await this.peopleView(user, workspaceId);
+    return {
+      items: view.invitations.map((i) => ({
+        id: i.id,
+        email: i.email,
+        ...scopeView(i.scope),
+        expiresAt: i.expiresAt.toISOString(),
+      })),
+    };
+  }
+
+  // GET /invitations/{token}: the card of the link before the login, without a user. Unknown: 404; used, cancelled or
+  // expired: 409 with its text, and nothing of the invitation.
+  async invitationCard(token: string): Promise<InvitationCard> {
+    const row = await this.db.withSystemTx((tx) => repository.invitationCard(tx, tokenHashOf(token)));
+    if (row === null) throw new AppError({ code: 'NOT_FOUND', status: 404, message: WORKSPACE_TEXTS.notFound });
+    if (row.cancelledAt !== null) throw unavailable(ACCESS_TEXTS.cancelled);
+    if (row.acceptedAt !== null) throw unavailable(ACCESS_TEXTS.used);
+    if (this.clock.now().getTime() >= row.expiresAt.getTime()) throw unavailable(ACCESS_TEXTS.expired);
+    return {
+      inviterName: row.inviterName,
+      workspaceName: row.workspaceName,
+      email: row.email,
+      allCompanies: row.allCompanies,
+      companyNames: [...row.companyNames].sort(new Intl.Collator('bg', { sensitivity: 'base' }).compare),
+      expiresAt: row.expiresAt.toISOString(),
+    };
   }
 
   // DELETE /workspaces/{workspaceId}/invitations/{id}: „Отмени“.
@@ -218,10 +270,7 @@ export class WorkspacesService {
       const row = await this.ensureUser(tx, user, at);
       const invitation = await repository.invitationByTokenHash(tx, tokenHashOf(token));
       if (invitation === null) throw new AppError({ code: 'NOT_FOUND', status: 404, message: WORKSPACE_TEXTS.notFound });
-      const changes = await this.decideLocked(tx, user, invitation.workspaceId, {
-        kind: 'accept',
-        invitation: { ...invitation, scope: invitation.allCompanies ? 'all' : [] },
-      });
+      const changes = await this.decideLocked(tx, user, invitation.workspaceId, { kind: 'accept', invitation }, invitation.id);
       if (changes.createOwnWorkspace) await this.createOwnWorkspace(tx, row.fullName, at);
       await this.apply(tx, invitation.workspaceId, changes, at);
       return { workspaceId: invitation.workspaceId };
@@ -243,6 +292,19 @@ export class WorkspacesService {
     return row;
   }
 
+  // What a member with all companies sees of the workspace; the rule refuses anyone else (403).
+  private async peopleView(user: AuthUser, workspaceId: string): Promise<Extract<WorkspaceViewOfUser, { manages: true }>> {
+    return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
+      await this.memberWorkspace(tx, workspaceId);
+      const snapshot = await repository.loadSnapshot(tx, workspaceId, user.email, this.clock.now());
+      const decision = decide(snapshot, { kind: 'readPeople' });
+      if (!decision.ok) throw refusalError(decision.refusal);
+      const view = viewOf(snapshot);
+      if (!view.manages) throw new Error('The access rule let read the people of a workspace the user does not manage');
+      return view;
+    });
+  }
+
   // An action of a member on the workspace: decided by the rule and applied in one transaction.
   private async changeWorkspace(user: AuthUser, workspaceId: string, action: AccessAction): Promise<void> {
     await this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
@@ -253,19 +315,19 @@ export class WorkspacesService {
   }
 
   // The decision of the access rule on the workspace as it is now, its members locked until the end of the
-  // transaction, so two changes never decide on the same old snapshot. A refusal is the error of its code.
+  // transaction, so two changes never decide on the same old snapshot. A refusal is the error of its code. The
+  // acceptance of an invitation sees the companies of that invitation (`invitationId`).
   private async decideLocked(
     tx: WorkspaceTx,
     user: AuthUser,
     workspaceId: string,
     action: AccessAction,
+    invitationId?: string,
   ): Promise<AccessChanges> {
     await repository.lockWorkspace(tx, workspaceId);
-    const decision = decide(await repository.loadSnapshot(tx, workspaceId, user.email, this.clock.now()), action);
-    if (!decision.ok) {
-      const { code, message } = decision.refusal;
-      throw new AppError({ code, status: ERROR_STATUS[code], message });
-    }
+    const snapshot = await repository.loadSnapshot(tx, workspaceId, user.email, this.clock.now(), invitationId);
+    const decision = decide(snapshot, action);
+    if (!decision.ok) throw refusalError(decision.refusal);
     return decision.changes;
   }
 
@@ -305,6 +367,10 @@ export class WorkspacesService {
     await repository.insertWorkspace(tx, { id: workspaceId, name: name.slice(0, WORKSPACE_NAME_MAX), at });
     await repository.insertMember(tx, { id: uuidV7(at.getTime()), workspaceId, userId: tx.userId, allCompanies: true, at });
   }
+}
+
+function refusalError({ code, message }: { code: ErrorCode; message: string }): AppError {
+  return new AppError({ code, status: ERROR_STATUS[code], message });
 }
 
 function repeatedKey(): AppError {

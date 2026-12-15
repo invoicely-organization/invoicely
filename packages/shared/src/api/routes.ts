@@ -26,6 +26,7 @@ import {
   acceptInvitation,
   cancelInvitation,
   createInvitation,
+  getInvitationCard,
   listInvitations,
   listMembers,
   removeMember,
@@ -44,6 +45,7 @@ export const routes: readonly ApiRoute[] = [
   listInvitations,
   createInvitation,
   cancelInvitation,
+  getInvitationCard,
   acceptInvitation,
   // The companies of the workspace.
   listCompanies,

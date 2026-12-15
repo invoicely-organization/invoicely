@@ -183,8 +183,19 @@ export const updateCompany = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'VERSION_CONFLICT', 'START_DATE_LOCKED'],
 } as const satisfies ApiRoute;
 
-// A company of the list on „/“ and in the switcher: its name and its ЕИК, nothing counted about it.
-export const companyListItemSchema = z.object({ id: uuidSchema, name: z.string(), eik: z.string() });
+// A person with an access to the company: the name only, never the email (a member with chosen companies sees it too).
+export const personWithAccessSchema = z.object({ userId: uuidSchema, fullName: z.string() });
+export type PersonWithAccess = z.infer<typeof personWithAccessSchema>;
+
+// A company of the list of the start screen of a workspace and of the sidebar: its name, ЕИК and city, and the people
+// with an access to it („Хора с достъп“, „Достъп до фирмата“).
+export const companyListItemSchema = z.object({
+  id: uuidSchema,
+  name: z.string(),
+  eik: z.string(),
+  city: z.string().nullable(),
+  people: z.array(personWithAccessSchema),
+});
 export type CompanyListItem = z.infer<typeof companyListItemSchema>;
 
 // The search of the list: a part of the name in any case or of the ЕИК (`q`).

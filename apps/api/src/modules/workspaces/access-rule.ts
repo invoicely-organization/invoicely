@@ -10,17 +10,22 @@ export type Scope = 'all' | readonly string[];
 export interface SnapshotMember {
   readonly userId: string;
   readonly email: string;
+  readonly fullName: string;
   readonly scope: Scope;
 }
 
-// A pending invitation of the workspace: not accepted, not cancelled.
+// An open invitation of the workspace: not accepted, not cancelled (it may have expired).
 export interface SnapshotInvitation {
   readonly id: string;
   readonly email: string;
+  readonly scope: Scope;
   readonly createdBy: string;
+  readonly expiresAt: Date;
 }
 
-// The workspace as the one who acts sees it now.
+// The workspace as the one who acts sees it now. A member with all companies sees all of it; another one sees, as
+// members, only himself and the people with an access to his companies (their scope only as far as his companies);
+// the invitee of an invitation sees only the companies it reaches.
 export interface Snapshot {
   // `email` is the confirmed email of the login; `hasOwnWorkspace`: he is a member with all companies of a workspace he
   // created.
@@ -43,12 +48,14 @@ export interface InvitationToAccept {
 }
 
 export type AccessAction =
-  | { readonly kind: 'invite'; readonly email: string }
+  | { readonly kind: 'invite'; readonly email: string; readonly scope: Scope }
   | { readonly kind: 'accept'; readonly invitation: InvitationToAccept }
   | { readonly kind: 'cancelInvitation'; readonly invitationId: string }
   | { readonly kind: 'removeMember'; readonly userId: string }
   | { readonly kind: 'createCompany'; readonly companyId: string }
-  | { readonly kind: 'rename' };
+  | { readonly kind: 'rename' }
+  // Reading the members, the invitations and the accesses of the workspace.
+  | { readonly kind: 'readPeople' };
 
 export interface CompanyAccess {
   readonly userId: string;
@@ -62,7 +69,7 @@ export interface AccessChanges {
   readonly grant: readonly CompanyAccess[];
   // The active accesses to take away (revoked_at).
   readonly revoke: readonly Omit<CompanyAccess, 'grantedBy'>[];
-  readonly createInvitation: { readonly email: string; readonly allCompanies: boolean } | null;
+  readonly createInvitation: { readonly email: string; readonly scope: Scope } | null;
   readonly cancelInvitations: readonly string[];
   readonly acceptInvitation: string | null;
   // The one who acts gets a new empty workspace of his own, with all companies: every user has one (ADR-0002).
@@ -101,6 +108,8 @@ export const ACCESS_TEXTS = {
   notManager: 'Само член с „всички фирми“ управлява пространството.',
   lastAllCompanies: 'В пространството трябва да остане поне един член с „всички фирми“.',
   notYourself: 'Не можеш да премахнеш себе си от пространството.',
+  noCompanyChosen: 'Избери поне една фирма.',
+  noSuchCompany: 'Няма такава фирма в пространството.',
 } as const;
 
 function refuse(code: ErrorCode, message: string): Decision {
@@ -146,7 +155,14 @@ export function decide(snapshot: Snapshot, action: AccessAction): Decision {
       if (snapshot.members.some((m) => sameEmail(m.email, action.email))) {
         return refuse('ALREADY_MEMBER', ACCESS_TEXTS.alreadyMember(action.email));
       }
-      return changes({ createInvitation: { email: action.email, allCompanies: true } });
+      if (action.scope !== 'all') {
+        if (action.scope.length === 0) return refuse('VALIDATION_FAILED', ACCESS_TEXTS.noCompanyChosen);
+        // A company of another workspace gets the same answer as one that does not exist.
+        if (!action.scope.every((id) => snapshot.companyIds.includes(id))) {
+          return refuse('VALIDATION_FAILED', ACCESS_TEXTS.noSuchCompany);
+        }
+      }
+      return changes({ createInvitation: { email: action.email, scope: action.scope } });
     case 'accept': {
       const { invitation } = action;
       const userId = snapshot.actor.userId;
@@ -194,6 +210,68 @@ export function decide(snapshot: Snapshot, action: AccessAction): Decision {
           .map((m) => ({ userId: m.userId, companyId: action.companyId, grantedBy: snapshot.actor.userId })),
       });
     case 'rename':
+    case 'readPeople':
       return changes({});
   }
+}
+
+// What a user sees of the workspace. The api answers only this, never rows of the database. ---------------------
+
+export interface PersonWithAccess {
+  readonly userId: string;
+  readonly fullName: string;
+}
+
+// A company the user has an access to, with the people who have one: names, no emails.
+export interface CompanyPeople {
+  readonly companyId: string;
+  readonly people: readonly PersonWithAccess[];
+}
+
+export interface ViewMember extends SnapshotMember {
+  readonly isSelf: boolean;
+  // The rule lets the user remove him; the screen only hides the button.
+  readonly canRemove: boolean;
+}
+
+export type ViewInvitation = Omit<SnapshotInvitation, 'createdBy'>;
+
+// A member with all companies sees every company, member and pending invitation. Another one sees only his companies
+// and the people with an access to them: not the other members, the invitations, the other companies or their number.
+export type WorkspaceViewOfUser =
+  | {
+      readonly manages: true;
+      readonly companies: readonly CompanyPeople[];
+      readonly members: readonly ViewMember[];
+      readonly invitations: readonly ViewInvitation[];
+    }
+  | { readonly manages: false; readonly companies: readonly CompanyPeople[] };
+
+function reaches(scope: Scope, companyId: string): boolean {
+  return scope === 'all' || scope.includes(companyId);
+}
+
+export function viewOf(snapshot: Snapshot): WorkspaceViewOfUser {
+  const actor = memberOf(snapshot, snapshot.actor.userId);
+  if (actor === undefined) return { manages: false, companies: [] };
+  const companyIds = actor.scope === 'all' ? snapshot.companyIds : actor.scope;
+  const companies = companyIds.map((companyId) => ({
+    companyId,
+    people: snapshot.members
+      .filter((m) => reaches(m.scope, companyId))
+      .map((m) => ({ userId: m.userId, fullName: m.fullName })),
+  }));
+  if (actor.scope !== 'all') return { manages: false, companies };
+  return {
+    manages: true,
+    companies,
+    members: snapshot.members.map((m) => ({
+      ...m,
+      isSelf: m.userId === actor.userId,
+      canRemove: decide(snapshot, { kind: 'removeMember', userId: m.userId }).ok,
+    })),
+    invitations: snapshot.invitations
+      .filter((i) => snapshot.now.getTime() < i.expiresAt.getTime())
+      .map((i) => ({ id: i.id, email: i.email, scope: i.scope, expiresAt: i.expiresAt })),
+  };
 }
