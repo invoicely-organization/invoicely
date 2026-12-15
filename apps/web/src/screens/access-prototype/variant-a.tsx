@@ -3,7 +3,7 @@
 // workspaces (own and invited), under it the companies of the chosen one, at the bottom „Хора и достъп“ and the user.
 // Access is a table: people × companies, with „Всички фирми“ as its own column. Login and registration are two tabs of
 // one card beside a dark panel.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Check,
   ChevronDown,
@@ -148,10 +148,15 @@ function CompanySectionsA({ grown, current, onSection }: { readonly grown: boole
   );
 }
 
+// The screen of a section of an open company, from another prototype that lives in this frame (null: the placeholder).
+export type RenderSection = (companyId: string, section: string) => ReactNode;
+
 export function VariantA({
   sectionsAt = "side",
+  renderSection,
 }: {
   readonly sectionsAt?: SectionsAt;
+  readonly renderSection?: RenderSection;
 }) {
   const nav = usePrototypeNav();
   if (
@@ -160,7 +165,7 @@ export function VariantA({
     nav.screen === "invite"
   )
     return <GuestA nav={nav} />;
-  return <ShellA nav={nav} sectionsAt={sectionsAt} />;
+  return <ShellA nav={nav} sectionsAt={sectionsAt} renderSection={renderSection} />;
 }
 
 // --- Before the login ---------------------------------------------------------------------------------------------
@@ -310,9 +315,11 @@ function Field({
 function ShellA({
   nav,
   sectionsAt,
+  renderSection,
 }: {
   readonly nav: Nav;
   readonly sectionsAt: SectionsAt;
+  readonly renderSection: RenderSection | undefined;
 }) {
   const world = useWorld();
   const me = userById(world, nav.persona);
@@ -533,6 +540,7 @@ function ShellA({
             section={nav.section}
             tabs={sectionsAt === "top"}
             onSection={(section) => nav.go({ section })}
+            renderSection={renderSection}
           />
         ) : companies.length === 0 ? (
           <EmptyA
@@ -663,16 +671,20 @@ function CompanyA({
   section,
   tabs,
   onSection,
+  renderSection,
 }: {
   readonly companyId: string;
   readonly me: string;
   readonly section: string;
   readonly tabs: boolean;
   readonly onSection: (id: string) => void;
+  readonly renderSection: RenderSection | undefined;
 }) {
   const world = useWorld();
   const c = world.companies.find((x) => x.id === companyId);
   if (c === undefined) return null;
+  const custom = renderSection?.(c.id, section);
+  if (custom !== null && custom !== undefined) return custom;
   const people = peopleWithAccess(world, c.id);
   return (
     <div className="flex flex-col gap-6">

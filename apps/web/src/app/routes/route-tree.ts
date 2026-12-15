@@ -5,6 +5,7 @@ import { counterpartiesRoute, counterpartyCardRoute, counterpartyNewRoute } from
 import { guestRoute } from './guest';
 import { indexRoute } from './index';
 import { invitationRoute } from './invitation';
+import { invoicePrototypeRoute } from './invoice-prototype';
 import { loginRoute } from './login';
 import { notFoundRoute } from './not-found';
 import { numberingRoute } from './numbering';
@@ -19,6 +20,7 @@ export const routeTree = rootRoute.addChildren([
   guestRoute.addChildren([loginRoute, registerRoute]),
   invitationRoute,
   accessPrototypeRoute,
+  invoicePrototypeRoute,
   appRoute.addChildren([
     indexRoute,
     workspaceRoute,

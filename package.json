@@ -18,7 +18,8 @@
     "lint:folders": "node scripts/check-fragment-folders.mjs",
     "test": "vitest run",
     "seed:staging": "node tools/staging/seed.mjs",
-    "prototype": "pnpm --filter @invoicely/web exec vite --open /prototype/access"
+    "prototype": "pnpm --filter @invoicely/web exec vite --open /prototype/access",
+    "prototype:faktura": "pnpm --filter @invoicely/web exec vite --open '/prototype/faktura?screen=company&company=c-futurex&section=sales'"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.0",
