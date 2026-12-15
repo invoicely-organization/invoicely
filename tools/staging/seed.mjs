@@ -111,8 +111,18 @@ async function main() {
     say(`Тестовият акаунт е в „${WORKSPACE_NAME}“.`);
   }
 
-  // A company already in the workspace answers 409 and stays as it is.
+  // A company already in the workspace (by ЕИК) stays as it is. A repeated POST would only replay the stored answer of
+  // its Idempotency-Key, so the list is read first.
+  const { items: existing } = await json(
+    await fetch(`${apiUrl}/api/v1/workspaces/${ws.id}/companies`, { headers }),
+    'GET /api/v1/workspaces/{id}/companies',
+  );
+  const existingEiks = new Set(existing.map((c) => c.eik));
   for (const company of COMPANIES) {
+    if (existingEiks.has(company.eik)) {
+      say(`„${company.name}“ вече е в пространството.`);
+      continue;
+    }
     const res = await fetch(`${apiUrl}/api/v1/workspaces/${ws.id}/companies`, {
       method: 'POST',
       headers: { ...headers, 'Idempotency-Key': `seed-staging-${ws.id}-${company.eik}` },

@@ -136,7 +136,20 @@ Render.
 
 С началната миграция базата на staging се пресъздава по същия начин като локалната (данните на staging са тестови):
 схемите `app`, `pgboss` и `drizzle` се трият, ролите остават, следващият деплой пуска началната миграция, после
-`pnpm seed:staging`.
+`pnpm seed:staging`. В Supabase `postgres` не е superuser и има само ADMIN върху `app_owner`, собственика на схемите,
+затова SQL-ът (като `postgres`, напр. в SQL Editor) за момент си дава правото да стане `app_owner` и после го маха:
+
+```sql
+begin;
+grant app_owner to postgres with set true;
+set local role app_owner;
+drop schema if exists app, pgboss, drizzle cascade;
+reset role;
+commit;
+revoke app_owner from postgres granted by postgres;
+```
+
+После деплоят се пуска отново (Render, „Manual Deploy“), ако последният е спрял на старата база.
 
 `pnpm seed:staging` дава на тестовия акаунт едно работно пространство, „Тестово пространство“, с две фирми; повторното
 пускане не сменя нищо. Иска `STAGING_TEST_EMAIL`, `STAGING_TEST_PASSWORD`, `STAGING_SUPABASE_URL` и
