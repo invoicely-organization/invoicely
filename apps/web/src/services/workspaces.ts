@@ -18,17 +18,17 @@ export function useMe() {
   return useGetMe({ query: { staleTime: READ_ONCE } });
 }
 
-// For now the web works in one workspace: the first of GET /me.
-export function currentWorkspace(me: Me | undefined): MeWorkspace | undefined {
-  return me?.workspaces[0];
+// The one place that decides from GET /me whether the user manages a workspace: sees „Хора и достъп“ and
+// „Пространството“, and adds companies with „+“. Today every member GET /me lists has all the companies of the
+// workspace (both roles); with ADR-0002 this becomes `workspace.allCompanies`.
+export function managesWorkspace(workspace: MeWorkspace): boolean {
+  return workspace.role === 'workspace_owner' || workspace.role === 'accountant';
 }
 
-// The workspace of the user and whether he has none yet (GET /me answered with no workspace): then the list of the
-// companies and the switcher of the firm show no firms rather than wait for them (one check for both).
-export function useCurrentWorkspace() {
-  const me = useMe();
-  const workspaceId = currentWorkspace(me.data)?.id;
-  return { me, workspaceId, noWorkspace: me.data !== undefined && workspaceId === undefined };
+// Whether the user created the workspace, only for „Твоето пространство“ or „Поканен си“; it gives no rights.
+// Today the creator is the member `workspace_owner`.
+export function isOwnWorkspace(workspace: MeWorkspace): boolean {
+  return workspace.role === 'workspace_owner';
 }
 
 export function useWorkspace(workspaceId: string | undefined) {

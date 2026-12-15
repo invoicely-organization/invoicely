@@ -2,27 +2,28 @@ import { useNavigate } from '@tanstack/react-router';
 import type { CompanyListItem } from '../../services/companies';
 import { Button } from '../../components/button';
 import { Card } from '../../components/card';
+import { FirmDot } from '../../components/firm-dot';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '../../components/table';
 import { VirtualTableBody } from '../../components/virtual-table-body';
-import { companyHomePath } from '../company-nav/company-nav-items';
 import { t } from '../../i18n/t';
 
 interface CompanyTableProps {
   readonly companies: readonly CompanyListItem[];
 }
 
-// The companies of the workspace on „/“: a table in a white card, the name with „ЕИК 999000113“ under it and „Отвори“
-// at the end. A click anywhere on the row opens the company too. The list is virtual: only the rows near the window are
-// in the page.
+// The companies of the workspace the user sees, on its start screen: a table in a white card, the name and the ЕИК, with
+// „Отвори“ at the end. A click anywhere on the row opens the company (its „Продажби“) too. The list is virtual: only
+// the rows near the window are in the page. A phone too narrow for it scrolls the table, not the page.
 export function CompanyTable({ companies }: CompanyTableProps) {
   const navigate = useNavigate();
-  const open = (companyId: string) => void navigate({ href: companyHomePath(companyId) });
+  const open = (companyId: string) => void navigate({ to: '/c/$companyId/sales', params: { companyId } });
   return (
     <Card className="px-card">
       <Table aria-label={t('companies.listLabel')}>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>{t('companies.firm')}</TableHead>
+            <TableHead>{t('companies.eikColumn')}</TableHead>
             <TableHead>
               <span className="sr-only">{t('companies.open')}</span>
             </TableHead>
@@ -31,13 +32,16 @@ export function CompanyTable({ companies }: CompanyTableProps) {
         <VirtualTableBody
           items={companies}
           rowKey={(c) => c.id}
-          columns={2}
+          columns={3}
           renderRow={(c, row) => (
             <TableRow {...row} className="cursor-pointer" onClick={() => open(c.id)}>
               <TableCell className="whitespace-normal">
-                <div className="font-semibold wrap-break-word">{c.name}</div>
-                <div className="font-mono text-xs text-muted-foreground">{t('companies.eik', { eik: c.eik })}</div>
+                <span className="flex items-center gap-2.5 font-semibold wrap-break-word">
+                  <FirmDot name={c.name} />
+                  {c.name}
+                </span>
               </TableCell>
+              <TableCell className="font-mono text-sm">{c.eik}</TableCell>
               <TableCell className="text-right">
                 <Button
                   type="button"

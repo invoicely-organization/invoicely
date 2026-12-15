@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { hasSession, safeReturnPath } from '../../helpers/auth/auth';
-import { preloadAppLayout } from './app';
+import { preloadAppShell } from './app';
 import { guestRoute } from './guest';
 
 // "/login?redirect=<the address opened without login>" (to the login and back to the same address).
@@ -25,7 +25,7 @@ export const loginRoute = createRoute({
   component: function LoginRouteComponent() {
     const { redirect: returnTo } = loginRoute.useSearch();
     // While the user types, the frame of the screens after the login is fetched: "Вход" does not wait for it.
-    useEffect(preloadAppLayout, []);
+    useEffect(preloadAppShell, []);
     return <LoginScreen redirect={returnTo} />;
   },
 });

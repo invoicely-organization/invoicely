@@ -1,5 +1,4 @@
 import { Fragment } from 'react';
-import { Link } from '@tanstack/react-router';
 import type { Company } from '../../services/companies';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
 import { useCompany } from '../../services/companies';
@@ -8,7 +7,6 @@ import { PageState } from '../../components/page-state';
 import { formatDate } from '../../helpers/date';
 import { Card, CardContent } from '../../components/card';
 import { PageHeader } from '../../components/page-header';
-import { BankAccountsSection } from '../../fragments/bank-accounts/bank-accounts-section';
 import { t } from '../../i18n/t';
 
 interface CompanyCardScreenProps {
@@ -38,8 +36,8 @@ function CompanyLine({ company }: { readonly company: Company }) {
 }
 
 // "/c/$companyId": „Данни на фирмата“, the card of a company. The start of the screen is
-// PageHeader: the link back to the list of the companies, the title „Данни на фирмата“ and under it the line of the company; then the data
-// with „Запиши“ (the one orange button of the screen) and the bank accounts. Without an access the api answers
+// PageHeader: the title „Данни на фирмата“ and under it the line of the company; then the data with „Запиши“ (the one
+// orange button of the screen). The bank accounts are a section of their own (/c/$companyId/bank-accounts). Without an access the api answers
 // 403 and only „Нямаш достъп до тази фирма“ with the link to the list of the companies is shown, nothing of the
 // company, as on its other screens (CompanyNoAccess).
 export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
@@ -55,22 +53,18 @@ export function CompanyCardScreen({ companyId }: CompanyCardScreenProps) {
     body = <PageState kind="loading" />;
   } else {
     body = (
-      <>
-        <Card>
-          <CardContent>
-            <CompanyEditForm company={c} />
-          </CardContent>
-        </Card>
-        <BankAccountsSection companyId={c.id} />
-      </>
+      <Card>
+        <CardContent>
+          <CompanyEditForm company={c} />
+        </CardContent>
+      </Card>
     );
   }
 
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
-        back={<Link to="/">{t('company.back')}</Link>}
-        title={t('company.sections.data')}
+        title={t('companySections.data')}
         description={c === undefined ? undefined : <CompanyLine company={c} />}
       />
       {body}
