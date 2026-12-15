@@ -8,7 +8,8 @@ import { t } from '../../i18n/t';
 
 interface InvitationAcceptProps {
   readonly token: string;
-  readonly onAccepted: () => void;
+  /** The workspace the user joined. */
+  readonly onAccepted: (workspaceId: string) => void;
   /** The api refused the invitation (used, expired, cancelled, for another email, ...); its text is shown here. */
   readonly onRefused?: () => void;
 }
@@ -28,7 +29,7 @@ export function InvitationAccept({ token, onAccepted, onRefused }: InvitationAcc
     started.current = true;
     // The token comes from the address as it was typed, so it is encoded for the path.
     acceptInvitation(encodeURIComponent(token), { 'Idempotency-Key': intent.key }).then(
-      () => onAccepted(),
+      (accepted) => onAccepted(accepted.workspaceId),
       (error: unknown) => {
         setState({
           kind: 'failed',

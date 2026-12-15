@@ -25,7 +25,7 @@ interface LoginFormProps {
   readonly askMe?: boolean;
 }
 
-// The login form: "Имейл", "Парола" and "Вход". No role choice: v1 has only the accountant. The fields are
+// The login form: "Имейл", "Парола" and "Вход". No role choice: there are no roles (ADR-0002). The fields are
 // FormField (the label, the field and its error tied to it), as in every form; "Вход" is the one orange button, of the
 // full width.
 export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
