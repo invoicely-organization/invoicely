@@ -11,6 +11,7 @@ export interface PrototypeSearch {
   readonly screen?: string;
   readonly ws?: string;
   readonly company?: string;
+  readonly section?: string;
 }
 
 export interface Nav {
@@ -19,6 +20,7 @@ export interface Nav {
   readonly screen: Screen;
   readonly ws: string | undefined;
   readonly company: string | undefined;
+  readonly section: string;
   readonly go: (patch: PrototypeSearch) => void;
 }
 
@@ -36,6 +38,7 @@ export function usePrototypeNav(): Nav {
     screen,
     ws: search.ws,
     company: search.company,
+    section: search.section ?? 'sales',
     go: (patch) => {
       void navigate({
         to: '/prototype/access',

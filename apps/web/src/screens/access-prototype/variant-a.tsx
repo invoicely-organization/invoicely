@@ -3,27 +3,47 @@
 // workspaces (own and invited), under it the companies of the chosen one, at the bottom „Хора и достъп“ and the user.
 // Access is a table: people × companies, with „Всички фирми“ as its own column. Login and registration are two tabs of
 // one card beside a dark panel.
-import { useState } from 'react';
-import { Check, ChevronsUpDown, LogOut, Plus, Search, Settings, Users } from 'lucide-react';
-import { Button } from '../../components/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/card';
-import { Checkbox } from '../../components/checkbox';
+import { useState } from "react";
+import {
+  Check,
+  ChevronsUpDown,
+  LogOut,
+  Plus,
+  Search,
+  Settings,
+  Users,
+} from "lucide-react";
+import { Button } from "../../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../../components/card";
+import { Checkbox } from "../../components/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from '../../components/dropdown-menu';
-import { FirmDot } from '../../components/firm-dot';
-import { Input } from '../../components/input';
-import { Label } from '../../components/label';
-import { Logo } from '../../components/logo';
-import { PageHeader } from '../../components/page-header';
-import { Segmented } from '../../components/segmented';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../components/sheet';
-import { Badge } from '../../components/badge';
-import { cn } from '../../components/utils';
+} from "../../components/dropdown-menu";
+import { FirmDot } from "../../components/firm-dot";
+import { Input } from "../../components/input";
+import { Label } from "../../components/label";
+import { Logo } from "../../components/logo";
+import { PageHeader } from "../../components/page-header";
+import { Segmented } from "../../components/segmented";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "../../components/sheet";
+import { Badge } from "../../components/badge";
+import { cn } from "../../components/utils";
 import {
   EIK_HINT,
   actions,
@@ -43,14 +63,40 @@ import {
   workspacesOf,
   useWorld,
   type Scope,
-} from './prototype-store';
-import { usePrototypeNav, type Nav } from './use-prototype-nav';
-import { pendingInvitationFor } from './invitation-for';
+} from "./prototype-store";
+import { usePrototypeNav, type Nav } from "./use-prototype-nav";
+import { pendingInvitationFor } from "./invitation-for";
 
-export function VariantA() {
+// The sections of an open company: the screens of today, which move into the frame of A.
+const SECTIONS = [
+  { id: "sales", label: "Продажби", hint: "Фактурите за продажба" },
+  { id: "counterparties", label: "Контрагенти", hint: "Клиенти и доставчици" },
+  { id: "products", label: "Продукти и услуги", hint: "Какво продава фирмата" },
+  { id: "data", label: "Данни на фирмата", hint: "Име, ЕИК, ДДС и адрес" },
+  {
+    id: "bank-accounts",
+    label: "Банкови сметки",
+    hint: "Сметките във фактурите",
+  },
+  { id: "numbering", label: "Номерация", hint: "Началните номера" },
+] as const;
+
+// Where the sections of an open company stand: nested under it in the sidebar (A) or as tabs over the screen (A2).
+type SectionsAt = "side" | "top";
+
+export function VariantA({
+  sectionsAt = "side",
+}: {
+  readonly sectionsAt?: SectionsAt;
+}) {
   const nav = usePrototypeNav();
-  if (nav.screen === 'login' || nav.screen === 'register' || nav.screen === 'invite') return <GuestA nav={nav} />;
-  return <ShellA nav={nav} />;
+  if (
+    nav.screen === "login" ||
+    nav.screen === "register" ||
+    nav.screen === "invite"
+  )
+    return <GuestA nav={nav} />;
+  return <ShellA nav={nav} sectionsAt={sectionsAt} />;
 }
 
 // --- Before the login ---------------------------------------------------------------------------------------------
@@ -58,15 +104,26 @@ export function VariantA() {
 function GuestA({ nav }: { readonly nav: Nav }) {
   const world = useWorld();
   const me = userById(world, nav.persona);
-  const invitation = nav.screen === 'invite' ? pendingInvitationFor(world, nav.persona) : undefined;
-  const tab = nav.screen === 'register' || invitation !== undefined ? 'register' : 'login';
-  const [email, setEmail] = useState(me?.email ?? '');
+  const invitation =
+    nav.screen === "invite"
+      ? pendingInvitationFor(world, nav.persona)
+      : undefined;
+  const tab =
+    nav.screen === "register" || invitation !== undefined
+      ? "register"
+      : "login";
+  const [email, setEmail] = useState(me?.email ?? "");
 
   function enter(): void {
     let ws: string | undefined;
-    if (invitation !== undefined) ws = actions.acceptInvitation(invitation.id, nav.persona);
-    if (tab === 'register') actions.register(nav.persona);
-    nav.go({ screen: 'home', ws: ws ?? startWorkspace(world, nav.persona) ?? `w-${nav.persona}`, company: '' });
+    if (invitation !== undefined)
+      ws = actions.acceptInvitation(invitation.id, nav.persona);
+    if (tab === "register") actions.register(nav.persona);
+    nav.go({
+      screen: "home",
+      ws: ws ?? startWorkspace(world, nav.persona) ?? `w-${nav.persona}`,
+      company: "",
+    });
   }
 
   return (
@@ -74,10 +131,17 @@ function GuestA({ nav }: { readonly nav: Nav }) {
       <div className="hidden flex-col justify-between bg-inverse p-10 text-inverse-foreground md:flex">
         <Logo className="w-fit">Invoicely</Logo>
         <div className="flex flex-col gap-4">
-          <p className="font-display text-4xl font-bold leading-tight">Всичките ти фирми. Едно място. Всеки вижда своето.</p>
-          <p className="text-inverse-foreground/70">Собственик, счетоводител или кантора: всеки има свое пространство и кани хората в него.</p>
+          <p className="font-display text-4xl font-bold leading-tight">
+            Всичките ти фирми. Едно място. Всеки вижда своето.
+          </p>
+          <p className="text-inverse-foreground/70">
+            Собственик, счетоводител или кантора: всеки има свое пространство и
+            кани хората в него.
+          </p>
         </div>
-        <p className="text-xs text-inverse-foreground/60">Прототип · вариант A</p>
+        <p className="text-xs text-inverse-foreground/60">
+          Прототип · вариант A
+        </p>
       </div>
       <div className="flex items-center justify-center p-6">
         <Card className="w-full max-w-md">
@@ -92,14 +156,16 @@ function GuestA({ nav }: { readonly nav: Nav }) {
                 value={tab}
                 onValueChange={(v) => nav.go({ screen: v })}
                 options={[
-                  { value: 'login', label: 'Вход' },
-                  { value: 'register', label: 'Нов профил' },
+                  { value: "login", label: "Вход" },
+                  { value: "register", label: "Нов профил" },
                 ]}
               />
             )}
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            {tab === 'register' && <Field label="Име и фамилия" defaultValue={me?.name ?? ''} />}
+            {tab === "register" && (
+              <Field label="Име и фамилия" defaultValue={me?.name ?? ""} />
+            )}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="a-email">Имейл</Label>
               <Input
@@ -108,15 +174,26 @@ function GuestA({ nav }: { readonly nav: Nav }) {
                 readOnly={invitation !== undefined}
                 onChange={(e) => setEmail(e.target.value)}
               />
-              {invitation !== undefined && <p className="text-xs text-muted-foreground">Поканата е за този имейл.</p>}
+              {invitation !== undefined && (
+                <p className="text-xs text-muted-foreground">
+                  Поканата е за този имейл.
+                </p>
+              )}
             </div>
             <Field label="Парола" type="password" defaultValue="••••••••" />
             <Button onClick={enter}>
-              {invitation !== undefined ? 'Приеми поканата' : tab === 'login' ? 'Влез' : 'Създай профил'}
+              {invitation !== undefined
+                ? "Приеми поканата"
+                : tab === "login"
+                  ? "Влез"
+                  : "Създай профил"}
             </Button>
             {invitation !== undefined && (
               <p className="text-center text-sm text-muted-foreground">
-                Имаш профил? <span className="font-semibold text-foreground underline">Влез и приеми</span>
+                Имаш профил?{" "}
+                <span className="font-semibold text-foreground underline">
+                  Влез и приеми
+                </span>
               </p>
             )}
           </CardContent>
@@ -126,7 +203,11 @@ function GuestA({ nav }: { readonly nav: Nav }) {
   );
 }
 
-function InvitationSummaryA({ invitationId }: { readonly invitationId: string }) {
+function InvitationSummaryA({
+  invitationId,
+}: {
+  readonly invitationId: string;
+}) {
   const world = useWorld();
   const inv = world.invitations.find((i) => i.id === invitationId);
   if (inv === undefined) return null;
@@ -140,12 +221,17 @@ function InvitationSummaryA({ invitationId }: { readonly invitationId: string })
           {by?.name} те кани в „{ws?.name}“
         </h1>
       </CardTitle>
-      <CardDescription>Достъп до: {scopeText(world, inv.scope)}</CardDescription>
+      <CardDescription>
+        Достъп до: {scopeText(world, inv.scope)}
+      </CardDescription>
     </div>
   );
 }
 
-function Field({ label, ...props }: { readonly label: string } & React.ComponentProps<'input'>) {
+function Field({
+  label,
+  ...props
+}: { readonly label: string } & React.ComponentProps<"input">) {
   const id = `a-${label}`;
   return (
     <div className="flex flex-col gap-1.5">
@@ -157,16 +243,25 @@ function Field({ label, ...props }: { readonly label: string } & React.Component
 
 // --- After the login: the sidebar and the main area -------------------------------------------------------------
 
-function ShellA({ nav }: { readonly nav: Nav }) {
+function ShellA({
+  nav,
+  sectionsAt,
+}: {
+  readonly nav: Nav;
+  readonly sectionsAt: SectionsAt;
+}) {
   const world = useWorld();
   const me = userById(world, nav.persona);
   const workspaces = workspacesOf(world, nav.persona);
   const wsId = nav.ws ?? startWorkspace(world, nav.persona);
   const ws = workspaceById(world, wsId);
   const manage = ws !== undefined && canManage(world, ws.id, nav.persona);
-  const companies = ws === undefined ? [] : visibleCompanies(world, ws.id, nav.persona);
-  const [q, setQ] = useState('');
-  const shown = companies.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()) || c.eik.includes(q));
+  const companies =
+    ws === undefined ? [] : visibleCompanies(world, ws.id, nav.persona);
+  const [q, setQ] = useState("");
+  const shown = companies.filter(
+    (c) => c.name.toLowerCase().includes(q.toLowerCase()) || c.eik.includes(q),
+  );
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -184,9 +279,14 @@ function ShellA({ nav }: { readonly nav: Nav }) {
                 {ws?.name.charAt(0)}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-semibold">{ws?.name ?? 'Няма пространство'}</span>
+                <span className="truncate font-semibold">
+                  {ws?.name ?? "Няма пространство"}
+                </span>
                 <span className="text-xs text-muted-foreground">
-                  {ws?.ownUserId === nav.persona ? 'Твоето пространство' : 'Поканен си'} · {companies.length} фирми
+                  {ws?.ownUserId === nav.persona
+                    ? "Твоето пространство"
+                    : "Поканен си"}{" "}
+                  · {companies.length} фирми
                 </span>
               </span>
               <ChevronsUpDown className="size-4 text-muted-foreground" />
@@ -195,12 +295,19 @@ function ShellA({ nav }: { readonly nav: Nav }) {
           <DropdownMenuContent align="start" className="w-64">
             <DropdownMenuLabel>Пространства</DropdownMenuLabel>
             {workspaces.map((x) => (
-              <DropdownMenuItem key={x.id} onSelect={() => nav.go({ ws: x.id, company: '', screen: 'home' })}>
+              <DropdownMenuItem
+                key={x.id}
+                onSelect={() =>
+                  nav.go({ ws: x.id, company: "", screen: "home" })
+                }
+              >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{x.name}</span>
                   <span className="text-xs text-muted-foreground">
-                    {x.ownUserId === nav.persona ? 'твоето' : `на ${userById(world, x.ownUserId)?.name ?? ''}`} ·{' '}
-                    {visibleCompanies(world, x.id, nav.persona).length} фирми
+                    {x.ownUserId === nav.persona
+                      ? "твоето"
+                      : `на ${userById(world, x.ownUserId)?.name ?? ""}`}{" "}
+                    · {visibleCompanies(world, x.id, nav.persona).length} фирми
                   </span>
                 </span>
                 {x.id === ws?.id && <Check className="size-4" />}
@@ -211,13 +318,15 @@ function ShellA({ nav }: { readonly nav: Nav }) {
 
         <div className="flex min-h-0 flex-1 flex-col gap-2">
           <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-semibold tracking-label text-muted-foreground uppercase">Фирми</span>
+            <span className="text-xs font-semibold tracking-label text-muted-foreground uppercase">
+              Фирми
+            </span>
             {manage && (
               <button
                 type="button"
                 aria-label="Добави фирма"
                 className="rounded-md p-1 hover:bg-secondary"
-                onClick={() => nav.go({ screen: 'company-new', company: '' })}
+                onClick={() => nav.go({ screen: "company-new", company: "" })}
               >
                 <Plus className="size-4" />
               </button>
@@ -236,30 +345,72 @@ function ShellA({ nav }: { readonly nav: Nav }) {
           )}
           <nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
             {shown.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => nav.go({ screen: 'company', company: c.id })}
-                className={cn(
-                  'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-secondary',
-                  nav.screen === 'company' && nav.company === c.id && 'bg-secondary font-semibold',
-                )}
-              >
-                <FirmDot name={c.name} />
-                <span className="truncate">{c.name}</span>
-              </button>
+              <div key={c.id} className="flex flex-col gap-0.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    nav.go({
+                      screen: "company",
+                      company: c.id,
+                      section: "sales",
+                    })
+                  }
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-secondary",
+                    nav.screen === "company" &&
+                      nav.company === c.id &&
+                      "bg-secondary font-semibold",
+                  )}
+                >
+                  <FirmDot name={c.name} />
+                  <span className="truncate">{c.name}</span>
+                </button>
+                {sectionsAt === "side" &&
+                  nav.screen === "company" &&
+                  nav.company === c.id && (
+                    <div className="ml-4 flex flex-col gap-0.5 border-l pl-2">
+                      {SECTIONS.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => nav.go({ section: s.id })}
+                          className={cn(
+                            "rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-secondary",
+                            nav.section === s.id
+                              ? "bg-primary-soft font-semibold text-primary-text"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+              </div>
             ))}
-            {companies.length === 0 && <p className="px-2.5 text-sm text-muted-foreground">Още няма фирми.</p>}
+            {companies.length === 0 && (
+              <p className="px-2.5 text-sm text-muted-foreground">
+                Още няма фирми.
+              </p>
+            )}
           </nav>
         </div>
 
         <div className="flex flex-col gap-0.5 border-t pt-3">
           {manage && (
             <>
-              <SideLink icon={Users} active={nav.screen === 'people'} onClick={() => nav.go({ screen: 'people', company: '' })}>
+              <SideLink
+                icon={Users}
+                active={nav.screen === "people"}
+                onClick={() => nav.go({ screen: "people", company: "" })}
+              >
                 Хора и достъп
               </SideLink>
-              <SideLink icon={Settings} active={nav.screen === 'workspace'} onClick={() => nav.go({ screen: 'workspace', company: '' })}>
+              <SideLink
+                icon={Settings}
+                active={nav.screen === "workspace"}
+                onClick={() => nav.go({ screen: "workspace", company: "" })}
+              >
                 Пространството
               </SideLink>
             </>
@@ -270,9 +421,16 @@ function ShellA({ nav }: { readonly nav: Nav }) {
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-semibold">{me?.name}</span>
-              <span className="truncate text-xs text-muted-foreground">{me?.email}</span>
+              <span className="truncate text-xs text-muted-foreground">
+                {me?.email}
+              </span>
             </span>
-            <button type="button" aria-label="Изход" className="rounded-md p-1 hover:bg-secondary" onClick={() => nav.go({ screen: 'login', ws: '', company: '' })}>
+            <button
+              type="button"
+              aria-label="Изход"
+              className="rounded-md p-1 hover:bg-secondary"
+              onClick={() => nav.go({ screen: "login", ws: "", company: "" })}
+            >
               <LogOut className="size-4" />
             </button>
           </div>
@@ -280,18 +438,35 @@ function ShellA({ nav }: { readonly nav: Nav }) {
       </aside>
 
       <main className="min-w-0 flex-1 px-8 pt-8 pb-24">
-        {ws === undefined ? null : nav.screen === 'people' && manage ? (
+        {ws === undefined ? null : nav.screen === "people" && manage ? (
           <PeopleA wsId={ws.id} me={nav.persona} />
-        ) : nav.screen === 'workspace' && manage ? (
+        ) : nav.screen === "workspace" && manage ? (
           <WorkspaceA wsId={ws.id} />
-        ) : nav.screen === 'company-new' && manage ? (
-          <CompanyNewA wsId={ws.id} onDone={(id) => nav.go({ screen: 'company', company: id })} />
-        ) : nav.screen === 'company' && nav.company !== undefined ? (
-          <CompanyA companyId={nav.company} me={nav.persona} />
+        ) : nav.screen === "company-new" && manage ? (
+          <CompanyNewA
+            wsId={ws.id}
+            onDone={(id) => nav.go({ screen: "company", company: id })}
+          />
+        ) : nav.screen === "company" && nav.company !== undefined ? (
+          <CompanyA
+            companyId={nav.company}
+            me={nav.persona}
+            section={nav.section}
+            tabs={sectionsAt === "top"}
+            onSection={(section) => nav.go({ section })}
+          />
         ) : companies.length === 0 ? (
-          <EmptyA manage={manage} wsId={ws.id} onDone={(id) => nav.go({ screen: 'company', company: id })} />
+          <EmptyA
+            manage={manage}
+            wsId={ws.id}
+            onDone={(id) => nav.go({ screen: "company", company: id })}
+          />
         ) : (
-          <OverviewA wsId={ws.id} me={nav.persona} onOpen={(id) => nav.go({ screen: 'company', company: id })} />
+          <OverviewA
+            wsId={ws.id}
+            me={nav.persona}
+            onOpen={(id) => nav.go({ screen: "company", company: id })}
+          />
         )}
       </main>
     </div>
@@ -313,7 +488,10 @@ function SideLink({
     <button
       type="button"
       onClick={onClick}
-      className={cn('flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-secondary', active && 'bg-secondary font-semibold')}
+      className={cn(
+        "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-secondary",
+        active && "bg-secondary font-semibold",
+      )}
     >
       <Icon className="size-4" />
       {children}
@@ -321,7 +499,15 @@ function SideLink({
   );
 }
 
-function OverviewA({ wsId, me, onOpen }: { readonly wsId: string; readonly me: string; readonly onOpen: (id: string) => void }) {
+function OverviewA({
+  wsId,
+  me,
+  onOpen,
+}: {
+  readonly wsId: string;
+  readonly me: string;
+  readonly onOpen: (id: string) => void;
+}) {
   const world = useWorld();
   const ws = workspaceById(world, wsId);
   const companies = visibleCompanies(world, wsId, me);
@@ -330,7 +516,11 @@ function OverviewA({ wsId, me, onOpen }: { readonly wsId: string; readonly me: s
     <div className="flex flex-col gap-6">
       <PageHeader
         title={ws?.name}
-        description={m?.scope === 'all' ? `${companies.length} фирми · виждаш всички` : `Виждаш ${companies.length} от фирмите на пространството`}
+        description={
+          m?.scope === "all"
+            ? `${companies.length} фирми · виждаш всички`
+            : `Виждаш ${companies.length} от фирмите на пространството`
+        }
       />
       <div className="overflow-hidden rounded-3xl bg-card">
         <table className="w-full text-left">
@@ -344,7 +534,11 @@ function OverviewA({ wsId, me, onOpen }: { readonly wsId: string; readonly me: s
           </thead>
           <tbody>
             {companies.map((c) => (
-              <tr key={c.id} className="cursor-pointer border-b last:border-0 hover:bg-secondary" onClick={() => onOpen(c.id)}>
+              <tr
+                key={c.id}
+                className="cursor-pointer border-b last:border-0 hover:bg-secondary"
+                onClick={() => onOpen(c.id)}
+              >
                 <td className="px-card py-3.5">
                   <span className="flex items-center gap-2.5 font-semibold">
                     <FirmDot name={c.name} />
@@ -354,7 +548,11 @@ function OverviewA({ wsId, me, onOpen }: { readonly wsId: string; readonly me: s
                 <td className="py-3.5 font-mono text-sm">{c.eik}</td>
                 <td className="py-3.5 text-sm">{c.city}</td>
                 <td className="px-card py-3.5">
-                  <Faces names={peopleWithAccess(world, c.id).map((p) => p.user.name)} />
+                  <Faces
+                    names={peopleWithAccess(world, c.id).map(
+                      (p) => p.user.name,
+                    )}
+                  />
                 </td>
               </tr>
             ))}
@@ -367,9 +565,12 @@ function OverviewA({ wsId, me, onOpen }: { readonly wsId: string; readonly me: s
 
 function Faces({ names }: { readonly names: readonly string[] }) {
   return (
-    <span className="flex -space-x-1.5" title={names.join(', ')}>
+    <span className="flex -space-x-1.5" title={names.join(", ")}>
       {names.map((n) => (
-        <span key={n} className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary-text ring-2 ring-card">
+        <span
+          key={n}
+          className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary-text ring-2 ring-card"
+        >
           {n.charAt(0)}
         </span>
       ))}
@@ -377,22 +578,68 @@ function Faces({ names }: { readonly names: readonly string[] }) {
   );
 }
 
-function CompanyA({ companyId, me }: { readonly companyId: string; readonly me: string }) {
+function CompanyA({
+  companyId,
+  me,
+  section,
+  tabs,
+  onSection,
+}: {
+  readonly companyId: string;
+  readonly me: string;
+  readonly section: string;
+  readonly tabs: boolean;
+  readonly onSection: (id: string) => void;
+}) {
   const world = useWorld();
   const c = world.companies.find((x) => x.id === companyId);
   if (c === undefined) return null;
   const people = peopleWithAccess(world, c.id);
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={c.name} description={`ЕИК ${c.eik} · ${c.city}`} />
+      <PageHeader
+        title={
+          tabs
+            ? c.name
+            : (SECTIONS.find((s) => s.id === section)?.label ?? c.name)
+        }
+        description={
+          tabs ? `ЕИК ${c.eik} · ${c.city}` : `${c.name} · ЕИК ${c.eik}`
+        }
+      />
+      {tabs && (
+        <nav className="flex flex-wrap gap-1 rounded-full bg-card p-1 w-fit">
+          {SECTIONS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onSection(s.id)}
+              className={cn(
+                "h-9 rounded-full px-4 text-sm font-semibold",
+                section === s.id
+                  ? "bg-inverse text-inverse-foreground"
+                  : "hover:bg-secondary",
+              )}
+            >
+              {s.label}
+            </button>
+          ))}
+        </nav>
+      )}
       <Card variant="dashed">
-        <CardContent className="py-10 text-center text-muted-foreground">Тук е фирмата: фактури, разходи, отчети (следващите сектори).</CardContent>
+        <CardContent className="py-10 text-center text-muted-foreground">
+          Тук е екранът „{SECTIONS.find((s) => s.id === section)?.label}“ от
+          днес ({SECTIONS.find((s) => s.id === section)?.hint.toLowerCase()}), в
+          рамката на A.
+        </CardContent>
       </Card>
       <Card>
         <CardHeader>
           <CardTitle>Достъп до фирмата</CardTitle>
           <CardDescription>
-            {canManage(world, c.workspaceId, me) ? 'Променя се от „Хора и достъп“.' : 'Хората, които работят с тази фирма.'}
+            {canManage(world, c.workspaceId, me)
+              ? "Променя се от „Хора и достъп“."
+              : "Хората, които работят с тази фирма."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
@@ -416,8 +663,10 @@ function PeopleA({ wsId, me }: { readonly wsId: string; readonly me: string }) {
   const [inviting, setInviting] = useState(false);
 
   function toggle(userId: string, scope: Scope, companyId: string): void {
-    const current = scope === 'all' ? companies.map((c) => c.id) : scope;
-    const next = current.includes(companyId) ? current.filter((id) => id !== companyId) : [...current, companyId];
+    const current = scope === "all" ? companies.map((c) => c.id) : scope;
+    const next = current.includes(companyId)
+      ? current.filter((id) => id !== companyId)
+      : [...current, companyId];
     actions.setScope(wsId, userId, next);
   }
 
@@ -436,8 +685,12 @@ function PeopleA({ wsId, me }: { readonly wsId: string; readonly me: string }) {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b align-bottom">
-              <th className="sticky left-0 min-w-56 bg-card px-card py-3 font-medium text-muted-foreground">Човек</th>
-              <th className="px-3 py-3 text-center font-semibold">Всички фирми</th>
+              <th className="sticky left-0 min-w-56 bg-card px-card py-3 font-medium text-muted-foreground">
+                Човек
+              </th>
+              <th className="px-3 py-3 text-center font-semibold">
+                Всички фирми
+              </th>
               {companies.map((c) => (
                 <th key={c.id} className="px-2 py-3">
                   <span className="flex w-20 flex-col items-center gap-1 text-center text-xs font-medium">
@@ -452,25 +705,44 @@ function PeopleA({ wsId, me }: { readonly wsId: string; readonly me: string }) {
           <tbody>
             {members.map((m) => {
               const u = userById(world, m.userId);
-              const isLastAll = m.scope === 'all' && members.filter((x) => x.scope === 'all').length === 1;
+              const isLastAll =
+                m.scope === "all" &&
+                members.filter((x) => x.scope === "all").length === 1;
               return (
                 <tr key={m.userId} className="border-b">
                   <td className="sticky left-0 bg-card px-card py-3">
                     <span className="flex flex-col">
                       <span className="font-semibold">
-                        {u?.name} {m.userId === me && <span className="font-normal text-muted-foreground">(ти)</span>}
+                        {u?.name}{" "}
+                        {m.userId === me && (
+                          <span className="font-normal text-muted-foreground">
+                            (ти)
+                          </span>
+                        )}
                       </span>
-                      <span className="text-xs text-muted-foreground">{u?.email}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {u?.email}
+                      </span>
                     </span>
                   </td>
                   <td className="px-3 text-center">
                     <input
                       type="checkbox"
                       className="size-4 accent-primary"
-                      checked={m.scope === 'all'}
+                      checked={m.scope === "all"}
                       disabled={isLastAll}
-                      title={isLastAll ? 'Някой трябва да управлява пространството' : undefined}
-                      onChange={() => actions.setScope(wsId, m.userId, m.scope === 'all' ? [] : 'all')}
+                      title={
+                        isLastAll
+                          ? "Някой трябва да управлява пространството"
+                          : undefined
+                      }
+                      onChange={() =>
+                        actions.setScope(
+                          wsId,
+                          m.userId,
+                          m.scope === "all" ? [] : "all",
+                        )
+                      }
                     />
                   </td>
                   {companies.map((c) => (
@@ -479,14 +751,18 @@ function PeopleA({ wsId, me }: { readonly wsId: string; readonly me: string }) {
                         type="checkbox"
                         className="size-4 accent-primary disabled:opacity-40"
                         checked={hasAccess(m, c.id)}
-                        disabled={m.scope === 'all'}
+                        disabled={m.scope === "all"}
                         onChange={() => toggle(m.userId, m.scope, c.id)}
                       />
                     </td>
                   ))}
                   <td className="px-card text-right">
                     {!isLastAll && m.userId !== me && (
-                      <Button variant="ghost" size="sm" onClick={() => actions.removeMember(wsId, m.userId)}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => actions.removeMember(wsId, m.userId)}
+                      >
                         Премахни
                       </Button>
                     )}
@@ -495,21 +771,30 @@ function PeopleA({ wsId, me }: { readonly wsId: string; readonly me: string }) {
               );
             })}
             {invitations.map((i) => (
-              <tr key={i.id} className="border-b bg-secondary/60 italic last:border-0">
+              <tr
+                key={i.id}
+                className="border-b bg-secondary/60 italic last:border-0"
+              >
                 <td className="sticky left-0 bg-secondary px-card py-3">
                   <span className="flex flex-col">
                     <span className="font-semibold">{i.email}</span>
-                    <span className="text-xs text-muted-foreground">Покана, важи до {i.validUntil}</span>
+                    <span className="text-xs text-muted-foreground">
+                      Покана, важи до {i.validUntil}
+                    </span>
                   </span>
                 </td>
-                <td className="text-center">{i.scope === 'all' ? '✓' : ''}</td>
+                <td className="text-center">{i.scope === "all" ? "✓" : ""}</td>
                 {companies.map((c) => (
                   <td key={c.id} className="text-center">
-                    {i.scope !== 'all' && i.scope.includes(c.id) ? '✓' : ''}
+                    {i.scope !== "all" && i.scope.includes(c.id) ? "✓" : ""}
                   </td>
                 ))}
                 <td className="px-card text-right not-italic">
-                  <Button variant="ghost" size="sm" onClick={() => actions.cancelInvitation(i.id)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => actions.cancelInvitation(i.id)}
+                  >
                     Отмени
                   </Button>
                 </td>
@@ -518,7 +803,12 @@ function PeopleA({ wsId, me }: { readonly wsId: string; readonly me: string }) {
           </tbody>
         </table>
       </div>
-      <InviteSheetA wsId={wsId} me={me} open={inviting} onOpenChange={setInviting} />
+      <InviteSheetA
+        wsId={wsId}
+        me={me}
+        open={inviting}
+        onOpenChange={setInviting}
+      />
     </div>
   );
 }
@@ -536,13 +826,13 @@ function InviteSheetA({
 }) {
   const world = useWorld();
   const companies = companiesOf(world, wsId);
-  const [email, setEmail] = useState('');
-  const [mode, setMode] = useState<'all' | 'some'>('all');
+  const [email, setEmail] = useState("");
+  const [mode, setMode] = useState<"all" | "some">("all");
   const [chosen, setChosen] = useState<string[]>([]);
   const [sent, setSent] = useState<string | null>(null);
 
   function send(): void {
-    actions.invite(wsId, email, mode === 'all' ? 'all' : chosen, me);
+    actions.invite(wsId, email, mode === "all" ? "all" : chosen, me);
     setSent(email);
   }
 
@@ -553,7 +843,7 @@ function InviteSheetA({
         onOpenChange(o);
         if (!o) {
           setSent(null);
-          setEmail('');
+          setEmail("");
           setChosen([]);
         }
       }}
@@ -561,19 +851,31 @@ function InviteSheetA({
       <SheetContent>
         <SheetHeader>
           <SheetTitle>Покани човек</SheetTitle>
-          <SheetDescription>Получава линк по имейл. Ако няма профил, го създава от линка.</SheetDescription>
+          <SheetDescription>
+            Получава линк по имейл. Ако няма профил, го създава от линка.
+          </SheetDescription>
         </SheetHeader>
         {sent !== null ? (
           <div className="flex flex-col gap-3">
             <p>
               Поканата за <b>{sent}</b> е изпратена.
             </p>
-            <Input readOnly value={`https://app.invoicely.bg/invitations/${btoa(sent).slice(0, 12)}`} />
-            <p className="text-xs text-muted-foreground">Можеш да копираш линка и да го пратиш сам.</p>
+            <Input
+              readOnly
+              value={`https://app.invoicely.bg/invitations/${btoa(sent).slice(0, 12)}`}
+            />
+            <p className="text-xs text-muted-foreground">
+              Можеш да копираш линка и да го пратиш сам.
+            </p>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <Field label="Имейл" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ime@firma.bg" />
+            <Field
+              label="Имейл"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="ime@firma.bg"
+            />
             <div className="flex flex-col gap-2">
               <Label>Достъп</Label>
               <Segmented
@@ -582,29 +884,40 @@ function InviteSheetA({
                 value={mode}
                 onValueChange={setMode}
                 options={[
-                  { value: 'all', label: 'Всички фирми' },
-                  { value: 'some', label: 'Избрани фирми' },
+                  { value: "all", label: "Всички фирми" },
+                  { value: "some", label: "Избрани фирми" },
                 ]}
               />
               <p className="text-xs text-muted-foreground">
-                {mode === 'all'
-                  ? 'Вижда всички фирми, и бъдещите. Може да кани и да добавя фирми.'
-                  : 'Работи само в избраните фирми. Не управлява пространството.'}
+                {mode === "all"
+                  ? "Вижда всички фирми, и бъдещите. Може да кани и да добавя фирми."
+                  : "Работи само в избраните фирми. Не управлява пространството."}
               </p>
             </div>
-            {mode === 'some' && (
+            {mode === "some" && (
               <div className="flex flex-col gap-2 rounded-xl bg-secondary p-3">
                 {companies.map((c) => (
                   <Checkbox
                     key={c.id}
                     label={c.name}
                     checked={chosen.includes(c.id)}
-                    onChange={() => setChosen(chosen.includes(c.id) ? chosen.filter((x) => x !== c.id) : [...chosen, c.id])}
+                    onChange={() =>
+                      setChosen(
+                        chosen.includes(c.id)
+                          ? chosen.filter((x) => x !== c.id)
+                          : [...chosen, c.id],
+                      )
+                    }
                   />
                 ))}
               </div>
             )}
-            <Button disabled={email === '' || (mode === 'some' && chosen.length === 0)} onClick={send}>
+            <Button
+              disabled={
+                email === "" || (mode === "some" && chosen.length === 0)
+              }
+              onClick={send}
+            >
               Покани
             </Button>
           </div>
@@ -617,14 +930,24 @@ function InviteSheetA({
 function WorkspaceA({ wsId }: { readonly wsId: string }) {
   const world = useWorld();
   const ws = workspaceById(world, wsId);
-  const [name, setName] = useState(ws?.name ?? '');
+  const [name, setName] = useState(ws?.name ?? "");
   return (
     <div className="flex max-w-narrow flex-col gap-6">
-      <PageHeader title="Пространството" description="Името се вижда от всички, които са в него." />
+      <PageHeader
+        title="Пространството"
+        description="Името се вижда от всички, които са в него."
+      />
       <Card>
         <CardContent className="flex flex-col gap-4">
-          <Field label="Име" value={name} onChange={(e) => setName(e.target.value)} />
-          <Button className="self-start" onClick={() => actions.renameWorkspace(wsId, name)}>
+          <Field
+            label="Име"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Button
+            className="self-start"
+            onClick={() => actions.renameWorkspace(wsId, name)}
+          >
             Запиши
           </Button>
         </CardContent>
@@ -633,29 +956,52 @@ function WorkspaceA({ wsId }: { readonly wsId: string }) {
   );
 }
 
-function EikForm({ wsId, onDone }: { readonly wsId: string; readonly onDone: (id: string) => void }) {
-  const [eik, setEik] = useState('');
-  const [found, setFound] = useState<{ name: string; city: string } | 'not-found' | 'invalid' | null>(null);
-  const [name, setName] = useState('');
+function EikForm({
+  wsId,
+  onDone,
+}: {
+  readonly wsId: string;
+  readonly onDone: (id: string) => void;
+}) {
+  const [eik, setEik] = useState("");
+  const [found, setFound] = useState<
+    { name: string; city: string } | "not-found" | "invalid" | null
+  >(null);
+  const [name, setName] = useState("");
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-end gap-2">
         <div className="flex flex-1 flex-col gap-1.5">
           <Label htmlFor="a-eik">ЕИК</Label>
-          <Input id="a-eik" className="font-mono" value={eik} onChange={(e) => setEik(e.target.value)} placeholder="9 или 13 цифри" />
+          <Input
+            id="a-eik"
+            className="font-mono"
+            value={eik}
+            onChange={(e) => setEik(e.target.value)}
+            placeholder="9 или 13 цифри"
+          />
         </div>
         <Button variant="outline" onClick={() => setFound(lookupEik(eik))}>
           Намери
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">{EIK_HINT}</p>
-      {found === 'invalid' && <p className="text-sm text-destructive">ЕИК е 9 или 13 цифри.</p>}
-      {found !== null && found !== 'invalid' && (
+      {found === "invalid" && (
+        <p className="text-sm text-destructive">ЕИК е 9 или 13 цифри.</p>
+      )}
+      {found !== null && found !== "invalid" && (
         <div className="flex flex-col gap-3 rounded-xl bg-secondary p-4">
-          {found === 'not-found' ? (
+          {found === "not-found" ? (
             <>
-              <p className="text-sm">Не е намерена във VIES и Търговския регистър. Въведи данните на ръка.</p>
-              <Field label="Име на фирмата" value={name} onChange={(e) => setName(e.target.value)} />
+              <p className="text-sm">
+                Не е намерена във VIES и Търговския регистър. Въведи данните на
+                ръка.
+              </p>
+              <Field
+                label="Име на фирмата"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
             </>
           ) : (
             <p>
@@ -666,8 +1012,13 @@ function EikForm({ wsId, onDone }: { readonly wsId: string; readonly onDone: (id
             className="self-start"
             onClick={() =>
               onDone(
-                found === 'not-found'
-                  ? actions.addCompany(wsId, name === '' ? 'Нова фирма ЕООД' : name, eik, '')
+                found === "not-found"
+                  ? actions.addCompany(
+                      wsId,
+                      name === "" ? "Нова фирма ЕООД" : name,
+                      eik,
+                      "",
+                    )
                   : actions.addCompany(wsId, found.name, eik, found.city),
               )
             }
@@ -680,10 +1031,19 @@ function EikForm({ wsId, onDone }: { readonly wsId: string; readonly onDone: (id
   );
 }
 
-function CompanyNewA({ wsId, onDone }: { readonly wsId: string; readonly onDone: (id: string) => void }) {
+function CompanyNewA({
+  wsId,
+  onDone,
+}: {
+  readonly wsId: string;
+  readonly onDone: (id: string) => void;
+}) {
   return (
     <div className="flex max-w-narrow flex-col gap-6">
-      <PageHeader title="Нова фирма" description="Данните идват от VIES или от Търговския регистър по ЕИК." />
+      <PageHeader
+        title="Нова фирма"
+        description="Данните идват от VIES или от Търговския регистър по ЕИК."
+      />
       <Card>
         <CardContent>
           <EikForm wsId={wsId} onDone={onDone} />
@@ -693,17 +1053,30 @@ function CompanyNewA({ wsId, onDone }: { readonly wsId: string; readonly onDone:
   );
 }
 
-function EmptyA({ manage, wsId, onDone }: { readonly manage: boolean; readonly wsId: string; readonly onDone: (id: string) => void }) {
+function EmptyA({
+  manage,
+  wsId,
+  onDone,
+}: {
+  readonly manage: boolean;
+  readonly wsId: string;
+  readonly onDone: (id: string) => void;
+}) {
   if (!manage) {
     return (
       <Card variant="dashed" className="max-w-narrow">
-        <CardContent className="py-10 text-center text-muted-foreground">Тук още нямаш достъп до фирми.</CardContent>
+        <CardContent className="py-10 text-center text-muted-foreground">
+          Тук още нямаш достъп до фирми.
+        </CardContent>
       </Card>
     );
   }
   return (
     <div className="flex max-w-narrow flex-col gap-6">
-      <PageHeader title="Добави първата си фирма" description="Въведи ЕИК. Името и адресът идват от VIES." />
+      <PageHeader
+        title="Добави първата си фирма"
+        description="Въведи ЕИК. Името и адресът идват от VIES."
+      />
       <Card variant="brand">
         <CardContent>
           <EikForm wsId={wsId} onDone={onDone} />

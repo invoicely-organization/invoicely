@@ -9,7 +9,7 @@ export const accessPrototypeRoute = createRoute({
   path: 'prototype/access',
   validateSearch: (search: Record<string, unknown>): PrototypeSearch => {
     const out: Record<string, string> = {};
-    for (const k of ['variant', 'persona', 'screen', 'ws', 'company']) {
+    for (const k of ['variant', 'persona', 'screen', 'ws', 'company', 'section']) {
       const v = search[k];
       if (typeof v === 'string' && v !== '') out[k] = v;
     }

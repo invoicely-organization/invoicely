@@ -13,7 +13,8 @@ import { VariantB } from './variant-b';
 import { VariantC } from './variant-c';
 
 const VARIANTS = [
-  { key: 'A', name: 'Пространство отляво' },
+  { key: 'A', name: 'Пространство отляво, разделите в лентата' },
+  { key: 'A2', name: 'Пространство отляво, разделите отгоре' },
   { key: 'B', name: 'Групи на началната' },
   { key: 'C', name: 'Фирмата в центъра' },
 ] as const;
@@ -33,7 +34,7 @@ export function AccessPrototypeScreen() {
 
   return (
     <>
-      {nav.variant === 'B' ? <VariantB /> : nav.variant === 'C' ? <VariantC /> : <VariantA />}
+      {nav.variant === 'B' ? <VariantB /> : nav.variant === 'C' ? <VariantC /> : <VariantA sectionsAt={nav.variant === 'A2' ? 'top' : 'side'} />}
       {showState && (
         <div className="fixed right-4 bottom-20 z-[100] max-h-[60vh] w-[26rem] overflow-y-auto rounded-2xl bg-black/90 p-4 text-xs text-white shadow-lg">
           <p className="mb-2 font-semibold">Записи за достъп (потребител × фирма), {accessRecords(world).length}</p>
