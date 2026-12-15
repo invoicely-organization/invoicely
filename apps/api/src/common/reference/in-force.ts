@@ -1,4 +1,4 @@
-// "In force on a day" for a row of a reference table (ADR-006 §2, §3): the version is not corrected and the day is
+// "In force on a day" for a row of a reference table: the version is not corrected and the day is
 // between valid_from and valid_to (an empty valid_to: no end). `day` is the placeholder of the day in the query ('$2');
 // the one place that says it, for every query that picks a version by a date.
 export function inForceOn(day: string): string {

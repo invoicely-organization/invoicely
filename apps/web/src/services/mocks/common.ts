@@ -1,12 +1,8 @@
 import { type FieldError, IDEMPOTENCY_KEY_REQUIRED_MESSAGE, VALIDATION_FAILED_MESSAGE } from '@invoicely/shared';
 import { HttpResponse } from 'msw';
 
-// What the files of the mocks share: the error answers in the format of ADR-002 §8 and the check of Idempotency-Key.
+// What the files of the mocks share: the error answers in the format of the api and the check of Idempotency-Key.
 // A new mock takes them from here instead of writing its own copy.
-
-// The made-up address of Storage (ADR-002 §13): the browser PUTs a file there, not to the api, so the contract check
-// (contract.ts) does not look for it in the registry.
-export const STORAGE_ORIGIN = 'https://storage.example.supabase.co/';
 
 // An error answer: { "error": { "code", "message", "details"? } }.
 export function errorAnswer(status: number, code: string, message: string, details?: Record<string, unknown>) {
@@ -27,7 +23,7 @@ export async function jsonBody(request: Request): Promise<unknown> {
   }
 }
 
-// ADR-002 §8: a POST that changes data asks for Idempotency-Key. The answer of a request without it, else null.
+// A POST that changes data asks for Idempotency-Key. The answer of a request without it, else null.
 export function withoutKey(request: Request) {
   if (request.headers.get('Idempotency-Key')) return null;
   return errorAnswer(400, 'IDEMPOTENCY_KEY_REQUIRED', IDEMPOTENCY_KEY_REQUIRED_MESSAGE);

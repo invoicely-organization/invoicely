@@ -15,9 +15,9 @@ interface InvitationAcceptProps {
 
 type State = { kind: 'accepting' } | { kind: 'failed'; message: string };
 
-// The acceptance of an invitation by the logged-in user (INV-85 К4, К7 to К11): POST /invitations/{token}/accept once
+// The acceptance of an invitation by the logged-in user: POST /invitations/{token}/accept once
 // when the page opens. A refusal shows the message of the api as it is ("Поканата вече е използвана", "Поканата е за
-// друг имейл", ...; ADR-001 §14); nothing changes then.
+// друг имейл", ...); nothing changes then.
 export function InvitationAccept({ token, onAccepted, onRefused }: InvitationAcceptProps) {
   const [state, setState] = useState<State>({ kind: 'accepting' });
   const intent = useIntent({ token });

@@ -1,4 +1,4 @@
-// The role check of the closed database (ADR-013 "Затворен Supabase" т. 6, ADR-003 §2), on a migrated database:
+// The role check of the closed database (ADR-0005), on a migrated database:
 //   pnpm --filter @invoicely/db run check:roles
 // with MIGRATIONS_DATABASE_URL (or DATABASE_URL) of the database to check. Exit code 0 when green; 1 with one line per
 // violation (what and in which table or role) when red; 2 when the check could not run.
@@ -7,7 +7,7 @@ import type { Client } from 'pg';
 import { REFERENCE_TABLES } from '../src/reference-tables.ts';
 
 const OWNER = 'app_owner';
-// audit_log and its monthly parts belong to audit_writer (ADR-003 §19); every other table to app_owner.
+// audit_log and its monthly parts belong to audit_writer; every other table to app_owner.
 const AUDIT_WRITER = 'audit_writer';
 const SUPABASE_CLIENT_ROLES = ['anon', 'authenticated'];
 const APP_ROLES = ['app_api', 'app_worker'];
@@ -56,7 +56,7 @@ async function check(client: Client): Promise<string[]> {
     (await client.query<{ name: string }>(`select rolname as name from pg_roles`)).rows.map((r) => r.name),
   );
 
-  // No policy is plain true; only a SELECT policy of a reference table, whose rows every company reads (ADR-006 §2).
+  // No policy is plain true; only a SELECT policy of a reference table, whose rows every company reads.
   const openPolicies = await client.query<{ name: string; policy: string; cmd: string }>(
     `select tablename as name, policyname as policy, cmd from pg_policies
      where schemaname = 'app' and (btrim(coalesce(qual, '')) in ('true', '(true)') or btrim(coalesce(with_check, '')) in ('true', '(true)'))
@@ -69,7 +69,7 @@ async function check(client: Client): Promise<string[]> {
   }
 
   // A reference table (src/reference-tables.ts): the guard trigger, the EXCLUDE against overlapping versions, and
-  // nothing but SELECT for app_api and app_worker (ADR-006 §2; app.make_reference_table gives all three).
+  // nothing but SELECT for app_api and app_worker (app.make_reference_table gives all three).
   for (const t of tables.rows.filter((x) => reference.has(x.name))) {
     const guard = await client.query<{ n: number }>(
       `select count(*)::int as n from pg_trigger

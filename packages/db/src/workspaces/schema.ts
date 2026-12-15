@@ -1,5 +1,4 @@
-// The tables of module workspaces (ADR-011): users, workspaces, workspace_members, invitations, company_access. Columns:
-// ADR-003 §3. RLS, the grants and the audit triggers of these tables are in the SQL migrations (ADR-003 §23).
+// The tables of module workspaces. RLS, the grants and the audit triggers of these tables are in the SQL migrations.
 import {
   COMPANY_ACCESS_ROLES,
   type CompanyAccessRole,
@@ -21,18 +20,19 @@ export const users = app.table('users', {
   fullName: text('full_name').notNull(),
 });
 
-// "Кантора" (Речник). A closed workspace is not shown and takes no invitations (ADR-004).
+// A workspace: where the companies live and the people who work with them. A closed workspace is not shown and takes
+// no invitations.
 export const workspaces = app.table('workspaces', {
   ...editableRowColumns(),
   name: text('name').notNull(),
   closedAt: timestamp('closed_at', { withTimezone: true }),
-  // Who made the last change; with updated_at it is the "кой и кога" of a 409 VERSION_CONFLICT (ADR-001 §11). Empty
+  // Who made the last change; with updated_at it is the "кой и кога" of a 409 VERSION_CONFLICT. Empty
   // until the first change.
   updatedBy: uuid('updated_by'),
 });
 
 // A person is a member of a workspace once (UNIQUE (workspace_id, user_id)); there is no UNIQUE on user_id alone,
-// because one person may be in several workspaces (ADR-003 §3).
+// because one person may be in several workspaces (ADR-0002).
 export const workspaceMembers = app.table(
   'workspace_members',
   {
@@ -53,13 +53,13 @@ export const workspaceMembers = app.table(
   ],
 );
 
-// The kind of an invitation (ADR-004 "Покани"). The list is of the contract (packages/shared, since INV-222).
+// The kind of an invitation. The list is of the contract (packages/shared).
 export { INVITATION_ROLES };
 export type { InvitationRole };
 
-// "Покана" (Речник; ADR-004 "Покани", ADR-003 §3): to the team (role accountant, in v1 always with all companies) or as
+// An invitation: to the team (role accountant, in v1 always with all companies) or as
 // the owner of one company (role company_owner with company_id). Only the hash of the token is kept, so the link cannot
-// be rebuilt from the database (INV-85 К3). Valid 7 days, used once (accepted_at); a cancelled one has cancelled_at.
+// be rebuilt from the database. Valid 7 days, used once (accepted_at); a cancelled one has cancelled_at.
 // (created_by, idempotency_key): a repeated request with the same Idempotency-Key makes no second invitation; the
 // answer is not kept in idempotency_keys, because it holds the link. company_id points to app.companies (module
 // companies); the foreign key is in the migration.
@@ -91,13 +91,13 @@ export const invitations = app.table(
   ],
 );
 
-// The role of a user in one company (ADR-004 "Роли"): `accountant` works with the company, `company_owner` only views
-// his own (after v1). The list is of the contract (packages/shared, since INV-88), so the dashboard gives the same roles.
+// The role of a user in one company: `accountant` works with the company, `company_owner` only views his own (after
+// v1). The list is of the contract (packages/shared), so the web and the api know the same roles.
 export { COMPANY_ACCESS_ROLES };
 export type { CompanyAccessRole };
 
-// "Достъп до фирма" (Речник): the right of one user to one company, with a role. The access guard of the api and RLS
-// check only this table (ADR-004 "Достъпът е запис на ниво фирма"). One active access of a user to a company; a revoked
+// Access: the right of one user to one company, with a role. The access guard of the api and RLS check only this
+// table (ADR-0002, ADR-0005). One active access of a user to a company; a revoked
 // one keeps revoked_at. company_id points to app.companies (module companies); the foreign key is in the migration, so
 // this schema does not import the tables of another module.
 export const companyAccess = app.table(

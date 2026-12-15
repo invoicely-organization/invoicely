@@ -33,14 +33,14 @@ async function readBody(res: Response): Promise<unknown> {
   }
 }
 
-// ADR-001 §11: 401 goes to the login and, after it, back to the same address (the M1 login reads `redirect`).
+// 401 goes to the login and, after it, back to the same address (the login reads `redirect`).
 function toLogin(): void {
   const { pathname, search, hash } = window.location;
   if (pathname === '/login') return;
   window.location.assign(`/login?redirect=${encodeURIComponent(`${pathname}${search}${hash}`)}`);
 }
 
-// The request wrapper: the Orval mutator every generated function calls, and the only way to the api (ADR-001 §2).
+// The request wrapper: the Orval mutator every generated function calls, and the only way to the api.
 // `url` is the path of the contract ("/api/v1/..."); the wrapper puts the address of the api before it and the token
 // of helpers/auth in the request. A success gives the body; an error answer throws ApiError.
 export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
@@ -57,6 +57,6 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   if (res.status === 401) toLogin();
   if (!res.ok) throw errorFrom(res.status, body);
   // The body of a success is the type the generated function names for the route: the api checks every answer by
-  // the schema of its route (ADR-002 §8), so the wrapper trusts it here.
+  // the schema of its route, so the wrapper trusts it here.
   return body as T;
 }

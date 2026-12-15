@@ -9,17 +9,17 @@ export interface ComboboxOption {
   readonly value: string;
   readonly label: string;
   readonly description?: string | undefined;
-  /** A small tag after the label, e.g. „от VIES“ for a company that is not saved yet (INV-228 К2). */
+  /** A small tag after the label, e.g. „от VIES“ for a company that is not saved yet. */
   readonly tag?: string | undefined;
 }
 
-/** The first row of the list, always there while it is open: „+ Добави нов контрагент“ (INV-227 К1, К2, К8). */
+/** The first row of the list, always there while it is open: „+ Добави нов контрагент“. */
 export interface ComboboxAddRow {
   /** Its text for the text typed, e.g. „Нов: „Обучение по AI““; the text is empty at a click in an empty field. */
   readonly label: (query: string) => string;
   /** Said after it, quieter, e.g. „влиза в „Продукти и услуги“ при издаване“. */
   readonly note?: ((query: string) => string) | undefined;
-  /** Chosen with the mouse or Enter, with the text typed, even before its search has answered (INV-227 К5). */
+  /** Chosen with the mouse or Enter, with the text typed, even before its search has answered. */
   readonly onSelect: (query: string) => void;
 }
 
@@ -37,17 +37,17 @@ export interface ComboboxProps {
   readonly text?: string | undefined;
   readonly onTextChange?: ((text: string) => void) | undefined;
   /**
-   * The list drops at a click in the field, before any letter, and at the arrows (INV-227 К1, К6, К8): with the text
+   * The list drops at a click in the field, before any letter, and at the arrows: with the text
    * typed, or all when the field is empty or shows the chosen option. Without it the list waits for a letter.
    */
   readonly listOnClick?: boolean | undefined;
   /** The first row of the list, above the saved ones. */
   readonly addRow?: ComboboxAddRow | undefined;
-  /** A line under the rows while the owner asks more for the search, e.g. „Търся във VIES…“ (INV-228 К2). */
+  /** A line under the rows while the owner asks more for the search, e.g. „Търся във VIES…“. */
   readonly pendingLabel?: string | undefined;
-  /** For a text it says yes to, a search with one option makes it the active row, so Enter chooses it (INV-228 К5). */
+  /** For a text it says yes to, a search with one option makes it the active row, so Enter chooses it. */
   readonly activeIfOne?: ((query: string) => boolean) | undefined;
-  /** Under the add row when the empty search finds nothing, e.g. „Още няма записани контрагенти“ (INV-227 К4, К9). */
+  /** Under the add row when the empty search finds nothing, e.g. „Още няма записани контрагенти“. */
   readonly emptyLabel?: string | undefined;
   readonly onBlur?: (() => void) | undefined;
   readonly name?: string | undefined;
@@ -67,7 +67,7 @@ const MAX_OPTIONS = 20;
 // What the list shows, for the text searched (`query`).
 type Results =
   | { readonly kind: 'closed' }
-  // With the add row the list is open while the first answer comes (INV-227 К1).
+  // With the add row the list is open while the first answer comes.
   | { readonly kind: 'loading'; readonly query: string }
   | { readonly kind: 'options'; readonly options: readonly ComboboxOption[]; readonly query: string }
   | { readonly kind: 'none'; readonly query: string }
@@ -75,7 +75,7 @@ type Results =
 
 // A field for a choice with search (WAI-ARIA combobox with a listbox): type, see up to 20 suggestions, choose with the
 // arrows and Enter, or with the mouse; Esc closes the list. With `listOnClick` the list drops at a click, with `addRow`
-// its first row adds a new one (INV-227).
+// its first row adds a new one.
 export function Combobox(props: ComboboxProps) {
   const { value, onChange, search, onTextChange, addRow, listOnClick = false } = props;
   const freeText = onTextChange !== undefined;
@@ -140,7 +140,7 @@ export function Combobox(props: ComboboxProps) {
   // The text typed, or nothing while the field shows the chosen option.
   const typed = !freeText && value !== null ? '' : text.trim();
 
-  // INV-227 К1, К6: the list at once, for the text typed, or all of it when the field is empty or shows the choice; a
+  // The list at once, for the text typed, or all of it when the field is empty or shows the choice; a
   // click after a failed search asks again.
   const openList = () => {
     if (!listOnClick || results.kind === 'options' || results.kind === 'loading') return;
@@ -169,13 +169,13 @@ export function Combobox(props: ComboboxProps) {
 
   const options = results.kind === 'options' ? results.options : [];
   const query = results.kind === 'closed' ? '' : results.query;
-  // The list is open with options, and with the add row also while it loads and after a failed search (INV-227 К1).
+  // The list is open with options, and with the add row also while it loads and after a failed search.
   const expanded = results.kind === 'options' || (addRow !== undefined && (results.kind === 'loading' || results.kind === 'failed'));
   // The rows the arrows go through: the add row first, then the options.
   const addRows = addRow !== undefined && expanded ? 1 : 0;
   const rowCount = addRows + options.length;
 
-  // The text typed now, not the one last searched: Enter right after typing comes before the search (INV-227 К5).
+  // The text typed now, not the one last searched: Enter right after typing comes before the search.
   const selectAdd = () => {
     close();
     addRow?.onSelect(typed);

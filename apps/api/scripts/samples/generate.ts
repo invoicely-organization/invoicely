@@ -1,6 +1,6 @@
-// `pnpm --filter @invoicely/api samples:generate` (INV-118): writes the ten made-up sample documents and samples.json
+// `pnpm --filter @invoicely/api samples:generate`: writes the ten made-up sample documents and samples.json
 // into apps/api/fixtures/documents/samples/, or into SAMPLES_OUT_DIR (an absolute folder) when it is set. A development
-// script, not part of the api process. The output is the same byte for byte on every run (К2, К3): fixed dates, no
+// script, not part of the api process. The output is the same byte for byte on every run: fixed dates, no
 // random values. The files are never edited by hand; change data.ts and run the command again.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -13,7 +13,7 @@ import { samplesManifestSchema, type Sample } from './schema.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 // The Cyrillic font: DejaVu Sans 2.37 (Latin and Cyrillic in one file), in apps/api/assets/fonts with its LICENSE
 // (DejaVu Fonts License, derived from the Bitstream Vera license; free to copy and redistribute). The PDF of an issued
-// invoice is drawn with the same files (INV-219).
+// invoice is drawn with the same files.
 const FONT_DIR = resolve(here, '../../assets/fonts');
 const FONTS: SampleFonts = { regular: join(FONT_DIR, 'DejaVuSans.ttf'), bold: join(FONT_DIR, 'DejaVuSans-Bold.ttf') };
 const DEFAULT_OUT_DIR = resolve(here, '../../fixtures/documents/samples');

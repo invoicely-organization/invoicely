@@ -5,7 +5,7 @@ import { cn } from './utils';
 
 // The pill of the chosen firm in the top part (invoicly-ui src/app/shell/Header.tsx `FirmPill`, HTML `.firm-pill`): a
 // white pill-button with the firm's square, its name and an arrow down; without a firm only the text (as „Всички
-// фирми“). It opens the list of the firms (INV-90), so it carries aria-haspopup and aria-expanded; the list itself is
+// фирми“). It opens the list of the firms, so it carries aria-haspopup and aria-expanded; the list itself is
 // not here. A long name is cut with „…“ inside the 320 px of the prototype; a screen reader reads it whole (the text of
 // the button) and the hover shows it whole (title).
 interface FirmPillProps extends Omit<React.ComponentProps<'button'>, 'children' | 'aria-expanded'> {

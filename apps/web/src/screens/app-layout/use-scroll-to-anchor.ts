@@ -17,7 +17,7 @@ function anchorId(hash: string): string {
   }
 }
 
-// INV-109 К15: an address with an anchor (/c/{companyId}#bank-accounts, the row „Банкови сметки“ of „Още“) shows the
+// An address with an anchor (/c/{companyId}#bank-accounts, the row „Банкови сметки“ of „Още“) shows the
 // element of that id at the top of the window, without a scroll of the person. The screen draws it only after its data
 // has come, so the frame waits for it; until the parts above it have loaded too, it keeps it in sight, unless the person
 // scrolls meanwhile.

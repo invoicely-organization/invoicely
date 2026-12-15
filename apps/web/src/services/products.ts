@@ -4,14 +4,14 @@ import type { GetProduct200, UpdateProductBody } from './generated/model';
 import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
 
-// The products and services of a company (INV-156; the contract of INV-150) through the generated client (ADR-001 §4):
+// The products and services of a company through the generated client:
 // the list by code with the search, the active ones for the choice in a line, the next free code, and the keys under
 // which the cache holds them. This file comes with the screen, not in the first load (`prefetchWith` of its route).
 export type Product = GetProduct200;
 export type ProductKind = Product['kind'];
 export type ProductChanges = Omit<UpdateProductBody, 'version'>;
 
-// ADR-001 §4: the keys start with the company; a write refreshes every list under `lists`.
+// The keys start with the company; a write refreshes every list under `lists`.
 export const productKeys = {
   lists: (companyId: string) => [...getListProductsQueryKey(companyId), 'pages'] as const,
   pages: (companyId: string, q: string) => [...getListProductsQueryKey(companyId), 'pages', q] as const,
@@ -35,13 +35,13 @@ export function prefetchProducts(companyId: string, q: string): void {
   void queryClient.prefetchInfiniteQuery(pagesOptions(companyId, q));
 }
 
-/** The first active products that match `q`, for the choice of a product in a line (INV-224 К10): a stopped one is not offered. */
+/** The first active products that match `q`, for the choice of a product in a line: a stopped one is not offered. */
 export async function searchActiveProducts(companyId: string, q: string, signal?: AbortSignal): Promise<readonly Product[]> {
   const page = await listProducts(companyId, { q, active: 'true' }, signal === undefined ? {} : { signal });
   return page.items;
 }
 
-/** The product of the company with exactly this name, stopped or not, whatever the capitals (INV-226 К10); every
+/** The product of the company with exactly this name, stopped or not, whatever the capitals; every
  * page of the search, since more products than a page may hold the name. */
 export async function findProductNamed(companyId: string, name: string): Promise<Product | undefined> {
   const wanted = name.trim().toLocaleLowerCase('bg');

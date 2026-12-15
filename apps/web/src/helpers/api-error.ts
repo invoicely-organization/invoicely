@@ -13,7 +13,7 @@ function fieldErrors(value: unknown): FieldError[] {
   );
 }
 
-// The error answer of the api as an object (ADR-002 §8 "Грешки"): `code` and the Bulgarian `message` as the api gave
+// The error answer of the api as an object: `code` and the Bulgarian `message` as the api gave
 // them, the field errors of VALIDATION_FAILED in `fields`, the HTTP `status` and the rest in `details` (409
 // VERSION_CONFLICT: `details.current`, the record as it is now).
 export class ApiError extends Error {

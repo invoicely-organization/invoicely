@@ -1,6 +1,6 @@
 # invoicely
 
-Счетоводна и фактурираща платформа за български счетоводители. Продуктовото repo: web, API, домейн ядро, база, тестове и CI.
+Счетоводство и фактуриране за български фирми: web, API, домейн, база, тестове и CI.
 
 ## Локално пускане
 
@@ -18,14 +18,17 @@ API иска база: без `MIGRATIONS_DATABASE_URL` и `DATABASE_URL` спи
 BYPASSRLS, CREATE на базата) и `app_api` (LOGIN, NOBYPASSRLS); `app_worker` и `audit_writer` ги създава миграцията.
 `GET /health/ready` връща 200, когато базата отговаря, и 503, когато не. Проверката на ролите (схема `app` затворена,
 `public` празна): `pnpm --filter @invoicely/db run check:roles` с `MIGRATIONS_DATABASE_URL` на базата.
+Миграциите започват отначало с една начална (`0000_initial.sql`). Локална база от старата верига не се мигрира, а се
+пресъздава: `DROP SCHEMA IF EXISTS app, pgboss, drizzle CASCADE;` като `postgres`, ролите остават, и при следващия
+старт api пуска началната миграция в празната база.
 
 Входът е през Supabase Auth. За да работи локално, web иска `VITE_SUPABASE_URL` и `VITE_SUPABASE_PUBLISHABLE_KEY` (например в `apps/web/.env.local`, който не влиза в git), а api иска `SUPABASE_URL`: с публичните ключове на този проект (JWKS) api проверява токена от входа. Без `SUPABASE_URL` всеки защитен маршрут, например `GET /api/v1/me`, връща 401.
 
-Проверките на CI: `pnpm typecheck`, `pnpm lint`, `pnpm contract:check` и `pnpm test` (само тестовете на парите: сумите, ДДС, номерата и данните във фактурата; решение на Йоан от 09.12.2026). Картата на repo-то и правилата са в `CLAUDE.md`.
+Проверките на CI: `pnpm typecheck`, `pnpm lint`, `pnpm contract:check` и `pnpm test`. Картата на repo-то и правилата са в `CLAUDE.md`.
 
 ## Вид и компоненти
 
-Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и Tailwind v4 (ADR-001). Видът следва одобрения
+Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и Tailwind v4. Видът следва одобрения
 прототип: сив фон (`bg-canvas`), бели карти без рамка и сянка, всичко кликаемо е „хапче“ (`rounded-full`), оранжевото
 е само за едното главно действие на екрана.
 
@@ -41,7 +44,7 @@ Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и
 - **Компонентите** са в `apps/web/src/components` (button, input, label, card, dialog, dropdown-menu, select, alert,
   avatar, badge, table, skeleton и известията `sonner`), а общите компоненти над тях, като `PageState` (празно,
   зареждане, грешка), са в `apps/web/src/components`.
-- **Каркасът на екрана** се сглобява от общите части в `components` (INV-213): `Logo`, `IconButton`, `NavPills` с
+- **Каркасът на екрана** се сглобява от общите части в `components`: `Logo`, `IconButton`, `NavPills` с
   `NavPill`, `FirmDot`, `FirmPill` и `PageHeader` (връзка назад, заглавието `h1`, приглушен ред, действия вдясно).
   Нямат свои текстове и адреси: надписите идват от `i18n/bg.json` през `t()`, а връзката е `Link` на рутера, подаден през
   `asChild` (при `PageHeader` през `back`).
@@ -60,9 +63,9 @@ Web е с shadcn/ui (стил `new-york`, икони lucide) върху Radix и
    (`no-restricted-imports`).
 4. Без буквален цвят (`#hex`, `rgb()`, `hsl()`) в `apps/web/src` извън файла на темата.
 
-## Договор
+## Договорът между web и API
 
-Web и API стъпват на един договор между тях (ADR-001, ADR-002): zod схемите и регистърът на маршрутите.
+Web и API стъпват на един договор между тях : zod схемите и регистърът на маршрутите.
 
 - **Регистърът** е в `packages/shared/src/api/`: `routes.ts` е списъкът с маршрутите, `primitives.ts` са общите тухли
   (пари в центове, счетоводна дата, период, UUID, курс, списък с `items`, `nextCursor` и `totals`), а `errors.ts` е
@@ -81,14 +84,12 @@ Web и API стъпват на един договор между тях (ADR-00
 - **В web** заявките минават само през `apps/web/src/services` (`apiFetch`, `ApiError`, `useIntent()` за
   `Idempotency-Key`).
 - **MSW:** `pnpm dev:mock` пуска web с подменени отговори. Handlers са в `apps/web/src/services/mocks/` (по един файл
-  на ресурс, с измислени, но правдоподобни данни); `mocks/enabled.ts` казва кои ресурси са подменени, а задачата
-  „Свързване“ на ресурса го маха оттам. Обикновеният `pnpm dev` и production build са без MSW.
-- **Правилото:** `packages/shared` се сменя само в задачи „Договор“; UI и API задачите стъпват на него и не го пипат.
+  на ресурс, с измислени, но правдоподобни данни); `mocks/enabled.ts` казва кои ресурси са подменени. Обикновеният `pnpm dev` и production build са без MSW.
 
 ## Примерни документи
 
-Документите на M3 се строят и проверяват само с измислени файлове: истински документи на клиенти не влизат в repo-то
-(ADR-002, ADR-013). Десетте примерни файла (фактури, касов бон, празна страница) и `samples.json` с вярните им стойности
+Сканирането на документи се строи и проверява само с измислени файлове: истински документи на клиенти не влизат в
+repo-то. Десетте примерни файла (фактури, касов бон, празна страница) и `samples.json` с вярните им стойности
 са в `apps/api/fixtures/documents/samples/`. Прави ги генераторът в `apps/api/scripts/samples/` (скрипт за разработка, не
 част от api):
 
@@ -97,7 +98,8 @@ pnpm --filter @invoicely/api samples:generate
 ```
 
 - Файловете не се редактират на ръка: стойностите са в `apps/api/scripts/samples/data.ts`; след промяна там командата се
-  пуска пак и новите файлове влизат в същия PR. Номерата, датите, сумите и имената са обвързващи за M3.
+  пуска пак и новите файлове влизат в същия PR. Номерата, датите, сумите и имената са вярната стойност, с
+  която се сверява сканирането.
 - Командата дава същите байтове при всяко пускане (датата на създаване на PDF-ите е 01.12.2026, случайни стойности няма).
   Тестът `apps/api/scripts/samples/samples.test.ts` ги прави наново във временна папка и пада, ако sha256 на някой файл се
   различава от записания. С `SAMPLES_OUT_DIR=<абсолютна папка>` файловете отиват там.
@@ -108,16 +110,16 @@ pnpm --filter @invoicely/api samples:generate
 
 ## Staging
 
-Staging е в Render, по ADR-013 (Хостинг, данни и операции). Услугите са описани в `render.yaml` (Render Blueprint):
+Staging е в Render и се описва от `render.yaml` (Render Blueprint):
 
-- web: https://invoicely-web.onrender.com (static site, раздава се през CDN на Render);
-- api: https://invoicely-api-maco.onrender.com (web service от `Dockerfile`, регион Франкфурт, план `free`), `GET /health`.
+- web: https://invoicely-web.onrender.com (static site през CDN на Render);
+- api: https://invoicely-api-maco.onrender.com (web service от `Dockerfile`, Франкфурт, план `free`), `GET /health`.
 
-Нов деплой: всяко сливане в `main` пуска сам деплой на двете услуги до няколко минути; ръчна стъпка няма. Web взима
-адреса на api от `VITE_API_URL`, а api приема заявки (CORS) само от `WEB_ORIGIN`; и двете са в `render.yaml`. Ако
-Render даде друг адрес на услуга, той се сменя в `render.yaml` и тук. На план `free` api заспива след 15 минути без
-заявки и първата заявка след това чака около минута. Тайните не са в `render.yaml`: те са `sync: false` и Йоан ги
-слага в Render. Всички тайни и откъде се взимат:
+Всяко сливане в `main` деплойва двете услуги само. Web взима адреса на api от `VITE_API_URL`, а api приема заявки
+(CORS) само от `WEB_ORIGIN`; и двете са в `render.yaml`. На план `free` api заспива след 15 минути без заявки и
+първата заявка след това чака около минута.
+
+Тайните не са в `render.yaml` (`sync: false`) и се слагат на ръка в Render:
 
 | Тайна | Услуга | Откъде |
 | -- | -- | -- |
@@ -128,30 +130,23 @@ Render даде друг адрес на услуга, той се сменя в
 | `DATABASE_URL` | api | адресът на базата за ролята `app_api` (заявките, под RLS) |
 | `SUPABASE_SECRET_KEY` | api | Supabase, staging проектът, Project Settings → API Keys: тайният (secret) ключ; с него api подписва адресите на файловете в Storage. Никога в web |
 
-Двата адреса на базата са през session pooler-а на Supabase (Connect → Session pooler), порт 5432, никога през
-transaction pooler-а на порт 6543: `postgresql://<роля>.<project ref>:<парола>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres`,
-с `<роля>` `app_owner` или `app_api`. Паролите на двете роли са само в Render; в repo-то няма парола на роля или адрес
-с парола. Ролите и тайните на staging са сложени на 30.11.2026.
+Двата адреса на базата са през session pooler-а на Supabase (порт 5432, никога transaction pooler-а на 6543):
+`postgresql://<роля>.<project ref>:<парола>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres`. Паролите са само в
+Render.
 
-Файловете (INV-125): със `SUPABASE_SECRET_KEY` api пази файловете на фирмите (PDF-ите на издадените документи) в
-частната кофа `company-files` на Supabase Storage, която създава сам при старт, ако я няма, и издава подписан адрес за
-сваляне, валиден 5 минути. Без ключа api тръгва и работи както преди; само записът и свалянето на файл отговарят с
-503 `STORAGE_NOT_CONFIGURED` („Файловете не са настроени. Опитай по-късно.“), а логът при старт казва „Storage не е
-настроен: липсва SUPABASE_SECRET_KEY“. С ключ, който Storage не приема, api също тръгва, а логът казва, че кофата не е
-проверена. Локално файловете може да са в папка на диска: `FILES_DRIVER=local` и `FILES_LOCAL_DIR=<папка>`
-(без `FILES_DRIVER` api работи със Supabase Storage).
+С началната миграция базата на staging се пресъздава по същия начин като локалната (данните на staging са тестови):
+схемите `app`, `pgboss` и `drizzle` се трият, ролите остават, следващият деплой пуска началната миграция, после
+`pnpm seed:staging`.
 
-Регистрацията (екранът „Регистрация“) праща писмото за потвърждение през Supabase Auth: ако то не стига на staging,
-това е настройката за SMTP в Supabase, не код. След деплой `pnpm seed:staging` дава на тестовия акаунт кантора
-„Тестова кантора“: влиза с акаунта, вика `GET /api/v1/me` (първата заявка създава кантората) и сменя името ѝ, ако е
-друго; повторното пускане не сменя нищо. Иска `STAGING_TEST_EMAIL`, `STAGING_TEST_PASSWORD`, `STAGING_SUPABASE_URL` и
-`STAGING_SUPABASE_PUBLISHABLE_KEY` (публичният ключ на staging проекта) в средата или в `~/.invoicely/staging-test.env`;
-без тях се прескача със съобщение.
+`pnpm seed:staging` дава на тестовия акаунт едно работно пространство, „Тестово пространство“, с две фирми; повторното
+пускане не сменя нищо. Иска `STAGING_TEST_EMAIL`, `STAGING_TEST_PASSWORD`, `STAGING_SUPABASE_URL` и
+`STAGING_SUPABASE_PUBLISHABLE_KEY` в средата или в `~/.invoicely/staging-test.env`; без тях се прескача със съобщение.
 
-Поканите в екипа („Кантора“ → „Екип“) разчитат на две настройки на Supabase Auth, които са в проекта, не в кода:
-потвърждението на имейла е включено (Authentication → Sign In / Providers → Email → „Confirm email“), защото поканата
-се приема само с вход със същия, потвърден имейл; и адресът на web е „Site URL“ (Authentication → URL Configuration),
-защото писмото за потвърждение на поканения води към `/login?redirect=/invitations/…` на същия адрес. Линка на
-поканата го копира и праща този, който кани; api не праща писма.
+Файловете (PDF-ите на издадените документи) са в частната кофа `company-files` на Supabase Storage, която api създава
+при старт, и се свалят с подписан адрес за 5 минути. Без `SUPABASE_SECRET_KEY` api работи, но записът и свалянето на
+файл връщат 503 `STORAGE_NOT_CONFIGURED`. Локално файловете може да са в папка: `FILES_DRIVER=local` и
+`FILES_LOCAL_DIR=<папка>`.
 
-Агентите, които го изграждат, са в отделното repo `invoicely-agents`. Документацията (Discovery, етапи, спецификации, ADR) е в Linear.
+В Supabase Auth на staging проекта: „Confirm email“ е включено, защото поканата се приема само с вход със същия,
+потвърден имейл, а „Site URL“ е адресът на web, защото писмото води към `/login?redirect=/invitations/…`. Ако писмото
+за потвърждение не стига, това е настройката за SMTP в Supabase, не код.

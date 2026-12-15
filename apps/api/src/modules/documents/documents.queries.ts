@@ -1,6 +1,15 @@
+import { salesTreatmentCodes } from '@invoicely/domain/vat';
 import type { DocumentKind, Product } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
-import { type DocumentKindVersion, findDocumentKind, findProduct, findProductsByIds } from './documents.repository.js';
+import {
+  type DocumentKindVersion,
+  type VatTreatmentVersion,
+  findDocumentKind,
+  findProduct,
+  findProductsByIds,
+  findVatTreatment,
+  findVatTreatmentsInForce,
+} from './documents.repository.js';
 import {
   type IssuedDocumentLineRow,
   type IssuedDocumentListRow,
@@ -14,28 +23,48 @@ import {
   totalsOfIssuedDocuments,
 } from './issued-documents.repository.js';
 
-export type { DocumentKindVersion, IssuedDocumentLineRow, IssuedDocumentListRow, IssuedDocumentsFilter, IssuedDocumentsTotals };
+export type { DocumentKindVersion, VatTreatmentVersion, IssuedDocumentLineRow, IssuedDocumentListRow, IssuedDocumentsFilter, IssuedDocumentsTotals };
 
-// The read-only queries of module documents for other modules (ADR-011): ready objects, not rows of its tables. The
+// The read-only queries of module documents for other modules (ADR-0004): ready objects, not rows of its tables. The
 // company is the one of the transaction; a product of another company is not there (RLS and the condition).
 
-// INV-156: the product `id` of the company, for a line of an issued document (invoicing); null when the company has none.
+// The product `id` of the company, for a line of an issued document (invoicing); null when the company has none.
 export function getProduct(tx: CompanyTx, id: string): Promise<Product | null> {
   return findProduct(tx, id);
 }
 
-// INV-156: the products of the company among `ids`, by code; an id the company does not have is left out.
+// The products of the company among `ids`, by code; an id the company does not have is left out.
 export function listProductsByIds(tx: CompanyTx, ids: readonly string[]): Promise<Product[]> {
   return findProductsByIds(tx, ids);
 }
 
-// INV-119: the kind of document `code` in the version in force on the date of the document, with the code a document
+// The kind of document `code` in the version in force on the date of the document, with the code a document
 // of this kind carries in the VAT journals; null for a kind without a row on that date.
 export function getDocumentKind(tx: CompanyTx | SystemCompanyTx, code: DocumentKind, date: string): Promise<DocumentKindVersion | null> {
   return findDocumentKind(tx, code, date);
 }
 
-// INV-219: a document the company issues with its lines in their order; `status` is the one of the database (draft,
+// The VAT treatment `id`, in force or not: a document keeps the version it was made with. Null
+// when there is no such version.
+export function getVatTreatment(tx: CompanyTx | SystemCompanyTx, id: string): Promise<VatTreatmentVersion | null> {
+  return findVatTreatment(tx, id);
+}
+
+export interface SalesTreatmentsFilter {
+  readonly documentKind: DocumentKind;
+  // The date of the tax event of the document, else its date of issue ('YYYY-MM-DD').
+  readonly date: string;
+  // Whether the company is registered for VAT on that date (isVatRegisteredOn of packages/domain).
+  readonly vatRegistered: boolean;
+}
+
+// The treatments a sale document of this kind may carry (salesTreatmentCodes of packages/domain), each in the
+// version in force on the date, in the order of the rule.
+export function listSalesTreatments(tx: CompanyTx | SystemCompanyTx, filter: SalesTreatmentsFilter): Promise<VatTreatmentVersion[]> {
+  return findVatTreatmentsInForce(tx, salesTreatmentCodes(filter.documentKind, filter.vatRegistered), filter.date);
+}
+
+// A document the company issues with its lines in their order; `status` is the one of the database (draft,
 // then ready with `issuedAt`).
 export interface IssuedDocument extends IssuedDocumentRow {
   readonly lines: readonly IssuedDocumentLineRow[];

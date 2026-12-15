@@ -14,8 +14,8 @@ interface MemberRemoveButtonProps {
   readonly member: Member;
 }
 
-// "Премахни" next to a member (К12): the question, then DELETE .../members/{userId}. The member loses the access to
-// every company from his next request; the server checks who may be removed (К13). The invitations he made are
+// "Премахни" next to a member: the question, then DELETE .../members/{userId}. The member loses the access to
+// every company from his next request; the server checks who may be removed. The invitations he made are
 // cancelled with him, so the list of the pending ones is read again too.
 export function MemberRemoveButton({ workspaceId, member }: MemberRemoveButtonProps) {
   const queryClient = useQueryClient();
@@ -25,7 +25,7 @@ export function MemberRemoveButton({ workspaceId, member }: MemberRemoveButtonPr
     try {
       await removeMember(workspaceId, member.userId);
     } catch (e) {
-      // The dialog stays open (ConfirmDialog); the reason is a notification (ADR-001 §11).
+      // The dialog stays open (ConfirmDialog); the reason is a notification.
       toast.error(e instanceof ApiError ? e.message : t('memberRemove.notRemoved'));
       throw e;
     }

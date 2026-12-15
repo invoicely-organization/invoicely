@@ -1,41 +1,39 @@
 import { z } from 'zod';
 import { REQUIRED_FIELD_MESSAGE } from './primitives.ts';
 
-// The error codes of the API (ADR-002 §8 "Грешки": "кодовете са изброими стойности в shared"). A "Договор" task adds
-// the codes of its routes here; there is no second list.
+// The error codes of the API, an enumeration shared by the api and the web. A new route adds its codes here; there is
+// no second list.
 export const ERROR_CODES = [
   'VALIDATION_FAILED',
   'VERSION_CONFLICT',
   'IDEMPOTENCY_KEY_REQUIRED',
   'IDEMPOTENCY_KEY_REUSED',
-  'PERIOD_LOCKED',
   'FORBIDDEN',
   'NOT_FOUND',
   'INTERNAL_ERROR',
-  // M1: the auth guard answers with these on every route that needs a login (INV-188 К5).
+  // The auth guard answers with these on every route that needs a login.
   'UNAUTHENTICATED',
   'AUTH_UNAVAILABLE',
   'DATABASE_UNAVAILABLE',
   // The one code of a 4xx of the HTTP layer the contract has no own code for (a wrong method, a body too large, too many
-  // requests, any other 4xx); the answer keeps the HTTP status it had (INV-188 К1, INV-193 К1).
+  // requests, any other 4xx); the answer keeps the HTTP status it had.
   'REQUEST_REJECTED',
-  // INV-115: no rate of the source up to the date; the file storage has no key on this server.
+  // No rate of the source up to the date; the file storage has no key on this server.
   'FX_RATE_NOT_FOUND',
   'STORAGE_NOT_CONFIGURED',
-  // INV-104: the codes several tasks of M3 share. A document with an open blocking finding is not booked; the AI is
-  // still reading the document; the document is void; the AI limit of the company is reached; AI is turned off.
-  'DOCUMENT_HAS_BLOCKING_FINDING',
+  // The AI is still reading the document; the document is void; the AI limit of the company is reached; AI is
+  // turned off.
   'EXTRACTION_IN_PROGRESS',
   'DOCUMENT_VOID',
   'AI_LIMIT_REACHED',
   'AI_OFF',
-  // INV-160: the start number of a sequence is set once, above every known number, and before the first issue.
+  // The start number of a sequence is set once, above every known number, and before the first issue.
   'START_NUMBER_ALREADY_SET',
   'START_NUMBER_TOO_LOW',
   'START_NUMBER_REQUIRED',
-  // INV-226: the number written in an invoice is not after the last issued one (ADR-009 §4).
+  // The number written in an invoice is not after the last issued one.
   'NUMBER_NOT_AFTER_LAST',
-  // INV-133: the upload of a document. The first five are field codes, in `details.fields` of VALIDATION_FAILED; the
+  // The upload of a document. The first five are field codes, in `details.fields` of VALIDATION_FAILED; the
   // file is not in Storage yet; the file already has a document (with `details.documentId`).
   'UNSUPPORTED_FILE_TYPE',
   'FILE_TOO_LARGE',
@@ -44,31 +42,23 @@ export const ERROR_CODES = [
   'DESCRIPTION_TOO_SHORT',
   'FILE_NOT_UPLOADED',
   'FILE_ALREADY_HAS_DOCUMENT',
-  // INV-116: no such document in the company.
+  // No such document in the company.
   'DOCUMENT_NOT_FOUND',
-  // INV-135: no such remembered category in the company.
+  // No such remembered category in the company.
   'MEMORY_NOT_FOUND',
-  // INV-150: another product of the company has the code.
+  // Another product of the company has the code.
   'PRODUCT_CODE_EXISTS',
-  // INV-83: the company has records, so its start date does not change (ADR-005 §1, ADR-002 §9).
+  // The company has records, so its start date does not change.
   'START_DATE_LOCKED',
-  // INV-92: the IBAN is already a bank account of the company; the IBAN and the currency of an account do not change.
+  // The IBAN is already a bank account of the company; the IBAN and the currency of an account do not change.
   'BANK_ACCOUNT_EXISTS',
   'BANK_ACCOUNT_FIELD_LOCKED',
-  // INV-87: the move of a company into another workspace (ADR-004 S12; ADR-002 §9). The company has a pending request
-  // already; the request is not pending any more (accepted, declined or cancelled meanwhile); the company has an
-  // operation queued or running; the other workspace has a company with the same ЕИК.
-  'TRANSFER_ALREADY_PENDING',
-  'TRANSFER_NOT_PENDING',
-  'COMPANY_HAS_RUNNING_JOBS',
-  'EIK_ALREADY_IN_WORKSPACE',
-  // INV-132: the company has a counterparty with the same ЕИК or VAT number (with `details.existingId`); the
+  // The company has a counterparty with the same ЕИК or VAT number (with `details.existingId`); the
   // counterparty has no VAT number to check in VIES; VIES did not answer in 5 seconds or answered with an error.
   'COUNTERPARTY_EXISTS',
   'VAT_NUMBER_MISSING',
   'VIES_UNAVAILABLE',
-  // INV-222: the codes of the routes of the first stage, as the api answers with them since M1. The ЕИК is already a
-  // company of the workspace (with `details.companyId`); the invited one is already in the team; he works in another
+  // The workspace, its members and invitations, and its companies. The ЕИК is already a company of the workspace (with `details.companyId`); the invited one is already in the team; he works in another
   // workspace; the invitation is used, cancelled or expired; the last member, or the creator with other members, does
   // not leave.
   'COMPANY_ALREADY_IN_WORKSPACE',
@@ -76,7 +66,7 @@ export const ERROR_CODES = [
   'ALREADY_IN_WORKSPACE',
   'INVITATION_UNAVAILABLE',
   'CANNOT_LEAVE',
-  // INV-219: the issued invoices (ADR-009). The invoice is issued already and is not changed or issued again; the
+  // The sales invoices. The invoice is issued already and is not changed or issued again; the
   // document is not issued, so it has no PDF; the date of issue is before the one of the last number of the sequence;
   // the counterparty or the company lacks data an invoice carries (with `details.missingFields`).
   'ALREADY_ISSUED',
@@ -87,7 +77,7 @@ export const ERROR_CODES = [
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-// The HTTP status of each code (ADR-002 §8 "HTTP кодове"). A code of ANY_4XX_ERRORS answers with any 4xx; its entry
+// The HTTP status of each code. A code of ANY_4XX_ERRORS answers with any 4xx; its entry
 // here is only the status it has when nothing else gives one.
 export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   VALIDATION_FAILED: 400,
@@ -111,10 +101,6 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   FILE_ALREADY_HAS_DOCUMENT: 409,
   PRODUCT_CODE_EXISTS: 409,
   BANK_ACCOUNT_EXISTS: 409,
-  TRANSFER_ALREADY_PENDING: 409,
-  TRANSFER_NOT_PENDING: 409,
-  COMPANY_HAS_RUNNING_JOBS: 409,
-  EIK_ALREADY_IN_WORKSPACE: 409,
   COUNTERPARTY_EXISTS: 409,
   COMPANY_ALREADY_IN_WORKSPACE: 409,
   ALREADY_MEMBER: 409,
@@ -123,8 +109,6 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   CANNOT_LEAVE: 409,
   ALREADY_ISSUED: 409,
   NOT_ISSUED: 409,
-  PERIOD_LOCKED: 422,
-  DOCUMENT_HAS_BLOCKING_FINDING: 422,
   DOCUMENT_VOID: 422,
   AI_LIMIT_REACHED: 422,
   AI_OFF: 422,
@@ -145,8 +129,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   VIES_UNAVAILABLE: 503,
 };
 
-// The codes every route may answer with, whatever its `errors` say: the login and the database of M1 and an unknown
-// error (INV-188 К5). The check of an answer accepts them and OpenAPI describes them on every route.
+// The codes every route may answer with, whatever its `errors` say: the login, the database and an unknown error. The check of an answer accepts them and OpenAPI describes them on every route.
 export const EVERY_ROUTE_ERRORS: readonly ErrorCode[] = [
   'UNAUTHENTICATED',
   'AUTH_UNAVAILABLE',
@@ -155,14 +138,14 @@ export const EVERY_ROUTE_ERRORS: readonly ErrorCode[] = [
   'REQUEST_REJECTED',
 ];
 
-// The codes of a route that asks for Idempotency-Key (ADR-002 §8 "Ключ за повторение"): no key; the same key with
+// The codes of a route that asks for Idempotency-Key: no key; the same key with
 // another body.
 export const IDEMPOTENCY_ERRORS = [
   'IDEMPOTENCY_KEY_REQUIRED',
   'IDEMPOTENCY_KEY_REUSED',
 ] as const satisfies readonly ErrorCode[];
 
-// The codes that keep the 4xx of the HTTP layer (INV-193 К2): the check accepts them with every 4xx, and OpenAPI
+// The codes that keep the 4xx of the HTTP layer: the check accepts them with every 4xx, and OpenAPI
 // describes them under the range key "4XX".
 export const ANY_4XX_ERRORS: readonly ErrorCode[] = ['REQUEST_REJECTED'];
 
@@ -172,17 +155,17 @@ export function isStatusOf(code: ErrorCode, status: number): boolean {
   return ERROR_STATUS[code] === status;
 }
 
-// The message of VALIDATION_FAILED (К5), of an unknown error (К6: no details out) and of UNAUTHENTICATED (every 401
-// of the api, INV-193 К3).
+// The message of VALIDATION_FAILED, of an unknown error (no details out) and of UNAUTHENTICATED (every 401 of the
+// api).
 export const VALIDATION_FAILED_MESSAGE = 'Има грешки във формата';
 export const INTERNAL_ERROR_MESSAGE = 'Нещо се обърка при нас. Опитай пак след малко.';
 export const UNAUTHENTICATED_MESSAGE = 'Нужен е вход';
-// IDEMPOTENCY_KEY_REQUIRED (400): a POST that changes data came without the header (ADR-002 §8).
+// IDEMPOTENCY_KEY_REQUIRED (400): a POST that changes data came without the header.
 export const IDEMPOTENCY_KEY_REQUIRED_MESSAGE = 'Липсва заглавката Idempotency-Key';
 // STORAGE_NOT_CONFIGURED (503): the api has no Storage set up; a possible answer of every route of the files.
 export const STORAGE_NOT_CONFIGURED_MESSAGE = 'Файловете не са настроени. Опитай по-късно.';
 
-// One wrong field of a form (ADR-001 §11): `path` is the dotted name of the field, e.g. "lines.0.vatRateBp".
+// One wrong field of a form: `path` is the dotted name of the field, e.g. "lines.0.vatRateBp".
 export const fieldErrorSchema = z.object({
   path: z.string(),
   code: z.string(),
@@ -226,7 +209,7 @@ export function fieldErrorsOf(schema: z.ZodType, issues: readonly z.core.$ZodIss
   });
 }
 
-// The body of every error answer (ADR-002 §8): { "error": { "code", "message", "details"? } }. `code` is a string, not
+// The body of every error answer: { "error": { "code", "message", "details"? } }. `code` is a string, not
 // the enum: a client shows the message of a code it does not know yet as it is.
 export const apiErrorSchema = z.object({
   error: z.object({

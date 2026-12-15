@@ -47,7 +47,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
   );
 }
 
-// ADR-001 §7: a column of numbers adds "text-right" to its cells; the digits of the whole table have one width.
+// A column of numbers adds "text-right" to its cells; the digits of the whole table have one width.
 // The rows are roomy, as in the prototype (the cell has 16px above and below); the head is small and muted.
 function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
   return <td data-slot="table-cell" className={cn('whitespace-nowrap px-3 py-4 align-middle', className)} {...props} />;

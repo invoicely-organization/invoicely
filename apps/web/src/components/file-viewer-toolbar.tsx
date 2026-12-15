@@ -2,7 +2,7 @@ import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, RotateCwIcon, ZoomInIc
 import { Button } from './button';
 import { t } from '../i18n/t';
 
-// INV-105: the buttons of FileViewer. Every button has its text as its name for a screen reader; a button that cannot act
+// The buttons of FileViewer. Every button has its text as its name for a screen reader; a button that cannot act
 // is disabled (on the first page „Предишна“, at 400% „По-голямо“). The page buttons are there only for more than one page.
 
 export interface FileViewerToolbarProps {

@@ -3,28 +3,28 @@ import type { CompanyAccessRole } from '@invoicely/db/workspaces';
 export type { CompanyAccessRole };
 import { COMPANY_ROLE_SQL, type CompanyTx, type WorkspaceReadTx, type WorkspaceTx } from '../../common/db/index.js';
 
-// The read-only queries of module workspaces for other modules (ADR-011): ready objects, not rows of its tables.
+// The read-only queries of module workspaces for other modules (ADR-0004): ready objects, not rows of its tables.
 
-// The role of the user of the transaction in one company: his active access (ADR-004 "Достъпът е запис на ниво
-// фирма"); null without one.
+// The role of the user of the transaction in one company: his active access (ADR-0002); null without
+// one.
 export async function companyRole(tx: WorkspaceTx | CompanyTx, companyId: string): Promise<CompanyAccessRole | null> {
   const rows = await tx.query<{ role: CompanyAccessRole }>(COMPANY_ROLE_SQL, [companyId, tx.userId]);
   return rows[0]?.role ?? null;
 }
 
-// The roles of the user of the transaction in the companies he has an active access to, by company id.
-export async function companyRoles(tx: WorkspaceReadTx): Promise<ReadonlyMap<string, CompanyAccessRole>> {
-  const rows = await tx.query<{ companyId: string; role: CompanyAccessRole }>(
-    `select company_id::text as "companyId", role from app.company_access
+// The ids of the companies the user of the transaction has an active access to.
+export async function accessibleCompanyIds(tx: WorkspaceReadTx): Promise<ReadonlySet<string>> {
+  const rows = await tx.query<{ companyId: string }>(
+    `select company_id::text as "companyId" from app.company_access
       where user_id = $1 and revoked_at is null`,
     [tx.userId],
   );
-  return new Map(rows.map((r) => [r.companyId, r.role]));
+  return new Set(rows.map((r) => r.companyId));
 }
 
 // The name of the user who changed a record of the company of the transaction, as the screens show it ("Контрагентът е
-// променен от Мария Тестова", ADR-001 §11): any user with an access, now or before, to the company, also one who left
-// the workspace (the function of migration 0024); null for another one.
+// променен от Мария Тестова"): any user with an access, now or before, to the company, also one who left
+// the workspace (the function of the initial migration); null for another one.
 export async function userName(tx: CompanyTx, userId: string): Promise<string | null> {
   const rows = await tx.query<{ fullName: string | null }>('select app.company_user_name($1) as "fullName"', [userId]);
   return rows[0]?.fullName ?? null;

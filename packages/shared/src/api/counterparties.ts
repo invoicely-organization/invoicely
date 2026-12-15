@@ -8,7 +8,6 @@ import {
   isEuCountry,
   vatPrefixOf,
 } from './countries.ts';
-import { DOCUMENT_FIELD_ERROR_MESSAGES, countryCodeSchema, tooLongMessage, userRefSchema } from './documents.ts';
 import { EIK_FORMAT, isValidEik, vatNumberOf } from './eik.ts';
 import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import {
@@ -21,31 +20,31 @@ import {
   localDateSchema,
   momentSchema,
   requiredOr,
+  tooLongMessage,
+  userRefSchema,
   uuidSchema,
   versionSchema,
 } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 import { latinLowerOf, matchesSearch } from './transliteration.ts';
 
-// The counterparties of a company (INV-132; ADR-003 §5 `counterparties`, `counterparty_ibans`, `vies_checks`; ADR-012
-// §1 т. 4; ADR-002 §9 "Контрагенти"). Owned by `counterparties` (ADR-011, L1). A counterparty is the recipient of an
-// issued invoice: its name and address (ЗДДС чл. 114, ал. 1, т. 7) and its identification number (т. 8: the VAT number
-// by чл. 94, ал. 2, the number of another member state, or the number the state of the recipient asks for); ЗСч чл. 6,
+// The counterparties of a company (`counterparties`, `counterparty_ibans`, `vies_checks`). A counterparty is the
+// recipient of an issued invoice: its name and address (ЗДДС чл. 114, ал. 1, т. 7) and its identification number
+// (т. 8: the VAT number by чл. 94, ал. 2, the number of another member state, or the number the state of the recipient asks for); ЗСч чл. 6,
 // ал. 1, т. 3 asks for the name, the address and the ЕИК of the recipient on a document to an outside party (lex.bg,
-// read on 01.12.2026). The address is not required to save a counterparty, as with a company (INV-82): a missing part
-// stops the issue of an invoice, not the save. The counterparties belong to the company (ADR-003 §5, decision of
-// 26.11.2026).
+// read on 01.12.2026). The address is not required to save a counterparty, as with a company: a missing part stops the
+// issue of an invoice, not the save. The counterparties belong to the company, not to the workspace.
 
-// The type of a counterparty (INV-132 "Полетата"). The api keeps it as `is_person` and `country` (ADR-003 §5) and
-// gives it back by `counterpartyTypeOf`.
+// The type of a counterparty. The api keeps it as `is_person` and `country` and gives it back by
+// `counterpartyTypeOf`.
 export const COUNTERPARTY_TYPES = ['bg_company', 'eu_company', 'non_eu_company', 'person'] as const;
 export type CounterpartyType = (typeof COUNTERPARTY_TYPES)[number];
 export const DEFAULT_COUNTERPARTY_TYPE: CounterpartyType = 'bg_company';
 
-// The identifiers of a counterparty and the types that have each (INV-132 "Полетата"; the fields INV-138 shows): the
+// The identifiers of a counterparty and the types that have each (the fields the form shows): the
 // ЕИК only for a Bulgarian company; the VAT number for a company of BG or another member state (VIES checks only these);
 // the registration number only outside the EU (ЗДДС чл. 114, ал. 1, т. 8: "друг номер за идентификация"); a person
-// has none (no ЕГН: INV-132 "Извън обхвата").
+// has none (no ЕГН).
 export type CounterpartyIdField = 'eik' | 'vatNumber' | 'registrationNumber';
 export const COUNTERPARTY_ID_FIELDS: Readonly<Record<CounterpartyType, readonly CounterpartyIdField[]>> = {
   bg_company: ['eik', 'vatNumber'],
@@ -55,26 +54,25 @@ export const COUNTERPARTY_ID_FIELDS: Readonly<Record<CounterpartyType, readonly 
 };
 const ID_FIELDS: readonly CounterpartyIdField[] = ['eik', 'vatNumber', 'registrationNumber'];
 
-// The kind of the identifier for SAF-T (ADR-003 §5, ADR-012 §1): 10 ЕИК, 11 a VAT number of the EU, 12 a registration
+// The kind of the identifier for SAF-T: 10 ЕИК, 11 a VAT number of the EU, 12 a registration
 // number outside the EU, 14 a company of the EU without a VAT number, 15 no identification.
 export const COUNTERPARTY_ID_TYPES = [10, 11, 12, 14, 15] as const;
 export type CounterpartyIdType = (typeof COUNTERPARTY_ID_TYPES)[number];
 
 export const COUNTERPARTY_NAME_MAX_LENGTH = 200;
-// SAF-T identifiers are up to 35 characters (ADR-012 §2).
+// SAF-T identifiers are up to 35 characters.
 export const REGISTRATION_NUMBER_MAX_LENGTH = 35;
 export const ADDRESS_PART_MAX_LENGTH = 100;
-// The list answers pages of 100 (INV-132 "Маршрути").
+// The list answers pages of 100.
 export const COUNTERPARTIES_PAGE_SIZE = 100;
 
-// The texts of the errors (INV-132 "Текстовете на грешките"; "Задължително поле" is REQUIRED_FIELD_MESSAGE of
-// primitives.ts, "Невалиден IBAN" and "Тази сметка вече е добавена" are the texts of the bank accounts of INV-92). The
-// texts the task does not give are the ones of the same rule elsewhere in the contract (a long text, a date, a VAT
-// number, the postal code of INV-82) or name the choice to make.
+// The texts of the errors ("Задължително поле" is REQUIRED_FIELD_MESSAGE of primitives.ts, "Невалиден IBAN" and "Тази
+// сметка вече е добавена" are the texts of the bank accounts). The other texts are the ones of the same rule elsewhere
+// in the contract (a long text, a date, a VAT number, the postal code of a company) or name the choice to make.
 export const COUNTERPARTY_MESSAGES = {
   invalidEik: 'Невалиден ЕИК',
   vatNumberNotBgEik: 'ДДС номерът трябва да е BG и ЕИК-ът',
-  invalidVatNumber: DOCUMENT_FIELD_ERROR_MESSAGES.INVALID_VAT_NUMBER,
+  invalidVatNumber: 'Невалиден ДДС номер',
   invalidIban: INVALID_IBAN_MESSAGE,
   ibanTwice: BANK_ACCOUNT_EXISTS_MESSAGE,
   notForType: 'Този вид контрагент няма това поле',
@@ -84,7 +82,7 @@ export const COUNTERPARTY_MESSAGES = {
   countryEu: 'Избери държава от ЕС без България',
   countryNonEu: 'Избери държава извън ЕС',
   postalCodeBg: BG_POSTAL_CODE_MESSAGE,
-  invalidDate: DOCUMENT_FIELD_ERROR_MESSAGES.INVALID_DATE,
+  invalidDate: 'Невалидна дата',
   relatedPartyToBeforeFrom: 'Датата „до“ е преди датата „от“',
   // The messages of the codes of the routes.
   exists: 'Контрагентът вече съществува',
@@ -94,13 +92,13 @@ export const COUNTERPARTY_MESSAGES = {
   versionConflict: 'Контрагентът е променен от друг',
 } as const;
 
-// "ДДС номерът трябва да започва с DE" (К4): the VAT number of a company of the EU starts with the prefix of its country.
+// "ДДС номерът трябва да започва с DE": the VAT number of a company of the EU starts with the prefix of its country.
 export function vatNumberPrefixMessage(prefix: string): string {
   return `ДДС номерът трябва да започва с ${prefix}`;
 }
 
-// The codes of the field errors in `details.fields` of VALIDATION_FAILED (ADR-001 §11); "INVALID_IBAN" is the code of
-// the IBAN of INV-92.
+// The codes of the field errors in `details.fields` of VALIDATION_FAILED; "INVALID_IBAN" is the code of the IBAN of a
+// bank account.
 export const COUNTERPARTY_FIELD_CODES = {
   required: 'REQUIRED',
   invalidEik: 'INVALID_EIK',
@@ -114,7 +112,7 @@ export const COUNTERPARTY_FIELD_CODES = {
   relatedPartyTo: 'RELATED_PARTY_TO_BEFORE_FROM',
 } as const;
 
-// The VAT number of a company of the EU: the prefix of the country and 2 to 12 letters or digits (INV-132 "Полетата").
+// The VAT number of a company of the EU: the prefix of the country and 2 to 12 letters or digits.
 const EU_VAT_NUMBER = /^[A-Z]{2}[A-Z0-9]{2,12}$/;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -195,13 +193,13 @@ function present(value: string | null | undefined): value is string {
   return value !== null && value !== undefined;
 }
 
-// Bulgaria for a Bulgarian company and, unless given, for a person (INV-138 shows no country for either).
+// Bulgaria for a Bulgarian company and, unless given, for a person (the form shows no country for either).
 function countryOf(c: Draft): string | null {
   if (present(c.country)) return c.country;
   return c.type === 'bg_company' || c.type === 'person' ? HOME_COUNTRY : null;
 }
 
-// The same IBAN twice in the list (К6): the second one is "Тази сметка вече е добавена".
+// The same IBAN twice in the list: the second one is "Тази сметка вече е добавена".
 function checkIbansOnce(ibans: readonly string[] | undefined, ctx: z.RefinementCtx): void {
   (ibans ?? []).forEach((iban, i, all) => {
     if (all.indexOf(iban) < i) {
@@ -224,7 +222,7 @@ function checkCounterparty(c: Draft, ctx: z.RefinementCtx): void {
   const codes = COUNTERPARTY_FIELD_CODES;
   const messages = COUNTERPARTY_MESSAGES;
 
-  // К5 and "при другите го няма": an identifier the type does not have is refused; an empty one is no value.
+  // An identifier the type does not have is refused; an empty one is no value.
   const own = COUNTERPARTY_ID_FIELDS[c.type];
   for (const field of ID_FIELDS) {
     if (!own.includes(field) && present(c[field])) refuse(field, messages.notForType, codes.notForType);
@@ -232,7 +230,7 @@ function checkCounterparty(c: Draft, ctx: z.RefinementCtx): void {
 
   const country = countryOf(c);
   if (c.type === 'bg_company') {
-    // К2, К3: the ЕИК with its check digits; the VAT number is BG and the first 9 digits of the ЕИК.
+    // The ЕИК with its check digits; the VAT number is BG and the first 9 digits of the ЕИК.
     if (!present(c.eik)) refuse('eik', REQUIRED_FIELD_MESSAGE, codes.required);
     else if (!isValidEik(c.eik)) refuse('eik', messages.invalidEik, codes.invalidEik);
     else if (present(c.vatNumber) && c.vatNumber !== vatNumberOf(c.eik.slice(0, 9))) {
@@ -240,7 +238,7 @@ function checkCounterparty(c: Draft, ctx: z.RefinementCtx): void {
     }
     if (present(c.country) && c.country !== HOME_COUNTRY) refuse('country', messages.countryBg, codes.country);
   } else if (c.type === 'eu_company') {
-    // К4: a member state other than BG; the VAT number starts with its prefix (EL for GR), then 2 to 12 letters or digits.
+    // A member state other than BG; the VAT number starts with its prefix (EL for GR), then 2 to 12 letters or digits.
     // A country that is not a code of 2 letters is refused by its own field.
     if (country === null) refuse('country', REQUIRED_FIELD_MESSAGE, codes.required);
     else if (!isEuCountry(country) || country === HOME_COUNTRY) {
@@ -261,7 +259,7 @@ function checkCounterparty(c: Draft, ctx: z.RefinementCtx): void {
 
   checkIbansOnce(c.ibans, ctx);
 
-  // К7: "до" is not before "от" (YYYY-MM-DD compares as text).
+  // "до" is not before "от" (YYYY-MM-DD compares as text).
   if (present(c.relatedPartyFrom) && present(c.relatedPartyTo) && c.relatedPartyTo < c.relatedPartyFrom) {
     refuse('relatedPartyTo', messages.relatedPartyToBeforeFrom, codes.relatedPartyTo);
   }
@@ -270,7 +268,7 @@ function checkCounterparty(c: Draft, ctx: z.RefinementCtx): void {
 // ---------------------------------------------------------------------------------------------------------------
 // The answers.
 
-// The last check in VIES of the current VAT number (ADR-003 §5 `vies_checks`): null when it has none. `returnedName` is
+// The last check in VIES of the current VAT number (`vies_checks`): null when it has none. `returnedName` is
 // the name VIES gave, null when it gave none.
 export const viesCheckSchema = z.object({
   valid: z.boolean(),
@@ -294,7 +292,7 @@ export const counterpartySchema = z.object({
   eik: z.string().regex(EIK_FORMAT).nullable(),
   vatNumber: z.string().nullable(),
   registrationNumber: z.string().nullable(),
-  country: countryCodeSchema,
+  country: z.string().regex(COUNTRY_CODE),
   street: z.string().nullable(),
   streetNumber: z.string().nullable(),
   city: z.string().nullable(),
@@ -311,8 +309,8 @@ export type Counterparty = z.infer<typeof counterpartySchema>;
 // The details of 409 COUNTERPARTY_EXISTS: the counterparty with the same ЕИК or VAT number, for the link to it.
 export const counterpartyExistsDetailsSchema = z.object({ existingId: uuidSchema });
 
-// The details of 409 VERSION_CONFLICT: the current counterparty, who changed it and when (ADR-002 §8; ADR-001 §11
-// "Контрагентът е променен от Мария Тестова в 14:05").
+// The details of 409 VERSION_CONFLICT: the current counterparty, who changed it and when, for the message
+// "Контрагентът е променен от Мария Тестова в 14:05".
 export const counterpartyVersionConflictDetailsSchema = z.object({
   current: counterpartySchema,
   changedBy: userRefSchema,
@@ -352,8 +350,8 @@ export const createCounterpartySchema = z
 export type CreateCounterpartyInput = z.input<typeof createCounterpartySchema>;
 export type NewCounterparty = z.output<typeof createCounterpartySchema>;
 
-// The body of PATCH /counterparties/{counterpartyId}: the changed fields with the `version` the client read (ADR-002
-// §8; an old one answers 409 VERSION_CONFLICT). A missing field is not changed; null or empty clears it; `ibans` is the
+// The body of PATCH /counterparties/{counterpartyId}: the changed fields with the `version` the client read (an old
+// one answers 409 VERSION_CONFLICT). A missing field is not changed; null or empty clears it; `ibans` is the
 // whole new list. The schema sees only the body, so the rules between the fields are checked on the counterparty after
 // the change: the api and the mock parse `counterpartyAfterChanges(current, changes)` with `createCounterpartySchema`.
 export const updateCounterpartySchema = z
@@ -369,7 +367,7 @@ export type UpdateCounterpartyInput = z.input<typeof updateCounterpartySchema>;
 export type CounterpartyChanges = z.output<typeof updateCounterpartySchema>;
 
 // The counterparty after a PATCH, as a body of the creation. A change of the type drops the stored identifiers and
-// country, as the form of the new type does not show them (INV-138 К3): the body gives the new ones.
+// country, as the form of the new type does not show them: the body gives the new ones.
 export function counterpartyAfterChanges(current: Counterparty, changes: CounterpartyChanges): CreateCounterpartyInput {
   const sameType = changes.type === undefined || changes.type === current.type;
   const stored = <K extends 'nameLatin' | 'street' | 'streetNumber' | 'city' | 'postalCode' | 'region' | 'relatedPartyFrom' | 'relatedPartyTo'>(
@@ -399,7 +397,7 @@ export function counterpartyAfterChanges(current: Counterparty, changes: Counter
 // ---------------------------------------------------------------------------------------------------------------
 // The rules the api and the mock share.
 
-// The kind of the identifier for SAF-T (К11; ADR-012 §1): a Bulgarian company 10; a company of the EU with a VAT number
+// The kind of the identifier for SAF-T: a Bulgarian company 10; a company of the EU with a VAT number
 // 11, without one 14; a company outside the EU with a registration number 12, without one 15; a person 15.
 export function counterpartyIdTypeOf(
   c: Pick<NewCounterparty, 'type' | 'vatNumber' | 'registrationNumber'>,
@@ -416,7 +414,7 @@ export function counterpartyIdTypeOf(
   }
 }
 
-// The type of a stored counterparty (ADR-003 §5 `is_person`, `country`): a person; a company of BG, of another member
+// The type of a stored counterparty (`is_person`, `country`): a person; a company of BG, of another member
 // state or outside the EU.
 export function counterpartyTypeOf(c: { readonly isPerson: boolean; readonly country: string }): CounterpartyType {
   if (c.isPerson) return 'person';
@@ -424,13 +422,13 @@ export function counterpartyTypeOf(c: { readonly isPerson: boolean; readonly cou
   return isEuCountry(c.country) ? 'eu_company' : 'non_eu_company';
 }
 
-// Whether a counterparty matches `q` (`searchTermsOf`): its name (also in small Latin letters, `latinLowerOf`, INV-227
-// К3), its name in Latin, ЕИК or VAT number contains one of the terms of `q`, in small letters, as the query of the api.
+// Whether a counterparty matches `q` (`searchTermsOf`): its name (also in small Latin letters, `latinLowerOf`), its
+// name in Latin, ЕИК or VAT number contains one of the terms of `q`, in small letters, as the query of the api.
 export function counterpartyMatches(c: Pick<Counterparty, 'name' | 'nameLatin' | 'eik' | 'vatNumber'>, q: string): boolean {
   return matchesSearch([c.name, latinLowerOf(c.name), c.nameLatin ?? '', c.eik ?? '', c.vatNumber ?? ''], q);
 }
 
-// The order of the list: by name, the Cyrillic alphabet first, then the Latin one (INV-143 К6; the collation of "bg").
+// The order of the list: by name, the Cyrillic alphabet first, then the Latin one (the collation of "bg").
 export function compareCounterpartyNames(a: Pick<Counterparty, 'name'>, b: Pick<Counterparty, 'name'>): number {
   return a.name.localeCompare(b.name, 'bg');
 }

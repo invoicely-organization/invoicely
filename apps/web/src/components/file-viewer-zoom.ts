@@ -1,4 +1,4 @@
-// INV-105: the zoom and the rotation of FileViewer. They are the state of the component and are not kept between files.
+// The zoom and the rotation of FileViewer. They are the state of the component and are not kept between files.
 
 /** "По ширина" or a fixed scale (1 is "100%"). */
 export type FileZoom = { readonly kind: 'fit' } | { readonly kind: 'scale'; readonly scale: number };

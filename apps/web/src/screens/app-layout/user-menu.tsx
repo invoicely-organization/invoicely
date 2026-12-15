@@ -23,9 +23,9 @@ interface UserMenuProps {
   readonly onLoggedOut: () => void;
 }
 
-// К2: the avatar on the right of the top bar; its menu shows the email of the session and "Изход". INV-211 К7: over the
-// email, the name of the user, as in the prototype (its AccountMenu). INV-109 К21: under them the row „Кантора: {име}“,
-// the way to the screen „Кантора“ (INV-80 К4), which is no longer a pill of the top bar.
+// The avatar on the right of the top bar; its menu shows the email of the session and "Изход". Over the email, the
+// name of the user, as in the prototype (its AccountMenu). Under them the row „Кантора: {име}“, the way to the screen
+// „Кантора“, which is no longer a pill of the top bar.
 export function UserMenu({ name, workspaceName, onLoggedOut }: UserMenuProps) {
   const [email, setEmail] = useState<string | null>(null);
 
@@ -43,7 +43,7 @@ export function UserMenu({ name, workspaceName, onLoggedOut }: UserMenuProps) {
   const fullName = name?.trim() ?? '';
 
   // modal={false}: an open modal menu hides the page with aria-hidden while its trigger stays focusable there, which axe
-  // reports (ADR-001 §16); Esc and a click outside still close it and the focus goes back to the avatar.
+  // reports as an accessibility error; Esc and a click outside still close it and the focus goes back to the avatar.
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>

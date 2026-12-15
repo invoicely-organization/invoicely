@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { ERROR_STATUS, EVERY_ROUTE_ERRORS, apiErrorSchema, type ErrorCode, isStatusOf } from './errors.ts';
 import { type ApiRoute, successStatus } from './route.ts';
 
-// One way an answer breaks the contract of its route: the dotted path of the field ("lines.0.vatRateBp", ADR-001 §11)
+// One way an answer breaks the contract of its route: the dotted path of the field ("lines.0.vatRateBp")
 // and what is wrong with it.
 export interface ContractIssue {
   readonly path: string;
@@ -44,12 +44,12 @@ export function schemaIssues(schema: z.ZodType, value: unknown): ContractIssue[]
   return unknownFields(value, result.data, '');
 }
 
-// A code the route may answer with: one of its `errors` or one of every route (INV-188 К5).
+// A code the route may answer with: one of its `errors` or one of every route.
 function isErrorCode(route: ApiRoute, code: string): code is ErrorCode {
   return route.errors.some((c) => c === code) || EVERY_ROUTE_ERRORS.some((c) => c === code);
 }
 
-// Everything in an answer that breaks the contract of its route (ADR-002 §8 "Проверка на отговора"): a success by the
+// Everything in an answer that breaks the contract of its route: a success by the
 // response schema; an error by the error format, with a code the route declares and its status (any 4xx for a code
 // of ANY_4XX_ERRORS).
 export function responseIssues(route: ApiRoute, status: number, body: unknown): ContractIssue[] {

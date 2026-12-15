@@ -1,4 +1,4 @@
-// INV-219 К6: the PDF of an issued invoice carries its data. The file is drawn from fixed data and read back with
+// The PDF of an issued invoice carries its data. The file is drawn from fixed data and read back with
 // pdf-parse, as the samples are (apps/api/scripts/samples/samples.test.ts).
 import { PDFParse } from 'pdf-parse';
 import { describe, expect, test } from 'vitest';
@@ -50,8 +50,8 @@ async function read(bytes: Uint8Array): Promise<{ text: string; pages: number; c
   }
 }
 
-describe('К6: the PDF of an issued invoice', () => {
-  test('К6: it has „ФАКТУРА“, the number, the two sides, the VAT number of the recipient, the sum and the IBAN', async () => {
+describe('the PDF of an issued invoice', () => {
+  test('it has „ФАКТУРА“, the number, the two sides, the VAT number of the recipient, the sum and the IBAN', async () => {
     const { text, pages } = await read(await renderInvoicePdf(INVOICE));
     for (const part of ['ФАКТУРА', '0000000150', 'Фирма А ЕООД', 'Клиент Едно ООД', 'BG999000113', '1 440,00', 'BG21STSA93000012345678']) {
       expect(text, `the PDF has no „${part}“`).toContain(part);
@@ -115,7 +115,7 @@ describe('К6: the PDF of an issued invoice', () => {
   });
 });
 
-// INV-228 К9: „Свали PDF“ makes the file at the click from the issued invoice: invoice 0000000034 of Фирма А ЕООД to
+// „Свали PDF“ makes the file at the click from the issued invoice: invoice 0000000034 of Фирма А ЕООД to
 // Клиент Едно ООД, 1 консултация за 100,00 EUR + 20% ДДС = 120,00 EUR. The snapshot of the counterparty holds more than
 // the invoice prints, as the one of module counterparties does.
 const ISSUED: IssuedInvoiceRecord = {
@@ -157,8 +157,8 @@ const ISSUED: IssuedInvoiceRecord = {
 };
 const VAT_20 = [{ vatTreatmentId: TREATMENT, title: '20%', vatRateBp: 2000, legalBasis: null, netCents: 10000, vatCents: 2000 }];
 
-describe('INV-228 К9: the PDF is made at the click from what „Издай“ kept', () => {
-  test('К9: it prints the two sides of the snapshots and the sums of the invoice, and two downloads give the same file', async () => {
+describe('the PDF is made at the click from what „Издай“ kept', () => {
+  test('it prints the two sides of the snapshots and the sums of the invoice, and two downloads give the same file', async () => {
     const data = invoicePdfDataOf(ISSUED, VAT_20);
     expect(data.recipient).toEqual({
       name: 'Клиент Едно ООД',

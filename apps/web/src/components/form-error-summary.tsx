@@ -35,7 +35,7 @@ function focusField(event: MouseEvent<HTMLAnchorElement>, id: string) {
   el.scrollIntoView({ block: 'center' });
 }
 
-// The errors at the top of the form, with a link to each wrong field; read by a screen reader (ADR-001 §11, §16).
+// The errors at the top of the form, with a link to each wrong field; read by a screen reader.
 export function FormErrorSummary<T extends FieldValues>(props: { readonly errors: FieldErrors<T> }) {
   const items: SummaryItem[] = [];
   collect(props.errors, [], items);

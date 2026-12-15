@@ -30,7 +30,7 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
   );
 }
 
-// ADR-001 §16: the dialog keeps the focus inside and gives it back when it closes (Radix does both); Esc closes it.
+// The dialog keeps the focus inside and gives it back when it closes (Radix does both); Esc closes it.
 function DialogContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPortal>

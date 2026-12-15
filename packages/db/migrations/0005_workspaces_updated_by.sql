@@ -1,1 +1,0 @@
-ALTER TABLE "app"."workspaces" ADD COLUMN "updated_by" uuid;

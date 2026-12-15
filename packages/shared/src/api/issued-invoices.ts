@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import { ISSUED_DOCUMENT_STATUSES, UNITS, type UnitCode } from '../enums.ts';
-import { DATE_IN_FUTURE_MESSAGE } from './document-upload.ts';
-import { MAX_DOCUMENT_LINES, userRefSchema } from './documents.ts';
 import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import {
   REQUIRED_FIELD_MESSAGE,
@@ -13,6 +11,7 @@ import {
   localDateSchema,
   momentSchema,
   periodSchema,
+  userRefSchema,
   uuidSchema,
   vatRateBpSchema,
   versionSchema,
@@ -20,17 +19,18 @@ import {
 import type { ApiRoute } from './route.ts';
 import { sequenceNumberSchema, startNumberSchema } from './sequences.ts';
 
-// The issued invoices of a company (INV-219; ADR-009; ADR-003 §7): a draft is saved as it is and has no number; „Издай“
-// gives it the number written in it, when it is after the last one (INV-226), else the next number of the sequence,
-// the snapshots of the two sides and a PDF, and after that it is not changed. Owned by `invoicing` (ADR-011); the rows are `documents` and `document_lines` of module documents. The
-// currency of an invoice is the euro: another currency comes with its own task (INV-173).
+// The sales invoices of a company: a draft is saved as it is and has no number; „Издай“ gives it the number written
+// in it, when it is after the last one, else the next number of the sequence, the snapshots of the two sides and a
+// PDF, and after that it is not changed. The rows are `documents` and `document_lines` of module documents. The
+// currency of an invoice is the euro for now.
 
 export const INVOICE_CURRENCY = 'EUR';
 export const INVOICE_NOTE_MAX_LENGTH = 500;
 export const INVOICE_LINE_DESCRIPTION_MAX_LENGTH = 300;
 export const ISSUED_INVOICES_PAGE_SIZE = 100;
+export const MAX_DOCUMENT_LINES = 200;
 
-// The texts of the errors and of the warning (INV-219 К8–К13).
+// The texts of the errors and of the warning.
 export const CHOOSE_COUNTERPARTY_MESSAGE = 'Избери контрагент';
 export const ADD_A_LINE_MESSAGE = 'Добави поне един ред';
 export const QUANTITY_POSITIVE_MESSAGE = 'Количеството е по-голямо от 0';
@@ -49,7 +49,7 @@ export const NO_SUCH_COUNTERPARTY_MESSAGE = 'Няма такъв контраг�
 export const NO_SUCH_BANK_ACCOUNT_MESSAGE = 'Няма такава банкова сметка';
 export const NO_SUCH_PRODUCT_MESSAGE = 'Няма такъв активен продукт';
 export const VAT_TREATMENT_NOT_ALLOWED_MESSAGE = 'Това ДДС третиране не е за фактура на тази дата';
-export { DATE_IN_FUTURE_MESSAGE };
+export const DATE_IN_FUTURE_MESSAGE = 'Датата не може да е в бъдещето';
 
 /** "2026-11-30" as a message and a printed document show it: "30.11.2026". */
 export function bgDate(date: string): string {
@@ -57,17 +57,17 @@ export function bgDate(date: string): string {
   return `${day}.${month}.${year}`;
 }
 
-// 409 ALREADY_ISSUED (К13): "Фактурата вече е издадена с № 0000000152".
+// 409 ALREADY_ISSUED: "Фактурата вече е издадена с № 0000000152".
 export function alreadyIssuedMessage(number: string): string {
   return `Фактурата вече е издадена с № ${number}`;
 }
 
-// 422 INVOICE_DATE_OUT_OF_ORDER (К9; ADR-009 §7), with the number and the date ('YYYY-MM-DD') of the last document.
+// 422 INVOICE_DATE_OUT_OF_ORDER, with the number and the date ('YYYY-MM-DD') of the last document.
 export function invoiceDateOutOfOrderMessage(number: string, date: string): string {
   return `Последният документ в поредицата е ${number} от ${bgDate(date)}. Датата на издаване не може да е преди нея.`;
 }
 
-// The warning LATE_INVOICE (К10).
+// The warning LATE_INVOICE.
 export function lateInvoiceMessage(days: number): string {
   return `Фактурата се издава ${days} дни след данъчното събитие; срокът е 5 дни (чл. 113, ал. 4 ЗДДС)`;
 }
@@ -89,7 +89,7 @@ function wordsOf(fields: readonly InvoicePartyField[]): string {
   return fields.map((field) => INVOICE_PARTY_FIELD_WORDS[field]).join(', ');
 }
 
-// 422 COUNTERPARTY_DATA_MISSING (К11): "На контрагента липсват данни за фактура: улица, град".
+// 422 COUNTERPARTY_DATA_MISSING: "На контрагента липсват данни за фактура: улица, град".
 export function counterpartyDataMissingMessage(fields: readonly InvoicePartyField[]): string {
   return `На контрагента липсват данни за фактура: ${wordsOf(fields)}`;
 }
@@ -124,8 +124,8 @@ export function invoiceAddressOf(parts: {
 
 const UNIT_CODES: readonly UnitCode[] = UNITS.map((u) => u.code);
 
-// A quantity and the price of a unit: text with a decimal point, up to 4 decimals, not negative (ADR-003 §1
-// numeric(18,4)). A number is refused.
+// A quantity and the price of a unit: text with a decimal point, up to 4 decimals, not negative (numeric(18,4)
+// in the database). A number is refused.
 const quantityInputSchema = z.string({ error: INVOICE_QUANTITY_MESSAGE }).regex(/^\d{1,14}(\.\d{1,4})?$/, INVOICE_QUANTITY_MESSAGE);
 const unitPriceInputSchema = z.string({ error: INVOICE_UNIT_PRICE_MESSAGE }).regex(/^\d{1,14}(\.\d{1,4})?$/, INVOICE_UNIT_PRICE_MESSAGE);
 
@@ -149,7 +149,7 @@ const invoiceFields = {
   bankAccountId: uuidSchema.nullable(),
   note: z.string().max(INVOICE_NOTE_MAX_LENGTH, INVOICE_NOTE_TOO_LONG_MESSAGE).nullable(),
   lines: z.array(issuedInvoiceLineInputSchema).max(MAX_DOCUMENT_LINES),
-  // The number written in „Фактура №“ (INV-226 К12–К16; ADR-009 §4), 1 to 10 digits; empty or left out: „Издай“ takes
+  // The number written in „Фактура №“ (ADR-0001), 1 to 10 digits; empty or left out: „Издай“ takes
   // the next number of the sequence. The draft keeps it; whether it is after the last one is checked at „Издай“.
   requestedNumber: startNumberSchema.nullable().default(null),
 };
@@ -164,16 +164,16 @@ function refuseWrongDates(invoice: { issueDate: string; taxEventDate: string; du
   }
 }
 
-// The body of POST /issued-invoices and of POST /issued-invoices/preview: a draft, saved as it is (К4): it may have
+// The body of POST /issued-invoices and of POST /issued-invoices/preview: a draft, saved as it is: it may have
 // no counterparty, no lines, a quantity 0.
 export const saveIssuedInvoiceSchema = z.object(invoiceFields).superRefine(refuseWrongDates);
 export type SaveIssuedInvoice = z.infer<typeof saveIssuedInvoiceSchema>;
 
-// The body of PATCH /issued-invoices/{invoiceId}: the whole draft with the `version` the client read (ADR-002 §8).
+// The body of PATCH /issued-invoices/{invoiceId}: the whole draft with the `version` the client read.
 export const updateIssuedInvoiceSchema = z.object({ ...invoiceFields, version: versionSchema }).superRefine(refuseWrongDates);
 export type UpdateIssuedInvoice = z.infer<typeof updateIssuedInvoiceSchema>;
 
-// What a draft needs to be issued (К8): a counterparty, at least one line, and on every line a description and a
+// What a draft needs to be issued: a counterparty, at least one line, and on every line a description and a
 // quantity above 0. The api checks the saved draft with it at „Издай“, and the form before it asks.
 export const issuableInvoiceSchema = z
   .object({
@@ -222,12 +222,12 @@ export const invoiceVatRowSchema = z.object({
 });
 export type InvoiceVatRow = z.infer<typeof invoiceVatRowSchema>;
 
-// What the user is told and may still go on (К10).
+// What the user is told and may still go on.
 export const INVOICE_WARNING_CODES = ['LATE_INVOICE'] as const;
 export const invoiceWarningSchema = z.object({ code: z.enum(INVOICE_WARNING_CODES), message: z.string().min(1) });
 export type InvoiceWarning = z.infer<typeof invoiceWarningSchema>;
 
-// The answer of the preview (К3): the sums of each line in the order they were sent, the totals, a row per VAT
+// The answer of the preview: the sums of each line in the order they were sent, the totals, a row per VAT
 // treatment and the warnings.
 export const invoicePreviewSchema = lineSumsSchema.extend({
   lines: z.array(lineSumsSchema),
@@ -237,7 +237,7 @@ export const invoicePreviewSchema = lineSumsSchema.extend({
 export type InvoicePreview = z.infer<typeof invoicePreviewSchema>;
 
 // A side of the invoice: the counterparty or the company. Of a draft it is the data as it is now; of an issued invoice
-// the snapshot taken at „Издай“ (ADR-003 §7).
+// the snapshot taken at „Издай“.
 export const invoicePartySchema = z.object({
   name: z.string(),
   eik: z.string().nullable(),
@@ -264,7 +264,7 @@ export const issuedInvoiceSchema = z.object({
   id: uuidSchema,
   status: z.enum(ISSUED_DOCUMENT_STATUSES),
   number: sequenceNumberSchema.nullable(),
-  // The number written in the draft, as 10 digits; null when the field is empty (INV-226).
+  // The number written in the draft, as 10 digits; null when the field is empty.
   requestedNumber: sequenceNumberSchema.nullable(),
   counterpartyId: uuidSchema.nullable(),
   counterparty: invoicePartySchema.nullable(),
@@ -287,7 +287,7 @@ export const issuedInvoiceSchema = z.object({
 });
 export type IssuedInvoice = z.infer<typeof issuedInvoiceSchema>;
 
-// A row of the list „Продажби“ (К7).
+// A row of the list „Продажби“.
 export const issuedInvoiceListItemSchema = z.object({
   id: uuidSchema,
   status: z.enum(ISSUED_DOCUMENT_STATUSES),
@@ -303,7 +303,7 @@ export type IssuedInvoiceListItem = z.infer<typeof issuedInvoiceListItemSchema>;
 
 // The query of the list: by status, by a text in the number or in the name of the counterparty, by the date of issue
 // from and to. Pages of 100: the drafts first, the newest first, then the issued ones by number, the largest first.
-// `totals` are the sums of the issued invoices of the whole filter (К7 „Общо“).
+// `totals` are the sums of the issued invoices of the whole filter („Общо“).
 export const issuedInvoicesQuerySchema = listQuerySchema.extend({
   status: z.enum(ISSUED_DOCUMENT_STATUSES).optional(),
   q: z.string().trim().max(200).optional(),
@@ -314,7 +314,7 @@ export type IssuedInvoicesQuery = z.infer<typeof issuedInvoicesQuerySchema>;
 
 export const issuedInvoiceParamsSchema = companyParamsSchema.extend({ invoiceId: uuidSchema });
 
-// The PDF of an issued invoice, made at the click from the snapshots of the invoice (INV-228 К6): the name of the
+// The PDF of an issued invoice, made at the click from the snapshots of the invoice: the name of the
 // file and its bytes in base64, so the answer is JSON like every other one of the contract.
 export const issuedInvoicePdfSchema = z.object({
   fileName: z.string().regex(/^faktura-\d{10}\.pdf$/),

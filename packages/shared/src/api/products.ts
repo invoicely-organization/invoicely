@@ -12,25 +12,24 @@ import {
 import type { ApiRoute } from './route.ts';
 import { latinLowerOf, matchesSearch } from './transliteration.ts';
 
-// The products of a company (INV-150; ADR-003 §5 `products`, ADR-012 §1 т. 6): the goods and services the lines of an
-// issued document point to, with a code and a unit for SAF-T. Owned by `documents` (ADR-011). A product is never
-// deleted: it is stopped (`isActive` false) and is not offered in new lines.
+// The products of a company: the goods and services the lines of an issued document point to, with a code and a unit
+// for SAF-T. A product is never deleted: it is stopped (`isActive` false) and is not offered in new lines.
 
-// The kind of a product (ADR-003 §5 `kind`): goods (Стока) or a service (Услуга).
+// The kind of a product (`kind`): goods (Стока) or a service (Услуга).
 export const PRODUCT_KINDS = ['goods', 'service'] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
 
-// The code of the Combined Nomenclature of every service (ADR-003 §5: "услугите имат 00000000").
+// The code of the Combined Nomenclature of every service: services have 00000000.
 export const SERVICE_CN8_CODE = '00000000';
 
-// The unit a product gets when none is given (ADR-003 §5: H87 брой, HUR час).
+// The unit a product gets when none is given: H87 брой for goods, HUR час for a service.
 export const DEFAULT_UNIT_CODE: Readonly<Record<ProductKind, UnitCode>> = { goods: 'H87', service: 'HUR' };
 
-// SAF-T identifiers are up to 35 characters (ADR-012 §2); the code of a product is its ProductCode.
+// SAF-T identifiers are up to 35 characters; the code of a product is its ProductCode.
 export const PRODUCT_CODE_MAX_LENGTH = 35;
 export const PRODUCT_NAME_MAX_LENGTH = 200;
 
-// The texts of the errors (INV-150 "Текстовете на грешките"); "Задължително поле" is REQUIRED_FIELD_MESSAGE of primitives.ts.
+// The texts of the errors; "Задължително поле" is REQUIRED_FIELD_MESSAGE of primitives.ts.
 export const CN8_CODE_MESSAGE = 'Кодът по КН е 8 цифри';
 export const UNIT_PRICE_MESSAGE = 'Въведи цена с до 4 знака след запетаята';
 export const PRODUCT_CODE_TOO_LONG_MESSAGE = `Кодът е до ${PRODUCT_CODE_MAX_LENGTH} знака`;
@@ -65,8 +64,8 @@ const unitCodeSchema = z.enum(UNIT_CODES, { error: requiredOr(UNIT_CODE_MESSAGE)
 // The code by the Combined Nomenclature as entered: exactly 8 digits, or empty (no code).
 const cn8CodeInputSchema = z.string({ error: CN8_CODE_MESSAGE }).regex(/^(\d{8})?$/, CN8_CODE_MESSAGE);
 
-// The price of a unit in euro without VAT: text with a decimal point, up to 4 decimals, not negative (ADR-003 §1
-// numeric(18,4): up to 14 digits before the point). A number is refused. Empty is no price.
+// The price of a unit in euro without VAT: text with a decimal point, up to 4 decimals, not negative (numeric(18,4)
+// in the database: up to 14 digits before the point). A number is refused. Empty is no price.
 const unitPriceInputSchema = z
   .string({ error: UNIT_PRICE_MESSAGE })
   .regex(/^(\d{1,14}(\.\d{1,4})?)?$/, UNIT_PRICE_MESSAGE);
@@ -124,10 +123,10 @@ export const createProductSchema = z
 export type CreateProductInput = z.input<typeof createProductSchema>;
 export type NewProduct = z.output<typeof createProductSchema>;
 
-// The body of PATCH /products/{productId}: the changed fields with the `version` the client read (ADR-002 §8 "Версия";
-// an old version answers 409 VERSION_CONFLICT). `isActive` false stops the product, true starts it again. An empty or
+// The body of PATCH /products/{productId}: the changed fields with the `version` the client read (an old
+// version answers 409 VERSION_CONFLICT). `isActive` false stops the product, true starts it again. An empty or
 // null `cn8Code` or `defaultUnitPrice` clears it. The schema sees only the body, so the rules that need the stored
-// product are applied by the api (INV-156) and, the same way, by the mock: a body without `kind` that gives a stored
+// product are applied by the api and, the same way, by the mock: a body without `kind` that gives a stored
 // service a code other than "00000000" answers 400 VALIDATION_FAILED on `cn8Code`; a service that becomes goods without
 // a new code gets null; the unit goes by the kind.
 export const updateProductSchema = z
@@ -150,8 +149,8 @@ export const updateProductSchema = z
 export type UpdateProductInput = z.input<typeof updateProductSchema>;
 export type ProductChanges = z.output<typeof updateProductSchema>;
 
-// Whether a product matches `q` (`searchTermsOf`): its code or its name, also in small Latin letters (`latinLowerOf`,
-// INV-227 К8: "konsult" finds "Консултантски услуги"), contains one of the terms of `q`, as the query of the api.
+// Whether a product matches `q` (`searchTermsOf`): its code or its name, also in small Latin letters (`latinLowerOf`:
+// "konsult" finds "Консултантски услуги"), contains one of the terms of `q`, as the query of the api.
 export function productMatches(p: Pick<Product, 'code' | 'name'>, q: string): boolean {
   return matchesSearch([p.code, p.name, latinLowerOf(p.name)], q);
 }

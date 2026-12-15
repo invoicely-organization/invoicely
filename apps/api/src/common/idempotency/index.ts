@@ -1,4 +1,4 @@
-// common/idempotency: the keys for a repeat (ADR-002 §8 "Ключ за повторение"; ADR-003 §18). Infrastructure: it owns the
+// common/idempotency: the keys for a repeat. Infrastructure: it owns the
 // table idempotency_keys and never imports a module.
 import { createHash } from 'node:crypto';
 import { AppError } from '../errors/index.js';
@@ -9,7 +9,7 @@ export type { IdempotencyTx } from './idempotency.repository.js';
 
 const KEY_MAX = 200;
 
-// How long a key is kept (ADR-003 §18; ADR-002 §8: "ключът се пази 7 дни").
+// How long a key is kept: 7 days.
 const KEEP_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -58,7 +58,7 @@ function hashOf(request: IdempotentRequest): string {
 
 // The answer already written for the key of this request, or null when the key is new; another request with the same
 // key is 409 IDEMPOTENCY_KEY_REUSED. `withIdempotency` asks it under the lock of the key; an action whose work is
-// outside the transaction, a call to VIES (INV-143), asks it first too, so a repeat gets the first answer without the
+// outside the transaction, a call to VIES, asks it first too, so a repeat gets the first answer without the
 // call, and `withIdempotency` after the call still decides which of two requests at once writes.
 export async function storedAnswer(tx: IdempotencyTx, request: IdempotentRequest, status: number): Promise<{ body: unknown } | null> {
   const stored = await findAnswer(tx, request.key);
@@ -73,7 +73,7 @@ export async function storedAnswer(tx: IdempotencyTx, request: IdempotentRequest
   return { body: stored.responseBody };
 }
 
-// Runs `work` once for one key of the user, in the transaction `tx` (ADR-002 §8): the same key with the same body
+// Runs `work` once for one key of the user, in the transaction `tx`: the same key with the same body
 // returns the answer written the first time; the same key with another body is 409 IDEMPOTENCY_KEY_REUSED. An error of
 // `work` writes nothing, so a repeat runs it again.
 export async function withIdempotency(

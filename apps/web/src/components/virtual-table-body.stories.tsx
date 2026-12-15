@@ -4,8 +4,8 @@ import { Card } from './card';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from './table';
 import { VirtualTableBody } from './virtual-table-body';
 
-// The body of a long table (the pattern of the stories is described in button.stories.tsx): 300 made-up firms, as on
-// „Табло“ (A1-tablo.png, the list of the firms), of which only the rows near the window are in the page; the page
+// The body of a long table (the pattern of the stories is described in button.stories.tsx): 300 made-up firms, as in
+// the list of the companies, of which only the rows near the window are in the page; the page
 // scrolls. In the app the rows are the screen's; here plain ones.
 const meta = {
   title: 'components/VirtualTableBody',

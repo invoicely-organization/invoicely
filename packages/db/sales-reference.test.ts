@@ -1,11 +1,9 @@
-// INV-119 "API: справочните данни за продажбите": the rows of document_kinds and vat_treatments, without a database.
-// К1 (the rows of packages/db/reference/ are the tables of the task and of INV-115, and the seed migration carries the
-// same rows) and the owners of К10. The migrated database (К1, К2, К10) and the route (К3 to К9) are in
-// e2e/scenarios/inv119-spravochni-prodazhbi.spec.ts.
+// The reference data of the sales: the rows of document_kinds and vat_treatments, without a database. The rows of
+// packages/db/reference/ are the agreed tables, the seed migration carries the same rows, and the two tables have one
+// owner.
 //
-// К1 says "същите кодове, ставки и основания като в packages/shared". packages/shared holds the kinds of documents
-// (DOCUMENT_KINDS) and the schema of a treatment, but no list of the treatments: the list of INV-115 is its table,
-// written here from the task. The kinds are compared with DOCUMENT_KINDS.
+// packages/shared holds the kinds of documents (DOCUMENT_KINDS) and the schema of a treatment, but no list of the
+// treatments: the agreed list of the treatments is written here. The kinds are compared with DOCUMENT_KINDS.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +33,7 @@ function seededRows(table: string): Row[] {
 
 const byCode = (rows: readonly Row[]): Map<string, Row> => new Map(rows.map((r) => [String(r['code']), r]));
 
-// INV-119 "Какво правим" т. 1: code, title, direction ("и двете", "изходящ", "входящ"), nap_doc_type_code.
+// The kinds of documents: code, title, direction ("и двете", "изходящ", "входящ"), nap_doc_type_code.
 const KINDS = [
   ['invoice', 'Фактура', 'both', '01'],
   ['debit_note', 'Дебитно известие', 'both', '02'],
@@ -46,8 +44,8 @@ const KINDS = [
   ['other', 'Друг документ', 'incoming', '09'],
 ] as const;
 
-// INV-115, the table of the treatments (code, title, vatRateBp, legalBasis, "Иска ДДС номер" with the kind for VIES),
-// and INV-119 "Какво правим" т. 2 (the cell of the base and the cell of the tax).
+// The treatments of a sale: code, title, vatRateBp, legalBasis, "Иска ДДС номер" with the kind for VIES, and the cell
+// of the base and the cell of the tax in the VAT return.
 const TREATMENTS = [
   ['sale_standard_20', '20%', 2000, null, false, null, { base: 11, vat: 21 }],
   ['sale_reduced_9', '9%', 900, null, false, null, { base: 13, vat: 24 }],
@@ -62,41 +60,42 @@ const TREATMENTS = [
   ['self_supply_services', '20%: услуга за лични нужди', 2000, 'чл. 9, ал. 3 ЗДДС', false, null, { base: 11, vat: 23 }],
 ] as const;
 
-// Agent notes: the rows of the table of Konstantin carry his name, the three by the law wait for INV-72.
+// The three treatments taken from the law, not from the accountant's table of the categories: their approved_by says
+// they wait for a confirmation.
 const BY_THE_LAW = ['sale_reduced_9', 'sale_not_registered', 'self_supply_services'];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-describe('К1: document_kinds has the seven rows of the task', () => {
+describe('document_kinds has the seven agreed rows', () => {
   const rows = referenceRows('document_kinds');
 
-  test('К1: the seven kinds with their title, direction and code by ППЗДДС', () => {
+  test('the seven kinds with their title, direction and code by ППЗДДС', () => {
     expect(rows.map((r) => [r['code'], r['title'], r['direction'], r['nap_doc_type_code']])).toEqual(KINDS.map((k) => [...k]));
   });
 
-  test('К1: every kind is a kind of DOCUMENT_KINDS of packages/shared; only `receipt` (INV-104, M3) has no row yet', () => {
+  test('every kind is a kind of DOCUMENT_KINDS of packages/shared; only `receipt` has no row yet', () => {
     const codes = rows.map((r) => String(r['code']));
     expect(DOCUMENT_KINDS.filter((k) => !codes.includes(k))).toEqual(['receipt']);
     expect(codes.filter((c) => !(DOCUMENT_KINDS as readonly string[]).includes(c))).toEqual([]);
   });
 });
 
-describe('К1: vat_treatments has the eleven rows of INV-115 with the cells of the task', () => {
+describe('vat_treatments has the eleven agreed rows with their cells', () => {
   const rows = referenceRows('vat_treatments');
 
-  test('К1: the eleven treatments with the code, title, rate, ground, VAT number and VIES of INV-115 and the cells of INV-119', () => {
+  test('the eleven treatments with the code, title, rate, ground, VAT number, VIES and cells', () => {
     expect(
       rows.map((r) => [r['code'], r['title'], r['rate_bp'], r['legal_basis'], r['requires_vat_number'], r['vies_kind'], r['cells']]),
     ).toEqual(TREATMENTS.map((t) => [...t]));
   });
 
-  test('К1: for a sale the credit is none, no protocol under чл. 117 is asked and the code for SAF-T is empty', () => {
+  test('for a sale the credit is none, no protocol under чл. 117 is asked and the code for SAF-T is empty', () => {
     for (const r of rows) {
       expect([r['credit'], r['requires_protocol_117'], r['saft_tax_code']], String(r['code'])).toEqual(['none', false, null]);
     }
   });
 
-  test('К1: the rows of Konstantin carry his table as approved_by, the three by the law say they wait for INV-72', () => {
+  test('approved_by names the table of the categories, or for the three by the law says they wait for a confirmation', () => {
     for (const r of rows) {
       const approved = String(r['approved_by']);
       if (BY_THE_LAW.includes(String(r['code']))) expect(approved, String(r['code'])).toMatch(/^по закона \(ЗДДС .*\), чака потвърждение в INV-72$/);
@@ -105,9 +104,9 @@ describe('К1: vat_treatments has the eleven rows of INV-115 with the cells of t
   });
 });
 
-describe('К1: the common columns of the two tables (ADR-006 §2)', () => {
+describe('the common columns of the two tables', () => {
   for (const table of ['document_kinds', 'vat_treatments']) {
-    test(`К1: every row of ${table} is version 1 from 01.01.2026 without an end, with a fixed id and a source`, () => {
+    test(`every row of ${table} is version 1 from 01.01.2026 without an end, with a fixed id and a source`, () => {
       const rows = referenceRows(table);
       for (const r of rows) {
         expect([r['version'], r['valid_from'], r['valid_to'], r['supersedes_id'], r['superseded_by_id']], String(r['code'])).toEqual([1, '2026-01-01', null, null, null]);
@@ -118,7 +117,7 @@ describe('К1: the common columns of the two tables (ADR-006 §2)', () => {
       expect(new Set(rows.map((r) => r['code'])).size).toBe(rows.length);
     });
 
-    test(`К1: the seed migration of ${table} writes the rows of reference/${table}.json`, () => {
+    test(`the seed migration of ${table} writes the rows of reference/${table}.json`, () => {
       const seeded = byCode(seededRows(table));
       const file = byCode(referenceRows(table));
       expect([...seeded.keys()].sort()).toEqual([...file.keys()].sort());
@@ -127,12 +126,12 @@ describe('К1: the common columns of the two tables (ADR-006 §2)', () => {
   }
 });
 
-describe('К10: the owners of the two tables', () => {
+describe('the owner of the two tables', () => {
   const ownersOf = (table: string): string[] =>
     Object.entries(owners as Readonly<Record<string, readonly string[]>>).filter(([, tables]) => tables.includes(table)).map(([owner]) => owner);
 
-  test('К10: owners.ts has document_kinds at documents and vat_treatments at chart', () => {
+  test('owners.ts has document_kinds and vat_treatments at documents', () => {
     expect(ownersOf('document_kinds')).toEqual(['documents']);
-    expect(ownersOf('vat_treatments')).toEqual(['chart']);
+    expect(ownersOf('vat_treatments')).toEqual(['documents']);
   });
 });

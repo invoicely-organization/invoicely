@@ -16,12 +16,12 @@ import { CompanyAccessGuard } from '../workspaces/index.js';
 import { BankAccountsService } from './bank-accounts.service.js';
 
 // The addresses of the routes listBankAccounts, createBankAccount, updateBankAccount and removeBankAccount of the
-// registry (packages/shared/src/api/bank-accounts.ts; ADR-002 §9, the row "Фирми").
+// registry (packages/shared/src/api/bank-accounts.ts).
 const LIST = 'companies/:companyId/bank-accounts';
 const ONE = `${LIST}/:bankAccountId`;
 
-// Thin handlers (ADR-002 §3): check the input by the schemas of the registry, call BankAccountsService, return its
-// answer. Every route needs an access to the company (the guard; else 403, INV-92 К15).
+// Thin handlers: check the input by the schemas of the registry, call BankAccountsService, return its
+// answer. Every route needs an access to the company (the guard; else 403).
 @Controller()
 @UseGuards(CompanyAccessGuard)
 export class BankAccountsController {

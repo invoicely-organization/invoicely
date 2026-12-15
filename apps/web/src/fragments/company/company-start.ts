@@ -1,7 +1,7 @@
 import { companyStartSchema } from '@invoicely/shared';
 import { todaySofia } from '../../helpers/date';
 
-/** What stops "Дата на старт" and "Регистрирана на" from being saved today, field by field (INV-83 К9, К10). */
+/** What stops "Дата на старт" and "Регистрирана на" from being saved today, field by field. */
 export interface StartDateIssues {
   readonly startDate?: string | undefined;
   readonly registeredOn?: string | undefined;

@@ -23,7 +23,7 @@ interface ProductPickerProps {
   readonly labelInHead?: boolean | undefined;
 }
 
-// One line of the list: „Обучение“ with „час · 60,00 €“ on its right, with no code (INV-226 К9, К11; INV-227 К8).
+// One line of the list: „Обучение“ with „час · 60,00 €“ on its right, with no code.
 function optionOf(product: Product): ComboboxOption {
   const unit = unitShortName(product.unitCode);
   return {
@@ -33,7 +33,7 @@ function optionOf(product: Product): ComboboxOption {
   };
 }
 
-// „+ Нов продукт или услуга“, then „+ Нов: „…““ with what is typed (INV-227 К8): the line keeps its text and becomes a
+// „+ Нов продукт или услуга“, then „+ Нов: „…““ with what is typed: the line keeps its text and becomes a
 // product when the invoice is issued, so choosing it only closes the list.
 const NEW_PRODUCT: ComboboxAddRow = {
   label: (query) => (query === '' ? t('products.addNewInLine') : t('products.addNewNamed', { name: query })),
@@ -41,8 +41,8 @@ const NEW_PRODUCT: ComboboxAddRow = {
   onSelect: () => undefined,
 };
 
-// What a line of „Нова фактура“ sells (INV-226 К9–К11, in place of the choice of INV-224 К10): free text. A click in it
-// drops the list at once (INV-227 К8): „+ Нов продукт или услуга“ first, the active products of the company under it;
+// What a line of „Нова фактура“ sells: free text. A click in it
+// drops the list at once: „+ Нов продукт или услуга“ first, the active products of the company under it;
 // what is typed searches them by name or code, in Latin too (the server searches; a stopped one is not offered). A
 // suggestion chosen fills the line; nothing chosen, the line keeps the text and becomes a product when the invoice is
 // issued. No window: the first row of the list says so.

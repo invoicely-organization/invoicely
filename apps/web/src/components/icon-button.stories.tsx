@@ -3,7 +3,7 @@ import { Ellipsis, Inbox, ListFilter, Search, X } from 'lucide-react';
 import { IconButton } from './icon-button';
 
 // The round button with one icon (the pattern of the stories is described in button.stories.tsx). Its name is always
-// given (`label`); the prototype's buttons for the dark theme, „?“ and the bell are after M3 and are not shown here.
+// given (`label`); the prototype's buttons for the dark theme, „?“ and the bell are not built and are not shown here.
 const meta = {
   title: 'components/IconButton',
   component: IconButton,

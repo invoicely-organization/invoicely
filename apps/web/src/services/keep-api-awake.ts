@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { apiBaseUrl } from '../config';
 
-// INV-221 т. 2: the api sleeps after 15 minutes without requests (the free plan, ADR-013) and wakes for about a minute.
+// The api sleeps after 15 minutes without requests (the free plan of the hosting) and wakes for about a minute.
 // While the user is in the platform and looks at it, the web asks GET /health every 10 minutes, so the next click
 // never waits. A hidden tab asks nothing; when it is shown again after more than 10 minutes, it asks at once. The first
 // request of a visit is the one of index.html, sent before the app loads.

@@ -44,7 +44,7 @@ export function CounterpartyTextField({ form, field, label, hint, onValueChange,
   );
 }
 
-// „Държава“ (INV-223 К6): the member states without Bulgaria for a company of the EU, the other countries for one outside it.
+// „Държава“: the member states without Bulgaria for a company of the EU, the other countries for one outside it.
 function CountryField({ form }: { readonly form: CounterpartyFormState }) {
   const countries = form.values.type === 'eu_company' ? EU_COUNTRIES_ABROAD : NON_EU_COUNTRIES;
   const chosen = countries.find((c) => c.code === form.values.country);
@@ -64,9 +64,9 @@ function CountryField({ form }: { readonly form: CounterpartyFormState }) {
   );
 }
 
-/** The fields that say who the counterparty is, by its type (INV-223 К6): ЕИК and VAT number, country and VAT number,
+/** The fields that say who the counterparty is, by its type: ЕИК and VAT number, country and VAT number,
  * country and registration number, or none for a person. `vatNumberFooter` stands under the VAT number (the check in
- * VIES of the card). `leading` is a field put first in the same row („Име“ of „Нов контрагент“ in an invoice, INV-226):
+ * VIES of the card). `leading` is a field put first in the same row („Име“ of „Нов контрагент“ in an invoice):
  * the row has 3 columns. */
 interface IdFieldsProps {
   readonly form: CounterpartyFormState;
@@ -105,7 +105,7 @@ interface EikFieldProps {
   readonly placeholder?: string | undefined;
 }
 
-// The ЕИК: digits of one width; a new counterparty asks VIES for it as soon as it is whole (`changeEik`, INV-223 К3).
+// The ЕИК: digits of one width; a new counterparty asks VIES for it as soon as it is whole (`changeEik`).
 export function CounterpartyEikField({ form, hint, placeholder }: EikFieldProps) {
   return (
     <CounterpartyTextField
@@ -125,7 +125,7 @@ export function CounterpartyNameField({ form }: { readonly form: CounterpartyFor
   return <CounterpartyTextField form={form} field="name" hint={form.nameFromVies ? t('counterparties.fromVies') : undefined} />;
 }
 
-// The company VIES gave for the ЕИК (INV-223 К4, INV-227 К5): its name with „от VIES“ and its numbers in a line. In the
+// The company VIES gave for the ЕИК: its name with „от VIES“ and its numbers in a line. In the
 // block of an invoice it is a white box on the tint and says the ЕИК too, whose field is gone (the sketch 2б of „Нова
 // фактура“); on the page the ЕИК field stays above it.
 export function ViesCompanyBox({ form, inBlock }: { readonly form: CounterpartyFormState; readonly inBlock: boolean }) {
@@ -146,8 +146,8 @@ export function ViesCompanyBox({ form, inBlock }: { readonly form: CounterpartyF
 interface AddressFieldsProps {
   readonly form: CounterpartyFormState;
   readonly title: string;
-  /** Inside the block „Нов контрагент“ of an invoice (INV-226): the title as a quiet line, not a section label, and the
-   * short „Пощ. код“ of the approved sketches 2б and 2в, so the four fields stay in one row (INV-227 К13). */
+  /** Inside the block „Нов контрагент“ of an invoice: the title as a quiet line, not a section label, and the
+   * short „Пощ. код“ of the approved sketches 2б and 2в, so the four fields stay in one row. */
   readonly compact: boolean;
 }
 
@@ -186,7 +186,7 @@ interface TypeChipsProps {
   readonly hideLabel?: boolean;
 }
 
-// The four types as chips (INV-223 К6, INV-226 К5): „Българска фирма“, „Фирма от ЕС“, „Фирма извън ЕС“, „Физическо лице“.
+// The four types as chips: „Българска фирма“, „Фирма от ЕС“, „Фирма извън ЕС“, „Физическо лице“.
 export function CounterpartyTypeChips({ value, onChoose, hideLabel = false }: TypeChipsProps) {
   const labelId = useId();
   return (
@@ -205,7 +205,7 @@ export function CounterpartyTypeChips({ value, onChoose, hideLabel = false }: Ty
   );
 }
 
-// „Банкови сметки“ (INV-223 К10): the accounts added so far, each with „Махни“, and one field with „Добави IBAN“. The
+// „Банкови сметки“: the accounts added so far, each with „Махни“, and one field with „Добави IBAN“. The
 // IBAN is checked by the rule of the contract (`ibanInputSchema`: without spaces, in capitals, ISO 13616) when it is
 // added; the accounts go to the server with „Запиши“ of the form.
 export function CounterpartyIbans({ form }: { readonly form: CounterpartyFormState }) {
@@ -286,7 +286,7 @@ interface DetailsSummaryProps {
   readonly onChange: () => void;
 }
 
-// The details while they are collapsed (INV-223 К4, К11; the rule "details hidden" of the flow sketches): one muted line
+// The details while they are collapsed (the rule "details hidden" of the flow sketches): one muted line
 // that says what they hold now, and the link that opens them.
 export function CounterpartyDetailsSummary({ values, withType, changeLabel, onChange }: DetailsSummaryProps) {
   const nameLatin = values.nameLatin.trim();
@@ -299,7 +299,7 @@ export function CounterpartyDetailsSummary({ values, withType, changeLabel, onCh
   return <DetailsSummary label={t('counterparties.details')} parts={parts} changeLabel={changeLabel} onChange={onChange} />;
 }
 
-// The line of the block of an invoice (INV-226, the sketches 2б and 2в): the type and the accounts, in the tinted block
+// The line of the block of an invoice (the sketches 2б and 2в): the type and the accounts, in the tinted block
 // without a box of its own; the block asks for neither the Latin name nor „Свързано лице“.
 export function CounterpartyBlockSummary({ values, onChange }: { readonly values: CounterpartyValues; readonly onChange: () => void }) {
   return <DetailsSummary label={t('counterparties.details')} parts={[typePart(values), ibansPart(values)]} changeLabel={t('counterparties.changeNew')} onChange={onChange} inline />;
@@ -313,8 +313,8 @@ function ibansPart(values: CounterpartyValues): string {
   return values.ibans.length === 0 ? t('counterparties.summary.noIbans') : t('counterparties.summary.ibans', { n: values.ibans.length });
 }
 
-// The check of the VAT number in VIES, under the number on the card (INV-223 К11): the last answer with its day and
-// hour, and „Провери във VIES“, which asks again. The api keeps every answer as evidence (INV-143); when VIES does not
+// The check of the VAT number in VIES, under the number on the card: the last answer with its day and
+// hour, and „Провери във VIES“, which asks again. The api keeps every answer as evidence; when VIES does not
 // answer nothing is kept and the line says to try again.
 export function CounterpartyViesCheck({ companyId, form }: { readonly companyId: string; readonly form: CounterpartyFormState }) {
   const { saved } = form;

@@ -13,7 +13,7 @@ interface InvitationCancelButtonProps {
   readonly invitation: PendingInvitation;
 }
 
-// "Отмени" next to a pending invitation (INV-85 "Какво правим"): its link then shows "Поканата е отменена" (К7). A
+// "Отмени" next to a pending invitation: its link then shows "Поканата е отменена". A
 // second click before the answer sends nothing; a failure is a notification, and the list shows what is true now.
 export function InvitationCancelButton({ workspaceId, invitation }: InvitationCancelButtonProps) {
   const queryClient = useQueryClient();

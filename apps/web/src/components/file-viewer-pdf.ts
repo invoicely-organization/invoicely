@@ -2,7 +2,7 @@ import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDF
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { FileRotation, FileSize } from './file-viewer-zoom';
 
-// INV-105, ADR-001 §9 and §15: pdf.js lives only in this file, which FileViewer imports with import() the first time it
+// pdf.js is large: it lives only in this file, which FileViewer imports with import() the first time it
 // shows a PDF, so it is a separate chunk of the build and never part of the start of the app.
 GlobalWorkerOptions.workerSrc = workerUrl;
 

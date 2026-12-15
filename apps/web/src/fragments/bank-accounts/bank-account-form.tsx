@@ -15,7 +15,6 @@ import {
 } from '@invoicely/shared';
 import type { BankAccount } from '../../services/bank-accounts';
 import { bankAccountKeys } from '../../services/bank-accounts';
-import { chartAccountKeys } from '../../services/chart-accounts';
 import { createBankAccount, updateBankAccount } from '../../services/generated';
 import { useIntent } from '../../services/use-intent';
 import { applyApiErrors } from '../../components/apply-api-errors';
@@ -41,9 +40,9 @@ export interface BankAccountModalProps {
   readonly onOpenChange: (open: boolean) => void;
 }
 
-// The modal of a bank account (INV-92 К19, К20), in the frame of components/modal: „Нова банкова сметка“, or „Банкова
-// сметка“ where only „Банка“ changes (К9). „Отказ“, Esc and the cross close it without a save; the form is made anew at
-// every opening. Its file is asked at the first opening, not with the screen (ADR-001 §15; the lazy modal is in
+// The modal of a bank account, in the frame of components/modal: „Нова банкова сметка“, or „Банкова
+// сметка“ where only „Банка“ changes. „Отказ“, Esc and the cross close it without a save; the form is made anew at
+// every opening. Its file is asked at the first opening, not with the screen (the lazy modal is in
 // bank-accounts-section.tsx).
 export function BankAccountModal({ companyId, account, open, onOpenChange }: BankAccountModalProps) {
   return (
@@ -58,7 +57,7 @@ export function BankAccountModal({ companyId, account, open, onOpenChange }: Ban
   );
 }
 
-// A change checks only „Банка“: the IBAN and the currency are read only (К9), so the IBAN saved is not checked again.
+// A change checks only „Банка“: the IBAN and the currency are read only, so the IBAN saved is not checked again.
 const changeBankAccountSchema = createBankAccountSchema.extend({ iban: z.string() });
 
 // The account in details.current of a 409 VERSION_CONFLICT, read by the schema of the contract.
@@ -76,17 +75,17 @@ interface BankAccountFormProps {
   readonly onDone: () => void;
 }
 
-// The one form of a bank account, new or changed (INV-92 К2, К3, К9, К11, К13, К14, К19 to К21), checked by the schema
+// The one form of a bank account, new or changed, checked by the schema
 // of the contract, the same as the api's.
 // A new one: the IBAN is checked while it is typed; once the field is left, a wrong one says „Невалиден IBAN“ under it,
-// and „Запиши“ is not active while it is wrong (К2). A valid Bulgarian IBAN fills „Банка“ from the code of the bank
-// (К3); a foreign one or an unknown code leaves it to the user and takes back what it filled (К11). One
-// Idempotency-Key per intent (К13).
+// and „Запиши“ is not active while it is wrong. A valid Bulgarian IBAN fills „Банка“ from the code of the bank;
+// a foreign one or an unknown code leaves it to the user and takes back what it filled. One
+// Idempotency-Key per intent.
 // A change: the IBAN and the currency read only and out of the order of Tab, so the form opens on „Банка“. The save
-// sends the name with the version the user opened (ADR-002 §8). A colleague's change meanwhile gives 409 and the window
-// of ADR-001 §11: who changed the account and when, and the choice; nothing is written over his change without it (К14).
-// The other errors come on „Запиши“, under their fields and in the summary at the top, and the dialog stays (ADR-001
-// §11; К19). After the save the dialog closes with a toast (К21).
+// sends the name with the version the user opened. A colleague's change meanwhile gives 409 and the window
+// of the version conflict: who changed the account and when, and the choice; nothing is written over his change without it.
+// The other errors come on „Запиши“, under their fields and in the summary at the top, and the dialog stays.
+// After the save the dialog closes with a toast.
 function BankAccountForm({ companyId, account, onDone }: BankAccountFormProps) {
   const queryClient = useQueryClient();
   const isNew = account === undefined;
@@ -125,10 +124,7 @@ function BankAccountForm({ companyId, account, onDone }: BankAccountFormProps) {
   }
 
   async function refresh(): Promise<void> {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) }),
-      queryClient.invalidateQueries({ queryKey: chartAccountKeys.list(companyId) }),
-    ]);
+    await queryClient.invalidateQueries({ queryKey: bankAccountKeys.list(companyId) });
   }
 
   async function send(write: () => Promise<string>): Promise<void> {

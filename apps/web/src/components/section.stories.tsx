@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from './button';
 import { Section } from './section';
 
-// INV-220: the one frame of a section (ADR-001 §2, правило 2) in its four states (ADR-001 §13). The first loading shows
+// The one frame of a section in its four states. The first loading shows
 // its skeleton only after 200 ms.
 const meta = {
   title: 'components/Section',

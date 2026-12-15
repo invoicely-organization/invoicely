@@ -6,7 +6,7 @@ import { JobsCleanup } from './jobs-cleanup.js';
 import { JobsController } from './jobs.controller.js';
 import { Jobs, type JobsOptions } from './jobs.js';
 
-// Infrastructure: the background jobs (ADR-002 "3. Модули", common/jobs), for every module. Global, so a module's
+// Infrastructure: the background jobs (common/jobs), for every module. Global, so a module's
 // service sends a job and its `<module>.jobs.ts` registers a handler without importing this module. The status of a
 // long operation (GET /companies/{companyId}/jobs/{jobId}) is its route.
 @Module({})

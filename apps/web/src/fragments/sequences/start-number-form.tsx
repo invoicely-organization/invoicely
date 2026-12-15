@@ -12,7 +12,7 @@ import { Input } from '../../components/input';
 import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
-// The width of a sequence number (ADR-009 §1: 10 digits with leading zeros).
+// The width of a sequence number: 10 digits with leading zeros (ADR-0001).
 const NUMBER_DIGITS = 10;
 
 interface StartNumberFormProps {
@@ -22,10 +22,10 @@ interface StartNumberFormProps {
   readonly onSet?: () => void;
 }
 
-// The start number of a sequence without one (INV-161; ADR-009 §4): the field with the suggestion, "Задай", and the
-// confirmation, because the number is set once and never changed. The check of the field is the schema of the contract
-// (К2); the api answers the rest: 422 START_NUMBER_TOO_LOW under the field (К6), 409 START_NUMBER_ALREADY_SET as a
-// notification and the real state of the sequence (К5).
+// The start number of a sequence without one: the field with the suggestion, "Задай", and the
+// confirmation, because the number is set once and never changed. The check of the field is the schema of the contract;
+// the api answers the rest: 422 START_NUMBER_TOO_LOW under the field, 409 START_NUMBER_ALREADY_SET as a
+// notification and the real state of the sequence.
 export function StartNumberForm({ companyId, sequence, onSet }: StartNumberFormProps) {
   const queryClient = useQueryClient();
   const mutation = useSetSequenceStartNumber();
@@ -33,7 +33,7 @@ export function StartNumberForm({ companyId, sequence, onSet }: StartNumberFormP
   const [error, setError] = useState<string | undefined>(undefined);
   const [confirming, setConfirming] = useState(false);
 
-  // Agent notes: the number in the dialog is the typed text padded with zeros on the left; text, not arithmetic.
+  // The number in the dialog is the typed text padded with zeros on the left; text, not arithmetic.
   const firstNumber = value.trim().padStart(NUMBER_DIGITS, '0');
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -64,7 +64,7 @@ export function StartNumberForm({ companyId, sequence, onSet }: StartNumberFormP
         toast.error(failure.message);
         await queryClient.invalidateQueries({ queryKey: sequenceKeys.list(companyId) });
       } else {
-        // A message of the api is Bulgarian and shown as it is (ADR-001 §14); anything else (a network failure) gets ours.
+        // A message of the api is Bulgarian and shown as it is; anything else (a network failure) gets ours.
         setError(failure instanceof ApiError ? failure.message : t('sequenceStart.notSet'));
       }
     }

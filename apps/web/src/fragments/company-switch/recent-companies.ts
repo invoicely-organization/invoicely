@@ -1,6 +1,6 @@
-// INV-90 К5: the last opened firms, kept in this browser per user, at most RECENT_LIMIT, the last one first. Only the
-// ids are kept; the menu shows them through the dashboard of the workspace, so a firm the user no longer sees is not
-// shown (К9). The storage may be off or full (a private window): then the menu works without them.
+// The last opened firms, kept in this browser per user, at most RECENT_LIMIT, the last one first. Only the
+// ids are kept; the menu shows them through the list of the companies of the workspace, so a firm the user no longer sees is not
+// shown. The storage may be off or full (a private window): then the menu works without them.
 const RECENT_LIMIT = 5;
 
 const keyOf = (userId: string) => `invoicely.recent-companies.${userId}`;

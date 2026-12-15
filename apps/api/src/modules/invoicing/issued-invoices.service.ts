@@ -1,6 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { sofiaDate } from '@invoicely/domain/calendar';
-import { companyMissingInvoiceData } from '@invoicely/domain/checks';
 import { sumCents } from '@invoicely/domain/money';
 import {
   invoiceAccountingPeriod,
@@ -8,6 +6,7 @@ import {
   invoiceVatPeriod,
   isVatRegisteredOn,
   lateInvoiceDays,
+  missingIssuerInvoiceData,
   missingRecipientInvoiceData,
 } from '@invoicely/domain/vat';
 import {
@@ -44,13 +43,12 @@ import {
   lateInvoiceMessage,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
-import { Clock } from '../../common/clock/index.js';
+import { Clock, sofiaDate } from '../../common/clock/index.js';
 import { type CompanyTx, Database, type SystemCompanyTx, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { type DocumentPdfData, Jobs } from '../../common/jobs/index.js';
 import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
-import { chartQueries } from '../chart/index.js';
 import { companiesQueries } from '../companies/index.js';
 import { counterpartiesQueries } from '../counterparties/index.js';
 import { type IssuedDocument, type IssuedDraft, IssuedDocumentsService, documentsQueries } from '../documents/index.js';
@@ -67,12 +65,12 @@ import {
 import * as repository from './invoicing.repository.js';
 import { InvoicingService } from './invoicing.service.js';
 
-// An invoice is a document of kind `invoice` and takes its number from the sequence of the invoices (ADR-009 §1).
+// An invoice is a document of kind `invoice` and takes its number from the sequence of the invoices (ADR-0001).
 const KIND: DocumentKind = 'invoice';
 const SEQUENCE: SequenceKind = 'invoice';
 const PDF_MIME = 'application/pdf';
 
-// The name of the PDF of an invoice: „faktura-0000000034.pdf“ (INV-228 К6).
+// The name of the PDF of an invoice: „faktura-0000000034.pdf“.
 function pdfFileName(number: string): string {
   return `faktura-${number}.pdf`;
 }
@@ -89,7 +87,7 @@ function alreadyIssued(document: IssuedDocument): AppError {
   return new AppError({ code: 'ALREADY_ISSUED', status: 409, message: alreadyIssuedMessage(document.number ?? '') });
 }
 
-// The status of the contract: the database keeps an issued document as ready, posted or exported (ADR-003 §7).
+// The status of the contract: the database keeps an issued document as ready, posted or exported.
 function statusOf(status: string): IssuedInvoice['status'] {
   if (status === 'draft' || status === 'void') return status;
   return 'issued';
@@ -122,7 +120,7 @@ function inputOf(document: IssuedDocument): SaveIssuedInvoice {
   };
 }
 
-// The issued invoices of a company (INV-219; ADR-009): a draft, „Издай“ and the PDF. The rows are `documents` and
+// The issued invoices of a company: a draft, „Издай“ and the PDF. The rows are `documents` and
 // `document_lines` of module documents, written through IssuedDocumentsService; the numbers are of this module. The
 // sums are made here, from the lines, by packages/domain; the web only shows them.
 @Injectable()
@@ -136,7 +134,7 @@ export class IssuedInvoicesService {
     private readonly invoicing: InvoicingService,
   ) {}
 
-  // GET /companies/{companyId}/issued-invoices (К7): the drafts first, then the issued ones by number, the largest
+  // GET /companies/{companyId}/issued-invoices: the drafts first, then the issued ones by number, the largest
   // first, 100 a page; `totals` are the sums of the issued invoices of the whole filter.
   async list(
     user: AuthUser,
@@ -163,7 +161,7 @@ export class IssuedInvoicesService {
     });
   }
 
-  // POST /companies/{companyId}/issued-invoices/preview (К3): the sums of the form, nothing is written.
+  // POST /companies/{companyId}/issued-invoices/preview: the sums of the form, nothing is written.
   async preview(user: AuthUser, companyId: string, input: SaveIssuedInvoice): Promise<InvoicePreview> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const draft = await this.checked(tx, input);
@@ -178,7 +176,7 @@ export class IssuedInvoicesService {
     });
   }
 
-  // POST /companies/{companyId}/issued-invoices with Idempotency-Key (К4): a draft, saved as it is, without a number.
+  // POST /companies/{companyId}/issued-invoices with Idempotency-Key: a draft, saved as it is, without a number.
   async create(user: AuthUser, companyId: string, input: SaveIssuedInvoice, key: string): Promise<unknown> {
     const at = this.clock.now();
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
@@ -193,8 +191,8 @@ export class IssuedInvoicesService {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => this.view(tx, await this.found(tx, id)));
   }
 
-  // PATCH /companies/{companyId}/issued-invoices/{invoiceId} with the version the user saw (ADR-002 §8): the whole
-  // draft again. An issued invoice is not changed (К5): 409 ALREADY_ISSUED.
+  // PATCH /companies/{companyId}/issued-invoices/{invoiceId} with the version the user saw: the whole
+  // draft again. An issued invoice is not changed: 409 ALREADY_ISSUED.
   async update(user: AuthUser, companyId: string, id: string, input: UpdateIssuedInvoice): Promise<IssuedInvoice> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const before = await this.found(tx, id, true);
@@ -205,9 +203,9 @@ export class IssuedInvoicesService {
     });
   }
 
-  // POST /companies/{companyId}/issued-invoices/{invoiceId}/issue with Idempotency-Key (ADR-009 §2; К5, К8–К13): one
+  // POST /companies/{companyId}/issued-invoices/{invoiceId}/issue with Idempotency-Key: one
   // transaction checks the draft, takes its number under the lock of the sequence (the one written in it, else the next
-  // one; INV-226), writes the snapshots of the two sides and sends the job of the PDF. A check that fails leaves the
+  // one), writes the snapshots of the two sides and sends the job of the PDF. A check that fails leaves the
   // draft as it was and takes no number.
   async issue(user: AuthUser, companyId: string, id: string, input: IssueInvoice, key: string): Promise<unknown> {
     const at = this.clock.now();
@@ -215,7 +213,7 @@ export class IssuedInvoicesService {
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
       withIdempotency(tx, { key, action, body: input, companyId, at }, 200, async () => {
         // Every issuing of the sequence waits here for the one before it: the order of the dates is checked against
-        // the last number, and no other number comes in between (ADR-009 §7).
+        // the last number, and no other number comes in between (ADR-0001).
         await repository.lockSequence(tx, SEQUENCE);
         const before = await this.found(tx, id, true);
         if (before.status !== 'draft') throw alreadyIssued(before);
@@ -235,29 +233,27 @@ export class IssuedInvoicesService {
         await this.refuseDateBeforeLast(tx, saved.issueDate);
 
         if (!(await this.documents.changeDraft(tx, id, before.version, draft))) throw notFound();
-        // The number written in the draft, or the next one; the first invoice starts the sequence (INV-226).
+        // The number written in the draft, or the next one; the first invoice starts the sequence.
         const number = await this.invoicing.takeIssueNumber(tx, SEQUENCE, saved.requestedNumber);
         await repository.insertIssuedNumber(tx, { id: uuidV7(at.getTime()), kind: SEQUENCE, number, documentId: id, at });
-        const accountingPeriod = invoiceAccountingPeriod(saved.taxEventDate);
         const issued = await this.documents.markIssued(tx, {
           id,
           version: before.version + 1,
           number,
           vatPeriod: invoiceVatPeriod(saved.issueDate, saved.taxEventDate),
-          accountingPeriod,
+          accountingPeriod: invoiceAccountingPeriod(saved.taxEventDate),
           counterpartySnapshot,
           issuerSnapshot,
         });
         if (!issued) throw notFound();
-        // The archive copy of the PDF (INV-228 К10), only where Storage is set up; nobody waits for it.
+        // The archive copy of the PDF, only where Storage is set up; nobody waits for it.
         if (this.files.canStore) await this.jobs.enqueueDocumentPdf(tx, id);
-        await this.jobs.enqueueChecks(tx, accountingPeriod, 'invoice.issued');
         return this.view(tx, await this.found(tx, id));
       }),
     );
   }
 
-  // GET /companies/{companyId}/issued-invoices/{invoiceId}/pdf (INV-228 К6, К9): the PDF made now from the snapshots
+  // GET /companies/{companyId}/issued-invoices/{invoiceId}/pdf: the PDF made now from the snapshots
   // of the issued invoice, so two downloads carry the same data. It is drawn after the transaction: no row is held
   // while the file is drawn.
   async pdf(user: AuthUser, companyId: string, id: string): Promise<IssuedInvoicePdf> {
@@ -270,8 +266,8 @@ export class IssuedInvoicesService {
     return { fileName: pdfFileName(data.number), contentBase64: Buffer.from(bytes).toString('base64') };
   }
 
-  // The job invoicing.pdf: the archive copy of the PDF of an issued document in Storage (INV-228 К10; ADR-003, ADR-009:
-  // the copy is an archive, the numbering is checked by issued_numbers). A second run for the same document finds the
+  // The job invoicing.pdf: the archive copy of the PDF of an issued document in Storage (the copy
+  // is an archive, the numbering is checked by issued_numbers). A second run for the same document finds the
   // file and does nothing; an api without Storage keeps nothing and does not fail the job.
   async makePdf({ companyId, documentId }: DocumentPdfData): Promise<void> {
     if (!this.files.canStore) return;
@@ -292,7 +288,7 @@ export class IssuedInvoicesService {
     });
   }
 
-  // What the PDF shows: the snapshots of the two sides, the lines and the sums as they were at „Издай“ (К9).
+  // What the PDF shows: the snapshots of the two sides, the lines and the sums as they were at „Издай“.
   private async pdfDataOf(tx: CompanyTx | SystemCompanyTx, document: IssuedDocument): Promise<InvoicePdfData> {
     const { issuedAt, number } = document;
     if (issuedAt === null || number === null) throw new Error('the PDF of a document that is not issued');
@@ -330,9 +326,9 @@ export class IssuedInvoicesService {
     const productIds = [...new Set(input.lines.flatMap((line) => (line.productId === null ? [] : [line.productId])))];
     const products = productIds.length === 0 ? [] : await documentsQueries.listProductsByIds(tx, productIds);
     const active = new Set(products.filter((product) => product.isActive).map((product) => product.id));
-    // The treatments an invoice of this company may carry on the date of its tax event (ADR-006 §3).
+    // The treatments an invoice of this company may carry on the date of its tax event.
     const registration = await companiesQueries.vatRegistration(tx);
-    const allowed = await chartQueries.listSalesTreatments(tx, {
+    const allowed = await documentsQueries.listSalesTreatments(tx, {
       documentKind: KIND,
       date: input.taxEventDate,
       vatRegistered: registration !== null && isVatRegisteredOn(registration, input.taxEventDate),
@@ -370,7 +366,7 @@ export class IssuedInvoicesService {
     };
   }
 
-  // ADR-009 §7: the date of issue is not before the date of the last number of the sequence (К9). A number that came
+  // The date of issue is not before the date of the last number of the sequence. A number that came
   // from elsewhere has no document here and so no date to compare with.
   private async refuseDateBeforeLast(tx: CompanyTx, issueDate: string): Promise<void> {
     const last = await repository.findLargestIssued(tx, SEQUENCE);
@@ -384,13 +380,13 @@ export class IssuedInvoicesService {
     });
   }
 
-  // The company as it is now, with the bank account of the invoice: what an issued invoice keeps of its issuer
-  // (ADR-003 §7). `strict`: a company without the data an invoice carries (ЗДДС чл. 114) is 422 ISSUER_DATA_MISSING.
+  // The company as it is now, with the bank account of the invoice: what an issued invoice keeps of its issuer.
+  // `strict`: a company without the data an invoice carries (ЗДДС чл. 114) is 422 ISSUER_DATA_MISSING.
   private async issuerSnapshot(tx: CompanyTx, bankAccountId: string | null, strict = true): Promise<IssuerSnapshot> {
     const company = await companiesQueries.issuer(tx);
     if (company === null) throw notFound();
     if (strict) {
-      const missingFields = companyMissingInvoiceData.run({ companyId: tx.companyId, period: null, company })[0]?.details.missingFields ?? [];
+      const missingFields = missingIssuerInvoiceData(company);
       if (missingFields.length > 0) {
         throw new AppError({
           code: 'ISSUER_DATA_MISSING',
@@ -415,8 +411,8 @@ export class IssuedInvoicesService {
     };
   }
 
-  // The counterparty as it is now: what an issued invoice keeps of its recipient (ADR-003 §7). One without a name or
-  // an address is 422 COUNTERPARTY_DATA_MISSING (К11).
+  // The counterparty as it is now: what an issued invoice keeps of its recipient. One without a name or
+  // an address is 422 COUNTERPARTY_DATA_MISSING.
   private async counterpartySnapshot(
     tx: CompanyTx,
     counterpartyId: string | null,
@@ -444,7 +440,7 @@ export class IssuedInvoicesService {
   ): Promise<InvoiceVatRow[]> {
     const rows: InvoiceVatRow[] = [];
     for (const sums of invoiceTotals(lines).byTreatment) {
-      const treatment = await chartQueries.getVatTreatment(tx, sums.vatTreatmentId);
+      const treatment = await documentsQueries.getVatTreatment(tx, sums.vatTreatmentId);
       rows.push({
         vatTreatmentId: sums.vatTreatmentId,
         title: treatment?.title ?? '',

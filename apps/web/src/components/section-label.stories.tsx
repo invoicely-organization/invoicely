@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Card, CardContent } from './card';
 import { SectionLabel } from './section-label';
 
-// The small label over a group (the pattern of the stories is described in button.stories.tsx), in a white card as the
-// days of „Следващите 7 дни“ on „Табло“ (A1-tablo.png). The text is given as it is written; the capitals are the style.
+// The small label over a group (the pattern of the stories is described in button.stories.tsx), in a white card as in the
+// prototype. The text is given as it is written; the capitals are the style.
 const meta = {
   title: 'components/SectionLabel',
   component: SectionLabel,

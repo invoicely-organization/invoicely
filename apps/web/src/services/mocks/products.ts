@@ -13,7 +13,7 @@ import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
 import { jsonBody, withoutKey } from './common';
 
-// The mocks of the products of a company (INV-150): GET and POST /products, GET /products/next-code, GET and PATCH
+// The mocks of the products of a company: GET and POST /products, GET /products/next-code, GET and PATCH
 // /products/{productId}. Made-up ids; "1 · Консултантски услуги" and "2 · Лаптоп" are the examples of the task, and a
 // stopped product with a code of the accountant's own shows that `active=true` leaves it out. The mocks keep no state:
 // a created or changed product is answered, not stored.
@@ -143,7 +143,7 @@ export const productsHandlers = [
     const code = changes.code ?? found.code;
     if (PRODUCTS.some((p) => p.id !== found.id && p.code === code)) return codeExists(code);
     const kind = changes.kind ?? found.kind;
-    // The rules the schema cannot check, because they need the stored product (the api does the same, INV-156): a
+    // The rules the schema cannot check, because they need the stored product (the api does the same): a
     // service takes no code but "00000000", and a service that becomes goods does not keep "00000000".
     const givenCn8Code = changes.cn8Code ?? '';
     if (kind === 'service' && givenCn8Code !== '' && givenCn8Code !== SERVICE_CN8_CODE) {

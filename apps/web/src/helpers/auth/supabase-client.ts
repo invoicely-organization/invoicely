@@ -1,12 +1,12 @@
 import { AuthClient } from '@supabase/auth-js';
 
-// ADR-001 "2. Папки", правило 9, and "15. Производителност": of Supabase only the login is in the browser, so only its
-// auth client (@supabase/auth-js) is in the build; the database, the files and the channels are reached through the api.
+// Of Supabase only the login is in the browser (ADR-0005: Supabase is closed), so only its auth client
+// (@supabase/auth-js) is in the build; the database, the files and the channels are reached through the api.
 // Vite fills the project address and its public key at build time; on staging render.yaml names them.
 const url = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
 const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
 
-// К9: an answer that never comes counts as "Supabase Auth не отговори".
+// An answer that never comes counts as "Supabase Auth не отговори".
 const REQUEST_TIMEOUT_MS = 15_000;
 
 function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

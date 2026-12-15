@@ -10,7 +10,6 @@ import { ApiError } from '../../helpers/api-error';
 import { useIntent } from '../../services/use-intent';
 import { createCompany } from '../../services/generated';
 import { applyApiErrors } from '../../components/apply-api-errors';
-import { companyNavItems } from '../company-nav/company-nav-items';
 import { DateInput } from '../../components/date-input';
 import { FormErrorSummary } from '../../components/form-error-summary';
 import { FormField } from '../../components/form-field';
@@ -26,15 +25,15 @@ import { t } from '../../i18n/t';
 
 type TextField = 'name' | 'vatNumber' | 'street' | 'streetNo' | 'city' | 'postalCode' | 'region' | 'country' | 'phone' | 'email';
 type DateField = 'vatRegisteredFrom' | 'startDate' | 'registeredOn';
-// The dates of the start of the company (INV-83): their limits are checked while they are typed (К9, К10).
+// The dates of the start of the company: their limits are checked while they are typed.
 type StartField = 'startDate' | 'registeredOn';
-// „Има служители“ (INV-86 К6): on by default; the deadlines of обр. 1 и обр. 6 come from it.
+// „Има служители“: on by default.
 type CompanyData = Record<TextField, string> & Record<DateField, string | null> & { hasEmployees: boolean };
 
 const ADDRESS_FIELDS: readonly TextField[] = ['street', 'streetNo', 'city', 'postalCode', 'region', 'country'];
 const CONTACT_FIELDS: readonly TextField[] = ['phone', 'email'];
 
-// "По подразбиране 1-во число на текущия месец" по софийско време (INV-82 and INV-83, the table; INV-83 К1).
+// "По подразбиране 1-во число на текущия месец" по софийско време (the table).
 function firstOfMonth(): string {
   return `${todaySofia().slice(0, 8)}01`;
 }
@@ -44,12 +43,12 @@ function emptyToNull(value: string): string | null {
   return v === '' ? null : v;
 }
 
-// Only the name and the start date are required (INV-82 К5, INV-210 К8).
+// Only the name and the start date are required.
 function required(value: string | null): true | string {
   return (value ?? '').trim() !== '' || t('companyCreate.required');
 }
 
-// The body of the POST of INV-82, from the values of the form.
+// The body of POST /companies, from the values of the form.
 function bodyOf(eik: string, v: CompanyData) {
   return {
     eik,
@@ -71,7 +70,7 @@ function bodyOf(eik: string, v: CompanyData) {
   };
 }
 
-/** The save refused because the ЕИК is already in the workspace: the company that has it (INV-82 К7, INV-210 К8). */
+/** The save refused because the ЕИК is already in the workspace: the company that has it. */
 interface Duplicate {
   readonly companyId: string;
 }
@@ -82,12 +81,12 @@ interface CompanyDataStepProps {
   readonly onOtherEik: () => void;
 }
 
-// The step "Данни" of "Добави фирма" (INV-210 К3–К8): what VIES gave for the ЕИК with the link "Друг ЕИК", the other
-// fields of INV-82 and "Запиши". The name and the VAT number come filled from VIES; the address of VIES is shown, and
-// the address by parts is typed by hand. The form organisms of INV-111 (ADR-001 §11): each error under its field, the
+// The step "Данни" of "Добави фирма": what VIES gave for the ЕИК with the link "Друг ЕИК", the other
+// fields and "Запиши". The name and the VAT number come filled from VIES; the address of VIES is shown, and
+// the address by parts is typed by hand. As in every form: each error under its field, the
 // first wrong field focused, the summary at the top with the errors without a field; the duplicate, which needs a link
-// to the company, is at the top too. The save is the POST of INV-82 with one Idempotency-Key per intent; after it come
-// the toast "{име} е добавена." and the screen of К7 (К6, К14). Under "Дата на старт" is "Регистрирана на" (INV-83).
+// to the company, is at the top too. The save is the POST with one Idempotency-Key per intent; after it come
+// the toast "{име} е добавена." and the card of the new company. Under "Дата на старт" is "Регистрирана на".
 export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataStepProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -107,9 +106,9 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
   const values = watch();
   const intent = useIntent(bodyOf(found.eik, values));
   const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
-  // INV-83 К9, К10: the limits of the start date and "Регистрирана на" not after it, said under the field while they are
+  // The limits of the start date and "Регистрирана на" not after it, said under the field while they are
   // typed, with "Запиши" not active; a text that is not a date is said by DateInput itself and stops "Запиши" too. An
-  // empty start date is "Задължително поле" on "Запиши" (INV-210 К8), so it does not stop the button.
+  // empty start date is "Задължително поле" on "Запиши", so it does not stop the button.
   const [wrongText, setWrongText] = useState<Partial<Record<StartField, boolean>>>({});
   const startIssues: StartDateIssues = values.startDate === null ? {} : startDateIssues(values.startDate, values.registeredOn);
   const startBlocked =
@@ -122,7 +121,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
   const formElement = useRef<HTMLFormElement>(null);
   const duplicateBox = useRef<HTMLDivElement>(null);
 
-  // After "Намери" the focus is on the first empty field (К11).
+  // After "Намери" the focus is on the first empty field.
   useEffect(() => {
     const fields = formElement.current?.querySelectorAll<HTMLInputElement>('input:not(:disabled)') ?? [];
     [...fields].find((field) => field.value === '')?.focus();
@@ -142,15 +141,9 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       const created = await createCompany(workspaceId, bodyOf(found.eik, data), { 'Idempotency-Key': intent.key });
       intent.complete();
       queryClient.setQueryData(companyKeys.company(created.id), created);
-      void queryClient.invalidateQueries({ queryKey: companyKeys.dashboardAll(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: companyKeys.listAll(workspaceId) });
       toast(t('companyCreate.added', { name: created.name }));
-      // К7: "Документи" of the company when that point of its menu is on (company-nav-items.ts), else the card, as before.
-      const documents = companyNavItems.find((item) => item.id === 'documents');
-      if (documents?.enabled === true) {
-        await navigate({ href: documents.to.replace('$companyId', encodeURIComponent(created.id)) });
-      } else {
-        await navigate({ to: '/c/$companyId', params: { companyId: created.id } });
-      }
+      await navigate({ to: '/c/$companyId', params: { companyId: created.id } });
     } catch (error) {
       // 409 with the company already in the workspace (details.companyId); the code is not in the contract yet.
       const existing = error instanceof ApiError && error.status === 409 ? error.details['companyId'] : undefined;
@@ -167,7 +160,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
     }
   });
 
-  // A start date against its limits is not sent, whatever submits the form (INV-83 К9, К10: "нищо не се записва").
+  // A start date against its limits is not sent, whatever submits the form ("нищо не се записва").
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     if (startBlocked) {
       event.preventDefault();

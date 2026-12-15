@@ -26,8 +26,8 @@ function PartyBlock({ title, party }: { readonly title: string; readonly party: 
   );
 }
 
-// The issued invoice as a document (INV-219 К5; the approved sketch): the kind and the number, the dates, the two
-// sides as they were at the issuing (ADR-003 §7), the lines and the sums, and how it is paid. Nothing here is changed.
+// The issued invoice as a document (the approved sketch): the kind and the number, the dates, the two
+// sides as they were at the issuing, the lines and the sums, and how it is paid. Nothing here is changed.
 export function InvoiceDocument({ invoice }: { readonly invoice: IssuedInvoice }) {
   const { issuer, totals } = invoice;
   return (
@@ -101,7 +101,7 @@ interface InvoicePdfButtonProps {
   readonly invoiceId: string;
 }
 
-// „Свали PDF“ of an issued invoice (INV-228 К6, К8): ready at once after „Издай“; a click makes the file and saves it.
+// „Свали PDF“ of an issued invoice: ready at once after „Издай“; a click makes the file and saves it.
 // When it fails, a line under the button says so and the button stays for another try.
 export function InvoicePdfButton({ companyId, invoiceId }: InvoicePdfButtonProps) {
   const download = useDownloadIssuedInvoicePdf(companyId, invoiceId);

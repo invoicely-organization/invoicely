@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { sofiaDate } from '@invoicely/domain/calendar';
 import {
   type NumberSequence,
   SEQUENCE_KINDS,
@@ -12,13 +11,13 @@ import {
   startNumberTooLowMessage,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
-import { Clock } from '../../common/clock/index.js';
+import { Clock, sofiaDate } from '../../common/clock/index.js';
 import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { readSequence } from './invoicing.queries.js';
 import * as repository from './invoicing.repository.js';
 
-// The message of a 409 VERSION_CONFLICT of a sequence, the one the mocks of INV-160 answer.
+// The message of a 409 VERSION_CONFLICT of a sequence, the one the mocks answer.
 const VERSION_CONFLICT_MESSAGE = 'Поредицата е променена от друг. Виж текущите данни и опитай пак.';
 
 // The day in Bulgaria as a message shows it: "01.12.2026".
@@ -38,8 +37,8 @@ function numberNotAfterLast(message: string): AppError {
   return new AppError({ code: 'NUMBER_NOT_AFTER_LAST', status: 422, message });
 }
 
-// The number sequences of a company (INV-162; ADR-009): the only writer of number_sequences and issued_numbers
-// (ADR-011). The counter of a sequence is in the database, is taken under a lock and never goes back.
+// The number sequences of a company: the only writer of number_sequences and issued_numbers
+// (ADR-0004). The counter of a sequence is in the database, is taken under a lock and never goes back.
 @Injectable()
 export class InvoicingService {
   constructor(
@@ -47,7 +46,7 @@ export class InvoicingService {
     private readonly clock: Clock,
   ) {}
 
-  // GET /companies/{companyId}/sequences: the three sequences in the order of SEQUENCE_KINDS (К1); a sequence with no
+  // GET /companies/{companyId}/sequences: the three sequences in the order of SEQUENCE_KINDS; a sequence with no
   // row is answered as not set, and nothing is written.
   async list(user: AuthUser, companyId: string): Promise<{ items: NumberSequence[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
@@ -59,8 +58,8 @@ export class InvoicingService {
     });
   }
 
-  // PATCH /companies/{companyId}/sequences/{kind}: sets the start number, once (ADR-009 §4; К2, К3), with the version
-  // the user saw (ADR-002 §8) and only above every number the sequence knows (К4). The first document gets it.
+  // PATCH /companies/{companyId}/sequences/{kind}: sets the start number, once, with the version
+  // the user saw and only above every number the sequence knows. The first document gets it.
   async setStartNumber(
     user: AuthUser,
     companyId: string,
@@ -87,10 +86,10 @@ export class InvoicingService {
     });
   }
 
-  // The number of a document at its „Издай“ (ADR-009 §2, §4; INV-226 К12–К16), in the transaction of the issuing: the
+  // The number of a document at its „Издай“, in the transaction of the issuing: the
   // number written in the document when it is after the last one, else the next one. The first document starts the
-  // sequence, with its number or with the suggestion, the number after the largest known one (К12). A number not after
-  // the last one: 422 NUMBER_NOT_AFTER_LAST (К15). A jump forward is taken (К16).
+  // sequence, with its number or with the suggestion, the number after the largest known one. A number not after
+  // the last one: 422 NUMBER_NOT_AFTER_LAST. A jump forward is taken.
   async takeIssueNumber(tx: CompanyTx, kind: SequenceKind, requested: string | null): Promise<string> {
     const at = this.clock.now();
     // Every taking of the sequence waits here for the one before it (the lock is the issuing's own, taken again), so of
@@ -112,7 +111,7 @@ export class InvoicingService {
     return number;
   }
 
-  // Sets the start number of a sequence that has none (ADR-009 §4), with its event in the audit (INV-162 К11): the
+  // Sets the start number of a sequence that has none, with its event in the audit: the
   // first document gets it. False when the row of the sequence is not at the version it was read with.
   private async start(
     tx: CompanyTx,
@@ -131,7 +130,7 @@ export class InvoicingService {
     return true;
   }
 
-  // The next number of the sequence, as 10 digits (ADR-009 §2; К7, К8). Called only by the issuing of a document, in
+  // The next number of the sequence, as 10 digits. Called only by the issuing of a document, in
   // its transaction: when that fails, the number is given back. Without a start number: 422 START_NUMBER_REQUIRED.
   async takeNumber(tx: CompanyTx, kind: SequenceKind): Promise<string> {
     const number = await repository.takeNextNumber(tx, kind, this.clock.now());

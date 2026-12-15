@@ -11,10 +11,10 @@ interface NumberingScreenProps {
   readonly companyId: string;
 }
 
-// The screen "Номерация" (INV-161) at /c/$companyId/numbering: the sequences of the company, each with its start number
-// set once (ADR-009 §4), under the explanation of where the numbering goes on from. The states of ADR-001 §13; 403 is
-// only "Нямаш достъп до тази фирма" with a link to the dashboard, nothing of the company (ADR-001 §11), as on its other
-// screens. INV-217 К5: the start of the screen is PageHeader: „Табло“, the title „Номерация“ and under it the name of
+// The screen "Номерация" at /c/$companyId/numbering: the sequences of the company, each with its start number set
+// once, under the explanation of where the numbering goes on from. The usual states of a screen; 403 is only "Нямаш
+// достъп до тази фирма" with a link to the list of the companies, nothing of the company, as on its other screens.
+// The start of the screen is PageHeader: the link back to the list of the companies, the title „Номерация“ and under it the name of
 // the company; the explanation stands under it, above the sequences.
 export function NumberingScreen({ companyId }: NumberingScreenProps) {
   const company = useCompany(companyId);

@@ -1,8 +1,8 @@
-// `pnpm contract:build` and `pnpm contract:check` (INV-106 "Какво правим" т. 2, 3, 7).
+// `pnpm contract:build` and `pnpm contract:check`.
 //   build: writes packages/shared/openapi.json from the route registry, then the Orval client of apps/web
 //          (apps/web/src/services/generated: types and TanStack Query hooks).
 //   check: builds both into temporary places and fails with "Договорът е променен: пусни pnpm contract:build" when the
-//          committed files differ (К3; it runs in `pnpm test`).
+//          committed files differ (it runs in `pnpm test`).
 // Three environment variables replace the inputs and outputs (the e2e test builds a probe registry with them):
 // CONTRACT_REGISTRY (a .ts module that exports `routes`), CONTRACT_OPENAPI and CONTRACT_CLIENT_DIR.
 import { spawnSync } from 'node:child_process';

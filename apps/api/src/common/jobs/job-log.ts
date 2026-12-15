@@ -1,7 +1,7 @@
 import { ConsoleLogger } from '@nestjs/common';
 
-// The log of the background jobs: one JSON line per entry (ADR-013 "Логове и наблюдение"). The external service that
-// raises the alarms reads these lines (the service itself is ADR-013 "Отворено"): `event` says what happened, `queue`
+// The log of the background jobs: one JSON line per entry. The external service that
+// raises the alarms reads these lines (which service is not chosen yet): `event` says what happened, `queue`
 // and `companyId` where. Never a name of a person or a company, an email or an ЕГН: an entry carries identifiers only,
 // and the text of an error goes through `safeErrorText`.
 export const jobLog = new ConsoleLogger('Jobs', { json: true });

@@ -1,8 +1,8 @@
-// The query key of every generated hook (ADR-001 §4), set in apps/web/orval.config.ts as `override.query.queryKey`:
+// The query key of every generated hook, set in apps/web/orval.config.ts as `override.query.queryKey`:
 // Orval calls it with the arguments of the route and its address, so the key does not depend on the names of the path
 // parameters or on the form of Orval's own key.
 //   /api/v1/companies/{companyId}/documents?period=2026-10 -> ["company", companyId, "documents", { period }]
-//   /api/v1/workspaces/{workspaceId}/dashboard             -> ["workspace", workspaceId, "dashboard"]
+//   /api/v1/workspaces/{workspaceId}/companies             -> ["workspace", workspaceId, "companies"]
 //   /api/v1/me                                             -> ["me"]
 // A write invalidates everything of the company by the prefix ["company", companyId].
 

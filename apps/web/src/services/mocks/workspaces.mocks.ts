@@ -1,7 +1,7 @@
 import type { Me, Workspace } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 
-// The mocks of the user and his workspace (INV-80; in the registry since INV-222): GET /me, GET and PATCH
+// The mocks of the user and his workspace: GET /me, GET and PATCH
 // /workspaces/{workspaceId}. The api answers these routes already, so they are not in enabled.ts: `pnpm dev:mock` asks
 // the real api. The data are those of the scenarios: Мария Тестова of "Кантора А".
 export const MOCK_USER = { id: '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c01', fullName: 'Мария Тестова', email: 'maria@kantora-a.test' };

@@ -2,7 +2,7 @@ import type { OnModuleInit } from '@nestjs/common';
 import { StorageClient } from '@supabase/storage-js';
 import { FILES_BUCKET, type FileStorage, type FilesLog, SIGNED_URL_SECONDS } from './files.storage.js';
 
-// The part of the client of @supabase/storage-js this storage uses; a test gives its own (INV-125 К8).
+// The part of the client of @supabase/storage-js this storage uses; a test gives its own.
 export interface StorageApi {
   listBuckets(): Promise<StorageAnswer<readonly { readonly name: string }[]>>;
   createBucket(id: string, options: { public: boolean }): Promise<StorageAnswer<unknown>>;
@@ -29,14 +29,14 @@ export function supabaseStorageApi(supabaseUrl: string, secretKey: string): Stor
 }
 
 // What a failure of Storage is in the log and in an error: the HTTP status when Storage gave one. Its message is left
-// out: nothing of a file (name, path, address) and nothing of the key may reach the log (INV-125 К10).
+// out: nothing of a file (name, path, address) and nothing of the key may reach the log.
 function statusOf(error: unknown): string {
   const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
   return typeof status === 'number' ? `HTTP ${status}` : 'без отговор';
 }
 
-// The files in the private bucket `company-files` of Supabase Storage (INV-125; ADR-013: the buckets are private, a
-// file is taken only by a signed address of the api).
+// The files in the private bucket `company-files` of Supabase Storage (the buckets are private, a file
+// is taken only by a signed address of the api, ADR-0005).
 export class SupabaseFileStorage implements FileStorage, OnModuleInit {
   readonly configured = true;
 
@@ -55,7 +55,7 @@ export class SupabaseFileStorage implements FileStorage, OnModuleInit {
     }
   }
 
-  // Creates the bucket as private when it is not there; a bucket that is there is left as it is (К8).
+  // Creates the bucket as private when it is not there; a bucket that is there is left as it is.
   async ensureBucket(): Promise<void> {
     const listed = await this.api.listBuckets();
     if (listed.data === null) throw new Error(`Storage: кофата ${FILES_BUCKET} не е проверена (${statusOf(listed.error)})`);

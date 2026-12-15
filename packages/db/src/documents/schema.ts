@@ -1,6 +1,5 @@
-// The tables of module documents (ADR-011, L1). Today `products` (INV-156; ADR-003 §5) and the reference table
-// `document_kinds` (INV-119; ADR-003 §4; the rows are packages/db/reference/document_kinds.json) and, INV-219,
-// `documents` and `document_lines` (ADR-003 §7). The foreign keys to the tables of other modules, RLS, the grants, the
+// The tables of module documents: `products`, the reference tables `document_kinds` and `vat_treatments` (the rows are
+// packages/db/reference/document_kinds.json and vat_treatments.json), `documents` and `document_lines`. The foreign keys to the tables of other modules, RLS, the grants, the
 // audit trigger and the triggers that keep an issued document are in the SQL migration, so this schema does not import
 // the tables of another module.
 import {
@@ -14,14 +13,15 @@ import {
   PRODUCT_NAME_MAX_LENGTH,
   SERVICE_CN8_CODE,
   UNITS,
+  VIES_KINDS,
 } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns, oneOf, referenceColumns, rowColumns } from '../app-schema.js';
 
-// "Продукт" (ADR-003 §5; ADR-012 §1 т. 6): the goods or the service a line of an issued document points to, with the
-// code and the unit SAF-T asks for. One code once in a company; the same code in another company is allowed (INV-156
-// К4). A product is never deleted: it is stopped (`is_active` false; INV-150).
+// A product: the goods or the service a line of an issued document points to, with the code and the unit SAF-T asks
+// for. One code once in a company; the same code in another company is allowed. A product is never deleted: it is
+// stopped (`is_active` false).
 export const products = app.table(
   'products',
   {
@@ -33,15 +33,15 @@ export const products = app.table(
     // The code by the Combined Nomenclature: 8 digits, "00000000" for every service, none for goods without a code.
     cn8Code: text('cn8_code'),
     unitCode: text('unit_code').notNull(),
-    // The price of a unit in euro without VAT that a new line starts with (INV-150); ADR-003 §1: numeric(18,4).
+    // The price of a unit in euro without VAT that a new line starts with; numeric(18,4).
     defaultUnitPrice: numeric('default_unit_price', { precision: 18, scale: 4 }),
-    // Stock is after v1 (ADR-003 §5): always false in M2, no route writes it.
+    // Stock is after v1: always false, no route writes it.
     isStock: boolean('is_stock').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
   },
   (t) => [
     unique('products_company_id_code_key').on(t.companyId, t.code),
-    // The key the lines of the documents point to (ADR-003 §1: "Връзките между такива таблици са съставни").
+    // The key the lines of the documents point to: a link between tables of a company includes the company (ADR-0005).
     unique('products_company_id_id_key').on(t.companyId, t.id),
     check('products_code_check', sql`length(${sql.identifier(t.code.name)}) between 1 and ${sql.raw(String(PRODUCT_CODE_MAX_LENGTH))}`),
     check('products_name_check', sql`length(${sql.identifier(t.name.name)}) between 1 and ${sql.raw(String(PRODUCT_NAME_MAX_LENGTH))}`),
@@ -61,9 +61,9 @@ export const products = app.table(
 export const DOCUMENT_KIND_DIRECTIONS = [...DOCUMENT_DIRECTIONS, 'both'] as const;
 export type DocumentKindDirection = (typeof DOCUMENT_KIND_DIRECTIONS)[number];
 
-// "Вид документ" (ADR-003 §4; ADR-006 §1): a kind of DOCUMENT_KINDS of packages/shared with its title and the code of
+// A kind of document: a kind of DOCUMENT_KINDS of packages/shared with its title and the code of
 // the column „Вид на документа“ of the VAT journals (ППЗДДС: 01 фактура, 03 кредитно известие). A document keeps the
-// code of the version of its kind (ADR-006 §3).
+// code of the version of its kind.
 export const documentKinds = app.table(
   'document_kinds',
   {
@@ -78,7 +78,7 @@ export const documentKinds = app.table(
   ],
 );
 
-// Where the totals of a document come from (ADR-003 §7 "Тоталите"): the sum of its lines for an outgoing document,
+// Where the totals of a document come from: the sum of its lines for an outgoing document,
 // the printed ones for an incoming one.
 export const TOTALS_SOURCES = ['lines', 'printed'] as const;
 
@@ -88,11 +88,11 @@ function cents(name: string) {
   return bigint(name, { mode: 'number' }).notNull().default(0);
 }
 
-// "Документ" (ADR-003 §7): an incoming or an outgoing document. INV-219 writes the outgoing invoices: a draft
-// (`status` draft, no number), then the issued one (`status` ready with `number`, `issued_at`, `issued_by` and the
-// snapshots of the two sides). After „Издай“ a trigger of the migration keeps the number, the dates, the snapshots, the
-// totals and the PDF (ADR-009 §2). The sums are in the currency of the document and in euro; today every document is
-// in euro, so the two are equal.
+// A document: an incoming or an outgoing document. The outgoing invoices are written as a draft (`status` draft, no
+// number), then the issued one (`status` ready with `number`, `issued_at`, `issued_by` and the snapshots of the two
+// sides). After „Издай“ a trigger of the migration keeps the number, the dates, the snapshots, the totals and the PDF
+// (after the issue the number is not touched, ADR-0001). The sums are in the currency of the document and in euro;
+// today every document is in euro, so the two are equal.
 export const documents = app.table(
   'documents',
   {
@@ -103,7 +103,7 @@ export const documents = app.table(
     // The code of the column „Вид на документа“ of the VAT journals, copied from the kind at the save.
     docTypeCode: text('doc_type_code'),
     number: text('number'),
-    // The number written in a draft (INV-226; ADR-009 §4), 10 digits; „Издай“ takes it when it is after the last one.
+    // The number written in a draft, 10 digits; „Издай“ takes it when it is after the last one.
     requestedNumber: text('requested_number'),
     issueDate: date('issue_date', { mode: 'string' }),
     taxEventDate: date('tax_event_date', { mode: 'string' }),
@@ -136,12 +136,12 @@ export const documents = app.table(
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     issuedBy: uuid('issued_by'),
     fieldSources: jsonb('field_sources').notNull().default({}),
-    // The text printed on an issued document, and the bank account it is paid to (INV-219).
+    // The text printed on an issued document, and the bank account it is paid to.
     note: text('note'),
     bankAccountId: uuid('bank_account_id'),
   },
   (t) => [
-    // The key the lines, the issued numbers and other documents point to (ADR-003 §1).
+    // The key the lines, the issued numbers and other documents point to (ADR-0005).
     unique('documents_company_id_id_key').on(t.companyId, t.id),
     foreignKey({ name: 'documents_corrects_document_fk', columns: [t.companyId, t.correctsDocumentId], foreignColumns: [t.companyId, t.id] }),
     foreignKey({ name: 'documents_based_on_document_fk', columns: [t.companyId, t.basedOnDocumentId], foreignColumns: [t.companyId, t.id] }),
@@ -156,14 +156,13 @@ export const documents = app.table(
     check('documents_currency_check', sql`${sql.identifier(t.currency.name)} ~ '^[A-Z]{3}$'`),
     check('documents_vat_period_check', sql`${sql.identifier(t.vatPeriod.name)} ~ ${sql.raw(PERIOD)}`),
     check('documents_accounting_period_check', sql`${sql.identifier(t.accountingPeriod.name)} ~ ${sql.raw(PERIOD)}`),
-    // ADR-009 §2: an issued document has its number, its dates, who issued it and the two snapshots; a draft has no
+    // An issued document has its number, its dates, who issued it and the two snapshots; a draft has no
     // number.
     check(
       'documents_issued_check',
       sql`(${sql.identifier(t.issuedAt.name)} is null and ${sql.identifier(t.issuedBy.name)} is null) or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.issueDate.name)} is not null and ${sql.identifier(t.taxEventDate.name)} is not null and ${sql.identifier(t.issuedBy.name)} is not null and ${sql.identifier(t.counterpartySnapshot.name)} is not null and ${sql.identifier(t.issuerSnapshot.name)} is not null)`,
     ),
     check('documents_draft_check', sql`${sql.identifier(t.status.name)} <> 'draft' or (${sql.identifier(t.number.name)} is null and ${sql.identifier(t.issuedAt.name)} is null)`),
-    // ADR-003 §24 "Основни индекси".
     index('documents_company_id_vat_period_idx').on(t.companyId, t.vatPeriod),
     index('documents_company_id_accounting_period_idx').on(t.companyId, t.accountingPeriod),
     index('documents_company_id_status_idx').on(t.companyId, t.status),
@@ -171,9 +170,9 @@ export const documents = app.table(
   ],
 );
 
-// "Ред на документ" (ADR-003 §7): the VAT treatment is on the line only; the sum of the line in cents leads, the
-// quantity and the price of a unit are numeric(18,4) (ADR-003 §1). `category_id`, `posting_rule_id` and `vehicle_id`
-// get their foreign keys with the tables they point to (M3, M4).
+// A line of a document: the VAT treatment is on the line only; the sum of the line in cents leads, the quantity and the
+// price of a unit are numeric(18,4). `category_id`, `posting_rule_id` and `vehicle_id` get their foreign keys when the
+// tables they point to come.
 export const documentLines = app.table(
   'document_lines',
   {
@@ -204,5 +203,35 @@ export const documentLines = app.table(
     check('document_lines_line_no_check', sql`${sql.identifier(t.lineNo.name)} >= 1`),
     check('document_lines_unit_code_check', oneOf(t.unitCode, UNITS.map((u) => u.code))),
     check('document_lines_rate_bp_check', sql`${sql.identifier(t.rateBp.name)} between 0 and 10000`),
+  ],
+);
+
+// The right to a tax credit a treatment gives; `none` for every sale.
+export const VAT_CREDITS = ['full', 'none', 'partial'] as const;
+export type VatCredit = (typeof VAT_CREDITS)[number];
+
+// A VAT treatment: the rate, the ground printed on the document and where the line goes in the
+// VAT return. `rate_bp` is in basis points, empty when the document carries no rate (without VAT or exempt) and 0 for a
+// zero rate. `cells` holds the cell of the base (`base`) and of the tax (`vat`) of the return (ППЗДДС, Приложение 13);
+// an empty object: the line writes nothing in the VAT return. `saft_tax_code` stays empty until the export of SAF-T.
+export const vatTreatments = app.table(
+  'vat_treatments',
+  {
+    ...referenceColumns(),
+    title: text('title').notNull(),
+    legalBasis: text('legal_basis'),
+    rateBp: integer('rate_bp'),
+    credit: text('credit', { enum: VAT_CREDITS }).notNull(),
+    cells: jsonb('cells').notNull(),
+    requiresProtocol117: boolean('requires_protocol_117').notNull(),
+    requiresVatNumber: boolean('requires_vat_number').notNull(),
+    viesKind: text('vies_kind', { enum: VIES_KINDS }),
+    saftTaxCode: text('saft_tax_code'),
+  },
+  (t) => [
+    check('vat_treatments_rate_bp_check', sql`${sql.identifier(t.rateBp.name)} between 0 and 10000`),
+    check('vat_treatments_credit_check', oneOf(t.credit, VAT_CREDITS)),
+    check('vat_treatments_cells_check', sql`jsonb_typeof(${sql.identifier(t.cells.name)}) = 'object'`),
+    check('vat_treatments_vies_kind_check', oneOf(t.viesKind, VIES_KINDS)),
   ],
 );

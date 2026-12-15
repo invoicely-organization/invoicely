@@ -6,7 +6,7 @@ interface CheckboxProps extends Omit<React.ComponentProps<'input'>, 'type'> {
   readonly label: React.ReactNode;
 }
 
-// A yes-or-no setting of a form (INV-86: „Има служители“): the box of the browser in the colour of the theme (orange
+// A yes-or-no setting of a form („Има служители“): the box of the browser in the colour of the theme (orange
 // when it is on, the token `primary`), with its text in one <label>, so a click on the text switches it too. The focus
 // outline of the theme (the token `ring`) is around the box: an outline, not a box-shadow ring, which a browser may not
 // draw on its own box. The prototype has no own box, so the one of the browser stays.

@@ -3,8 +3,8 @@ import { Logo } from '../../components/logo';
 import { t } from '../../i18n/t';
 
 // The frame of "Вход" and "Създай профил", as in the prototype (its guest header): on the grey canvas, top left, only
-// the logo, without a menu and an avatar; under it the screen, in the middle (INV-211 К10). The rows of the frame are
-// those of the frame after the login (screens/app-layout), so the logo stays in its place after "Вход". INV-217 К8: the
+// the logo, without a menu and an avatar; under it the screen, in the middle. The rows of the frame are
+// those of the frame after the login (screens/app-layout), so the logo stays in its place after "Вход". The
 // logo is the shared Logo of the frame after the login (the white pill with the two squares and "Invoicely"); here it
 // is not a link.
 export function GuestLayout() {

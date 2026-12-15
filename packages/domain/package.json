@@ -5,11 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./calendar": "./src/calendar/index.ts",
-    "./checks": "./src/checks/index.ts",
     "./vat": "./src/vat/index.ts",
-    "./money": "./src/money/index.ts",
-    "./tasks": "./src/tasks/index.ts"
+    "./money": "./src/money/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

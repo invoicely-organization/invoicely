@@ -1,5 +1,4 @@
-// The OpenAPI document of the API, built from the route registry (INV-106 "Какво правим" т. 2). Orval reads it and
-// generates the client of apps/web (ADR-001 §1, §4).
+// The OpenAPI document of the API, built from the route registry. Orval reads it and generates the client of apps/web.
 import { z } from 'zod';
 import { ANY_4XX_ERRORS, ERROR_STATUS, EVERY_ROUTE_ERRORS, apiErrorSchema, type ErrorCode } from '../src/api/errors.ts';
 import { type ApiRoute, fullPath, successStatus } from '../src/api/route.ts';
@@ -48,7 +47,7 @@ function parameters(route: ApiRoute): Json[] {
     }
   }
   if (route.idempotencyKey) {
-    // ADR-001 §11, ADR-002 §8: required, so the generated function is not called without it (К2).
+    // Required, so the generated function is not called without it.
     out.push({
       name: 'Idempotency-Key',
       in: 'header',
@@ -62,15 +61,15 @@ function parameters(route: ApiRoute): Json[] {
 
 function responses(route: ApiRoute): JsonObject {
   const status = successStatus(route);
-  // A 204 has no body (INV-135 DELETE /company-memory/{memoryId}), so it has no content.
+  // A 204 has no body, so it has no content.
   const out: JsonObject = {
     [String(status)]:
       status === 204
         ? { description: 'Успех, без тяло' }
         : { description: 'Успех', content: { 'application/json': { schema: jsonSchema(route.response, 'output') } } },
   };
-  // The codes of the route and those of every route (login, database, unknown error; INV-188 К5), each once. A code
-  // that answers with any 4xx goes under the OpenAPI 3.1 range key "4XX" (INV-193 К2).
+  // The codes of the route and those of every route (login, database, unknown error), each once. A code
+  // that answers with any 4xx goes under the OpenAPI 3.1 range key "4XX".
   const codes = [...new Set([...route.errors, ...EVERY_ROUTE_ERRORS])];
   const byStatus = new Map<number, ErrorCode[]>();
   for (const code of codes.filter((c) => !ANY_4XX_ERRORS.includes(c))) {

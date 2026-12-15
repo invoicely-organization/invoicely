@@ -1,5 +1,5 @@
 // The notifications as the screens call them: `toast(text)`, `toast.success(text)`, `toast.error(text)`. The library
-// (sonner, behind ./sonner) is not in the first load of the app (ADR-001 §15): it is asked for when the app starts
+// (sonner, behind ./sonner) is not in the first load of the app: it is asked for when the app starts
 // (<Toaster /> of app/app.tsx) and a call here waits for it, so a notification is shown as soon as the file is there.
 type Sonner = (typeof import('./sonner'))['toast'];
 

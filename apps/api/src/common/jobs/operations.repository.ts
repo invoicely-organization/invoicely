@@ -2,7 +2,7 @@ import type { JobProgress, JobStatus } from '@invoicely/shared';
 import type { QueryResultRow } from 'pg';
 import type { OperationError } from './operations.js';
 
-// The queries of common/jobs on its table operations (ADR-011 infrastructure; ADR-003 §19), private to common/jobs. A
+// The queries of common/jobs on its table operations, private to common/jobs. A
 // transaction of one company: RLS shows only that company (a user with an access to it, or the system).
 export interface OperationTx {
   readonly companyId: string;
@@ -18,18 +18,7 @@ export interface OperationRow {
   readonly error: OperationError | null;
 }
 
-// The operation of `kind` of the company that is queued or running now, else null.
-export async function activeOperationId(tx: OperationTx, kind: string): Promise<string | null> {
-  const rows = await tx.query<{ id: string }>(
-    `select id::text as id from app.operations
-      where company_id = $1 and kind = $2 and status in ('queued', 'running')
-      order by created_at limit 1`,
-    [tx.companyId, kind],
-  );
-  return rows[0]?.id ?? null;
-}
-
-// A new queued operation; false when one of its kind is already queued or running (operations_one_refresh_key).
+// A new queued operation; false when its id is already there.
 export async function insertOperation(
   tx: OperationTx,
   op: { readonly id: string; readonly kind: string; readonly requestedBy: string | null; readonly at: Date },
@@ -83,7 +72,7 @@ export async function findOperation(tx: OperationTx, id: string): Promise<Operat
   return rows[0] ?? null;
 }
 
-// Whether the user of the transaction has an access to its company (app.accessible_company_ids, ADR-004): the answer is
+// Whether the user of the transaction has an access to its company (app.accessible_company_ids): the answer is
 // then 403, the same for a foreign and for a missing company.
 export async function companyAccessible(tx: OperationTx): Promise<boolean> {
   const rows = await tx.query<{ ok: boolean }>('select $1::uuid in (select app.accessible_company_ids()) as ok', [tx.companyId]);
