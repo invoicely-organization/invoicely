@@ -1,6 +1,4 @@
-import { Link } from '@tanstack/react-router';
 import { useMembers, usePendingInvitations } from '../../services/team';
-import { currentWorkspace, useMe } from '../../services/workspaces';
 import { InvitationCancelButton } from '../../fragments/team/invitation-cancel-button';
 import { MemberRemoveButton } from '../../fragments/team/member-remove-button';
 import { TeamInviteForm } from '../../fragments/team/team-invite-form';
@@ -16,7 +14,7 @@ import { t } from '../../i18n/t';
 const LIST = 'flex flex-col divide-y overflow-hidden rounded-3xl bg-card';
 const ROW = 'flex flex-wrap items-center gap-3 px-card py-4';
 
-// The members with name and email ("създал кантората" next to the creator, "Премахни" where the api allows it), and
+// The members with name and email ("създал пространството" next to the creator, "Премахни" where the api allows it), and
 // under them the pending invitations with "Отмени".
 function Team({ workspaceId }: { readonly workspaceId: string }) {
   const members = useMembers(workspaceId);
@@ -85,30 +83,13 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
   );
 }
 
-// The screen "Екип" at /workspace/team, reached from "Кантора". The workspace is the one of GET /me; loading and error
-// are the usual states of a screen.
-export function TeamScreen() {
-  const me = useMe();
-  const workspaceId = currentWorkspace(me.data)?.id;
-
-  let body;
-  if (me.isError || (me.data !== undefined && workspaceId === undefined)) {
-    body = <PageState kind="error" title={t('teamScreen.loadError')} onRetry={() => void me.refetch()} />;
-  } else if (workspaceId === undefined) {
-    body = <PageState kind="loading" />;
-  } else {
-    body = <Team key={workspaceId} workspaceId={workspaceId} />;
-  }
-
+// „Хора и достъп“ (/w/$workspaceId/people, at the bottom of the sidebar): today's members, pending invitations and
+// „Покани“ of the workspace. Loading and error are the usual states of a screen.
+export function TeamScreen({ workspaceId }: { readonly workspaceId: string }) {
   return (
     <section className="flex flex-col gap-6">
-      {/* The start of the screen is PageHeader, as on „Кантора“: the link back to it, the title, the line. */}
-      <PageHeader
-        back={<Link to="/workspace">{t('teamScreen.toWorkspace')}</Link>}
-        title={t('teamScreen.title')}
-        description={t('teamScreen.explanation')}
-      />
-      {body}
+      <PageHeader title={t('teamScreen.title')} description={t('teamScreen.explanation')} />
+      <Team key={workspaceId} workspaceId={workspaceId} />
     </section>
   );
 }

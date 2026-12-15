@@ -1,11 +1,49 @@
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 import { appRoute } from './app';
 
-// "/workspace": the screen "Кантора": the name of the workspace of the user (workspaceId comes
-// from GET /me). Loaded when the address is first opened, not with the shell (the initial load is the
-// shell, the login and the list of the companies, within its budget).
-export const workspaceRoute = createRoute({
+// The screens of a workspace, under /w/$workspaceId: the workspace the frame shows comes from the address, so a reload
+// keeps it. Each screen is loaded when its address is first opened, not with the frame.
+const WorkspaceHomeScreen = lazyRouteComponent(() => import('../../screens/workspace-home/workspace-home-screen'), 'WorkspaceHomeScreen');
+const TeamScreen = lazyRouteComponent(() => import('../../screens/team/team-screen'), 'TeamScreen');
+const WorkspaceScreen = lazyRouteComponent(() => import('../../screens/workspace/workspace-screen'), 'WorkspaceScreen');
+const CompanyNewScreen = lazyRouteComponent(() => import('../../screens/company-new/company-new-screen'), 'CompanyNewScreen');
+
+// "/w/$workspaceId": the companies the user sees in the workspace.
+export const workspaceHomeRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: 'workspace',
-  component: lazyRouteComponent(() => import('../../screens/workspace/workspace-screen'), 'WorkspaceScreen'),
+  path: 'w/$workspaceId',
+  component: function WorkspaceHomeRoute() {
+    const { workspaceId } = workspaceHomeRoute.useParams();
+    return <WorkspaceHomeScreen key={workspaceId} workspaceId={workspaceId} />;
+  },
+});
+
+// "/w/$workspaceId/people": „Хора и достъп“.
+export const workspacePeopleRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'w/$workspaceId/people',
+  component: function WorkspacePeopleRoute() {
+    const { workspaceId } = workspacePeopleRoute.useParams();
+    return <TeamScreen key={workspaceId} workspaceId={workspaceId} />;
+  },
+});
+
+// "/w/$workspaceId/settings": „Пространството“, its name.
+export const workspaceSettingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'w/$workspaceId/settings',
+  component: function WorkspaceSettingsRoute() {
+    const { workspaceId } = workspaceSettingsRoute.useParams();
+    return <WorkspaceScreen key={workspaceId} workspaceId={workspaceId} />;
+  },
+});
+
+// "/w/$workspaceId/companies/new": „Добави фирма“ („+“ next to „Фирми“ in the sidebar).
+export const companyNewRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'w/$workspaceId/companies/new',
+  component: function CompanyNewRoute() {
+    const { workspaceId } = companyNewRoute.useParams();
+    return <CompanyNewScreen key={workspaceId} workspaceId={workspaceId} />;
+  },
 });
