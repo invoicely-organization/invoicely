@@ -14,7 +14,7 @@ import { t } from '../../i18n/t';
 const LIST = 'flex flex-col divide-y overflow-hidden rounded-3xl bg-card';
 const ROW = 'flex flex-wrap items-center gap-3 px-card py-4';
 
-// The members with name and email ("създал пространството" next to the creator, "Премахни" where the api allows it), and
+// The members with name and email ("ти" next to the user himself, "Премахни" where the api allows it), and
 // under them the pending invitations with "Отмени".
 function Team({ workspaceId }: { readonly workspaceId: string }) {
   const members = useMembers(workspaceId);
@@ -55,7 +55,7 @@ function Team({ workspaceId }: { readonly workspaceId: string }) {
                 <span className="font-semibold">{m.fullName}</span>
                 <span className="truncate text-sm text-muted-foreground">{m.email}</span>
               </div>
-              {m.isCreator && <Badge variant="secondary">{t('teamScreen.creator')}</Badge>}
+              {m.isSelf && <Badge variant="secondary">{t('teamScreen.self')}</Badge>}
               {m.canRemove && <MemberRemoveButton workspaceId={workspaceId} member={m} />}
             </li>
           ))}

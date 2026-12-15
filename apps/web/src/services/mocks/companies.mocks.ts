@@ -27,7 +27,6 @@ function company(id: string, workspaceId: string): Company {
     registeredOn: null,
     startDateLocked: false,
     version: 1,
-    role: 'accountant',
     updatedAt: '2026-11-30T08:00:00Z',
     updatedBy: { id: MOCK_USER.id, fullName: MOCK_USER.fullName },
   };

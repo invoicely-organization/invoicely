@@ -58,14 +58,14 @@ export const ERROR_CODES = [
   'COUNTERPARTY_EXISTS',
   'VAT_NUMBER_MISSING',
   'VIES_UNAVAILABLE',
-  // The workspace, its members and invitations, and its companies. The ЕИК is already a company of the workspace (with `details.companyId`); the invited one is already in the team; he works in another
-  // workspace; the invitation is used, cancelled or expired; the last member, or the creator with other members, does
-  // not leave.
+  // The workspace, its members and invitations, and its companies. The ЕИК is already a company of the workspace (with
+  // `details.companyId`); the invited one is already a member; the invitation is used, cancelled or expired; a member
+  // does not remove himself; the change would leave the workspace without a member with all companies.
   'COMPANY_ALREADY_IN_WORKSPACE',
   'ALREADY_MEMBER',
-  'ALREADY_IN_WORKSPACE',
   'INVITATION_UNAVAILABLE',
   'CANNOT_LEAVE',
+  'LAST_ALL_COMPANIES_MEMBER',
   // The sales invoices. The invoice is issued already and is not changed or issued again; the
   // document is not issued, so it has no PDF; the date of issue is before the one of the last number of the sequence;
   // the counterparty or the company lacks data an invoice carries (with `details.missingFields`).
@@ -104,9 +104,9 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   COUNTERPARTY_EXISTS: 409,
   COMPANY_ALREADY_IN_WORKSPACE: 409,
   ALREADY_MEMBER: 409,
-  ALREADY_IN_WORKSPACE: 409,
   INVITATION_UNAVAILABLE: 409,
   CANNOT_LEAVE: 409,
+  LAST_ALL_COMPANIES_MEMBER: 409,
   ALREADY_ISSUED: 409,
   NOT_ISSUED: 409,
   DOCUMENT_VOID: 422,

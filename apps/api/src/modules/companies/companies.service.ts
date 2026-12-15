@@ -14,7 +14,7 @@ import { Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { ViesClient } from '../../common/registry/index.js';
-import { type CompanyAccessRole, noCompanyAccess, noWorkspaceAccess, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
+import { noCompanyAccess, noWorkspaceAccess, WorkspacesService, workspacesQueries } from '../workspaces/index.js';
 import { listInWorkspace } from './companies.queries.js';
 import { companyList } from './company-list.js';
 import { CompanyRecords } from './companies.records.js';
@@ -44,12 +44,12 @@ function alreadyInWorkspace(companyId: string): AppError {
   return new AppError({
     code: 'COMPANY_ALREADY_IN_WORKSPACE',
     status: 409,
-    message: 'Фирмата вече е в кантората',
+    message: 'Фирмата вече е в пространството',
     details: { companyId },
   });
 }
 
-function view(row: repository.CompanyRow, role: CompanyAccessRole | null, startDateLocked: boolean): CompanyView {
+function view(row: repository.CompanyRow, startDateLocked: boolean): CompanyView {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
@@ -70,7 +70,6 @@ function view(row: repository.CompanyRow, role: CompanyAccessRole | null, startD
     registeredOn: row.registeredOn,
     startDateLocked,
     version: row.version,
-    role,
     updatedAt: row.updatedAt.toISOString(),
     updatedBy: { id: row.updatedById, fullName: row.updatedByName ?? '' },
   };
@@ -119,15 +118,16 @@ export class CompaniesService {
     private readonly records: CompanyRecords,
   ) {}
 
-  // POST /workspaces/{workspaceId}/companies: in one transaction the company and the accesses of the
-  // creator and every member. The ЕИК once in the workspace (409 with the company); the same key and body return
-  // the first answer. Only a member of the workspace creates (403).
+  // POST /workspaces/{workspaceId}/companies: in one transaction the company and the accesses the access rule gives
+  // (every member with all companies). The ЕИК once in the workspace (409 with the company); the same key and body
+  // return the first answer. Only a member with all companies creates (403).
   async create(user: AuthUser, workspaceId: string, input: NewCompany, key: string): Promise<unknown> {
     checkFields(input.eik, input);
     const at = this.clock.now();
     checkStart({ startDate: input.startDate, registeredOn: input.registeredOn, today: sofiaDate(at) });
     return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
-      await this.workspaces.assertMember(tx, workspaceId);
+      const id = uuidV7(at.getTime());
+      const access = await this.workspaces.newCompanyAccess(tx, user, workspaceId, id);
       const action = `POST /workspaces/${workspaceId}/companies`;
       return withIdempotency(tx, { key, action, body: input, at }, 201, async () => {
         await repository.lockEik(tx, workspaceId, input.eik);
@@ -135,14 +135,13 @@ export class CompaniesService {
         if (existing !== null) {
           throw alreadyInWorkspace(existing);
         }
-        const id = uuidV7(at.getTime());
         // The rows of the new company and their audit are in its context.
         await tx.enterCompany(id);
         await repository.insertCompany(tx, { ...input, id, workspaceId, at });
-        await this.workspaces.grantAccessToNewCompany(tx, { id, workspaceId }, at);
+        await access.grant(at);
         const row = await repository.findCompany(tx, id);
         if (row === null) throw noCompanyAccess();
-        return view(row, 'accountant', false);
+        return view(row, false);
       });
     });
   }
@@ -159,12 +158,12 @@ export class CompaniesService {
     });
   }
 
-  // GET /companies/{companyId}: the company with the role of the user in it; the guard checked the access.
+  // GET /companies/{companyId}: the company; the guard checked the access.
   async get(user: AuthUser, companyId: string): Promise<CompanyView> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const row = await repository.findCompany(tx, companyId);
       if (row === null) throw noCompanyAccess();
-      return view(row, await workspacesQueries.companyRole(tx, companyId), await this.records.exist(tx));
+      return view(row, await this.records.exist(tx));
     });
   }
 
@@ -190,16 +189,15 @@ export class CompaniesService {
       const updated = await repository.updateCompany(tx, { ...change, at });
       const row = await repository.findCompany(tx, companyId);
       if (row === null) throw noCompanyAccess();
-      const role = await workspacesQueries.companyRole(tx, companyId);
       if (!updated) {
         throw new AppError({
           code: 'VERSION_CONFLICT',
           status: 409,
           message: 'Фирмата е променена от друг. Твоите промени не са записани.',
-          details: { current: view(row, role, hasRecords) },
+          details: { current: view(row, hasRecords) },
         });
       }
-      return view(row, role, hasRecords);
+      return view(row, hasRecords);
     });
   }
 

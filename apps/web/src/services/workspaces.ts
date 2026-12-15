@@ -19,16 +19,15 @@ export function useMe() {
 }
 
 // The one place that decides from GET /me whether the user manages a workspace: sees „Хора и достъп“ and
-// „Пространството“, and adds companies with „+“. Today every member GET /me lists has all the companies of the
-// workspace (both roles); with ADR-0002 this becomes `workspace.allCompanies`.
+// „Пространството“, and adds companies with „+“. A member with all companies manages it (ADR-0002); the api decides
+// the same again.
 export function managesWorkspace(workspace: MeWorkspace): boolean {
-  return workspace.role === 'workspace_owner' || workspace.role === 'accountant';
+  return workspace.allCompanies;
 }
 
 // Whether the user created the workspace, only for „Твоето пространство“ or „Поканен си“; it gives no rights.
-// Today the creator is the member `workspace_owner`.
 export function isOwnWorkspace(workspace: MeWorkspace): boolean {
-  return workspace.role === 'workspace_owner';
+  return workspace.own;
 }
 
 export function useWorkspace(workspaceId: string | undefined) {

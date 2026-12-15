@@ -16,10 +16,10 @@ interface InvitationScreenProps {
 type Session = 'checking' | 'none' | 'present';
 
 // "/invitations/{token}", the link of an invitation: without a login, the login or the registration (which
-// leads back here after the confirmation); with a login, the acceptance, then the workspace on "/". A refusal stays on
-// the page with its text and the two ways out: "Изход" (to come back with the invited email) and "Към началото". The
-// page is outside the frame of the app: the frame asks GET /me, which would give a user without a workspace one of his
-// own. It looks like the login screen: one card on the grey canvas.
+// leads back here after the confirmation); with a login, the acceptance, then the workspace he joined. A refusal stays
+// on the page with its text and the two ways out: "Изход" (to come back with the invited email) and "Към началото". The
+// page is outside the frame of the app, so the acceptance is the first request of a new user. It looks like the login
+// screen: one card on the grey canvas.
 export function InvitationScreen({ token }: InvitationScreenProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -37,11 +37,14 @@ export function InvitationScreen({ token }: InvitationScreenProps) {
     };
   }, []);
 
-  const accepted = useCallback(() => {
-    // The user is now in the workspace of the invitation: what was cached about him is stale.
-    queryClient.clear();
-    router.history.replace('/');
-  }, [queryClient, router]);
+  const accepted = useCallback(
+    (workspaceId: string) => {
+      // The user is now in the workspace of the invitation: what was cached about him is stale.
+      queryClient.clear();
+      router.history.replace(`/w/${workspaceId}`);
+    },
+    [queryClient, router],
+  );
 
   const onRefused = useCallback(() => setRefused(true), []);
 

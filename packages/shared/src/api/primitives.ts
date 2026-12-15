@@ -50,7 +50,7 @@ export const updatedBySchema = z.object({ id: uuidSchema, fullName: z.string() }
 export const companyParamsSchema = z.object({ companyId: uuidSchema });
 
 // The path parameter of every route under /workspaces/{workspaceId}.
-export const workspaceParamsSchema = z.object({ workspaceId: z.uuid({ error: 'Невалидна кантора' }) });
+export const workspaceParamsSchema = z.object({ workspaceId: z.uuid({ error: 'Невалидно пространство' }) });
 
 // The cursor of the next page; null on the last page.
 export const nextCursorSchema = z.string().nullable();

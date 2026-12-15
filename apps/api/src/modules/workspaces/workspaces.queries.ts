@@ -1,16 +1,6 @@
-import type { CompanyAccessRole } from '@invoicely/db/workspaces';
-
-export type { CompanyAccessRole };
-import { COMPANY_ROLE_SQL, type CompanyTx, type WorkspaceReadTx, type WorkspaceTx } from '../../common/db/index.js';
+import type { CompanyTx, WorkspaceReadTx, WorkspaceTx } from '../../common/db/index.js';
 
 // The read-only queries of module workspaces for other modules (ADR-0004): ready objects, not rows of its tables.
-
-// The role of the user of the transaction in one company: his active access (ADR-0002); null without
-// one.
-export async function companyRole(tx: WorkspaceTx | CompanyTx, companyId: string): Promise<CompanyAccessRole | null> {
-  const rows = await tx.query<{ role: CompanyAccessRole }>(COMPANY_ROLE_SQL, [companyId, tx.userId]);
-  return rows[0]?.role ?? null;
-}
 
 // The ids of the companies the user of the transaction has an active access to.
 export async function accessibleCompanyIds(tx: WorkspaceReadTx): Promise<ReadonlySet<string>> {
@@ -30,11 +20,10 @@ export async function userName(tx: CompanyTx, userId: string): Promise<string | 
   return rows[0]?.fullName ?? null;
 }
 
-// Whether the user of the transaction is a member of the open workspace.
+// Whether the user of the transaction is a member of the workspace.
 export async function isMember(tx: WorkspaceTx | WorkspaceReadTx, workspaceId: string): Promise<boolean> {
   const rows = await tx.query<{ id: string }>(
-    `select w.id::text as id from app.workspaces w join app.workspace_members m on m.workspace_id = w.id
-      where w.id = $1 and m.user_id = $2 and w.closed_at is null`,
+    'select m.id::text as id from app.workspace_members m where m.workspace_id = $1 and m.user_id = $2',
     [workspaceId, tx.userId],
   );
   return rows.length === 1;

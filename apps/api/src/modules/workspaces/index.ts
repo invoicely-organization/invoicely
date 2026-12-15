@@ -1,5 +1,5 @@
-// The access guard only says which access a request asks for; the role is read in the transaction of the work, not in
-// one of its own, so the check and the work see the same data.
+// The access guard only says which access a request asks for; the access is read in the transaction of the work, not
+// in one of its own, so the check and the work see the same data.
 export { WorkspacesModule } from './workspaces.module.js';
 export { WorkspacesService } from './workspaces.service.js';
 export { CompanyAccessGuard } from './company-access.guard.js';
@@ -12,6 +12,6 @@ export type {
   InvitationView,
   Me,
   MemberView,
+  NewCompanyAccess,
   WorkspaceView,
 } from './workspaces.service.js';
-export type { CompanyAccessRole } from './workspaces.queries.js';

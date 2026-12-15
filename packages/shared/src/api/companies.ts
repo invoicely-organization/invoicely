@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { COMPANY_ACCESS_ROLES } from '../enums.ts';
 import { isValidEik } from './eik.ts';
 import {
   emptyAsNull,
@@ -103,8 +102,6 @@ export const companySchema = z.object({
   // The company has records, so its start date does not change.
   startDateLocked: z.boolean(),
   version: z.int(),
-  // The role of the user in the company; null for a member of the workspace without an access of his own.
-  role: z.enum(COMPANY_ACCESS_ROLES).nullable(),
   updatedAt: momentSchema,
   updatedBy: updatedBySchema,
 });

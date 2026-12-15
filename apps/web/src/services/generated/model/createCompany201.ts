@@ -5,7 +5,6 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
-import type { CreateCompany201Role } from './createCompany201Role.ts';
 import type { CreateCompany201UpdatedBy } from './createCompany201UpdatedBy.ts';
 
 export type CreateCompany201 = {
@@ -43,7 +42,6 @@ export type CreateCompany201 = {
      * @maximum 9007199254740991
      */
   version: number;
-  role: CreateCompany201Role;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
   updatedAt: string;
   updatedBy: CreateCompany201UpdatedBy;
