@@ -2,6 +2,20 @@
 
 Accounting and invoicing for Bulgarian accountants. Screen texts are in Bulgarian, code names in English.
 
+## Where the truth is
+
+Several sessions work on this repo, often at the same time. Before acting on a decision or a status, check it against
+what is recorded now, not only against what this session remembers:
+
+1. `main`: `GLOSSARY.md`, `docs/adr/` and this file hold the decisions and rules.
+2. Linear: the spec and its tickets hold what work exists and how far it got.
+3. Memory: Yoan's preferences and pointers.
+4. This conversation: what Yoan said here.
+
+Read the conversation too. When it disagrees with what is recorded, the record may be stale or the conversation may hold
+a newer decision: say which, and ask Yoan before acting on either. A decision made in a session goes into `main` or
+Linear in the same session, so the next session finds it.
+
 ## Stack and layout
 
 pnpm monorepo, strict TypeScript, Node 22.
