@@ -1,5 +1,5 @@
 import { appRoute } from './app';
-import { companyNewRoute, companyRoute } from './company';
+import { bankAccountsRoute, companyRoute } from './company';
 import { counterpartiesRoute, counterpartyCardRoute, counterpartyNewRoute } from './counterparties';
 import { guestRoute } from './guest';
 import { indexRoute } from './index';
@@ -11,18 +11,19 @@ import { productsRoute } from './products';
 import { invoiceEditRoute, invoiceNewRoute, invoiceRoute, salesRoute } from './sales';
 import { registerRoute } from './register';
 import { rootRoute } from './root';
-import { workspaceRoute } from './workspace';
-import { workspaceTeamRoute } from './workspace-team';
+import { companyNewRoute, workspaceHomeRoute, workspacePeopleRoute, workspaceSettingsRoute } from './workspace';
 
 export const routeTree = rootRoute.addChildren([
   guestRoute.addChildren([loginRoute, registerRoute]),
   invitationRoute,
   appRoute.addChildren([
     indexRoute,
-    workspaceRoute,
-    workspaceTeamRoute,
+    workspaceHomeRoute,
+    workspacePeopleRoute,
+    workspaceSettingsRoute,
     companyNewRoute,
     companyRoute,
+    bankAccountsRoute,
     numberingRoute,
     counterpartiesRoute,
     counterpartyNewRoute,
