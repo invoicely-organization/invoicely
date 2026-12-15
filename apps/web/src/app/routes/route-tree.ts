@@ -1,3 +1,4 @@
+import { accessPrototypeRoute } from './access-prototype';
 import { appRoute } from './app';
 import { companyNewRoute, companyRoute } from './company';
 import { counterpartiesRoute, counterpartyCardRoute, counterpartyNewRoute } from './counterparties';
@@ -17,6 +18,7 @@ import { workspaceTeamRoute } from './workspace-team';
 export const routeTree = rootRoute.addChildren([
   guestRoute.addChildren([loginRoute, registerRoute]),
   invitationRoute,
+  accessPrototypeRoute,
   appRoute.addChildren([
     indexRoute,
     workspaceRoute,
