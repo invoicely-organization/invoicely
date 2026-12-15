@@ -3,6 +3,10 @@
 Accounting software for Bulgarian companies, run by their owners or their accountants. Screen texts are in Bulgarian,
 code names in English.
 
+Every screen works on a phone (375px wide) as well as on a desktop: no sideways scrolling except inside a wide table.
+A prototype shows each variant at phone width, a spec puts it in the acceptance criteria of every ticket with screens,
+and the agent checks each changed screen at phone width on staging before merging.
+
 ## What Invoicely is
 
 Invoicely is complete accounting software for Bulgarian companies that trade with Bulgarian, EU and other foreign
