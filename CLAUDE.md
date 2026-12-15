@@ -1,6 +1,41 @@
 # Invoicely
 
-Accounting and invoicing for Bulgarian accountants. Screen texts are in Bulgarian, code names in English.
+Accounting software for Bulgarian companies, run by their owners or their accountants. Screen texts are in Bulgarian,
+code names in English.
+
+## What Invoicely is
+
+Invoicely is complete accounting software for Bulgarian companies that trade with Bulgarian, EU and other foreign
+companies. A person runs their own companies, alone or with an accountant, from the invoice and the expense to the
+monthly and annual closing. Invoicely files everything the law requires with НАП and the other institutions (НОИ, НСИ,
+Търговски регистър, the municipality) and keeps the входящ номер as proof. It also runs the company's operations:
+employees, contracts, assets. For every cent it shows where it came from, where it went, to whom and why. Nobody needs
+another accounting program.
+
+Two kinds of customers: a person with their own companies, and an accounting office with many companies and colleagues.
+
+The areas of the finished product:
+
+- Login, companies and access.
+- Sales invoices, and structured e-invoices (mandatory between VAT-registered Bulgarian companies from 1.7.2028).
+- Expenses, from scanned documents and from received e-invoices.
+- Posting and the chart of accounts.
+- VAT: declaration, journals, VIES, protocols under ЗДДС art. 117, Intrastat.
+- Obligations, payments, bank and cash, with one calendar of deadlines.
+- Filing with the institutions: files, КЕП and power of attorney, входящ номер.
+- Company taxes: advance payments, withholding tax, tax on expenses, the annual return.
+- Reports and charts.
+- Monthly and annual closing: the annual financial statements and their publication, the НСИ report, inventory, archive.
+- SAF-T.
+- Employees, payroll and social insurance.
+- Contracts and recurring payments.
+- Fixed assets and local taxes.
+- Warehouse.
+
+Not in the goal for now: fiscal receipts (Наредба Н-18) and declaring beneficial owners.
+
+Which areas go into which release, and in what order, is only in Linear: one initiative per release, one project per
+sector (see `docs/agents/issue-tracker.md`).
 
 ## Where the truth is
 
