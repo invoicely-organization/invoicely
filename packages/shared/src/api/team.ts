@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { INVITATION_ROLES, WORKSPACE_MEMBER_ROLES } from '../enums.ts';
-import { emailSchema, momentSchema, REQUIRED_FIELD_MESSAGE, uuidSchema, workspaceParamsSchema } from './primitives.ts';
+import { emailSchema, momentSchema, uuidSchema, workspaceParamsSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
 // The members of a workspace and its invitations, described as the api answers.
@@ -9,9 +8,10 @@ export const memberSchema = z.object({
   userId: uuidSchema,
   fullName: z.string(),
   email: z.string(),
-  role: z.enum(WORKSPACE_MEMBER_ROLES),
-  // "създал кантората".
-  isCreator: z.boolean(),
+  // Every company of the workspace, also the future ones, and managing the workspace (ADR-0002).
+  allCompanies: z.boolean(),
+  // The member is the user himself: „(ти)“.
+  isSelf: z.boolean(),
   // The api says whether the user may remove this member; the screen only hides the button.
   canRemove: z.boolean(),
 });
@@ -21,7 +21,8 @@ export type Member = z.infer<typeof memberSchema>;
 export const invitationSchema = z.object({
   id: uuidSchema,
   email: z.string(),
-  role: z.enum(INVITATION_ROLES),
+  // The invitee joins with all companies; for now every invitation is one.
+  allCompanies: z.boolean(),
   expiresAt: momentSchema,
 });
 export type Invitation = z.infer<typeof invitationSchema>;
@@ -31,21 +32,12 @@ export type Invitation = z.infer<typeof invitationSchema>;
 export const createdInvitationSchema = invitationSchema.extend({ link: z.string() });
 export type CreatedInvitation = z.infer<typeof createdInvitationSchema>;
 
-export const acceptedInvitationSchema = z.object({ workspaceId: uuidSchema, role: z.enum(INVITATION_ROLES) });
+// The workspace he joined, to open it.
+export const acceptedInvitationSchema = z.object({ workspaceId: uuidSchema });
 export type AcceptedInvitation = z.infer<typeof acceptedInvitationSchema>;
 
-// The body of POST /invitations. The email is the one field of the screen; the owner of a company (role company_owner
-// with companyId) is invited only through the api.
-export const createInvitationSchema = z
-  .object({
-    email: emailSchema,
-    role: z.enum(INVITATION_ROLES, { error: 'Невалидна роля' }).default('accountant'),
-    companyId: z.uuid({ error: 'Невалидна фирма' }).optional(),
-  })
-  .refine((b) => b.role !== 'company_owner' || b.companyId !== undefined, {
-    path: ['companyId'],
-    error: REQUIRED_FIELD_MESSAGE,
-  });
+// The body of POST /invitations: the email of the invitee, who joins with all companies.
+export const createInvitationSchema = z.object({ email: emailSchema });
 export type CreateInvitationInput = z.input<typeof createInvitationSchema>;
 
 export const memberParamsSchema = workspaceParamsSchema.extend({ userId: z.uuid({ error: 'Невалиден член' }) });
@@ -68,8 +60,8 @@ export const listMembers = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
 } as const satisfies ApiRoute;
 
-// A removal, or leaving with one's own id. The last member and the creator with other members do not leave: 409
-// CANNOT_LEAVE.
+// The removal of another member, only by a member with all companies. Nobody removes himself (409 CANNOT_LEAVE), and the
+// last member with all companies stays (409 LAST_ALL_COMPANIES_MEMBER).
 export const removeMember = {
   name: 'removeMember',
   method: 'DELETE',
@@ -80,7 +72,7 @@ export const removeMember = {
   params: memberParamsSchema,
   response: z.undefined(),
   status: 204,
-  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'CANNOT_LEAVE'],
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'CANNOT_LEAVE', 'LAST_ALL_COMPANIES_MEMBER'],
 } as const satisfies ApiRoute;
 
 // The pending invitations. One page, without a cursor.
@@ -124,7 +116,7 @@ export const cancelInvitation = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND'],
 } as const satisfies ApiRoute;
 
-// The one who opens the link joins the workspace. The key is required as on every POST that creates a record; the
+// The one who opens the link joins the workspace and keeps his own. The key is required as on every POST that creates a record; the
 // repeat is safe without keeping the answer, because the invitation is used once.
 export const acceptInvitation = {
   name: 'acceptInvitation',
@@ -143,6 +135,5 @@ export const acceptInvitation = {
     'IDEMPOTENCY_KEY_REQUIRED',
     'INVITATION_UNAVAILABLE',
     'ALREADY_MEMBER',
-    'ALREADY_IN_WORKSPACE',
   ],
 } as const satisfies ApiRoute;

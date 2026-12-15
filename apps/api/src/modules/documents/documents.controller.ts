@@ -25,7 +25,7 @@ const PRODUCTS = 'companies/:companyId/products';
 const PRODUCT = `${PRODUCTS}/:productId`;
 
 // Thin handlers: check the input by the schemas of the registry, call DocumentsService, return its answer.
-// Every route needs an access to the company, and a change the role `accountant` (the guard; else 403).
+// Every route needs an access to the company (the guard; else 403).
 @Controller()
 @UseGuards(CompanyAccessGuard)
 export class DocumentsController {

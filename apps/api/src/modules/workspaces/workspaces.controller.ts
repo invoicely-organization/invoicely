@@ -35,8 +35,8 @@ export class WorkspacesController {
     private readonly daily: DailyWork,
   ) {}
 
-  // GET /api/v1/me: the user, his workspaces and his role in each; the first request after the registration creates
-  // the workspace. The first one of the day also starts the work of the day of the server; the answer does not wait
+  // GET /api/v1/me: the user and his workspaces, his own and those he was invited to; the first request creates his own
+  // workspace. The first one of the day also starts the work of the day of the server; the answer does not wait
   // for it.
   @Get('me')
   async me(@CurrentUser() user: AuthUser): Promise<MeResponse> {
@@ -64,7 +64,7 @@ export class WorkspacesController {
     return this.workspaces.rename(user, params.workspaceId, body);
   }
 
-  // GET /api/v1/workspaces/{workspaceId}/members ("Екип").
+  // GET /api/v1/workspaces/{workspaceId}/members.
   @Get('workspaces/:workspaceId/members')
   members(
     @CurrentUser() user: AuthUser,
@@ -73,7 +73,7 @@ export class WorkspacesController {
     return this.workspaces.members(user, params.workspaceId);
   }
 
-  // DELETE /api/v1/workspaces/{workspaceId}/members/{userId}: removal, or leaving with one's own id.
+  // DELETE /api/v1/workspaces/{workspaceId}/members/{userId}: removal of another member.
   @Delete('workspaces/:workspaceId/members/:userId')
   @HttpCode(204)
   removeMember(
@@ -102,12 +102,7 @@ export class WorkspacesController {
   ): Promise<CreatedInvitation> {
     // Every POST that creates a record carries an Idempotency-Key, so a repeated request creates nothing twice.
     const key = requireIdempotencyKey(idempotencyKey);
-    return this.workspaces.invite(
-      user,
-      params.workspaceId,
-      { email: body.email, role: body.role, companyId: body.companyId ?? null },
-      key,
-    );
+    return this.workspaces.invite(user, params.workspaceId, body.email, key);
   }
 
   // DELETE /api/v1/workspaces/{workspaceId}/invitations/{id}: „Отмени“.

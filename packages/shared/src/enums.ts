@@ -23,22 +23,6 @@ export type DocumentDirection = (typeof DOCUMENT_DIRECTIONS)[number];
 export const DOCUMENT_SOURCES = ['upload', 'issued', 'import'] as const;
 export type DocumentSource = (typeof DOCUMENT_SOURCES)[number];
 
-// The role of a member of a workspace, here so the schemas of the contract (GET /me, the members of a workspace) use
-// it.
-export const WORKSPACE_MEMBER_ROLES = ['workspace_owner', 'accountant'] as const;
-export type WorkspaceMemberRole = (typeof WORKSPACE_MEMBER_ROLES)[number];
-
-// The role of a user in one company: `accountant` works with the company, `company_owner` only views his own (after
-// v1). The table company_access keeps it.
-export const COMPANY_ACCESS_ROLES = ['accountant', 'company_owner'] as const;
-export type CompanyAccessRole = (typeof COMPANY_ACCESS_ROLES)[number];
-
-// The kind of an invitation: to the workspace (`accountant`, in v1 always with all companies and the
-// rights of the one who invites) or as the owner of exactly one company (`company_owner`). The table invitations
-// keeps it.
-export const INVITATION_ROLES = ['accountant', 'company_owner'] as const;
-export type InvitationRole = (typeof INVITATION_ROLES)[number];
-
 // The status of a document in the database. `draft` is the draft of an issued document; an issued document is `ready` with `issued_at` set.
 export const DOCUMENT_STATUSES = [
   'draft',

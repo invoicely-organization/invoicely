@@ -1,6 +1,6 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
-import { assertCompanyRole, COMPANY_ROLE_SQL, type CompanyAccessDemand, pendingCompanyAccess } from './company-access.js';
+import { assertCompanyAccess, COMPANY_ACCESS_SQL, type CompanyAccessDemand, pendingCompanyAccess } from './company-access.js';
 import { CompanyTx, type CompanyTxContext, SystemCompanyTx, SystemTx, WorkspaceReadTx } from './company-tx.js';
 import { WorkspaceTx, type WorkspaceTxContext } from './workspace-tx.js';
 
@@ -88,15 +88,15 @@ export class Database implements OnModuleDestroy {
                 set_config('app.actor_kind', 'user', true), set_config('app.request_id', $3, true)`,
         [context.userId, context.companyId, context.requestId ?? ''],
       );
-      // The role of the user is read here, with the setting of the workspace, in the transaction of the
+      // The access of the user is read here, with the setting of the workspace, in the transaction of the
       // work: a route under /companies/{companyId} goes to the database once. Without the access the work never starts.
       const demand = pendingCompanyAccess();
       if (demand !== null && demand.companyId === context.companyId && demand.userId === context.userId) {
-        const result = await client.query<{ role: string | null }>(
-          `select ${WORKSPACE_OF_COMPANY_SQL}, (${COMPANY_ROLE_SQL}) as role`,
+        const result = await client.query<{ access: boolean }>(
+          `select ${WORKSPACE_OF_COMPANY_SQL}, (${COMPANY_ACCESS_SQL}) as access`,
           [context.companyId, context.userId],
         );
-        assertCompanyRole(demand, result.rows[0]?.role ?? null);
+        assertCompanyAccess(demand, result.rows[0]?.access === true);
       } else {
         await client.query(`select ${WORKSPACE_OF_COMPANY_SQL}`, [context.companyId]);
         await this.readPendingAccess(client);
@@ -161,8 +161,8 @@ export class Database implements OnModuleDestroy {
   }
 
   private async readAccess(client: PoolClient, demand: CompanyAccessDemand): Promise<void> {
-    const result = await client.query<{ role: string }>(COMPANY_ROLE_SQL, [demand.companyId, demand.userId]);
-    assertCompanyRole(demand, result.rows[0]?.role ?? null);
+    const result = await client.query<{ exists: boolean }>(COMPANY_ACCESS_SQL, [demand.companyId, demand.userId]);
+    assertCompanyAccess(demand, result.rows[0]?.exists === true);
   }
 
   private async inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {

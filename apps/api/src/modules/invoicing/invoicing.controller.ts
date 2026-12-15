@@ -17,8 +17,7 @@ import { InvoicingService } from './invoicing.service.js';
 const LIST = 'companies/:companyId/sequences';
 
 // Thin handlers: check the input by the schemas of the registry, call InvoicingService, return its answer.
-// Every route needs an access to the company, and the setting of a start number the role `accountant` (the guard; else
-// 403).
+// Every route needs an access to the company (the guard; else 403).
 @Controller()
 @UseGuards(CompanyAccessGuard)
 export class InvoicingController {

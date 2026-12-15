@@ -140,20 +140,6 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "role": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "accountant",
-                            "company_owner"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -198,7 +184,6 @@
                     "registeredOn",
                     "startDateLocked",
                     "version",
-                    "role",
                     "updatedAt",
                     "updatedBy"
                   ],
@@ -402,20 +387,6 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "role": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "accountant",
-                            "company_owner"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -460,7 +431,6 @@
                     "registeredOn",
                     "startDateLocked",
                     "version",
-                    "role",
                     "updatedAt",
                     "updatedBy"
                   ],
@@ -8832,18 +8802,10 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    },
-                    "role": {
-                      "type": "string",
-                      "enum": [
-                        "accountant",
-                        "company_owner"
-                      ]
                     }
                   },
                   "required": [
-                    "workspaceId",
-                    "role"
+                    "workspaceId"
                   ],
                   "additionalProperties": false
                 }
@@ -8891,7 +8853,7 @@
             }
           },
           "409": {
-            "description": "INVITATION_UNAVAILABLE, ALREADY_MEMBER, ALREADY_IN_WORKSPACE",
+            "description": "INVITATION_UNAVAILABLE, ALREADY_MEMBER",
             "content": {
               "application/json": {
                 "schema": {
@@ -8973,18 +8935,28 @@
                           "name": {
                             "type": "string"
                           },
-                          "role": {
-                            "type": "string",
-                            "enum": [
-                              "workspace_owner",
-                              "accountant"
-                            ]
+                          "own": {
+                            "type": "boolean"
+                          },
+                          "creatorName": {
+                            "type": "string"
+                          },
+                          "allCompanies": {
+                            "type": "boolean"
+                          },
+                          "companyCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
                           "id",
                           "name",
-                          "role"
+                          "own",
+                          "creatorName",
+                          "allCompanies",
+                          "companyCount"
                         ],
                         "additionalProperties": false
                       }
@@ -9777,20 +9749,6 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "role": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "accountant",
-                            "company_owner"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -9835,7 +9793,6 @@
                     "registeredOn",
                     "startDateLocked",
                     "version",
-                    "role",
                     "updatedAt",
                     "updatedBy"
                   ],
@@ -10083,12 +10040,8 @@
                           "email": {
                             "type": "string"
                           },
-                          "role": {
-                            "type": "string",
-                            "enum": [
-                              "accountant",
-                              "company_owner"
-                            ]
+                          "allCompanies": {
+                            "type": "boolean"
                           },
                           "expiresAt": {
                             "type": "string",
@@ -10099,7 +10052,7 @@
                         "required": [
                           "id",
                           "email",
-                          "role",
+                          "allCompanies",
                           "expiresAt"
                         ],
                         "additionalProperties": false
@@ -10220,12 +10173,8 @@
                     "email": {
                       "type": "string"
                     },
-                    "role": {
-                      "type": "string",
-                      "enum": [
-                        "accountant",
-                        "company_owner"
-                      ]
+                    "allCompanies": {
+                      "type": "boolean"
                     },
                     "expiresAt": {
                       "type": "string",
@@ -10239,7 +10188,7 @@
                   "required": [
                     "id",
                     "email",
-                    "role",
+                    "allCompanies",
                     "expiresAt",
                     "link"
                   ],
@@ -10330,19 +10279,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 254
-                  },
-                  "role": {
-                    "default": "accountant",
-                    "type": "string",
-                    "enum": [
-                      "accountant",
-                      "company_owner"
-                    ]
-                  },
-                  "companyId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -10503,14 +10439,10 @@
                           "email": {
                             "type": "string"
                           },
-                          "role": {
-                            "type": "string",
-                            "enum": [
-                              "workspace_owner",
-                              "accountant"
-                            ]
+                          "allCompanies": {
+                            "type": "boolean"
                           },
-                          "isCreator": {
+                          "isSelf": {
                             "type": "boolean"
                           },
                           "canRemove": {
@@ -10521,8 +10453,8 @@
                           "userId",
                           "fullName",
                           "email",
-                          "role",
-                          "isCreator",
+                          "allCompanies",
+                          "isSelf",
                           "canRemove"
                         ],
                         "additionalProperties": false
@@ -10674,7 +10606,7 @@
             }
           },
           "409": {
-            "description": "CANNOT_LEAVE",
+            "description": "CANNOT_LEAVE, LAST_ALL_COMPANIES_MEMBER",
             "content": {
               "application/json": {
                 "schema": {

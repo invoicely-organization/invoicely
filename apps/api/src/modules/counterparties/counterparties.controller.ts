@@ -22,7 +22,7 @@ const LIST = 'companies/:companyId/counterparties';
 const ONE = `${LIST}/:counterpartyId`;
 
 // Thin handlers: check the input by the schemas of the registry, call CounterpartiesService, return its
-// answer. Every route needs an access to the company, and a change the role `accountant` (the guard; else 403).
+// answer. Every route needs an access to the company (the guard; else 403).
 @Controller()
 @UseGuards(CompanyAccessGuard)
 export class CounterpartiesController {
