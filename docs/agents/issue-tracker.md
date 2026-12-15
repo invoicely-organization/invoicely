@@ -26,12 +26,18 @@ reference the issue id (`INV-123: …`) so the GitHub integration links them.
 
 ## Projects and the initiative
 
-v1 work sits under one initiative, **Invoicely v1**. Each spec gets its own project under that initiative, and the
-spec's tickets go in the same project.
+v1 work sits under one initiative, **Invoicely v1**. Each **sector** of the product (e.g. „Вход, фирми и достъп“,
+„Фактура за продажба“) is one project under that initiative, ordered by priority, so Linear shows the whole product as a
+roadmap. A sector's spec and its tickets go in the sector's project. Linear is the only roadmap: no other roadmap tool.
 
-- **A new spec** (`/to-spec`): create its project first with `save_project` (`name` in Bulgarian, short, e.g.
-  „Фактура за продажба“; `addTeams: ["INV"]`; `addInitiatives: ["Invoicely v1"]`; `state: "planned"`), then create
-  the spec issue with `project` set to it. Create a project only when its spec exists, never ahead of time.
+- **The initiative's description** holds the product's end goal and the full list of sectors in priority order,
+  including those after v1. It is the one place the order lives.
+- **Sectors of v1**: a project per sector, created when the sector is named and prioritised with Yoan, empty until its
+  spec arrives (`save_project`: `name` in Bulgarian, short; `addTeams: ["INV"]`; `addInitiatives: ["Invoicely v1"]`;
+  `state: "backlog"`). Sectors after v1 stay a line in the description until they are next. Change the list or the
+  order only with Yoan.
+- **A new spec** (`/to-spec`): create the spec issue with `project` set to its sector's project, and move the project
+  to `state: "planned"`. If the sector has no project yet, create it as above first.
 - **Tickets of a spec** (`/to-tickets`): pass the spec's `project` on every ticket as well as `parentId`. Linear does
   not copy the project from the parent.
 - **Not in a project**: the closed Wayfinder map and its tickets, and issues from `/triage` until they belong to a
