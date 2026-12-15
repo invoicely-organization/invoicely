@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import {
   Check,
+  ChevronDown,
   ChevronsUpDown,
   LogOut,
   Menu,
@@ -83,7 +84,69 @@ const SECTIONS = [
 ] as const;
 
 // Where the sections of an open company stand: nested under it in the sidebar (A) or as tabs over the screen (A2).
-type SectionsAt = "side" | "top";
+type SectionsAt = "side" | "top" | "grown";
+
+// The finished product (CLAUDE.md „What Invoicely is“): every area as a section of a company, in groups. „on“ are the
+// screens of today; the others come with later sectors.
+const GROUPS: readonly { id: string; label: string; items: readonly { id: string; label: string; on?: boolean }[] }[] = [
+  { id: "sales", label: "Продажби", items: [{ id: "sales", label: "Фактури за продажба", on: true }, { id: "counterparties", label: "Контрагенти", on: true }, { id: "products", label: "Продукти и услуги", on: true }] },
+  { id: "expenses", label: "Разходи", items: [{ id: "expenses", label: "Разходи" }, { id: "e-invoices", label: "Получени е-фактури" }] },
+  { id: "money", label: "Пари", items: [{ id: "bank", label: "Банка и каса" }, { id: "payments", label: "Задължения и плащания" }, { id: "deadlines", label: "Календар на сроковете" }] },
+  { id: "tax", label: "Данъци", items: [{ id: "vat", label: "ДДС" }, { id: "vies", label: "VIES и Интрастат" }, { id: "company-tax", label: "Данъци на фирмата" }, { id: "filings", label: "Подадено в институциите" }] },
+  { id: "books", label: "Счетоводство", items: [{ id: "posting", label: "Осчетоводяване" }, { id: "accounts", label: "Сметкоплан" }, { id: "reports", label: "Отчети" }, { id: "closing", label: "Приключване" }, { id: "saft", label: "SAF-T" }] },
+  { id: "staff", label: "Хора и договори", items: [{ id: "payroll", label: "Служители и заплати" }, { id: "contracts", label: "Договори" }] },
+  { id: "assets", label: "Активи и склад", items: [{ id: "assets", label: "Дълготрайни активи" }, { id: "warehouse", label: "Склад" }] },
+  { id: "company", label: "Фирмата", items: [{ id: "data", label: "Данни на фирмата", on: true }, { id: "bank-accounts", label: "Банкови сметки", on: true }, { id: "numbering", label: "Номерация", on: true }] },
+];
+
+function sectionLabel(id: string): string | undefined {
+  return SECTIONS.find((s) => s.id === id)?.label ?? GROUPS.flatMap((g) => g.items).find((i) => i.id === id)?.label;
+}
+
+// The sections of the open company, nested under it in the sidebar. Today a flat list; grown, the groups of the finished
+// product, each folding, the one of the open section open.
+function CompanySectionsA({ grown, current, onSection }: { readonly grown: boolean; readonly current: string; readonly onSection: (id: string) => void }) {
+  const currentGroup = GROUPS.find((g) => g.items.some((i) => i.id === current))?.id;
+  const [open, setOpen] = useState<readonly string[]>(currentGroup === undefined ? [] : [currentGroup]);
+  const item = (id: string, label: string, on: boolean) => (
+    <button
+      key={id}
+      type="button"
+      onClick={() => onSection(id)}
+      className={cn(
+        "flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-secondary",
+        current === id ? "bg-primary-soft font-semibold text-primary-text" : "text-muted-foreground",
+      )}
+    >
+      {label}
+      {!on && <span className="text-2xs text-muted-foreground/70">по-късно</span>}
+    </button>
+  );
+  if (!grown) {
+    return <div className="ml-4 flex flex-col gap-0.5 border-l pl-2">{SECTIONS.map((s) => item(s.id, s.label, true))}</div>;
+  }
+  return (
+    <div className="ml-4 flex flex-col gap-0.5 border-l pl-2">
+      {GROUPS.map((g) => {
+        const isOpen = open.includes(g.id) || g.id === currentGroup;
+        return (
+          <div key={g.id} className="flex flex-col gap-0.5">
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setOpen(isOpen ? open.filter((x) => x !== g.id) : [...open, g.id])}
+              className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm font-semibold hover:bg-secondary"
+            >
+              {g.label}
+              <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
+            </button>
+            {isOpen && <div className="ml-2 flex flex-col gap-0.5">{g.items.map((i) => item(i.id, i.label, i.on === true))}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function VariantA({
   sectionsAt = "side",
@@ -369,26 +432,14 @@ function ShellA({
                   <FirmDot name={c.name} />
                   <span className="truncate">{c.name}</span>
                 </button>
-                {sectionsAt === "side" &&
+                {sectionsAt !== "top" &&
                   nav.screen === "company" &&
                   nav.company === c.id && (
-                    <div className="ml-4 flex flex-col gap-0.5 border-l pl-2">
-                      {SECTIONS.map((s) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => nav.go({ section: s.id })}
-                          className={cn(
-                            "rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-secondary",
-                            nav.section === s.id
-                              ? "bg-primary-soft font-semibold text-primary-text"
-                              : "text-muted-foreground",
-                          )}
-                        >
-                          {s.label}
-                        </button>
-                      ))}
-                    </div>
+                    <CompanySectionsA
+                      grown={sectionsAt === "grown"}
+                      current={nav.section}
+                      onSection={(section) => nav.go({ section })}
+                    />
                   )}
               </div>
             ))}
@@ -629,7 +680,7 @@ function CompanyA({
         title={
           tabs
             ? c.name
-            : (SECTIONS.find((s) => s.id === section)?.label ?? c.name)
+            : (sectionLabel(section) ?? c.name)
         }
         description={
           tabs ? `ЕИК ${c.eik} · ${c.city}` : `${c.name} · ЕИК ${c.eik}`
@@ -656,9 +707,9 @@ function CompanyA({
       )}
       <Card variant="dashed">
         <CardContent className="py-10 text-center text-muted-foreground">
-          Тук е екранът „{SECTIONS.find((s) => s.id === section)?.label}“ от
-          днес ({SECTIONS.find((s) => s.id === section)?.hint.toLowerCase()}), в
-          рамката на A.
+          {SECTIONS.some((s) => s.id === section)
+            ? `Тук е екранът „${sectionLabel(section) ?? ""}“ от днес, в рамката на A.`
+            : `„${sectionLabel(section) ?? ""}“ идва с по-късен сектор.`}
         </CardContent>
       </Card>
       <Card>
