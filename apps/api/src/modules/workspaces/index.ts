@@ -8,7 +8,9 @@ export * as workspacesQueries from './workspaces.queries.js';
 export type { MeResponse } from './workspaces.controller.js';
 export type {
   AcceptedInvitation,
+  CompanyPeopleView,
   CreatedInvitation,
+  InvitationCard,
   InvitationView,
   Me,
   MemberView,

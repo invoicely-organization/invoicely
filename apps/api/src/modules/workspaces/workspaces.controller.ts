@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import type { z } from 'zod';
-import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
+import { type AuthUser, CurrentUser, Public } from '../../common/auth/index.js';
 import { requireIdempotencyKey } from '../../common/idempotency/index.js';
 import { DailyWork } from '../../common/jobs/index.js';
 import {
@@ -16,6 +16,7 @@ import { ZodValidationPipe } from '../../common/validation/index.js';
 import {
   type AcceptedInvitation,
   type CreatedInvitation,
+  type InvitationCard,
   type InvitationView,
   type Me,
   type MemberView,
@@ -92,7 +93,8 @@ export class WorkspacesController {
     return this.workspaces.invitations(user, params.workspaceId);
   }
 
-  // POST /api/v1/workspaces/{workspaceId}/invitations with Idempotency-Key and { email } -> 201 with the link.
+  // POST /api/v1/workspaces/{workspaceId}/invitations with Idempotency-Key and { email, allCompanies, companyIds } ->
+  // 201 with the link.
   @Post('workspaces/:workspaceId/invitations')
   invite(
     @CurrentUser() user: AuthUser,
@@ -102,7 +104,7 @@ export class WorkspacesController {
   ): Promise<CreatedInvitation> {
     // Every POST that creates a record carries an Idempotency-Key, so a repeated request creates nothing twice.
     const key = requireIdempotencyKey(idempotencyKey);
-    return this.workspaces.invite(user, params.workspaceId, body.email, key);
+    return this.workspaces.invite(user, params.workspaceId, body, key);
   }
 
   // DELETE /api/v1/workspaces/{workspaceId}/invitations/{id}: „Отмени“.
@@ -113,6 +115,15 @@ export class WorkspacesController {
     @Param(new ZodValidationPipe(invitationParamsSchema)) params: z.infer<typeof invitationParamsSchema>,
   ): Promise<void> {
     return this.workspaces.cancelInvitation(user, params.workspaceId, params.id);
+  }
+
+  // GET /api/v1/invitations/{token}: the card of the link, before the login; the token is the access.
+  @Public()
+  @Get('invitations/:token')
+  invitationCard(
+    @Param(new ZodValidationPipe(invitationTokenParamsSchema)) params: z.infer<typeof invitationTokenParamsSchema>,
+  ): Promise<InvitationCard> {
+    return this.workspaces.invitationCard(params.token);
   }
 
   // POST /api/v1/invitations/{token}/accept.

@@ -1,8 +1,10 @@
-import type { WorkspaceTx } from '../../common/db/index.js';
-import type { Snapshot, SnapshotInvitation, SnapshotMember } from './access-rule.js';
+import type { SystemTx, WorkspaceReadTx, WorkspaceTx } from '../../common/db/index.js';
+import type { Scope, Snapshot, SnapshotInvitation, SnapshotMember } from './access-rule.js';
 
 // The queries of module workspaces on its tables, private to the module (ADR-0004). Every query runs in the transaction
-// of withWorkspaceTx, so RLS shows only the user himself and the workspaces he is a member of.
+// of withWorkspaceTx (or the read of the list of the companies), so RLS shows only what the access rule lets the user
+// see: a member with all companies all of his workspace, another member himself, his companies and the people with an
+// access to them.
 
 export interface UserRow {
   readonly id: string;
@@ -87,7 +89,7 @@ export async function memberWorkspaces(tx: WorkspaceTx): Promise<MemberWorkspace
 }
 
 // Whether the user is a member with all companies of a workspace he created: every user has one (ADR-0002).
-export async function hasOwnWorkspace(tx: WorkspaceTx): Promise<boolean> {
+export async function hasOwnWorkspace(tx: WorkspaceTx | WorkspaceReadTx): Promise<boolean> {
   const rows = await tx.query<{ found: boolean }>(
     `select exists (
        select 1 from app.workspace_members m join app.workspaces w on w.id = m.workspace_id
@@ -137,66 +139,69 @@ export async function renameWorkspace(
   return rows.length === 1;
 }
 
-// The team. -------------------------------------------------------------------------------------------------------
+// Members, invitations and accesses. ------------------------------------------------------------------------------
 
-export interface MemberRow extends SnapshotMember {
-  readonly fullName: string;
+function scopeOf(allCompanies: boolean, companyIds: readonly string[]): Scope {
+  return allCompanies ? 'all' : companyIds;
 }
 
-// The members of the workspace by the time they joined, each with his companies: „all“, or the companies of the
-// workspace he has an active access to. RLS shows the members only to a member.
-export async function listMembers(tx: WorkspaceTx, workspaceId: string): Promise<MemberRow[]> {
+// The members of the workspace as RLS shows them, by the time they joined, each with his companies: „all“, or the
+// companies of the workspace he has an active access to. A member with all companies sees every member; another one
+// sees his own row and, through the accesses of his companies, the people with an access to them (each with those
+// companies only).
+export async function listMembers(tx: WorkspaceTx | WorkspaceReadTx, workspaceId: string): Promise<SnapshotMember[]> {
   const rows = await tx.query<{ userId: string; fullName: string; email: string; allCompanies: boolean; companyIds: string[] }>(
-    `select m.user_id::text as "userId", u.full_name as "fullName", u.email, m.all_companies as "allCompanies",
-            array(select a.company_id::text from app.company_access a
-                   where a.user_id = m.user_id and a.revoked_at is null
-                     and app.company_workspace_id(a.company_id) = m.workspace_id
-                   order by a.company_id) as "companyIds"
-       from app.workspace_members m join app.users u on u.id = m.user_id
-      where m.workspace_id = $1
-      order by m.created_at, m.id`,
+    `with access as (
+       select a.user_id, array_agg(a.company_id::text order by a.company_id) as company_ids
+         from app.company_access a
+        where a.revoked_at is null and app.company_workspace_id(a.company_id) = $1
+        group by a.user_id
+     ), people as (
+       select m.user_id, m.all_companies, m.created_at, m.id from app.workspace_members m where m.workspace_id = $1
+       union all
+       select a.user_id, false, null, null from access a
+        where not exists (select 1 from app.workspace_members m where m.workspace_id = $1 and m.user_id = a.user_id)
+     )
+     select p.user_id::text as "userId", u.full_name as "fullName", u.email, p.all_companies as "allCompanies",
+            coalesce(a.company_ids, '{}') as "companyIds"
+       from people p join app.users u on u.id = p.user_id left join access a on a.user_id = p.user_id
+      order by p.created_at nulls last, p.id nulls last, u.full_name, p.user_id`,
     [workspaceId],
   );
-  return rows.map(({ allCompanies, companyIds, ...m }) => ({ ...m, scope: allCompanies ? 'all' : companyIds }));
-}
-
-// The snapshot of the access rule, with the names of the members for the screens.
-export interface WorkspaceSnapshot extends Snapshot {
-  readonly members: readonly MemberRow[];
+  return rows.map(({ allCompanies, companyIds, ...m }) => ({ ...m, scope: scopeOf(allCompanies, companyIds) }));
 }
 
 // The workspace as the access rule needs it, for the user of the transaction with the email of his login. The caller
-// locks the members first (lockWorkspace) when it changes them.
+// locks the members first (lockWorkspace) when it changes them. The companies are those of the workspace for a member
+// with all companies (none for another one), or, for the acceptance of `invitationId`, those that invitation reaches.
 export async function loadSnapshot(
-  tx: WorkspaceTx,
+  tx: WorkspaceTx | WorkspaceReadTx,
   workspaceId: string,
   email: string,
   now: Date,
-): Promise<WorkspaceSnapshot> {
+  invitationId?: string,
+): Promise<Snapshot> {
   const companies = await tx.query<{ companyId: string }>(
-    'select c::text as "companyId" from app.workspace_company_ids($1) as c order by 1',
-    [workspaceId],
+    invitationId === undefined
+      ? 'select c::text as "companyId" from app.workspace_company_ids($1) as c order by 1'
+      : 'select c::text as "companyId" from app.invitation_company_ids($1) as c order by 1',
+    [invitationId ?? workspaceId],
   );
-  const invitations = await tx.query<SnapshotInvitation>(
-    `select id::text as id, email, created_by::text as "createdBy" from app.invitations
+  const invitations = await tx.query<Omit<SnapshotInvitation, 'scope'> & { allCompanies: boolean; companyIds: string[] }>(
+    `select id::text as id, email, all_companies as "allCompanies", company_ids::text[] as "companyIds",
+            created_by::text as "createdBy", expires_at as "expiresAt"
+       from app.invitations
       where workspace_id = $1 and accepted_at is null and cancelled_at is null
-      order by created_at, id`,
+      order by created_at desc, id`,
     [workspaceId],
   );
   return {
     actor: { userId: tx.userId, email, hasOwnWorkspace: await hasOwnWorkspace(tx) },
     members: await listMembers(tx, workspaceId),
     companyIds: companies.map((c) => c.companyId),
-    invitations,
+    invitations: invitations.map(({ allCompanies, companyIds, ...i }) => ({ ...i, scope: scopeOf(allCompanies, companyIds) })),
     now,
   };
-}
-
-export interface InvitationRow {
-  readonly id: string;
-  readonly email: string;
-  readonly allCompanies: boolean;
-  readonly expiresAt: Date;
 }
 
 export async function insertInvitation(
@@ -205,7 +210,7 @@ export async function insertInvitation(
     id: string;
     workspaceId: string;
     email: string;
-    allCompanies: boolean;
+    scope: Scope;
     tokenHash: string;
     idempotencyKey: string;
     expiresAt: Date;
@@ -213,14 +218,15 @@ export async function insertInvitation(
   },
 ): Promise<void> {
   await tx.query(
-    `insert into app.invitations (id, workspace_id, email, all_companies, token_hash, idempotency_key, expires_at,
-                                  created_at, created_by, updated_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $8)`,
+    `insert into app.invitations (id, workspace_id, email, all_companies, company_ids, token_hash, idempotency_key,
+                                  expires_at, created_at, created_by, updated_at)
+     values ($1, $2, $3, $4, $5::uuid[], $6, $7, $8, $9, $10, $9)`,
     [
       invitation.id,
       invitation.workspaceId,
       invitation.email,
-      invitation.allCompanies,
+      invitation.scope === 'all',
+      invitation.scope === 'all' ? [] : invitation.scope,
       invitation.tokenHash,
       invitation.idempotencyKey,
       invitation.expiresAt,
@@ -230,25 +236,13 @@ export async function insertInvitation(
   );
 }
 
-// The invitation the user made with this Idempotency-Key, if any.
-export async function invitationByIdempotencyKey(tx: WorkspaceTx, key: string): Promise<InvitationRow | null> {
-  const rows = await tx.query<InvitationRow>(
-    `select id::text as id, email, all_companies as "allCompanies", expires_at as "expiresAt"
-       from app.invitations where created_by = $1 and idempotency_key = $2`,
+// Whether the user made an invitation with this Idempotency-Key.
+export async function isInvitationKeyUsed(tx: WorkspaceTx, key: string): Promise<boolean> {
+  const rows = await tx.query<{ id: string }>(
+    'select id::text as id from app.invitations where created_by = $1 and idempotency_key = $2',
     [tx.userId, key],
   );
-  return rows[0] ?? null;
-}
-
-// The pending invitations of the workspace at `now`: not accepted, not cancelled, not expired; the newest first.
-export async function pendingInvitations(tx: WorkspaceTx, workspaceId: string, now: Date): Promise<InvitationRow[]> {
-  return tx.query<InvitationRow>(
-    `select id::text as id, email, all_companies as "allCompanies", expires_at as "expiresAt"
-       from app.invitations
-      where workspace_id = $1 and accepted_at is null and cancelled_at is null and expires_at > $2
-      order by created_at desc, id`,
-    [workspaceId, now],
-  );
+  return rows.length > 0;
 }
 
 // Cancels pending invitations of the workspace.
@@ -268,7 +262,7 @@ export interface TokenInvitationRow {
   readonly id: string;
   readonly workspaceId: string;
   readonly email: string;
-  readonly allCompanies: boolean;
+  readonly scope: Scope;
   readonly createdBy: string;
   readonly expiresAt: Date;
   readonly acceptedAt: Date | null;
@@ -277,11 +271,37 @@ export interface TokenInvitationRow {
 
 // The invitation of the hash of a token, whoever asks (the invitee is not a member yet): app.invitation_by_token_hash.
 export async function invitationByTokenHash(tx: WorkspaceTx, tokenHash: string): Promise<TokenInvitationRow | null> {
-  const rows = await tx.query<TokenInvitationRow>(
+  const rows = await tx.query<Omit<TokenInvitationRow, 'scope'> & { allCompanies: boolean; companyIds: string[] }>(
     `select id::text as id, workspace_id::text as "workspaceId", email, all_companies as "allCompanies",
-            created_by::text as "createdBy", expires_at as "expiresAt", accepted_at as "acceptedAt",
-            cancelled_at as "cancelledAt"
+            company_ids::text[] as "companyIds", created_by::text as "createdBy", expires_at as "expiresAt",
+            accepted_at as "acceptedAt", cancelled_at as "cancelledAt"
        from app.invitation_by_token_hash($1)`,
+    [tokenHash],
+  );
+  const row = rows[0];
+  if (row === undefined) return null;
+  const { allCompanies, companyIds, ...invitation } = row;
+  return { ...invitation, scope: scopeOf(allCompanies, companyIds) };
+}
+
+export interface InvitationCardRow {
+  readonly inviterName: string;
+  readonly workspaceName: string;
+  readonly email: string;
+  readonly allCompanies: boolean;
+  readonly companyNames: string[];
+  readonly expiresAt: Date;
+  readonly acceptedAt: Date | null;
+  readonly cancelledAt: Date | null;
+}
+
+// The card of the link before the login, without a user: app.invitation_card shows only what the card says.
+export async function invitationCard(tx: SystemTx, tokenHash: string): Promise<InvitationCardRow | null> {
+  const rows = await tx.query<InvitationCardRow>(
+    `select inviter_name as "inviterName", workspace_name as "workspaceName", email, all_companies as "allCompanies",
+            company_names as "companyNames", expires_at as "expiresAt", accepted_at as "acceptedAt",
+            cancelled_at as "cancelledAt"
+       from app.invitation_card($1)`,
     [tokenHash],
   );
   return rows[0] ?? null;

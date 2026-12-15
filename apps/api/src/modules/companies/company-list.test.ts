@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { companyList } from './company-list.js';
 
-const A = { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0881', name: 'фирма а ЕООД', eik: '204567893' };
-const B = { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0882', name: 'Фирма Б ООД', eik: '999000121' };
-const CH = { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0883', name: 'Чешма АД', eik: '999000139' };
-const Z = { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0884', name: 'Zeta Ltd', eik: '999000147' };
+const A = { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0881', name: 'фирма а ЕООД', eik: '204567893', city: null, people: [] };
+const B = { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0882', name: 'Фирма Б ООД', eik: '999000121', city: null, people: [] };
+const CH = { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0883', name: 'Чешма АД', eik: '999000139', city: null, people: [] };
+const Z = { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0884', name: 'Zeta Ltd', eik: '999000147', city: null, people: [] };
 const ALL = [CH, Z, B, A];
 const EVERY_ID = new Set(ALL.map((c) => c.id));
 

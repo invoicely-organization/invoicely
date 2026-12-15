@@ -31,6 +31,7 @@ import type {
   CreateInvitation201,
   CreateInvitationBody,
   CreateInvitationHeaders,
+  GetInvitationCard200,
   GetMe200,
   GetWorkspace200,
   ListInvitations200,
@@ -82,6 +83,96 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetInvitationCardUrl = (token: string,) => {
+
+
+
+
+  return `/api/v1/invitations/${token}`
+}
+
+export const getInvitationCard = async (token: string, options?: Parameters<typeof apiFetch>[1]): Promise<GetInvitationCard200> => {
+
+  return apiFetch<GetInvitationCard200>(getGetInvitationCardUrl(token),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInvitationCardQueryKey = (token: string,) =>
+    buildQueryKey({ token }, { url: `/api/v1/invitations/${token}` });
+
+
+export const useGetInvitationCardQueryOptions = <TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ token }, { url: `/api/v1/invitations/${token}`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvitationCard>>> = ({ signal }) => getInvitationCard(token, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: token !== null && token !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInvitationCardQueryResult = NonNullable<Awaited<ReturnType<typeof getInvitationCard>>>
+export type GetInvitationCardQueryError = ErrorType<ApiError>
+
+
+export function useGetInvitationCard<TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(
+ token: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInvitationCard>>,
+          TError,
+          Awaited<ReturnType<typeof getInvitationCard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInvitationCard<TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(
+ token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInvitationCard>>,
+          TError,
+          Awaited<ReturnType<typeof getInvitationCard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInvitationCard<TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(
+ token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInvitationCard<TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(
+ token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetInvitationCardQueryOptions(token,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getAcceptInvitationUrl = (token: string,) => {
 

@@ -4,11 +4,11 @@ import type { CompanyTx, SystemCompanyTx, WorkspaceReadTx } from '../../common/d
 
 // The read-only queries of module companies for other modules (ADR-0004): ready objects, not rows of its table.
 
-// The companies of the workspace the user of the transaction has an access to (RLS), unordered: the list orders them
-// (ADR-0005: the read across the companies of a workspace, without app.company_id).
-export async function listInWorkspace(tx: WorkspaceReadTx, workspaceId: string): Promise<CompanyListItem[]> {
-  return tx.query<CompanyListItem>(
-    'select id::text as id, name, eik from app.companies where workspace_id = $1',
+// The companies of the workspace the user of the transaction has an access to (RLS), unordered and without the people:
+// the list adds them and orders (ADR-0005: the read across the companies of a workspace, without app.company_id).
+export async function listInWorkspace(tx: WorkspaceReadTx, workspaceId: string): Promise<Omit<CompanyListItem, 'people'>[]> {
+  return tx.query<Omit<CompanyListItem, 'people'>>(
+    'select id::text as id, name, eik, city from app.companies where workspace_id = $1',
     [workspaceId],
   );
 }

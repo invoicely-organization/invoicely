@@ -1,6 +1,6 @@
 // The tables of module workspaces. RLS, the grants and the audit triggers of these tables are in the SQL migrations.
 import { sql } from 'drizzle-orm';
-import { boolean, index, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns } from '../app-schema.js';
 
 // Exported so that drizzle-kit creates the schema in the first migration.
@@ -45,7 +45,8 @@ export const workspaceMembers = app.table(
   ],
 );
 
-// An invitation to a workspace, with all companies. Only the hash of the token is kept, so the link cannot be rebuilt
+// An invitation to a workspace, with all companies or with the chosen ones (company_ids: at least one, of the same
+// workspace; the policy of the insert checks the workspace, as companies are never deleted). Only the hash of the token is kept, so the link cannot be rebuilt
 // from the database. Valid 7 days, used once (accepted_at); a cancelled one has cancelled_at.
 // (created_by, idempotency_key): a repeated request with the same Idempotency-Key makes no second invitation; the
 // answer is not kept in idempotency_keys, because it holds the link.
@@ -58,6 +59,7 @@ export const invitations = app.table(
       .references(() => workspaces.id),
     email: text('email').notNull(),
     allCompanies: boolean('all_companies').notNull(),
+    companyIds: uuid('company_ids').array().notNull().default(sql`'{}'::uuid[]`),
     tokenHash: text('token_hash').notNull(),
     idempotencyKey: text('idempotency_key').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -70,6 +72,11 @@ export const invitations = app.table(
     unique('invitations_token_hash_key').on(t.tokenHash),
     unique('invitations_created_by_idempotency_key_key').on(t.createdBy, t.idempotencyKey),
     index('invitations_workspace_id_idx').on(t.workspaceId),
+    check(
+      'invitations_scope_check',
+      sql`(${sql.identifier(t.allCompanies.name)} and cardinality(${sql.identifier(t.companyIds.name)}) = 0)
+        or (not ${sql.identifier(t.allCompanies.name)} and cardinality(${sql.identifier(t.companyIds.name)}) > 0)`,
+    ),
   ],
 );
 

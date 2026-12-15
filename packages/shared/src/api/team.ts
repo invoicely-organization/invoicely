@@ -10,6 +10,8 @@ export const memberSchema = z.object({
   email: z.string(),
   // Every company of the workspace, also the future ones, and managing the workspace (ADR-0002).
   allCompanies: z.boolean(),
+  // His chosen companies; empty with all companies.
+  companyIds: z.array(uuidSchema),
   // The member is the user himself: „(ти)“.
   isSelf: z.boolean(),
   // The api says whether the user may remove this member; the screen only hides the button.
@@ -17,12 +19,12 @@ export const memberSchema = z.object({
 });
 export type Member = z.infer<typeof memberSchema>;
 
-// A pending invitation.
+// A pending invitation: the invitee joins with all companies or with the chosen ones (`companyIds`, empty with all).
 export const invitationSchema = z.object({
   id: uuidSchema,
   email: z.string(),
-  // The invitee joins with all companies; for now every invitation is one.
   allCompanies: z.boolean(),
+  companyIds: z.array(uuidSchema),
   expiresAt: momentSchema,
 });
 export type Invitation = z.infer<typeof invitationSchema>;
@@ -36,9 +38,39 @@ export type CreatedInvitation = z.infer<typeof createdInvitationSchema>;
 export const acceptedInvitationSchema = z.object({ workspaceId: uuidSchema });
 export type AcceptedInvitation = z.infer<typeof acceptedInvitationSchema>;
 
-// The body of POST /invitations: the email of the invitee, who joins with all companies.
-export const createInvitationSchema = z.object({ email: emailSchema });
+// The body of POST /invitations: the email of the invitee and his scope, all companies or at least one chosen company
+// (each once). That the companies are of the workspace is the access rule's check (api).
+export const createInvitationSchema = z
+  .object({
+    email: emailSchema,
+    allCompanies: z.boolean({ error: 'Избери „Всички фирми“ или „Избрани фирми“.' }),
+    companyIds: z
+      .array(z.uuid({ error: 'Невалидна фирма' }))
+      .default([])
+      .transform((ids) => [...new Set(ids)]),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.allCompanies && value.companyIds.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['companyIds'], message: 'Избери поне една фирма.' });
+    }
+    if (value.allCompanies && value.companyIds.length > 0) {
+      ctx.addIssue({ code: 'custom', path: ['companyIds'], message: '„Всички фирми“ е без избрани фирми.' });
+    }
+  });
 export type CreateInvitationInput = z.input<typeof createInvitationSchema>;
+
+// The card of the link of an invitation before the login: who invites (his name), the name of the workspace, the
+// email of the invitation (fixed in the registration) and the names of its companies (empty with all). No other
+// company, member or email of the workspace.
+export const invitationCardSchema = z.object({
+  inviterName: z.string(),
+  workspaceName: z.string(),
+  email: z.string(),
+  allCompanies: z.boolean(),
+  companyNames: z.array(z.string()),
+  expiresAt: momentSchema,
+});
+export type InvitationCard = z.infer<typeof invitationCardSchema>;
 
 export const memberParamsSchema = workspaceParamsSchema.extend({ userId: z.uuid({ error: 'Невалиден член' }) });
 export const invitationParamsSchema = workspaceParamsSchema.extend({ id: z.uuid({ error: 'Невалидна покана' }) });
@@ -114,6 +146,20 @@ export const cancelInvitation = {
   response: z.undefined(),
   status: 204,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND'],
+} as const satisfies ApiRoute;
+
+// The link opened before the login, without one: the token is the access. An unknown token is 404; a used, cancelled
+// or expired invitation is 409 INVITATION_UNAVAILABLE with its text.
+export const getInvitationCard = {
+  name: 'getInvitationCard',
+  method: 'GET',
+  path: '/invitations/{token}',
+  module: 'workspaces',
+  access: 'read',
+  idempotencyKey: false,
+  params: invitationTokenParamsSchema,
+  response: invitationCardSchema,
+  errors: ['VALIDATION_FAILED', 'NOT_FOUND', 'INVITATION_UNAVAILABLE'],
 } as const satisfies ApiRoute;
 
 // The one who opens the link joins the workspace and keeps his own. The key is required as on every POST that creates a record; the

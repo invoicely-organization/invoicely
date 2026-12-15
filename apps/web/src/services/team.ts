@@ -1,15 +1,18 @@
 import {
   getListInvitationsQueryKey,
   getListMembersQueryKey,
+  useGetInvitationCard,
   useListInvitations,
   useListMembers,
 } from './generated';
-import type { ListInvitations200ItemsItem, ListMembers200ItemsItem } from './generated/model';
+import type { GetInvitationCard200, ListInvitations200ItemsItem, ListMembers200ItemsItem } from './generated/model';
 
 // The members and the pending invitations of a workspace: GET /workspaces/{workspaceId}/members
-// and .../invitations through the generated client.
+// and .../invitations through the generated client, each with its companies (`allCompanies` or `companyIds`). Only a
+// member with all companies reads them. The card of the link of an invitation, before the login: GET /invitations/{token}.
 export type Member = ListMembers200ItemsItem;
 export type PendingInvitation = ListInvitations200ItemsItem;
+export type InvitationCard = GetInvitationCard200;
 
 // The keys of a workspace start with ["workspace", workspaceId].
 export const teamKeys = {
@@ -23,4 +26,10 @@ export function useMembers(workspaceId: string) {
 
 export function usePendingInvitations(workspaceId: string) {
   return useListInvitations(workspaceId);
+}
+
+// The card of an invitation is read once: a refusal (unknown, used, cancelled, expired) is shown, not repeated. The
+// token comes from the address as it was typed, so it is encoded for the path.
+export function useInvitationCard(token: string) {
+  return useGetInvitationCard(encodeURIComponent(token), { query: { retry: false, staleTime: Infinity } });
 }

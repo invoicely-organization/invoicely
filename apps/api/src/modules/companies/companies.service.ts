@@ -146,15 +146,17 @@ export class CompaniesService {
     });
   }
 
-  // GET /workspaces/{workspaceId}/companies?q=: every company of the workspace the user has an access to, by name. The
-  // one read across the companies of a workspace (ADR-0005), in its own read-only transaction: RLS shows only the
-  // companies the user has an access to, and the active accesses of the user are checked here once more. Not a member:
-  // 403.
+  // GET /workspaces/{workspaceId}/companies?q=: every company of the workspace the user has an access to, by name,
+  // with the people who have an access to it as the access rule lets him see them (names only). The one read across
+  // the companies of a workspace (ADR-0005), in its own read-only transaction: RLS shows only the companies the user
+  // has an access to, and the active accesses of the user are checked here once more. Not a member: 403.
   async list(user: AuthUser, workspaceId: string, query: CompanyListQuery): Promise<{ items: CompanyListItem[] }> {
     return this.db.withWorkspaceReadTx({ userId: user.id, workspaceId }, async (tx) => {
       if (!(await workspacesQueries.isMember(tx, workspaceId))) throw noWorkspaceAccess();
       const accessible = await workspacesQueries.accessibleCompanyIds(tx);
-      return { items: companyList(await listInWorkspace(tx, workspaceId), accessible, query.q) };
+      const people = await this.workspaces.companyPeople(tx, user, workspaceId);
+      const companies = (await listInWorkspace(tx, workspaceId)).map((c) => ({ ...c, people: [...(people.get(c.id) ?? [])] }));
+      return { items: companyList(companies, accessible, query.q) };
     });
   }
 

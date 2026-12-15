@@ -23,17 +23,19 @@ interface LoginFormProps {
   // false: no GET /me right after the login. The page of an invitation makes the first request itself (the
   // acceptance), because GET /me would give a user without a workspace a new one of his own.
   readonly askMe?: boolean;
+  // The email of an invitation: the field shows it and cannot be changed.
+  readonly fixedEmail?: string | undefined;
 }
 
 // The login form: "Имейл", "Парола" and "Вход". No role choice: there are no roles (ADR-0002). The fields are
 // FormField (the label, the field and its error tied to it), as in every form; "Вход" is the one orange button, of the
-// full width.
-export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
+// full width. With `fixedEmail` (the link of an invitation) the email is that one and the button is „Влез и приеми“.
+export function LoginForm({ onLoggedIn, askMe = true, fixedEmail }: LoginFormProps) {
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } });
+  } = useForm({ resolver: zodResolver(loginSchema), defaultValues: { email: fixedEmail ?? '', password: '' } });
   const [formError, setFormError] = useState<FormError>(null);
   const [pending, setPending] = useState(false);
   // A second click before the first answer sends nothing. A ref, not state: the second click of a double click
@@ -61,8 +63,13 @@ export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-      <FormField name="email" label={t('login.email')} error={errors.email?.message}>
-        <Input type="email" autoComplete="username" {...register('email')} />
+      <FormField
+        name="email"
+        label={t('login.email')}
+        hint={fixedEmail === undefined ? undefined : t('login.fixedEmail')}
+        error={errors.email?.message}
+      >
+        <Input type="email" autoComplete="username" readOnly={fixedEmail !== undefined} {...register('email')} />
       </FormField>
       <FormField name="password" label={t('login.password')} error={errors.password?.message}>
         <Input type="password" autoComplete="current-password" {...register('password')} />
@@ -73,7 +80,7 @@ export function LoginForm({ onLoggedIn, askMe = true }: LoginFormProps) {
         </p>
       )}
       <Button type="submit" size="lg" className="w-full" disabled={pending} aria-busy={pending}>
-        {t('login.submit')}
+        {fixedEmail === undefined ? t('login.submit') : t('login.submitAndAccept')}
       </Button>
     </form>
   );

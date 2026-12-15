@@ -4,7 +4,7 @@ import { appRoute } from './app';
 // The screens of a workspace, under /w/$workspaceId: the workspace the frame shows comes from the address, so a reload
 // keeps it. Each screen is loaded when its address is first opened, not with the frame.
 const WorkspaceHomeScreen = lazyRouteComponent(() => import('../../screens/workspace-home/workspace-home-screen'), 'WorkspaceHomeScreen');
-const TeamScreen = lazyRouteComponent(() => import('../../screens/team/team-screen'), 'TeamScreen');
+const PeopleScreen = lazyRouteComponent(() => import('../../screens/people/people-screen'), 'PeopleScreen');
 const WorkspaceScreen = lazyRouteComponent(() => import('../../screens/workspace/workspace-screen'), 'WorkspaceScreen');
 const CompanyNewScreen = lazyRouteComponent(() => import('../../screens/company-new/company-new-screen'), 'CompanyNewScreen');
 
@@ -24,7 +24,7 @@ export const workspacePeopleRoute = createRoute({
   path: 'w/$workspaceId/people',
   component: function WorkspacePeopleRoute() {
     const { workspaceId } = workspacePeopleRoute.useParams();
-    return <TeamScreen key={workspaceId} workspaceId={workspaceId} />;
+    return <PeopleScreen key={workspaceId} workspaceId={workspaceId} />;
   },
 });
 
