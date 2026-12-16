@@ -1,7 +1,7 @@
 // The contract of the sales documents: the register (its query, its rows), the payment, „Анулирай номера“, and a
 // document from its draft to „Издай“. The texts are copied by hand, so a change of a text in the code fails here.
 import { describe, expect, test } from 'vitest';
-import { ERROR_CODES, fieldErrorsOf } from './errors.ts';
+import { ERROR_CODES, ERROR_STATUS, fieldErrorsOf } from './errors.ts';
 import { routes } from './routes.ts';
 import {
   alreadyIssuedMessage,
@@ -13,6 +13,7 @@ import {
   notReadyToIssueDetailsSchema,
   salesDocumentPaymentSchema,
   salesDocumentPdfSchema,
+  salesDocumentUblSchema,
   salesDocumentSchema,
   salesDocumentsQuerySchema,
   salesRegisterRowSchema,
@@ -390,6 +391,20 @@ describe('the answer for the PDF', () => {
   });
 });
 
+describe('the answer for the UBL file', () => {
+  test('the file by the number of the document, its bytes in base64', () => {
+    expect(salesDocumentUblSchema.safeParse({ fileName: 'ubl-0000000034.xml', contentBase64: 'PD94bWw=' }).success).toBe(true);
+    expect(salesDocumentUblSchema.safeParse({ fileName: 'ubl-34.xml', contentBase64: 'PD94bWw=' }).success).toBe(false);
+    expect(salesDocumentUblSchema.safeParse({ fileName: 'ubl-0000000034.xml', contentBase64: '<Invoice>' }).success).toBe(false);
+  });
+
+  test('the route refuses a draft, a void document and a document with no UBL file', () => {
+    const route = routes.find((r) => r.name === 'getSalesDocumentUbl');
+    expect(route?.errors).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID', 'NO_UBL']));
+    expect(ERROR_STATUS.NO_UBL).toBe(422);
+  });
+});
+
 describe('the routes of the sales documents are in the registry', () => {
   test('the register, a new draft, the void number, then one document: read, changed, deleted, issued, paid and its PDF', () => {
     const paths = routes.filter((r) => r.path.includes('/sales-documents')).map((r) => `${r.method} ${r.path}`);
@@ -405,6 +420,7 @@ describe('the routes of the sales documents are in the registry', () => {
       'GET /companies/{companyId}/sales-documents/{documentId}/pdf',
       'GET /companies/{companyId}/sales-documents/{documentId}/sheet',
       'GET /companies/{companyId}/sales-documents/{documentId}/voiding-protocol',
+      'GET /companies/{companyId}/sales-documents/{documentId}/ubl',
       'POST /companies/{companyId}/sales-documents/{documentId}/void',
       'POST /companies/{companyId}/sales-documents/{documentId}/notes',
       'POST /companies/{companyId}/sales-documents/{documentId}/invoice',

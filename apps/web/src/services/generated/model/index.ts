@@ -231,6 +231,7 @@ export * from './getSalesDocumentSheet200FactsItem.ts';
 export * from './getSalesDocumentSheet200Recipient.ts';
 export * from './getSalesDocumentSheet200SumsItem.ts';
 export * from './getSalesDocumentSheet200Supplier.ts';
+export * from './getSalesDocumentUbl200.ts';
 export * from './getVoidingProtocolPdf200.ts';
 export * from './getWorkspace200.ts';
 export * from './getWorkspace200UpdatedBy.ts';

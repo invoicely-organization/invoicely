@@ -58,6 +58,13 @@ export const NOTE_REASON_TOO_LONG_MESSAGE = `Основанието е до ${DO
 export const VOID_REASON_REQUIRED_MESSAGE = 'Напиши причината за анулирането';
 export const VOID_REASON_TOO_LONG_MESSAGE = `Причината е до ${DOCUMENT_REASON_MAX_LENGTH} знака`;
 export const NOT_ISSUED_MESSAGE = 'Документът не е издаден';
+// Why a document has no UBL file (422 NO_UBL, and 422 DOCUMENT_VOID for a void one): the rule is `ublOf` of packages/domain.
+export const DOCUMENT_VOID_MESSAGE = 'Документът е анулиран';
+export const NO_UBL_FOR_PROFORMA_MESSAGE = 'Проформата няма UBL файл';
+export const NO_UBL_FOR_MIXED_NOT_SUBJECT_MESSAGE =
+  'За този документ не може да се направи UBL файл: стандартът за е-фактура EN 16931 не допуска в един документ ред извън обхвата на ДДС (категория O) заедно с ред с друга ставка или основание (правила BR-O-11 и BR-O-12).';
+export const NO_UBL_WITHOUT_CATEGORY_MESSAGE = 'За този документ не може да се направи UBL файл: издаден е, преди редовете да пазят категорията на ДДС за е-фактура.';
+export const NO_UBL_WITHOUT_COUNTRY_MESSAGE = 'За този документ не може да се направи UBL файл: в него липсва държавата на фирмата или на контрагента.';
 export const SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE = 'Документът е променен от друг. Виж текущите данни и опитай пак.';
 // The field errors of a record the draft points to: one the company does not have, or one it may not use.
 export const NO_SUCH_COUNTERPARTY_MESSAGE = 'Няма такъв контрагент';
@@ -335,6 +342,15 @@ export const salesDocumentPdfSchema = z.object({
 });
 export type SalesDocumentPdf = z.infer<typeof salesDocumentPdfSchema>;
 
+// The UBL file of an issued invoice, credit note or debit note (UBL 2.1 by EN 16931), made at the click from what the
+// issued document keeps, by the rule of packages/domain (ubl): the name of the file and its bytes in base64. A
+// proforma, a draft and a void document have none.
+export const salesDocumentUblSchema = z.object({
+  fileName: z.string().regex(/^ubl-\d{10}\.xml$/),
+  contentBase64: z.base64(),
+});
+export type SalesDocumentUbl = z.infer<typeof salesDocumentUblSchema>;
+
 // The register.
 
 export const SALES_DOCUMENTS_PAGE_SIZE = 100;
@@ -519,6 +535,20 @@ export const getSalesDocumentPdf = {
   params: salesDocumentParamsSchema,
   response: salesDocumentPdfSchema,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'NOT_ISSUED'],
+} as const satisfies ApiRoute;
+
+// The UBL file. 409 NOT_ISSUED for a draft, 422 DOCUMENT_VOID for a void document, 422 NO_UBL for a proforma and for
+// a document the standard cannot hold (the message says why).
+export const getSalesDocumentUbl = {
+  name: 'getSalesDocumentUbl',
+  method: 'GET',
+  path: `${DOCUMENTS}/{documentId}/ubl`,
+  module: 'invoicing',
+  access: 'read',
+  idempotencyKey: false,
+  params: salesDocumentParamsSchema,
+  response: salesDocumentUblSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID', 'NO_UBL'],
 } as const satisfies ApiRoute;
 
 // „Анулирай“: only an issued document, with a reason; an invoice with an issued note waits for the note. The reason,

@@ -2,12 +2,15 @@ import {
   type DocumentSheet,
   type FieldError,
   EURO,
+  DOCUMENT_VOID_MESSAGE,
   NOT_ISSUED_MESSAGE,
+  NO_UBL_FOR_PROFORMA_MESSAGE,
   NOT_READY_TO_ISSUE_MESSAGE,
   SALES_DOCUMENT_NOT_FOUND_MESSAGE,
   SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE,
   type SalesDocument,
   type SalesDocumentPdf,
+  type SalesDocumentUbl,
   type SalesDocumentProblem,
   type SalesRegister,
   type UpdateSalesDocument,
@@ -497,5 +500,19 @@ export const salesDocumentsHandlers = [
     if (document.fillsGap) return errorAnswer(422, 'FILLS_GAP', 'Този документ запълва пропуск в номерацията: с номера му нищо не е издавано и протокол няма');
     const pdf: VoidingProtocolPdf = { fileName: `protokol-za-anulirane-${document.number}.pdf`, contentBase64: MOCK_PDF_BASE64 };
     return HttpResponse.json(pdf);
+  }),
+
+  http.get(`${ONE}/ubl`, ({ params }) => {
+    const path = salesDocumentParamsSchema.safeParse(params);
+    if (!path.success) return wrongParams(path.error);
+    const document = documentsOf(path.data.companyId).get(path.data.documentId);
+    if (document === undefined) return notFound();
+    if (document.status === 'draft') return errorAnswer(409, 'NOT_ISSUED', NOT_ISSUED_MESSAGE);
+    if (document.status === 'void') return errorAnswer(422, 'DOCUMENT_VOID', DOCUMENT_VOID_MESSAGE);
+    if (document.kind === 'proforma') return errorAnswer(422, 'NO_UBL', NO_UBL_FOR_PROFORMA_MESSAGE);
+    // An empty document of the right kind stands for the file the api makes.
+    const root = document.kind === 'credit_note' ? 'CreditNote' : 'Invoice';
+    const ubl: SalesDocumentUbl = { fileName: `ubl-${document.number}.xml`, contentBase64: btoa(`<?xml version="1.0" encoding="UTF-8"?>\n<${root}/>\n`) };
+    return HttpResponse.json(ubl);
   }),
 ];

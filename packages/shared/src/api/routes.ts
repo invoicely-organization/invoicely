@@ -21,6 +21,7 @@ import {
   deleteSalesDocument,
   getSalesDocument,
   getSalesDocumentPdf,
+  getSalesDocumentUbl,
   issueSalesDocument,
   listSalesDocuments,
   setSalesDocumentPayment,
@@ -104,6 +105,7 @@ export const routes: readonly ApiRoute[] = [
   // „Покажи документа“ and the protocol of the voiding of a void document.
   getSalesDocumentSheet,
   getVoidingProtocolPdf,
+  getSalesDocumentUbl,
   // „Анулирай“, and the drafts made from another document: a note to an invoice, an invoice by a proforma, a new
   // document in the place of a void one.
   voidSalesDocument,

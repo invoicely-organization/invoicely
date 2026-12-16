@@ -8,6 +8,7 @@ import {
   type Owed,
   type SalesDocumentPayment,
   type SalesDocumentPdf,
+  type SalesDocumentUbl,
   type SalesDocumentsQuery,
   type SalesRegister,
   type UpdateSalesDocument,
@@ -189,5 +190,10 @@ export class SalesDocumentsController {
   @Get(`${ONE}/voiding-protocol`)
   voidingProtocol(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams): Promise<VoidingProtocolPdf> {
     return this.documents.voidingProtocol(user, params.companyId, params.documentId);
+  }
+
+  @Get(`${ONE}/ubl`)
+  ubl(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams): Promise<SalesDocumentUbl> {
+    return this.documents.ubl(user, params.companyId, params.documentId);
   }
 }
