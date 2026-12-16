@@ -5,7 +5,7 @@ services:
   # The SPA, served from the Render CDN; a static site has no region.
   - type: web
     runtime: static
-    name: invoicely-web
+    name: invoicely-staging-web
     branch: main
     autoDeployTrigger: commit
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @invoicely/web build
@@ -48,7 +48,7 @@ services:
     envVars:
       # The only origin CORS allows (apps/api/src/main.ts).
       - key: WEB_ORIGIN
-        value: https://invoicely-web.onrender.com
+        value: https://invoicely-staging-web.onrender.com
       # The api takes the background jobs itself (pg-boss in its process); there is no separate worker while the api is
       # on the free plan. When the worker comes, this becomes "false" here and "true"
       # there. Without the variable the api takes them too.
