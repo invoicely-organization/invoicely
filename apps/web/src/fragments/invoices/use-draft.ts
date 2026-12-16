@@ -3,13 +3,16 @@ import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
 import { queryClient } from '../../services/query-client';
 import { changeSalesDocument, salesDocumentKeys, type SalesDocument } from '../../services/sales-documents';
-import { changeOf, emptyLine, valuesOf, type DraftLineValues, type DraftValues } from './invoice-values';
+import { toast } from '../../components/toast';
+import { changeOf, emptyLine, valuesOf, vatNoticesAfter, vatNoticesShown, type DraftLineValues, type DraftValues, type ShownVatNotice, type VatNotice } from './invoice-values';
 
 // A draft in its form keeps itself: there is no „Запази“. What is typed is held here and sent to the api a moment
 // after the last key (one request at a time, each with the version of the answer before it); a new counterparty and a
 // new number are sent at once; a number that fills a gap of the sequence is taken only after the person sees the
 // warning of the api and confirms (`gap`). The answer is the draft as the api keeps it, with its sums, the VAT of its lines and
-// what remains before „Издай“: the form shows those, nothing of them is worked out here. Closing the form sends
+// what remains before „Издай“: the form shows those, nothing of them is worked out here. When the api moves the VAT of
+// a written line after a new counterparty, its answer says so and the form keeps that (`vatNotices`) until the person
+// has seen it: the sums changed with it. Closing the form sends
 // what is not sent yet, and the panel of the draft, or its form opened again, waits for that request (`pendingSaveOf`).
 
 // How long after the last key the draft is sent.
@@ -51,6 +54,13 @@ export interface Draft {
   readonly gap: { readonly number: string; readonly message: string } | null;
   /** A colleague changed the draft meanwhile: the form shows theirs. */
   readonly changedMeanwhile: boolean;
+  /**
+   * The written lines whose VAT the api moved after a new counterparty, in the order of the lines. They stay until
+   * `seeVatNotices`; the one of a line is over sooner when the line is removed or the person chooses its VAT again.
+   */
+  readonly vatNotices: readonly ShownVatNotice[];
+  /** „Разбрах“: the person has seen the notices. */
+  readonly seeVatNotices: () => void;
   readonly change: (changes: DraftChanges) => void;
   readonly changeLine: (index: number, line: DraftLineValues) => void;
   /** „Ред“: a line with nothing written, with this VAT. */
@@ -82,6 +92,9 @@ interface Saver {
   refusedNumber: string | null;
   /** The number the person confirmed to take though it fills a gap. */
   gapNumber: string | null;
+  vatNotices: readonly VatNotice[];
+  /** The form is closed: what an answer says after that has no form to be shown in. */
+  closed: boolean;
   stopped: boolean;
 }
 
@@ -105,10 +118,11 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
   const [numberError, setNumberError] = useState<string | null>(null);
   const [gap, setGap] = useState<Draft['gap']>(null);
   const [changedMeanwhile, setChangedMeanwhile] = useState(false);
+  const [vatNotices, setVatNotices] = useState<readonly VatNotice[]>([]);
   // The number as it is typed; it joins the values when its field is left.
   const [numberText, setNumberText] = useState(document.number);
   // What the requests read and write: it lives as long as the form and is never rendered.
-  const [s] = useState<Saver>(() => ({ values, saved: document, dirty: false, timer: null, inFlight: null, refusedNumber: null, gapNumber: null, stopped: false }));
+  const [s] = useState<Saver>(() => ({ values, saved: document, dirty: false, timer: null, inFlight: null, refusedNumber: null, gapNumber: null, vatNotices: [], closed: false, stopped: false }));
 
   function show(next: DraftValues): void {
     s.values = next;
@@ -132,6 +146,18 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
     }
   }
 
+  // The api moved the VAT of written lines after a new counterparty: the form keeps that until the person has seen it.
+  // An answer that comes after the form is closed has no form: it is said in a notification that stays until closed.
+  function said(sent: DraftValues, answer: SalesDocument): void {
+    if (answer.vatChanges.length === 0) return;
+    if (s.closed) {
+      for (const { line, from, to } of answer.vatChanges) toast(t('invoices.vatMoved', { n: line + 1, from: from.title, to: to.title }), { duration: Infinity, closeButton: true });
+      return;
+    }
+    s.vatNotices = vatNoticesAfter(s.vatNotices, sent, answer);
+    setVatNotices(s.vatNotices);
+  }
+
   async function send(): Promise<boolean> {
     const sent = s.values;
     s.dirty = false;
@@ -140,6 +166,7 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
       s.saved = answer;
       setSaved(answer);
       setFailed(null);
+      said(sent, answer);
       const asked = sent.number.trim();
       const fillsGap = answer.warnings.find((warning) => warning.code === 'NUMBER_FILLS_GAP');
       // The number went with this change and was not refused: what the api said of it before is over.
@@ -212,13 +239,15 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
   // The form closes: what is not sent yet is sent, and the panel of this draft, or its form opened again,
   // waits for the answer.
   // Once, when the form closes: `save` reads only the saver, which lives as long as the form.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Open again after the cleanup React runs once on a fresh mount in development (StrictMode).
+    s.closed = false;
+    return () => {
+      s.closed = true;
       if (s.stopped || (!s.dirty && s.inFlight === null)) return;
       keepPending(s.saved.id, save());
-    },
-    [],
-  );
+    };
+  }, []);
 
   return {
     values,
@@ -229,6 +258,11 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
     numberError,
     gap,
     changedMeanwhile,
+    vatNotices: vatNoticesShown(vatNotices, values.lines),
+    seeVatNotices: () => {
+      s.vatNotices = [];
+      setVatNotices([]);
+    },
     change: (changes) => {
       // A number refused for the order of the dates is asked again with the new date of issue: the answer says what
       // holds now (taken, a gap to confirm, or refused again).

@@ -165,7 +165,8 @@ export type CreateSalesDocument = z.infer<typeof createSalesDocumentSchema>;
 
 // The body of PATCH /sales-documents/{documentId}: the whole draft as it is typed, with the `version` the client read.
 // A draft is saved as it is: it may have no counterparty, no lines, dates out of order; what stops „Издай“ comes back
-// in `problems`. A counterparty other than the saved one moves the VAT of the lines (the answer has them).
+// in `problems`. A counterparty other than the saved one moves the VAT of the lines (the answer has them, and names
+// the written ones in `vatChanges`).
 export const updateSalesDocumentSchema = z.object({
   counterpartyId: uuidSchema.nullable(),
   issueDate: localDateSchema,
@@ -235,6 +236,13 @@ export type SalesDocumentEuro = z.infer<typeof salesDocumentEuroSchema>;
 export const INVOICE_WARNING_CODES = ['LATE_INVOICE', 'NUMBER_FILLS_GAP'] as const;
 export const invoiceWarningSchema = z.object({ code: z.enum(INVOICE_WARNING_CODES), message: z.string().min(1) });
 export type InvoiceWarning = z.infer<typeof invoiceWarningSchema>;
+
+// A written line whose VAT the change just made moved, because the VAT sent with it is not for the new counterparty
+// (the rule of packages/domain, document): its place from 0, the treatment sent and the one the line carries now. The
+// sums of the document changed with it, so the form tells the person.
+const vatChangeSideSchema = z.object({ vatTreatmentId: uuidSchema, title: z.string().min(1) });
+export const salesDocumentVatChangeSchema = z.object({ line: z.number().int().min(0), from: vatChangeSideSchema, to: vatChangeSideSchema });
+export type SalesDocumentVatChange = z.infer<typeof salesDocumentVatChangeSchema>;
 
 // What stops a draft from being issued („Остава: …“), by the rule of packages/domain (document): the field it belongs
 // to (counterparty, issuer, number, issueDate, taxEventDate, dueDate, currency, lines, or line-<place from 0>) and the
@@ -333,9 +341,13 @@ export const salesDocumentSchema = z.object({
   euro: salesDocumentEuroSchema.nullable(),
   vatBreakdown: z.array(invoiceVatRowSchema),
   warnings: z.array(invoiceWarningSchema),
+  // Only in the answer of a change of a draft that gave it another counterparty: the written lines whose VAT moved
+  // with it. Empty in every other answer. A line with nothing written follows the counterparty and is not here.
+  vatChanges: z.array(salesDocumentVatChangeSchema),
   // What stops „Издай“ of a draft; empty when it can be issued, and for every document that is not a draft.
   problems: z.array(salesDocumentProblemSchema),
-  // The VAT month, the moment and the user of „Издай“; null for a draft.
+  // The VAT month, the moment and the user of „Издай“; the month is null for a draft and for a proforma, which is not
+  // a tax document and is in no sales journal.
   vatPeriod: periodSchema.nullable(),
   issuedAt: momentSchema.nullable(),
   issuedBy: userRefSchema.nullable(),

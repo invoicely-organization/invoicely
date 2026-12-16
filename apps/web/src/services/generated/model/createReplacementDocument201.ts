@@ -23,6 +23,7 @@ import type { CreateReplacementDocument201State } from './createReplacementDocum
 import type { CreateReplacementDocument201Status } from './createReplacementDocument201Status.ts';
 import type { CreateReplacementDocument201Totals } from './createReplacementDocument201Totals.ts';
 import type { CreateReplacementDocument201VatBreakdownItem } from './createReplacementDocument201VatBreakdownItem.ts';
+import type { CreateReplacementDocument201VatChangesItem } from './createReplacementDocument201VatChangesItem.ts';
 import type { CreateReplacementDocument201VoidedBy } from './createReplacementDocument201VoidedBy.ts';
 import type { CreateReplacementDocument201WarningsItem } from './createReplacementDocument201WarningsItem.ts';
 
@@ -70,6 +71,7 @@ export type CreateReplacementDocument201 = {
   euro: CreateReplacementDocument201Euro;
   vatBreakdown: CreateReplacementDocument201VatBreakdownItem[];
   warnings: CreateReplacementDocument201WarningsItem[];
+  vatChanges: CreateReplacementDocument201VatChangesItem[];
   problems: CreateReplacementDocument201ProblemsItem[];
   vatPeriod: string | null;
   issuedAt: string | null;

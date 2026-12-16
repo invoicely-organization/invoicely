@@ -142,6 +142,50 @@ export function withCarried(offered: readonly VatTreatment[], all: readonly VatT
   return carried === undefined ? offered : [...offered, carried];
 }
 
+/**
+ * A written line whose VAT the api moved after a new counterparty (`vatChanges` of its answer), as the form keeps it
+ * until the person has seen it: the line by its key, the VAT the person typed and the one the line carries now.
+ */
+export interface VatNotice {
+  readonly key: string;
+  readonly from: string;
+  readonly to: string;
+  readonly toId: string;
+}
+
+/**
+ * The notices after an answer to the values `sent`: the ones before it and the lines the answer names. A line moved
+ * again before the person saw the first notice keeps the VAT the person typed as what it was moved from.
+ */
+export function vatNoticesAfter(notices: readonly VatNotice[], sent: DraftValues, answer: Pick<SalesDocument, 'vatChanges'>): readonly VatNotice[] {
+  if (answer.vatChanges.length === 0) return notices;
+  const next = new Map(notices.map((notice) => [notice.key, notice]));
+  for (const change of answer.vatChanges) {
+    const key = sent.lines[change.line]?.key;
+    if (key !== undefined) next.set(key, { key, from: next.get(key)?.from ?? change.from.title, to: change.to.title, toId: change.to.vatTreatmentId });
+  }
+  return [...next.values()];
+}
+
+/** A notice as the form shows it: `text` in the one message of the form, `mark` beside the VAT of the line `key`. */
+export interface ShownVatNotice {
+  readonly key: string;
+  readonly text: string;
+  readonly mark: string;
+}
+
+/**
+ * The notices the form shows, in the order of the lines, each with its text by the place the line has now. One is over
+ * when its line is removed, and when the person chooses another VAT for the line.
+ */
+export function vatNoticesShown(notices: readonly VatNotice[], lines: readonly DraftLineValues[]): readonly ShownVatNotice[] {
+  return lines.flatMap((line, index) => {
+    const notice = notices.find((one) => one.key === line.key && one.toId === line.vatTreatmentId);
+    if (notice === undefined) return [];
+    return [{ key: line.key, text: t('invoices.vatMoved', { n: index + 1, from: notice.from, to: notice.to }), mark: t('invoices.vatMoved.mark', { from: notice.from }) }];
+  });
+}
+
 /** The sums of a document the rows under its lines are made of. */
 export interface SalesSums {
   readonly vatCents: number;

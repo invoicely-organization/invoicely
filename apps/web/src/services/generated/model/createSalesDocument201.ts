@@ -23,6 +23,7 @@ import type { CreateSalesDocument201State } from './createSalesDocument201State.
 import type { CreateSalesDocument201Status } from './createSalesDocument201Status.ts';
 import type { CreateSalesDocument201Totals } from './createSalesDocument201Totals.ts';
 import type { CreateSalesDocument201VatBreakdownItem } from './createSalesDocument201VatBreakdownItem.ts';
+import type { CreateSalesDocument201VatChangesItem } from './createSalesDocument201VatChangesItem.ts';
 import type { CreateSalesDocument201VoidedBy } from './createSalesDocument201VoidedBy.ts';
 import type { CreateSalesDocument201WarningsItem } from './createSalesDocument201WarningsItem.ts';
 
@@ -70,6 +71,7 @@ export type CreateSalesDocument201 = {
   euro: CreateSalesDocument201Euro;
   vatBreakdown: CreateSalesDocument201VatBreakdownItem[];
   warnings: CreateSalesDocument201WarningsItem[];
+  vatChanges: CreateSalesDocument201VatChangesItem[];
   problems: CreateSalesDocument201ProblemsItem[];
   vatPeriod: string | null;
   issuedAt: string | null;

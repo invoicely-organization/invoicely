@@ -132,6 +132,7 @@ describe('a document in an answer', () => {
     euro: null,
     vatBreakdown: [],
     warnings: [],
+    vatChanges: [],
     problems: [],
     vatPeriod: null,
     issuedAt: null,
@@ -160,6 +161,13 @@ describe('a document in an answer', () => {
     expect(salesDocumentSchema.safeParse({ ...draft, problems: undefined }).success).toBe(false);
     expect(salesDocumentSchema.safeParse({ ...draft, paymentMethod: 'cheque' }).success).toBe(false);
     expect(salesDocumentSchema.safeParse({ ...draft, lines: [{ ...line, saveAsProduct: undefined }] }).success).toBe(false);
+  });
+
+  test('the answer of a change names the written lines whose VAT moved with the counterparty: the place, from what and to what', () => {
+    const moved = { line: 1, from: { vatTreatmentId: ID, title: 'Освободена: наем на жилище на физическо лице' }, to: { vatTreatmentId: ID, title: '20%' } };
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, vatChanges: [moved] }).success).toBe(true);
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, vatChanges: [{ ...moved, to: undefined }] }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, vatChanges: undefined }).success).toBe(false);
   });
 
   test('a document in dollars carries its sums in euro with the rate of the ECB and the day the rate is of', () => {
@@ -222,6 +230,7 @@ describe('what a document is tied to', () => {
     euro: null,
     vatBreakdown: [],
     warnings: [],
+    vatChanges: [],
     problems: [],
     vatPeriod: '2026-12',
     issuedAt: null,

@@ -23,6 +23,7 @@ import type { CreateInvoiceByProforma201State } from './createInvoiceByProforma2
 import type { CreateInvoiceByProforma201Status } from './createInvoiceByProforma201Status.ts';
 import type { CreateInvoiceByProforma201Totals } from './createInvoiceByProforma201Totals.ts';
 import type { CreateInvoiceByProforma201VatBreakdownItem } from './createInvoiceByProforma201VatBreakdownItem.ts';
+import type { CreateInvoiceByProforma201VatChangesItem } from './createInvoiceByProforma201VatChangesItem.ts';
 import type { CreateInvoiceByProforma201VoidedBy } from './createInvoiceByProforma201VoidedBy.ts';
 import type { CreateInvoiceByProforma201WarningsItem } from './createInvoiceByProforma201WarningsItem.ts';
 
@@ -70,6 +71,7 @@ export type CreateInvoiceByProforma201 = {
   euro: CreateInvoiceByProforma201Euro;
   vatBreakdown: CreateInvoiceByProforma201VatBreakdownItem[];
   warnings: CreateInvoiceByProforma201WarningsItem[];
+  vatChanges: CreateInvoiceByProforma201VatChangesItem[];
   problems: CreateInvoiceByProforma201ProblemsItem[];
   vatPeriod: string | null;
   issuedAt: string | null;

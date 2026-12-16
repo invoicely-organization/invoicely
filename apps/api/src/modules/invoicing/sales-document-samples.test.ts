@@ -889,7 +889,9 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
       });
       const saved = await sales.update(YOAN, companyId, draft.id, typed);
       expect(saved.problems, `${document.number} is not ready for „Издай“`).toEqual([]);
-      // The api moves a line to another treatment when its counterparty may not carry the one typed: no sample asks it.
+      // The api moves a written line to another treatment when the new counterparty may not carry the one typed, and
+      // says so: no sample asks it.
+      expect(saved.vatChanges, `the VAT of ${document.number} moved with its counterparty`).toEqual([]);
       expect(saved.lines.map((line) => line.vatTreatmentId), `the treatments of ${document.number} as typed`).toEqual(typed.lines.map((line) => line.vatTreatmentId));
       await sales.issue(YOAN, companyId, draft.id, issueSalesDocumentSchema.parse({ version: saved.version }), randomUUID());
       documentIds.set(`${companyId}:${document.number}`, draft.id);
@@ -946,10 +948,10 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
         issueDate: document.issueDate,
         taxEventDate: document.taxEventDate,
         dueDate: document.dueDate,
-        // The months of the VAT and of the accounting, by the date of the tax event. A proforma keeps them too, though
-        // it is not a tax document: what „Издай“ writes today, not a decision.
-        vatPeriod: '2026-12',
-        accountingPeriod: '2026-12',
+        // The months of the VAT and of the accounting, by the date of the tax event. A proforma has neither: it is not
+        // a tax document, so it is in no sales journal, and nothing of it is posted.
+        vatPeriod: document.kind === 'proforma' ? null : '2026-12',
+        accountingPeriod: document.kind === 'proforma' ? null : '2026-12',
         currency: document.currency,
         fxRate: document.fxRate,
         fxRateDate: document.fxRateDate,
@@ -1035,6 +1037,61 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
 
   test.each(ISSUED.filter(([, one]) => typeof one.ubl === 'string'))('%s: the api gives no UBL file', async (_name, one) => {
     await expect(world.sales.ubl(YOAN, companyIdOf(one), documentIdOf(one))).rejects.toMatchObject({ code: one.ubl });
+  });
+
+  // The flat let to Иван Георгиев without VAT (ЗДДС чл. 45, ал. 4: only to a person), then the counterparty of the
+  // draft becomes „Алфа Софт“: the line is at 20% and the answer says so. The draft is deleted at the end.
+  test('a new counterparty that moves the VAT of a written line says so; the same VAT typed for a counterparty it is not for stays and stops „Издай“', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const rent = treatment('sale_exempt_housing_rent');
+    const standard = treatment('sale_standard_20');
+    const side = (one: Treatment) => ({ vatTreatmentId: one.id, title: one.title });
+    const draft = (await world.sales.create(YOAN, futureX, createSalesDocumentSchema.parse({ kind: 'invoice' }), randomUUID())) as SalesDocument;
+    try {
+      const written = { productId: null, description: 'Наем на жилище', unitCode: 'MON', quantity: '1', unitPrice: '400', vatTreatmentId: rent.id };
+      // A line as „Ред“ adds it, with nothing written in it.
+      const untouched = { productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: standard.id };
+      const typed = (counterparty: { readonly name: string }, version: number, lines: readonly unknown[]) =>
+        updateSalesDocumentSchema.parse({
+          counterpartyId: idOf(world.counterpartyIds, `${FUTURE_X.name}:${counterparty.name}`),
+          issueDate: '2026-12-16',
+          taxEventDate: '2026-12-16',
+          dueDate: '2026-12-30',
+          currency: 'EUR',
+          paymentMethod: 'bank_transfer',
+          orderReference: null,
+          bankAccountId: draft.bankAccountId,
+          note: null,
+          lines,
+          version,
+        });
+      const toIvan = await world.sales.update(YOAN, futureX, draft.id, typed(IVAN, draft.version, [written, untouched]));
+      // The first counterparty of the draft: the written line keeps the rent, which is for a person; the untouched one
+      // starts again with what a line for a person starts with, and nothing is said of it.
+      expect(toIvan.vatChanges).toEqual([]);
+      expect(toIvan.lines.map((line) => line.vatTreatmentId)).toEqual([rent.id, standard.id]);
+      expect(toIvan.totals).toEqual({ netCents: 40000, vatCents: 0, grossCents: 40000 });
+
+      // 400,00 € at 20% now: 80,00 € of VAT. Only the written line is named; the untouched one, added under it with its
+      // VAT, follows without a word.
+      const toAlfa = await world.sales.update(YOAN, futureX, draft.id, typed(ALFA_SOFT, toIvan.version, [written, { ...untouched, vatTreatmentId: rent.id }]));
+      expect(toAlfa.vatChanges).toEqual([{ line: 0, from: side(rent), to: side(standard) }]);
+      expect(toAlfa.lines.map((line) => line.vatTreatmentId)).toEqual([standard.id, standard.id]);
+      expect(toAlfa.totals).toEqual({ netCents: 40000, vatCents: 8000, grossCents: 48000 });
+      // The next answer does not say it again.
+      expect((await world.sales.get(YOAN, futureX, draft.id)).vatChanges).toEqual([]);
+
+      // The same counterparty, and the rent without VAT typed again: the api keeps what is typed, moves nothing, and
+      // „Издай“ is refused with the line named.
+      const again = await world.sales.update(YOAN, futureX, draft.id, typed(ALFA_SOFT, toAlfa.version, [written]));
+      expect(again.vatChanges).toEqual([]);
+      expect(again.lines.map((line) => line.vatTreatmentId)).toEqual([rent.id]);
+      expect(again.totals).toEqual({ netCents: 40000, vatCents: 0, grossCents: 40000 });
+      expect(again.problems).toEqual([{ field: 'line-0', text: `Ред 1: „${rent.title}“ не е за този вид контрагент.` }]);
+      await expect(world.sales.issue(YOAN, futureX, draft.id, issueSalesDocumentSchema.parse({ version: again.version }), randomUUID())).rejects.toMatchObject({ code: 'NOT_READY_TO_ISSUE' });
+    } finally {
+      await world.sales.remove(YOAN, futureX, draft.id);
+    }
   });
 
   test('the protocol of the voiding names the invoice issued in the place of the void one', async () => {

@@ -328,8 +328,9 @@ export async function deleteDraft(tx: CompanyTx, id: string): Promise<boolean> {
 export interface IssuedFields {
   readonly id: string;
   readonly version: number;
-  readonly vatPeriod: string;
-  readonly accountingPeriod: string;
+  // Null for a proforma: it has no month of the VAT and none of the accounting.
+  readonly vatPeriod: string | null;
+  readonly accountingPeriod: string | null;
   readonly counterpartySnapshot: unknown;
   readonly issuerSnapshot: unknown;
   readonly at: Date;

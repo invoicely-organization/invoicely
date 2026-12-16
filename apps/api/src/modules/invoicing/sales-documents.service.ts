@@ -33,6 +33,7 @@ import {
   type SalesDocumentPayment,
   type SalesDocumentPdf,
   type SalesDocumentUbl,
+  type SalesDocumentVatChange,
   type SalesDocumentsQuery,
   type SalesRegister,
   type UpdateSalesDocument,
@@ -305,7 +306,8 @@ export class SalesDocumentsService {
   }
 
   // PATCH /companies/{companyId}/sales-documents/{documentId} with the version the user saw: the whole draft again, as
-  // the rule answers it (the VAT of its lines after a new counterparty, its number, its sums).
+  // the rule answers it (the VAT of its lines after a new counterparty, its number, its sums). The answer says which
+  // written lines carry another VAT than the one sent.
   async update(user: AuthUser, companyId: string, id: string, input: UpdateSalesDocument): Promise<SalesDocument> {
     // The rate the change is turned into euro by is loaded before the transaction, which holds the lock of the sequence.
     await this.rates.refresh(input.currency, input.taxEventDate);
@@ -340,7 +342,12 @@ export class SalesDocumentsService {
       const answer = decide(snapshot, { type: 'change', fields, counterparty, fillGap: input.fillGap });
       if (!answer.ok) throw refused(answer);
       if (!(await this.issuedDocuments.changeDraft(tx, id, input.version, { ...answer.draft, ...this.stored(answer.sums) }))) throw notFound();
-      return this.view(tx, await this.found(tx, id), answer.warnings);
+      const vatChanges = answer.vatChanges.map(({ line, from, to }) => ({
+        line,
+        from: { vatTreatmentId: from.id, title: from.title },
+        to: { vatTreatmentId: to.id, title: to.title },
+      }));
+      return this.view(tx, await this.found(tx, id), answer.warnings, vatChanges);
     });
   }
 
@@ -792,10 +799,11 @@ export class SalesDocumentsService {
   }
 
   // The document of an answer. The two sides of a draft are as they are now; of an issued document, its snapshots; a
-  // void number that was never issued has no counterparty, and its issuer is the snapshot it keeps. A draft says what remains before „Издай“, by the rule; `warnings` are
-  // the ones of the change just made (the number fills a gap). The sums in euro of an issued document are the ones it
-  // keeps, with the rate it was issued with; of a draft, the ones the rule gives with the rate of now.
-  private async view(tx: CompanyTx, document: IssuedDocument, warnings: readonly InvoiceWarning[] = []): Promise<SalesDocument> {
+  // void number that was never issued has no counterparty, and its issuer is the snapshot it keeps. A draft says what
+  // remains before „Издай“, by the rule; `warnings` are the ones of the change just made (the number fills a gap), and
+  // `vatChanges` the written lines whose VAT it moved. The sums in euro of an issued document are the ones it keeps,
+  // with the rate it was issued with; of a draft, the ones the rule gives with the rate of now.
+  private async view(tx: CompanyTx, document: IssuedDocument, warnings: readonly InvoiceWarning[] = [], vatChanges: readonly SalesDocumentVatChange[] = []): Promise<SalesDocument> {
     const issued = document.issuedAt !== null;
     const status = statusOf(document.status);
     const snapshot = issued ? null : await this.snapshot(tx, document);
@@ -879,6 +887,7 @@ export class SalesDocumentsService {
       euro,
       vatBreakdown: await this.vatBreakdown(tx, document.vatTotals),
       warnings: [...(remaining?.ok === true ? remaining.warnings : []), ...warnings],
+      vatChanges: [...vatChanges],
       problems: remaining?.ok === true ? [...remaining.problems] : [],
       vatPeriod: document.vatPeriod,
       issuedAt: document.issuedAt?.toISOString() ?? null,

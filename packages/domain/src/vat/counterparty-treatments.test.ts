@@ -96,6 +96,14 @@ describe('a change of the counterparty moves the lines to what is for the new on
     expect(lineTreatmentsFor(lines, REGISTERED, 'bg_company')).toEqual([S20.id, S20.id]);
   });
 
+  test('a written line with a treatment the document may not carry at all keeps it, to be refused; an untouched one starts again', () => {
+    const lines = [
+      { vatTreatmentId: 'id-of-another-date', untouched: false },
+      { vatTreatmentId: 'id-of-another-date', untouched: true },
+    ];
+    expect(lineTreatmentsFor(lines, REGISTERED, 'bg_company')).toEqual(['id-of-another-date', S20.id]);
+  });
+
   test('a company that is not registered keeps its one treatment on every line', () => {
     const lines = [
       { vatTreatmentId: NOT_REGISTERED.id, untouched: false },
