@@ -1,5 +1,6 @@
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 import { appRoute } from './app';
+import { ManagesOnly } from '../../fragments/workspace/manages-only';
 
 // The screens of a workspace, under /w/$workspaceId: the workspace the frame shows comes from the address, so a reload
 // keeps it. Each screen is loaded when its address is first opened, not with the frame.
@@ -18,13 +19,19 @@ export const workspaceHomeRoute = createRoute({
   },
 });
 
+// The three screens that manage the workspace stand behind ManagesOnly: a member with chosen companies who opens one
+// by its address gets the refusal, not a form.
 // "/w/$workspaceId/people": „Хора и достъп“.
 export const workspacePeopleRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'w/$workspaceId/people',
   component: function WorkspacePeopleRoute() {
     const { workspaceId } = workspacePeopleRoute.useParams();
-    return <PeopleScreen key={workspaceId} workspaceId={workspaceId} />;
+    return (
+      <ManagesOnly key={workspaceId} workspaceId={workspaceId}>
+        <PeopleScreen workspaceId={workspaceId} />
+      </ManagesOnly>
+    );
   },
 });
 
@@ -34,7 +41,11 @@ export const workspaceSettingsRoute = createRoute({
   path: 'w/$workspaceId/settings',
   component: function WorkspaceSettingsRoute() {
     const { workspaceId } = workspaceSettingsRoute.useParams();
-    return <WorkspaceScreen key={workspaceId} workspaceId={workspaceId} />;
+    return (
+      <ManagesOnly key={workspaceId} workspaceId={workspaceId}>
+        <WorkspaceScreen workspaceId={workspaceId} />
+      </ManagesOnly>
+    );
   },
 });
 
@@ -44,6 +55,10 @@ export const companyNewRoute = createRoute({
   path: 'w/$workspaceId/companies/new',
   component: function CompanyNewRoute() {
     const { workspaceId } = companyNewRoute.useParams();
-    return <CompanyNewScreen key={workspaceId} workspaceId={workspaceId} />;
+    return (
+      <ManagesOnly key={workspaceId} workspaceId={workspaceId}>
+        <CompanyNewScreen workspaceId={workspaceId} />
+      </ManagesOnly>
+    );
   },
 });
