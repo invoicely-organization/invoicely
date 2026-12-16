@@ -467,7 +467,8 @@ export class SalesDocumentsService {
 
   // POST /companies/{companyId}/sales-documents/void-number with Idempotency-Key: „Анулирай номера“ of a gap of the
   // sequence of the invoices, under the lock of the sequence: a void invoice with that number, and the number among
-  // the issued ones as void, with the reason, who and when (ADR-0001).
+  // the issued ones as void, with the reason, who and when (ADR-0001). The void invoice keeps the snapshot of its
+  // issuer, the company as it is now, as „Издай“ keeps it, with no bank account: nothing is paid by it.
   async voidNumber(user: AuthUser, companyId: string, input: VoidNumber, key: string): Promise<unknown> {
     const at = this.clock.now();
     const action = `POST /companies/${companyId}/sales-documents/void-number`;
@@ -485,7 +486,7 @@ export class SalesDocumentsService {
         const { document } = voiding;
         const id = await this.issuedDocuments.createVoidedNumber(
           tx,
-          { kind: document.kind, number: document.number, issueDate: document.issueDate, voidReason: document.voidReason },
+          { kind: document.kind, number: document.number, issueDate: document.issueDate, voidReason: document.voidReason, issuerSnapshot: await this.issuerWith(tx, null) },
           at,
         );
         await repository.insertVoidedNumber(tx, {
@@ -583,12 +584,13 @@ export class SalesDocumentsService {
 
   // What is printed of an issued or a void document: its sheet, made from the snapshots of the two sides, the lines and
   // the sums as they were at „Издай“, and the documents it names. A draft has none: 409 NOT_ISSUED. The file is dated
-  // at „Издай“, of a void document at „Анулирай“. A void number that fills a gap was never issued and keeps no
-  // snapshots: its sheet names the company as it is now, the number, the day of „Анулирай номера“ and the reason.
+  // at „Издай“, of a void document at „Анулирай“. A void number that fills a gap was never issued and keeps only the
+  // snapshot of its issuer: its sheet names the company as it was at „Анулирай номера“, the number, that day and the
+  // reason.
   private async printed(tx: CompanyTx | SystemCompanyTx, document: IssuedDocument): Promise<Printed> {
     const { issuedAt, voidedAt, voidReason } = document;
     if (fillsGapOf(document) && voidedAt !== null && voidReason !== null) {
-      const issuer = issuerOf(await this.issuerWith(tx, null));
+      const issuer = issuerOf(issuerSnapshotSchema.parse(document.issuerSnapshot));
       const sheet = voidedNumberSheet({ kind: document.kind, number: document.number, voidedOn: document.issueDate, voidReason, issuer });
       return { sheet, info: { title: `${sheet.title} ${document.number}`, author: issuer.name, createdAt: voidedAt }, fileName: pdfFileName(document) };
     }
@@ -789,8 +791,8 @@ export class SalesDocumentsService {
     return treatments;
   }
 
-  // The document of an answer. The two sides of a draft, and of a void number that was never issued, are as they are
-  // now; of an issued document, its snapshots. A draft says what remains before „Издай“, by the rule; `warnings` are
+  // The document of an answer. The two sides of a draft are as they are now; of an issued document, its snapshots; a
+  // void number that was never issued has no counterparty, and its issuer is the snapshot it keeps. A draft says what remains before „Издай“, by the rule; `warnings` are
   // the ones of the change just made (the number fills a gap). The sums in euro of an issued document are the ones it
   // keeps, with the rate it was issued with; of a draft, the ones the rule gives with the rate of now.
   private async view(tx: CompanyTx, document: IssuedDocument, warnings: readonly InvoiceWarning[] = []): Promise<SalesDocument> {
@@ -803,7 +805,7 @@ export class SalesDocumentsService {
       remaining?.ok === true
         ? euroOf(document.currency, remaining.sums.rate, remaining.sums.euro)
         : euroOf(document.currency, document.fxRate === null || document.fxRateDate === null ? null : { rate: document.fxRate, date: document.fxRateDate }, document);
-    const issuer = issued ? issuerSnapshotSchema.parse(document.issuerSnapshot) : (snapshot?.issuer ?? (await this.issuer(tx, document.bankAccountId)));
+    const issuer = issued || fillsGapOf(document) ? issuerSnapshotSchema.parse(document.issuerSnapshot) : (snapshot?.issuer ?? (await this.issuer(tx, document.bankAccountId)));
     // What the document points to and what points to it, each as the panel names and opens it.
     const today = sofiaDate(this.clock.now());
     const linkOf = (other: documentsQueries.LinkedDocumentRow): SalesDocumentLink => ({

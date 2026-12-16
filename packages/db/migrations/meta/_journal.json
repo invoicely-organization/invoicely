@@ -64,6 +64,13 @@
       "when": 1797391046422,
       "tag": "0008_pdf_again_at_voiding",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797465206601,
+      "tag": "0010_issuer_snapshot_of_void_number",
+      "breakpoints": true
     }
   ]
 }

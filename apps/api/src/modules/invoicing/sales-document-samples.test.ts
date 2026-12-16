@@ -756,6 +756,7 @@ interface World {
   readonly owner: Client;
   readonly db: Database;
   readonly sales: SalesDocumentsService;
+  readonly companies: CompaniesService;
   /** The id of each company by its name, and of each counterparty by the name of its company and its own. */
   readonly companyIds: Map<string, string>;
   readonly counterpartyIds: Map<string, string>;
@@ -913,7 +914,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     const filled = (await sales.voidNumber(YOAN, futureX, voidNumberSchema.parse({ number: GAP }), randomUUID())) as SalesDocument;
     documentIds.set(`${futureX}:${GAP}`, filled.id);
 
-    world = { owner, db, sales, companyIds, counterpartyIds, documentIds };
+    world = { owner, db, sales, companies, companyIds, counterpartyIds, documentIds };
   }, 60_000);
 
   afterAll(async () => {
@@ -1044,7 +1045,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
   });
 
   // „Анулирай номера“ (ADR-0001): a void invoice of the day, with the number and the reason and nothing of an issued
-  // document; its sheet and its PDF name the company as it is now.
+  // document but the snapshot of the issuer, without a bank account; its sheet and its PDF name the company from it.
   test('the void number that fills the gap: the rows of the database, the answer of the api, its sheet and its PDF', async () => {
     const futureX = idOf(world.companyIds, FUTURE_X.name);
     const id = idOf(world.documentIds, `${futureX}:${GAP}`);
@@ -1080,7 +1081,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
         reason: null,
         counterpartyId: null,
         counterpartySnapshot: null,
-        issuerSnapshot: null,
+        issuerSnapshot: { ...FUTURE_X, iban: null, bankName: null, vatRegisteredFrom: '2026-09-01' },
         issuedAt: null,
         issuedBy: null,
         paidOn: null,
@@ -1112,6 +1113,28 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     await expect(world.sales.ubl(YOAN, futureX, id)).rejects.toMatchObject({ code: 'DOCUMENT_VOID' });
     await expect(world.sales.voidingProtocol(YOAN, futureX, id)).rejects.toMatchObject({ code: 'FILLS_GAP' });
     await expect(world.sales.draftFrom(YOAN, futureX, id, { type: 'replacement' }, randomUUID())).rejects.toMatchObject({ code: 'FILLS_GAP' });
+  });
+
+  test('the void number keeps the company as it was at „Анулирай номера“: a new name of the company changes nothing of it', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const id = idOf(world.documentIds, `${futureX}:${GAP}`);
+    const before = { answer: await world.sales.get(YOAN, futureX, id), sheet: await world.sales.sheet(YOAN, futureX, id) };
+    const rename = async (name: string): Promise<void> => {
+      await world.companies.update(YOAN, futureX, { fields: { name }, version: (await world.companies.get(YOAN, futureX)).version });
+    };
+    await rename('Фючър Екс Груп АД');
+    try {
+      expect((await world.companies.get(YOAN, futureX)).name).toBe('Фючър Екс Груп АД');
+      const answer = await world.sales.get(YOAN, futureX, id);
+      expect(answer.issuer.name).toBe('Фючър Екс ЕООД');
+      expect(answer).toEqual(before.answer);
+      expect(await world.sales.sheet(YOAN, futureX, id)).toEqual(before.sheet);
+      const text = await textOf(Buffer.from((await world.sales.pdf(YOAN, futureX, id)).contentBase64, 'base64'));
+      expect(text).toContain('Фючър Екс ЕООД');
+      expect(text).not.toContain('Фючър Екс Груп АД');
+    } finally {
+      await rename(FUTURE_X.name);
+    }
   });
 
   test('„дължи“ of each counterparty is its unpaid documents, as the database keeps them', async () => {
