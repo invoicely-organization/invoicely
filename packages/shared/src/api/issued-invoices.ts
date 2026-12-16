@@ -67,6 +67,9 @@ export function alreadyIssuedMessage(number: string): string {
   return `Фактурата вече е издадена с № ${number}`;
 }
 
+// 422 NOT_READY_TO_ISSUE: „Издай“ of a draft with something remaining; `details.problems` says what.
+export const NOT_READY_TO_ISSUE_MESSAGE = 'Документът още не може да се издаде';
+
 // The warning LATE_INVOICE.
 export function lateInvoiceMessage(days: number): string {
   return `Фактурата се издава ${days} дни след данъчното събитие; срокът е 5 дни (чл. 113, ал. 4 ЗДДС)`;
