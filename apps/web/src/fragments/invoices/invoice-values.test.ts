@@ -1,10 +1,11 @@
-// The tests of invoice-values.ts: a draft as the panel holds it and as a change sends it, the VAT the choice of a line
-// shows, the rows of the sums under the lines and a row of the register.
+// The tests of invoice-values.ts: a draft as its form holds it and as a change sends it, the VAT the choice of a line
+// shows, the rows of the sums under the lines, a row of the register and what „Редактирай“ does.
 import { describe, expect, test } from 'vitest';
 import type { VatTreatment } from '../../services/vat-treatments';
 import type { SalesDocument } from '../../services/sales-documents';
 import {
   changeOf,
+  editOf,
   emptyLine,
   formatFxRate,
   groundsOf,
@@ -40,7 +41,7 @@ const DRAFT = {
   version: 1,
 } as unknown as SalesDocument;
 
-describe('a draft in the panel', () => {
+describe('a draft in its form', () => {
   test('opens with what the api keeps; a price is shown with its cents', () => {
     const priced = { ...DRAFT, lines: [{ ...DRAFT.lines[0], description: 'Консултация', unitPrice: '100' }] } as SalesDocument;
     const values = valuesOf(priced);
@@ -251,5 +252,30 @@ describe('A row of the register', () => {
     expect(salesStateBadge('overdue')).toEqual({ tone: 'error', label: 'Просрочена' });
     expect(salesStateBadge('unpaid')).toEqual({ tone: 'warning', label: 'Неплатена' });
     expect(salesStateBadge('paid')).toEqual({ tone: 'success', label: 'Платена' });
+  });
+});
+
+// „Редактирай“ in the panel of a document: an issued one is never changed (ЗДДС чл. 116).
+describe('„Редактирай“', () => {
+  const of = (document: object) => editOf({ ...DRAFT, related: [], replaceable: false, ...document } as SalesDocument);
+  const note = (state: string) => ({ id: 'note-1', kind: 'credit_note', number: '0000000112', issueDate: '2026-12-16', state, relation: 'corrects' });
+
+  test('a draft opens in its form', () => {
+    expect(of({ status: 'draft' })).toBe('form');
+  });
+
+  test('an issued document is made void and a new one is made in its place', () => {
+    expect(of({ status: 'issued' })).toBe('voidAndReplace');
+  });
+
+  test('an invoice with an issued note is not made void, so it has no „Редактирай“; a draft of a note and a void note do not stop it', () => {
+    expect(of({ status: 'issued', related: [note('unpaid')] })).toBeNull();
+    expect(of({ status: 'issued', related: [note('paid')] })).toBeNull();
+    expect(of({ status: 'issued', related: [note('draft'), note('voided')] })).toBe('voidAndReplace');
+  });
+
+  test('a void document gets a new one in its place, while the api offers that', () => {
+    expect(of({ status: 'void', replaceable: true })).toBe('replace');
+    expect(of({ status: 'void', replaceable: false })).toBeNull();
   });
 });

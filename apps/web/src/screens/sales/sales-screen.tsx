@@ -38,9 +38,16 @@ interface SalesScreenProps {
   /** The filters, kept in the address, so they survive a reload. */
   readonly filters: SalesRegisterFilters;
   readonly onFilters: (filters: SalesRegisterFilters) => void;
-  /** The document open in the panel, from the address; null for none. */
+  /** The open document, from the address; null for none. */
   readonly documentId: string | null;
+  /** The open document is in its form, not in the panel; from the address. */
+  readonly editing: boolean;
+  /** A document opens in the panel; null closes the panel. */
   readonly onOpen: (documentId: string | null) => void;
+  /** A draft opens in its form. */
+  readonly onEdit: (documentId: string) => void;
+  /** The form is left: for the panel of the document, or for the register alone (null). */
+  readonly onEditClosed: (documentId: string | null) => void;
 }
 
 const KINDS = Object.values(ListSalesDocumentsKind);
@@ -68,10 +75,11 @@ function monthName(month: string): string {
 // The page „Фактури за продажба“ of a company at /c/$companyId/sales (the approved prototype, variant 3): the register
 // of its sales documents by months, the newest first, each month with the sum of what was issued in it in euro, the
 // gaps of the numbering as rows in their place, „Платена“ right in the row, the search and the filters by kind and by
-// state. The rows, their states and the sums come ready from the api. „Фактура“ and „Проформа“ make a draft at once and open it;
-// every document opens in the panel beside the list (from 1280px; on a narrower screen in the place of the list), a
-// draft to be changed there. The usual states of a screen; 403 is only "Нямаш достъп до тази фирма".
-export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen }: SalesScreenProps) {
+// state. The rows, their states and the sums come ready from the api. Every document opens from its row in the panel
+// beside the list (from 1280px; on a narrower screen in the place of the list), which only shows it. A draft is
+// changed in its form, which takes the place of the header, the list and the panel: „Фактура“ and „Проформа“ make a
+// draft at once and open it there. The usual states of a screen; 403 is only "Нямаш достъп до тази фирма".
+export function SalesScreen({ companyId, filters, onFilters, documentId, editing, onOpen, onEdit, onEditClosed }: SalesScreenProps) {
   const company = useCompany(companyId);
   const register = useSalesRegister(companyId, filters);
   const payment = useSetPayment(companyId);
@@ -107,14 +115,14 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
   const months = monthsOf(rows ?? []);
   const panelOpen = documentId !== null;
 
-  // „Фактура“ and „Проформа“: a draft is made at once, with the next number of its sequence, and opens in the panel.
+  // „Фактура“ and „Проформа“: a draft is made at once, with the next number of its sequence, and opens in its form.
   function add(kind: NewDocumentKind): void {
     newDocument.mutate(
       { kind, key: `${newIntent.key}-${kind}` },
       {
         onSuccess: (draft) => {
           newIntent.complete();
-          onOpen(draft.id);
+          onEdit(draft.id);
         },
         onError: (error) => toast.error(error instanceof ApiError ? error.message : t('sales.newInvoiceFailed')),
       },
@@ -261,6 +269,21 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
     );
   }
 
+  // The panel is made anew when the document goes between its view and its form: each waits for what the other sent.
+  const panel = documentId !== null && (
+    <SalesDocumentPanel
+      key={`${documentId}-${editing ? 'form' : 'view'}`}
+      companyId={companyId}
+      documentId={documentId}
+      editing={editing}
+      onClose={() => onOpen(null)}
+      onOpen={onOpen}
+      onEdit={onEdit}
+      onEditClosed={onEditClosed}
+    />
+  );
+  if (editing && documentId !== null) return <section className="mx-auto w-full max-w-3xl min-w-0">{panel}</section>;
+
   return (
     <section className="flex flex-col gap-stack">
       <PageHeader
@@ -271,11 +294,7 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
       />
       <div className="flex items-start gap-4">
         <div className={cn('@container flex min-w-0 flex-1 flex-col gap-3', panelOpen && 'max-xl:hidden')}>{list}</div>
-        {documentId !== null && (
-          <aside className="w-full min-w-0 xl:sticky xl:top-0 xl:max-h-dvh xl:w-136 xl:shrink-0 xl:overflow-y-auto">
-            <SalesDocumentPanel key={documentId} companyId={companyId} documentId={documentId} onClose={() => onOpen(null)} onOpen={onOpen} />
-          </aside>
-        )}
+        {documentId !== null && <aside className="w-full min-w-0 xl:sticky xl:top-0 xl:max-h-dvh xl:w-136 xl:shrink-0 xl:overflow-y-auto">{panel}</aside>}
       </div>
     </section>
   );

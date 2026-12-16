@@ -29,17 +29,17 @@ import { useDraft, type Draft } from './use-draft';
 
 interface DraftFormProps {
   readonly companyId: string;
-  /** The draft as it is when the panel opens; after that the form holds it. */
+  /** The draft as it is when the form opens; after that the form holds it. */
   readonly document: SalesDocument;
-  /** After „Изтрий“: the panel closes. */
-  readonly onClose: () => void;
+  /** After „Изтрий“: the form closes for the register. */
+  readonly onDeleted: () => void;
 }
 
-// A draft in the panel beside the register (the approved prototype, variant 3): who it is for, its lines, the dates
-// and the payment in one row that opens, the sums, what remains before „Издай“, „Издай“ and „Изтрий“. It keeps
-// itself as it is typed (use-draft.ts); the sums, the value of a line, the warnings and what remains are the answer
-// of the api to the last change. „Издай“ is off while something remains.
-export function DraftForm({ companyId, document, onClose }: DraftFormProps) {
+// The form of a draft, in the place of the register and the panel: who it is for, its lines, the dates and the
+// payment in one row that opens, the sums, what remains before „Издай“, „Издай“ and „Изтрий“. It keeps itself as it is
+// typed (use-draft.ts); the sums, the value of a line, the warnings and what remains are the answer of the api to the
+// last change. „Издай“ is off while something remains; after it the document is not a draft, and the panel shows it.
+export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
   const draft = useDraft(companyId, document);
   const { values, saved } = draft;
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -68,7 +68,7 @@ export function DraftForm({ companyId, document, onClose }: DraftFormProps) {
       toast.success(issuedToast(issued));
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t('invoices.issueFailed'));
-      // The draft is not what the panel thought: changed by a colleague (the answer carries theirs), or issued
+      // The draft is not what the form thought: changed by a colleague (the answer carries theirs), or issued
       // meanwhile (it is read again and the panel shows the document).
       const current = error instanceof ApiError ? error.details['current'] : undefined;
       if (typeof current === 'object' && current !== null) draft.adopt(current as SalesDocument);
@@ -84,7 +84,7 @@ export function DraftForm({ companyId, document, onClose }: DraftFormProps) {
       await draft.flush();
       await deleteDraft(companyId, saved.id);
       draft.stop();
-      onClose();
+      onDeleted();
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t('invoices.deleteFailed'));
       setBusy(null);
@@ -273,7 +273,7 @@ function Details({ draft }: { readonly draft: Draft }) {
   // A note is in the currency of its invoice: the api refuses another one.
   const isNote = saved.kind === 'credit_note' || saved.kind === 'debit_note';
   return (
-    // Two columns where the panel is wide enough for two dates side by side (beside the register), one on a phone.
+    // Two columns where the form is wide enough for two dates side by side, one on a phone.
     <div className="@container">
       <div className="grid grid-cols-1 gap-3 *:min-w-0 @sm:grid-cols-2">
         <FormField name="issueDate" label={t('invoices.field.issueDate')} error={problem('issueDate')}>

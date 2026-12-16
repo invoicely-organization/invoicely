@@ -5,20 +5,20 @@ import { queryClient } from '../../services/query-client';
 import { changeSalesDocument, salesDocumentKeys, type SalesDocument } from '../../services/sales-documents';
 import { changeOf, emptyLine, valuesOf, type DraftLineValues, type DraftValues } from './invoice-values';
 
-// A draft in the panel keeps itself: there is no „Запази“. What is typed is held here and sent to the api a moment
+// A draft in its form keeps itself: there is no „Запази“. What is typed is held here and sent to the api a moment
 // after the last key (one request at a time, each with the version of the answer before it); a new counterparty and a
 // new number are sent at once; a number that fills a gap of the sequence is taken only after the person sees the
 // warning of the api and confirms (`gap`). The answer is the draft as the api keeps it, with its sums, the VAT of its lines and
-// what remains before „Издай“: the panel shows those, nothing of them is worked out here. Closing the panel sends
-// what is not sent yet, and a panel opened again waits for that request (`pendingSaveOf`).
+// what remains before „Издай“: the form shows those, nothing of them is worked out here. Closing the form sends
+// what is not sent yet, and the panel of the draft, or its form opened again, waits for that request (`pendingSaveOf`).
 
 // How long after the last key the draft is sent.
 const SAVE_AFTER_MS = 600;
 
-// The requests of closed panels that have not answered yet, by the id of the draft.
+// The requests of closed forms that have not answered yet, by the id of the draft.
 const pendingSaves = new Map<string, Promise<unknown>>();
 
-/** The request a closed panel of this draft still waits for; undefined when there is none. */
+/** The request a closed form of this draft still waits for; undefined when there is none. */
 export function pendingSaveOf(documentId: string): Promise<unknown> | undefined {
   return pendingSaves.get(documentId);
 }
@@ -49,7 +49,7 @@ export interface Draft {
    * `takeGap` or `keepNumber`.
    */
   readonly gap: { readonly number: string; readonly message: string } | null;
-  /** A colleague changed the draft meanwhile: the panel shows theirs. */
+  /** A colleague changed the draft meanwhile: the form shows theirs. */
   readonly changedMeanwhile: boolean;
   readonly change: (changes: DraftChanges) => void;
   readonly changeLine: (index: number, line: DraftLineValues) => void;
@@ -67,7 +67,7 @@ export interface Draft {
   readonly keepNumber: () => void;
   /** Sends what is not sent yet; the draft as the api keeps it after that, or null when it could not be kept. */
   readonly flush: () => Promise<SalesDocument | null>;
-  /** The draft as a colleague left it, from the answer of a refused request: the panel shows theirs. */
+  /** The draft as a colleague left it, from the answer of a refused request: the form shows theirs. */
   readonly adopt: (current: SalesDocument) => void;
   /** The draft is issued or deleted: nothing more is sent for it. */
   readonly stop: () => void;
@@ -107,7 +107,7 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
   const [changedMeanwhile, setChangedMeanwhile] = useState(false);
   // The number as it is typed; it joins the values when its field is left.
   const [numberText, setNumberText] = useState(document.number);
-  // What the requests read and write: it lives as long as the panel and is never rendered.
+  // What the requests read and write: it lives as long as the form and is never rendered.
   const [s] = useState<Saver>(() => ({ values, saved: document, dirty: false, timer: null, inFlight: null, refusedNumber: null, gapNumber: null, stopped: false }));
 
   function show(next: DraftValues): void {
@@ -209,9 +209,9 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
     else s.timer = setTimeout(() => void save(), SAVE_AFTER_MS);
   }
 
-  // The panel closes (or another document opens in it): what is not sent yet is sent, and the next panel of this draft
+  // The form closes: what is not sent yet is sent, and the panel of this draft, or its form opened again,
   // waits for the answer.
-  // Once, when the panel closes: `save` reads only the saver, which lives as long as the panel.
+  // Once, when the form closes: `save` reads only the saver, which lives as long as the form.
   useEffect(
     () => () => {
       if (s.stopped || (!s.dirty && s.inFlight === null)) return;
