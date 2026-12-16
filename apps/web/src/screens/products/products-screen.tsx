@@ -6,10 +6,10 @@ import { PageHeader } from '../../components/page-header';
 import { PageState } from '../../components/page-state';
 import { SearchField } from '../../components/search-field';
 import { StatusBadge } from '../../components/status-badge';
+import { cn } from '../../components/utils';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
 import { LazyProductModal } from '../../fragments/products/lazy-product-modal';
 import { useProductActive } from '../../fragments/products/use-product-active';
-import { formatUnitPrice } from '../../helpers/money';
 import { unitShortName } from '../../helpers/units';
 import { t } from '../../i18n/t';
 import { useCompany } from '../../services/companies';
@@ -24,8 +24,8 @@ interface ProductsScreenProps {
 }
 
 // The page „Продукти и услуги“ of a company (the approved sketch) at
-// /c/$companyId/products: the products by code with the kind, the unit and the price of one unit without VAT, the
-// search by code or name done by the server, and „Добави“, the one main action. A product has no page of its own:
+// /c/$companyId/products: the name and the unit of each product, to be chosen in a new line of an invoice (the price
+// and the VAT are in the invoice), the search by code or name done by the server, and „Добави“, the one main action. A product has no page of its own:
 // „Добави“ and „Промени“ open the dialog over the list, „Спри“ and „Пусни“ act in the row. The usual states of a
 // screen; 403 is only "Нямаш достъп до тази фирма".
 export function ProductsScreen({ companyId, q, onSearch }: ProductsScreenProps) {
@@ -42,25 +42,21 @@ export function ProductsScreen({ companyId, q, onSearch }: ProductsScreenProps) 
 
   const columns = useMemo(
     (): readonly DataTableColumn<Product>[] => [
-      { id: 'code', header: t('products.column.code'), cell: (p) => <span className="text-muted-foreground">{p.code}</span> },
       {
         id: 'name',
         header: t('products.column.name'),
+        className: 'whitespace-normal',
         cell: (p) => (
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <span className="font-semibold">{p.name}</span>
-            {!p.isActive && <StatusBadge tone="neutral" label={t('products.stopped')} />}
+          <span className={cn('flex min-w-0 flex-col gap-1', !p.isActive && 'text-muted-foreground')}>
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <span className="font-semibold wrap-break-word">{p.name}</span>
+              {!p.isActive && <StatusBadge tone="neutral" label={t('products.stopped')} />}
+            </span>
+            <span className="text-sm text-muted-foreground sm:hidden">{t('products.unitLine', { unit: unitShortName(p.unitCode) })}</span>
           </span>
         ),
       },
-      { id: 'kind', header: t('products.column.kind'), cell: (p) => t(`products.kindInLine.${p.kind}`) },
-      { id: 'unit', header: t('products.column.unit'), cell: (p) => unitShortName(p.unitCode) },
-      {
-        id: 'price',
-        header: t('products.column.price'),
-        numeric: true,
-        cell: (p) => (p.defaultUnitPrice === null ? '' : <span className="tabular-nums">{formatUnitPrice(p.defaultUnitPrice)}</span>),
-      },
+      { id: 'unit', header: t('products.column.unit'), className: 'max-sm:hidden', cell: (p) => unitShortName(p.unitCode) },
       {
         id: 'actions',
         header: t('products.column.actions'),
@@ -122,6 +118,7 @@ export function ProductsScreen({ companyId, q, onSearch }: ProductsScreenProps) 
           onLoadMore={nextPage}
         />
       )}
+      <p className="text-sm text-muted-foreground">{t('products.note')}</p>
       <LazyProductModal
         companyId={companyId}
         product={editing === null || editing === 'new' ? undefined : editing}

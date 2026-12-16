@@ -408,6 +408,27 @@ export async function sumSalesDocumentsByMonth(tx: CompanyTx, filter: SalesDocum
   );
 }
 
+// The sum in euro of the unpaid documents of one counterparty, one kind and one status.
+export interface UnpaidSumRow {
+  readonly counterpartyId: string;
+  readonly kind: DocumentKind;
+  readonly status: string;
+  readonly grossEurCents: number;
+}
+
+// The sums of the documents the company issues that have no day of payment, by counterparty, kind and status: what
+// „дължи“ is read from. The drafts and the void documents are left out here already, so a company with many of them
+// does not read them; which of the rest are owed is the rule's.
+export async function sumUnpaidByCounterparty(tx: CompanyTx): Promise<UnpaidSumRow[]> {
+  return tx.query<UnpaidSumRow>(
+    `select d.counterparty_id::text as "counterpartyId", d.kind, d.status, sum(d.gross_eur_cents)::float8 as "grossEurCents"
+       from app.documents d
+      where ${OURS} and d.counterparty_id is not null and d.paid_on is null and d.status not in ('${DRAFT}', 'void')
+      group by 1, 2, 3`,
+    [tx.companyId],
+  );
+}
+
 // How many documents the company issues, the drafts and the void ones too, whatever the filter.
 export async function countSalesDocuments(tx: CompanyTx): Promise<number> {
   const rows = await tx.query<{ count: number }>(`select count(*)::int as count from app.documents d where ${OURS}`, [tx.companyId]);

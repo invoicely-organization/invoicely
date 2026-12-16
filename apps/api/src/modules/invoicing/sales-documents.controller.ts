@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Headers, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   type IssuedInvoice,
+  type Owed,
   type SalesDocumentPayment,
   type SalesDocumentsQuery,
   type SalesRegister,
@@ -39,6 +40,12 @@ export class SalesDocumentsController {
     @Query(new ZodValidationPipe(salesDocumentsQuerySchema)) query: SalesDocumentsQuery,
   ): Promise<SalesRegister> {
     return this.documents.register(user, params.companyId, query);
+  }
+
+  // „Дължи“ of the counterparties of the company (packages/shared/src/api/owed.ts).
+  @Get('companies/:companyId/owed')
+  owed(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(companyParamsSchema)) params: CompanyParams): Promise<Owed> {
+    return this.documents.owed(user, params.companyId);
   }
 
   // Before the routes of one document: Nest matches in the order of the methods, and "void-number" is not an id.

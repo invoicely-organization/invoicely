@@ -2,7 +2,7 @@
 // the numbering in their place. The documents are the ones of „Фючър Екс“ of the prototype's world, on 16.12.2026; the
 // sums are written by hand.
 import { describe, expect, test } from 'vitest';
-import { type RegisterDocument, issuedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from './index.ts';
+import { type RegisterDocument, issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from './index.ts';
 
 const TODAY = '2026-12-16';
 
@@ -165,5 +165,49 @@ describe('„Платена“ and „Неплатена“', () => {
   test('a draft and a void document are not paid', () => {
     expect(paymentOf({ status: 'draft' }, true, TODAY)).toEqual({ ok: false, code: 'NOT_ISSUED', message: 'Документът не е издаден' });
     expect(paymentOf({ status: 'void' }, true, TODAY)).toEqual({ ok: false, code: 'DOCUMENT_VOID', message: 'Документът е анулиран' });
+  });
+});
+
+describe('what a counterparty owes, in euro', () => {
+  const unpaid = { status: 'issued', paidOn: null } as const;
+
+  test('„Алфа Софт“: the unpaid invoice and debit note less the unpaid credit note', () => {
+    expect(
+      owedEurCents([
+        { ...unpaid, kind: 'invoice', grossEurCents: 118_800 }, // 107: 990,00 € and 20 %
+        { ...unpaid, kind: 'debit_note', grossEurCents: 1_200 },
+        { ...unpaid, kind: 'credit_note', grossEurCents: 6_000 }, // 111: 50,00 € and 20 %, taken off
+      ]),
+    ).toBe(114_000);
+  });
+
+  test('„Платена“ takes the sum of the invoice off the debt, and „Неплатена“ puts it back', () => {
+    const other = { ...unpaid, kind: 'invoice', grossEurCents: 54_000 } as const;
+    const invoice = { ...unpaid, kind: 'invoice', grossEurCents: 10_200 } as const;
+    expect(owedEurCents([other, invoice])).toBe(64_200);
+    expect(owedEurCents([other, { ...invoice, paidOn: '2026-12-16' }])).toBe(54_000);
+  });
+
+  test('a paid credit note no longer lowers the debt', () => {
+    expect(
+      owedEurCents([
+        { ...unpaid, kind: 'invoice', grossEurCents: 54_000 },
+        { ...unpaid, kind: 'credit_note', grossEurCents: 6_000, paidOn: '2026-12-10' },
+      ]),
+    ).toBe(54_000);
+  });
+
+  test('the proformas, the drafts and the void documents are not owed', () => {
+    expect(
+      owedEurCents([
+        { ...unpaid, kind: 'proforma', grossEurCents: 307_200 },
+        { ...unpaid, kind: 'invoice', status: 'draft', grossEurCents: 168_000 },
+        { ...unpaid, kind: 'invoice', status: 'void', grossEurCents: 14_400 },
+      ]),
+    ).toBe(0);
+  });
+
+  test('an unpaid credit note alone is a debt to the counterparty: below zero', () => {
+    expect(owedEurCents([{ ...unpaid, kind: 'credit_note', grossEurCents: 6_000 }])).toBe(-6_000);
   });
 });

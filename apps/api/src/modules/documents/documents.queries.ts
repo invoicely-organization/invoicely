@@ -19,6 +19,7 @@ import {
   type SalesMonthSumRow,
   type SequenceNumberRow,
   type SequenceNumbersQuery,
+  type UnpaidSumRow,
   findIssuedDocument,
   findLines,
   findVatTotals,
@@ -26,6 +27,7 @@ import {
   countSalesDocuments,
   listSalesDocuments as listSalesDocumentRows,
   sumSalesDocumentsByMonth,
+  sumUnpaidByCounterparty,
 } from './issued-documents.repository.js';
 
 export type {
@@ -38,6 +40,7 @@ export type {
   SalesMonthSumRow,
   SequenceNumberRow,
   SequenceNumbersQuery,
+  UnpaidSumRow,
 };
 
 // The read-only queries of module documents for other modules (ADR-0004): ready objects, not rows of its tables. The
@@ -108,6 +111,11 @@ export function listSalesDocuments(
 // The sums in euro of the documents of the whole filter in `months`, by month, kind and status.
 export function salesMonthSums(tx: CompanyTx, filter: SalesDocumentsFilter, months: readonly string[]): Promise<SalesMonthSumRow[]> {
   return sumSalesDocumentsByMonth(tx, filter, months);
+}
+
+// The sums in euro of the unpaid documents the company issued, by counterparty, kind and status.
+export function unpaidSumsByCounterparty(tx: CompanyTx): Promise<UnpaidSumRow[]> {
+  return sumUnpaidByCounterparty(tx);
 }
 
 // How many documents the company issues, whatever their status.

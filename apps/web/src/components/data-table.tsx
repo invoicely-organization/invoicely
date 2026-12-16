@@ -29,6 +29,9 @@ export interface DataTableColumn<TRow extends RowData, TTotals = never> {
   readonly cell: (row: TRow) => ReactNode;
   /** A number or a sum: on the right, with digits of one width. */
   readonly numeric?: boolean;
+  /** Classes of every cell of the column, the header too: a column only of a wide screen (`max-sm:hidden`), a cell
+   * whose text breaks into lines (`whitespace-normal`). */
+  readonly className?: string;
   /** What the row „Общо“ shows in this column, from `totals` of the server; the first column without it
    * says „Общо“. */
   readonly total?: (totals: TTotals) => ReactNode;
@@ -143,7 +146,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
     <TableHeader>
       <TableRow className="hover:bg-transparent" aria-rowindex={virtual ? 1 : undefined}>
         {columns.map((column) => (
-          <TableHead key={column.id} className={cn(column.numeric && 'text-right')}>
+          <TableHead key={column.id} className={cn(column.numeric && 'text-right', column.className)}>
             {column.headerHidden === true ? <span className="sr-only">{column.header}</span> : column.header}
           </TableHead>
         ))}
@@ -165,7 +168,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
               {Array.from({ length: SKELETON_ROWS }, (_, i) => (
                 <TableRow key={i} className="hover:bg-transparent">
                   {columns.map((column) => (
-                    <TableCell key={column.id}>
+                    <TableCell key={column.id} className={column.className}>
                       <Skeleton className={cn('h-4', column.numeric ? 'ml-auto w-16' : 'w-3/4')} />
                     </TableCell>
                   ))}
@@ -214,7 +217,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
                   onKeyDown={onRowOpen === undefined ? undefined : onKeyDown(row.original)}
                 >
                   {row.getAllCells().map((cell, i) => (
-                    <TableCell key={cell.id} className={cn(columns[i]?.numeric && 'text-right')}>
+                    <TableCell key={cell.id} className={cn(columns[i]?.numeric && 'text-right', columns[i]?.className)}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -230,7 +233,7 @@ export function DataTable<TRow extends RowData, TTotals = never>(props: DataTabl
               <TableFooter>
                 <TableRow className="hover:bg-transparent" aria-rowindex={virtual ? tableRows.length + 2 : undefined}>
                   {columns.map((column, i) => (
-                    <TableCell key={column.id} className={cn(column.numeric && 'text-right')}>
+                    <TableCell key={column.id} className={cn(column.numeric && 'text-right', column.className)}>
                       {column.total === undefined ? i === 0 && t('dataTable.total') : column.total(totals)}
                     </TableCell>
                   ))}
