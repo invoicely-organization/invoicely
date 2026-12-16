@@ -490,7 +490,7 @@ function IssuedSummary({ d }: { readonly d: Doc }) {
               <DownloadButtons d={d} />
             </div>
           )}
-          <PaperDocument d={d} className="mx-auto w-full max-w-5xl gap-8 text-base md:aspect-[210/297] md:p-16" />
+          <PaperDocument d={d} className="mx-auto w-full max-w-5xl gap-8 text-base md:p-16" />
         </SheetContent>
       </Sheet>
     </>
