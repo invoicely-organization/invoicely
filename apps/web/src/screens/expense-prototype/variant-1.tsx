@@ -3,7 +3,7 @@
 // are dropped on it and become rows that are scanned in place. An expense opens in the wide panel: the picture on the
 // left, the whole form on the right, every error and warning under its own field. On a phone the picture is a strip
 // at the top of the panel that follows the field in hand.
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { Camera, LoaderCircle, RotateCw, Upload } from 'lucide-react';
 import { AiLine } from '../../components/ai-line';
 import { Button } from '../../components/button';
@@ -149,7 +149,8 @@ function Row({ e, active, onOpen }: { readonly e: Expense; readonly active: bool
 }
 
 // `merged` is variant 4: the tag of what the AI read on the picture, a skeleton while the scan runs, the list of the
-// problems that jumps to their fields, and the lines of the document, read-only.
+// problems that jumps to their fields. The lines printed in the document are not shown (ADR-0003): the person checks
+// the rate lines against the picture.
 export function ReviewPanel({ e, onClose, merged = false }: { readonly e: Expense; readonly onClose: () => void; readonly merged?: boolean }) {
   const [active, setActive] = useState<FieldId | null>(null);
   const problems = problemsOf(e);
@@ -230,38 +231,7 @@ export function ReviewPanel({ e, onClose, merged = false }: { readonly e: Expens
                 </div>
               ))}
               {GROUPS.map((group) => (
-                <Fragment key={group.title}>
-                {merged && group.title === 'Суми' && (
-                  <div className="flex flex-col gap-2">
-                    <span className="text-xs font-semibold tracking-label text-muted-foreground uppercase">Редове в документа</span>
-                    <table className="w-full text-sm">
-                      <thead className="text-left text-xs text-muted-foreground">
-                        <tr className="border-b">
-                          <th scope="col" className="py-1.5 font-medium">
-                            Описание
-                          </th>
-                          <th scope="col" className="py-1.5 pl-3 text-right font-medium">
-                            К-во
-                          </th>
-                          <th scope="col" className="py-1.5 pl-3 text-right font-medium">
-                            Сума
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {e.printed.items.map((item) => (
-                          <tr key={item.name} className="border-b last:border-0">
-                            <td className="py-1.5">{item.name}</td>
-                            <td className="py-1.5 pl-3 text-right tabular-nums">{item.qty}</td>
-                            <td className="py-1.5 pl-3 text-right tabular-nums">{item.sum}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <p className="text-xs text-muted-foreground">Прочетени от AI, за справка. Проверяваш само сумите по ставка отдолу.</p>
-                  </div>
-                )}
-                <fieldset className="flex flex-col gap-3">
+                <fieldset key={group.title} className="flex flex-col gap-3">
                   <legend className="mb-3 text-xs font-semibold tracking-label text-muted-foreground uppercase">{group.title}</legend>
                   <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2">
                     {fieldsOf(e, group.fields).map((field) => (
@@ -273,7 +243,6 @@ export function ReviewPanel({ e, onClose, merged = false }: { readonly e: Expens
                   {group.title === 'Доставчик' && <p className="text-xs text-muted-foreground">Проверка на доставчика: {e.supplierCheck}</p>}
                   {group.title === 'Суми' && e.fxLine !== undefined && <p className="text-xs text-muted-foreground">{e.fxLine}</p>}
                 </fieldset>
-                </Fragment>
               ))}
             </>
           )}

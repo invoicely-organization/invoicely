@@ -7,8 +7,10 @@
 //   1 „Регистърът е главен“: files drop on the register; an expense opens in a wide panel, picture and whole form.
 //   2 „Опашка: само проблемите“: a camera/drop step, then a queue checked one by one, a card per problem.
 //   3 „Документът е формата“: a new file opens at once; the fields are fixed on the picture itself.
-//   4 „Сглобен“ (after Yoan's first look, 17.12.2026): the blocks of 2, the panel of 1, the tag of 3, a skeleton while
-//     the scan runs, and the lines of the document read-only in the panel (an open question against ADR-0003).
+//   4 „Сглобен“: the blocks of 2 for what waits, the panel of 1, the tag of 3, a skeleton while the scan runs, and
+//     the confirmed expenses in a table as the sales register.
+// VERDICT (Yoan, 17.12.2026): variant 4. ADR-0003 stays: the items printed in the document are not kept and not shown;
+// the person checks the rate lines against the picture.
 // „Телефон“ in the bar shows the same address in a frame 375px wide. The data is in memory (expense-store.ts); no file
 // is really read: an upload brings the next of a few drawn documents.
 import { useState } from 'react';
