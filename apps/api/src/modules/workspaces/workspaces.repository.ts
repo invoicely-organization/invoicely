@@ -330,6 +330,19 @@ export async function revokeAccess(tx: WorkspaceTx, access: { userId: string; co
   );
 }
 
+// Gives a member all companies, or takes them away.
+export async function updateMember(
+  tx: WorkspaceTx,
+  change: { workspaceId: string; userId: string; allCompanies: boolean; at: Date },
+): Promise<void> {
+  await tx.query(
+    `update app.workspace_members
+        set all_companies = $3, updated_at = $4, version = version + 1
+      where workspace_id = $1 and user_id = $2`,
+    [change.workspaceId, change.userId, change.allCompanies, change.at],
+  );
+}
+
 export async function deleteMember(tx: WorkspaceTx, workspaceId: string, userId: string): Promise<void> {
   await tx.query('delete from app.workspace_members where workspace_id = $1 and user_id = $2', [workspaceId, userId]);
 }

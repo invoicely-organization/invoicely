@@ -16,6 +16,9 @@ export const memberSchema = z.object({
   isSelf: z.boolean(),
   // The api says whether the user may remove this member; the screen only hides the button.
   canRemove: z.boolean(),
+  // Whether „Всички фирми“ may be taken away from him: not from the last member with all companies, whose box is locked
+  // („Някой трябва да управлява пространството“).
+  canRemoveAllCompanies: z.boolean(),
 });
 export type Member = z.infer<typeof memberSchema>;
 
@@ -38,26 +41,47 @@ export type CreatedInvitation = z.infer<typeof createdInvitationSchema>;
 export const acceptedInvitationSchema = z.object({ workspaceId: uuidSchema });
 export type AcceptedInvitation = z.infer<typeof acceptedInvitationSchema>;
 
+// All companies take no list of companies.
+const ALL_WITHOUT_LIST = '„Всички фирми“ е без избрани фирми.';
+
+// The chosen companies, each once.
+const companyIdsSchema = z
+  .array(z.uuid({ error: 'Невалидна фирма' }))
+  .default([])
+  .transform((ids) => [...new Set(ids)]);
+
 // The body of POST /invitations: the email of the invitee and his scope, all companies or at least one chosen company
 // (each once). That the companies are of the workspace is the access rule's check (api).
 export const createInvitationSchema = z
   .object({
     email: emailSchema,
     allCompanies: z.boolean({ error: 'Избери „Всички фирми“ или „Избрани фирми“.' }),
-    companyIds: z
-      .array(z.uuid({ error: 'Невалидна фирма' }))
-      .default([])
-      .transform((ids) => [...new Set(ids)]),
+    companyIds: companyIdsSchema,
   })
   .superRefine((value, ctx) => {
     if (!value.allCompanies && value.companyIds.length === 0) {
       ctx.addIssue({ code: 'custom', path: ['companyIds'], message: 'Избери поне една фирма.' });
     }
     if (value.allCompanies && value.companyIds.length > 0) {
-      ctx.addIssue({ code: 'custom', path: ['companyIds'], message: '„Всички фирми“ е без избрани фирми.' });
+      ctx.addIssue({ code: 'custom', path: ['companyIds'], message: ALL_WITHOUT_LIST });
     }
   });
 export type CreateInvitationInput = z.input<typeof createInvitationSchema>;
+
+// The body of PUT .../members/{userId}/companies: all companies, or the chosen ones (none: the member stays, without
+// companies, and gets his companies checked one by one). That the companies are of the workspace is the access rule's
+// check (api).
+export const changeMemberCompaniesSchema = z
+  .object({
+    allCompanies: z.boolean({ error: 'Избери „Всички фирми“ или фирмите.' }),
+    companyIds: companyIdsSchema,
+  })
+  .superRefine((value, ctx) => {
+    if (value.allCompanies && value.companyIds.length > 0) {
+      ctx.addIssue({ code: 'custom', path: ['companyIds'], message: ALL_WITHOUT_LIST });
+    }
+  });
+export type ChangeMemberCompaniesInput = z.input<typeof changeMemberCompaniesSchema>;
 
 // The card of the link of an invitation before the login: who invites (his name), the name of the workspace, the
 // email of the invitation (fixed in the registration) and the names of its companies (empty with all). No other
@@ -105,6 +129,22 @@ export const removeMember = {
   response: z.undefined(),
   status: 204,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'CANNOT_LEAVE', 'LAST_ALL_COMPANIES_MEMBER'],
+} as const satisfies ApiRoute;
+
+// The companies of a member, his own too, only by a member with all companies: the whole new scope, so a repeat changes
+// nothing. Answers the member as he is after the change. Taking „all companies“ away from the last member with them is
+// 409 LAST_ALL_COMPANIES_MEMBER with its text; a company of another workspace is 400 VALIDATION_FAILED.
+export const changeMemberCompanies = {
+  name: 'changeMemberCompanies',
+  method: 'PUT',
+  path: '/workspaces/{workspaceId}/members/{userId}/companies',
+  module: 'workspaces',
+  access: 'write',
+  idempotencyKey: false,
+  params: memberParamsSchema,
+  body: changeMemberCompaniesSchema,
+  response: memberSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'LAST_ALL_COMPANIES_MEMBER'],
 } as const satisfies ApiRoute;
 
 // The pending invitations. One page, without a cursor.

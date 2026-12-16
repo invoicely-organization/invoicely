@@ -11,6 +11,8 @@ export * from './acceptInvitationHeaders.ts';
 export * from './apiError.ts';
 export * from './apiErrorError.ts';
 export * from './apiErrorErrorDetails.ts';
+export * from './changeMemberCompanies200.ts';
+export * from './changeMemberCompaniesBody.ts';
 export * from './checkCounterpartyVies201.ts';
 export * from './checkCounterpartyViesHeaders.ts';
 export * from './createBankAccount201.ts';

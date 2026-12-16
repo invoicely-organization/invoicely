@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import type { z } from 'zod';
 import { type AuthUser, CurrentUser, Public } from '../../common/auth/index.js';
 import { requireIdempotencyKey } from '../../common/idempotency/index.js';
 import { DailyWork } from '../../common/jobs/index.js';
 import {
+  changeMemberCompaniesSchema,
   createInvitationSchema,
   invitationParamsSchema,
   invitationTokenParamsSchema,
@@ -72,6 +73,16 @@ export class WorkspacesController {
     @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
   ): Promise<{ items: MemberView[] }> {
     return this.workspaces.members(user, params.workspaceId);
+  }
+
+  // PUT /api/v1/workspaces/{workspaceId}/members/{userId}/companies with { allCompanies, companyIds } -> the member.
+  @Put('workspaces/:workspaceId/members/:userId/companies')
+  changeMemberCompanies(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(memberParamsSchema)) params: z.infer<typeof memberParamsSchema>,
+    @Body(new ZodValidationPipe(changeMemberCompaniesSchema)) body: z.output<typeof changeMemberCompaniesSchema>,
+  ): Promise<MemberView> {
+    return this.workspaces.changeMemberCompanies(user, params.workspaceId, params.userId, body);
   }
 
   // DELETE /api/v1/workspaces/{workspaceId}/members/{userId}: removal of another member.

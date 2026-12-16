@@ -25,6 +25,7 @@ import {
   decide,
   type Scope,
   viewOf,
+  type ViewMember,
   type WorkspaceViewOfUser,
 } from './access-rule.js';
 import { noWorkspaceAccess } from './access-errors.js';
@@ -61,6 +62,18 @@ function tokenHashOf(token: string): string {
 // The scope of the contract: `allCompanies`, else the chosen `companyIds`.
 function scopeView(scope: Scope): { allCompanies: boolean; companyIds: string[] } {
   return scope === 'all' ? { allCompanies: true, companyIds: [] } : { allCompanies: false, companyIds: [...scope] };
+}
+
+function memberView(m: ViewMember): MemberView {
+  return {
+    userId: m.userId,
+    fullName: m.fullName,
+    email: m.email,
+    ...scopeView(m.scope),
+    isSelf: m.isSelf,
+    canRemove: m.canRemove,
+    canRemoveAllCompanies: m.canRemoveAllCompanies,
+  };
 }
 
 function unavailable(message: string): AppError {
@@ -156,16 +169,34 @@ export class WorkspacesService {
   // user may remove. Only for a member with all companies (403 otherwise).
   async members(user: AuthUser, workspaceId: string): Promise<{ items: MemberView[] }> {
     const view = await this.peopleView(user, workspaceId);
-    return {
-      items: view.members.map((m) => ({
-        userId: m.userId,
-        fullName: m.fullName,
-        email: m.email,
-        ...scopeView(m.scope),
-        isSelf: m.isSelf,
-        canRemove: m.canRemove,
-      })),
-    };
+    return { items: view.members.map(memberView) };
+  }
+
+  // PUT /workspaces/{workspaceId}/members/{userId}/companies: the companies of a member, his own too, by a member with
+  // all companies. The rule decides on the members locked in the transaction, so two parallel changes never take „all
+  // companies“ away from the last member with them. The accesses taken away stay as rows, revoked (revoked_at). Answers
+  // the member as the workspace has him now.
+  async changeMemberCompanies(
+    user: AuthUser,
+    workspaceId: string,
+    memberUserId: string,
+    input: { allCompanies: boolean; companyIds: readonly string[] },
+  ): Promise<MemberView> {
+    const scope: Scope = input.allCompanies ? 'all' : input.companyIds;
+    return this.db.withWorkspaceTx({ userId: user.id, workspaceId }, async (tx) => {
+      await this.memberWorkspace(tx, workspaceId);
+      const at = this.clock.now();
+      const changes = await this.decideLocked(tx, user, workspaceId, { kind: 'changeCompanies', userId: memberUserId, scope });
+      await this.apply(tx, workspaceId, changes, at);
+      const snapshot = await repository.loadSnapshot(tx, workspaceId, user.email, at);
+      const view = viewOf(snapshot);
+      const member = view.manages ? view.members.find((m) => m.userId === memberUserId) : undefined;
+      if (member !== undefined) return memberView(member);
+      // He took „all companies“ away from himself: he no longer manages the workspace and may change nothing of it.
+      const self = snapshot.members.find((m) => m.userId === memberUserId);
+      if (self === undefined) throw new Error('The member whose companies changed is not in the workspace');
+      return memberView({ ...self, isSelf: true, canRemove: false, canRemoveAllCompanies: false });
+    });
   }
 
   // Before the list of the companies of the workspace, in its read transaction: the people with an access to each
@@ -332,7 +363,8 @@ export class WorkspacesService {
   }
 
   // Writes what the rule decided. The invitee's member row and accesses come before the invitation is used, because
-  // RLS lets him write them only while it is open; the accesses go before the member is removed.
+  // RLS lets him write them only while it is open; the accesses go before a member's „all companies“ changes (one who
+  // leaves them himself may write no access after) and before the member is removed.
   private async apply(tx: WorkspaceTx, workspaceId: string, changes: AccessChanges, at: Date): Promise<void> {
     for (const member of changes.addMembers) {
       await repository.insertMember(tx, { id: uuidV7(at.getTime()), workspaceId, ...member, at });
@@ -341,6 +373,7 @@ export class WorkspacesService {
       await repository.insertCompanyAccess(tx, { id: uuidV7(at.getTime()), ...access, at });
     }
     for (const access of changes.revoke) await repository.revokeAccess(tx, { ...access, at });
+    for (const member of changes.updateMembers) await repository.updateMember(tx, { workspaceId, ...member, at });
     if (changes.cancelInvitations.length > 0) {
       await repository.cancelInvitations(tx, { workspaceId, invitationIds: changes.cancelInvitations, at });
     }

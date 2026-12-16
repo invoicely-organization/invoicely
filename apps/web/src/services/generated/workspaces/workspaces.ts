@@ -28,6 +28,8 @@ import type {
   AcceptInvitation200,
   AcceptInvitationHeaders,
   ApiError,
+  ChangeMemberCompanies200,
+  ChangeMemberCompaniesBody,
   CreateInvitation201,
   CreateInvitationBody,
   CreateInvitationHeaders,
@@ -876,4 +878,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRemoveMemberMutationOptions(options), queryClient);
+    }
+    export const getChangeMemberCompaniesUrl = (workspaceId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v1/workspaces/${workspaceId}/members/${userId}/companies`
+}
+
+export const changeMemberCompanies = async (workspaceId: string,
+    userId: string,
+    changeMemberCompaniesBody: ChangeMemberCompaniesBody, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeMemberCompanies200> => {
+
+  return apiFetch<ChangeMemberCompanies200>(getChangeMemberCompaniesUrl(workspaceId,userId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changeMemberCompaniesBody)
+  }
+);}
+
+
+
+
+
+export const getChangeMemberCompaniesMutationKey = () => ['changeMemberCompanies'] as const;
+
+export const getChangeMemberCompaniesMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMemberCompanies>>, TError,ChangeMemberCompaniesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeMemberCompanies>>, TError,ChangeMemberCompaniesMutationVariables, TContext> => {
+
+const mutationKey = getChangeMemberCompaniesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeMemberCompanies>>, ChangeMemberCompaniesMutationVariables> = (props) => {
+          const {workspaceId,userId,data} = props ?? {};
+
+          return  changeMemberCompanies(workspaceId,userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeMemberCompaniesMutationResult = NonNullable<Awaited<ReturnType<typeof changeMemberCompanies>>>
+    export type ChangeMemberCompaniesMutationBody = ChangeMemberCompaniesBody
+    export type ChangeMemberCompaniesMutationError = ErrorType<ApiError>
+    export type ChangeMemberCompaniesMutationVariables = {workspaceId: string;userId: string;data: ChangeMemberCompaniesBody}
+
+    export const useChangeMemberCompanies = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMemberCompanies>>, TError,ChangeMemberCompaniesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeMemberCompanies>>,
+        TError,
+        ChangeMemberCompaniesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeMemberCompaniesMutationOptions(options), queryClient);
     }

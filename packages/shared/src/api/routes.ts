@@ -25,6 +25,7 @@ import { listSequences, setSequenceStartNumber } from './sequences.ts';
 import {
   acceptInvitation,
   cancelInvitation,
+  changeMemberCompanies,
   createInvitation,
   getInvitationCard,
   listInvitations,
@@ -41,6 +42,7 @@ export const routes: readonly ApiRoute[] = [
   getWorkspace,
   renameWorkspace,
   listMembers,
+  changeMemberCompanies,
   removeMember,
   listInvitations,
   createInvitation,
