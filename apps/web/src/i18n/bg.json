@@ -298,7 +298,7 @@
   "invoices.counterparty.change": "Смени контрагента {name}",
   "invoices.counterparty.fromVies": "Намерена във VIES",
   "invoices.counterparty.notInVies": "Няма контрагент „{query}“ и VIES не го намира. Добави го на ръка.",
-  "invoices.counterparty.placeholder": "Име, ЕИК или ДДС номер (и от ЕС)",
+  "invoices.counterparty.placeholder": "Име, ЕИК, ДДС номер от ЕС",
   "invoices.counterparty.saved": "Записани контрагенти",
   "invoices.counterparty.searchFailed": "Търсенето не успя. Опитай пак.",
   "invoices.delete": "Изтрий",

@@ -258,44 +258,47 @@ function Details({ draft }: { readonly draft: Draft }) {
   const { values, saved } = draft;
   const problem = (field: string): string | undefined => saved.problems.find((p) => p.field === field)?.text;
   return (
-    <div className="grid grid-cols-2 gap-3 *:min-w-0">
-      <FormField name="issueDate" label={t('invoices.field.issueDate')} error={problem('issueDate')}>
-        <DateInput value={values.issueDate} onChange={(issueDate) => draft.change({ issueDate })} />
-      </FormField>
-      <FormField name="taxEventDate" label={t('invoices.field.taxEventDateShort')} error={problem('taxEventDate')}>
-        <DateInput value={values.taxEventDate} onChange={(taxEventDate) => draft.change({ taxEventDate })} />
-      </FormField>
-      <FormField name="paymentMethod" label={t('invoices.field.paymentMethod')}>
-        <PaymentMethodSelect value={values.paymentMethod} onChange={(paymentMethod) => draft.change({ paymentMethod })} />
-      </FormField>
-      <FormField name="dueDate" label={t('invoices.field.dueDate')} error={problem('dueDate')}>
-        <DateInput value={values.dueDate} onChange={(dueDate) => draft.change({ dueDate })} />
-      </FormField>
-      <FormField name="currency" label={t('invoices.field.currency')}>
-        <Input type="text" value={INVOICE_CURRENCY} disabled readOnly />
-      </FormField>
-      <FormField name="number" label={t('invoices.field.numberShort')} error={draft.numberError ?? undefined}>
-        <Input
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          className="tabular-nums"
-          value={draft.numberText}
-          onChange={(event) => draft.setNumber(event.target.value)}
-          onBlur={draft.commitNumber}
-        />
-      </FormField>
-      {saved.startsSequence && <p className="col-span-2 text-sm text-muted-foreground">{t('invoices.number.first')}</p>}
-      <div className="col-span-2">
-        <FormField name="orderReference" label={t('invoices.field.orderReference')}>
+    // Two columns where the panel is wide enough for two dates side by side (beside the register), one on a phone.
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-3 *:min-w-0 @sm:grid-cols-2">
+        <FormField name="issueDate" label={t('invoices.field.issueDate')} error={problem('issueDate')}>
+          <DateInput value={values.issueDate} onChange={(issueDate) => draft.change({ issueDate })} />
+        </FormField>
+        <FormField name="taxEventDate" label={t('invoices.field.taxEventDateShort')} error={problem('taxEventDate')}>
+          <DateInput value={values.taxEventDate} onChange={(taxEventDate) => draft.change({ taxEventDate })} />
+        </FormField>
+        <FormField name="paymentMethod" label={t('invoices.field.paymentMethod')}>
+          <PaymentMethodSelect value={values.paymentMethod} onChange={(paymentMethod) => draft.change({ paymentMethod })} />
+        </FormField>
+        <FormField name="dueDate" label={t('invoices.field.dueDate')} error={problem('dueDate')}>
+          <DateInput value={values.dueDate} onChange={(dueDate) => draft.change({ dueDate })} />
+        </FormField>
+        <FormField name="currency" label={t('invoices.field.currency')}>
+          <Input type="text" value={INVOICE_CURRENCY} disabled readOnly />
+        </FormField>
+        <FormField name="number" label={t('invoices.field.numberShort')} error={draft.numberError ?? undefined}>
           <Input
             type="text"
+            inputMode="numeric"
             autoComplete="off"
-            maxLength={ORDER_REFERENCE_MAX_LENGTH}
-            value={values.orderReference}
-            onChange={(event) => draft.change({ orderReference: event.target.value })}
+            className="tabular-nums"
+            value={draft.numberText}
+            onChange={(event) => draft.setNumber(event.target.value)}
+            onBlur={draft.commitNumber}
           />
         </FormField>
+        {saved.startsSequence && <p className="text-sm text-muted-foreground @sm:col-span-2">{t('invoices.number.first')}</p>}
+        <div className="@sm:col-span-2">
+          <FormField name="orderReference" label={t('invoices.field.orderReference')}>
+            <Input
+              type="text"
+              autoComplete="off"
+              maxLength={ORDER_REFERENCE_MAX_LENGTH}
+              value={values.orderReference}
+              onChange={(event) => draft.change({ orderReference: event.target.value })}
+            />
+          </FormField>
+        </div>
       </div>
     </div>
   );
