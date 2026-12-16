@@ -526,7 +526,7 @@
   "sales.protocol.failed": "Протоколът не се свали. Опитай пак",
   "sales.related": "Свързани",
   "sales.search": "Номер или контрагент",
-  "sales.sheet.description": "Така изглежда документът, който получава {name}.",
+  "sales.sheet.description": "Документът, както го получава {name}",
   "sales.sheet.lines": "Редове на документа",
   "sales.sheet.loadError": "Листът на документа не се зареди.",
   "sales.sheet.show": "Покажи документа",
