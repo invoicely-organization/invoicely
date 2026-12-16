@@ -2,7 +2,7 @@
 // of the spec: a gap at 24 under a largest number 30, an empty sequence, a company that came from another program at
 // 0000004311.
 import { describe, expect, test } from 'vitest';
-import { changeNumber, gapsOf, issueDateRefusal, nextNumber, startsSequence, type SequenceNumber } from './index.ts';
+import { VOIDED_NUMBER_REASON, changeNumber, gapsOf, issueDateRefusal, nextNumber, startsSequence, voidNumber, type SequenceNumber } from './index.ts';
 
 // The numbers `from`..`to` as the sequence keeps them, without the ones in `without`.
 function numbers(from: number, to: number, without: readonly number[] = []): string[] {
@@ -151,5 +151,34 @@ describe('a document is issued with a date between the dates of the issued numbe
       code: 'INVOICE_DATE_OUT_OF_ORDER',
       message: 'Номер 0000000025 е от 14.11.2026. Датата на издаване не може да е след нея.',
     });
+  });
+});
+
+describe('„Анулирай номера“ fills a gap with a void invoice', () => {
+  // „Фючър Екс“ of the prototype: 101 to 112 without 108.
+  const taken = numbers(101, 112, [108]);
+
+  test('number 108 is a gap: it becomes a void invoice with that number, of today, with the reason of a filled gap', () => {
+    expect(voidNumber({ number: '0000000108', taken, today: '2026-12-16' })).toEqual({
+      ok: true,
+      document: { kind: 'invoice', status: 'void', number: '0000000108', issueDate: '2026-12-16', voidReason: 'Анулиран номер, запълва пропуск' },
+    });
+    expect(VOIDED_NUMBER_REASON).toBe('Анулиран номер, запълва пропуск');
+  });
+
+  test('after it number 108 is not a gap any more and is not voided again', () => {
+    const after = [...taken, '0000000108'];
+    expect(gapsOf(after)).toEqual([]);
+    expect(voidNumber({ number: '0000000108', taken: after, today: '2026-12-16' })).toMatchObject({ ok: false, code: 'NUMBER_NOT_A_GAP' });
+  });
+
+  test('a number of a document, one under the smallest and one above the largest are not gaps', () => {
+    for (const number of ['0000000107', '0000000100', '0000000113', '108']) {
+      expect(voidNumber({ number, taken, today: '2026-12-16' })).toEqual({
+        ok: false,
+        code: 'NUMBER_NOT_A_GAP',
+        message: 'Този номер не е пропуск в поредицата',
+      });
+    }
   });
 });

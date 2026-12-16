@@ -42,6 +42,18 @@ export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 export const ISSUED_DOCUMENT_STATUSES = ['draft', 'issued', 'void'] as const;
 export type IssuedDocumentStatus = (typeof ISSUED_DOCUMENT_STATUSES)[number];
 
+// What a row of the register of the sales documents says about its document: its status, and for an issued one
+// whether it is paid; „Просрочена“ is an issued unpaid document with a due date in the past.
+export const SALES_DOCUMENT_STATES = ['draft', 'unpaid', 'overdue', 'paid', 'voided'] as const;
+export type SalesDocumentState = (typeof SALES_DOCUMENT_STATES)[number];
+
+// The two filters of the register, one choice of each: by kind („Фактури“, „Известия“: the credit and the debit notes,
+// „Проформи“) and by state („Неплатени“: issued and not paid, the overdue ones too, „Чернови“, „Анулирани“).
+export const SALES_DOCUMENT_KIND_FILTERS = ['invoice', 'notes', 'proforma'] as const;
+export type SalesDocumentKindFilter = (typeof SALES_DOCUMENT_KIND_FILTERS)[number];
+export const SALES_DOCUMENT_STATE_FILTERS = ['unpaid', 'draft', 'voided'] as const;
+export type SalesDocumentStateFilter = (typeof SALES_DOCUMENT_STATE_FILTERS)[number];
+
 // The kind of a number sequence: invoices and notes share `invoice`, the proformas have their own (ADR-0001).
 export const SEQUENCE_KINDS = ['invoice', 'proforma'] as const;
 export type SequenceKind = (typeof SEQUENCE_KINDS)[number];

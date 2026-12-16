@@ -133,3 +133,33 @@ export function issueDateRefusal(document: {
   const message = dateOutOfOrder(document.number, document.issueDate, document.others);
   return message === null ? null : { code: 'INVOICE_DATE_OUT_OF_ORDER', message };
 }
+
+/** The reason a void invoice that fills a gap carries. */
+export const VOIDED_NUMBER_REASON = 'Анулиран номер, запълва пропуск';
+
+/** The void invoice that fills a gap: it has the number and nothing else, no counterparty and no lines. */
+export interface VoidedNumberDocument {
+  readonly kind: 'invoice';
+  readonly status: 'void';
+  readonly number: string;
+  readonly issueDate: string;
+  readonly voidReason: string;
+}
+
+export type NumberVoiding =
+  | { readonly ok: true; readonly document: VoidedNumberDocument }
+  | ({ readonly ok: false } & NumberRefusal<'NUMBER_NOT_A_GAP'>);
+
+/**
+ * „Анулирай номера“ (ADR-0001): only a number that is a gap of the sequence of the invoices, so one between its
+ * smallest and its largest number that no document carries. It gives the void invoice that fills it, of the day
+ * `today`. `taken` are the numbers of the documents of the sequence, the drafts too; the smallest, the largest and the
+ * document with this very number are enough.
+ */
+export function voidNumber(voiding: { readonly number: string; readonly taken: readonly string[]; readonly today: string }): NumberVoiding {
+  const { number, taken } = voiding;
+  const values = taken.map(Number);
+  const isGap = NUMBER.test(number) && !taken.includes(number) && values.length > 0 && Number(number) > Math.min(...values) && Number(number) < Math.max(...values);
+  if (!isGap) return { ok: false, code: 'NUMBER_NOT_A_GAP', message: 'Този номер не е пропуск в поредицата' };
+  return { ok: true, document: { kind: 'invoice', status: 'void', number, issueDate: voiding.today, voidReason: VOIDED_NUMBER_REASON } };
+}
