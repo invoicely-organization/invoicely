@@ -3,7 +3,6 @@ import { bankAccountsHandlers } from './bank-accounts.mocks';
 import { companiesHandlers } from './companies.mocks';
 import { counterpartiesHandlers } from './counterparties';
 import { filesHandlers } from './files.mocks';
-import { issuedInvoicesHandlers } from './issued-invoices.mocks';
 import { productsHandlers } from './products';
 import { registryHandlers } from './registry.mocks';
 import { salesDocumentsHandlers } from './sales-documents.mocks';
@@ -19,13 +18,12 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   files: filesHandlers,
   products: productsHandlers,
   'bank-accounts': bankAccountsHandlers,
-  // The counterparties of a company and GET /registry/eik/{eik}.
+  // The counterparties of a company; GET /registry/eik/{eik} and GET /registry/vat/{vatNumber}.
   counterparties: counterpartiesHandlers,
   registry: registryHandlers,
   workspaces: workspacesHandlers,
   people: peopleHandlers,
   companies: companiesHandlers,
-  'issued-invoices': issuedInvoicesHandlers,
   'sales-documents': salesDocumentsHandlers,
 };
 

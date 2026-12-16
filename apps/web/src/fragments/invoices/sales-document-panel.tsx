@@ -1,4 +1,4 @@
-import { Navigate } from '@tanstack/react-router';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Download, X } from 'lucide-react';
 import { Button } from '../../components/button';
 import { formatDecimalText } from '../../components/decimal-text';
@@ -11,10 +11,11 @@ import { formatDate } from '../../helpers/date';
 import { formatMoney, formatUnitPrice } from '../../helpers/money';
 import { unitShortName } from '../../helpers/units';
 import { t } from '../../i18n/t';
-import { useDownloadIssuedInvoicePdf } from '../../services/issued-invoices';
-import { useSalesDocument, useSetPayment, type SalesDocument } from '../../services/sales-documents';
-import { Grounds, TotalsRows } from './invoice-fields';
+import { useDownloadPdf, useSalesDocument, useSetPayment, type SalesDocument } from '../../services/sales-documents';
+import { DraftForm } from './draft-form';
+import { Totals } from './invoice-fields';
 import { salesKindName, salesStateBadge } from './invoice-values';
+import { pendingSaveOf } from './use-draft';
 
 interface SalesDocumentPanelProps {
   readonly companyId: string;
@@ -22,45 +23,79 @@ interface SalesDocumentPanelProps {
   readonly onClose: () => void;
 }
 
-// The panel of a sales document beside the register (on a narrow screen in its place): what the document is, its
-// state, the two dates, the counterparty as it was at the issuing, the lines and the sums, with „Платена“ or
-// „Неплатена“ and the PDF of an issued one. Nothing of the document is changed here. A draft has no panel: its address
-// leads to its form. A document of another company and one that does not exist are the same answer of the api.
+// The panel of a sales document beside the register (on a narrow screen in its place). A draft is changed right here
+// (draft-form.tsx) and keeps itself; an issued or a void document shows what it is, its state, the two dates, how it
+// is paid, the counterparty as it was at the issuing, the lines and the sums, with „Платена“ or „Неплатена“ and the
+// PDF, and nothing of it is changed. A document of another company and one that does not exist are the same answer
+// of the api.
 export function SalesDocumentPanel({ companyId, documentId, onClose }: SalesDocumentPanelProps) {
-  const document = useSalesDocument(companyId, documentId);
+  // A draft closed a moment ago may still be sending what was typed last: the panel opens with what the api kept.
+  const [waiting, setWaiting] = useState(() => pendingSaveOf(documentId) !== undefined);
+  useEffect(() => {
+    const save = pendingSaveOf(documentId);
+    if (save === undefined) return undefined;
+    let open = true;
+    void save.finally(() => {
+      if (open) setWaiting(false);
+    });
+    return () => {
+      open = false;
+    };
+  }, [documentId]);
 
-  if (document.data?.status === 'draft') {
-    return <Navigate to="/c/$companyId/sales/invoices/$invoiceId/edit" params={{ companyId, invoiceId: documentId }} replace />;
+  if (waiting) {
+    return (
+      <Frame document={undefined} onClose={onClose}>
+        <PageState kind="loading" />
+      </Frame>
+    );
   }
+  return <Loaded companyId={companyId} documentId={documentId} onClose={onClose} />;
+}
+
+function Loaded({ companyId, documentId, onClose }: SalesDocumentPanelProps) {
+  const document = useSalesDocument(companyId, documentId);
+  const { data } = document;
 
   let body;
-  if (document.data !== undefined) body = <Summary companyId={companyId} document={document.data} />;
+  if (data?.status === 'draft') body = <DraftForm key={data.id} companyId={companyId} document={data} onClose={onClose} />;
+  else if (data !== undefined) body = <Summary companyId={companyId} document={data} />;
   else if (document.error instanceof ApiError && document.error.status === 404) body = <p role="alert">{document.error.message}</p>;
   else if (document.isError) body = <PageState kind="error" title={t('sales.panel.loadError')} onRetry={() => void document.refetch()} />;
   else body = <PageState kind="loading" />;
 
-  const { data } = document;
+  return (
+    <Frame document={data} onClose={onClose}>
+      {body}
+    </Frame>
+  );
+}
+
+function Frame({ document, onClose, children }: { readonly document: SalesDocument | undefined; readonly onClose: () => void; readonly children: ReactNode }) {
   return (
     <section aria-label={t('sales.panel.label')} className="flex flex-col gap-4 rounded-3xl bg-card p-card">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          {data !== undefined && (
+          {document !== undefined && (
             <>
-              <p className="text-xs font-semibold tracking-label text-muted-foreground uppercase">{salesKindName(data.kind)}</p>
-              <h2 className="text-lg font-bold tabular-nums">{data.number}</h2>
+              <p className="flex items-center gap-2 text-xs font-semibold tracking-label text-muted-foreground uppercase">
+                {salesKindName(document.kind)}
+                {document.status === 'draft' && <StatusBadge {...salesStateBadge(document.state)} />}
+              </p>
+              <h2 className="text-lg font-bold tabular-nums">{document.number}</h2>
             </>
           )}
         </div>
         <IconButton label={t('ui.close')} icon={X} onClick={onClose} />
       </div>
-      {body}
+      {children}
     </section>
   );
 }
 
 function Summary({ companyId, document }: { readonly companyId: string; readonly document: SalesDocument }) {
   const payment = useSetPayment(companyId);
-  const { counterparty, totals, state } = document;
+  const { counterparty, state } = document;
   const issued = document.status === 'issued';
   const paid = state === 'paid';
 
@@ -89,6 +124,16 @@ function Summary({ companyId, document }: { readonly companyId: string; readonly
           <PdfButton companyId={companyId} documentId={document.id} />
         </div>
       )}
+      {issued && (
+        <p className="text-sm text-muted-foreground wrap-break-word">
+          {[
+            t('invoices.summary.payment', { method: t(`invoices.payment.${document.paymentMethod}`) }),
+            document.orderReference === null ? null : t('invoices.summary.order', { number: document.orderReference }),
+          ]
+            .filter((part) => part !== null)
+            .join(t('sales.panel.separator'))}
+        </p>
+      )}
       {counterparty !== null && (
         <div className="rounded-xl bg-secondary p-3 text-sm">
           <p className="font-semibold wrap-break-word">{counterparty.name}</p>
@@ -110,7 +155,7 @@ function Summary({ companyId, document }: { readonly companyId: string; readonly
               <span className="min-w-0 wrap-break-word">
                 {line.description}
                 <span className="block text-xs text-muted-foreground">
-                  {t('sales.panel.line', { quantity: formatDecimalText(line.quantity), unit: unitShortName(line.unitCode), price: formatUnitPrice(line.unitPrice) })}
+                  {t('sales.panel.line', { quantity: formatDecimalText(line.quantity), unit: unitShortName(line.unitCode), price: formatUnitPrice(line.unitPrice ?? '0') })}
                 </span>
               </span>
               <span className="shrink-0 tabular-nums">{formatMoney(line.netCents, document.currency)}</span>
@@ -118,17 +163,7 @@ function Summary({ companyId, document }: { readonly companyId: string; readonly
           ))}
         </ul>
       )}
-      {document.lines.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-xl bg-muted p-3">
-          <dl className="flex flex-col gap-1 text-sm">
-            <TotalsRows sums={{ vatCents: totals.vatCents, vatBreakdown: document.vatBreakdown }} currency={document.currency} />
-            <div className="flex justify-between gap-3 border-t pt-1 text-base font-bold">
-              <dt>{t('invoices.totals.label')}</dt> <dd className="tabular-nums">{formatMoney(totals.grossCents, document.currency)}</dd>
-            </div>
-          </dl>
-          <Grounds vatBreakdown={document.vatBreakdown} />
-        </div>
-      )}
+      {document.lines.length > 0 && <Totals document={document} />}
       {document.voidReason !== null && <p className="text-sm text-muted-foreground">{t('sales.panel.voidReason', { reason: document.voidReason })}</p>}
       {document.note !== null && <p className="text-sm whitespace-pre-line wrap-break-word">{document.note}</p>}
     </>
@@ -138,7 +173,7 @@ function Summary({ companyId, document }: { readonly companyId: string; readonly
 // „Свали PDF“ of an issued document: a click makes the file and saves it; when it fails, a line under the buttons
 // says so and the button stays for another try.
 function PdfButton({ companyId, documentId }: { readonly companyId: string; readonly documentId: string }) {
-  const download = useDownloadIssuedInvoicePdf(companyId, documentId);
+  const download = useDownloadPdf(companyId, documentId);
   return (
     <>
       <Button type="button" size="sm" variant="outline" disabled={download.isPending} aria-busy={download.isPending} onClick={() => download.mutate()}>

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { getCompany, getGetCompanyQueryKey, listCompanies, lookupEik, useGetCompany } from './generated';
+import { getCompany, getGetCompanyQueryKey, listCompanies, lookupEik, lookupVatNumber, useGetCompany } from './generated';
 import { prefetch, READ_ONCE } from './query-client';
 import type { GetCompany200, ListCompanies200ItemsItem, LookupEik200 } from './generated/model';
 
@@ -123,4 +123,46 @@ export function addressPartsOf(line: string): AddressParts | null {
     city: place['town'] ?? place['village'] ?? '',
     postalCode: place['postalCode'] ?? '',
   };
+}
+
+/** A company of another member state VIES knows by its VAT number. */
+export interface VatNumberFound {
+  readonly vatNumber: string;
+  /** The member state of the prefix of the number (GR for EL). */
+  readonly country: string;
+  readonly name: string;
+  readonly address: string | null;
+}
+
+// GET /registry/vat/{vatNumber} (VIES, at most 5 s): the company VIES knows by the number; null for a text that is not
+// a VAT number of another member state, a number VIES does not know or has no name for, and a VIES that does not answer.
+export async function findVatNumber(vatNumber: string, signal?: AbortSignal): Promise<VatNumberFound | null> {
+  const answer = await lookupVatNumber(vatNumber, signal === undefined ? {} : { signal }).catch(() => null);
+  if (answer === null || answer.country === null || answer.vies?.status !== 'found' || answer.vies.name === null) return null;
+  return { vatNumber: answer.vatNumber, country: answer.country, name: answer.vies.name, address: answer.vies.address };
+}
+
+/** The address of a company of another member state, split into the fields of a counterparty. */
+export interface ForeignAddressParts {
+  readonly street: string;
+  readonly city: string;
+  readonly postalCode: string;
+}
+
+// The last part of a foreign address: the postal code (digits, with the letters and the one space some states write:
+// „1012 AB“, „D02 X285“ is not read) and after it the town.
+const POSTAL_AND_TOWN = /^(?<postalCode>\d[\d-]*(?: [A-Z]{2})?)\s+(?<town>\D.*)$/u;
+
+// The address VIES gives for a company of another member state, in lines or with commas: the last part is „10115
+// Berlin“, the parts before it the street. When the last part is not a postal code and a town, the whole text is the
+// street and the town is asked from the user. Null when VIES has no address.
+export function foreignAddressPartsOf(address: string | null): ForeignAddressParts | null {
+  const parts = (address ?? '')
+    .split(/[\n,]/u)
+    .map((part) => part.replace(/\s+/gu, ' ').trim())
+    .filter((part) => part !== '');
+  if (parts.length === 0 || parts.join('') === NO_ADDRESS) return null;
+  const place = parts.length < 2 ? undefined : POSTAL_AND_TOWN.exec(parts[parts.length - 1] ?? '')?.groups;
+  if (place === undefined) return { street: parts.join(', '), city: '', postalCode: '' };
+  return { street: parts.slice(0, -1).join(', '), city: place['town'] ?? '', postalCode: place['postalCode'] ?? '' };
 }

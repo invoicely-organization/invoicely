@@ -37,7 +37,9 @@ const ALFA: Party = { id: 'alfa', type: 'bg_company', name: 'Алфа Софт �
 const NORDWIND: Party = { id: 'nordwind', type: 'eu_company', name: 'Nordwind Logistik GmbH', street: 'Hafenstraße 8', city: 'Hamburg', vatNumber: 'DE811234567' };
 const ACME: Party = { id: 'acme', type: 'non_eu_company', name: 'Acme Corp.', street: '500 Market St', city: 'San Francisco', vatNumber: null };
 
-const FUTUREX = {
+// The company as the snapshot carries it: the data an invoice asks of its issuer.
+type Issuer = Readonly<Record<'name' | 'eik' | 'vatNumber' | 'vatRegisteredFrom' | 'street' | 'city' | 'postalCode' | 'country', string | null>>;
+const FUTUREX: Issuer = {
   name: 'Фючър Екс ЕООД',
   eik: '205123456',
   vatNumber: 'BG205123456',
@@ -90,7 +92,7 @@ const draft = (changes: Partial<SnapshotDocument> = {}): SnapshotDocument => ({
   ...changes,
 });
 
-type Snapshot = DocumentSnapshot<Party, typeof FUTUREX>;
+type Snapshot = DocumentSnapshot<Party, Issuer>;
 const snapshot = (changes: Partial<Snapshot> = {}): Snapshot => ({
   document: draft(),
   counterparty: ALFA,
@@ -142,9 +144,9 @@ describe('a new draft', () => {
 });
 
 // The draft of the snapshot as a change sends it, with some fields typed anew.
-const fieldsOf = (document: SnapshotDocument, changes: Partial<SnapshotDocument> = {}) => {
-  const { kind: _kind, status: _status, ...fields } = { ...document, ...changes };
-  return fields;
+const fieldsOf = (document: SnapshotDocument, changes: Partial<Omit<SnapshotDocument, 'number'>> & { readonly number?: string | null } = {}) => {
+  const { number, counterpartyId, issueDate, taxEventDate, dueDate, paymentMethod, orderReference, bankAccountId, note, lines } = { ...document, ...changes };
+  return { number, counterpartyId, issueDate, taxEventDate, dueDate, paymentMethod, orderReference, bankAccountId, note, lines };
 };
 
 describe('a change of the counterparty', () => {

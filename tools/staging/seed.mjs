@@ -86,12 +86,13 @@ const PRODUCTS = {
 const VAT = { s20: 'sale_standard_20', reverse: 'sale_eu_services', outside: 'sale_non_eu_services', icd: 'sale_icd_goods' };
 const line = (description, unitCode, quantity, unitPrice, vat = 's20', product = null) => ({ description, unitCode, quantity, unitPrice, vat, product });
 // The sales documents, in the order of their numbers: an issued number has the date of its neighbours around it
-// (ADR-0001), so they are issued in this order. `due` in days after the date of issue; null for none.
+// (ADR-0001), so they are issued in this order. `due` in days after the date of issue; null for none. `payment` is how
+// it is paid (by bank when not said), `order` the number of the order of the client.
 const INVOICES = [
   { number: 101, to: 'alfa', date: '2026-11-03', paid: true, lines: [line('Абонаментна поддръжка, ноември', 'MON', '1', '450', 's20', 'support')] },
   { number: 102, to: 'pekarna', date: '2026-11-05', paid: true, lines: [line('Сайт и онлайн поръчки', 'H87', '1', '1200'), line('Хостинг', 'MON', '12', '15', 's20', 'hosting')] },
   { number: 103, to: 'nordwind', date: '2026-11-12', paid: true, lines: [line('Software development', 'HUR', '64', '55', 'reverse', 'dev')] },
-  { number: 104, to: 'acme', date: '2026-11-18', paid: true, lines: [line('Integration work, November', 'HUR', '40', '70', 'outside', 'dev')] },
+  { number: 104, to: 'acme', date: '2026-11-18', paid: true, order: 'PO-4471', lines: [line('Integration work, November', 'HUR', '40', '70', 'outside', 'dev')] },
   // Three lines of 3 × 0,33 € at 20 %: a base of 2,97 € and a VAT of 0,59 € (ADR-0006). Overdue since 09.12.2026.
   {
     number: 105,
@@ -108,7 +109,7 @@ const INVOICES = [
   { number: 107, to: 'alfa', date: '2026-12-01', due: 7, lines: [line('Абонаментна поддръжка, декември', 'MON', '1', '450', 's20', 'support'), line('Разработка на софтуер', 'HUR', '12', '45', 's20', 'dev')] },
   // 0000000108 is a gap: the number was skipped in the old software.
   { number: 109, to: 'nordwind', date: '2026-12-04', lines: [line('Server hardware (resale)', 'H87', '2', '1890', 'icd')] },
-  { number: 110, to: 'ivan', date: '2026-12-09', due: null, paid: true, lines: [line('Ремонт на лаптоп', 'H87', '1', '85')] },
+  { number: 110, to: 'ivan', date: '2026-12-09', due: null, paid: true, payment: 'cash', lines: [line('Ремонт на лаптоп', 'H87', '1', '85')] },
 ];
 const DRAFT = { to: 'acme', lines: [line('Integration work, December', 'HUR', '24', '70', 'outside', 'dev')] };
 const STAGING_API_DEFAULT = 'https://invoicely-api-maco.onrender.com';
@@ -340,6 +341,8 @@ async function ensureSales(person, companyId) {
         quantity: l.quantity,
         unitPrice: l.unitPrice,
         vatTreatmentId: await treatmentId(l.vat, date),
+        // A line typed by hand becomes a product at „Издай“, as the box of the panel has it.
+        saveAsProduct: true,
       });
     }
     const due = invoice.due === undefined ? 14 : invoice.due;
@@ -349,11 +352,24 @@ async function ensureSales(person, companyId) {
       taxEventDate: date,
       dueDate: due === null ? null : addDays(date, due),
       currency: 'EUR',
+      paymentMethod: invoice.payment ?? 'bank_transfer',
+      orderReference: invoice.order ?? null,
       bankAccountId,
       note: null,
       lines,
       number,
     };
+  }
+  // A draft as the panel makes it: „Фактура“ gives it the next number and today's date, then it is filled in. A draft
+  // that cannot be filled in is deleted, so a failed run leaves no empty draft holding a number.
+  async function draftOf(invoice, date, number) {
+    const draft = await person.api.post(`${base}/sales-documents`, { kind: 'invoice' });
+    try {
+      return await person.api.patch(`${base}/sales-documents/${draft.id}`, { ...(await bodyOf(invoice, date, number)), version: draft.version });
+    } catch (error) {
+      await person.api.delete(`${base}/sales-documents/${draft.id}`);
+      throw error;
+    }
   }
 
   // The register as it is now, by number: a document of an earlier run is not made again.
@@ -369,18 +385,18 @@ async function ensureSales(person, companyId) {
     const number = numberOf(invoice.number);
     let row = rows.get(number);
     if (!row) {
-      row = { ...(await person.api.post(`${base}/issued-invoices`, await bodyOf(invoice, invoice.date, number))) };
+      row = await draftOf(invoice, invoice.date, number);
       made += 1;
     }
     if (row.state === 'draft') {
       const { version } = await person.api.get(`${base}/sales-documents/${row.id}`);
-      row = await person.api.post(`${base}/issued-invoices/${row.id}/issue`, { version });
+      row = await person.api.post(`${base}/sales-documents/${row.id}/issue`, { version });
     }
     if (invoice.paid && row.state !== 'paid') await person.api.put(`${base}/sales-documents/${row.id}/payment`, { paid: true });
   }
   // The draft takes the next number of the sequence; one draft of an earlier run is enough.
   if (![...rows.values()].some((row) => row.state === 'draft')) {
-    await person.api.post(`${base}/issued-invoices`, await bodyOf(DRAFT, today, null));
+    await draftOf(DRAFT, today, null);
     made += 1;
   }
   say(made === 0 ? `Документите на „${FUTUREX}“ са на мястото си.` : `„${FUTUREX}“: нови документи за продажба: ${made}.`);

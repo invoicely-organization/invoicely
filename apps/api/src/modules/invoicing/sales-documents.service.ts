@@ -237,7 +237,19 @@ export class SalesDocumentsService {
       await repository.lockSequence(tx, sequenceOf(before.kind));
       const locked = await this.found(tx, id, true);
       if (locked.status === 'draft' && locked.version !== input.version) throw await this.versionConflict(tx, locked);
-      const { version: _version, currency: _currency, ...fields } = input;
+      // The draft of the change, without what is not of the document: the version read and the currency (the euro only).
+      const fields = {
+        number: input.number,
+        counterpartyId: input.counterpartyId,
+        issueDate: input.issueDate,
+        taxEventDate: input.taxEventDate,
+        dueDate: input.dueDate,
+        paymentMethod: input.paymentMethod,
+        orderReference: input.orderReference,
+        bankAccountId: input.bankAccountId,
+        note: input.note,
+        lines: input.lines,
+      };
       const counterparty = await this.pointedTo(tx, input);
       const snapshot = await this.snapshot(tx, locked, {
         kind: locked.kind,

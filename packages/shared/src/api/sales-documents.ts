@@ -88,7 +88,6 @@ export const INVOICE_PARTY_FIELD_WORDS = {
   vatNumber: 'ДДС номер',
 } as const;
 export type InvoicePartyField = keyof typeof INVOICE_PARTY_FIELD_WORDS;
-const INVOICE_PARTY_FIELDS = Object.keys(INVOICE_PARTY_FIELD_WORDS) as [InvoicePartyField, ...InvoicePartyField[]];
 
 function wordsOf(fields: readonly InvoicePartyField[]): string {
   return fields.map((field) => INVOICE_PARTY_FIELD_WORDS[field]).join(', ');
