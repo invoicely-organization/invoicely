@@ -29,6 +29,8 @@ export interface IssuedDocumentRow {
   readonly paidOn: string | null;
   // Why a void document is void; null for every other one.
   readonly voidReason: string | null;
+  // The moment of „Анулирай“; null for a document that is not void.
+  readonly voidedAt: Date | null;
   // Why a note is issued; null for an invoice and a proforma.
   readonly reason: string | null;
   // What the document points to: the invoice of a note, the proforma of an invoice made by one, the void document it
@@ -69,7 +71,7 @@ export interface IssuedDocumentRow {
 const COLUMNS = `d.id::text as id, d.kind, d.status, d.number,
     d.counterparty_id::text as "counterpartyId",
     d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.due_date::text as "dueDate",
-    d.paid_on::text as "paidOn", d.void_reason as "voidReason", d.reason,
+    d.paid_on::text as "paidOn", d.void_reason as "voidReason", d.voided_at as "voidedAt", d.reason,
     d.corrects_document_id::text as "correctsDocumentId", d.based_on_document_id::text as "basedOnDocumentId",
     d.replaces_document_id::text as "replacesDocumentId",
     coalesce(d.payment_method, 'bank_transfer') as "paymentMethod", d.order_reference as "orderReference", d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
@@ -370,11 +372,12 @@ export async function setPaidOn(tx: CompanyTx, id: string, paidOn: string | null
 }
 
 // „Анулирай“ of an issued document: void from now on, with the reason, when and by whom. False when the company has no
-// such issued document that is not void yet. Its number stays taken.
+// such issued document that is not void yet. Its number stays taken. The archive copy of its PDF is let go: the job
+// invoicing.pdf keeps the one of the void document in its place.
 export async function markVoid(tx: CompanyTx, id: string, reason: string, at: Date): Promise<boolean> {
   const rows = await tx.query<{ id: string }>(
     `update app.documents d
-        set status = 'void', void_reason = $3, voided_at = $4, voided_by = $5, updated_at = $4, version = d.version + 1
+        set status = 'void', void_reason = $3, voided_at = $4, voided_by = $5, pdf_file_id = null, updated_at = $4, version = d.version + 1
       where ${OURS} and d.id = $2 and d.issued_at is not null and d.status <> 'void'
       returning d.id::text as id`,
     [tx.companyId, id, reason, at, tx.userId],

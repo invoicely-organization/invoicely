@@ -11,6 +11,7 @@
     "./register": "./src/register/index.ts",
     "./document": "./src/document/index.ts",
     "./fx": "./src/fx/index.ts",
+    "./sheet": "./src/sheet/index.ts",
     "./ubl": "./src/ubl/index.ts"
   },
   "scripts": {

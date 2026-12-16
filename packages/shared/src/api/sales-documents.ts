@@ -334,10 +334,10 @@ export const salesDocumentSchema = z.object({
 });
 export type SalesDocument = z.infer<typeof salesDocumentSchema>;
 
-// The PDF of an issued document, made at the click from the snapshots of the document: the name of the
-// file and its bytes in base64, so the answer is JSON like every other one of the contract.
+// The PDF of an issued or a void document, made at the click from its sheet: the name of the file by its kind
+// („faktura-0000000034.pdf“) and its bytes in base64, so the answer is JSON like every other one of the contract.
 export const salesDocumentPdfSchema = z.object({
-  fileName: z.string().regex(/^faktura-\d{10}\.pdf$/),
+  fileName: z.string().regex(/^(faktura|kreditno-izvestie|debitno-izvestie|proforma)-\d{10}\.pdf$/),
   contentBase64: z.base64(),
 });
 export type SalesDocumentPdf = z.infer<typeof salesDocumentPdfSchema>;

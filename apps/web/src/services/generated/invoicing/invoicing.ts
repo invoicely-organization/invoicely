@@ -38,7 +38,9 @@ import type {
   CreateSalesNoteHeaders,
   GetSalesDocument200,
   GetSalesDocumentPdf200,
+  GetSalesDocumentSheet200,
   GetSalesDocumentUbl200,
+  GetVoidingProtocolPdf200,
   IssueSalesDocument200,
   IssueSalesDocumentBody,
   IssueSalesDocumentHeaders,
@@ -1052,7 +1054,105 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getCreateReplacementDocumentMutationOptions(options), queryClient);
     }
-    export const getGetSalesDocumentUblUrl = (companyId: string,
+    export const getGetSalesDocumentSheetUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/sales-documents/${documentId}/sheet`
+}
+
+export const getSalesDocumentSheet = async (companyId: string,
+    documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<GetSalesDocumentSheet200> => {
+
+  return apiFetch<GetSalesDocumentSheet200>(getGetSalesDocumentSheetUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesDocumentSheetQueryKey = (companyId: string,
+    documentId: string,) =>
+    buildQueryKey({ companyId,documentId }, { url: `/api/v1/companies/${companyId}/sales-documents/${documentId}/sheet` });
+
+
+export const useGetSalesDocumentSheetQueryOptions = <TData = Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError = ErrorType<ApiError>>(companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId,documentId }, { url: `/api/v1/companies/${companyId}/sales-documents/${documentId}/sheet`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesDocumentSheet>>> = ({ signal }) => getSalesDocumentSheet(companyId,documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined && documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesDocumentSheetQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesDocumentSheet>>>
+export type GetSalesDocumentSheetQueryError = ErrorType<ApiError>
+
+
+export function useGetSalesDocumentSheet<TData = Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesDocumentSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesDocumentSheet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDocumentSheet<TData = Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesDocumentSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesDocumentSheet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDocumentSheet<TData = Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDocumentSheet<TData = Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetSalesDocumentSheetQueryOptions(companyId,documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetSalesDocumentUblUrl = (companyId: string,
     documentId: string,) => {
 
 
@@ -1221,7 +1321,105 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getVoidSalesDocumentMutationOptions(options), queryClient);
     }
-    export const getVoidSalesNumberUrl = (companyId: string,) => {
+    export const getGetVoidingProtocolPdfUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/sales-documents/${documentId}/voiding-protocol`
+}
+
+export const getVoidingProtocolPdf = async (companyId: string,
+    documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<GetVoidingProtocolPdf200> => {
+
+  return apiFetch<GetVoidingProtocolPdf200>(getGetVoidingProtocolPdfUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVoidingProtocolPdfQueryKey = (companyId: string,
+    documentId: string,) =>
+    buildQueryKey({ companyId,documentId }, { url: `/api/v1/companies/${companyId}/sales-documents/${documentId}/voiding-protocol` });
+
+
+export const useGetVoidingProtocolPdfQueryOptions = <TData = Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError = ErrorType<ApiError>>(companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId,documentId }, { url: `/api/v1/companies/${companyId}/sales-documents/${documentId}/voiding-protocol`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVoidingProtocolPdf>>> = ({ signal }) => getVoidingProtocolPdf(companyId,documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined && documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVoidingProtocolPdfQueryResult = NonNullable<Awaited<ReturnType<typeof getVoidingProtocolPdf>>>
+export type GetVoidingProtocolPdfQueryError = ErrorType<ApiError>
+
+
+export function useGetVoidingProtocolPdf<TData = Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVoidingProtocolPdf>>,
+          TError,
+          Awaited<ReturnType<typeof getVoidingProtocolPdf>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVoidingProtocolPdf<TData = Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVoidingProtocolPdf>>,
+          TError,
+          Awaited<ReturnType<typeof getVoidingProtocolPdf>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVoidingProtocolPdf<TData = Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVoidingProtocolPdf<TData = Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoidingProtocolPdf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetVoidingProtocolPdfQueryOptions(companyId,documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getVoidSalesNumberUrl = (companyId: string,) => {
 
 
 

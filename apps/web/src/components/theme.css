@@ -203,6 +203,14 @@
    * window less 3rem, so a strip of the page stays to click outside it.
    */
   --container-sheet: min(24rem, 100vw - 3rem);
+  /*
+   * „Покажи документа“: the wide panel with the sheet of a document, up to 80rem and on a phone the whole window
+   * (w-sheet-wide). The sheet is A4 (aspect-a4), and the table of its lines is never narrower than 34rem
+   * (min-w-paper-lines): on a phone it alone moves sideways.
+   */
+  --container-sheet-wide: min(100vw, 80rem);
+  --container-paper-lines: 34rem;
+  --aspect-a4: 210 / 297;
 
   /*
    * The top part of the screen is one row only wider than 980px (the prototype's Header.module.css,

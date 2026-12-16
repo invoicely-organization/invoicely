@@ -7,7 +7,7 @@
  */
 
 export type GetSalesDocumentPdf200 = {
-  /** @pattern ^faktura-\d{10}\.pdf$ */
+  /** @pattern ^(faktura|kreditno-izvestie|debitno-izvestie|proforma)-\d{10}\.pdf$ */
   fileName: string;
   /** @pattern ^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$ */
   contentBase64: string;

@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, P
 import {
   type CreateSalesDocument,
   type CreateSalesNote,
+  type DocumentSheet,
   type IssueSalesDocument,
   type SalesDocument,
   type Owed,
@@ -13,6 +14,7 @@ import {
   type UpdateSalesDocument,
   type VoidNumber,
   type VoidSalesDocument,
+  type VoidingProtocolPdf,
   companyParamsSchema,
   createSalesDocumentSchema,
   createSalesNoteSchema,
@@ -176,6 +178,18 @@ export class SalesDocumentsController {
   @Get(`${ONE}/pdf`)
   pdf(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams): Promise<SalesDocumentPdf> {
     return this.documents.pdf(user, params.companyId, params.documentId);
+  }
+
+  // „Покажи документа“.
+  @Get(`${ONE}/sheet`)
+  sheet(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams): Promise<DocumentSheet> {
+    return this.documents.sheet(user, params.companyId, params.documentId);
+  }
+
+  // „Протокол за анулиране“ of a void document.
+  @Get(`${ONE}/voiding-protocol`)
+  voidingProtocol(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams): Promise<VoidingProtocolPdf> {
+    return this.documents.voidingProtocol(user, params.companyId, params.documentId);
   }
 
   @Get(`${ONE}/ubl`)

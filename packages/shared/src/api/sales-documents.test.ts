@@ -22,6 +22,7 @@ import {
   voidNumberSchema,
   voidSalesDocumentSchema,
 } from './sales-documents.ts';
+import { voidingProtocolPdfSchema } from './sales-document-sheet.ts';
 
 const ID = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c51';
 const ROW = {
@@ -376,6 +377,18 @@ describe('the answer for the PDF', () => {
     expect(salesDocumentPdfSchema.safeParse({ fileName: 'faktura-34.pdf', contentBase64: 'JVBERi0xLjQK' }).success).toBe(false);
     expect(salesDocumentPdfSchema.safeParse({ fileName: 'faktura-0000000034.pdf', contentBase64: 'не е base64' }).success).toBe(false);
   });
+
+  test('the file of a note and of a proforma is named by its kind', () => {
+    for (const fileName of ['kreditno-izvestie-0000000111.pdf', 'debitno-izvestie-0000000112.pdf', 'proforma-0000000020.pdf']) {
+      expect(salesDocumentPdfSchema.safeParse({ fileName, contentBase64: 'JVBERi0xLjQK' }).success, fileName).toBe(true);
+    }
+    expect(salesDocumentPdfSchema.safeParse({ fileName: 'dokument-0000000111.pdf', contentBase64: 'JVBERi0xLjQK' }).success).toBe(false);
+  });
+
+  test('the protocol of a voiding is named by the number of the void document', () => {
+    expect(voidingProtocolPdfSchema.safeParse({ fileName: 'protokol-za-anulirane-0000000106.pdf', contentBase64: 'JVBERi0xLjQK' }).success).toBe(true);
+    expect(voidingProtocolPdfSchema.safeParse({ fileName: 'faktura-0000000106.pdf', contentBase64: 'JVBERi0xLjQK' }).success).toBe(false);
+  });
 });
 
 describe('the answer for the UBL file', () => {
@@ -405,6 +418,8 @@ describe('the routes of the sales documents are in the registry', () => {
       'POST /companies/{companyId}/sales-documents/{documentId}/issue',
       'PUT /companies/{companyId}/sales-documents/{documentId}/payment',
       'GET /companies/{companyId}/sales-documents/{documentId}/pdf',
+      'GET /companies/{companyId}/sales-documents/{documentId}/sheet',
+      'GET /companies/{companyId}/sales-documents/{documentId}/voiding-protocol',
       'GET /companies/{companyId}/sales-documents/{documentId}/ubl',
       'POST /companies/{companyId}/sales-documents/{documentId}/void',
       'POST /companies/{companyId}/sales-documents/{documentId}/notes',
