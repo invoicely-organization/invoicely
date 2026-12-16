@@ -18,9 +18,8 @@ export interface IssuedDocumentRow {
   readonly kind: DocumentKind;
   // Of the database: draft, ready, posted, exported or void.
   readonly status: string;
-  readonly number: string | null;
-  // The number written in the draft, 10 digits; null when the field is empty.
-  readonly requestedNumber: string | null;
+  // 10 digits, from the draft on (ADR-0001).
+  readonly number: string;
   readonly counterpartyId: string | null;
   readonly issueDate: string;
   readonly taxEventDate: string;
@@ -41,7 +40,7 @@ export interface IssuedDocumentRow {
 }
 
 // The sums are bigint in the database; a document is far below the 2^53 cents a number holds exactly.
-const COLUMNS = `d.id::text as id, d.kind, d.status, d.number, d.requested_number as "requestedNumber",
+const COLUMNS = `d.id::text as id, d.kind, d.status, d.number,
     d.counterparty_id::text as "counterpartyId",
     d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.due_date::text as "dueDate",
     d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
@@ -93,7 +92,7 @@ export async function findLines(tx: ReadTx, documentId: string): Promise<IssuedD
 export interface DraftFields {
   readonly kind: DocumentKind;
   readonly docTypeCode: string | null;
-  readonly requestedNumber: string | null;
+  readonly number: string;
   readonly counterpartyId: string | null;
   readonly issueDate: string;
   readonly taxEventDate: string;
@@ -110,13 +109,13 @@ export async function insertDraft(tx: CompanyTx, draft: DraftFields & { readonly
     `insert into app.documents
        (id, created_at, created_by, updated_at, company_id, direction, kind, doc_type_code, status, source,
         totals_source, counterparty_id, issue_date, tax_event_date, due_date, bank_account_id, note, net_cents,
-        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, requested_number)
+        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, number)
      values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, '${DRAFT}', 'issued', 'lines', $7, $8, $9, $10, $11, $12, $13, $14,
              $15, $13, $14, $15, $16)`,
     [
       draft.id, draft.at, tx.userId, tx.companyId, draft.kind, draft.docTypeCode, draft.counterpartyId, draft.issueDate,
       draft.taxEventDate, draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents,
-      draft.requestedNumber,
+      draft.number,
     ],
   );
 }
@@ -131,13 +130,13 @@ export async function updateDraft(
         set doc_type_code = $4, counterparty_id = $5, issue_date = $6, tax_event_date = $7, due_date = $8,
             bank_account_id = $9, note = $10, net_cents = $11, vat_cents = $12, gross_cents = $13, net_eur_cents = $11,
             vat_eur_cents = $12, gross_eur_cents = $13, updated_at = $14, version = d.version + 1,
-            requested_number = $15
+            number = $15
       where ${OURS} and d.id = $2 and d.version = $3 and d.status = '${DRAFT}'
       returning d.id::text as id`,
     [
       tx.companyId, draft.id, draft.version, draft.docTypeCode, draft.counterpartyId, draft.issueDate, draft.taxEventDate,
       draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents, draft.at,
-      draft.requestedNumber,
+      draft.number,
     ],
   );
   return rows.length === 1;
@@ -185,11 +184,10 @@ export async function replaceLines(
   );
 }
 
-// What „Издай“ writes on a draft: after it the triggers of the initial migration keep the document.
+// What „Издай“ writes on a draft, which keeps its number: after it the triggers of the initial migration keep the document.
 export interface IssuedFields {
   readonly id: string;
   readonly version: number;
-  readonly number: string;
   readonly vatPeriod: string;
   readonly accountingPeriod: string;
   readonly counterpartySnapshot: unknown;
@@ -201,13 +199,13 @@ export interface IssuedFields {
 export async function markIssued(tx: CompanyTx, issued: IssuedFields): Promise<boolean> {
   const rows = await tx.query<{ id: string }>(
     `update app.documents d
-        set status = '${ISSUED}', number = $4, vat_period = $5, accounting_period = $6,
-            counterparty_snapshot = $7::jsonb, issuer_snapshot = $8::jsonb, issued_at = $9, issued_by = $10,
-            updated_at = $9, version = d.version + 1
+        set status = '${ISSUED}', vat_period = $4, accounting_period = $5,
+            counterparty_snapshot = $6::jsonb, issuer_snapshot = $7::jsonb, issued_at = $8, issued_by = $9,
+            updated_at = $8, version = d.version + 1
       where ${OURS} and d.id = $2 and d.version = $3 and d.status = '${DRAFT}'
       returning d.id::text as id`,
     [
-      tx.companyId, issued.id, issued.version, issued.number, issued.vatPeriod, issued.accountingPeriod,
+      tx.companyId, issued.id, issued.version, issued.vatPeriod, issued.accountingPeriod,
       JSON.stringify(issued.counterpartySnapshot), JSON.stringify(issued.issuerSnapshot), issued.at, tx.userId,
     ],
   );
@@ -238,7 +236,7 @@ export interface IssuedDocumentsFilter {
 export interface IssuedDocumentListRow {
   readonly id: string;
   readonly status: string;
-  readonly number: string | null;
+  readonly number: string;
   readonly issueDate: string;
   readonly counterpartyName: string | null;
   readonly counterpartyVatNumber: string | null;
@@ -258,7 +256,7 @@ const FILTERED = `select d.*, coalesce(d.counterparty_snapshot ->> 'name', c.nam
           or ($3 = 'draft' and d.status = '${DRAFT}')
           or ($3 = 'void' and d.status = 'void')
           or ($3 = 'issued' and d.status not in ('${DRAFT}', 'void')))
-     and ($4 = '' or strpos(coalesce(d.number, ''), $4) > 0
+     and ($4 = '' or strpos(d.number, $4) > 0
           or strpos(lower(coalesce(d.counterparty_snapshot ->> 'name', c.name, '') collate app.bg), $4) > 0)
      and ($5::date is null or d.issue_date >= $5::date)
      and ($6::date is null or d.issue_date <= $6::date)`;
@@ -267,8 +265,8 @@ function filterValues(tx: CompanyTx, filter: IssuedDocumentsFilter): unknown[] {
   return [tx.companyId, filter.kind, filter.status, filter.q, filter.from, filter.to];
 }
 
-// One page of the list, after the document `afterId`, the last one of the page before: the drafts first,
-// the newest first, then the issued ones by number, the largest first. An id is a UUID v7, so it grows with the time.
+// One page of the list, after the document `afterId`, the last one of the page before: the drafts first, then the
+// issued ones, each by number, the largest first. An id is a UUID v7, so it grows with the time.
 export async function listIssuedDocuments(
   tx: CompanyTx,
   filter: IssuedDocumentsFilter,
@@ -276,7 +274,7 @@ export async function listIssuedDocuments(
 ): Promise<IssuedDocumentListRow[]> {
   return tx.query<IssuedDocumentListRow>(
     `with filtered as (${FILTERED}),
-          keyed as (select f.*, (f.number is not null) as is_numbered, coalesce(f.number, '') as number_key from filtered f)
+          keyed as (select f.*, (f.status <> '${DRAFT}') as is_issued, f.number as number_key from filtered f)
      select k.id::text as id, k.status, k.number, k.issue_date::text as "issueDate",
             k.counterparty_name as "counterpartyName", k.counterparty_vat_number as "counterpartyVatNumber",
             k.net_cents::float8 as "netCents", k.vat_cents::float8 as "vatCents", k.gross_cents::float8 as "grossCents"
@@ -284,8 +282,8 @@ export async function listIssuedDocuments(
       where $7::uuid is null or exists (
               select 1 from keyed l
                where l.id = $7::uuid
-                 and (k.is_numbered, l.number_key, l.id) > (l.is_numbered, k.number_key, k.id))
-      order by k.is_numbered, k.number_key desc, k.id desc
+                 and (k.is_issued, l.number_key, l.id) > (l.is_issued, k.number_key, k.id))
+      order by k.is_issued, k.number_key desc, k.id desc
       limit $8`,
     [...filterValues(tx, filter), page.afterId, page.limit],
   );
@@ -310,11 +308,39 @@ export async function totalsOfIssuedDocuments(tx: CompanyTx, filter: IssuedDocum
   return rows[0] ?? { count: 0, netCents: 0, vatCents: 0, grossCents: 0 };
 }
 
-// The date of issue of the document `id` (the order of the dates of a sequence, ADR-0001); null without one.
-export async function findIssueDate(tx: CompanyTx, id: string): Promise<string | null> {
-  const rows = await tx.query<{ issueDate: string | null }>(
-    'select d.issue_date::text as "issueDate" from app.documents d where d.company_id = $1 and d.id = $2',
-    [tx.companyId, id],
+// A number of a sequence with the date of issue of its document.
+export interface SequenceNumberRow {
+  readonly number: string;
+  readonly issueDate: string | null;
+}
+
+// Which numbers of a sequence are read: the sequence is the documents of `kinds` the company issues; without the
+// document `exceptId` (the draft that asks); only the issued ones with `issuedOnly`, else the drafts too; `around` is
+// the number the question is about, null when it is only about the next number.
+export interface SequenceNumbersQuery {
+  readonly kinds: readonly DocumentKind[];
+  readonly exceptId: string | null;
+  readonly issuedOnly: boolean;
+  readonly around: string | null;
+}
+
+// The numbers of a sequence a rule of the numbering looks at (ADR-0001), not all of them: the smallest and the largest
+// one, and for `around` the document that carries it and the nearest number under it and above it. A number is 10
+// digits, so the order of the text is the order of the numbers.
+export async function findSequenceNumbers(tx: CompanyTx, query: SequenceNumbersQuery): Promise<SequenceNumberRow[]> {
+  return tx.query<SequenceNumberRow>(
+    `with n as (
+       select d.number, d.issue_date::text as "issueDate"
+         from app.documents d
+        where ${OURS} and d.kind = any($2::text[]) and ($3::uuid is null or d.id <> $3::uuid)
+          and (not $4::boolean or d.status <> '${DRAFT}')
+     )
+     (select * from n order by number limit 1)
+     union (select * from n order by number desc limit 1)
+     union (select * from n where number = $5)
+     union (select * from n where number < $5 order by number desc limit 1)
+     union (select * from n where number > $5 order by number limit 1)
+     order by number`,
+    [tx.companyId, query.kinds, query.exceptId, query.issuedOnly, query.around],
   );
-  return rows[0]?.issueDate ?? null;
 }

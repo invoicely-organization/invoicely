@@ -15,6 +15,13 @@
       "when": 1797380413846,
       "tag": "0001_access_without_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797383603382,
+      "tag": "0002_numbering_without_start_number",
+      "breakpoints": true
     }
   ]
 }

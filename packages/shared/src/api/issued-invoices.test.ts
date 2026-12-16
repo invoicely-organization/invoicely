@@ -4,7 +4,6 @@ import { fieldErrorsOf } from './errors.ts';
 import {
   alreadyIssuedMessage,
   counterpartyDataMissingMessage,
-  invoiceDateOutOfOrderMessage,
   issuableInvoiceSchema,
   issuedInvoicePdfSchema,
   issuerDataMissingMessage,
@@ -103,12 +102,6 @@ describe('what an invoice needs to be issued', () => {
 describe('the texts of the errors and the warning', () => {
   test('„Фактурата вече е издадена с № 0000000152“', () => {
     expect(alreadyIssuedMessage('0000000152')).toBe('Фактурата вече е издадена с № 0000000152');
-  });
-
-  test('the order of the dates', () => {
-    expect(invoiceDateOutOfOrderMessage('0000000150', '2026-11-30')).toBe(
-      'Последният документ в поредицата е 0000000150 от 30.11.2026. Датата на издаване не може да е преди нея.',
-    );
   });
 
   test('the late invoice', () => {

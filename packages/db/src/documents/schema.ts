@@ -16,7 +16,7 @@ import {
   VIES_KINDS,
 } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns, oneOf, referenceColumns, rowColumns } from '../app-schema.js';
 
 // A product: the goods or the service a line of an issued document points to, with the code and the unit SAF-T asks
@@ -70,7 +70,8 @@ export const documentKinds = app.table(
     ...referenceColumns(),
     title: text('title').notNull(),
     direction: text('direction', { enum: DOCUMENT_KIND_DIRECTIONS }).notNull(),
-    napDocTypeCode: text('nap_doc_type_code').notNull(),
+    // Null for a kind that is in no VAT journal (a proforma).
+    napDocTypeCode: text('nap_doc_type_code'),
   },
   (t) => [
     check('document_kinds_direction_check', oneOf(t.direction, DOCUMENT_KIND_DIRECTIONS)),
@@ -88,9 +89,9 @@ function cents(name: string) {
   return bigint(name, { mode: 'number' }).notNull().default(0);
 }
 
-// A document: an incoming or an outgoing document. The outgoing invoices are written as a draft (`status` draft, no
-// number), then the issued one (`status` ready with `number`, `issued_at`, `issued_by` and the snapshots of the two
-// sides). After „Издай“ a trigger of the migration keeps the number, the dates, the snapshots, the totals and the PDF
+// A document: an incoming or an outgoing document. The outgoing invoices are written as a draft (`status` draft, with
+// its `number`, which is changed freely), then the issued one (`status` ready with `issued_at`, `issued_by` and the
+// snapshots of the two sides). After „Издай“ a trigger of the migration keeps the number, the dates, the snapshots, the totals and the PDF
 // (after the issue the number is not touched, ADR-0001). The sums are in the currency of the document and in euro;
 // today every document is in euro, so the two are equal.
 export const documents = app.table(
@@ -103,8 +104,6 @@ export const documents = app.table(
     // The code of the column „Вид на документа“ of the VAT journals, copied from the kind at the save.
     docTypeCode: text('doc_type_code'),
     number: text('number'),
-    // The number written in a draft, 10 digits; „Издай“ takes it when it is after the last one.
-    requestedNumber: text('requested_number'),
     issueDate: date('issue_date', { mode: 'string' }),
     taxEventDate: date('tax_event_date', { mode: 'string' }),
     dueDate: date('due_date', { mode: 'string' }),
@@ -152,17 +151,24 @@ export const documents = app.table(
     check('documents_totals_source_check', oneOf(t.totalsSource, TOTALS_SOURCES)),
     check('documents_fx_rate_source_check', oneOf(t.fxRateSource, FX_RATE_SOURCES)),
     check('documents_doc_type_code_check', sql`${sql.identifier(t.docTypeCode.name)} ~ '^[0-9]{2}$'`),
-    check('documents_requested_number_check', sql`${sql.identifier(t.requestedNumber.name)} ~ '^[0-9]{10}$'`),
     check('documents_currency_check', sql`${sql.identifier(t.currency.name)} ~ '^[A-Z]{3}$'`),
     check('documents_vat_period_check', sql`${sql.identifier(t.vatPeriod.name)} ~ ${sql.raw(PERIOD)}`),
     check('documents_accounting_period_check', sql`${sql.identifier(t.accountingPeriod.name)} ~ ${sql.raw(PERIOD)}`),
-    // An issued document has its number, its dates, who issued it and the two snapshots; a draft has no
-    // number.
+    // An issued document has its number, its dates, who issued it and the two snapshots.
     check(
       'documents_issued_check',
       sql`(${sql.identifier(t.issuedAt.name)} is null and ${sql.identifier(t.issuedBy.name)} is null) or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.issueDate.name)} is not null and ${sql.identifier(t.taxEventDate.name)} is not null and ${sql.identifier(t.issuedBy.name)} is not null and ${sql.identifier(t.counterpartySnapshot.name)} is not null and ${sql.identifier(t.issuerSnapshot.name)} is not null)`,
     ),
-    check('documents_draft_check', sql`${sql.identifier(t.status.name)} <> 'draft' or (${sql.identifier(t.number.name)} is null and ${sql.identifier(t.issuedAt.name)} is null)`),
+    check('documents_draft_check', sql`${sql.identifier(t.status.name)} <> 'draft' or ${sql.identifier(t.issuedAt.name)} is null`),
+    // A document the company issues has its number of 10 digits from its draft on (ADR-0001), once in its sequence,
+    // the drafts too: the invoices and the notes are one sequence, the proformas another.
+    check('documents_issued_number_check', sql`${sql.identifier(t.source.name)} <> 'issued' or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.number.name)} ~ '^[0-9]{10}$')`),
+    uniqueIndex('documents_invoice_number_key')
+      .on(t.companyId, t.number)
+      .where(sql`${sql.identifier(t.source.name)} = 'issued' and ${sql.identifier(t.kind.name)} <> 'proforma'`),
+    uniqueIndex('documents_proforma_number_key')
+      .on(t.companyId, t.number)
+      .where(sql`${sql.identifier(t.source.name)} = 'issued' and ${sql.identifier(t.kind.name)} = 'proforma'`),
     index('documents_company_id_vat_period_idx').on(t.companyId, t.vatPeriod),
     index('documents_company_id_accounting_period_idx').on(t.companyId, t.accountingPeriod),
     index('documents_company_id_status_idx').on(t.companyId, t.status),

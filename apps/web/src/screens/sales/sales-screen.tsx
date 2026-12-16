@@ -8,7 +8,6 @@ import { DateInput } from '../../components/date-input';
 import { FilterChip } from '../../components/filter-chip';
 import { FormField } from '../../components/form-field';
 import { MoneyCell } from '../../components/money-cell';
-import { NavPill, NavPills } from '../../components/nav-pills';
 import { PageHeader } from '../../components/page-header';
 import { PageState } from '../../components/page-state';
 import { SearchField } from '../../components/search-field';
@@ -54,7 +53,7 @@ export function SalesScreen({ companyId, filters, onFilters }: SalesScreenProps)
 
   const columns = useMemo(
     (): readonly DataTableColumn<IssuedInvoiceRow, IssuedInvoiceTotals>[] => [
-      { id: 'number', header: t('sales.column.number'), cell: (row) => <span className="font-semibold tabular-nums">{row.number ?? ''}</span> },
+      { id: 'number', header: t('sales.column.number'), cell: (row) => <span className="font-semibold tabular-nums">{row.number}</span> },
       { id: 'date', header: t('sales.column.date'), cell: (row) => <span className="tabular-nums">{formatDate(row.issueDate)}</span> },
       {
         id: 'counterparty',
@@ -120,18 +119,6 @@ export function SalesScreen({ companyId, filters, onFilters }: SalesScreenProps)
           </Button>
         }
       />
-      <NavPills label={t('sales.sections')} className="self-start">
-        <NavPill asChild current>
-          <Link to="/c/$companyId/sales" params={{ companyId }}>
-            {t('sales.invoices')}
-          </Link>
-        </NavPill>
-        <NavPill asChild>
-          <Link to="/c/$companyId/numbering" params={{ companyId }}>
-            {t('invoices.numbering')}
-          </Link>
-        </NavPill>
-      </NavPills>
       {withFilters && (
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <div role="group" aria-label={t('sales.filter.status')} className="flex flex-wrap gap-2">

@@ -19,5 +19,7 @@ export type PreviewIssuedInvoiceBody = {
   note: string | null;
   /** @maxItems 200 */
   lines: PreviewIssuedInvoiceBodyLinesItem[];
-  requestedNumber?: string | null;
+  /** @nullable */
+  number?: string | null;
+  invoiceId?: string | null;
 };

@@ -6,7 +6,6 @@ import { indexRoute } from './index';
 import { invitationRoute } from './invitation';
 import { loginRoute } from './login';
 import { notFoundRoute } from './not-found';
-import { numberingRoute } from './numbering';
 import { productsRoute } from './products';
 import { invoiceEditRoute, invoiceNewRoute, invoiceRoute, salesRoute } from './sales';
 import { registerRoute } from './register';
@@ -24,7 +23,6 @@ export const routeTree = rootRoute.addChildren([
     companyNewRoute,
     companyRoute,
     bankAccountsRoute,
-    numberingRoute,
     counterpartiesRoute,
     counterpartyNewRoute,
     counterpartyCardRoute,

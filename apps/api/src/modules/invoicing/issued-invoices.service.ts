@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { sumCents } from '@invoicely/domain/money';
+import { changeNumber, issueDateRefusal, nextNumber, startsSequence } from '@invoicely/domain/numbering';
 import {
   invoiceAccountingPeriod,
   invoiceTotals,
@@ -25,19 +26,18 @@ import {
   type IssuedInvoiceListItem,
   type IssuedInvoicePdf,
   type IssuedInvoicesQuery,
+  type PreviewIssuedInvoice,
   NO_SUCH_BANK_ACCOUNT_MESSAGE,
   NO_SUCH_COUNTERPARTY_MESSAGE,
   NO_SUCH_PRODUCT_MESSAGE,
   NOT_ISSUED_MESSAGE,
   type SaveIssuedInvoice,
   type SequenceKind,
-  sequenceNumberOf,
   type UpdateIssuedInvoice,
   VALIDATION_FAILED_MESSAGE,
   VAT_TREATMENT_NOT_ALLOWED_MESSAGE,
   alreadyIssuedMessage,
   counterpartyDataMissingMessage,
-  invoiceDateOutOfOrderMessage,
   issuableInvoiceSchema,
   issuerDataMissingMessage,
   lateInvoiceMessage,
@@ -63,11 +63,12 @@ import {
   partySnapshotSchema,
 } from './invoice-snapshots.js';
 import * as repository from './invoicing.repository.js';
-import { InvoicingService } from './invoicing.service.js';
 
 // An invoice is a document of kind `invoice` and takes its number from the sequence of the invoices (ADR-0001).
 const KIND: DocumentKind = 'invoice';
 const SEQUENCE: SequenceKind = 'invoice';
+// The kinds of documents that share the sequence of the invoices.
+const SEQUENCE_DOCUMENT_KINDS: readonly DocumentKind[] = ['invoice', 'debit_note', 'credit_note'];
 const PDF_MIME = 'application/pdf';
 
 // The name of the PDF of an invoice: „faktura-0000000034.pdf“.
@@ -84,7 +85,7 @@ function wrongFields(fields: FieldError[]): AppError {
 }
 
 function alreadyIssued(document: IssuedDocument): AppError {
-  return new AppError({ code: 'ALREADY_ISSUED', status: 409, message: alreadyIssuedMessage(document.number ?? '') });
+  return new AppError({ code: 'ALREADY_ISSUED', status: 409, message: alreadyIssuedMessage(document.number) });
 }
 
 // The status of the contract: the database keeps an issued document as ready, posted or exported.
@@ -116,7 +117,7 @@ function inputOf(document: IssuedDocument): SaveIssuedInvoice {
       unitPrice: line.unitPrice,
       vatTreatmentId: line.vatTreatmentId,
     })),
-    requestedNumber: document.requestedNumber,
+    number: document.number,
   };
 }
 
@@ -131,7 +132,6 @@ export class IssuedInvoicesService {
     private readonly jobs: Jobs,
     private readonly documents: IssuedDocumentsService,
     private readonly files: FilesService,
-    private readonly invoicing: InvoicingService,
   ) {}
 
   // GET /companies/{companyId}/issued-invoices: the drafts first, then the issued ones by number, the largest
@@ -162,26 +162,29 @@ export class IssuedInvoicesService {
   }
 
   // POST /companies/{companyId}/issued-invoices/preview: the sums of the form, nothing is written.
-  async preview(user: AuthUser, companyId: string, input: SaveIssuedInvoice): Promise<InvoicePreview> {
+  async preview(user: AuthUser, companyId: string, input: PreviewIssuedInvoice): Promise<InvoicePreview> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
-      const draft = await this.checked(tx, input);
+      const draft = await this.checked(tx, input, input.number ?? '');
       return {
         lines: draft.lines.map((line) => ({ netCents: line.netCents, vatCents: line.vatCents, grossCents: sumCents([line.netCents, line.vatCents]) })),
         netCents: draft.netCents,
         vatCents: draft.vatCents,
         grossCents: draft.grossCents,
         vatBreakdown: await this.vatBreakdown(tx, draft.lines),
-        warnings: warningsOf(input),
+        warnings: [...warningsOf(input), ...(input.number === null ? [] : await this.numberWarnings(tx, { ...input, number: input.number, id: input.invoiceId }))],
       };
     });
   }
 
-  // POST /companies/{companyId}/issued-invoices with Idempotency-Key: a draft, saved as it is, without a number.
+  // POST /companies/{companyId}/issued-invoices with Idempotency-Key: a draft, saved as it is, with its number from
+  // the start: the one written in it, else the largest number of the sequence plus one (ADR-0001).
   async create(user: AuthUser, companyId: string, input: SaveIssuedInvoice, key: string): Promise<unknown> {
     const at = this.clock.now();
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
       withIdempotency(tx, { key, action: `POST /companies/${companyId}/issued-invoices`, body: input, companyId, at }, 201, async () => {
-        const id = await this.documents.createDraft(tx, await this.checked(tx, input));
+        await repository.lockSequence(tx, SEQUENCE);
+        const number = await this.numberOf(tx, input, null);
+        const id = await this.documents.createDraft(tx, await this.checked(tx, input, number));
         return this.view(tx, await this.found(tx, id));
       }),
     );
@@ -192,28 +195,30 @@ export class IssuedInvoicesService {
   }
 
   // PATCH /companies/{companyId}/issued-invoices/{invoiceId} with the version the user saw: the whole
-  // draft again. An issued invoice is not changed: 409 ALREADY_ISSUED.
+  // draft again, with its number, which may be another one. An issued invoice is not changed: 409 ALREADY_ISSUED.
   async update(user: AuthUser, companyId: string, id: string, input: UpdateIssuedInvoice): Promise<IssuedInvoice> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      await repository.lockSequence(tx, SEQUENCE);
       const before = await this.found(tx, id, true);
       if (before.status !== 'draft') throw alreadyIssued(before);
       if (before.version !== input.version) throw await this.versionConflict(tx, before);
-      if (!(await this.documents.changeDraft(tx, id, input.version, await this.checked(tx, input)))) throw notFound();
+      const number = await this.numberOf(tx, input, before);
+      if (!(await this.documents.changeDraft(tx, id, input.version, await this.checked(tx, input, number)))) throw notFound();
       return this.view(tx, await this.found(tx, id));
     });
   }
 
   // POST /companies/{companyId}/issued-invoices/{invoiceId}/issue with Idempotency-Key: one
-  // transaction checks the draft, takes its number under the lock of the sequence (the one written in it, else the next
-  // one), writes the snapshots of the two sides and sends the job of the PDF. A check that fails leaves the
-  // draft as it was and takes no number.
+  // transaction checks the draft, under the lock of the sequence, writes its number among the issued ones and the
+  // snapshots of the two sides and sends the job of the PDF. The invoice keeps the number of its draft (ADR-0001). A
+  // check that fails leaves the draft as it was.
   async issue(user: AuthUser, companyId: string, id: string, input: IssueInvoice, key: string): Promise<unknown> {
     const at = this.clock.now();
     const action = `POST /companies/${companyId}/issued-invoices/${id}/issue`;
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
       withIdempotency(tx, { key, action, body: input, companyId, at }, 200, async () => {
         // Every issuing of the sequence waits here for the one before it: the order of the dates is checked against
-        // the last number, and no other number comes in between (ADR-0001).
+        // the issued numbers next to this one, and no other number comes in between (ADR-0001).
         await repository.lockSequence(tx, SEQUENCE);
         const before = await this.found(tx, id, true);
         if (before.status !== 'draft') throw alreadyIssued(before);
@@ -226,20 +231,24 @@ export class IssuedInvoicesService {
           throw wrongFields([{ path: 'issueDate', code: 'DATE_IN_FUTURE', message: DATE_IN_FUTURE_MESSAGE }]);
         }
         // The products, the VAT treatments and the sums again, as they are on the day of „Издай“.
-        const draft = await this.checked(tx, saved);
+        const draft = await this.checked(tx, saved, before.number);
         const issuerSnapshot = await this.issuerSnapshot(tx, saved.bankAccountId);
         const counterpartySnapshot = await this.counterpartySnapshot(tx, saved.counterpartyId);
 
-        await this.refuseDateBeforeLast(tx, saved.issueDate);
+        await this.refuseDateOutOfOrder(tx, before);
 
         if (!(await this.documents.changeDraft(tx, id, before.version, draft))) throw notFound();
-        // The number written in the draft, or the next one; the first invoice starts the sequence.
-        const number = await this.invoicing.takeIssueNumber(tx, SEQUENCE, saved.requestedNumber);
-        await repository.insertIssuedNumber(tx, { id: uuidV7(at.getTime()), kind: SEQUENCE, number, documentId: id, at });
+        await repository.insertIssuedNumber(tx, {
+          id: uuidV7(at.getTime()),
+          sequenceId: uuidV7(at.getTime()),
+          kind: SEQUENCE,
+          number: before.number,
+          documentId: id,
+          at,
+        });
         const issued = await this.documents.markIssued(tx, {
           id,
           version: before.version + 1,
-          number,
           vatPeriod: invoiceVatPeriod(saved.issueDate, saved.taxEventDate),
           accountingPeriod: invoiceAccountingPeriod(saved.taxEventDate),
           counterpartySnapshot,
@@ -290,9 +299,9 @@ export class IssuedInvoicesService {
 
   // What the PDF shows: the snapshots of the two sides, the lines and the sums as they were at „Издай“.
   private async pdfDataOf(tx: CompanyTx | SystemCompanyTx, document: IssuedDocument): Promise<InvoicePdfData> {
-    const { issuedAt, number } = document;
-    if (issuedAt === null || number === null) throw new Error('the PDF of a document that is not issued');
-    return invoicePdfDataOf({ ...document, issuedAt, number }, await this.vatBreakdown(tx, document.lines));
+    const { issuedAt } = document;
+    if (issuedAt === null) throw new Error('the PDF of a document that is not issued');
+    return invoicePdfDataOf({ ...document, issuedAt }, await this.vatBreakdown(tx, document.lines));
   }
 
   private async found(tx: CompanyTx, id: string, lock = false): Promise<IssuedDocument> {
@@ -310,9 +319,48 @@ export class IssuedInvoicesService {
     });
   }
 
-  // The draft as it is written: every record it points to is of the company and may be used (else 400 on its field),
-  // and the sums are made from the lines with the rate of each VAT treatment.
-  private async checked(tx: CompanyTx, input: SaveIssuedInvoice): Promise<IssuedDraft> {
+  // The numbers of the sequence of the invoices a rule of the numbering looks at for `around`, without the draft
+  // `exceptId`; with `issuedOnly` only the issued ones.
+  private numbers(tx: CompanyTx, around: string | null, exceptId: string | null, issuedOnly = false): Promise<documentsQueries.SequenceNumberRow[]> {
+    return documentsQueries.sequenceNumbers(tx, { kinds: SEQUENCE_DOCUMENT_KINDS, exceptId, issuedOnly, around });
+  }
+
+  // The number a draft is saved with, by the rule of the numbering (ADR-0001), under the lock of the sequence: a new
+  // draft with none written takes the largest number plus one; a saved one keeps its number; a number written anew is
+  // taken only when the rule lets it, else 400 on the field `number` with the text of the rule.
+  private async numberOf(tx: CompanyTx, input: SaveIssuedInvoice, before: IssuedDocument | null): Promise<string> {
+    if (input.number === null) {
+      return before?.number ?? nextNumber((await this.numbers(tx, null, null)).map((other) => other.number));
+    }
+    if (input.number === before?.number) return input.number;
+    const change = changeNumber({
+      sequence: SEQUENCE,
+      number: input.number,
+      issueDate: input.issueDate,
+      others: await this.numbers(tx, input.number, before?.id ?? null),
+    });
+    if (!change.ok) throw wrongFields([{ path: 'number', code: change.code, message: change.message }]);
+    return input.number;
+  }
+
+  // What a draft is told about its number: that it fills a gap of the sequence. A number the rule refuses has no
+  // warning: the save says why.
+  private async numberWarnings(
+    tx: CompanyTx,
+    draft: { readonly id: string | null; readonly number: string; readonly issueDate: string },
+  ): Promise<InvoiceWarning[]> {
+    const change = changeNumber({
+      sequence: SEQUENCE,
+      number: draft.number,
+      issueDate: draft.issueDate,
+      others: await this.numbers(tx, draft.number, draft.id),
+    });
+    return change.ok && change.warning !== null ? [change.warning] : [];
+  }
+
+  // The draft as it is written, with the number it is saved with: every record it points to is of the company and may
+  // be used (else 400 on its field), and the sums are made from the lines with the rate of each VAT treatment.
+  private async checked(tx: CompanyTx, input: SaveIssuedInvoice, number: string): Promise<IssuedDraft> {
     const fields: FieldError[] = [];
     if (input.counterpartyId !== null && !(await counterpartiesQueries.exists(tx, input.counterpartyId))) {
       fields.push({ path: 'counterpartyId', code: 'NOT_FOUND', message: NO_SUCH_COUNTERPARTY_MESSAGE });
@@ -354,7 +402,7 @@ export class IssuedInvoicesService {
       dueDate: input.dueDate,
       bankAccountId: input.bankAccountId,
       note: input.note,
-      requestedNumber: input.requestedNumber === null ? null : sequenceNumberOf(input.requestedNumber),
+      number,
       netCents: totals.netCents,
       vatCents: totals.vatCents,
       grossCents: totals.grossCents,
@@ -366,18 +414,15 @@ export class IssuedInvoicesService {
     };
   }
 
-  // The date of issue is not before the date of the last number of the sequence. A number that came
-  // from elsewhere has no document here and so no date to compare with.
-  private async refuseDateBeforeLast(tx: CompanyTx, issueDate: string): Promise<void> {
-    const last = await repository.findLargestIssued(tx, SEQUENCE);
-    if (last === null || last.documentId === null) return;
-    const lastDate = await documentsQueries.getIssueDate(tx, last.documentId);
-    if (lastDate === null || issueDate >= lastDate) return;
-    throw new AppError({
-      code: 'INVOICE_DATE_OUT_OF_ORDER',
-      status: 422,
-      message: invoiceDateOutOfOrderMessage(last.number, lastDate),
+  // The date of issue is between the dates of the issued numbers next to the number of the draft (ADR-0001), so a
+  // draft that fills a gap is issued with a date of that time; else 422 INVOICE_DATE_OUT_OF_ORDER.
+  private async refuseDateOutOfOrder(tx: CompanyTx, draft: IssuedDocument): Promise<void> {
+    const refusal = issueDateRefusal({
+      number: draft.number,
+      issueDate: draft.issueDate,
+      others: await this.numbers(tx, draft.number, draft.id, true),
     });
+    if (refusal !== null) throw new AppError({ ...refusal, status: 422 });
   }
 
   // The company as it is now, with the bank account of the invoice: what an issued invoice keeps of its issuer.
@@ -456,6 +501,7 @@ export class IssuedInvoicesService {
   // The invoice of an answer. The two sides of a draft are as they are now; of an issued invoice, its snapshots.
   private async view(tx: CompanyTx, document: IssuedDocument): Promise<IssuedInvoice> {
     const issued = document.issuedAt !== null;
+    const draft = document.status === 'draft';
     const counterparty = issued
       ? partySnapshotSchema.parse(document.counterpartySnapshot)
       : document.counterpartyId === null
@@ -468,7 +514,7 @@ export class IssuedInvoicesService {
       id: document.id,
       status: statusOf(document.status),
       number: document.number,
-      requestedNumber: document.requestedNumber,
+      startsSequence: draft && startsSequence(document.number, (await this.numbers(tx, null, document.id)).map((other) => other.number)),
       counterpartyId: document.counterpartyId,
       counterparty: counterparty === null ? null : partyOf(counterparty),
       issuer: issuerOf(issuer),
@@ -492,7 +538,7 @@ export class IssuedInvoicesService {
       })),
       totals: { netCents: document.netCents, vatCents: document.vatCents, grossCents: document.grossCents },
       vatBreakdown: await this.vatBreakdown(tx, document.lines),
-      warnings: warningsOf(document),
+      warnings: [...warningsOf(document), ...(draft ? await this.numberWarnings(tx, document) : [])],
       vatPeriod: document.vatPeriod,
       issuedAt: document.issuedAt?.toISOString() ?? null,
       issuedBy:
