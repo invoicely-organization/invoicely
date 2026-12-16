@@ -16,10 +16,9 @@ import { t } from '../../i18n/t';
 import type { BankAccount } from '../../services/bank-accounts';
 import type { EikFound } from '../../services/companies';
 import { useCounterparty } from '../../services/counterparties';
-import { createIssuedInvoice, issueInvoice, updateIssuedInvoice } from '../../services/generated';
+import { issueInvoice, updateIssuedInvoice } from '../../services/generated';
 import { keepIssuedInvoice, readInvoiceSums, useInvoiceSums, type InvoiceDraft, type IssuedInvoice } from '../../services/issued-invoices';
 import { refreshProducts } from '../../services/products';
-import { sequenceKeys } from '../../services/sequences';
 import { useIntent } from '../../services/use-intent';
 import { useVatTreatments, type VatTreatment } from '../../services/vat-treatments';
 import { CounterpartyInvoiceBlock } from '../counterparties/counterparty-form';
@@ -33,13 +32,11 @@ import {
   issueCheckOf,
   issueErrors,
   lineTreatmentOf,
-  numberStateOf,
-  numberToIssue,
   partyKindOf,
   previewDraftOf,
+  showsFirstNumberHint,
   withoutUntouched,
   type InvoiceLineValues,
-  type InvoiceNumbering,
   type InvoiceValues,
   type PartyKind,
 } from './invoice-values';
@@ -64,25 +61,23 @@ interface Notice {
 interface InvoiceFormProps {
   readonly companyId: string;
   readonly initial: InvoiceValues;
-  /** The draft the form opens; undefined for „Нова фактура“. */
-  readonly invoice?: IssuedInvoice;
+  /** The draft the form opens: „Нова фактура“ makes it first, so it has its number. */
+  readonly invoice: IssuedInvoice;
   /** The bank accounts of the company in the currency of the invoice. */
   readonly bankAccounts: readonly BankAccount[];
   /** What an invoice may carry on the date the form opens with. */
   readonly treatments: readonly VatTreatment[];
-  /** The sequence of the invoices: „Фактура №“ is written against it. */
-  readonly numbering: InvoiceNumbering;
 }
 
 const textOf = (draft: InvoiceDraft): string => JSON.stringify(draft);
 
-// „Нова фактура“ and a draft (the approved sketches): one question, „на кого и какво“.
-// The counterparty is chosen, or added in a block of the form itself; the number is written in „Фактура №“; the lines
+// A draft (the approved sketches): one question, „на кого и какво“.
+// The counterparty is chosen, or added in a block of the form itself; the number of the draft is changed in „Фактура №“; the lines
 // are typed, with the unit on the row. The dates, the account and the note are collapsed in one line; the sums are
 // the server's. „Запази чернова“ saves the form as it is; „Издай“, the one main action, checks it and asks in place of
 // the buttons, then writes the new counterparty and products, saves and issues with one Idempotency-Key per intent.
 // No window opens on the way.
-export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatments: initialTreatments, numbering }: InvoiceFormProps) {
+export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatments: initialTreatments }: InvoiceFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const form = useInvoiceForm(initial);
@@ -92,8 +87,8 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   const { values, errors } = form;
   const draft = useMemo(() => draftOf(values), [values]);
   const text = textOf(draft);
-  const [saved, setSaved] = useState<SavedDraft | null>(invoice === undefined ? null : { id: invoice.id, version: invoice.version, text: textOf(draftOf(initial)) });
-  // The form as it was opened: a new one left without a change asks nothing.
+  const [saved, setSaved] = useState<SavedDraft>({ id: invoice.id, version: invoice.version, text: textOf(draftOf(initial)) });
+  // The form as it was opened: left without a change it asks nothing.
   const [clean, setClean] = useState(text);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -102,8 +97,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   const [question, setQuestion] = useState<(IssueQuestion & { readonly asked: string }) | null>(null);
   const inFlight = useRef(false);
   const noticeBox = useRef<HTMLDivElement>(null);
-  const saveIntent = useIntent(draft);
-  const issueIntent = useIntent({ id: saved?.id, draft });
+  const issueIntent = useIntent({ id: saved.id, draft });
 
   // The treatments follow the date of issue (a reference list with dates); while they load, the last ones stay.
   const treatments = useVatTreatments(companyId, 'invoice', values.issueDate ?? todaySofia()).data?.items ?? initialTreatments;
@@ -127,8 +121,8 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
 
   const previewDraft = useMemo(() => {
     const preview = previewDraftOf(draft);
-    return draftErrors(preview).length === 0 ? preview : null;
-  }, [draft]);
+    return draftErrors(preview).length === 0 ? { ...preview, invoiceId: invoice.id } : null;
+  }, [draft, invoice.id]);
   const sums = useInvoiceSums(companyId, useDebounced(previewDraft, SUMS_DELAY_MS));
 
   // What stopped the action is said at the end of the form and takes the focus.
@@ -143,15 +137,11 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     return services === undefined || goods === undefined ? undefined : t('invoices.nonEuNote', { services: services.title, goods: goods.title });
   }
 
-  // The draft on the server is this form: a new one is created (one key per intent), a changed one saved again.
+  // The draft on the server is this form: a changed one is saved again.
   async function persist(body: InvoiceDraft): Promise<SavedDraft> {
     const bodyText = textOf(body);
-    if (saved !== null && saved.text === bodyText) return saved;
-    const answer =
-      saved === null
-        ? await createIssuedInvoice(companyId, body, { 'Idempotency-Key': saveIntent.key })
-        : await updateIssuedInvoice(companyId, saved.id, { ...body, version: saved.version });
-    saveIntent.complete();
+    if (saved.text === bodyText) return saved;
+    const answer = await updateIssuedInvoice(companyId, saved.id, { ...body, version: saved.version });
     keepIssuedInvoice(queryClient, companyId, answer);
     const next = { id: answer.id, version: answer.version, text: bodyText };
     flushSync(() => {
@@ -165,11 +155,6 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     setQuestion(null);
     if (!(error instanceof ApiError)) return setNotice({ message: t('form.actionFailed') });
     if (error.fields.length > 0) return form.showErrors(error.fields);
-    if (error.code === 'NUMBER_NOT_AFTER_LAST') {
-      // Another invoice took the number meanwhile: it is said under „Фактура №“, and the sequence is read again.
-      void queryClient.invalidateQueries({ queryKey: sequenceKeys.list(companyId) });
-      return form.showErrors([{ path: headPath('requestedNumber'), code: error.code, message: error.message }]);
-    }
     setNotice({ message: error.message, link: linkOf(error.code) });
   }
 
@@ -190,7 +175,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
         </Link>
       );
     }
-    if (code === 'ALREADY_ISSUED' && saved !== null) {
+    if (code === 'ALREADY_ISSUED') {
       return (
         <Link to="/c/$companyId/sales/invoices/$invoiceId" params={{ companyId, invoiceId: saved.id }} className={className}>
           {t('invoices.openIssued')}
@@ -269,15 +254,15 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
 
   // What stops the form, by the rules of the contract (`errorsOf` of `checked`), and the block of a new counterparty:
   // each under its field. The block stands for the counterparty while it is open.
-  function stopped(errorsOf: (draft: InvoiceDraft) => readonly FieldError[], checked: InvoiceDraft, extra: readonly FieldError[] = []): boolean {
-    const wrong = [...errorsOf(checked).filter((error) => !(addingCounterparty && error.path === headPath('counterparty'))), ...extra];
+  function stopped(errorsOf: (draft: InvoiceDraft) => readonly FieldError[], checked: InvoiceDraft): boolean {
+    const wrong = errorsOf(checked).filter((error) => !(addingCounterparty && error.path === headPath('counterparty')));
     if (wrong.length > 0) form.showErrors(wrong);
     else form.clearErrors();
     const blockReady = !addingCounterparty || newCounterparty.check();
     return wrong.length > 0 || !blockReady;
   }
 
-  // „Запази чернова“: the form as it is; a new draft gets its own address, so a reload opens it again.
+  // „Запази чернова“: the form as it is.
   function saveDraft(): Promise<void> {
     keptLines();
     if (stopped(draftErrors, draft)) return Promise.resolve();
@@ -285,27 +270,22 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     return run(async () => {
       const party = await counterpartyToSave();
       if (party === null) return;
-      const isNew = saved === null;
-      const next = await persist(draftOf({ ...values, counterparty: party.counterparty }));
+      await persist(draftOf({ ...values, counterparty: party.counterparty }));
       toast(t('invoices.draftSaved'));
-      if (isNew) await navigate({ to: '/c/$companyId/sales/invoices/$invoiceId/edit', params: { companyId, invoiceId: next.id }, replace: true });
     });
   }
 
   // „Издай“: the form is checked first, by the rules of the contract for an invoice that can be
-  // issued and against the last number; then the question in place of the buttons names the number and the sum.
+  // issued; then the question in place of the buttons names the number and the sum. Whether the number may be taken
+  // the api says when the draft is saved.
   function askIssue(): Promise<void> {
-    const number = numberStateOf(numbering, values.requestedNumber);
-    const refused: FieldError[] =
-      number.kind === 'refused' ? [{ path: headPath('requestedNumber'), code: 'NUMBER_NOT_AFTER_LAST', message: number.message }] : [];
-    if (stopped(issueErrors, issueCheckOf({ ...values, lines: keptLines() }), refused)) return Promise.resolve();
+    if (stopped(issueErrors, issueCheckOf({ ...values, lines: keptLines() }))) return Promise.resolve();
     const name = addingCounterparty ? blockValues.name.trim() : values.counterparty?.name;
     if (name === undefined) return Promise.resolve();
     setQuestion(null);
     return run(async () => {
-      const { grossCents } = await readInvoiceSums(companyId, draft);
-      const skipped = number.kind === 'skip' ? { from: number.from, to: number.to } : null;
-      setQuestion({ number: numberToIssue(numbering, values.requestedNumber), name, grossCents, skipped, asked });
+      const { grossCents } = await readInvoiceSums(companyId, { ...draft, invoiceId: invoice.id });
+      setQuestion({ number: draft.number ?? invoice.number, name, grossCents, asked });
     });
   }
 
@@ -326,7 +306,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
       const issued = await issueInvoice(companyId, id, { version }, { 'Idempotency-Key': issueIntent.key });
       issueIntent.complete();
       keepIssuedInvoice(queryClient, companyId, issued);
-      toast.success(t('invoices.issuedToast', { number: issued.number ?? '' }));
+      toast.success(t('invoices.issuedToast', { number: issued.number }));
       await navigate({ to: '/c/$companyId/sales/invoices/$invoiceId', params: { companyId, invoiceId: issued.id } });
     });
   }
@@ -340,6 +320,10 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     event.preventDefault();
     if (question === null || question.asked !== asked) void askIssue();
   }
+
+  // The warning of the number stands under „Фактура №“, the others under the lines.
+  const numberWarning = sums.data?.warnings.find((warning) => warning.code === 'NUMBER_FILLS_GAP');
+  const otherWarnings = sums.data?.warnings.filter((warning) => warning !== numberWarning) ?? [];
 
   // While „Издай“ works, the new counterparty and products it writes change the form: the question stays till the end.
   const asking = question !== null && (question.asked === asked || pending) ? question : null;
@@ -370,12 +354,12 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
           </div>
         )}
         <div className="flex flex-col gap-5">
-          <InvoiceNumberField form={form} numbering={numbering} />
+          <InvoiceNumberField form={form} first={showsFirstNumberHint(invoice, values.number)} warning={numberWarning?.message} />
           <InvoiceDetails form={form} bankAccounts={bankAccounts} />
         </div>
       </div>
       <InvoiceLines companyId={companyId} form={form} treatments={treatments} lineTreatment={lineTreatment} note={nonEuNote()} sums={sums.data} />
-      {sums.data?.warnings.map((warning) => (
+      {otherWarnings.map((warning) => (
         <Alert key={warning.code} variant="warning">
           <TriangleAlertIcon aria-hidden="true" />
           <AlertDescription>

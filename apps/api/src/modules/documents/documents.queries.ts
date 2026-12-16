@@ -16,14 +16,25 @@ import {
   type IssuedDocumentRow,
   type IssuedDocumentsFilter,
   type IssuedDocumentsTotals,
-  findIssueDate,
+  type SequenceNumberRow,
+  type SequenceNumbersQuery,
   findIssuedDocument,
   findLines,
+  findSequenceNumbers,
   listIssuedDocuments as listIssuedDocumentRows,
   totalsOfIssuedDocuments,
 } from './issued-documents.repository.js';
 
-export type { DocumentKindVersion, VatTreatmentVersion, IssuedDocumentLineRow, IssuedDocumentListRow, IssuedDocumentsFilter, IssuedDocumentsTotals };
+export type {
+  DocumentKindVersion,
+  VatTreatmentVersion,
+  IssuedDocumentLineRow,
+  IssuedDocumentListRow,
+  IssuedDocumentsFilter,
+  IssuedDocumentsTotals,
+  SequenceNumberRow,
+  SequenceNumbersQuery,
+};
 
 // The read-only queries of module documents for other modules (ADR-0004): ready objects, not rows of its tables. The
 // company is the one of the transaction; a product of another company is not there (RLS and the condition).
@@ -93,7 +104,7 @@ export function issuedDocumentsTotals(tx: CompanyTx, filter: IssuedDocumentsFilt
   return totalsOfIssuedDocuments(tx, filter);
 }
 
-// The date of issue of the document `id` ('YYYY-MM-DD'); null when the company has no such document or it has no date.
-export function getIssueDate(tx: CompanyTx, id: string): Promise<string | null> {
-  return findIssueDate(tx, id);
+// The numbers of a sequence a rule of the numbering looks at (ADR-0001): see findSequenceNumbers.
+export function sequenceNumbers(tx: CompanyTx, query: SequenceNumbersQuery): Promise<SequenceNumberRow[]> {
+  return findSequenceNumbers(tx, query);
 }

@@ -4,11 +4,7 @@ import {
   type UnitCode,
   fieldErrorsOf,
   issuableInvoiceSchema,
-  refusedNumberMessage,
   saveIssuedInvoiceSchema,
-  sequenceNumberOf,
-  skippedNumbers,
-  startNumberSchema,
 } from '@invoicely/shared';
 import type { StatusTone } from '../../components/status-badge';
 import { unitPriceWithCents } from '../../helpers/money';
@@ -16,13 +12,12 @@ import { t } from '../../i18n/t';
 import type { CounterpartyType } from '../../services/counterparties';
 import type { InvoiceDraft, InvoiceSums, IssuedInvoice, IssuedInvoiceRow } from '../../services/issued-invoices';
 import type { Product, ProductKind } from '../../services/products';
-import type { NumberSequence } from '../../services/sequences';
 import type { VatTreatment } from '../../services/vat-treatments';
 import type { PickedCounterparty } from '../counterparties/counterparty-picker';
 
 // The rules of an invoice, with no screen in them (the money tests are in invoice-values.test.ts): the values of the
 // form „Нова фактура“ and what is made of them, the body of a draft by the contract and the errors the form
-// shows before it asks the server; the numbers of „Фактура №“; the VAT a line starts with for the client; the kind of
+// shows before it asks the server; the number of „Фактура №“; the VAT a line starts with for the client; the kind of
 // product a typed line becomes; the names of the rows of the VAT and of the status of an invoice.
 
 /** A line of the form. `key` names it on the screen; the server never sees it. */
@@ -39,8 +34,8 @@ export interface InvoiceLineValues {
 
 export interface InvoiceValues {
   readonly counterparty: PickedCounterparty | null;
-  /** „Фактура №“ as written; empty: the next number, or the suggestion for the first invoice. */
-  readonly requestedNumber: string;
+  /** „Фактура №“ as written: the number of the draft, ten digits (ADR-0001). */
+  readonly number: string;
   readonly issueDate: string | null;
   readonly taxEventDate: string | null;
   readonly dueDate: string | null;
@@ -83,9 +78,17 @@ export function lineWithText(line: InvoiceLineValues, description: string): Invo
   return { ...line, description, product: line.product !== null && line.product.name === description ? line.product : null };
 }
 
-/** „Нова фактура“ as it opens: today's dates and one empty line with `lineTreatment`. */
-export function newInvoiceValues(today: string, bankAccountId: string | null, requestedNumber: string, lineTreatment: string): InvoiceValues {
-  return { counterparty: null, requestedNumber, issueDate: today, taxEventDate: today, dueDate: null, bankAccountId, note: '', lines: [emptyLine(lineTreatment)] };
+/** A draft as it opens with nothing written in it: today's dates and one empty line with `lineTreatment`. */
+export function newInvoiceValues(today: string, bankAccountId: string | null, number: string, lineTreatment: string): InvoiceValues {
+  return { counterparty: null, number, issueDate: today, taxEventDate: today, dueDate: null, bankAccountId, note: '', lines: [emptyLine(lineTreatment)] };
+}
+
+/**
+ * The draft „Нова фактура“ makes at once: today's dates and the bank account of the company. It has no number written:
+ * the api gives it the largest number of the sequence plus one.
+ */
+export function newDraftOf(today: string, bankAccountId: string | null): InvoiceDraft {
+  return { counterpartyId: null, number: null, issueDate: today, taxEventDate: today, dueDate: null, currency: INVOICE_CURRENCY, bankAccountId, note: null, lines: [] };
 }
 
 /**
@@ -99,7 +102,7 @@ export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<st
       counterparty === null || counterpartyId === null
         ? null
         : { id: counterpartyId, name: counterparty.name, identifier: counterparty.vatNumber ?? counterparty.eik },
-    requestedNumber: invoice.requestedNumber ?? '',
+    number: invoice.number,
     issueDate: invoice.issueDate,
     taxEventDate: invoice.taxEventDate,
     dueDate: invoice.dueDate,
@@ -138,7 +141,7 @@ function lineBodyOf(line: InvoiceLineValues): InvoiceDraft['lines'][number] {
 export function draftOf(values: InvoiceValues): InvoiceDraft {
   return {
     counterpartyId: values.counterparty?.id ?? null,
-    requestedNumber: values.requestedNumber.trim() === '' ? null : values.requestedNumber.trim(),
+    number: values.number.trim(),
     issueDate: values.issueDate ?? '',
     taxEventDate: values.taxEventDate ?? '',
     dueDate: values.dueDate,
@@ -180,67 +183,12 @@ export function previewDraftOf(draft: InvoiceDraft): InvoiceDraft {
 
 // „Фактура №“.
 
-/** The sequence of the invoices as „Фактура №“ needs it. */
-export interface InvoiceNumbering {
-  /** The sequence has its start: the first invoice or „Номерация“ set it. */
-  readonly started: boolean;
-  readonly lastNumber: string | null;
-  /** The next number of a started sequence; null before the start. */
-  readonly nextNumber: string | null;
-  /** What the server proposes for the first invoice (at least 0000000001); null once started. */
-  readonly suggested: string | null;
-}
-
-/** What „Фактура №“ says under itself for what is written in it. */
-export type NumberState =
-  /** Empty before the first invoice: the suggestion is the placeholder. */
-  | { readonly kind: 'first'; readonly suggested: string }
-  /** Not a number of 1 to 10 digits above 0: the contract says it at „Издай“. */
-  | { readonly kind: 'invalid' }
-  /** Issued already or before the last. */
-  | { readonly kind: 'refused'; readonly message: string }
-  /** A jump forward: the numbers left out and the next one in order. */
-  | { readonly kind: 'skip'; readonly number: string; readonly from: string; readonly to: string; readonly next: string }
-  /** The number the invoice will take. */
-  | { readonly kind: 'ok'; readonly number: string };
-
-export function numberingOf(sequence: NumberSequence | undefined): InvoiceNumbering {
-  return {
-    started: sequence !== undefined && sequence.startNumberSetAt !== null,
-    lastNumber: sequence?.lastNumber ?? null,
-    nextNumber: sequence?.nextNumber ?? null,
-    suggested: sequence?.suggestedStartNumber ?? null,
-  };
-}
-
-/** „Фактура №“ of a new invoice: the next number once the sequence is started, else empty. */
-export function initialNumber(numbering: InvoiceNumbering): string {
-  return numbering.started ? (numbering.nextNumber ?? '') : '';
-}
-
-// The first number the sequence can give now: the next one, or before the start the suggestion.
-function firstFree(numbering: InvoiceNumbering): string {
-  return (numbering.started ? numbering.nextNumber : numbering.suggested) ?? sequenceNumberOf('1');
-}
-
-export function numberStateOf(numbering: InvoiceNumbering, typed: string): NumberState {
-  // Emptied in a started sequence, the field is the next number.
-  const text = typed.trim() === '' && numbering.started ? (numbering.nextNumber ?? '') : typed.trim();
-  if (text === '') return { kind: 'first', suggested: firstFree(numbering) };
-  if (!startNumberSchema.safeParse(text).success) return { kind: 'invalid' };
-  const refusal = refusedNumberMessage(numbering.lastNumber, firstFree(numbering), text);
-  if (refusal !== null) return { kind: 'refused', message: refusal };
-  const number = sequenceNumberOf(text);
-  // Before the start there is nothing to leave out: the first invoice sets where the numbers begin.
-  const skipped = numbering.started ? skippedNumbers(numbering.nextNumber, text) : null;
-  if (skipped !== null && numbering.nextNumber !== null) return { kind: 'skip', number, ...skipped, next: numbering.nextNumber };
-  return { kind: 'ok', number };
-}
-
-/** The number „Издай“ asks about: the one written, else the next, else the suggestion. */
-export function numberToIssue(numbering: InvoiceNumbering, typed: string): string {
-  const text = typed.trim();
-  return startNumberSchema.safeParse(text).success ? sequenceNumberOf(text) : firstFree(numbering);
+/**
+ * Whether „Ако си издавал в друга програма, смени го на следващия номер“ stands under „Фактура №“: the draft is the
+ * first document of an empty sequence and the first number is still written in it.
+ */
+export function showsFirstNumberHint(invoice: Pick<IssuedInvoice, 'number' | 'startsSequence'>, typed: string): boolean {
+  return invoice.startsSequence && typed.trim() === invoice.number;
 }
 
 // The VAT of the lines by the client.

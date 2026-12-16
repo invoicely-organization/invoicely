@@ -19,5 +19,6 @@ export type CreateIssuedInvoiceBody = {
   note: string | null;
   /** @maxItems 200 */
   lines: CreateIssuedInvoiceBodyLinesItem[];
-  requestedNumber?: string | null;
+  /** @nullable */
+  number?: string | null;
 };

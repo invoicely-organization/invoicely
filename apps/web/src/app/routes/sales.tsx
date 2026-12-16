@@ -6,7 +6,6 @@ import { prefetchWith } from './prefetch-with';
 
 // The requests of the invoices come with the file of a screen, not in the first load (`prefetchWith`).
 const invoicesService = () => import('../../services/issued-invoices');
-const sequencesService = () => import('../../services/sequences');
 const bankAccountsService = () => import('../../services/bank-accounts');
 
 // Each screen is a separate file, loaded the first time its address is opened (code splitting per route).
@@ -84,11 +83,10 @@ export const salesRoute = createRoute({
   },
 });
 
-// What the form of an invoice asks for besides the company: its bank accounts and the next number.
+// What the form of an invoice asks for besides the company: its bank accounts.
 function prefetchForm(companyId: string): void {
   prefetchCompany(companyId);
   prefetchWith(bankAccountsService, (bankAccounts) => bankAccounts.prefetchBankAccounts(companyId));
-  prefetchWith(sequencesService, (sequences) => sequences.prefetchSequences(companyId));
 }
 
 // "/c/$companyId/sales/invoices/new": the page „Нова фактура“.

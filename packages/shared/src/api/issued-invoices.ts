@@ -11,17 +11,16 @@ import {
   localDateSchema,
   momentSchema,
   periodSchema,
+  sequenceNumberSchema,
   userRefSchema,
   uuidSchema,
   vatRateBpSchema,
   versionSchema,
 } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
-import { sequenceNumberSchema, startNumberSchema } from './sequences.ts';
 
-// The sales invoices of a company: a draft is saved as it is and has no number; „Издай“ gives it the number written
-// in it, when it is after the last one, else the next number of the sequence, the snapshots of the two sides and a
-// PDF, and after that it is not changed. The rows are `documents` and `document_lines` of module documents. The
+// The sales invoices of a company: a draft is saved as it is and has its number from the start (ADR-0001); „Издай“
+// keeps that number and gives it the snapshots of the two sides and a PDF, and after that it is not changed. The rows are `documents` and `document_lines` of module documents. The
 // currency of an invoice is the euro for now.
 
 export const INVOICE_CURRENCY = 'EUR';
@@ -60,11 +59,6 @@ export function bgDate(date: string): string {
 // 409 ALREADY_ISSUED: "Фактурата вече е издадена с № 0000000152".
 export function alreadyIssuedMessage(number: string): string {
   return `Фактурата вече е издадена с № ${number}`;
-}
-
-// 422 INVOICE_DATE_OUT_OF_ORDER, with the number and the date ('YYYY-MM-DD') of the last document.
-export function invoiceDateOutOfOrderMessage(number: string, date: string): string {
-  return `Последният документ в поредицата е ${number} от ${bgDate(date)}. Датата на издаване не може да е преди нея.`;
 }
 
 // The warning LATE_INVOICE.
@@ -149,9 +143,11 @@ const invoiceFields = {
   bankAccountId: uuidSchema.nullable(),
   note: z.string().max(INVOICE_NOTE_MAX_LENGTH, INVOICE_NOTE_TOO_LONG_MESSAGE).nullable(),
   lines: z.array(issuedInvoiceLineInputSchema).max(MAX_DOCUMENT_LINES),
-  // The number written in „Фактура №“ (ADR-0001), 1 to 10 digits; empty or left out: „Издай“ takes
-  // the next number of the sequence. The draft keeps it; whether it is after the last one is checked at „Издай“.
-  requestedNumber: startNumberSchema.nullable().default(null),
+  // The number of the draft (ADR-0001). Null or left out: a new draft takes the largest number of its sequence plus
+  // one, a saved one keeps its number. Whether a written number may be taken is the rule of packages/domain
+  // (numbering): one that is not ten digits, is of another document or is out of the order of the dates is refused on
+  // this field.
+  number: z.string().nullable().default(null),
 };
 
 // The tax event is not after the issue (an advance payment is its own tax event), the payment term not before it.
@@ -164,10 +160,14 @@ function refuseWrongDates(invoice: { issueDate: string; taxEventDate: string; du
   }
 }
 
-// The body of POST /issued-invoices and of POST /issued-invoices/preview: a draft, saved as it is: it may have
-// no counterparty, no lines, a quantity 0.
+// The body of POST /issued-invoices: a draft, saved as it is: it may have no counterparty, no lines, a quantity 0.
 export const saveIssuedInvoiceSchema = z.object(invoiceFields).superRefine(refuseWrongDates);
 export type SaveIssuedInvoice = z.infer<typeof saveIssuedInvoiceSchema>;
+
+// The body of POST /issued-invoices/preview: the draft as it is typed, and the saved draft it is typed in (null for a
+// new one), so its own number is not counted against it.
+export const previewIssuedInvoiceSchema = z.object({ ...invoiceFields, invoiceId: uuidSchema.nullable().default(null) }).superRefine(refuseWrongDates);
+export type PreviewIssuedInvoice = z.infer<typeof previewIssuedInvoiceSchema>;
 
 // The body of PATCH /issued-invoices/{invoiceId}: the whole draft with the `version` the client read.
 export const updateIssuedInvoiceSchema = z.object({ ...invoiceFields, version: versionSchema }).superRefine(refuseWrongDates);
@@ -222,8 +222,8 @@ export const invoiceVatRowSchema = z.object({
 });
 export type InvoiceVatRow = z.infer<typeof invoiceVatRowSchema>;
 
-// What the user is told and may still go on.
-export const INVOICE_WARNING_CODES = ['LATE_INVOICE'] as const;
+// What the user is told and may still go on: the invoice is issued late; its number fills a gap of the sequence.
+export const INVOICE_WARNING_CODES = ['LATE_INVOICE', 'NUMBER_FILLS_GAP'] as const;
 export const invoiceWarningSchema = z.object({ code: z.enum(INVOICE_WARNING_CODES), message: z.string().min(1) });
 export type InvoiceWarning = z.infer<typeof invoiceWarningSchema>;
 
@@ -263,9 +263,10 @@ export type IssuedInvoiceLine = z.infer<typeof issuedInvoiceLineSchema>;
 export const issuedInvoiceSchema = z.object({
   id: uuidSchema,
   status: z.enum(ISSUED_DOCUMENT_STATUSES),
-  number: sequenceNumberSchema.nullable(),
-  // The number written in the draft, as 10 digits; null when the field is empty.
-  requestedNumber: sequenceNumberSchema.nullable(),
+  number: sequenceNumberSchema,
+  // The draft is the first document of an empty sequence, still at the first number: a company that issued in another
+  // program changes it to its next number. False for every other document.
+  startsSequence: z.boolean(),
   counterpartyId: uuidSchema.nullable(),
   counterparty: invoicePartySchema.nullable(),
   issuer: invoiceIssuerSchema,
@@ -291,7 +292,7 @@ export type IssuedInvoice = z.infer<typeof issuedInvoiceSchema>;
 export const issuedInvoiceListItemSchema = z.object({
   id: uuidSchema,
   status: z.enum(ISSUED_DOCUMENT_STATUSES),
-  number: sequenceNumberSchema.nullable(),
+  number: sequenceNumberSchema,
   issueDate: localDateSchema,
   counterpartyName: z.string().nullable(),
   counterpartyVatNumber: z.string().nullable(),
@@ -359,7 +360,7 @@ export const previewIssuedInvoice = {
   access: 'write',
   idempotencyKey: false,
   params: companyParamsSchema,
-  body: saveIssuedInvoiceSchema,
+  body: previewIssuedInvoiceSchema,
   response: invoicePreviewSchema,
   status: 200,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
@@ -408,7 +409,6 @@ export const issueInvoice = {
     'VERSION_CONFLICT',
     ...IDEMPOTENCY_ERRORS,
     'ALREADY_ISSUED',
-    'NUMBER_NOT_AFTER_LAST',
     'INVOICE_DATE_OUT_OF_ORDER',
     'COUNTERPARTY_DATA_MISSING',
     'ISSUER_DATA_MISSING',

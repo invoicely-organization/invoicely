@@ -5,12 +5,14 @@ import {
   type IssuedInvoice,
   type IssuedInvoicePdf,
   type IssuedInvoicesQuery,
+  type PreviewIssuedInvoice,
   type SaveIssuedInvoice,
   type UpdateIssuedInvoice,
   companyParamsSchema,
   issueInvoiceSchema,
   issuedInvoiceParamsSchema,
   issuedInvoicesQuerySchema,
+  previewIssuedInvoiceSchema,
   saveIssuedInvoiceSchema,
   updateIssuedInvoiceSchema,
 } from '@invoicely/shared';
@@ -61,7 +63,7 @@ export class IssuedInvoicesController {
   preview(
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(companyParamsSchema)) params: CompanyParams,
-    @Body(new ZodValidationPipe(saveIssuedInvoiceSchema)) body: SaveIssuedInvoice,
+    @Body(new ZodValidationPipe(previewIssuedInvoiceSchema)) body: PreviewIssuedInvoice,
   ): Promise<InvoicePreview> {
     return this.invoices.preview(user, params.companyId, body);
   }

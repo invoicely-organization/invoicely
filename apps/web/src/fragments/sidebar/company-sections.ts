@@ -9,5 +9,4 @@ export const COMPANY_SECTIONS = [
   { id: 'products', label: 'companySections.products', to: '/c/$companyId/products', exact: false },
   { id: 'data', label: 'companySections.data', to: '/c/$companyId', exact: true },
   { id: 'bank-accounts', label: 'companySections.bankAccounts', to: '/c/$companyId/bank-accounts', exact: false },
-  { id: 'numbering', label: 'companySections.numbering', to: '/c/$companyId/numbering', exact: false },
 ] as const satisfies readonly { id: string; label: TextKey; to: string; exact: boolean }[];
