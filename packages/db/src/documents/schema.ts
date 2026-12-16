@@ -9,6 +9,7 @@ import {
   DOCUMENT_SOURCES,
   DOCUMENT_STATUSES,
   FX_RATE_SOURCES,
+  PAYMENT_METHODS,
   PRODUCT_CODE_MAX_LENGTH,
   PRODUCT_KINDS,
   PRODUCT_NAME_MAX_LENGTH,
@@ -147,6 +148,9 @@ export const documents = app.table(
     voidReason: text('void_reason'),
     voidedAt: timestamp('voided_at', { withTimezone: true }),
     voidedBy: uuid('voided_by'),
+    // How a document the company issues is paid, and the number of the order of the client; both are printed on it.
+    paymentMethod: text('payment_method'),
+    orderReference: text('order_reference'),
   },
   (t) => [
     // The key the lines, the issued numbers and other documents point to (ADR-0005).
@@ -159,6 +163,7 @@ export const documents = app.table(
     check('documents_source_check', oneOf(t.source, DOCUMENT_SOURCES)),
     check('documents_totals_source_check', oneOf(t.totalsSource, TOTALS_SOURCES)),
     check('documents_fx_rate_source_check', oneOf(t.fxRateSource, FX_RATE_SOURCES)),
+    check('documents_payment_method_check', oneOf(t.paymentMethod, PAYMENT_METHODS)),
     check('documents_doc_type_code_check', sql`${sql.identifier(t.docTypeCode.name)} ~ '^[0-9]{2}$'`),
     check('documents_currency_check', sql`${sql.identifier(t.currency.name)} ~ '^[A-Z]{3}$'`),
     check('documents_vat_period_check', sql`${sql.identifier(t.vatPeriod.name)} ~ ${sql.raw(PERIOD)}`),
@@ -218,6 +223,8 @@ export const documentLines = app.table(
     postingRuleId: uuid('posting_rule_id'),
     vehicleId: uuid('vehicle_id'),
     fieldSources: jsonb('field_sources').notNull().default({}),
+    // „Запази като продукт при издаване“: a line of a draft typed with no product becomes a product at „Издай“.
+    saveAsProduct: boolean('save_as_product').notNull().default(true),
   },
   (t) => [
     unique('document_lines_company_id_document_id_line_no_key').on(t.companyId, t.documentId, t.lineNo),

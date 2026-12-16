@@ -1,4 +1,4 @@
-import { type EikLookup, isValidEik, vatNumberOf } from '@invoicely/shared';
+import { type EikLookup, type VatNumberLookup, isValidEik, vatNumberOf } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 
 // The mock of GET /registry/eik/{eik}, for the forms that look up an ЕИК. The api answers this route already, so it is not in enabled.ts: `pnpm dev:mock` asks the
@@ -19,6 +19,15 @@ function answer(eik: string): EikLookup {
   return { eik, valid: true, vatNumber: null, vies: { status: eik === UNAVAILABLE ? 'unavailable' : 'not_found' } };
 }
 
+// GET /registry/vat/{vatNumber}: „DE999000138“ is Kunde GmbH in VIES; any other number of a member state is not found.
+function vatAnswer(text: string): VatNumberLookup {
+  const vatNumber = text.replace(/\s+/g, '').toUpperCase();
+  if (!/^(?!BG)[A-Z]{2}[A-Z0-9]{2,12}$/.test(vatNumber)) return { vatNumber, country: null, vies: null };
+  const found = vatNumber === 'DE999000138';
+  return { vatNumber, country: vatNumber.slice(0, 2), vies: found ? { status: 'found', name: 'Kunde GmbH', address: 'Musterstraße 1, 10115 Berlin' } : { status: 'not_found' } };
+}
+
 export const registryHandlers = [
+  http.get('*/api/v1/registry/vat/:vatNumber', ({ params }) => HttpResponse.json(vatAnswer(String(params['vatNumber'])))),
   http.get('*/api/v1/registry/eik/:eik', ({ params }) => HttpResponse.json(answer(String(params['eik']).trim()))),
 ];

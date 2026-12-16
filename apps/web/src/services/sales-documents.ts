@@ -1,22 +1,34 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { blobOfBase64, saveBlob } from '../helpers/save-file';
 import {
+  createSalesDocument,
+  deleteSalesDocument,
   getGetSalesDocumentQueryKey,
   getListSalesDocumentsQueryKey,
   getSalesDocument,
+  getSalesDocumentPdf,
+  issueSalesDocument,
   listSalesDocuments,
   setSalesDocumentPayment,
+  updateSalesDocument,
   useGetSalesDocument,
   voidSalesNumber,
 } from './generated';
+import type { UpdateSalesDocumentBody } from './generated/model';
 import type { GetSalesDocument200, ListSalesDocuments200ItemsItem, ListSalesDocuments200MonthsItem, ListSalesDocumentsKind, ListSalesDocumentsState } from './generated/model';
 import { refreshOwed } from './counterparties';
 import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
 
-// The sales documents of a company: the register, one document, „Платена“ and „Анулирай номера“, the routes under
-// /companies/{companyId}/sales-documents through the generated client. The rows, the months and their sums come ready
-// from the api; nothing is worked out here.
+// The sales documents of a company: the register, one document from „Фактура“ through its changes to „Издай“ or
+// „Изтрий“, „Платена“, the PDF and „Анулирай номера“, the routes under /companies/{companyId}/sales-documents through
+// the generated client. The rows, the months, the sums and what remains before „Издай“ come ready from the api;
+// nothing is worked out here.
 export type SalesDocument = GetSalesDocument200;
+export type SalesDocumentLine = SalesDocument['lines'][number];
+export type PaymentMethod = SalesDocument['paymentMethod'];
+/** A draft as a change sends it: the whole draft with the version it was read at. */
+export type SalesDocumentChange = UpdateSalesDocumentBody;
 export type SalesDocumentState = SalesDocument['state'];
 export type SalesRegisterRow = ListSalesDocuments200ItemsItem;
 export type SalesRegisterDocument = Extract<SalesRegisterRow, { type: 'document' }>;
@@ -91,5 +103,47 @@ export function useVoidNumber(companyId: string) {
   return useMutation({
     mutationFn: ({ number, key }: { readonly number: string; readonly key: string }) => voidSalesNumber(companyId, { number }, { 'Idempotency-Key': key }),
     onSuccess: (document) => keepSalesDocument(cache, companyId, document),
+  });
+}
+
+// „Фактура“: a new draft of an invoice, made at once with its number; one Idempotency-Key for a click.
+export function useNewInvoice(companyId: string) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => createSalesDocument(companyId, { kind: 'invoice' }, { 'Idempotency-Key': key }),
+    onSuccess: (document) => keepSalesDocument(cache, companyId, document),
+  });
+}
+
+/** A change of a draft; the answer is the draft as the api keeps it, with its sums and what remains. */
+export async function changeSalesDocument(companyId: string, documentId: string, change: SalesDocumentChange): Promise<SalesDocument> {
+  const document = await updateSalesDocument(companyId, documentId, change);
+  // A draft owes nothing: only the document and the registers.
+  queryClient.setQueryData(salesDocumentKeys.one(companyId, document.id), document);
+  void queryClient.invalidateQueries({ queryKey: salesDocumentKeys.registers(companyId) });
+  return document;
+}
+
+/** „Издай“ of a draft at this version; what its counterparty owes is read again (through `keepSalesDocument`). */
+export async function issueDraft(companyId: string, documentId: string, version: number, key: string): Promise<SalesDocument> {
+  const document = await issueSalesDocument(companyId, documentId, { version }, { 'Idempotency-Key': key });
+  keepSalesDocument(queryClient, companyId, document);
+  return document;
+}
+
+/** „Изтрий“ of a draft: it leaves the cache and the registers are read again. Nothing owed changes. */
+export async function deleteDraft(companyId: string, documentId: string): Promise<void> {
+  await deleteSalesDocument(companyId, documentId);
+  queryClient.removeQueries({ queryKey: salesDocumentKeys.one(companyId, documentId) });
+  void queryClient.invalidateQueries({ queryKey: salesDocumentKeys.registers(companyId) });
+}
+
+// „Свали PDF“: the server makes the PDF of the issued document at the click and the browser saves it.
+export function useDownloadPdf(companyId: string, documentId: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const pdf = await getSalesDocumentPdf(companyId, documentId);
+      saveBlob(blobOfBase64(pdf.contentBase64, 'application/pdf'), pdf.fileName);
+    },
   });
 }

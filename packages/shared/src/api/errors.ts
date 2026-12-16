@@ -62,14 +62,11 @@ export const ERROR_CODES = [
   'INVITATION_UNAVAILABLE',
   'CANNOT_LEAVE',
   'LAST_ALL_COMPANIES_MEMBER',
-  // The sales invoices. The invoice is issued already and is not changed or issued again; the
-  // document is not issued, so it has no PDF; the date of issue is not between the dates of the issued numbers next to its number;
-  // the counterparty or the company lacks data an invoice carries (with `details.missingFields`).
+  // The sales documents. The document is issued already and is not changed, deleted or issued again; the document is
+  // not issued, so it has no PDF; something remains before the draft can be issued (with `details.problems`).
   'ALREADY_ISSUED',
   'NOT_ISSUED',
-  'INVOICE_DATE_OUT_OF_ORDER',
-  'COUNTERPARTY_DATA_MISSING',
-  'ISSUER_DATA_MISSING',
+  'NOT_READY_TO_ISSUE',
   // „Анулирай номера“ for a number that is not a gap of the sequence of the invoices.
   'NUMBER_NOT_A_GAP',
 ] as const;
@@ -114,9 +111,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   BANK_ACCOUNT_FIELD_LOCKED: 422,
   VAT_NUMBER_MISSING: 422,
   FULL_NAME_MISSING: 422,
-  INVOICE_DATE_OUT_OF_ORDER: 422,
-  COUNTERPARTY_DATA_MISSING: 422,
-  ISSUER_DATA_MISSING: 422,
+  NOT_READY_TO_ISSUE: 422,
   NUMBER_NOT_A_GAP: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,

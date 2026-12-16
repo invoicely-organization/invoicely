@@ -74,6 +74,18 @@ export async function listProducts(
   );
 }
 
+// The product of the company with this name, whatever the case of its letters, stopped or not; the first one by the
+// time it was made when there are several. Null when the company has none.
+export async function findProductByName(tx: CompanyTx, name: string): Promise<Product | null> {
+  const rows = await tx.query<Product>(
+    `select ${COLUMNS} from app.products p
+      where p.company_id = $1 and lower(p.name collate app.bg) = lower($2 collate app.bg)
+      order by p.id limit 1`,
+    [tx.companyId, name],
+  );
+  return rows[0] ?? null;
+}
+
 // Whether a product of the company, other than `exceptId`, has the code.
 export async function codeTaken(tx: CompanyTx, code: string, exceptId: string | null): Promise<boolean> {
   const rows = await tx.query<{ taken: boolean }>(

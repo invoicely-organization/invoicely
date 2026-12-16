@@ -6,10 +6,13 @@
  * OpenAPI spec version: 1
  */
 import type { SetSalesDocumentPayment200Counterparty } from './setSalesDocumentPayment200Counterparty.ts';
+import type { SetSalesDocumentPayment200CounterpartyType } from './setSalesDocumentPayment200CounterpartyType.ts';
 import type { SetSalesDocumentPayment200IssuedBy } from './setSalesDocumentPayment200IssuedBy.ts';
 import type { SetSalesDocumentPayment200Issuer } from './setSalesDocumentPayment200Issuer.ts';
 import type { SetSalesDocumentPayment200Kind } from './setSalesDocumentPayment200Kind.ts';
 import type { SetSalesDocumentPayment200LinesItem } from './setSalesDocumentPayment200LinesItem.ts';
+import type { SetSalesDocumentPayment200PaymentMethod } from './setSalesDocumentPayment200PaymentMethod.ts';
+import type { SetSalesDocumentPayment200ProblemsItem } from './setSalesDocumentPayment200ProblemsItem.ts';
 import type { SetSalesDocumentPayment200State } from './setSalesDocumentPayment200State.ts';
 import type { SetSalesDocumentPayment200Status } from './setSalesDocumentPayment200Status.ts';
 import type { SetSalesDocumentPayment200Totals } from './setSalesDocumentPayment200Totals.ts';
@@ -27,6 +30,7 @@ export type SetSalesDocumentPayment200 = {
   startsSequence: boolean;
   counterpartyId: string | null;
   counterparty: SetSalesDocumentPayment200Counterparty;
+  counterpartyType: SetSalesDocumentPayment200CounterpartyType;
   issuer: SetSalesDocumentPayment200Issuer;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   issueDate: string;
@@ -37,6 +41,9 @@ export type SetSalesDocumentPayment200 = {
   /** @nullable */
   voidReason: string | null;
   currency: 'EUR';
+  paymentMethod: SetSalesDocumentPayment200PaymentMethod;
+  /** @nullable */
+  orderReference: string | null;
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
@@ -45,6 +52,7 @@ export type SetSalesDocumentPayment200 = {
   totals: SetSalesDocumentPayment200Totals;
   vatBreakdown: SetSalesDocumentPayment200VatBreakdownItem[];
   warnings: SetSalesDocumentPayment200WarningsItem[];
+  problems: SetSalesDocumentPayment200ProblemsItem[];
   vatPeriod: string | null;
   issuedAt: string | null;
   issuedBy: SetSalesDocumentPayment200IssuedBy;

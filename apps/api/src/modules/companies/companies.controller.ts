@@ -15,11 +15,13 @@ import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
 import { requireIdempotencyKey } from '../../common/idempotency/index.js';
 import { ZodValidationPipe } from '../../common/validation/index.js';
 import { CompanyAccessGuard } from '../workspaces/index.js';
+import type { VatNumberLookup } from '@invoicely/shared';
 import { type CompanyChange, type CompanyView, CompaniesService, type EikLookup } from './companies.service.js';
 
 // The input of the routes of companies is checked by their schemas of the registry of packages/shared
 // (companies.ts).
 const eikParams = z.object({ eik: z.string().trim() });
+const vatNumberParamsSchema = z.object({ vatNumber: z.string().trim() });
 
 type UpdateBody = CompanyChanges;
 
@@ -115,5 +117,11 @@ export class CompaniesController {
   @Get('registry/eik/:eik')
   lookupEik(@Param(new ZodValidationPipe(eikParams)) params: z.infer<typeof eikParams>): Promise<EikLookup> {
     return this.companies.lookupEik(params.eik);
+  }
+
+  // GET /api/v1/registry/vat/{vatNumber}: what VIES knows about a VAT number of another member state.
+  @Get('registry/vat/:vatNumber')
+  lookupVatNumber(@Param(new ZodValidationPipe(vatNumberParamsSchema)) params: z.infer<typeof vatNumberParamsSchema>): Promise<VatNumberLookup> {
+    return this.companies.lookupVatNumber(params.vatNumber);
   }
 }

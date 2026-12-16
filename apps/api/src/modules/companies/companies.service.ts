@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { Company, CompanyListItem, CompanyListQuery, EikLookup, FieldError } from '@invoicely/shared';
+import type { Company, CompanyListItem, CompanyListQuery, EikLookup, FieldError, VatNumberLookup } from '@invoicely/shared';
 import {
   BG_POSTAL_CODE,
   BG_POSTAL_CODE_MESSAGE,
   checkStartDate,
+  EU_COUNTRIES,
+  HOME_COUNTRY,
   START_DATE_ISSUES,
   VALIDATION_FAILED_MESSAGE,
 } from '@invoicely/shared';
@@ -209,5 +211,14 @@ export class CompaniesService {
     if (!isValidEik(eik)) return { eik, valid: false, vatNumber: null, vies: null };
     const vies = await this.vies.lookupBg(eik);
     return { eik, valid: true, vatNumber: vies.status === 'found' ? vatNumberOf(eik) : null, vies };
+  }
+
+  // GET /registry/vat/{vatNumber}: a VAT number of another member state (its prefix, then 2 to 12 letters or digits) is
+  // asked in VIES; any other text is not, and `vies` is null. VIES that fails or is silent is an answer too.
+  async lookupVatNumber(text: string): Promise<VatNumberLookup> {
+    const vatNumber = text.replace(/\s+/g, '').toUpperCase();
+    const country = EU_COUNTRIES.find((one) => one.vatPrefix === vatNumber.slice(0, 2))?.code ?? null;
+    if (country === null || country === HOME_COUNTRY || !/^[A-Z]{2}[A-Z0-9]{2,12}$/.test(vatNumber)) return { vatNumber, country: null, vies: null };
+    return { vatNumber, country, vies: await this.vies.lookup(vatNumber) };
   }
 }

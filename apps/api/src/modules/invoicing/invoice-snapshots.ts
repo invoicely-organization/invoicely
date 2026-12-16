@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, invoiceAddressOf } from '@invoicely/shared';
+import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, type PaymentMethod, invoiceAddressOf } from '@invoicely/shared';
 import type { InvoicePdfData, InvoicePdfLine } from './invoice-pdf.js';
 
 // What an issued document keeps of its two sides (`counterparty_snapshot`, `issuer_snapshot`): read back
@@ -40,11 +40,13 @@ export function issuerOf(snapshot: IssuerSnapshot): InvoiceIssuer {
 }
 
 // What of an issued document its PDF prints.
-export interface IssuedInvoiceRecord {
+export interface IssuedDocumentRecord {
   readonly number: string;
   readonly issueDate: string;
   readonly taxEventDate: string;
   readonly dueDate: string | null;
+  readonly paymentMethod: PaymentMethod;
+  readonly orderReference: string | null;
   readonly issuedAt: Date;
   readonly issuedByName: string | null;
   readonly issuerSnapshot: unknown;
@@ -58,12 +60,14 @@ export interface IssuedInvoiceRecord {
 
 // The data of the PDF of an issued invoice: its two sides as the snapshots kept them at „Издай“, never as
 // the company or the counterparty are now, so every download of the invoice prints the same; the VAT rows come ready.
-export function invoicePdfDataOf(document: IssuedInvoiceRecord, vatBreakdown: readonly InvoiceVatRow[]): InvoicePdfData {
+export function invoicePdfDataOf(document: IssuedDocumentRecord, vatBreakdown: readonly InvoiceVatRow[]): InvoicePdfData {
   return {
     number: document.number,
     issueDate: document.issueDate,
     taxEventDate: document.taxEventDate,
     dueDate: document.dueDate,
+    paymentMethod: document.paymentMethod,
+    orderReference: document.orderReference,
     issuedAt: document.issuedAt,
     issuedByName: document.issuedByName,
     issuer: issuerOf(issuerSnapshotSchema.parse(document.issuerSnapshot)),

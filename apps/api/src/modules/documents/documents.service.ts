@@ -14,7 +14,7 @@ import {
 import { defaultTreatment, isVatRegisteredOn } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
-import { Database, uuidV7 } from '../../common/db/index.js';
+import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
@@ -65,6 +65,28 @@ export class DocumentsService {
     private readonly db: Database,
     private readonly clock: Clock,
   ) {}
+
+  // The products „Издай“ keeps of the lines typed with no product (ProductToSave of packages/domain), in the transaction
+  // of the document: the product the company has with that name, else a new one with the next code, its name, its unit
+  // and its kind („Продуктът е име и мярка“: no price). The id of each, in the order of `products`.
+  async keepByName(tx: CompanyTx, products: readonly Pick<NewProduct, 'name' | 'unitCode' | 'kind'>[]): Promise<string[]> {
+    if (products.length === 0) return [];
+    await repository.lockProducts(tx);
+    const at = this.clock.now();
+    const ids: string[] = [];
+    for (const product of products) {
+      const kept = await repository.findProductByName(tx, product.name);
+      if (kept !== null) {
+        ids.push(kept.id);
+        continue;
+      }
+      const id = uuidV7(at.getTime());
+      const parsed = createProductSchema.parse({ ...product, code: await repository.nextProductCode(tx) });
+      await repository.insertProduct(tx, { id, at, product: parsed });
+      ids.push(id);
+    }
+    return ids;
+  }
 
   // GET /companies/{companyId}/products: by code, 100 a page; `q` by `searchTermsOf` in the code and the name,
   // as `productMatches`; `active=true` gives only the active ones.

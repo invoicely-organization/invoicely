@@ -6,10 +6,13 @@
  * OpenAPI spec version: 1
  */
 import type { GetSalesDocument200Counterparty } from './getSalesDocument200Counterparty.ts';
+import type { GetSalesDocument200CounterpartyType } from './getSalesDocument200CounterpartyType.ts';
 import type { GetSalesDocument200IssuedBy } from './getSalesDocument200IssuedBy.ts';
 import type { GetSalesDocument200Issuer } from './getSalesDocument200Issuer.ts';
 import type { GetSalesDocument200Kind } from './getSalesDocument200Kind.ts';
 import type { GetSalesDocument200LinesItem } from './getSalesDocument200LinesItem.ts';
+import type { GetSalesDocument200PaymentMethod } from './getSalesDocument200PaymentMethod.ts';
+import type { GetSalesDocument200ProblemsItem } from './getSalesDocument200ProblemsItem.ts';
 import type { GetSalesDocument200State } from './getSalesDocument200State.ts';
 import type { GetSalesDocument200Status } from './getSalesDocument200Status.ts';
 import type { GetSalesDocument200Totals } from './getSalesDocument200Totals.ts';
@@ -27,6 +30,7 @@ export type GetSalesDocument200 = {
   startsSequence: boolean;
   counterpartyId: string | null;
   counterparty: GetSalesDocument200Counterparty;
+  counterpartyType: GetSalesDocument200CounterpartyType;
   issuer: GetSalesDocument200Issuer;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   issueDate: string;
@@ -37,6 +41,9 @@ export type GetSalesDocument200 = {
   /** @nullable */
   voidReason: string | null;
   currency: 'EUR';
+  paymentMethod: GetSalesDocument200PaymentMethod;
+  /** @nullable */
+  orderReference: string | null;
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
@@ -45,6 +52,7 @@ export type GetSalesDocument200 = {
   totals: GetSalesDocument200Totals;
   vatBreakdown: GetSalesDocument200VatBreakdownItem[];
   warnings: GetSalesDocument200WarningsItem[];
+  problems: GetSalesDocument200ProblemsItem[];
   vatPeriod: string | null;
   issuedAt: string | null;
   issuedBy: GetSalesDocument200IssuedBy;

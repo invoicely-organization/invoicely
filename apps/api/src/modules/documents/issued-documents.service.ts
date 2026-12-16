@@ -43,6 +43,11 @@ export class IssuedDocumentsService {
     return changed;
   }
 
+  // „Изтрий“: the draft goes with its lines; false when the company has no such draft.
+  async deleteDraft(tx: CompanyTx, id: string): Promise<boolean> {
+    return repository.deleteDraft(tx, id);
+  }
+
   // „Издай“: the number, the months and the snapshots of the two sides on the draft; false when it is not a draft at
   // `version` any more.
   async markIssued(tx: CompanyTx, issued: IssuedMark): Promise<boolean> {

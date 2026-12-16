@@ -4,14 +4,8 @@
 import { describe, expect, test } from 'vitest';
 import { DOCUMENT_KINDS, SEQUENCE_KINDS } from '../enums.ts';
 import { ERROR_CODES } from './errors.ts';
-import {
-  invoiceWarningSchema,
-  issueInvoice,
-  issuedInvoiceSchema,
-  saveIssuedInvoiceSchema,
-  updateIssuedInvoiceSchema,
-} from './issued-invoices.ts';
 import { routes } from './routes.ts';
+import { createSalesDocumentSchema, invoiceWarningSchema, issueSalesDocument, salesDocumentSchema, updateSalesDocumentSchema } from './sales-documents.ts';
 
 const INVOICE = {
   counterpartyId: null,
@@ -19,6 +13,8 @@ const INVOICE = {
   taxEventDate: '2026-11-30',
   dueDate: null,
   currency: 'EUR',
+  paymentMethod: 'bank_transfer',
+  orderReference: null,
   bankAccountId: null,
   note: null,
   lines: [],
@@ -38,10 +34,12 @@ const DRAFT = {
   number: '0000000001',
   startsSequence: true,
   counterparty: null,
+  counterpartyType: null,
   issuer: { name: 'Фючър Екс ЕООД', eik: null, vatNumber: null, address: null, country: null, iban: null, bankName: null },
   totals: { netCents: 0, vatCents: 0, grossCents: 0 },
   vatBreakdown: [],
   warnings: [],
+  problems: [{ field: 'counterparty', text: 'Избери контрагент.' }],
   vatPeriod: null,
   issuedAt: null,
   issuedBy: null,
@@ -49,34 +47,39 @@ const DRAFT = {
 };
 
 describe('the number in the body of a draft', () => {
-  test('a new draft sends none and takes the next one; a saved one sends the number written in it', () => {
-    expect(saveIssuedInvoiceSchema.parse(INVOICE).number).toBeNull();
-    expect(saveIssuedInvoiceSchema.parse({ ...INVOICE, number: null }).number).toBeNull();
-    expect(updateIssuedInvoiceSchema.parse({ ...INVOICE, number: '0000004311', version: 1 }).number).toBe('0000004311');
+  test('a new draft sends no number: it takes the next one of its sequence', () => {
+    expect(createSalesDocumentSchema.safeParse({ kind: 'invoice' }).success).toBe(true);
+    expect(createSalesDocumentSchema.safeParse({ kind: 'invoice', number: '0000004311' }).success).toBe(false);
+  });
+
+  test('a change without a number keeps it; one with a number sends the number written in the draft', () => {
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, version: 1 }).number).toBeNull();
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, number: null, version: 1 }).number).toBeNull();
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, number: '0000004311', version: 1 }).number).toBe('0000004311');
   });
 
   test('a text that is not ten digits passes the schema: the rule of the number refuses it with its own text', () => {
-    expect(saveIssuedInvoiceSchema.safeParse({ ...INVOICE, number: '4311' }).success).toBe(true);
+    expect(updateSalesDocumentSchema.safeParse({ ...INVOICE, number: '4311', version: 1 }).success).toBe(true);
   });
 
   test('a number that is not text is refused', () => {
-    expect(saveIssuedInvoiceSchema.safeParse({ ...INVOICE, number: 4311 }).success).toBe(false);
+    expect(updateSalesDocumentSchema.safeParse({ ...INVOICE, number: 4311, version: 1 }).success).toBe(false);
   });
 
   test('the draft no longer carries a requested number', () => {
-    expect(saveIssuedInvoiceSchema.parse({ ...INVOICE, requestedNumber: '32' })).not.toHaveProperty('requestedNumber');
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, requestedNumber: '32', version: 1 })).not.toHaveProperty('requestedNumber');
   });
 });
 
 describe('the number in an answer', () => {
   test('a draft has its ten digits and says whether it starts its sequence', () => {
-    expect(issuedInvoiceSchema.parse(DRAFT)).toMatchObject({ number: '0000000001', startsSequence: true });
+    expect(salesDocumentSchema.parse(DRAFT)).toMatchObject({ number: '0000000001', startsSequence: true });
   });
 
   test('a draft without a number, or with one that is not ten digits, is not an answer', () => {
-    expect(issuedInvoiceSchema.safeParse({ ...DRAFT, number: null }).success).toBe(false);
-    expect(issuedInvoiceSchema.safeParse({ ...DRAFT, number: '1' }).success).toBe(false);
-    expect(issuedInvoiceSchema.safeParse({ ...DRAFT, startsSequence: undefined }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...DRAFT, number: null }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...DRAFT, number: '1' }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...DRAFT, startsSequence: undefined }).success).toBe(false);
   });
 
   test('a number that fills a gap comes with a warning', () => {
@@ -101,6 +104,6 @@ describe('two sequences and no start number', () => {
   test('no error of the start number and of a number only forward is left', () => {
     const gone = ['START_NUMBER_ALREADY_SET', 'START_NUMBER_TOO_LOW', 'START_NUMBER_REQUIRED', 'NUMBER_NOT_AFTER_LAST'];
     expect(ERROR_CODES.filter((code) => gone.includes(code))).toEqual([]);
-    expect(issueInvoice.errors.filter((code) => gone.includes(code))).toEqual([]);
+    expect(issueSalesDocument.errors.filter((code) => gone.includes(code))).toEqual([]);
   });
 });

@@ -1,12 +1,22 @@
-// The contract of the register of the sales documents: its query, its rows, the payment and „Анулирай номера“.
+// The contract of the sales documents: the register (its query, its rows), the payment, „Анулирай номера“, and a
+// document from its draft to „Издай“. The texts are copied by hand, so a change of a text in the code fails here.
 import { describe, expect, test } from 'vitest';
-import { issuedInvoiceSchema } from './issued-invoices.ts';
+import { ERROR_CODES, fieldErrorsOf } from './errors.ts';
 import { routes } from './routes.ts';
 import {
+  alreadyIssuedMessage,
+  counterpartyDataMissingMessage,
+  createSalesDocumentSchema,
+  issuerDataMissingMessage,
+  lateInvoiceMessage,
+  notReadyToIssueDetailsSchema,
   salesDocumentPaymentSchema,
+  salesDocumentPdfSchema,
+  salesDocumentSchema,
   salesDocumentsQuerySchema,
   salesRegisterRowSchema,
   salesRegisterSchema,
+  updateSalesDocumentSchema,
   voidNumberSchema,
 } from './sales-documents.ts';
 
@@ -92,6 +102,7 @@ describe('a document in an answer', () => {
     startsSequence: false,
     counterpartyId: null,
     counterparty: null,
+    counterpartyType: null,
     issuer: { name: 'Фючър Екс ЕООД', eik: '206123451', vatNumber: 'BG206123451', address: 'ул. Шипка 12, 1000 София', country: 'BG', iban: null, bankName: null },
     issueDate: '2026-12-16',
     taxEventDate: '2026-12-16',
@@ -99,12 +110,15 @@ describe('a document in an answer', () => {
     paidOn: null,
     voidReason: 'Анулиран номер, запълва пропуск',
     currency: 'EUR',
+    paymentMethod: 'bank_transfer',
+    orderReference: null,
     bankAccountId: null,
     note: null,
     lines: [],
     totals: { netCents: 0, vatCents: 0, grossCents: 0 },
     vatBreakdown: [],
     warnings: [],
+    problems: [],
     vatPeriod: null,
     issuedAt: null,
     issuedBy: null,
@@ -112,35 +126,174 @@ describe('a document in an answer', () => {
   };
 
   test('a void number: no counterparty, no lines, with its reason', () => {
-    expect(issuedInvoiceSchema.safeParse(DOCUMENT).success).toBe(true);
+    expect(salesDocumentSchema.safeParse(DOCUMENT).success).toBe(true);
+  });
+
+  test('a draft says what remains before „Издай“, each with its field; the kind of its counterparty; how it is paid and the order of the client', () => {
+    const line = { productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: ID, saveAsProduct: true, vatRateBp: 2000, netCents: 0 };
+    const draft = {
+      ...DOCUMENT,
+      status: 'draft',
+      state: 'draft',
+      voidReason: null,
+      counterpartyType: 'eu_company',
+      paymentMethod: 'card',
+      orderReference: 'PO-4471',
+      lines: [line],
+      problems: [{ field: 'line-0', text: 'Ред 1: липсва цена.' }],
+    };
+    expect(salesDocumentSchema.safeParse(draft).success).toBe(true);
+    expect(salesDocumentSchema.safeParse({ ...draft, problems: undefined }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...draft, paymentMethod: 'cheque' }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...draft, lines: [{ ...line, saveAsProduct: undefined }] }).success).toBe(false);
   });
 
   test('a paid one carries the day it was paid', () => {
-    expect(issuedInvoiceSchema.safeParse({ ...DOCUMENT, status: 'issued', state: 'paid', paidOn: '2026-12-16', voidReason: null }).success).toBe(true);
-    expect(issuedInvoiceSchema.safeParse({ ...DOCUMENT, paidOn: '16.12.2026' }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, status: 'issued', state: 'paid', paidOn: '2026-12-16', voidReason: null }).success).toBe(true);
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, paidOn: '16.12.2026' }).success).toBe(false);
+  });
+});
+
+const COUNTERPARTY = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c52';
+const TREATMENT = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c53';
+const LINE = { productId: null, description: 'Консултантски услуги', unitCode: 'HUR', quantity: '10', unitPrice: '100', vatTreatmentId: TREATMENT };
+const DRAFT = {
+  counterpartyId: COUNTERPARTY,
+  issueDate: '2026-11-30',
+  taxEventDate: '2026-11-30',
+  dueDate: '2026-12-14',
+  currency: 'EUR',
+  paymentMethod: 'bank_transfer',
+  orderReference: null,
+  bankAccountId: null,
+  note: null,
+  lines: [LINE],
+  version: 3,
+};
+
+function messagesOf(input: unknown): Record<string, string> {
+  const parsed = updateSalesDocumentSchema.safeParse(input);
+  if (parsed.success) return {};
+  return Object.fromEntries(fieldErrorsOf(updateSalesDocumentSchema, parsed.error.issues, input).map((f) => [f.path, f.message]));
+}
+
+describe('a new draft', () => {
+  test('says only its kind, and only an invoice for now', () => {
+    expect(createSalesDocumentSchema.safeParse({ kind: 'invoice' }).success).toBe(true);
+    expect(createSalesDocumentSchema.safeParse({ kind: 'proforma' }).success).toBe(false);
+    expect(createSalesDocumentSchema.safeParse({}).success).toBe(false);
+    expect(createSalesDocumentSchema.safeParse({ kind: 'invoice', issueDate: '2026-11-30' }).success).toBe(false);
+  });
+});
+
+describe('a draft is saved as it is', () => {
+  test('a draft with a counterparty and lines passes, with the version the client read', () => {
+    expect(updateSalesDocumentSchema.safeParse(DRAFT).success).toBe(true);
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, version: undefined }).success).toBe(false);
+  });
+
+  test('without a counterparty, without lines, with a line without a description, with a quantity of 0 and without a price', () => {
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, counterpartyId: null, lines: [] }).success).toBe(true);
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, lines: [{ ...LINE, quantity: '0', description: '', unitPrice: null }] }).success).toBe(true);
+  });
+
+  test('with dates out of order: what stops „Издай“ is said in the answer, not refused at the save', () => {
+    expect(messagesOf({ ...DRAFT, taxEventDate: '2026-12-01', dueDate: '2026-11-29' })).toEqual({});
+  });
+
+  test('a line is kept as a product at „Издай“ unless it says no', () => {
+    expect(updateSalesDocumentSchema.parse(DRAFT).lines[0]?.saveAsProduct).toBe(true);
+    expect(updateSalesDocumentSchema.parse({ ...DRAFT, lines: [{ ...LINE, saveAsProduct: false }] }).lines[0]?.saveAsProduct).toBe(false);
+  });
+
+  test('the currency is the euro', () => {
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, currency: 'USD' }).success).toBe(false);
+  });
+
+  test('it is paid by bank, in cash or with a card', () => {
+    for (const paymentMethod of ['bank_transfer', 'cash', 'card']) expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, paymentMethod }).success).toBe(true);
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, paymentMethod: 'cheque' }).success).toBe(false);
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, paymentMethod: undefined }).success).toBe(false);
+  });
+
+  test('the number of the order of the client is up to 100 characters', () => {
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, orderReference: 'PO-4471' }).success).toBe(true);
+    expect(messagesOf({ ...DRAFT, orderReference: '1'.repeat(101) })).toEqual({ orderReference: 'Номерът на поръчката е до 100 знака' });
+  });
+
+  test('a quantity or a price as a number, with a comma, with 5 decimals or under 0 is refused', () => {
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, lines: [{ ...LINE, quantity: 10 }] }).success).toBe(false);
+    expect(messagesOf({ ...DRAFT, lines: [{ ...LINE, quantity: '1,5' }] })).toEqual({ 'lines.0.quantity': 'Въведи количество с до 4 знака след запетаята' });
+    expect(messagesOf({ ...DRAFT, lines: [{ ...LINE, unitPrice: '0.12345' }] })).toEqual({ 'lines.0.unitPrice': 'Въведи цена с до 4 знака след запетаята' });
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, lines: [{ ...LINE, unitPrice: '-1' }] }).success).toBe(false);
+  });
+
+  test('a note is up to 500 characters and a document up to 200 lines', () => {
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, note: 'а'.repeat(500) }).success).toBe(true);
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, note: 'а'.repeat(501) }).success).toBe(false);
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, lines: Array.from({ length: 201 }, () => LINE) }).success).toBe(false);
+  });
+});
+
+describe('the texts of the errors and the warning', () => {
+  test('„Фактурата вече е издадена с № 0000000152“', () => {
+    expect(alreadyIssuedMessage('0000000152')).toBe('Фактурата вече е издадена с № 0000000152');
+  });
+
+  test('the late invoice', () => {
+    expect(lateInvoiceMessage(10)).toBe('Фактурата се издава 10 дни след данъчното събитие; срокът е 5 дни (чл. 113, ал. 4 ЗДДС)');
+  });
+
+  test('the missing data of the counterparty and of the company', () => {
+    expect(counterpartyDataMissingMessage(['street', 'city'])).toBe('На контрагента липсват данни за фактура: улица, град');
+    expect(issuerDataMissingMessage(['city', 'postalCode'])).toBe('На фирмата липсват данни за фактура: град, пощенски код');
+  });
+});
+
+describe('„Издай“ of a draft with something remaining', () => {
+  test('is NOT_READY_TO_ISSUE with what remains; the refusals of „Издай“ that became what remains are no codes any more', () => {
+    expect(notReadyToIssueDetailsSchema.safeParse({ problems: [{ field: 'counterparty', text: 'Избери контрагент.' }] }).success).toBe(true);
+    expect(notReadyToIssueDetailsSchema.safeParse({ problems: [] }).success).toBe(false);
+    expect(ERROR_CODES).toContain('NOT_READY_TO_ISSUE');
+    const gone: readonly string[] = ['INVOICE_DATE_OUT_OF_ORDER', 'COUNTERPARTY_DATA_MISSING', 'ISSUER_DATA_MISSING'];
+    expect(ERROR_CODES.filter((code) => gone.includes(code))).toEqual([]);
+  });
+});
+
+describe('the answer for the PDF', () => {
+  test('the file of the invoice by its number, its bytes in base64', () => {
+    expect(salesDocumentPdfSchema.safeParse({ fileName: 'faktura-0000000034.pdf', contentBase64: 'JVBERi0xLjQK' }).success).toBe(true);
+    expect(salesDocumentPdfSchema.safeParse({ fileName: 'faktura-34.pdf', contentBase64: 'JVBERi0xLjQK' }).success).toBe(false);
+    expect(salesDocumentPdfSchema.safeParse({ fileName: 'faktura-0000000034.pdf', contentBase64: 'не е base64' }).success).toBe(false);
   });
 });
 
 describe('the routes of the sales documents are in the registry', () => {
-  const has = (method: string, path: string) => routes.some((r) => r.method === method && r.path === path);
-
-  test('the register, one document, the payment and the void number; the void number before the route of one document', () => {
+  test('the register, a new draft, the void number, then one document: read, changed, deleted, issued, paid and its PDF', () => {
     const paths = routes.filter((r) => r.path.includes('/sales-documents')).map((r) => `${r.method} ${r.path}`);
     expect(paths).toEqual([
       'GET /companies/{companyId}/sales-documents',
+      'POST /companies/{companyId}/sales-documents',
       'POST /companies/{companyId}/sales-documents/void-number',
       'GET /companies/{companyId}/sales-documents/{documentId}',
+      'PATCH /companies/{companyId}/sales-documents/{documentId}',
+      'DELETE /companies/{companyId}/sales-documents/{documentId}',
+      'POST /companies/{companyId}/sales-documents/{documentId}/issue',
       'PUT /companies/{companyId}/sales-documents/{documentId}/payment',
+      'GET /companies/{companyId}/sales-documents/{documentId}/pdf',
     ]);
   });
 
-  test('they take the place of the list and the reading of „issued-invoices“', () => {
-    expect(has('GET', '/companies/{companyId}/issued-invoices')).toBe(false);
-    expect(has('GET', '/companies/{companyId}/issued-invoices/{invoiceId}')).toBe(false);
+  test('no route and no name of „issued-invoices“ is left', () => {
+    expect(routes.filter((r) => r.path.includes('issued-invoices') || /issuedinvoice/i.test(r.name)).map((r) => r.name)).toEqual([]);
   });
 
-  test('only the void number asks for Idempotency-Key: a payment said twice is the same payment', () => {
+  test('a new draft, the void number and „Издай“ ask for Idempotency-Key; a change goes by its version and a payment said twice is the same payment', () => {
     const keyed = routes.filter((r) => r.path.includes('/sales-documents') && r.idempotencyKey).map((r) => r.name);
-    expect(keyed).toEqual(['voidSalesNumber']);
+    expect(keyed).toEqual(['createSalesDocument', 'voidSalesNumber', 'issueSalesDocument']);
+  });
+
+  test('a VAT number of the EU is looked up in VIES outside any company, as an ЕИК is', () => {
+    expect(routes.some((r) => r.method === 'GET' && r.path === '/registry/vat/{vatNumber}')).toBe(true);
   });
 });

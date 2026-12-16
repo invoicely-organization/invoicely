@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useRef, type KeyboardEvent } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
 import { Check, Plus } from 'lucide-react';
 import { INVOICE_CURRENCY } from '@invoicely/shared';
 import { Button } from '../../components/button';
@@ -20,8 +19,10 @@ import { formatDate } from '../../helpers/date';
 import { formatMoney } from '../../helpers/money';
 import { t } from '../../i18n/t';
 import { useCompany } from '../../services/companies';
+import { useIntent } from '../../services/use-intent';
 import { ListSalesDocumentsKind, ListSalesDocumentsState } from '../../services/generated/model';
 import {
+  useNewInvoice,
   useSalesRegister,
   useSetPayment,
   useVoidNumber,
@@ -66,15 +67,17 @@ function monthName(month: string): string {
 // The page „Фактури за продажба“ of a company at /c/$companyId/sales (the approved prototype, variant 3): the register
 // of its sales documents by months, the newest first, each month with the sum of what was issued in it in euro, the
 // gaps of the numbering as rows in their place, „Платена“ right in the row, the search and the filters by kind and by
-// state. The rows, their states and the sums come ready from the api. An issued or a void document opens in the panel
-// beside the list (from 1280px; on a narrower screen in the place of the list), a draft in its form. The usual states
-// of a screen; 403 is only "Нямаш достъп до тази фирма".
+// state. The rows, their states and the sums come ready from the api. „Фактура“ makes a draft at once and opens it;
+// every document opens in the panel beside the list (from 1280px; on a narrower screen in the place of the list), a
+// draft to be changed there. The usual states of a screen; 403 is only "Нямаш достъп до тази фирма".
 export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen }: SalesScreenProps) {
-  const navigate = useNavigate();
   const company = useCompany(companyId);
   const register = useSalesRegister(companyId, filters);
   const payment = useSetPayment(companyId);
   const voidNumber = useVoidNumber(companyId);
+  const newInvoice = useNewInvoice(companyId);
+  // One Idempotency-Key for a click on „Фактура“: a second click before the answer makes no second draft.
+  const newIntent = useIntent();
   // One Idempotency-Key for a number: a second click on the same gap makes no second document.
   const voidKeys = useRef(new Map<string, string>());
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = register;
@@ -103,10 +106,22 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
   const months = monthsOf(rows ?? []);
   const panelOpen = documentId !== null;
 
-  function open(row: SalesRegisterDocument): void {
-    if (row.state === 'draft') void navigate({ to: '/c/$companyId/sales/invoices/$invoiceId/edit', params: { companyId, invoiceId: row.id } });
-    else onOpen(row.id);
+  // „Фактура“: a draft is made at once, with its number, and opens in the panel.
+  function addInvoice(): void {
+    newInvoice.mutate(newIntent.key, {
+      onSuccess: (draft) => {
+        newIntent.complete();
+        onOpen(draft.id);
+      },
+      onError: (error) => toast.error(error instanceof ApiError ? error.message : t('sales.newInvoiceFailed')),
+    });
   }
+  const invoiceButton = (
+    <Button type="button" disabled={newInvoice.isPending} aria-busy={newInvoice.isPending} onClick={addInvoice}>
+      <Plus aria-hidden="true" />
+      {t('sales.newInvoice')}
+    </Button>
+  );
 
   function markPaid(row: SalesRegisterDocument): void {
     payment.mutate(
@@ -134,13 +149,7 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
       <PageState
         kind="empty"
         title={t('sales.empty')}
-        action={
-          <Button asChild>
-            <Link to="/c/$companyId/sales/invoices/new" params={{ companyId }}>
-              {t('invoices.newTitle')}
-            </Link>
-          </Button>
-        }
+        action={invoiceButton}
       />
     );
   } else {
@@ -220,7 +229,7 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
                             row={row}
                             active={row.id === documentId}
                             paying={payment.isPending && payment.variables.documentId === row.id}
-                            onOpen={() => open(row)}
+                            onOpen={() => onOpen(row.id)}
                             onPaid={() => markPaid(row)}
                           />
                         )}
@@ -243,14 +252,7 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
         className={cn(panelOpen && 'max-xl:hidden')}
         title={t('sales.title')}
         description={companyLine(company.data)}
-        actions={
-          <Button asChild>
-            <Link to="/c/$companyId/sales/invoices/new" params={{ companyId }}>
-              <Plus aria-hidden="true" />
-              {t('invoices.newTitle')}
-            </Link>
-          </Button>
-        }
+        actions={invoiceButton}
       />
       <div className="flex items-start gap-4">
         <div className={cn('@container flex min-w-0 flex-1 flex-col gap-3', panelOpen && 'max-xl:hidden')}>{list}</div>

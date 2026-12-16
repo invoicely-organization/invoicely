@@ -37,6 +37,7 @@ import type {
   ListCompanies200,
   ListCompaniesParams,
   LookupEik200,
+  LookupVatNumber200,
   UpdateBankAccount200,
   UpdateBankAccountBody,
   UpdateCompany200,
@@ -622,6 +623,96 @@ export function useLookupEik<TData = Awaited<ReturnType<typeof lookupEik>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = useLookupEikQueryOptions(eik,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getLookupVatNumberUrl = (vatNumber: string,) => {
+
+
+
+
+  return `/api/v1/registry/vat/${vatNumber}`
+}
+
+export const lookupVatNumber = async (vatNumber: string, options?: Parameters<typeof apiFetch>[1]): Promise<LookupVatNumber200> => {
+
+  return apiFetch<LookupVatNumber200>(getLookupVatNumberUrl(vatNumber),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getLookupVatNumberQueryKey = (vatNumber: string,) =>
+    buildQueryKey({ vatNumber }, { url: `/api/v1/registry/vat/${vatNumber}` });
+
+
+export const useLookupVatNumberQueryOptions = <TData = Awaited<ReturnType<typeof lookupVatNumber>>, TError = ErrorType<ApiError>>(vatNumber: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof lookupVatNumber>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ vatNumber }, { url: `/api/v1/registry/vat/${vatNumber}`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof lookupVatNumber>>> = ({ signal }) => lookupVatNumber(vatNumber, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: vatNumber !== null && vatNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof lookupVatNumber>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type LookupVatNumberQueryResult = NonNullable<Awaited<ReturnType<typeof lookupVatNumber>>>
+export type LookupVatNumberQueryError = ErrorType<ApiError>
+
+
+export function useLookupVatNumber<TData = Awaited<ReturnType<typeof lookupVatNumber>>, TError = ErrorType<ApiError>>(
+ vatNumber: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof lookupVatNumber>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof lookupVatNumber>>,
+          TError,
+          Awaited<ReturnType<typeof lookupVatNumber>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLookupVatNumber<TData = Awaited<ReturnType<typeof lookupVatNumber>>, TError = ErrorType<ApiError>>(
+ vatNumber: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof lookupVatNumber>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof lookupVatNumber>>,
+          TError,
+          Awaited<ReturnType<typeof lookupVatNumber>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLookupVatNumber<TData = Awaited<ReturnType<typeof lookupVatNumber>>, TError = ErrorType<ApiError>>(
+ vatNumber: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof lookupVatNumber>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLookupVatNumber<TData = Awaited<ReturnType<typeof lookupVatNumber>>, TError = ErrorType<ApiError>>(
+ vatNumber: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof lookupVatNumber>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useLookupVatNumberQueryOptions(vatNumber,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

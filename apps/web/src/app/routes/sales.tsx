@@ -6,12 +6,9 @@ import { prefetchWith } from './prefetch-with';
 
 // The requests of the sales documents come with the file of a screen, not in the first load (`prefetchWith`).
 const documentsService = () => import('../../services/sales-documents');
-const bankAccountsService = () => import('../../services/bank-accounts');
 
-// Each screen is a separate file, loaded the first time its address is opened (code splitting per route).
+// The screen is a separate file, loaded the first time its address is opened (code splitting per route).
 const SalesScreen = lazyRouteComponent(() => import('../../screens/sales/sales-screen'), 'SalesScreen');
-const InvoiceNewScreen = lazyRouteComponent(() => import('../../screens/invoice-new/invoice-new-screen'), 'InvoiceNewScreen');
-const InvoiceEditScreen = lazyRouteComponent(() => import('../../screens/invoice-edit/invoice-edit-screen'), 'InvoiceEditScreen');
 
 // The filters of the contract, from the generated model: this file is in the initial load.
 const KINDS = Object.values(ListSalesDocumentsKind);
@@ -80,41 +77,5 @@ export const salesRoute = createRoute({
         onOpen={(doc) => go({ ...search, doc }, false)}
       />
     );
-  },
-});
-
-// What the form of an invoice asks for besides the company: its bank accounts.
-function prefetchForm(companyId: string): void {
-  prefetchCompany(companyId);
-  prefetchWith(bankAccountsService, (bankAccounts) => bankAccounts.prefetchBankAccounts(companyId));
-}
-
-// "/c/$companyId/sales/invoices/new": the page „Нова фактура“.
-export const invoiceNewRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: 'c/$companyId/sales/invoices/new',
-  loader: ({ params }) => {
-    void InvoiceNewScreen.preload?.();
-    prefetchForm(params.companyId);
-  },
-  component: function InvoiceNewRoute() {
-    const { companyId } = invoiceNewRoute.useParams();
-    return <InvoiceNewScreen key={companyId} companyId={companyId} />;
-  },
-});
-
-// "/c/$companyId/sales/invoices/$invoiceId/edit": a draft in the form of „Нова фактура“, created anew for another
-// draft (`key`), so nothing typed for one stays in the other.
-export const invoiceEditRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: 'c/$companyId/sales/invoices/$invoiceId/edit',
-  loader: ({ params }) => {
-    void InvoiceEditScreen.preload?.();
-    prefetchForm(params.companyId);
-    prefetchWith(documentsService, (documents) => documents.prefetchSalesDocument(params.companyId, params.invoiceId));
-  },
-  component: function InvoiceEditRoute() {
-    const { companyId, invoiceId } = invoiceEditRoute.useParams();
-    return <InvoiceEditScreen key={`${companyId}/${invoiceId}`} companyId={companyId} invoiceId={invoiceId} />;
   },
 });

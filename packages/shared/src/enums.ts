@@ -54,6 +54,11 @@ export type SalesDocumentKindFilter = (typeof SALES_DOCUMENT_KIND_FILTERS)[numbe
 export const SALES_DOCUMENT_STATE_FILTERS = ['unpaid', 'draft', 'voided'] as const;
 export type SalesDocumentStateFilter = (typeof SALES_DOCUMENT_STATE_FILTERS)[number];
 
+// How a sales document is paid: by bank transfer, in cash or with a card. It is printed on the document and goes into
+// the e-invoice.
+export const PAYMENT_METHODS = ['bank_transfer', 'cash', 'card'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
 // The kind of a number sequence: invoices and notes share `invoice`, the proformas have their own (ADR-0001).
 export const SEQUENCE_KINDS = ['invoice', 'proforma'] as const;
 export type SequenceKind = (typeof SEQUENCE_KINDS)[number];

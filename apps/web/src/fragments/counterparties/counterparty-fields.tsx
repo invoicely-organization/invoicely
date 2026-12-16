@@ -10,7 +10,6 @@ import { Input } from '../../components/input';
 import { Label } from '../../components/label';
 import { SectionLabel } from '../../components/section-label';
 import { StatusBadge } from '../../components/status-badge';
-import { cn } from '../../components/utils';
 import { ApiError } from '../../helpers/api-error';
 import { EU_COUNTRIES_ABROAD, NON_EU_COUNTRIES } from '../../helpers/countries';
 import { formatDateSofia, formatTimeSofia } from '../../helpers/date';
@@ -66,21 +65,18 @@ function CountryField({ form }: { readonly form: CounterpartyFormState }) {
 
 /** The fields that say who the counterparty is, by its type: ЕИК and VAT number, country and VAT number,
  * country and registration number, or none for a person. `vatNumberFooter` stands under the VAT number (the check in
- * VIES of the card). `leading` is a field put first in the same row („Име“ of „Нов контрагент“ in an invoice):
- * the row has 3 columns. */
+ * VIES of the card). */
 interface IdFieldsProps {
   readonly form: CounterpartyFormState;
   readonly eikHint?: string | undefined;
   readonly vatNumberFooter?: ReactNode;
-  readonly leading?: ReactNode;
 }
 
-export function CounterpartyIdFields({ form, eikHint, vatNumberFooter, leading }: IdFieldsProps) {
+export function CounterpartyIdFields({ form, eikHint, vatNumberFooter }: IdFieldsProps) {
   const { type } = form.values;
-  if (leading === undefined && !hasField(type, 'eik') && !hasField(type, 'vatNumber') && !hasField(type, 'registrationNumber')) return null;
+  if (!hasField(type, 'eik') && !hasField(type, 'vatNumber') && !hasField(type, 'registrationNumber')) return null;
   return (
-    <div className={cn('grid items-start gap-4', leading === undefined ? 'md:grid-cols-2' : 'md:grid-cols-3')}>
-      {leading}
+    <div className="grid items-start gap-4 md:grid-cols-2">
       {hasField(type, 'eik') && <CounterpartyEikField form={form} hint={eikHint} />}
       {hasField(type, 'country') && <CountryField form={form} />}
       {hasField(type, 'vatNumber') && (
@@ -125,20 +121,16 @@ export function CounterpartyNameField({ form }: { readonly form: CounterpartyFor
   return <CounterpartyTextField form={form} field="name" hint={form.nameFromVies ? t('counterparties.fromVies') : undefined} />;
 }
 
-// The company VIES gave for the ЕИК: its name with „от VIES“ and its numbers in a line. In the
-// block of an invoice it is a white box on the tint and says the ЕИК too, whose field is gone (the sketch 2б of „Нова
-// фактура“); on the page the ЕИК field stays above it.
-export function ViesCompanyBox({ form, inBlock }: { readonly form: CounterpartyFormState; readonly inBlock: boolean }) {
-  const { name, eik, vatNumber } = form.values;
-  let numbers: string | null = vatNumber === '' ? null : t('counterparties.vatLine', { vatNumber });
-  if (inBlock) numbers = vatNumber === '' ? t('counterparties.eikLine', { eik }) : t('counterparties.eikVatLine', { eik, vatNumber });
+// The company VIES gave for the ЕИК: its name with „от VIES“ and its VAT number in a line; the ЕИК field stays above it.
+export function ViesCompanyBox({ form }: { readonly form: CounterpartyFormState }) {
+  const { name, vatNumber } = form.values;
   return (
-    <div className={cn('flex flex-col gap-1 rounded-xl px-4.5 py-3.5', inBlock ? 'bg-card' : 'bg-muted')}>
+    <div className="flex flex-col gap-1 rounded-xl bg-muted px-4.5 py-3.5">
       <p className="flex flex-wrap items-center gap-2 font-semibold">
         <span>{name}</span>
         {form.nameFromVies && <StatusBadge tone="neutral" label={t('counterparties.fromVies')} />}
       </p>
-      {numbers !== null && <p className="font-mono text-sm text-muted-foreground">{numbers}</p>}
+      {vatNumber !== '' && <p className="font-mono text-sm text-muted-foreground">{t('counterparties.vatLine', { vatNumber })}</p>}
     </div>
   );
 }
@@ -146,21 +138,14 @@ export function ViesCompanyBox({ form, inBlock }: { readonly form: CounterpartyF
 interface AddressFieldsProps {
   readonly form: CounterpartyFormState;
   readonly title: string;
-  /** Inside the block „Нов контрагент“ of an invoice: the title as a quiet line, not a section label, and the
-   * short „Пощ. код“ of the approved sketches 2б and 2в, so the four fields stay in one row. */
-  readonly compact: boolean;
 }
 
-export function CounterpartyAddressFields({ form, title, compact }: AddressFieldsProps) {
+export function CounterpartyAddressFields({ form, title }: AddressFieldsProps) {
   return (
     <div className="flex flex-col gap-3">
-      {compact ? (
-        <h3 className="text-sm text-muted-foreground">{title}</h3>
-      ) : (
-        <SectionLabel asChild>
-          <h2>{title}</h2>
-        </SectionLabel>
-      )}
+      <SectionLabel asChild>
+        <h2>{title}</h2>
+      </SectionLabel>
       <div className="grid items-start gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
           <CounterpartyTextField form={form} field="street" />
@@ -169,7 +154,7 @@ export function CounterpartyAddressFields({ form, title, compact }: AddressField
         <div className="md:col-span-2">
           <CounterpartyTextField form={form} field="city" />
         </div>
-        <CounterpartyTextField form={form} field="postalCode" label={compact ? t('counterparties.field.postalCodeShort') : undefined} />
+        <CounterpartyTextField form={form} field="postalCode" />
       </div>
     </div>
   );
@@ -182,16 +167,14 @@ export function RelatedPartyCheckbox({ form }: { readonly form: CounterpartyForm
 interface TypeChipsProps {
   readonly value: CounterpartyType;
   readonly onChoose: (type: CounterpartyType) => void;
-  /** „Вид“ is said only to a screen reader (the block of an invoice, where the chips stand under „Нов контрагент“). */
-  readonly hideLabel?: boolean;
 }
 
 // The four types as chips: „Българска фирма“, „Фирма от ЕС“, „Фирма извън ЕС“, „Физическо лице“.
-export function CounterpartyTypeChips({ value, onChoose, hideLabel = false }: TypeChipsProps) {
+export function CounterpartyTypeChips({ value, onChoose }: TypeChipsProps) {
   const labelId = useId();
   return (
     <div className="flex flex-col gap-2">
-      <Label asChild id={labelId} className={hideLabel ? 'sr-only' : undefined}>
+      <Label asChild id={labelId}>
         <span>{t('counterparties.type')}</span>
       </Label>
       <div role="group" aria-labelledby={labelId} className="flex flex-wrap gap-2">
@@ -297,12 +280,6 @@ export function CounterpartyDetailsSummary({ values, withType, changeLabel, onCh
   ];
   if (withType) parts.unshift(typePart(values));
   return <DetailsSummary label={t('counterparties.details')} parts={parts} changeLabel={changeLabel} onChange={onChange} />;
-}
-
-// The line of the block of an invoice (the sketches 2б and 2в): the type and the accounts, in the tinted block
-// without a box of its own; the block asks for neither the Latin name nor „Свързано лице“.
-export function CounterpartyBlockSummary({ values, onChange }: { readonly values: CounterpartyValues; readonly onChange: () => void }) {
-  return <DetailsSummary label={t('counterparties.details')} parts={[typePart(values), ibansPart(values)]} changeLabel={t('counterparties.changeNew')} onChange={onChange} inline />;
 }
 
 function typePart(values: CounterpartyValues): ReactNode {
