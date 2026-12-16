@@ -10,6 +10,7 @@ import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-
 import { countryName } from '../../helpers/countries';
 import { t } from '../../i18n/t';
 import { useCompany } from '../../services/companies';
+import { companyLine } from '../../fragments/company/company-line';
 import { useCounterpartyPages, type Counterparty } from '../../services/counterparties';
 
 const COLUMNS: readonly DataTableColumn<Counterparty>[] = [
@@ -50,7 +51,7 @@ export function CounterpartiesScreen({ companyId, q, onSearch }: CounterpartiesS
     <section className="flex flex-col gap-stack">
       <PageHeader
         title={t('counterparties.title')}
-        description={company.data?.name}
+        description={companyLine(company.data)}
         actions={
           <Button asChild>
             <Link to="/c/$companyId/counterparties/new" params={{ companyId }}>

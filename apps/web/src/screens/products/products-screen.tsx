@@ -13,6 +13,7 @@ import { formatUnitPrice } from '../../helpers/money';
 import { unitShortName } from '../../helpers/units';
 import { t } from '../../i18n/t';
 import { useCompany } from '../../services/companies';
+import { companyLine } from '../../fragments/company/company-line';
 import { useProductPages, type Product } from '../../services/products';
 
 interface ProductsScreenProps {
@@ -90,7 +91,7 @@ export function ProductsScreen({ companyId, q, onSearch }: ProductsScreenProps) 
     <section className="flex flex-col gap-stack">
       <PageHeader
         title={t('products.title')}
-        description={company.data?.name}
+        description={companyLine(company.data)}
         actions={
           <Button type="button" onClick={() => setEditing('new')}>
             <Plus aria-hidden="true" />

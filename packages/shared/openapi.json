@@ -140,20 +140,6 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "role": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "accountant",
-                            "company_owner"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -198,7 +184,6 @@
                     "registeredOn",
                     "startDateLocked",
                     "version",
-                    "role",
                     "updatedAt",
                     "updatedBy"
                   ],
@@ -402,20 +387,6 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "role": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "accountant",
-                            "company_owner"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -460,7 +431,6 @@
                     "registeredOn",
                     "startDateLocked",
                     "version",
-                    "role",
                     "updatedAt",
                     "updatedBy"
                   ],
@@ -8791,6 +8761,143 @@
         }
       }
     },
+    "/api/v1/invitations/{token}": {
+      "get": {
+        "operationId": "getInvitationCard",
+        "tags": [
+          "workspaces"
+        ],
+        "x-access": "read",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "inviterName": {
+                      "type": "string"
+                    },
+                    "workspaceName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "allCompanies": {
+                      "type": "boolean"
+                    },
+                    "companyNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  },
+                  "required": [
+                    "inviterName",
+                    "workspaceName",
+                    "email",
+                    "allCompanies",
+                    "companyNames",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVITATION_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AUTH_UNAVAILABLE, DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "REQUEST_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/invitations/{token}/accept": {
       "post": {
         "operationId": "acceptInvitation",
@@ -8832,18 +8939,10 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    },
-                    "role": {
-                      "type": "string",
-                      "enum": [
-                        "accountant",
-                        "company_owner"
-                      ]
                     }
                   },
                   "required": [
-                    "workspaceId",
-                    "role"
+                    "workspaceId"
                   ],
                   "additionalProperties": false
                 }
@@ -8891,7 +8990,17 @@
             }
           },
           "409": {
-            "description": "INVITATION_UNAVAILABLE, ALREADY_MEMBER, ALREADY_IN_WORKSPACE",
+            "description": "INVITATION_UNAVAILABLE, ALREADY_MEMBER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FULL_NAME_MISSING",
             "content": {
               "application/json": {
                 "schema": {
@@ -8973,18 +9082,24 @@
                           "name": {
                             "type": "string"
                           },
-                          "role": {
-                            "type": "string",
-                            "enum": [
-                              "workspace_owner",
-                              "accountant"
-                            ]
+                          "own": {
+                            "type": "boolean"
+                          },
+                          "allCompanies": {
+                            "type": "boolean"
+                          },
+                          "companyCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
                           "id",
                           "name",
-                          "role"
+                          "own",
+                          "allCompanies",
+                          "companyCount"
                         ],
                         "additionalProperties": false
                       }
@@ -9003,6 +9118,16 @@
           },
           "401": {
             "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FULL_NAME_MISSING",
             "content": {
               "application/json": {
                 "schema": {
@@ -9258,8 +9383,7 @@
                     "id",
                     "name",
                     "version",
-                    "updatedAt",
-                    "updatedBy"
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -9395,8 +9519,7 @@
                     "id",
                     "name",
                     "version",
-                    "updatedAt",
-                    "updatedBy"
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -9553,12 +9676,41 @@
                           },
                           "eik": {
                             "type": "string"
+                          },
+                          "city": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "people": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "userId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "fullName": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "userId",
+                                "fullName"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
                           "id",
                           "name",
-                          "eik"
+                          "eik",
+                          "city",
+                          "people"
                         ],
                         "additionalProperties": false
                       }
@@ -9777,20 +9929,6 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "role": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "accountant",
-                            "company_owner"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -9835,7 +9973,6 @@
                     "registeredOn",
                     "startDateLocked",
                     "version",
-                    "role",
                     "updatedAt",
                     "updatedBy"
                   ],
@@ -10083,12 +10220,16 @@
                           "email": {
                             "type": "string"
                           },
-                          "role": {
-                            "type": "string",
-                            "enum": [
-                              "accountant",
-                              "company_owner"
-                            ]
+                          "allCompanies": {
+                            "type": "boolean"
+                          },
+                          "companyIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
                           },
                           "expiresAt": {
                             "type": "string",
@@ -10099,7 +10240,8 @@
                         "required": [
                           "id",
                           "email",
-                          "role",
+                          "allCompanies",
+                          "companyIds",
                           "expiresAt"
                         ],
                         "additionalProperties": false
@@ -10220,12 +10362,16 @@
                     "email": {
                       "type": "string"
                     },
-                    "role": {
-                      "type": "string",
-                      "enum": [
-                        "accountant",
-                        "company_owner"
-                      ]
+                    "allCompanies": {
+                      "type": "boolean"
+                    },
+                    "companyIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
                     },
                     "expiresAt": {
                       "type": "string",
@@ -10239,7 +10385,8 @@
                   "required": [
                     "id",
                     "email",
-                    "role",
+                    "allCompanies",
+                    "companyIds",
                     "expiresAt",
                     "link"
                   ],
@@ -10331,22 +10478,22 @@
                     "minLength": 1,
                     "maxLength": 254
                   },
-                  "role": {
-                    "default": "accountant",
-                    "type": "string",
-                    "enum": [
-                      "accountant",
-                      "company_owner"
-                    ]
+                  "allCompanies": {
+                    "type": "boolean"
                   },
-                  "companyId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  "companyIds": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
                   }
                 },
                 "required": [
-                  "email"
+                  "email",
+                  "allCompanies"
                 ]
               }
             }
@@ -10503,17 +10650,24 @@
                           "email": {
                             "type": "string"
                           },
-                          "role": {
-                            "type": "string",
-                            "enum": [
-                              "workspace_owner",
-                              "accountant"
-                            ]
+                          "allCompanies": {
+                            "type": "boolean"
                           },
-                          "isCreator": {
+                          "companyIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          "isSelf": {
                             "type": "boolean"
                           },
                           "canRemove": {
+                            "type": "boolean"
+                          },
+                          "canRemoveAllCompanies": {
                             "type": "boolean"
                           }
                         },
@@ -10521,9 +10675,11 @@
                           "userId",
                           "fullName",
                           "email",
-                          "role",
-                          "isCreator",
-                          "canRemove"
+                          "allCompanies",
+                          "companyIds",
+                          "isSelf",
+                          "canRemove",
+                          "canRemoveAllCompanies"
                         ],
                         "additionalProperties": false
                       }
@@ -10674,7 +10830,7 @@
             }
           },
           "409": {
-            "description": "CANNOT_LEAVE",
+            "description": "CANNOT_LEAVE, LAST_ALL_COMPANIES_MEMBER",
             "content": {
               "application/json": {
                 "schema": {
@@ -10710,6 +10866,200 @@
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/members/{userId}/companies": {
+      "put": {
+        "operationId": "changeMemberCompanies",
+        "tags": [
+          "workspaces"
+        ],
+        "x-access": "write",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "allCompanies": {
+                      "type": "boolean"
+                    },
+                    "companyIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "isSelf": {
+                      "type": "boolean"
+                    },
+                    "canRemove": {
+                      "type": "boolean"
+                    },
+                    "canRemoveAllCompanies": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "fullName",
+                    "email",
+                    "allCompanies",
+                    "companyIds",
+                    "isSelf",
+                    "canRemove",
+                    "canRemoveAllCompanies"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LAST_ALL_COMPANIES_MEMBER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AUTH_UNAVAILABLE, DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "REQUEST_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "allCompanies": {
+                    "type": "boolean"
+                  },
+                  "companyIds": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "allCompanies"
+                ]
               }
             }
           }

@@ -6,6 +6,7 @@ import { routes } from './routes.ts';
 const LIST_PATH = '/workspaces/{workspaceId}/companies';
 const WORKSPACE_ID = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f1a';
 const COMPANY_ID = '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0881';
+const USER_ID = '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0991';
 
 function listRoute(): ApiRoute {
   const found = routes.find((r) => r.method === 'GET' && r.path === LIST_PATH);
@@ -30,10 +31,25 @@ describe('GET /workspaces/{workspaceId}/companies', () => {
     expect(querySchema().parse({ q: 'фирма а', cursor: '100' })).toEqual({ q: 'фирма а' });
   });
 
-  test('answers every company at once, with id, name and ЕИК only', () => {
-    const all = { items: [{ id: COMPANY_ID, name: 'Фирма А ЕООД', eik: '999000113' }] };
+  test('answers every company at once, with id, name, ЕИК, city and the names of the people with an access, no emails', () => {
+    const people = [{ userId: USER_ID, fullName: 'Мария Петрова' }];
+    const all = { items: [{ id: COMPANY_ID, name: 'Фирма А ЕООД', eik: '999000113', city: 'София', people }] };
     expect(listRoute().response.parse(all)).toEqual(all);
-    const withMore = { items: [{ id: COMPANY_ID, name: 'Фирма А ЕООД', eik: '999000113', state: 'red' }], nextCursor: null };
+    const withMore = {
+      items: [
+        {
+          id: COMPANY_ID,
+          name: 'Фирма А ЕООД',
+          eik: '999000113',
+          city: 'София',
+          people: [{ ...people[0], email: 'maria@petrova-acc.bg' }],
+          state: 'red',
+        },
+      ],
+      nextCursor: null,
+    };
     expect(listRoute().response.parse(withMore)).toEqual(all);
+    const noCity = { items: [{ id: COMPANY_ID, name: 'Фирма А ЕООД', eik: '999000113', city: null, people: [] }] };
+    expect(listRoute().response.parse(noCity)).toEqual(noCity);
   });
 });

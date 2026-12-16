@@ -248,8 +248,9 @@ interface InvoiceLinesProps {
 }
 
 // The columns of a line from 768 px (md) up, of 12, as the sketches draw them: the product or service 4, the quantity
-// and the unit 1 each, the price and the VAT 2 each, the value and „Махни“ 1 each.
-const ROW = 'grid gap-3 md:grid-cols-12 md:items-start';
+// and the unit 1 each, the price and the VAT 2 each, the value and „Махни“ 1 each. Below it one column of the width of
+// the screen; no field may widen it (min-w-0), so a long VAT choice is cut, not scrolled sideways.
+const ROW = 'grid grid-cols-1 gap-3 md:grid-cols-12 md:items-start *:min-w-0';
 const LINES_ERROR_ID = `${fieldId(LINES_PATH)}-error`;
 
 // The lines of „Нова фактура“ (the approved sketches 3, 3а): on each row what is sold,
@@ -335,7 +336,12 @@ function InvoiceLine({ companyId, index, line, treatments, errors, netCents, onC
         <DecimalInput value={line.quantity} onChange={(quantity) => onChange({ quantity })} />
       </FormField>
       <FormField name={linePath(index, 'unitCode')} label={t('invoices.line.unit')} error={errors[linePath(index, 'unitCode')]} labelInHead>
-        <UnitSelect value={line.unitCode} onChange={(unitCode) => onChange({ unitCode })} />
+        {/* The unit column is 1 of 12 (about 60 px at 1280): without the arrow and with less padding „кВтч“ fits. */}
+        <UnitSelect
+          value={line.unitCode}
+          onChange={(unitCode) => onChange({ unitCode })}
+          compact
+        />
       </FormField>
       <div className="md:col-span-2">
         <FormField name={linePath(index, 'unitPrice')} label={t('invoices.line.unitPrice')} error={errors[linePath(index, 'unitPrice')]} labelInHead>

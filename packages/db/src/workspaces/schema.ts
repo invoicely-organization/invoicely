@@ -1,14 +1,7 @@
 // The tables of module workspaces. RLS, the grants and the audit triggers of these tables are in the SQL migrations.
-import {
-  COMPANY_ACCESS_ROLES,
-  type CompanyAccessRole,
-  INVITATION_ROLES,
-  type InvitationRole,
-  WORKSPACE_MEMBER_ROLES,
-} from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { app, editableRowColumns, oneOf } from '../app-schema.js';
+import { app, editableRowColumns } from '../app-schema.js';
 
 // Exported so that drizzle-kit creates the schema in the first migration.
 export { app };
@@ -20,19 +13,20 @@ export const users = app.table('users', {
   fullName: text('full_name').notNull(),
 });
 
-// A workspace: where the companies live and the people who work with them. A closed workspace is not shown and takes
-// no invitations.
+// A workspace: where the companies live and the people who work with them. created_by is who created it, only for
+// „Твоето пространство“ or „на …“; it gives no right (ADR-0002).
 export const workspaces = app.table('workspaces', {
   ...editableRowColumns(),
   name: text('name').notNull(),
-  closedAt: timestamp('closed_at', { withTimezone: true }),
   // Who made the last change; with updated_at it is the "кой и кога" of a 409 VERSION_CONFLICT. Empty
   // until the first change.
   updatedBy: uuid('updated_by'),
 });
 
 // A person is a member of a workspace once (UNIQUE (workspace_id, user_id)); there is no UNIQUE on user_id alone,
-// because one person may be in several workspaces (ADR-0002).
+// because one person may be in several workspaces (ADR-0002). There are no roles: a member with all_companies has an
+// access to every company of the workspace, also the future ones, and manages the workspace; another member has
+// accesses only to his chosen companies.
 export const workspaceMembers = app.table(
   'workspace_members',
   {
@@ -43,26 +37,19 @@ export const workspaceMembers = app.table(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id),
-    role: text('role', { enum: WORKSPACE_MEMBER_ROLES }).notNull(),
     allCompanies: boolean('all_companies').notNull(),
   },
   (t) => [
     unique('workspace_members_workspace_id_user_id_key').on(t.workspaceId, t.userId),
     index('workspace_members_user_id_idx').on(t.userId),
-    check('workspace_members_role_check', oneOf(t.role, WORKSPACE_MEMBER_ROLES)),
   ],
 );
 
-// The kind of an invitation. The list is of the contract (packages/shared).
-export { INVITATION_ROLES };
-export type { InvitationRole };
-
-// An invitation: to the team (role accountant, in v1 always with all companies) or as
-// the owner of one company (role company_owner with company_id). Only the hash of the token is kept, so the link cannot
-// be rebuilt from the database. Valid 7 days, used once (accepted_at); a cancelled one has cancelled_at.
+// An invitation to a workspace, with all companies or with the chosen ones (company_ids: at least one, of the same
+// workspace; the policy of the insert checks the workspace, as companies are never deleted). Only the hash of the token is kept, so the link cannot be rebuilt
+// from the database. Valid 7 days, used once (accepted_at); a cancelled one has cancelled_at.
 // (created_by, idempotency_key): a repeated request with the same Idempotency-Key makes no second invitation; the
-// answer is not kept in idempotency_keys, because it holds the link. company_id points to app.companies (module
-// companies); the foreign key is in the migration.
+// answer is not kept in idempotency_keys, because it holds the link.
 export const invitations = app.table(
   'invitations',
   {
@@ -71,9 +58,8 @@ export const invitations = app.table(
       .notNull()
       .references(() => workspaces.id),
     email: text('email').notNull(),
-    role: text('role', { enum: INVITATION_ROLES }).notNull(),
     allCompanies: boolean('all_companies').notNull(),
-    companyId: uuid('company_id'),
+    companyIds: uuid('company_ids').array().notNull().default(sql`'{}'::uuid[]`),
     tokenHash: text('token_hash').notNull(),
     idempotencyKey: text('idempotency_key').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -86,19 +72,17 @@ export const invitations = app.table(
     unique('invitations_token_hash_key').on(t.tokenHash),
     unique('invitations_created_by_idempotency_key_key').on(t.createdBy, t.idempotencyKey),
     index('invitations_workspace_id_idx').on(t.workspaceId),
-    check('invitations_role_check', oneOf(t.role, INVITATION_ROLES)),
-    check('invitations_company_check', sql`(${t.role} = 'company_owner') = (${t.companyId} is not null)`),
+    check(
+      'invitations_scope_check',
+      sql`(${sql.identifier(t.allCompanies.name)} and cardinality(${sql.identifier(t.companyIds.name)}) = 0)
+        or (not ${sql.identifier(t.allCompanies.name)} and cardinality(${sql.identifier(t.companyIds.name)}) > 0)`,
+    ),
   ],
 );
 
-// The role of a user in one company: `accountant` works with the company, `company_owner` only views his own (after
-// v1). The list is of the contract (packages/shared), so the web and the api know the same roles.
-export { COMPANY_ACCESS_ROLES };
-export type { CompanyAccessRole };
-
-// Access: the right of one user to one company, with a role. The access guard of the api and RLS check only this
-// table (ADR-0002, ADR-0005). One active access of a user to a company; a revoked
-// one keeps revoked_at. company_id points to app.companies (module companies); the foreign key is in the migration, so
+// Access: the right of one user to one company, yes or no, to do everything in it. The access guard of the api and RLS
+// check only this table (ADR-0002, ADR-0005). One active access of a user to a company; a revoked one keeps
+// revoked_at. company_id points to app.companies (module companies); the foreign key is in the migration, so
 // this schema does not import the tables of another module.
 export const companyAccess = app.table(
   'company_access',
@@ -108,13 +92,11 @@ export const companyAccess = app.table(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id),
-    role: text('role', { enum: COMPANY_ACCESS_ROLES }).notNull(),
     grantedBy: uuid('granted_by').notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('company_access_company_id_user_id_key').on(t.companyId, t.userId).where(sql`revoked_at is null`),
     index('company_access_user_id_company_id_idx').on(t.userId, t.companyId),
-    check('company_access_role_check', oneOf(t.role, COMPANY_ACCESS_ROLES)),
   ],
 );

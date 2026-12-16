@@ -5,7 +5,7 @@ import { MOCK_USER, MOCK_WORKSPACE_ID } from './workspaces.mocks';
 // The mocks of a company: the list of the workspace, the creation, the
 // card and its change. The
 // api answers these routes already, so they are not in enabled.ts. The data are those of the scenarios: Фирма А ЕООД
-// (a made-up ЕИК with a right check digit) of "Кантора А", from 01.09.2026.
+// (a made-up ЕИК with a right check digit) in the workspace of Мария Тестова, from 01.09.2026.
 function company(id: string, workspaceId: string): Company {
   return {
     id,
@@ -27,7 +27,6 @@ function company(id: string, workspaceId: string): Company {
     registeredOn: null,
     startDateLocked: false,
     version: 1,
-    role: 'accountant',
     updatedAt: '2026-11-30T08:00:00Z',
     updatedBy: { id: MOCK_USER.id, fullName: MOCK_USER.fullName },
   };
@@ -35,11 +34,12 @@ function company(id: string, workspaceId: string): Company {
 
 const NEW_COMPANY_ID = '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c04';
 
-// The companies of the workspace, by name.
+// The companies of the workspace, by name, each with the people who have an access to it.
+const people = [{ userId: MOCK_USER.id, fullName: MOCK_USER.fullName }];
 export const MOCK_COMPANY_LIST: readonly CompanyListItem[] = [
-  { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0881', name: 'Фирма А ЕООД', eik: '204567893' },
-  { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0882', name: 'Фирма Б ООД', eik: '999000121' },
-  { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0883', name: 'Фирма В ЕООД', eik: '999000139' },
+  { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0881', name: 'Фирма А ЕООД', eik: '204567893', city: 'София', people },
+  { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0882', name: 'Фирма Б ООД', eik: '999000121', city: 'Пловдив', people },
+  { id: '0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0883', name: 'Фирма В ЕООД', eik: '999000139', city: null, people },
 ];
 
 // The search of the list, as the api does it: a part of the name in any case or a part of the ЕИК.

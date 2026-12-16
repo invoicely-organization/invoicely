@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { COMPANY_ACCESS_ROLES } from '@invoicely/shared';
 import type { Company } from '../../services/companies';
 import { companyKeys } from '../../services/companies';
 import { ApiError } from '../../helpers/api-error';
@@ -85,7 +84,6 @@ function withChanges(values: Values, changed: Changes): Values {
 function currentOf(conflict: VersionConflict): Company {
   const c = conflict.current;
   const text = (k: string): string | null => (typeof c[k] === 'string' ? c[k] : null);
-  const role = c['role'];
   return {
     id: text('id') ?? '',
     workspaceId: text('workspaceId') ?? '',
@@ -106,7 +104,6 @@ function currentOf(conflict: VersionConflict): Company {
     startDateLocked: c['startDateLocked'] === true,
     hasEmployees: c['hasEmployees'] !== false,
     version: conflict.version,
-    role: COMPANY_ACCESS_ROLES.find((known) => known === role) ?? null,
     updatedAt: conflict.updatedAt,
     updatedBy: conflict.updatedBy,
   };

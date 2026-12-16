@@ -15,7 +15,7 @@ export function demandCompanyAccess(request: object, demand: Omit<CompanyAccessD
 }
 
 // Carries the access a request asks for to its transactions: the handler (its pipes too) runs with it, and the first
-// transaction of the user reads the role in itself, before the work (Database). A request refused before any
+// transaction of the user reads the access in itself, before the work (Database). A request refused before any
 // transaction (a wrong body, a missing Idempotency-Key) has its access read here, so a user without the access gets 403
 // whatever else is wrong with the request. A handler that answers without any transaction of the user has worked
 // without the access read: its answer is not sent and the request fails, so such a route cannot be written by mistake;

@@ -1,6 +1,7 @@
 import { getGetMeQueryKey, getGetWorkspaceQueryKey, useGetMe, useGetWorkspace } from './generated';
 import { READ_ONCE } from './query-client';
 import type { GetMe200, GetMe200WorkspacesItem, GetWorkspace200 } from './generated/model';
+import { startWorkspaceId } from './start-workspace';
 
 // The user and his workspace: GET /me and GET /workspaces/{workspaceId} through the generated client.
 export type Me = GetMe200;
@@ -18,17 +19,34 @@ export function useMe() {
   return useGetMe({ query: { staleTime: READ_ONCE } });
 }
 
-// For now the web works in one workspace: the first of GET /me.
-export function currentWorkspace(me: Me | undefined): MeWorkspace | undefined {
-  return me?.workspaces[0];
+// The one place that decides from GET /me whether the user manages a workspace: sees „Хора и достъп“ and
+// „Пространството“, and adds companies with „+“. A member with all companies manages it (ADR-0002); the api decides
+// the same again.
+export function managesWorkspace(workspace: MeWorkspace): boolean {
+  return workspace.allCompanies;
 }
 
-// The workspace of the user and whether he has none yet (GET /me answered with no workspace): then the list of the
-// companies and the switcher of the firm show no firms rather than wait for them (one check for both).
-export function useCurrentWorkspace() {
+// A workspace of the user as the frame shows it: its name, whether he created it („Твоето пространство“, it gives no
+// rights), whether he manages it, and how many companies he sees in it.
+export interface WorkspaceEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly own: boolean;
+  readonly manages: boolean;
+  readonly companies: number;
+}
+
+// The workspaces of GET /me, with the count of the companies GET /me gives, and the one that opens after the login.
+export function useWorkspaces() {
   const me = useMe();
-  const workspaceId = currentWorkspace(me.data)?.id;
-  return { me, workspaceId, noWorkspace: me.data !== undefined && workspaceId === undefined };
+  const workspaces: WorkspaceEntry[] = (me.data?.workspaces ?? []).map((w) => ({
+    id: w.id,
+    name: w.name,
+    own: w.own,
+    manages: managesWorkspace(w),
+    companies: w.companyCount,
+  }));
+  return { me, workspaces, startId: startWorkspaceId(workspaces) };
 }
 
 export function useWorkspace(workspaceId: string | undefined) {

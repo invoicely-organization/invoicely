@@ -5,7 +5,6 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
-import type { CreateInvitationBodyRole } from './createInvitationBodyRole.ts';
 
 export type CreateInvitationBody = {
   /**
@@ -13,7 +12,7 @@ export type CreateInvitationBody = {
      * @maxLength 254
      */
   email: string;
-  role?: CreateInvitationBodyRole;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
-  companyId?: string;
+  allCompanies: boolean;
+  /** @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  companyIds?: string[];
 };

@@ -1,9 +1,10 @@
-import type { WorkspaceMemberRole } from '@invoicely/shared';
-import type { CompanyAccessRole, InvitationRole } from '@invoicely/db/workspaces';
-import type { WorkspaceTx } from '../../common/db/index.js';
+import type { SystemTx, WorkspaceReadTx, WorkspaceTx } from '../../common/db/index.js';
+import { type Scope, scopeFields, scopeOf, type Snapshot, type SnapshotInvitation, type SnapshotMember } from './access-rule.js';
 
 // The queries of module workspaces on its tables, private to the module (ADR-0004). Every query runs in the transaction
-// of withWorkspaceTx, so RLS shows only the user himself and the workspaces he is a member of.
+// of withWorkspaceTx (or the read of the list of the companies), so RLS shows only what the access rule lets the user
+// see: a member with all companies all of his workspace, another member himself, his companies and the people with an
+// access to them.
 
 export interface UserRow {
   readonly id: string;
@@ -14,7 +15,9 @@ export interface UserRow {
 export interface MemberWorkspaceRow {
   readonly id: string;
   readonly name: string;
-  readonly role: WorkspaceMemberRole;
+  readonly own: boolean;
+  readonly allCompanies: boolean;
+  readonly companyCount: number;
 }
 
 export interface WorkspaceRow {
@@ -22,8 +25,6 @@ export interface WorkspaceRow {
   readonly name: string;
   readonly version: number;
   readonly updatedAt: Date;
-  readonly updatedById: string;
-  readonly updatedByName: string | null;
 }
 
 // Two requests of one user that would both register him (a double click, a retry, two in parallel) wait for each
@@ -58,60 +59,59 @@ export async function insertWorkspace(tx: WorkspaceTx, workspace: { id: string; 
 
 export async function insertMember(
   tx: WorkspaceTx,
-  member: { id: string; workspaceId: string; role: WorkspaceMemberRole; allCompanies: boolean; at: Date },
+  member: { id: string; workspaceId: string; userId: string; allCompanies: boolean; at: Date },
 ): Promise<void> {
   await tx.query(
-    `insert into app.workspace_members (id, workspace_id, user_id, role, all_companies, created_at, created_by, updated_at)
-     values ($1, $2, $3, $4, $5, $6, $3, $6)`,
-    [member.id, member.workspaceId, tx.userId, member.role, member.allCompanies, member.at],
+    `insert into app.workspace_members (id, workspace_id, user_id, all_companies, created_at, created_by, updated_at)
+     values ($1, $2, $3, $4, $5, $6, $5)`,
+    [member.id, member.workspaceId, member.userId, member.allCompanies, member.at, tx.userId],
   );
 }
 
-// The open workspaces of the user with his role in each (a closed one is not shown).
+// The workspaces of the user: his own first, then those he was invited to, by the time he joined.
 export async function memberWorkspaces(tx: WorkspaceTx): Promise<MemberWorkspaceRow[]> {
   return tx.query<MemberWorkspaceRow>(
-    `select w.id::text as id, w.name, m.role
+    `select w.id::text as id, w.name, w.created_by = $1 as own,
+            m.all_companies as "allCompanies",
+            (select count(*)::int from app.company_access a
+              where a.user_id = $1 and a.revoked_at is null and app.company_workspace_id(a.company_id) = w.id)
+              as "companyCount"
        from app.workspace_members m join app.workspaces w on w.id = m.workspace_id
-      where m.user_id = $1 and w.closed_at is null
-      order by m.created_at, w.id`,
+      where m.user_id = $1
+      order by (w.created_by = $1) desc, m.created_at, w.id`,
     [tx.userId],
   );
 }
 
-const WORKSPACE_COLUMNS = `w.id::text as id, w.name, w.version, w.updated_at as "updatedAt",
-  coalesce(w.updated_by, w.created_by)::text as "updatedById",
-  (select u.full_name from app.users u where u.id = coalesce(w.updated_by, w.created_by)) as "updatedByName"`;
+// Whether the user is a member with all companies of a workspace he created: every user has one (ADR-0002).
+export async function hasOwnWorkspace(tx: WorkspaceTx | WorkspaceReadTx): Promise<boolean> {
+  const rows = await tx.query<{ found: boolean }>(
+    `select exists (
+       select 1 from app.workspace_members m join app.workspaces w on w.id = m.workspace_id
+        where m.user_id = $1 and w.created_by = $1 and m.all_companies) as found`,
+    [tx.userId],
+  );
+  return rows[0]?.found === true;
+}
 
-// The workspace, when it is open and the user is its member (RLS); null otherwise.
+// The workspace, when the user is its member (RLS); null otherwise.
 export async function findWorkspace(tx: WorkspaceTx, workspaceId: string): Promise<WorkspaceRow | null> {
   const rows = await tx.query<WorkspaceRow>(
-    `select ${WORKSPACE_COLUMNS} from app.workspaces w where w.id = $1 and w.closed_at is null`,
+    'select w.id::text as id, w.name, w.version, w.updated_at as "updatedAt" from app.workspaces w where w.id = $1',
     [workspaceId],
   );
   return rows[0] ?? null;
 }
 
-// The members of the workspace who get an access to a new company: the creator and every member with "всички фирми"
-// (in v1 every member).
-export async function membersForNewCompany(tx: WorkspaceTx, workspaceId: string): Promise<string[]> {
-  const rows = await tx.query<{ userId: string }>(
-    `select user_id::text as "userId" from app.workspace_members
-      where workspace_id = $1 and (all_companies or user_id = $2)
-      order by user_id`,
-    [workspaceId, tx.userId],
-  );
-  return rows.map((r) => r.userId);
-}
-
 // `grantedBy` is the user of the transaction, or the one who invited him when he accepts an invitation.
 export async function insertCompanyAccess(
   tx: WorkspaceTx,
-  access: { id: string; companyId: string; userId: string; role: CompanyAccessRole; grantedBy?: string; at: Date },
+  access: { id: string; companyId: string; userId: string; grantedBy: string; at: Date },
 ): Promise<void> {
   await tx.query(
-    `insert into app.company_access (id, company_id, user_id, role, granted_by, created_at, created_by, updated_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $6)`,
-    [access.id, access.companyId, access.userId, access.role, access.grantedBy ?? tx.userId, access.at, tx.userId],
+    `insert into app.company_access (id, company_id, user_id, granted_by, created_at, created_by, updated_at)
+     values ($1, $2, $3, $4, $5, $6, $5)`,
+    [access.id, access.companyId, access.userId, access.grantedBy, access.at, tx.userId],
   );
 }
 
@@ -124,61 +124,82 @@ export async function renameWorkspace(
   const rows = await tx.query<{ id: string }>(
     `update app.workspaces
         set name = $2, version = version + 1, updated_at = $3, updated_by = $4
-      where id = $1 and version = $5 and closed_at is null
+      where id = $1 and version = $5
       returning id::text as id`,
     [change.workspaceId, change.name, change.at, tx.userId, change.version],
   );
   return rows.length === 1;
 }
 
-// The team. -------------------------------------------------------------------------------------------------------
+// Members, invitations and accesses. ------------------------------------------------------------------------------
 
-// Whether the user is a member of an open workspace, or has an active access to a company (an owner of a company).
-export async function hasWorkspaceOrAccess(tx: WorkspaceTx): Promise<boolean> {
-  const rows = await tx.query<{ found: boolean }>(
-    `select exists (
-              select 1 from app.workspace_members m join app.workspaces w on w.id = m.workspace_id
-               where m.user_id = $1 and w.closed_at is null)
-         or exists (select 1 from app.company_access a where a.user_id = $1 and a.revoked_at is null) as found`,
-    [tx.userId],
-  );
-  return rows[0]?.found === true;
-}
-
-export interface MemberRow {
-  readonly id: string;
-  readonly userId: string;
-  readonly fullName: string;
-  readonly email: string;
-  readonly role: WorkspaceMemberRole;
-}
-
-// The members of the workspace, the creator first, then by the time they joined.
-export async function listMembers(tx: WorkspaceTx, workspaceId: string): Promise<MemberRow[]> {
-  return tx.query<MemberRow>(
-    `select m.id::text as id, m.user_id::text as "userId", u.full_name as "fullName", u.email, m.role
-       from app.workspace_members m join app.users u on u.id = m.user_id
-      where m.workspace_id = $1
-      order by (m.role = 'workspace_owner') desc, m.created_at, m.id`,
+// The members of the workspace as RLS shows them, by the time they joined, each with his companies: „all“, or the
+// companies of the workspace he has an active access to. A member with all companies sees every member; another one
+// sees his own row and, through the accesses of his companies, the people with an access to them (each with those
+// companies only).
+export async function listMembers(tx: WorkspaceTx | WorkspaceReadTx, workspaceId: string): Promise<SnapshotMember[]> {
+  const rows = await tx.query<{ userId: string; fullName: string; email: string; allCompanies: boolean; companyIds: string[] }>(
+    `with access as (
+       select a.user_id, array_agg(a.company_id::text order by a.company_id) as company_ids
+         from app.company_access a
+        where a.revoked_at is null and app.company_workspace_id(a.company_id) = $1
+        group by a.user_id
+     ), people as (
+       select m.user_id, m.all_companies, m.created_at, m.id from app.workspace_members m where m.workspace_id = $1
+       union all
+       select a.user_id, false, null, null from access a
+        where not exists (select 1 from app.workspace_members m where m.workspace_id = $1 and m.user_id = a.user_id)
+     )
+     select p.user_id::text as "userId", u.full_name as "fullName", u.email, p.all_companies as "allCompanies",
+            coalesce(a.company_ids, '{}') as "companyIds"
+       from people p join app.users u on u.id = p.user_id left join access a on a.user_id = p.user_id
+      order by p.created_at nulls last, p.id nulls last, u.full_name, p.user_id`,
     [workspaceId],
   );
+  return rows.map(({ allCompanies, companyIds, ...m }) => ({ ...m, scope: scopeOf({ allCompanies, companyIds }) }));
 }
 
-export async function isMemberEmail(tx: WorkspaceTx, workspaceId: string, email: string): Promise<boolean> {
-  const rows = await tx.query<{ found: boolean }>(
-    `select exists (
-       select 1 from app.workspace_members m join app.users u on u.id = m.user_id
-        where m.workspace_id = $1 and lower(u.email) = lower($2)) as found`,
-    [workspaceId, email],
+// The workspace as the access rule needs it, for the user of the transaction with the email of his login. The caller
+// locks the members first (lockWorkspace) when it changes them. The companies are those of the workspace for a member
+// with all companies (none for another one), or, for the acceptance of `invitationId`, those that invitation reaches.
+export async function loadSnapshot(
+  tx: WorkspaceTx | WorkspaceReadTx,
+  workspaceId: string,
+  email: string,
+  now: Date,
+  invitationId?: string,
+): Promise<Snapshot> {
+  const companies = await tx.query<{ companyId: string }>(
+    invitationId === undefined
+      ? 'select c::text as "companyId" from app.workspace_company_ids($1) as c order by 1'
+      : 'select c::text as "companyId" from app.invitation_company_ids($1) as c order by 1',
+    [invitationId ?? workspaceId],
   );
-  return rows[0]?.found === true;
-}
-
-export interface InvitationRow {
-  readonly id: string;
-  readonly email: string;
-  readonly role: InvitationRole;
-  readonly expiresAt: Date;
+  const invitations = await tx.query<Omit<SnapshotInvitation, 'scope'> & { allCompanies: boolean; companyIds: string[] }>(
+    `select id::text as id, email, all_companies as "allCompanies", company_ids::text[] as "companyIds",
+            created_by::text as "createdBy", expires_at as "expiresAt"
+       from app.invitations
+      where workspace_id = $1 and accepted_at is null and cancelled_at is null
+      order by created_at desc, id`,
+    [workspaceId],
+  );
+  // Who changed the workspace last, or created it: RLS shows the workspace only to its members, and his name only to one
+  // who may see him.
+  const updatedBy = await tx.query<{ userId: string; fullName: string }>(
+    `select coalesce(w.updated_by, w.created_by)::text as "userId",
+            coalesce((select u.full_name from app.users u where u.id = coalesce(w.updated_by, w.created_by)), '')
+              as "fullName"
+       from app.workspaces w where w.id = $1`,
+    [workspaceId],
+  );
+  return {
+    actor: { userId: tx.userId, email, hasOwnWorkspace: await hasOwnWorkspace(tx) },
+    members: await listMembers(tx, workspaceId),
+    companyIds: companies.map((c) => c.companyId),
+    invitations: invitations.map(({ allCompanies, companyIds, ...i }) => ({ ...i, scope: scopeOf({ allCompanies, companyIds }) })),
+    updatedBy: updatedBy[0] ?? null,
+    now,
+  };
 }
 
 export async function insertInvitation(
@@ -187,25 +208,24 @@ export async function insertInvitation(
     id: string;
     workspaceId: string;
     email: string;
-    role: InvitationRole;
-    companyId: string | null;
+    scope: Scope;
     tokenHash: string;
     idempotencyKey: string;
     expiresAt: Date;
     at: Date;
   },
 ): Promise<void> {
+  const { allCompanies, companyIds } = scopeFields(invitation.scope);
   await tx.query(
-    `insert into app.invitations (id, workspace_id, email, role, all_companies, company_id, token_hash, idempotency_key,
+    `insert into app.invitations (id, workspace_id, email, all_companies, company_ids, token_hash, idempotency_key,
                                   expires_at, created_at, created_by, updated_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $10)`,
+     values ($1, $2, $3, $4, $5::uuid[], $6, $7, $8, $9, $10, $9)`,
     [
       invitation.id,
       invitation.workspaceId,
       invitation.email,
-      invitation.role,
-      invitation.role === 'accountant',
-      invitation.companyId,
+      allCompanies,
+      companyIds,
       invitation.tokenHash,
       invitation.idempotencyKey,
       invitation.expiresAt,
@@ -215,126 +235,75 @@ export async function insertInvitation(
   );
 }
 
-// The invitation the user made with this Idempotency-Key, if any.
-export async function invitationByIdempotencyKey(tx: WorkspaceTx, key: string): Promise<InvitationRow | null> {
-  const rows = await tx.query<InvitationRow>(
-    `select id::text as id, email, role, expires_at as "expiresAt"
-       from app.invitations where created_by = $1 and idempotency_key = $2`,
+// Whether the user made an invitation with this Idempotency-Key.
+export async function isInvitationKeyUsed(tx: WorkspaceTx, key: string): Promise<boolean> {
+  const rows = await tx.query<{ id: string }>(
+    'select id::text as id from app.invitations where created_by = $1 and idempotency_key = $2',
     [tx.userId, key],
   );
-  return rows[0] ?? null;
+  return rows.length > 0;
 }
 
-// The pending invitations of the workspace at `now`: not accepted, not cancelled, not expired; the newest first.
-export async function pendingInvitations(tx: WorkspaceTx, workspaceId: string, now: Date): Promise<InvitationRow[]> {
-  return tx.query<InvitationRow>(
-    `select id::text as id, email, role, expires_at as "expiresAt"
-       from app.invitations
-      where workspace_id = $1 and accepted_at is null and cancelled_at is null and expires_at > $2
-      order by created_at desc, id`,
-    [workspaceId, now],
-  );
-}
-
-// Cancels a pending invitation of the workspace; false when there is none with this id.
-export async function cancelInvitation(
+// Cancels pending invitations of the workspace.
+export async function cancelInvitations(
   tx: WorkspaceTx,
-  change: { workspaceId: string; invitationId: string; at: Date },
-): Promise<boolean> {
-  const rows = await tx.query<{ id: string }>(
+  change: { workspaceId: string; invitationIds: readonly string[]; at: Date },
+): Promise<void> {
+  await tx.query(
     `update app.invitations
         set cancelled_at = $3, cancelled_by = $4, updated_at = $3, version = version + 1
-      where workspace_id = $1 and id = $2 and accepted_at is null and cancelled_at is null
-      returning id::text as id`,
-    [change.workspaceId, change.invitationId, change.at, tx.userId],
+      where workspace_id = $1 and id = any($2::uuid[]) and accepted_at is null and cancelled_at is null`,
+    [change.workspaceId, change.invitationIds, change.at, tx.userId],
   );
-  return rows.length === 1;
 }
 
 export interface TokenInvitationRow {
   readonly id: string;
   readonly workspaceId: string;
   readonly email: string;
-  readonly role: InvitationRole;
-  readonly companyId: string | null;
+  readonly scope: Scope;
   readonly createdBy: string;
   readonly expiresAt: Date;
   readonly acceptedAt: Date | null;
   readonly cancelledAt: Date | null;
-  readonly workspaceClosedAt: Date | null;
 }
 
 // The invitation of the hash of a token, whoever asks (the invitee is not a member yet): app.invitation_by_token_hash.
 export async function invitationByTokenHash(tx: WorkspaceTx, tokenHash: string): Promise<TokenInvitationRow | null> {
-  const rows = await tx.query<TokenInvitationRow>(
-    `select id::text as id, workspace_id::text as "workspaceId", email, role, company_id::text as "companyId",
-            created_by::text as "createdBy", expires_at as "expiresAt", accepted_at as "acceptedAt",
-            cancelled_at as "cancelledAt", workspace_closed_at as "workspaceClosedAt"
+  const rows = await tx.query<Omit<TokenInvitationRow, 'scope'> & { allCompanies: boolean; companyIds: string[] }>(
+    `select id::text as id, workspace_id::text as "workspaceId", email, all_companies as "allCompanies",
+            company_ids::text[] as "companyIds", created_by::text as "createdBy", expires_at as "expiresAt",
+            accepted_at as "acceptedAt", cancelled_at as "cancelledAt"
        from app.invitation_by_token_hash($1)`,
     [tokenHash],
   );
+  const row = rows[0];
+  if (row === undefined) return null;
+  const { allCompanies, companyIds, ...invitation } = row;
+  return { ...invitation, scope: scopeOf({ allCompanies, companyIds }) };
+}
+
+export interface InvitationCardRow {
+  readonly inviterName: string;
+  readonly workspaceName: string;
+  readonly email: string;
+  readonly allCompanies: boolean;
+  readonly companyNames: string[];
+  readonly expiresAt: Date;
+  readonly acceptedAt: Date | null;
+  readonly cancelledAt: Date | null;
+}
+
+// The card of the link before the login, without a user: app.invitation_card shows only what the card says.
+export async function invitationCard(tx: SystemTx, tokenHash: string): Promise<InvitationCardRow | null> {
+  const rows = await tx.query<InvitationCardRow>(
+    `select inviter_name as "inviterName", workspace_name as "workspaceName", email, all_companies as "allCompanies",
+            company_names as "companyNames", expires_at as "expiresAt", accepted_at as "acceptedAt",
+            cancelled_at as "cancelledAt"
+       from app.invitation_card($1)`,
+    [tokenHash],
+  );
   return rows[0] ?? null;
-}
-
-// Whether the company is one of the workspace and the user has an active accountant access to it: only then he invites
-// its owner.
-export async function isAccountantOfWorkspaceCompany(
-  tx: WorkspaceTx,
-  workspaceId: string,
-  companyId: string,
-): Promise<boolean> {
-  const rows = await tx.query<{ found: boolean }>(
-    `select exists (
-       select 1 from app.company_access a
-        where a.company_id = $2 and a.user_id = $3 and a.role = 'accountant' and a.revoked_at is null
-          and app.company_workspace_id(a.company_id) = $1) as found`,
-    [workspaceId, companyId, tx.userId],
-  );
-  return rows[0]?.found === true;
-}
-
-// The companies of the workspace, for a member of it (app.workspace_company_ids: a new member has no access to them
-// yet, so he reads them through the function).
-export async function workspaceCompanyIds(tx: WorkspaceTx, workspaceId: string): Promise<string[]> {
-  const rows = await tx.query<{ companyId: string }>(
-    'select c::text as "companyId" from app.workspace_company_ids($1) as c order by 1',
-    [workspaceId],
-  );
-  return rows.map((r) => r.companyId);
-}
-
-export interface OwnWorkspaceRow {
-  readonly id: string;
-  readonly otherMembers: number;
-  readonly companies: number;
-  readonly openInvitations: number;
-}
-
-// The other open workspaces of the user, with what makes one not empty (empty means no companies, no
-// other members and no pending invitations at `now`).
-export async function otherOwnWorkspaces(tx: WorkspaceTx, exceptWorkspaceId: string, now: Date): Promise<OwnWorkspaceRow[]> {
-  return tx.query<OwnWorkspaceRow>(
-    `select w.id::text as id,
-            (select count(*)::int from app.workspace_members o where o.workspace_id = w.id and o.user_id <> $1)
-              as "otherMembers",
-            (select count(*)::int from app.workspace_company_ids(w.id)) as companies,
-            (select count(*)::int from app.invitations i
-              where i.workspace_id = w.id and i.accepted_at is null and i.cancelled_at is null and i.expires_at > $3)
-              as "openInvitations"
-       from app.workspace_members m join app.workspaces w on w.id = m.workspace_id
-      where m.user_id = $1 and w.closed_at is null and w.id <> $2
-      order by w.id`,
-    [tx.userId, exceptWorkspaceId, now],
-  );
-}
-
-export async function closeWorkspace(tx: WorkspaceTx, workspaceId: string, at: Date): Promise<void> {
-  await tx.query(
-    `update app.workspaces
-        set closed_at = $2, updated_at = $2, updated_by = $3, version = version + 1
-      where id = $1 and closed_at is null`,
-    [workspaceId, at, tx.userId],
-  );
 }
 
 // Marks the invitation as accepted by the user; false when it is no longer open (cancelled or accepted meanwhile).
@@ -349,24 +318,27 @@ export async function markInvitationAccepted(tx: WorkspaceTx, invitationId: stri
   return rows.length === 1;
 }
 
-// Takes away every active access of a user to the companies of the workspace (the access row stays, with
-// revoked_at set; the audit keeps who and when).
-export async function revokeAccess(tx: WorkspaceTx, workspaceId: string, userId: string, at: Date): Promise<void> {
+// Takes away the active access of a user to a company (the access row stays, with revoked_at set; the audit keeps who
+// and when).
+export async function revokeAccess(tx: WorkspaceTx, access: { userId: string; companyId: string; at: Date }): Promise<void> {
   await tx.query(
     `update app.company_access
         set revoked_at = $3, updated_at = $3, version = version + 1
-      where user_id = $2 and revoked_at is null and company_id in (select app.workspace_company_ids($1))`,
-    [workspaceId, userId, at],
+      where user_id = $1 and company_id = $2 and revoked_at is null`,
+    [access.userId, access.companyId, access.at],
   );
 }
 
-// Cancels the pending invitations a user made in the workspace: a removed member leaves no open link behind.
-export async function cancelInvitationsOf(tx: WorkspaceTx, workspaceId: string, userId: string, at: Date): Promise<void> {
+// Gives a member all companies, or takes them away.
+export async function updateMember(
+  tx: WorkspaceTx,
+  change: { workspaceId: string; userId: string; allCompanies: boolean; at: Date },
+): Promise<void> {
   await tx.query(
-    `update app.invitations
-        set cancelled_at = $3, cancelled_by = $4, updated_at = $3, version = version + 1
-      where workspace_id = $1 and created_by = $2 and accepted_at is null and cancelled_at is null`,
-    [workspaceId, userId, at, tx.userId],
+    `update app.workspace_members
+        set all_companies = $3, updated_at = $4, version = version + 1
+      where workspace_id = $1 and user_id = $2`,
+    [change.workspaceId, change.userId, change.allCompanies, change.at],
   );
 }
 
@@ -374,7 +346,8 @@ export async function deleteMember(tx: WorkspaceTx, workspaceId: string, userId:
   await tx.query('delete from app.workspace_members where workspace_id = $1 and user_id = $2', [workspaceId, userId]);
 }
 
-// Two requests that change the members of one workspace (a removal, the last member leaving) wait for each other.
+// Two requests that change the members or the accesses of one workspace wait for each other: the access rule decides on
+// the snapshot read after this lock.
 export async function lockWorkspace(tx: WorkspaceTx, workspaceId: string): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtextextended('app.workspace_members:' || $1, 0))", [workspaceId]);
 }

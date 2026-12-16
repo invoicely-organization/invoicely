@@ -26,4 +26,14 @@ function AvatarFallback({ className, ...props }: React.ComponentProps<typeof Ava
   );
 }
 
-export { Avatar, AvatarImage, AvatarFallback };
+// The first letter of a name in a circle (a person) or, with another className, in a square (a workspace). It only
+// decorates: the name is written next to it, so it is hidden from a screen reader.
+function AvatarInitial({ name, className, fallbackClassName }: { readonly name: string; readonly className?: string; readonly fallbackClassName?: string }) {
+  return (
+    <Avatar aria-hidden="true" className={className}>
+      <AvatarFallback className={fallbackClassName}>{name.trim().charAt(0)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
+export { Avatar, AvatarImage, AvatarFallback, AvatarInitial };

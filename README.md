@@ -151,9 +151,9 @@ revoke app_owner from postgres granted by postgres;
 
 После деплоят се пуска отново (Render, „Manual Deploy“), ако последният е спрял на старата база.
 
-`pnpm seed:staging` дава на тестовия акаунт едно работно пространство, „Тестово пространство“, с две фирми; повторното
-пускане не сменя нищо. Иска `STAGING_TEST_EMAIL`, `STAGING_TEST_PASSWORD`, `STAGING_SUPABASE_URL` и
-`STAGING_SUPABASE_PUBLISHABLE_KEY` в средата или в `~/.invoicely/staging-test.env`; без тях се прескача със съобщение.
+`pnpm seed:staging` зарежда света от прототипа на „Вход, фирми и достъп“, като минава през продукта; повторното
+пускане не сменя нищо. Кои хора, с кои имейли и фирми, и какво иска от средата (също към локален стек) пише в началото
+на `tools/staging/seed.mjs`.
 
 Файловете (PDF-ите на издадените документи) са в частната кофа `company-files` на Supabase Storage, която api създава
 при старт, и се свалят с подписан адрес за 5 минути. Без `SUPABASE_SECRET_KEY` api работи, но записът и свалянето на

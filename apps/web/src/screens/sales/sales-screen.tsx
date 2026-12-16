@@ -19,6 +19,7 @@ import { formatDate } from '../../helpers/date';
 import { t } from '../../i18n/t';
 import { useCompany } from '../../services/companies';
 import { ListIssuedInvoicesStatus } from '../../services/generated/model';
+import { companyLine } from '../../fragments/company/company-line';
 import {
   useIssuedInvoicePages,
   type IssuedInvoiceFilters,
@@ -109,7 +110,7 @@ export function SalesScreen({ companyId, filters, onFilters }: SalesScreenProps)
     <section className="flex flex-col gap-stack">
       <PageHeader
         title={t('sales.title')}
-        description={company.data?.name}
+        description={companyLine(company.data)}
         actions={
           <Button asChild>
             <Link to="/c/$companyId/sales/invoices/new" params={{ companyId }}>

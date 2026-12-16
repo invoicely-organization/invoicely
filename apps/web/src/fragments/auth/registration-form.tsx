@@ -5,6 +5,7 @@ import { signUp } from '../../helpers/auth/auth';
 import { FormField } from '../../components/form-field';
 import { Button } from '../../components/button';
 import { Input } from '../../components/input';
+import { EmailField } from './email-field';
 import { registrationSchema } from './registration-schema';
 import { t } from '../../i18n/t';
 
@@ -14,13 +15,20 @@ type State = { kind: 'form' } | { kind: 'unavailable' } | { kind: 'sent'; email:
 // nothing; after the registration (also with an email that already has an account) the same "Пратихме ти писмо на
 // {имейл}…".
 // `returnTo`: the path the login after the confirmation leads to (the link of an invitation, so the
-// registration through the link makes no workspace of its own).
-export function RegistrationForm({ returnTo }: { readonly returnTo?: string | undefined }) {
+// registration through the link makes no workspace of its own). `fixedEmail`: the email of the invitation, shown and
+// not changed.
+export function RegistrationForm({
+  returnTo,
+  fixedEmail,
+}: {
+  readonly returnTo?: string | undefined;
+  readonly fixedEmail?: string | undefined;
+}) {
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm({ resolver: zodResolver(registrationSchema), defaultValues: { name: '', email: '', password: '' } });
+  } = useForm({ resolver: zodResolver(registrationSchema), defaultValues: { name: '', email: fixedEmail ?? '', password: '' } });
   const [state, setState] = useState<State>({ kind: 'form' });
   const [pending, setPending] = useState(false);
   // A second click before the first answer sends nothing (the second click comes before React renders the disabled
@@ -50,9 +58,7 @@ export function RegistrationForm({ returnTo }: { readonly returnTo?: string | un
       <FormField name="name" label={t('registration.name')} error={errors.name?.message}>
         <Input type="text" autoComplete="name" {...register('name')} />
       </FormField>
-      <FormField name="email" label={t('registration.email')} error={errors.email?.message}>
-        <Input type="email" autoComplete="username" {...register('email')} />
-      </FormField>
+      <EmailField label={t('registration.email')} error={errors.email?.message} registration={register('email')} fixedEmail={fixedEmail} />
       <FormField name="password" label={t('registration.password')} error={errors.password?.message}>
         <Input type="password" autoComplete="new-password" {...register('password')} />
       </FormField>

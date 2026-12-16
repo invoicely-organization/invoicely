@@ -28,25 +28,31 @@ export const companyKeys = {
 };
 
 // A failed load is shown at once; the user repeats it, not the cache. The company is read once: a save of its card writes the answer into the cache, and a write that changes it marks it stale.
-export function useCompany(companyId: string) {
-  return useGetCompany(companyId, { query: { retry: false, staleTime: READ_ONCE } });
+// Without an id (the frame outside a company) nothing is asked.
+export function useCompany(companyId: string | undefined) {
+  return useGetCompany(companyId ?? '', { query: { enabled: companyId !== undefined, retry: false, staleTime: READ_ONCE } });
 }
 
-// An answer younger than 10 s is not asked again when another screen mounts it („/“, its first choice and the
-// switcher read the same list: one request).
+// An answer younger than 10 s is not asked again when another part mounts it (the sidebar and the table of the
+// workspace read the same list: one request).
 const LIST_FRESH_MS = 10_000;
 
 // Every company of the workspace the user has an access to that matches `q` (trimmed; empty is no search), by name, in
-// one answer. `enabled: false` waits until the caller needs them, so a closed switcher reads nothing.
+// one answer. `enabled: false` waits until the caller needs them.
+function companiesQuery(workspaceId: string, search: string) {
+  return {
+    queryKey: companyKeys.list(workspaceId, search),
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CompanyListItem[]> =>
+      (await listCompanies(workspaceId, search === '' ? {} : { q: search }, { signal })).items,
+    staleTime: LIST_FRESH_MS,
+  };
+}
+
 export function useCompanies(workspaceId: string | undefined, q: string, { enabled = true }: { enabled?: boolean } = {}) {
-  const search = q.trim();
   return useQuery({
-    queryKey: companyKeys.list(workspaceId ?? '', search),
-    queryFn: async ({ signal }): Promise<CompanyListItem[]> =>
-      (await listCompanies(workspaceId ?? '', search === '' ? {} : { q: search }, { signal })).items,
+    ...companiesQuery(workspaceId ?? '', q.trim()),
     enabled: workspaceId !== undefined && enabled,
     placeholderData: keepPreviousData,
-    staleTime: LIST_FRESH_MS,
   });
 }
 

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { WORKSPACE_MEMBER_ROLES } from '../enums.ts';
 import { momentSchema, REQUIRED_FIELD_MESSAGE, updatedBySchema, uuidSchema, workspaceParamsSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
@@ -7,12 +6,23 @@ import type { ApiRoute } from './route.ts';
 
 export const WORKSPACE_NAME_MAX = 200;
 
-// GET /me: the user, his workspaces and his role in each.
+// GET /me: the user and the workspaces he is a member of: his own ones and those he was invited to (ADR-0002).
 export const meSchema = z.object({
   id: uuidSchema,
   email: z.string(),
   fullName: z.string(),
-  workspaces: z.array(z.object({ id: uuidSchema, name: z.string(), role: z.enum(WORKSPACE_MEMBER_ROLES) })),
+  workspaces: z.array(
+    z.object({
+      id: uuidSchema,
+      name: z.string(),
+      // He created it: „Твоето пространство“, else „Поканен си“. It gives no right.
+      own: z.boolean(),
+      // A member with all companies sees every company of the workspace and manages it; else only his chosen ones.
+      allCompanies: z.boolean(),
+      // The companies of the workspace he has an access to.
+      companyCount: z.int(),
+    }),
+  ),
 });
 export type Me = z.infer<typeof meSchema>;
 
@@ -21,7 +31,8 @@ export const workspaceSchema = z.object({
   name: z.string(),
   version: z.int(),
   updatedAt: momentSchema,
-  updatedBy: updatedBySchema,
+  // Who changed it last: only for a member with all companies.
+  updatedBy: updatedBySchema.optional(),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 
@@ -37,7 +48,8 @@ export const renameWorkspaceSchema = z.object({
 });
 export type RenameWorkspaceInput = z.output<typeof renameWorkspaceSchema>;
 
-// The first request after the registration creates the user, his workspace and the owner membership.
+// The first request after the registration creates the user and his own workspace, with him as its member with all
+// companies; so does the first one after he was removed from every workspace of his own.
 export const getMe = {
   name: 'getMe',
   method: 'GET',
@@ -46,7 +58,7 @@ export const getMe = {
   access: 'read',
   idempotencyKey: false,
   response: meSchema,
-  errors: [],
+  errors: ['FULL_NAME_MISSING'],
 } as const satisfies ApiRoute;
 
 export const getWorkspace = {

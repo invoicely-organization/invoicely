@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { COMPANY_ACCESS_ROLES } from '../enums.ts';
 import { isValidEik } from './eik.ts';
 import {
   emptyAsNull,
@@ -103,8 +102,6 @@ export const companySchema = z.object({
   // The company has records, so its start date does not change.
   startDateLocked: z.boolean(),
   version: z.int(),
-  // The role of the user in the company; null for a member of the workspace without an access of his own.
-  role: z.enum(COMPANY_ACCESS_ROLES).nullable(),
   updatedAt: momentSchema,
   updatedBy: updatedBySchema,
 });
@@ -186,8 +183,19 @@ export const updateCompany = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'VERSION_CONFLICT', 'START_DATE_LOCKED'],
 } as const satisfies ApiRoute;
 
-// A company of the list on „/“ and in the switcher: its name and its ЕИК, nothing counted about it.
-export const companyListItemSchema = z.object({ id: uuidSchema, name: z.string(), eik: z.string() });
+// A person with an access to the company: the name only, never the email (a member with chosen companies sees it too).
+export const personWithAccessSchema = z.object({ userId: uuidSchema, fullName: z.string() });
+export type PersonWithAccess = z.infer<typeof personWithAccessSchema>;
+
+// A company of the list of the start screen of a workspace and of the sidebar: its name, ЕИК and city, and the people
+// with an access to it („Хора с достъп“, „Достъп до фирмата“).
+export const companyListItemSchema = z.object({
+  id: uuidSchema,
+  name: z.string(),
+  eik: z.string(),
+  city: z.string().nullable(),
+  people: z.array(personWithAccessSchema),
+});
 export type CompanyListItem = z.infer<typeof companyListItemSchema>;
 
 // The search of the list: a part of the name in any case or of the ЕИК (`q`).

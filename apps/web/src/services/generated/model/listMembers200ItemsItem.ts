@@ -5,14 +5,16 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
-import type { ListMembers200ItemsItemRole } from './listMembers200ItemsItemRole.ts';
 
 export type ListMembers200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   userId: string;
   fullName: string;
   email: string;
-  role: ListMembers200ItemsItemRole;
-  isCreator: boolean;
+  allCompanies: boolean;
+  /** @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  companyIds: string[];
+  isSelf: boolean;
   canRemove: boolean;
+  canRemoveAllCompanies: boolean;
 };

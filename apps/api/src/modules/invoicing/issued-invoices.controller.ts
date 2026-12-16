@@ -29,8 +29,7 @@ type CompanyParams = z.infer<typeof companyParamsSchema>;
 type InvoiceParams = z.infer<typeof issuedInvoiceParamsSchema>;
 
 // Thin handlers: check the input by the schemas of the registry, call IssuedInvoicesService, return its
-// answer. Every route needs an access to the company, and every one that is not a GET the role `accountant` (the
-// guard; else 403).
+// answer. Every route needs an access to the company (the guard; else 403).
 @Controller()
 @UseGuards(CompanyAccessGuard)
 export class IssuedInvoicesController {

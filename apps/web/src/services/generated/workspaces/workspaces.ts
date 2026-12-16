@@ -28,9 +28,12 @@ import type {
   AcceptInvitation200,
   AcceptInvitationHeaders,
   ApiError,
+  ChangeMemberCompanies200,
+  ChangeMemberCompaniesBody,
   CreateInvitation201,
   CreateInvitationBody,
   CreateInvitationHeaders,
+  GetInvitationCard200,
   GetMe200,
   GetWorkspace200,
   ListInvitations200,
@@ -82,6 +85,96 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetInvitationCardUrl = (token: string,) => {
+
+
+
+
+  return `/api/v1/invitations/${token}`
+}
+
+export const getInvitationCard = async (token: string, options?: Parameters<typeof apiFetch>[1]): Promise<GetInvitationCard200> => {
+
+  return apiFetch<GetInvitationCard200>(getGetInvitationCardUrl(token),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInvitationCardQueryKey = (token: string,) =>
+    buildQueryKey({ token }, { url: `/api/v1/invitations/${token}` });
+
+
+export const useGetInvitationCardQueryOptions = <TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ token }, { url: `/api/v1/invitations/${token}`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvitationCard>>> = ({ signal }) => getInvitationCard(token, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: token !== null && token !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInvitationCardQueryResult = NonNullable<Awaited<ReturnType<typeof getInvitationCard>>>
+export type GetInvitationCardQueryError = ErrorType<ApiError>
+
+
+export function useGetInvitationCard<TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(
+ token: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInvitationCard>>,
+          TError,
+          Awaited<ReturnType<typeof getInvitationCard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInvitationCard<TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(
+ token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInvitationCard>>,
+          TError,
+          Awaited<ReturnType<typeof getInvitationCard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInvitationCard<TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(
+ token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInvitationCard<TData = Awaited<ReturnType<typeof getInvitationCard>>, TError = ErrorType<ApiError>>(
+ token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvitationCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetInvitationCardQueryOptions(token,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getAcceptInvitationUrl = (token: string,) => {
 
@@ -785,4 +878,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRemoveMemberMutationOptions(options), queryClient);
+    }
+    export const getChangeMemberCompaniesUrl = (workspaceId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v1/workspaces/${workspaceId}/members/${userId}/companies`
+}
+
+export const changeMemberCompanies = async (workspaceId: string,
+    userId: string,
+    changeMemberCompaniesBody: ChangeMemberCompaniesBody, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeMemberCompanies200> => {
+
+  return apiFetch<ChangeMemberCompanies200>(getChangeMemberCompaniesUrl(workspaceId,userId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changeMemberCompaniesBody)
+  }
+);}
+
+
+
+
+
+export const getChangeMemberCompaniesMutationKey = () => ['changeMemberCompanies'] as const;
+
+export const getChangeMemberCompaniesMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMemberCompanies>>, TError,ChangeMemberCompaniesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeMemberCompanies>>, TError,ChangeMemberCompaniesMutationVariables, TContext> => {
+
+const mutationKey = getChangeMemberCompaniesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeMemberCompanies>>, ChangeMemberCompaniesMutationVariables> = (props) => {
+          const {workspaceId,userId,data} = props ?? {};
+
+          return  changeMemberCompanies(workspaceId,userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeMemberCompaniesMutationResult = NonNullable<Awaited<ReturnType<typeof changeMemberCompanies>>>
+    export type ChangeMemberCompaniesMutationBody = ChangeMemberCompaniesBody
+    export type ChangeMemberCompaniesMutationError = ErrorType<ApiError>
+    export type ChangeMemberCompaniesMutationVariables = {workspaceId: string;userId: string;data: ChangeMemberCompaniesBody}
+
+    export const useChangeMemberCompanies = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMemberCompanies>>, TError,ChangeMemberCompaniesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeMemberCompanies>>,
+        TError,
+        ChangeMemberCompaniesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeMemberCompaniesMutationOptions(options), queryClient);
     }

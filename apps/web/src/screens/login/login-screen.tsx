@@ -1,8 +1,6 @@
-import { Link, useRouter } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { LoginForm } from '../../fragments/auth/login-form';
 import { safeReturnPath } from '../../helpers/auth/auth';
-import { Button } from '../../components/button';
-import { Card, CardContent, CardHeader } from '../../components/card';
 import { t } from '../../i18n/t';
 
 interface LoginScreenProps {
@@ -18,21 +16,14 @@ export function LoginScreen({ redirect }: LoginScreenProps) {
     router.history.replace(safeReturnPath(redirect));
   }
 
-  // In the frame of the screens before the login (screens/guest-layout), one white card: the title "Вход",
-  // the form with its one orange button of the full width, and under it "Създай профил".
+  // The tab „Вход“ of the card of the frame before the login (screens/guest-layout): the title for a screen reader
+  // (the tab shows it) and the form with its one orange button of the full width.
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <h1 className="text-2xl font-extrabold tracking-tight">{t('loginScreen.title')}</h1>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {/* A login on the way back to an invitation does not ask GET /me, which would give the invitee a
-            workspace of his own; the page of the invitation makes the first request (the acceptance). */}
-        <LoginForm onLoggedIn={goBack} askMe={!safeReturnPath(redirect).startsWith('/invitations/')} />
-        <Button asChild variant="link" className="self-center px-0">
-          <Link to="/register">{t('loginScreen.register')}</Link>
-        </Button>
-      </CardContent>
-    </Card>
+    <>
+      <h1 className="sr-only">{t('loginScreen.title')}</h1>
+      {/* A login on the way back to an invitation does not ask GET /me, which would give the invitee a
+          workspace of his own; the page of the invitation makes the first request (the acceptance). */}
+      <LoginForm onLoggedIn={goBack} askMe={!safeReturnPath(redirect).startsWith('/invitations/')} />
+    </>
   );
 }

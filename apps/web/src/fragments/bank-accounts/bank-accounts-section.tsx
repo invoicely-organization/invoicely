@@ -13,10 +13,6 @@ import { bankAccountKeys, useBankAccounts, type BankAccount } from '../../servic
 import { removeBankAccount, updateBankAccount } from '../../services/generated';
 import type { BankAccountModalProps } from './bank-account-form';
 
-// The anchor of the section: the row „Банкови сметки“ of „Още“ leads to /c/{companyId}#bank-accounts; the
-// section has no address of its own.
-export const BANK_ACCOUNTS_ANCHOR = 'bank-accounts';
-
 // The modal of a bank account with its form, asked at the first opening.
 const LazyBankAccountModal = lazyModal<BankAccountModalProps>(
   () => import('./bank-account-form').then((m) => m.BankAccountModal),
@@ -27,9 +23,10 @@ interface BankAccountsSectionProps {
   readonly companyId: string;
 }
 
-// „Банкови сметки“ on the card of a company: the title with „Добави сметка“ on its right, then
+// The accounts of „Банкови сметки“ (/c/$companyId/bank-accounts): the title „Сметките във фактурите“ with „Добави сметка“ on its right, then
 // every account, the oldest first, with „Промени“, „Направи по подразбиране“ (not on the default) and „Махни“; the four
-// states of a list (loading, error, empty, rows). The list is white rows on the grey canvas, as the lists of „Екип“.
+// states of a list (loading, error, empty, rows). The list is white rows on the grey canvas, as the other lists of the
+// app.
 export function BankAccountsSection({ companyId }: BankAccountsSectionProps) {
   const accounts = useBankAccounts(companyId);
   // A refresh in the background that fails keeps the list already shown: the error is for a first load.
@@ -43,7 +40,7 @@ export function BankAccountsSection({ companyId }: BankAccountsSectionProps) {
         : { kind: 'data' };
 
   return (
-    <Section id={BANK_ACCOUNTS_ANCHOR} title={t('companyCard.bankAccounts')} state={state} action={<BankAccountModalButton companyId={companyId} />}>
+    <Section title={t('companyCard.bankAccounts')} state={state} action={<BankAccountModalButton companyId={companyId} />}>
       <ul className="flex flex-col divide-y overflow-hidden rounded-3xl bg-card">
         {accounts.data?.items.map((account) => (
           <BankAccountRow key={account.id} companyId={companyId} account={account} />
@@ -59,8 +56,7 @@ interface AccountProps {
 }
 
 // One bank account: the IBAN in groups of four, under it the bank and the currency, muted, the chip „по
-// подразбиране“ on the default, and the actions. The row of the lists of the app: white on the grey canvas (the list of
-// „Екип“).
+// подразбиране“ on the default, and the actions. The row of the lists of the app: white on the grey canvas.
 function BankAccountRow({ companyId, account }: AccountProps) {
   return (
     <li className="flex flex-wrap items-center gap-3 px-card py-4">
