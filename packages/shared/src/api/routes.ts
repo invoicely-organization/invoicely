@@ -11,16 +11,15 @@ import { getJob } from './jobs.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import {
   createIssuedInvoice,
-  getIssuedInvoice,
   getIssuedInvoicePdf,
   issueInvoice,
-  listIssuedInvoices,
   previewIssuedInvoice,
   updateIssuedInvoice,
 } from './issued-invoices.ts';
 import { getFileDownloadUrl, listVatTreatments } from './reference.ts';
 import { lookupEik } from './registry.ts';
 import type { ApiRoute } from './route.ts';
+import { getSalesDocument, listSalesDocuments, setSalesDocumentPayment, voidSalesNumber } from './sales-documents.ts';
 import {
   acceptInvitation,
   cancelInvitation,
@@ -77,12 +76,16 @@ export const routes: readonly ApiRoute[] = [
   updateCounterparty,
   checkCounterpartyVies,
   lookupEik,
-  // The sales invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF. The preview before
+  // The sales documents: the register, „Анулирай номера“, one document and its payment. The void number before
+  // {documentId}, so a router that matches in order does not read "void-number" as an id.
+  listSalesDocuments,
+  voidSalesNumber,
+  getSalesDocument,
+  setSalesDocumentPayment,
+  // The draft of a sales invoice: a new one, the preview of the sums, a change, „Издай“ and the PDF. The preview before
   // {invoiceId}, so a router that matches in order does not read "preview" as an id.
-  listIssuedInvoices,
   createIssuedInvoice,
   previewIssuedInvoice,
-  getIssuedInvoice,
   updateIssuedInvoice,
   issueInvoice,
   getIssuedInvoicePdf,

@@ -6,6 +6,7 @@ import { filesHandlers } from './files.mocks';
 import { issuedInvoicesHandlers } from './issued-invoices.mocks';
 import { productsHandlers } from './products';
 import { registryHandlers } from './registry.mocks';
+import { salesDocumentsHandlers } from './sales-documents.mocks';
 import { peopleHandlers } from './people.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
 import { workspacesHandlers } from './workspaces.mocks';
@@ -25,6 +26,7 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   people: peopleHandlers,
   companies: companiesHandlers,
   'issued-invoices': issuedInvoicesHandlers,
+  'sales-documents': salesDocumentsHandlers,
 };
 
 // The common list: the handlers of every resource, for the Vitest server and the browser worker.

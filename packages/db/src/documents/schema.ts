@@ -140,6 +140,13 @@ export const documents = app.table(
     // The text printed on an issued document, and the bank account it is paid to.
     note: text('note'),
     bankAccountId: uuid('bank_account_id'),
+    // The day a person marked the issued document paid; none for an unpaid one. What is settled in money
+    // (`settled_doc_cents`) is of the sector of the payments.
+    paidOn: date('paid_on', { mode: 'string' }),
+    // Why, when and by whom a document the company issues was made void.
+    voidReason: text('void_reason'),
+    voidedAt: timestamp('voided_at', { withTimezone: true }),
+    voidedBy: uuid('voided_by'),
   },
   (t) => [
     // The key the lines, the issued numbers and other documents point to (ADR-0005).
@@ -162,6 +169,13 @@ export const documents = app.table(
       sql`(${sql.identifier(t.issuedAt.name)} is null and ${sql.identifier(t.issuedBy.name)} is null) or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.issueDate.name)} is not null and ${sql.identifier(t.taxEventDate.name)} is not null and ${sql.identifier(t.issuedBy.name)} is not null and ${sql.identifier(t.counterpartySnapshot.name)} is not null and ${sql.identifier(t.issuerSnapshot.name)} is not null)`,
     ),
     check('documents_draft_check', sql`${sql.identifier(t.status.name)} <> 'draft' or ${sql.identifier(t.issuedAt.name)} is null`),
+    // Only an issued document is paid.
+    check('documents_paid_on_check', sql`${sql.identifier(t.paidOn.name)} is null or ${sql.identifier(t.issuedAt.name)} is not null`),
+    // A void document the company issues has its reason, when and by whom; no other document has them.
+    check(
+      'documents_void_check',
+      sql`(${sql.identifier(t.source.name)} = 'issued' and ${sql.identifier(t.status.name)} = 'void') = (${sql.identifier(t.voidReason.name)} is not null and ${sql.identifier(t.voidedAt.name)} is not null and ${sql.identifier(t.voidedBy.name)} is not null)`,
+    ),
     // A document the company issues has its number of 10 digits from its draft on (ADR-0001), once in its sequence,
     // the drafts too: the invoices and the notes are one sequence, the proformas another.
     check('documents_issued_number_check', sql`${sql.identifier(t.source.name)} <> 'issued' or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.number.name)} ~ '^[0-9]{10}$')`),

@@ -24,6 +24,10 @@ export interface IssuedDocumentRow {
   readonly issueDate: string;
   readonly taxEventDate: string;
   readonly dueDate: string | null;
+  // The day the document was marked paid; null for an unpaid one.
+  readonly paidOn: string | null;
+  // Why a void document is void; null for every other one.
+  readonly voidReason: string | null;
   readonly bankAccountId: string | null;
   readonly note: string | null;
   readonly netCents: number;
@@ -43,7 +47,7 @@ export interface IssuedDocumentRow {
 const COLUMNS = `d.id::text as id, d.kind, d.status, d.number,
     d.counterparty_id::text as "counterpartyId",
     d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.due_date::text as "dueDate",
-    d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
+    d.paid_on::text as "paidOn", d.void_reason as "voidReason", d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
     d.vat_cents::float8 as "vatCents", d.gross_cents::float8 as "grossCents", d.vat_period as "vatPeriod",
     d.issued_at as "issuedAt", d.issued_by::text as "issuedById",
     (select coalesce(nullif(u.full_name, ''), u.email) from app.users u where u.id = d.issued_by) as "issuedByName",
@@ -277,89 +281,137 @@ export async function setPdfFile(tx: SystemCompanyTx, documentId: string, fileId
   return rows.length === 1;
 }
 
-export interface IssuedDocumentsFilter {
-  readonly kind: DocumentKind;
-  // 'draft', 'issued' (issued and not void) or 'void'; null for all.
-  readonly status: 'draft' | 'issued' | 'void' | null;
-  // In small letters; matches the number or the name of the counterparty. Empty for all.
-  readonly q: string;
-  readonly from: string | null;
-  readonly to: string | null;
+// „Платена“ and „Неплатена“ of an issued document that is not void: the day it was paid, or none. False when the
+// company has no such document.
+export async function setPaidOn(tx: CompanyTx, id: string, paidOn: string | null, at: Date): Promise<boolean> {
+  const rows = await tx.query<{ id: string }>(
+    `update app.documents d set paid_on = $3, updated_at = $4, version = d.version + 1
+      where ${OURS} and d.id = $2 and d.issued_at is not null and d.status <> 'void'
+      returning d.id::text as id`,
+    [tx.companyId, id, paidOn, at],
+  );
+  return rows.length === 1;
 }
 
-export interface IssuedDocumentListRow {
+// The void invoice that fills a gap of the sequence (ADR-0001): its number and its reason, no counterparty, no lines
+// and no sums. It was never issued, so it has no snapshots and no PDF.
+export interface VoidedNumberFields {
   readonly id: string;
+  readonly kind: DocumentKind;
+  readonly docTypeCode: string | null;
+  readonly number: string;
+  readonly issueDate: string;
+  readonly voidReason: string;
+  readonly at: Date;
+}
+
+export async function insertVoidedNumber(tx: CompanyTx, document: VoidedNumberFields): Promise<void> {
+  await tx.query(
+    `insert into app.documents
+       (id, created_at, created_by, updated_at, company_id, direction, kind, doc_type_code, status, source,
+        totals_source, issue_date, tax_event_date, net_cents, vat_cents, gross_cents, net_eur_cents, vat_eur_cents,
+        gross_eur_cents, number, void_reason, voided_at, voided_by)
+     values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, 'void', 'issued', 'lines', $7, $7, 0, 0, 0, 0, 0, 0, $8, $9, $2, $3)`,
+    [document.id, document.at, tx.userId, tx.companyId, document.kind, document.docTypeCode, document.issueDate, document.number, document.voidReason],
+  );
+}
+
+// What the register of the sales documents is asked for: the kinds (null for all), one state (null for all;
+// „Неплатени“ are the issued ones without a day of payment) and a text in small letters that is in the number or in
+// the name of the counterparty (empty for all).
+export interface SalesDocumentsFilter {
+  readonly kinds: readonly DocumentKind[] | null;
+  readonly state: 'unpaid' | 'draft' | 'voided' | null;
+  readonly q: string;
+}
+
+export interface SalesDocumentListRow {
+  readonly id: string;
+  readonly kind: DocumentKind;
+  // Of the database: draft, ready, posted, exported or void.
   readonly status: string;
   readonly number: string;
   readonly issueDate: string;
+  readonly dueDate: string | null;
+  readonly paidOn: string | null;
   readonly counterpartyName: string | null;
-  readonly counterpartyVatNumber: string | null;
-  readonly netCents: number;
-  readonly vatCents: number;
+  readonly currency: string;
   readonly grossCents: number;
+  // The next number above it that a document of the sequence of the invoices carries, the drafts too; null for the
+  // largest one and for a proforma, which has no gaps.
+  readonly numberAbove: string | null;
 }
 
 // The documents of the filter with the name of their counterparty: of the snapshot for an issued one, as it is now
-// for a draft. $2 kind, $3 status, $4 q, $5 from, $6 to.
-const FILTERED = `select d.*, coalesce(d.counterparty_snapshot ->> 'name', c.name) as counterparty_name,
-         coalesce(d.counterparty_snapshot ->> 'vatNumber', c.vat_number) as counterparty_vat_number
+// for a draft. $2 kinds, $3 state, $4 q.
+const FILTERED = `select d.*, coalesce(d.counterparty_snapshot ->> 'name', c.name) as counterparty_name
     from app.documents d
     left join app.counterparties c on c.company_id = d.company_id and c.id = d.counterparty_id
-   where ${OURS} and d.kind = $2
+   where ${OURS}
+     and ($2::text[] is null or d.kind = any($2::text[]))
      and ($3::text is null
           or ($3 = 'draft' and d.status = '${DRAFT}')
-          or ($3 = 'void' and d.status = 'void')
-          or ($3 = 'issued' and d.status not in ('${DRAFT}', 'void')))
+          or ($3 = 'voided' and d.status = 'void')
+          or ($3 = 'unpaid' and d.status not in ('${DRAFT}', 'void') and d.paid_on is null))
      and ($4 = '' or strpos(d.number, $4) > 0
-          or strpos(lower(coalesce(d.counterparty_snapshot ->> 'name', c.name, '') collate app.bg), $4) > 0)
-     and ($5::date is null or d.issue_date >= $5::date)
-     and ($6::date is null or d.issue_date <= $6::date)`;
+          or strpos(lower(coalesce(d.counterparty_snapshot ->> 'name', c.name, '') collate app.bg), $4) > 0)`;
 
-function filterValues(tx: CompanyTx, filter: IssuedDocumentsFilter): unknown[] {
-  return [tx.companyId, filter.kind, filter.status, filter.q, filter.from, filter.to];
+function filterValues(tx: CompanyTx, filter: SalesDocumentsFilter): unknown[] {
+  return [tx.companyId, filter.kinds, filter.state, filter.q];
 }
 
-// One page of the list, after the document `afterId`, the last one of the page before: the drafts first, then the
-// issued ones, each by number, the largest first. An id is a UUID v7, so it grows with the time.
-export async function listIssuedDocuments(
+// One page of the register, after the document `afterId`, the last one of the page before: from the newest date of
+// issue down, in a day from the largest number down. An id is a UUID v7, so it grows with the time.
+export async function listSalesDocuments(
   tx: CompanyTx,
-  filter: IssuedDocumentsFilter,
+  filter: SalesDocumentsFilter,
   page: { readonly afterId: string | null; readonly limit: number },
-): Promise<IssuedDocumentListRow[]> {
-  return tx.query<IssuedDocumentListRow>(
-    `with filtered as (${FILTERED}),
-          keyed as (select f.*, (f.status <> '${DRAFT}') as is_issued, f.number as number_key from filtered f)
-     select k.id::text as id, k.status, k.number, k.issue_date::text as "issueDate",
-            k.counterparty_name as "counterpartyName", k.counterparty_vat_number as "counterpartyVatNumber",
-            k.net_cents::float8 as "netCents", k.vat_cents::float8 as "vatCents", k.gross_cents::float8 as "grossCents"
-       from keyed k
-      where $7::uuid is null or exists (
-              select 1 from keyed l
-               where l.id = $7::uuid
-                 and (k.is_issued, l.number_key, l.id) > (l.is_issued, k.number_key, k.id))
-      order by k.is_issued, k.number_key desc, k.id desc
-      limit $8`,
+): Promise<SalesDocumentListRow[]> {
+  return tx.query<SalesDocumentListRow>(
+    `with filtered as (${FILTERED})
+     select f.id::text as id, f.kind, f.status, f.number, f.issue_date::text as "issueDate", f.due_date::text as "dueDate",
+            f.paid_on::text as "paidOn", f.counterparty_name as "counterpartyName", f.currency,
+            f.gross_cents::float8 as "grossCents",
+            case when f.kind <> 'proforma' then
+              (select min(n.number) from app.documents n
+                where n.company_id = f.company_id and n.direction = 'outgoing' and n.source = 'issued'
+                  and n.kind <> 'proforma' and n.number > f.number)
+            end as "numberAbove"
+       from filtered f
+      where $5::uuid is null or exists (
+              select 1 from filtered l
+               where l.id = $5::uuid and (l.issue_date, l.number, l.id) > (f.issue_date, f.number, f.id))
+      order by f.issue_date desc, f.number desc, f.id desc
+      limit $6`,
     [...filterValues(tx, filter), page.afterId, page.limit],
   );
 }
 
-export interface IssuedDocumentsTotals {
-  readonly count: number;
-  readonly netCents: number;
-  readonly vatCents: number;
-  readonly grossCents: number;
+// The sum in euro of the documents of the filter of one month, one kind and one status.
+export interface SalesMonthSumRow {
+  readonly month: string;
+  readonly kind: DocumentKind;
+  readonly status: string;
+  readonly grossEurCents: number;
 }
 
-// The sums of the issued documents of the whole filter, without the drafts and the void ones („Общо“).
-export async function totalsOfIssuedDocuments(tx: CompanyTx, filter: IssuedDocumentsFilter): Promise<IssuedDocumentsTotals> {
-  const rows = await tx.query<IssuedDocumentsTotals>(
+// The sums of the whole filter in the months `months` ('YYYY-MM'), not of the rows of a page.
+export async function sumSalesDocumentsByMonth(tx: CompanyTx, filter: SalesDocumentsFilter, months: readonly string[]): Promise<SalesMonthSumRow[]> {
+  if (months.length === 0) return [];
+  return tx.query<SalesMonthSumRow>(
     `with filtered as (${FILTERED})
-     select count(*)::int as count, coalesce(sum(f.net_cents), 0)::float8 as "netCents",
-            coalesce(sum(f.vat_cents), 0)::float8 as "vatCents", coalesce(sum(f.gross_cents), 0)::float8 as "grossCents"
-       from filtered f where f.status not in ('${DRAFT}', 'void')`,
-    filterValues(tx, filter),
+     select to_char(f.issue_date, 'YYYY-MM') as month, f.kind, f.status, sum(f.gross_eur_cents)::float8 as "grossEurCents"
+       from filtered f
+      where to_char(f.issue_date, 'YYYY-MM') = any($5::text[])
+      group by 1, 2, 3`,
+    [...filterValues(tx, filter), months],
   );
-  return rows[0] ?? { count: 0, netCents: 0, vatCents: 0, grossCents: 0 };
+}
+
+// How many documents the company issues, the drafts and the void ones too, whatever the filter.
+export async function countSalesDocuments(tx: CompanyTx): Promise<number> {
+  const rows = await tx.query<{ count: number }>(`select count(*)::int as count from app.documents d where ${OURS}`, [tx.companyId]);
+  return rows[0]?.count ?? 0;
 }
 
 // A number of a sequence with the date of issue of its document.

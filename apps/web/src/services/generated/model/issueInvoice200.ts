@@ -8,7 +8,9 @@
 import type { IssueInvoice200Counterparty } from './issueInvoice200Counterparty.ts';
 import type { IssueInvoice200IssuedBy } from './issueInvoice200IssuedBy.ts';
 import type { IssueInvoice200Issuer } from './issueInvoice200Issuer.ts';
+import type { IssueInvoice200Kind } from './issueInvoice200Kind.ts';
 import type { IssueInvoice200LinesItem } from './issueInvoice200LinesItem.ts';
+import type { IssueInvoice200State } from './issueInvoice200State.ts';
 import type { IssueInvoice200Status } from './issueInvoice200Status.ts';
 import type { IssueInvoice200Totals } from './issueInvoice200Totals.ts';
 import type { IssueInvoice200VatBreakdownItem } from './issueInvoice200VatBreakdownItem.ts';
@@ -17,7 +19,9 @@ import type { IssueInvoice200WarningsItem } from './issueInvoice200WarningsItem.
 export type IssueInvoice200 = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
+  kind: IssueInvoice200Kind;
   status: IssueInvoice200Status;
+  state: IssueInvoice200State;
   /** @pattern ^\d{10}$ */
   number: string;
   startsSequence: boolean;
@@ -29,6 +33,9 @@ export type IssueInvoice200 = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   taxEventDate: string;
   dueDate: string | null;
+  paidOn: string | null;
+  /** @nullable */
+  voidReason: string | null;
   currency: 'EUR';
   bankAccountId: string | null;
   /** @nullable */

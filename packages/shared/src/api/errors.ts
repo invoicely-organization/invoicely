@@ -70,6 +70,8 @@ export const ERROR_CODES = [
   'INVOICE_DATE_OUT_OF_ORDER',
   'COUNTERPARTY_DATA_MISSING',
   'ISSUER_DATA_MISSING',
+  // „Анулирай номера“ for a number that is not a gap of the sequence of the invoices.
+  'NUMBER_NOT_A_GAP',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -115,6 +117,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   INVOICE_DATE_OUT_OF_ORDER: 422,
   COUNTERPARTY_DATA_MISSING: 422,
   ISSUER_DATA_MISSING: 422,
+  NUMBER_NOT_A_GAP: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,

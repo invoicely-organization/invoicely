@@ -8,7 +8,9 @@
 import type { UpdateIssuedInvoice200Counterparty } from './updateIssuedInvoice200Counterparty.ts';
 import type { UpdateIssuedInvoice200IssuedBy } from './updateIssuedInvoice200IssuedBy.ts';
 import type { UpdateIssuedInvoice200Issuer } from './updateIssuedInvoice200Issuer.ts';
+import type { UpdateIssuedInvoice200Kind } from './updateIssuedInvoice200Kind.ts';
 import type { UpdateIssuedInvoice200LinesItem } from './updateIssuedInvoice200LinesItem.ts';
+import type { UpdateIssuedInvoice200State } from './updateIssuedInvoice200State.ts';
 import type { UpdateIssuedInvoice200Status } from './updateIssuedInvoice200Status.ts';
 import type { UpdateIssuedInvoice200Totals } from './updateIssuedInvoice200Totals.ts';
 import type { UpdateIssuedInvoice200VatBreakdownItem } from './updateIssuedInvoice200VatBreakdownItem.ts';
@@ -17,7 +19,9 @@ import type { UpdateIssuedInvoice200WarningsItem } from './updateIssuedInvoice20
 export type UpdateIssuedInvoice200 = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
+  kind: UpdateIssuedInvoice200Kind;
   status: UpdateIssuedInvoice200Status;
+  state: UpdateIssuedInvoice200State;
   /** @pattern ^\d{10}$ */
   number: string;
   startsSequence: boolean;
@@ -29,6 +33,9 @@ export type UpdateIssuedInvoice200 = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   taxEventDate: string;
   dueDate: string | null;
+  paidOn: string | null;
+  /** @nullable */
+  voidReason: string | null;
   currency: 'EUR';
   bankAccountId: string | null;
   /** @nullable */

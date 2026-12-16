@@ -17,7 +17,8 @@ import type { BankAccount } from '../../services/bank-accounts';
 import type { EikFound } from '../../services/companies';
 import { useCounterparty, type CounterpartyType } from '../../services/counterparties';
 import { issueInvoice, updateIssuedInvoice } from '../../services/generated';
-import { keepIssuedInvoice, readInvoiceSums, useInvoiceSums, type InvoiceDraft, type IssuedInvoice } from '../../services/issued-invoices';
+import { readInvoiceSums, useInvoiceSums, type InvoiceDraft } from '../../services/issued-invoices';
+import { keepSalesDocument, type SalesDocument } from '../../services/sales-documents';
 import { refreshProducts } from '../../services/products';
 import { useIntent } from '../../services/use-intent';
 import { useVatTreatments, type VatTreatment } from '../../services/vat-treatments';
@@ -62,7 +63,7 @@ interface InvoiceFormProps {
   readonly companyId: string;
   readonly initial: InvoiceValues;
   /** The draft the form opens: „Нова фактура“ makes it first, so it has its number. */
-  readonly invoice: IssuedInvoice;
+  readonly invoice: SalesDocument;
   /** The bank accounts of the company in the currency of the invoice. */
   readonly bankAccounts: readonly BankAccount[];
   /** What an invoice may carry on the date the form opens with. */
@@ -151,7 +152,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     const bodyText = textOf(body);
     if (saved.text === bodyText) return saved;
     const answer = await updateIssuedInvoice(companyId, saved.id, { ...body, version: saved.version });
-    keepIssuedInvoice(queryClient, companyId, answer);
+    keepSalesDocument(queryClient, companyId, answer);
     const next = { id: answer.id, version: answer.version, text: bodyText };
     flushSync(() => {
       setSaved(next);
@@ -186,7 +187,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
     }
     if (code === 'ALREADY_ISSUED') {
       return (
-        <Link to="/c/$companyId/sales/invoices/$invoiceId" params={{ companyId, invoiceId: saved.id }} className={className}>
+        <Link to="/c/$companyId/sales" params={{ companyId }} search={{ doc: saved.id }} className={className}>
           {t('invoices.openIssued')}
         </Link>
       );
@@ -314,9 +315,9 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
       const { id, version } = await persist(draftOf({ ...values, counterparty: party.counterparty, lines }));
       const issued = await issueInvoice(companyId, id, { version }, { 'Idempotency-Key': issueIntent.key });
       issueIntent.complete();
-      keepIssuedInvoice(queryClient, companyId, issued);
+      keepSalesDocument(queryClient, companyId, issued);
       toast.success(t('invoices.issuedToast', { number: issued.number }));
-      await navigate({ to: '/c/$companyId/sales/invoices/$invoiceId', params: { companyId, invoiceId: issued.id } });
+      await navigate({ to: '/c/$companyId/sales', params: { companyId }, search: { doc: issued.id } });
     });
   }
 

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { changeNumber, issueDateRefusal, nextNumber, startsSequence } from '@invoicely/domain/numbering';
+import { rowStateOf } from '@invoicely/domain/register';
 import {
   invoiceAccountingPeriod,
   invoiceTotals,
@@ -17,15 +18,12 @@ import {
   INVOICE_CURRENCY,
   INVOICE_NOT_FOUND_MESSAGE,
   INVOICE_VERSION_CONFLICT_MESSAGE,
-  ISSUED_INVOICES_PAGE_SIZE,
   type InvoicePreview,
   type InvoiceVatRow,
   type InvoiceWarning,
   type IssueInvoice,
   type IssuedInvoice,
-  type IssuedInvoiceListItem,
   type IssuedInvoicePdf,
-  type IssuedInvoicesQuery,
   type PreviewIssuedInvoice,
   NO_SUCH_BANK_ACCOUNT_MESSAGE,
   NO_SUCH_COUNTERPARTY_MESSAGE,
@@ -51,7 +49,7 @@ import { type CompanyTx, Database, type SystemCompanyTx, uuidV7 } from '../../co
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { type DocumentPdfData, Jobs } from '../../common/jobs/index.js';
-import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
+import { validationFailedOf } from '../../common/validation/index.js';
 import { companiesQueries } from '../companies/index.js';
 import { counterpartiesQueries } from '../counterparties/index.js';
 import { type IssuedDocument, type IssuedDraft, IssuedDocumentsService, documentsQueries } from '../documents/index.js';
@@ -92,7 +90,7 @@ function alreadyIssued(document: IssuedDocument): AppError {
 }
 
 // The status of the contract: the database keeps an issued document as ready, posted or exported.
-function statusOf(status: string): IssuedInvoice['status'] {
+export function statusOf(status: string): IssuedInvoice['status'] {
   if (status === 'draft' || status === 'void') return status;
   return 'issued';
 }
@@ -124,7 +122,7 @@ function inputOf(document: IssuedDocument): SaveIssuedInvoice {
   };
 }
 
-// The issued invoices of a company: a draft, „Издай“ and the PDF. The rows are `documents` and
+// The sales invoices of a company: a draft, „Издай“ and the PDF; the register and the payment are SalesDocumentsService. The rows are `documents` and
 // `document_lines` of module documents, written through IssuedDocumentsService; the numbers are of this module. The
 // sums are made here, from the lines, by packages/domain; the web only shows them.
 @Injectable()
@@ -136,33 +134,6 @@ export class IssuedInvoicesService {
     private readonly documents: IssuedDocumentsService,
     private readonly files: FilesService,
   ) {}
-
-  // GET /companies/{companyId}/issued-invoices: the drafts first, then the issued ones by number, the largest
-  // first, 100 a page; `totals` are the sums of the issued invoices of the whole filter.
-  async list(
-    user: AuthUser,
-    companyId: string,
-    query: IssuedInvoicesQuery,
-  ): Promise<{ items: IssuedInvoiceListItem[]; nextCursor: string | null; totals: documentsQueries.IssuedDocumentsTotals }> {
-    const afterId = afterIdOfCursor(query.cursor);
-    const filter: documentsQueries.IssuedDocumentsFilter = {
-      kind: KIND,
-      status: query.status ?? null,
-      q: (query.q ?? '').toLocaleLowerCase('bg'),
-      from: query.from ?? null,
-      to: query.to ?? null,
-    };
-    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
-      const rows = await documentsQueries.listIssuedDocuments(tx, filter, { afterId, limit: ISSUED_INVOICES_PAGE_SIZE + 1 });
-      const items = rows.slice(0, ISSUED_INVOICES_PAGE_SIZE).map((row) => ({ ...row, status: statusOf(row.status) }));
-      const last = items.at(-1);
-      return {
-        items,
-        nextCursor: rows.length > ISSUED_INVOICES_PAGE_SIZE && last !== undefined ? last.id : null,
-        totals: await documentsQueries.issuedDocumentsTotals(tx, filter),
-      };
-    });
-  }
 
   // POST /companies/{companyId}/issued-invoices/preview: the sums of the form, nothing is written.
   async preview(user: AuthUser, companyId: string, input: PreviewIssuedInvoice): Promise<InvoicePreview> {
@@ -191,10 +162,6 @@ export class IssuedInvoicesService {
         return this.view(tx, await this.found(tx, id));
       }),
     );
-  }
-
-  async get(user: AuthUser, companyId: string, id: string): Promise<IssuedInvoice> {
-    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => this.view(tx, await this.found(tx, id)));
   }
 
   // PATCH /companies/{companyId}/issued-invoices/{invoiceId} with the version the user saw: the whole
@@ -529,8 +496,9 @@ export class IssuedInvoicesService {
     return rows;
   }
 
-  // The invoice of an answer. The two sides of a draft are as they are now; of an issued invoice, its snapshots.
-  private async view(tx: CompanyTx, document: IssuedDocument): Promise<IssuedInvoice> {
+  // The document of an answer. The two sides of a draft, and of a void number that was never issued, are as they are
+  // now; of an issued document, its snapshots.
+  async view(tx: CompanyTx, document: IssuedDocument): Promise<IssuedInvoice> {
     const issued = document.issuedAt !== null;
     const draft = document.status === 'draft';
     const counterparty = issued
@@ -541,9 +509,12 @@ export class IssuedInvoicesService {
     const issuer = issued
       ? issuerSnapshotSchema.parse(document.issuerSnapshot)
       : await this.issuerSnapshot(tx, document.bankAccountId, false);
+    const status = statusOf(document.status);
     return {
       id: document.id,
-      status: statusOf(document.status),
+      kind: document.kind,
+      status,
+      state: rowStateOf({ kind: document.kind, status, dueDate: document.dueDate, paidOn: document.paidOn }, sofiaDate(this.clock.now())),
       number: document.number,
       startsSequence: draft && startsSequence(document.number, (await this.numbers(tx, null, document.id)).map((other) => other.number)),
       counterpartyId: document.counterpartyId,
@@ -552,6 +523,8 @@ export class IssuedInvoicesService {
       issueDate: document.issueDate,
       taxEventDate: document.taxEventDate,
       dueDate: document.dueDate,
+      paidOn: document.paidOn,
+      voidReason: document.voidReason,
       currency: INVOICE_CURRENCY,
       bankAccountId: document.bankAccountId,
       note: document.note,

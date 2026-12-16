@@ -9,7 +9,7 @@ import { useInvoiceFormData } from '../../fragments/invoices/use-invoice-form';
 import { todaySofia } from '../../helpers/date';
 import { t } from '../../i18n/t';
 import { createIssuedInvoice } from '../../services/generated';
-import { keepIssuedInvoice } from '../../services/issued-invoices';
+import { keepSalesDocument } from '../../services/sales-documents';
 
 interface InvoiceNewScreenProps {
   readonly companyId: string;
@@ -35,7 +35,7 @@ export function InvoiceNewScreen({ companyId }: InvoiceNewScreenProps) {
     const account = accounts.find((a) => a.isDefault) ?? accounts[0];
     createIssuedInvoice(companyId, newDraftOf(todaySofia(), account?.id ?? null), { 'Idempotency-Key': key.current })
       .then((draft) => {
-        keepIssuedInvoice(queryClient, companyId, draft);
+        keepSalesDocument(queryClient, companyId, draft);
         return navigate({ to: '/c/$companyId/sales/invoices/$invoiceId/edit', params: { companyId, invoiceId: draft.id }, replace: true });
       })
       .catch(() => {

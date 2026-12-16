@@ -8,7 +8,9 @@
 import type { CreateIssuedInvoice201Counterparty } from './createIssuedInvoice201Counterparty.ts';
 import type { CreateIssuedInvoice201IssuedBy } from './createIssuedInvoice201IssuedBy.ts';
 import type { CreateIssuedInvoice201Issuer } from './createIssuedInvoice201Issuer.ts';
+import type { CreateIssuedInvoice201Kind } from './createIssuedInvoice201Kind.ts';
 import type { CreateIssuedInvoice201LinesItem } from './createIssuedInvoice201LinesItem.ts';
+import type { CreateIssuedInvoice201State } from './createIssuedInvoice201State.ts';
 import type { CreateIssuedInvoice201Status } from './createIssuedInvoice201Status.ts';
 import type { CreateIssuedInvoice201Totals } from './createIssuedInvoice201Totals.ts';
 import type { CreateIssuedInvoice201VatBreakdownItem } from './createIssuedInvoice201VatBreakdownItem.ts';
@@ -17,7 +19,9 @@ import type { CreateIssuedInvoice201WarningsItem } from './createIssuedInvoice20
 export type CreateIssuedInvoice201 = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
+  kind: CreateIssuedInvoice201Kind;
   status: CreateIssuedInvoice201Status;
+  state: CreateIssuedInvoice201State;
   /** @pattern ^\d{10}$ */
   number: string;
   startsSequence: boolean;
@@ -29,6 +33,9 @@ export type CreateIssuedInvoice201 = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   taxEventDate: string;
   dueDate: string | null;
+  paidOn: string | null;
+  /** @nullable */
+  voidReason: string | null;
   currency: 'EUR';
   bankAccountId: string | null;
   /** @nullable */

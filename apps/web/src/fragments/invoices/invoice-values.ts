@@ -8,9 +8,10 @@ import {
 } from '@invoicely/shared';
 import type { StatusTone } from '../../components/status-badge';
 import { unitPriceWithCents } from '../../helpers/money';
-import { t } from '../../i18n/t';
+import { t, type TextKey } from '../../i18n/t';
 import type { CounterpartyType } from '../../services/counterparties';
-import type { InvoiceDraft, InvoiceSums, IssuedInvoice, IssuedInvoiceRow } from '../../services/issued-invoices';
+import type { InvoiceDraft, InvoiceSums } from '../../services/issued-invoices';
+import type { SalesDocument, SalesDocumentState } from '../../services/sales-documents';
 import type { Product, ProductKind } from '../../services/products';
 import type { VatTreatment } from '../../services/vat-treatments';
 import type { PickedCounterparty } from '../counterparties/counterparty-picker';
@@ -95,7 +96,7 @@ export function newDraftOf(today: string, bankAccountId: string | null): Invoice
  * A saved draft as the values of the form; `products` are the products of its lines, by id. A draft without lines opens
  * with one empty line with `lineTreatment`.
  */
-export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<string, Product>, lineTreatment: string): InvoiceValues {
+export function valuesOfInvoice(invoice: SalesDocument, products: ReadonlyMap<string, Product>, lineTreatment: string): InvoiceValues {
   const { counterparty, counterpartyId } = invoice;
   return {
     counterparty:
@@ -187,7 +188,7 @@ export function previewDraftOf(draft: InvoiceDraft): InvoiceDraft {
  * Whether „Ако си издавал в друга програма, смени го на следващия номер“ stands under „Фактура №“: the draft is the
  * first document of an empty sequence and the first number is still written in it.
  */
-export function showsFirstNumberHint(invoice: Pick<IssuedInvoice, 'number' | 'startsSequence'>, typed: string): boolean {
+export function showsFirstNumberHint(invoice: Pick<SalesDocument, 'number' | 'startsSequence'>, typed: string): boolean {
   return invoice.startsSequence && typed.trim() === invoice.number;
 }
 
@@ -274,9 +275,37 @@ export function groundsOf(vatBreakdown: InvoiceSums['vatBreakdown']): readonly s
   return [...new Set(vatBreakdown.flatMap((row) => (row.legalBasis === null ? [] : [row.legalBasis])))];
 }
 
-const TONE: Readonly<Record<IssuedInvoiceRow['status'], StatusTone>> = { draft: 'neutral', issued: 'success', void: 'error' };
+const TONE: Readonly<Record<SalesDocumentState, StatusTone>> = { draft: 'neutral', unpaid: 'warning', overdue: 'error', paid: 'success', voided: 'error' };
 
-/** The badge of an invoice by its status: „чернова“ grey, „издадена“ green, „анулирана“ red. */
-export function invoiceStatusBadge(status: IssuedInvoiceRow['status']): { readonly tone: StatusTone; readonly label: string } {
-  return { tone: TONE[status], label: t(`invoices.status.${status}`) };
+/** The badge of a sales document by its state: „Чернова“ grey, „Неплатена“ yellow, „Просрочена“ and „Анулирана“ red, „Платена“ green. */
+export function salesStateBadge(state: SalesDocumentState): { readonly tone: StatusTone; readonly label: string } {
+  return { tone: TONE[state], label: t(`sales.state.${state}`) };
+}
+
+const KIND_NAMES: Readonly<Record<string, TextKey>> = {
+  invoice: 'sales.kind.invoice',
+  credit_note: 'sales.kind.credit_note',
+  debit_note: 'sales.kind.debit_note',
+  proforma: 'sales.kind.proforma',
+};
+const KIND_MARKS: Readonly<Record<string, TextKey>> = {
+  credit_note: 'sales.kindMark.credit_note',
+  debit_note: 'sales.kindMark.debit_note',
+  proforma: 'sales.kindMark.proforma',
+};
+
+/** The name of the kind of a sales document: „Фактура“, „Кредитно известие“, „Дебитно известие“, „Проформа“. */
+export function salesKindName(kind: string): string {
+  return t(KIND_NAMES[kind] ?? 'sales.kind.other');
+}
+
+/** The mark after the number of a document that is not an invoice: „КИ“, „ДИ“, „ПФ“; null for an invoice. */
+export function salesKindMark(kind: string): string | null {
+  const key = KIND_MARKS[kind];
+  return key === undefined ? null : t(key);
+}
+
+/** "0000000108" as "108": the number in a row of the register. */
+export function shortNumber(number: string): string {
+  return number.replace(/^0+(?=\d)/, '');
 }

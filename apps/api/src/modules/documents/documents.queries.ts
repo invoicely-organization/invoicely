@@ -13,18 +13,19 @@ import {
 import {
   type DocumentVatTotalRow,
   type IssuedDocumentLineRow,
-  type IssuedDocumentListRow,
   type IssuedDocumentRow,
-  type IssuedDocumentsFilter,
-  type IssuedDocumentsTotals,
+  type SalesDocumentListRow,
+  type SalesDocumentsFilter,
+  type SalesMonthSumRow,
   type SequenceNumberRow,
   type SequenceNumbersQuery,
   findIssuedDocument,
   findLines,
   findVatTotals,
   findSequenceNumbers,
-  listIssuedDocuments as listIssuedDocumentRows,
-  totalsOfIssuedDocuments,
+  countSalesDocuments,
+  listSalesDocuments as listSalesDocumentRows,
+  sumSalesDocumentsByMonth,
 } from './issued-documents.repository.js';
 
 export type {
@@ -32,9 +33,9 @@ export type {
   VatTreatmentVersion,
   DocumentVatTotalRow,
   IssuedDocumentLineRow,
-  IssuedDocumentListRow,
-  IssuedDocumentsFilter,
-  IssuedDocumentsTotals,
+  SalesDocumentListRow,
+  SalesDocumentsFilter,
+  SalesMonthSumRow,
   SequenceNumberRow,
   SequenceNumbersQuery,
 };
@@ -94,19 +95,24 @@ export async function getIssuedDocument(tx: CompanyTx | SystemCompanyTx, id: str
   return { ...row, lines: await findLines(tx, id), vatTotals: await findVatTotals(tx, id) };
 }
 
-// One page of the documents the company issues (the drafts first, then by number, the largest first), after the
-// document `afterId`.
-export function listIssuedDocuments(
+// One page of the register of the sales documents: from the newest date of issue down, in a day from the largest
+// number down, after the document `afterId`.
+export function listSalesDocuments(
   tx: CompanyTx,
-  filter: IssuedDocumentsFilter,
+  filter: SalesDocumentsFilter,
   page: { readonly afterId: string | null; readonly limit: number },
-): Promise<IssuedDocumentListRow[]> {
-  return listIssuedDocumentRows(tx, filter, page);
+): Promise<SalesDocumentListRow[]> {
+  return listSalesDocumentRows(tx, filter, page);
 }
 
-// The sums of the issued documents of the filter, without the drafts and the void ones.
-export function issuedDocumentsTotals(tx: CompanyTx, filter: IssuedDocumentsFilter): Promise<IssuedDocumentsTotals> {
-  return totalsOfIssuedDocuments(tx, filter);
+// The sums in euro of the documents of the whole filter in `months`, by month, kind and status.
+export function salesMonthSums(tx: CompanyTx, filter: SalesDocumentsFilter, months: readonly string[]): Promise<SalesMonthSumRow[]> {
+  return sumSalesDocumentsByMonth(tx, filter, months);
+}
+
+// How many documents the company issues, whatever their status.
+export function salesDocumentCount(tx: CompanyTx): Promise<number> {
+  return countSalesDocuments(tx);
 }
 
 // The numbers of a sequence a rule of the numbering looks at (ADR-0001): see findSequenceNumbers.

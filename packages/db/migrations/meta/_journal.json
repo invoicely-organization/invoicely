@@ -29,6 +29,13 @@
       "when": 1797384561649,
       "tag": "0003_vat_per_treatment",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797385477368,
+      "tag": "0004_paid_on_and_void_reason",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,6 @@
 export { DocumentsModule } from './documents.module.js';
 export { DocumentsService } from './documents.service.js';
 export { IssuedDocumentsService } from './issued-documents.service.js';
-export type { IssuedDraft, IssuedMark } from './issued-documents.service.js';
+export type { IssuedDraft, IssuedMark, VoidedNumber } from './issued-documents.service.js';
 export type { IssuedDocument, SalesTreatmentsFilter, VatTreatmentVersion } from './documents.queries.js';
 export * as documentsQueries from './documents.queries.js';

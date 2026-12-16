@@ -1,17 +1,15 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import {
   type InvoicePreview,
   type IssueInvoice,
   type IssuedInvoice,
   type IssuedInvoicePdf,
-  type IssuedInvoicesQuery,
   type PreviewIssuedInvoice,
   type SaveIssuedInvoice,
   type UpdateIssuedInvoice,
   companyParamsSchema,
   issueInvoiceSchema,
   issuedInvoiceParamsSchema,
-  issuedInvoicesQuerySchema,
   previewIssuedInvoiceSchema,
   saveIssuedInvoiceSchema,
   updateIssuedInvoiceSchema,
@@ -37,15 +35,6 @@ type InvoiceParams = z.infer<typeof issuedInvoiceParamsSchema>;
 export class IssuedInvoicesController {
   constructor(private readonly invoices: IssuedInvoicesService) {}
 
-  @Get(LIST)
-  list(
-    @CurrentUser() user: AuthUser,
-    @Param(new ZodValidationPipe(companyParamsSchema)) params: CompanyParams,
-    @Query(new ZodValidationPipe(issuedInvoicesQuerySchema)) query: IssuedInvoicesQuery,
-  ): ReturnType<IssuedInvoicesService['list']> {
-    return this.invoices.list(user, params.companyId, query);
-  }
-
   @Post(LIST)
   create(
     @CurrentUser() user: AuthUser,
@@ -66,14 +55,6 @@ export class IssuedInvoicesController {
     @Body(new ZodValidationPipe(previewIssuedInvoiceSchema)) body: PreviewIssuedInvoice,
   ): Promise<InvoicePreview> {
     return this.invoices.preview(user, params.companyId, body);
-  }
-
-  @Get(ONE)
-  get(
-    @CurrentUser() user: AuthUser,
-    @Param(new ZodValidationPipe(issuedInvoiceParamsSchema)) params: InvoiceParams,
-  ): Promise<IssuedInvoice> {
-    return this.invoices.get(user, params.companyId, params.invoiceId);
   }
 
   @Patch(ONE)
