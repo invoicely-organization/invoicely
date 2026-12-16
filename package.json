@@ -18,7 +18,7 @@
     "lint:folders": "node scripts/check-fragment-folders.mjs",
     "test": "vitest run",
     "seed:staging": "node tools/staging/seed.mjs",
-    "prototype:razhod": "pnpm --filter @invoicely/web exec vite --mode prototype --open '/c/0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0881/expenses'"
+    "prototype:razhod": "pnpm --filter @invoicely/web exec vite --mode prototype --open '/c/0193d4f1-6a2b-7c3d-8e4f-5a6b7c8d0881/expenses?v=4'"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.0",

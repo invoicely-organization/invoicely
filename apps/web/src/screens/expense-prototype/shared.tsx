@@ -241,12 +241,14 @@ interface PaperProps {
   readonly active?: FieldId | null | undefined;
   /** Every field the scan read is marked and can be clicked (the third variant). */
   readonly marks?: boolean | undefined;
+  /** The tag with what the AI read, on a field with a problem where it differs from the picture. */
+  readonly tags?: boolean | undefined;
   readonly onPick?: ((field: FieldId) => void) | undefined;
 }
 
 // The document as it is printed: the scan reads from here. A field is a <span data-field>, so the variants can light it,
 // cut around it or put an editor at it.
-function Paper({ e, active, marks = false, onPick }: PaperProps) {
+function Paper({ e, active, marks = false, tags = false, onPick }: PaperProps) {
   const en = e.printed.lang === 'en';
   const photo = e.file.kind === 'photo';
   const t = e.truth;
@@ -272,7 +274,7 @@ function Paper({ e, active, marks = false, onPick }: PaperProps) {
       >
         <span className={cn(smudge?.hard === true && 'rounded-sm bg-stone-400/60 text-transparent blur-[2px]', smudge?.hard === false && 'blur-[0.7px]')}>{children}</span>
         {/* What the AI put in the field, where it is not what the picture shows. */}
-        {marks && severity !== null && e.values[field] !== e.truth[field] && (
+        {(marks || tags) && severity !== null && e.values[field] !== e.truth[field] && (
           <span className={cn('absolute top-full right-0 z-[1] mt-0.5 rounded-sm px-1 font-sans text-[10px] font-semibold whitespace-nowrap text-white', severity === 'error' ? 'bg-red-600' : 'bg-amber-600')}>
             AI: {e.values[field] === '' ? 'не се чете' : e.values[field]}
           </span>
@@ -385,7 +387,7 @@ interface DocViewProps extends PaperProps {
 }
 
 /** The whole picture, as wide as its place: a photo lies a little askew on a dark table, a PDF is a white page. */
-export function DocView({ e, active, marks, onPick, className, bare = false, children, boxRef }: DocViewProps) {
+export function DocView({ e, active, marks, tags, onPick, className, bare = false, children, boxRef }: DocViewProps) {
   const own = useRef<HTMLDivElement>(null);
   const box = boxRef ?? own;
   const fit = useRef<HTMLDivElement>(null);
@@ -413,7 +415,7 @@ export function DocView({ e, active, marks, onPick, className, bare = false, chi
         <div ref={fit} className="relative w-full" style={{ height: h * scale }}>
           <div ref={paper} className="absolute top-0 left-0 origin-top-left shadow-lg" style={{ width: PAPER_W, transform: `scale(${scale})` }}>
             <div className={cn('relative overflow-hidden', photo && 'rotate-[-0.8deg]')}>
-              <Paper e={e} active={active} marks={marks} onPick={onPick} />
+              <Paper e={e} active={active} marks={marks} tags={tags} onPick={onPick} />
               {e.status === 'scanning' && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-16 animate-[scan_1.6s_linear_infinite] bg-gradient-to-b from-transparent to-primary/40" />}
             </div>
           </div>

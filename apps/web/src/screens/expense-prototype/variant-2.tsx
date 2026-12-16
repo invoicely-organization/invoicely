@@ -130,7 +130,7 @@ export function Variant2() {
 
 // The camera of a phone, drawn: in the product it is the camera of the phone itself (<input capture>). An invoice can
 // have several pages; „Готово“ sends it to the scan and the camera stays for the next one.
-function CameraScreen({ onClose }: { readonly onClose: () => void }) {
+export function CameraScreen({ onClose }: { readonly onClose: () => void }) {
   const [pages, setPages] = useState(0);
   const [sent, setSent] = useState(0);
   return (

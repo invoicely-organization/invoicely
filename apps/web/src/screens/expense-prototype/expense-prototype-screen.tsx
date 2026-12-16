@@ -7,6 +7,8 @@
 //   1 „Регистърът е главен“: files drop on the register; an expense opens in a wide panel, picture and whole form.
 //   2 „Опашка: само проблемите“: a camera/drop step, then a queue checked one by one, a card per problem.
 //   3 „Документът е формата“: a new file opens at once; the fields are fixed on the picture itself.
+//   4 „Сглобен“ (after Yoan's first look, 17.12.2026): the blocks of 2, the panel of 1, the tag of 3, a skeleton while
+//     the scan runs, and the lines of the document read-only in the panel (an open question against ADR-0003).
 // „Телефон“ in the bar shows the same address in a frame 375px wide. The data is in memory (expense-store.ts); no file
 // is really read: an upload brings the next of a few drawn documents.
 import { useState } from 'react';
@@ -16,11 +18,13 @@ import { useNav } from './shared';
 import { Variant1 } from './variant-1';
 import { Variant2 } from './variant-2';
 import { Variant3 } from './variant-3';
+import { Variant4 } from './variant-4';
 
 const VARIANTS = [
   { key: '1', name: 'Регистърът е главен' },
   { key: '2', name: 'Опашка: само проблемите' },
   { key: '3', name: 'Документът е формата' },
+  { key: '4', name: 'Сглобен: блокове и чекмедже' },
 ] as const;
 
 export function ExpensePrototypeScreen() {
@@ -29,7 +33,7 @@ export function ExpensePrototypeScreen() {
   const [showState, setShowState] = useState(false);
   // Inside the phone frame the bar stays with the page around it.
   const framed = window.self !== window.top;
-  const variant = nav.v === '2' ? <Variant2 /> : nav.v === '3' ? <Variant3 /> : <Variant1 />;
+  const variant = nav.v === '2' ? <Variant2 /> : nav.v === '3' ? <Variant3 /> : nav.v === '4' ? <Variant4 /> : <Variant1 />;
   if (framed) return variant;
 
   const inside = new URLSearchParams(window.location.search);

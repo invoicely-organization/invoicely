@@ -3,16 +3,17 @@
 // are dropped on it and become rows that are scanned in place. An expense opens in the wide panel: the picture on the
 // left, the whole form on the right, every error and warning under its own field. On a phone the picture is a strip
 // at the top of the panel that follows the field in hand.
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Camera, LoaderCircle, RotateCw, Upload } from 'lucide-react';
 import { AiLine } from '../../components/ai-line';
 import { Button } from '../../components/button';
 import { FilterChip } from '../../components/filter-chip';
 import { PageHeader } from '../../components/page-header';
+import { Skeleton } from '../../components/skeleton';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../components/sheet';
 import { cn } from '../../components/utils';
-import { GROUPS, NOT_PRINTED, STATUS_NAME, actions, awaitingOf, countsText, fieldsOf, problemsOf, sign, useExpenses, type Expense, type FieldId, type Status } from './expense-store';
-import { DocCrop, DocView, ExpenseStatus, FieldRow, FileIcon, ProblemCounts, ProblemText, RejectButton, confirmBlock, useNav } from './shared';
+import { GROUPS, NOT_PRINTED, STATUS_NAME, actions, awaitingOf, countsText, fieldsOf, labelOf, problemsOf, sign, useExpenses, type Expense, type FieldId, type Status } from './expense-store';
+import { DocCrop, DocView, ExpenseStatus, FieldRow, FileIcon, ProblemCounts, ProblemText, RejectButton, SeverityIcon, confirmBlock, useNav } from './shared';
 
 const FILTERS: readonly Status[] = ['awaiting', 'confirmed', 'rejected'];
 
@@ -147,7 +148,9 @@ function Row({ e, active, onOpen }: { readonly e: Expense; readonly active: bool
   );
 }
 
-function ReviewPanel({ e, onClose }: { readonly e: Expense; readonly onClose: () => void }) {
+// `merged` is variant 4: the tag of what the AI read on the picture, a skeleton while the scan runs, the list of the
+// problems that jumps to their fields, and the lines of the document, read-only.
+export function ReviewPanel({ e, onClose, merged = false }: { readonly e: Expense; readonly onClose: () => void; readonly merged?: boolean }) {
   const [active, setActive] = useState<FieldId | null>(null);
   const problems = problemsOf(e);
   const general = problems.filter((p) => p.field === null);
@@ -170,17 +173,56 @@ function ReviewPanel({ e, onClose }: { readonly e: Expense; readonly onClose: ()
       <div className="sticky top-0 z-10 bg-background px-4 py-2 md:hidden">
         {scanning ? <DocView e={e} bare className="max-h-48" /> : <DocCrop e={e} field={stripField} className="h-28" />}
       </div>
-      <div className="flex min-h-0 flex-1 items-start gap-6 px-4 md:px-6">
+      <div className="flex grow items-start gap-6 px-4 md:px-6">
         <div className="sticky top-0 w-1/2 shrink-0 max-md:hidden">
-          <DocView e={e} active={active} onPick={setActive} className="max-h-[calc(100dvh-11rem)]" />
+          <DocView e={e} active={active} tags={merged} onPick={setActive} className="max-h-[calc(100dvh-11rem)]" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-5 pb-4">
           {scanning ? (
-            <AiLine>AI чете документа и попълва полетата. Можеш да затвориш панела: разходът остава в регистъра.</AiLine>
+            <>
+              <AiLine>AI чете документа и попълва полетата. Можеш да затвориш панела: разходът остава в регистъра.</AiLine>
+              {merged &&
+                GROUPS.map((group) => (
+                  <div key={group.title} aria-hidden="true" className="flex flex-col gap-3">
+                    <Skeleton className="h-3 w-24" />
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {group.fields.slice(0, 4).map((field) => (
+                        <div key={field} className="flex flex-col gap-1.5">
+                          <Skeleton className="h-3 w-20" />
+                          <Skeleton className="h-10 rounded-md" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+            </>
           ) : (
             <>
               {e.status === 'awaiting' && (
                 <AiLine>{problems.length === 0 ? 'AI попълни всичко и не намери проблеми. Сравни със снимката и потвърди.' : `AI попълни полетата. ${countsText(e)}: виж отбелязаните полета.`}</AiLine>
+              )}
+              {merged && e.status === 'awaiting' && problems.some((x) => x.field !== null) && (
+                <ul className="flex flex-col gap-1 rounded-xl bg-secondary p-2">
+                  {problems
+                    .filter((x) => x.field !== null)
+                    .map((x) => (
+                      <li key={x.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const el = document.getElementById(`f-${e.id}-${x.field ?? ''}`);
+                            el?.scrollIntoView({ block: 'center' });
+                            el?.focus();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-background focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <SeverityIcon severity={x.severity} />
+                          <span className="shrink-0 font-semibold whitespace-nowrap">{x.field === null ? '' : labelOf(e, x.field)}</span>
+                          <span className="truncate text-muted-foreground">{x.text}</span>
+                        </button>
+                      </li>
+                    ))}
+                </ul>
               )}
               {general.map((p) => (
                 <div key={p.id} className="rounded-xl bg-destructive-soft p-3">
@@ -188,7 +230,38 @@ function ReviewPanel({ e, onClose }: { readonly e: Expense; readonly onClose: ()
                 </div>
               ))}
               {GROUPS.map((group) => (
-                <fieldset key={group.title} className="flex flex-col gap-3">
+                <Fragment key={group.title}>
+                {merged && group.title === 'Суми' && (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-xs font-semibold tracking-label text-muted-foreground uppercase">Редове в документа</span>
+                    <table className="w-full text-sm">
+                      <thead className="text-left text-xs text-muted-foreground">
+                        <tr className="border-b">
+                          <th scope="col" className="py-1.5 font-medium">
+                            Описание
+                          </th>
+                          <th scope="col" className="py-1.5 pl-3 text-right font-medium">
+                            К-во
+                          </th>
+                          <th scope="col" className="py-1.5 pl-3 text-right font-medium">
+                            Сума
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {e.printed.items.map((item) => (
+                          <tr key={item.name} className="border-b last:border-0">
+                            <td className="py-1.5">{item.name}</td>
+                            <td className="py-1.5 pl-3 text-right tabular-nums">{item.qty}</td>
+                            <td className="py-1.5 pl-3 text-right tabular-nums">{item.sum}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <p className="text-xs text-muted-foreground">Прочетени от AI, за справка. Проверяваш само сумите по ставка отдолу.</p>
+                  </div>
+                )}
+                <fieldset className="flex flex-col gap-3">
                   <legend className="mb-3 text-xs font-semibold tracking-label text-muted-foreground uppercase">{group.title}</legend>
                   <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2">
                     {fieldsOf(e, group.fields).map((field) => (
@@ -200,6 +273,7 @@ function ReviewPanel({ e, onClose }: { readonly e: Expense; readonly onClose: ()
                   {group.title === 'Доставчик' && <p className="text-xs text-muted-foreground">Проверка на доставчика: {e.supplierCheck}</p>}
                   {group.title === 'Суми' && e.fxLine !== undefined && <p className="text-xs text-muted-foreground">{e.fxLine}</p>}
                 </fieldset>
+                </Fragment>
               ))}
             </>
           )}
