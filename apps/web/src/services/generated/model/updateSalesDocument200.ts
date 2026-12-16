@@ -5,6 +5,8 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { UpdateSalesDocument200BasedOn } from './updateSalesDocument200BasedOn.ts';
+import type { UpdateSalesDocument200Corrects } from './updateSalesDocument200Corrects.ts';
 import type { UpdateSalesDocument200Counterparty } from './updateSalesDocument200Counterparty.ts';
 import type { UpdateSalesDocument200CounterpartyType } from './updateSalesDocument200CounterpartyType.ts';
 import type { UpdateSalesDocument200IssuedBy } from './updateSalesDocument200IssuedBy.ts';
@@ -13,6 +15,8 @@ import type { UpdateSalesDocument200Kind } from './updateSalesDocument200Kind.ts
 import type { UpdateSalesDocument200LinesItem } from './updateSalesDocument200LinesItem.ts';
 import type { UpdateSalesDocument200PaymentMethod } from './updateSalesDocument200PaymentMethod.ts';
 import type { UpdateSalesDocument200ProblemsItem } from './updateSalesDocument200ProblemsItem.ts';
+import type { UpdateSalesDocument200RelatedItem } from './updateSalesDocument200RelatedItem.ts';
+import type { UpdateSalesDocument200Replaces } from './updateSalesDocument200Replaces.ts';
 import type { UpdateSalesDocument200State } from './updateSalesDocument200State.ts';
 import type { UpdateSalesDocument200Status } from './updateSalesDocument200Status.ts';
 import type { UpdateSalesDocument200Totals } from './updateSalesDocument200Totals.ts';
@@ -40,6 +44,13 @@ export type UpdateSalesDocument200 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
+  fillsGap: boolean;
+  /** @nullable */
+  reason: string | null;
+  corrects: UpdateSalesDocument200Corrects;
+  basedOn: UpdateSalesDocument200BasedOn;
+  replaces: UpdateSalesDocument200Replaces;
+  related: UpdateSalesDocument200RelatedItem[];
   currency: 'EUR';
   paymentMethod: UpdateSalesDocument200PaymentMethod;
   /** @nullable */

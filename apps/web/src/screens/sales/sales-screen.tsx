@@ -22,10 +22,11 @@ import { useCompany } from '../../services/companies';
 import { useIntent } from '../../services/use-intent';
 import { ListSalesDocumentsKind, ListSalesDocumentsState } from '../../services/generated/model';
 import {
-  useNewInvoice,
+  useNewDocument,
   useSalesRegister,
   useSetPayment,
   useVoidNumber,
+  type NewDocumentKind,
   type SalesRegisterDocument,
   type SalesRegisterFilters,
   type SalesRegisterGap,
@@ -67,7 +68,7 @@ function monthName(month: string): string {
 // The page „Фактури за продажба“ of a company at /c/$companyId/sales (the approved prototype, variant 3): the register
 // of its sales documents by months, the newest first, each month with the sum of what was issued in it in euro, the
 // gaps of the numbering as rows in their place, „Платена“ right in the row, the search and the filters by kind and by
-// state. The rows, their states and the sums come ready from the api. „Фактура“ makes a draft at once and opens it;
+// state. The rows, their states and the sums come ready from the api. „Фактура“ and „Проформа“ make a draft at once and open it;
 // every document opens in the panel beside the list (from 1280px; on a narrower screen in the place of the list), a
 // draft to be changed there. The usual states of a screen; 403 is only "Нямаш достъп до тази фирма".
 export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen }: SalesScreenProps) {
@@ -75,8 +76,8 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
   const register = useSalesRegister(companyId, filters);
   const payment = useSetPayment(companyId);
   const voidNumber = useVoidNumber(companyId);
-  const newInvoice = useNewInvoice(companyId);
-  // One Idempotency-Key for a click on „Фактура“: a second click before the answer makes no second draft.
+  const newDocument = useNewDocument(companyId);
+  // One Idempotency-Key for a click on „Фактура“ or „Проформа“: a second click before the answer makes no second draft.
   const newIntent = useIntent();
   // One Idempotency-Key for a number: a second click on the same gap makes no second document.
   const voidKeys = useRef(new Map<string, string>());
@@ -106,21 +107,34 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
   const months = monthsOf(rows ?? []);
   const panelOpen = documentId !== null;
 
-  // „Фактура“: a draft is made at once, with its number, and opens in the panel.
-  function addInvoice(): void {
-    newInvoice.mutate(newIntent.key, {
-      onSuccess: (draft) => {
-        newIntent.complete();
-        onOpen(draft.id);
+  // „Фактура“ and „Проформа“: a draft is made at once, with the next number of its sequence, and opens in the panel.
+  function add(kind: NewDocumentKind): void {
+    newDocument.mutate(
+      { kind, key: `${newIntent.key}-${kind}` },
+      {
+        onSuccess: (draft) => {
+          newIntent.complete();
+          onOpen(draft.id);
+        },
+        onError: (error) => toast.error(error instanceof ApiError ? error.message : t('sales.newInvoiceFailed')),
       },
-      onError: (error) => toast.error(error instanceof ApiError ? error.message : t('sales.newInvoiceFailed')),
-    });
+    );
   }
+  const adding = (kind: NewDocumentKind): boolean => newDocument.isPending && newDocument.variables.kind === kind;
   const invoiceButton = (
-    <Button type="button" disabled={newInvoice.isPending} aria-busy={newInvoice.isPending} onClick={addInvoice}>
+    <Button type="button" disabled={newDocument.isPending} aria-busy={adding('invoice')} onClick={() => add('invoice')}>
       <Plus aria-hidden="true" />
       {t('sales.newInvoice')}
     </Button>
+  );
+  const newButtons = (
+    <>
+      <Button type="button" variant="outline" disabled={newDocument.isPending} aria-busy={adding('proforma')} onClick={() => add('proforma')}>
+        <Plus aria-hidden="true" />
+        {t('sales.newProforma')}
+      </Button>
+      {invoiceButton}
+    </>
   );
 
   function markPaid(row: SalesRegisterDocument): void {
@@ -252,13 +266,13 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
         className={cn(panelOpen && 'max-xl:hidden')}
         title={t('sales.title')}
         description={companyLine(company.data)}
-        actions={invoiceButton}
+        actions={newButtons}
       />
       <div className="flex items-start gap-4">
         <div className={cn('@container flex min-w-0 flex-1 flex-col gap-3', panelOpen && 'max-xl:hidden')}>{list}</div>
         {documentId !== null && (
           <aside className="w-full min-w-0 xl:sticky xl:top-0 xl:max-h-dvh xl:w-136 xl:shrink-0 xl:overflow-y-auto">
-            <SalesDocumentPanel key={documentId} companyId={companyId} documentId={documentId} onClose={() => onOpen(null)} />
+            <SalesDocumentPanel key={documentId} companyId={companyId} documentId={documentId} onClose={() => onOpen(null)} onOpen={onOpen} />
           </aside>
         )}
       </div>

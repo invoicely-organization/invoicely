@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type DocumentSnapshot, type Refusal, type SnapshotDocument, decide } from '@invoicely/domain/document';
+import { type DocumentAction, type DocumentSnapshot, type Refusal, type SnapshotDocument, decide } from '@invoicely/domain/document';
 import { startsSequence, voidNumber } from '@invoicely/domain/numbering';
 import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
 import { isVatRegisteredOn } from '@invoicely/domain/vat';
@@ -8,6 +8,7 @@ import {
   type CounterpartyType,
   type CreateSalesDocument,
   type DocumentKind,
+  ERROR_STATUS,
   type FieldError,
   INVOICE_CURRENCY,
   type InvoiceVatRow,
@@ -23,6 +24,7 @@ import {
   SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE,
   type SalesDocument,
   type SalesDocumentKindFilter,
+  type SalesDocumentLink,
   type SalesDocumentPayment,
   type SalesDocumentPdf,
   type SalesDocumentsQuery,
@@ -31,6 +33,7 @@ import {
   type UpdateSalesDocument,
   VALIDATION_FAILED_MESSAGE,
   type VoidNumber,
+  type VoidSalesDocument,
   counterpartyTypeOf,
 } from '@invoicely/shared';
 import { z } from 'zod';
@@ -83,11 +86,14 @@ function wrongFields(fields: readonly FieldError[]): AppError {
 }
 
 // A refusal of the rule of the document as the answer of the api.
-const REFUSAL_STATUS = { NOT_FOUND: 404, ALREADY_ISSUED: 409, VALIDATION_FAILED: 400, NOT_READY_TO_ISSUE: 422 } as const;
 function refused(refusal: Refusal): AppError {
   const details = refusal.fields !== undefined ? { fields: refusal.fields } : refusal.problems !== undefined ? { problems: refusal.problems } : undefined;
-  return new AppError({ code: refusal.code, status: REFUSAL_STATUS[refusal.code], message: refusal.message, ...(details === undefined ? {} : { details }) });
+  return new AppError({ code: refusal.code, status: ERROR_STATUS[refusal.code], message: refusal.message, ...(details === undefined ? {} : { details }) });
 }
+
+// The actions of the rule that make a draft from another document: „КИ“ and „ДИ“, „Фактура по нея“, „Нов документ на
+// негово място“.
+type DraftFromAction = Extract<DocumentAction, { type: 'note' | 'invoiceByProforma' | 'replacement' }>;
 
 // The status of the contract: the database keeps an issued document as ready, posted or exported.
 function statusOf(status: string): SalesDocument['status'] {
@@ -112,8 +118,15 @@ function partyKindOf(snapshot: unknown): CounterpartyType | null {
 
 function documentOf(document: IssuedDocument): SnapshotDocument {
   return {
+    id: document.id,
     kind: document.kind,
     status: statusOf(document.status),
+    // A void invoice that was never issued is the one „Анулирай номера“ made.
+    fillsGap: document.status === 'void' && document.issuedAt === null,
+    reason: document.reason,
+    correctsDocumentId: document.correctsDocumentId,
+    basedOnDocumentId: document.basedOnDocumentId,
+    replacesDocumentId: document.replacesDocumentId,
     number: document.number,
     counterpartyId: document.counterpartyId,
     issueDate: document.issueDate,
@@ -135,8 +148,8 @@ function documentOf(document: IssuedDocument): SnapshotDocument {
   };
 }
 
-// The sales documents of a company: the register, and one document from „Фактура“ through its changes to „Издай“ or
-// „Изтрий“, its payment, its PDF and „Анулирай номера“. Every decision is a rule of packages/domain (document,
+// The sales documents of a company: the register, and one document from „Фактура“ or „Проформа“ through its changes to
+// „Издай“ or „Изтрий“, its payment, its PDF, „Анулирай“, the drafts made from it and „Анулирай номера“. Every decision is a rule of packages/domain (document,
 // register, numbering): here the snapshot the rule looks at is read, the rule is asked and its answer is written,
 // through IssuedDocumentsService and DocumentsService (ADR-0004). The audit trail of every change is written by the
 // triggers of the tables.
@@ -240,6 +253,7 @@ export class SalesDocumentsService {
       // The draft of the change, without what is not of the document: the version read and the currency (the euro only).
       const fields = {
         number: input.number,
+        reason: input.reason,
         counterpartyId: input.counterpartyId,
         issueDate: input.issueDate,
         taxEventDate: input.taxEventDate,
@@ -336,6 +350,45 @@ export class SalesDocumentsService {
       if (paidOn !== document.paidOn && !(await this.documents.setPayment(tx, id, paidOn))) throw notFound();
       return this.view(tx, await this.found(tx, id));
     });
+  }
+
+  // POST /companies/{companyId}/sales-documents/{documentId}/void with Idempotency-Key: „Анулирай“ of an issued
+  // document, as the rule lets it. Under the lock of its sequence, as „Издай“ is: a note to the invoice is not issued
+  // in between. The reason, who and when are kept on the document and on its number among the issued ones.
+  async void(user: AuthUser, companyId: string, id: string, input: VoidSalesDocument, key: string): Promise<unknown> {
+    const at = this.clock.now();
+    const action = `POST /companies/${companyId}/sales-documents/${id}/void`;
+    return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
+      withIdempotency(tx, { key, action, body: input, companyId, at }, 200, async () => {
+        await repository.lockSequence(tx, sequenceOf((await this.found(tx, id)).kind));
+        const document = await this.found(tx, id, true);
+        const answer = decide(await this.snapshot(tx, document), { type: 'void', reason: input.reason });
+        if (!answer.ok) throw refused(answer);
+        if (!(await this.documents.markVoid(tx, id, answer.voidReason))) throw notFound();
+        await repository.voidIssuedNumber(tx, { documentId: id, reason: answer.voidReason, at });
+        return this.view(tx, await this.found(tx, id));
+      }),
+    );
+  }
+
+  // POST /companies/{companyId}/sales-documents/{documentId}/notes, /invoice and /replacement with Idempotency-Key: a
+  // draft made from the document `id` as the rule gives it (a note to an invoice, an invoice by a proforma, a new
+  // document in the place of a void one), under the lock of the sequence of the new draft.
+  async draftFrom(user: AuthUser, companyId: string, id: string, action: DraftFromAction, key: string): Promise<unknown> {
+    const at = this.clock.now();
+    const route = { note: 'notes', invoiceByProforma: 'invoice', replacement: 'replacement' }[action.type];
+    return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
+      withIdempotency(tx, { key, action: `POST /companies/${companyId}/sales-documents/${id}/${route}`, body: action, companyId, at }, 201, async () => {
+        const kind = action.type === 'note' ? action.kind : action.type === 'invoiceByProforma' ? 'invoice' : (await this.found(tx, id)).kind;
+        await repository.lockSequence(tx, sequenceOf(kind));
+        const source = await this.found(tx, id, true);
+        const snapshot = await this.snapshot(tx, source, { kind, taxEventDate: sofiaDate(at), bankAccountId: source.bankAccountId, around: null, newDraft: true });
+        const answer = decide(snapshot, action);
+        if (!answer.ok) throw refused(answer);
+        const draftId = await this.documents.createDraft(tx, { ...answer.draft, ...this.stored(answer.sums) });
+        return this.view(tx, await this.found(tx, draftId));
+      }),
+    );
   }
 
   // POST /companies/{companyId}/sales-documents/void-number with Idempotency-Key: „Анулирай номера“ of a gap of the
@@ -483,12 +536,20 @@ export class SalesDocumentsService {
   // What the rule of the document looks at (DocumentSnapshot of packages/domain): the document, its counterparty and
   // the company as they are now, the treatments a document of this company may carry on the date of the tax event (a
   // company not registered for VAT that day has only the one for it), the numbers of its sequence next to `around`
-  // (all of them, and the issued ones: the date of a draft is not a fact yet) and today's day in Sofia. A change asks
-  // with the date, the bank account and the number it sends.
+  // (all of them, and the issued ones: the date of a draft is not a fact yet), the invoice it is a note to, the notes
+  // to it and today's day in Sofia. A change asks with the date, the bank account and the number it sends. A draft
+  // made from the document (`newDraft`) asks with the kind and the day of the new draft: the sequence is the one the
+  // new draft joins, with the document itself in it.
   private async snapshot(
     tx: CompanyTx,
     document: IssuedDocument | null,
-    at?: { readonly kind: DocumentKind; readonly taxEventDate: string; readonly bankAccountId: string | null; readonly around: string | null },
+    at?: {
+      readonly kind: DocumentKind;
+      readonly taxEventDate: string;
+      readonly bankAccountId: string | null;
+      readonly around: string | null;
+      readonly newDraft?: boolean;
+    },
   ): Promise<Snapshot> {
     const kind = at?.kind ?? document?.kind ?? 'invoice';
     const taxEventDate = at?.taxEventDate ?? document?.taxEventDate ?? sofiaDate(this.clock.now());
@@ -499,7 +560,10 @@ export class SalesDocumentsService {
       date: taxEventDate,
       vatRegistered: registration !== null && isVatRegisteredOn(registration, taxEventDate),
     });
-    const numbers = { kinds: SEQUENCE_DOCUMENT_KINDS[sequenceOf(kind)], exceptId: document?.id ?? null, around };
+    const numbers = { kinds: SEQUENCE_DOCUMENT_KINDS[sequenceOf(kind)], exceptId: at?.newDraft === true ? null : (document?.id ?? null), around };
+    const corrected = document === null || document.correctsDocumentId === null ? [] : await documentsQueries.linkedDocuments(tx, [document.correctsDocumentId]);
+    const pointing = document === null ? [] : await documentsQueries.documentsPointingTo(tx, document.id);
+    const linked = (other: documentsQueries.LinkedDocumentRow) => ({ kind: other.kind, status: statusOf(other.status), number: other.number });
     const all = await documentsQueries.sequenceNumbers(tx, { ...numbers, issuedOnly: false });
     const issued = await documentsQueries.sequenceNumbers(tx, { ...numbers, issuedOnly: true });
     return {
@@ -508,6 +572,8 @@ export class SalesDocumentsService {
       issuer: await this.issuer(tx, at === undefined ? (document?.bankAccountId ?? null) : at.bankAccountId),
       treatments,
       sequence: [...all, ...issued.filter((one) => !all.some((other) => other.number === one.number))],
+      corrected: corrected[0] === undefined ? null : linked(corrected[0]),
+      notes: pointing.filter((other) => other.relation === 'corrects').map(linked),
       today: sofiaDate(this.clock.now()),
     };
   }
@@ -547,11 +613,29 @@ export class SalesDocumentsService {
     const remaining = snapshot === null || status !== 'draft' ? null : decide(snapshot, { type: 'remaining' });
     const counterparty = issued ? partySnapshotSchema.parse(document.counterpartySnapshot) : (snapshot?.counterparty ?? null);
     const issuer = issued ? issuerSnapshotSchema.parse(document.issuerSnapshot) : (snapshot?.issuer ?? (await this.issuer(tx, document.bankAccountId)));
+    // What the document points to and what points to it, each as the panel names and opens it.
+    const today = sofiaDate(this.clock.now());
+    const linkOf = (other: documentsQueries.LinkedDocumentRow): SalesDocumentLink => ({
+      id: other.id,
+      kind: other.kind,
+      number: other.number,
+      issueDate: other.issueDate,
+      state: rowStateOf({ kind: other.kind, status: statusOf(other.status), dueDate: other.dueDate, paidOn: other.paidOn }, today),
+    });
+    const pointedTo = await documentsQueries.linkedDocuments(
+      tx,
+      [document.correctsDocumentId, document.basedOnDocumentId, document.replacesDocumentId].filter((id) => id !== null),
+    );
+    const pointed = (id: string | null): SalesDocumentLink | null => {
+      const other = pointedTo.find((one) => one.id === id);
+      return other === undefined ? null : linkOf(other);
+    };
+    const related = await documentsQueries.documentsPointingTo(tx, document.id);
     return {
       id: document.id,
       kind: document.kind,
       status,
-      state: rowStateOf({ kind: document.kind, status, dueDate: document.dueDate, paidOn: document.paidOn }, sofiaDate(this.clock.now())),
+      state: rowStateOf({ kind: document.kind, status, dueDate: document.dueDate, paidOn: document.paidOn }, today),
       number: document.number,
       startsSequence:
         status === 'draft' &&
@@ -568,6 +652,12 @@ export class SalesDocumentsService {
       dueDate: document.dueDate,
       paidOn: document.paidOn,
       voidReason: document.voidReason,
+      fillsGap: status === 'void' && !issued,
+      reason: document.reason,
+      corrects: pointed(document.correctsDocumentId),
+      basedOn: pointed(document.basedOnDocumentId),
+      replaces: pointed(document.replacesDocumentId),
+      related: related.map((other) => ({ ...linkOf(other), relation: other.relation })),
       currency: INVOICE_CURRENCY,
       paymentMethod: document.paymentMethod,
       orderReference: document.orderReference,

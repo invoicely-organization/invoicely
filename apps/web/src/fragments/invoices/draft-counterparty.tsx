@@ -100,9 +100,11 @@ interface DraftCounterpartyProps {
   readonly counterpartyId: string | null;
   readonly party: SalesDocument['counterparty'];
   readonly onChoose: (counterpartyId: string) => void;
+  /** A note is to the counterparty of its invoice: the card is not changed. */
+  readonly fixed?: boolean;
 }
 
-export function DraftCounterparty({ companyId, counterpartyId, party, onChoose }: DraftCounterpartyProps) {
+export function DraftCounterparty({ companyId, counterpartyId, party, onChoose, fixed = false }: DraftCounterpartyProps) {
   // The card is replaced by the search at a click on it; a draft without a counterparty starts with the search.
   const [picking, setPicking] = useState(false);
   // The name of the one just chosen, until the api answers with its card.
@@ -120,6 +122,16 @@ export function DraftCounterparty({ companyId, counterpartyId, party, onChoose }
       party?.eik == null ? null : t('invoices.party.eik', { eik: party.eik }),
       party?.vatNumber == null ? null : t('invoices.party.vat', { vatNumber: party.vatNumber }),
     ].filter((part) => part !== null);
+    if (fixed) {
+      return (
+        <div className="rounded-xl bg-secondary p-3 text-sm">
+          <p className="font-semibold wrap-break-word">{name}</p>
+          {party?.address != null && <p className="text-muted-foreground wrap-break-word">{party.address}</p>}
+          {numbers.length > 0 && <p className="text-muted-foreground wrap-break-word">{numbers.join(t('sales.panel.separator'))}</p>}
+          <p className="mt-1 text-xs text-muted-foreground">{t('invoices.counterparty.ofInvoice')}</p>
+        </div>
+      );
+    }
     return (
       <button
         type="button"

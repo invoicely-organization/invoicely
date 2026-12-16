@@ -26,9 +26,16 @@ import type {
 
 import type {
   ApiError,
+  CreateInvoiceByProforma201,
+  CreateInvoiceByProformaHeaders,
+  CreateReplacementDocument201,
+  CreateReplacementDocumentHeaders,
   CreateSalesDocument201,
   CreateSalesDocumentBody,
   CreateSalesDocumentHeaders,
+  CreateSalesNote201,
+  CreateSalesNoteBody,
+  CreateSalesNoteHeaders,
   GetSalesDocument200,
   GetSalesDocumentPdf200,
   IssueSalesDocument200,
@@ -41,6 +48,9 @@ import type {
   SetSalesDocumentPaymentBody,
   UpdateSalesDocument200,
   UpdateSalesDocumentBody,
+  VoidSalesDocument200,
+  VoidSalesDocumentBody,
+  VoidSalesDocumentHeaders,
   VoidSalesNumber201,
   VoidSalesNumberBody,
   VoidSalesNumberHeaders
@@ -591,6 +601,76 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getDeleteSalesDocumentMutationOptions(options), queryClient);
     }
+    export const getCreateInvoiceByProformaUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/sales-documents/${documentId}/invoice`
+}
+
+export const createInvoiceByProforma = async (companyId: string,
+    documentId: string,
+    headers: CreateInvoiceByProformaHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<CreateInvoiceByProforma201> => {
+
+  return apiFetch<CreateInvoiceByProforma201>(getCreateInvoiceByProformaUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(headers, options?.headers)
+
+  }
+);}
+
+
+
+
+
+export const getCreateInvoiceByProformaMutationKey = () => ['createInvoiceByProforma'] as const;
+
+export const getCreateInvoiceByProformaMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoiceByProforma>>, TError,CreateInvoiceByProformaMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createInvoiceByProforma>>, TError,CreateInvoiceByProformaMutationVariables, TContext> => {
+
+const mutationKey = getCreateInvoiceByProformaMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInvoiceByProforma>>, CreateInvoiceByProformaMutationVariables> = (props) => {
+          const {companyId,documentId,headers} = props ?? {};
+
+          return  createInvoiceByProforma(companyId,documentId,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateInvoiceByProformaMutationResult = NonNullable<Awaited<ReturnType<typeof createInvoiceByProforma>>>
+
+    export type CreateInvoiceByProformaMutationError = ErrorType<ApiError>
+    export type CreateInvoiceByProformaMutationVariables = {companyId: string;documentId: string;headers: CreateInvoiceByProformaHeaders}
+
+    export const useCreateInvoiceByProforma = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoiceByProforma>>, TError,CreateInvoiceByProformaMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createInvoiceByProforma>>,
+        TError,
+        CreateInvoiceByProformaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateInvoiceByProformaMutationOptions(options), queryClient);
+    }
     export const getIssueSalesDocumentUrl = (companyId: string,
     documentId: string,) => {
 
@@ -661,6 +741,77 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getIssueSalesDocumentMutationOptions(options), queryClient);
+    }
+    export const getCreateSalesNoteUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/sales-documents/${documentId}/notes`
+}
+
+export const createSalesNote = async (companyId: string,
+    documentId: string,
+    createSalesNoteBody: CreateSalesNoteBody,
+    headers: CreateSalesNoteHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<CreateSalesNote201> => {
+
+  return apiFetch<CreateSalesNote201>(getCreateSalesNoteUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(createSalesNoteBody)
+  }
+);}
+
+
+
+
+
+export const getCreateSalesNoteMutationKey = () => ['createSalesNote'] as const;
+
+export const getCreateSalesNoteMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesNote>>, TError,CreateSalesNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSalesNote>>, TError,CreateSalesNoteMutationVariables, TContext> => {
+
+const mutationKey = getCreateSalesNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSalesNote>>, CreateSalesNoteMutationVariables> = (props) => {
+          const {companyId,documentId,data,headers} = props ?? {};
+
+          return  createSalesNote(companyId,documentId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSalesNoteMutationResult = NonNullable<Awaited<ReturnType<typeof createSalesNote>>>
+    export type CreateSalesNoteMutationBody = CreateSalesNoteBody
+    export type CreateSalesNoteMutationError = ErrorType<ApiError>
+    export type CreateSalesNoteMutationVariables = {companyId: string;documentId: string;data: CreateSalesNoteBody;headers: CreateSalesNoteHeaders}
+
+    export const useCreateSalesNote = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesNote>>, TError,CreateSalesNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSalesNote>>,
+        TError,
+        CreateSalesNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSalesNoteMutationOptions(options), queryClient);
     }
     export const getSetSalesDocumentPaymentUrl = (companyId: string,
     documentId: string,) => {
@@ -830,7 +981,148 @@ export function useGetSalesDocumentPdf<TData = Awaited<ReturnType<typeof getSale
 
 
 
-export const getVoidSalesNumberUrl = (companyId: string,) => {
+export const getCreateReplacementDocumentUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/sales-documents/${documentId}/replacement`
+}
+
+export const createReplacementDocument = async (companyId: string,
+    documentId: string,
+    headers: CreateReplacementDocumentHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<CreateReplacementDocument201> => {
+
+  return apiFetch<CreateReplacementDocument201>(getCreateReplacementDocumentUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(headers, options?.headers)
+
+  }
+);}
+
+
+
+
+
+export const getCreateReplacementDocumentMutationKey = () => ['createReplacementDocument'] as const;
+
+export const getCreateReplacementDocumentMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReplacementDocument>>, TError,CreateReplacementDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createReplacementDocument>>, TError,CreateReplacementDocumentMutationVariables, TContext> => {
+
+const mutationKey = getCreateReplacementDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createReplacementDocument>>, CreateReplacementDocumentMutationVariables> = (props) => {
+          const {companyId,documentId,headers} = props ?? {};
+
+          return  createReplacementDocument(companyId,documentId,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateReplacementDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof createReplacementDocument>>>
+
+    export type CreateReplacementDocumentMutationError = ErrorType<ApiError>
+    export type CreateReplacementDocumentMutationVariables = {companyId: string;documentId: string;headers: CreateReplacementDocumentHeaders}
+
+    export const useCreateReplacementDocument = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReplacementDocument>>, TError,CreateReplacementDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createReplacementDocument>>,
+        TError,
+        CreateReplacementDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateReplacementDocumentMutationOptions(options), queryClient);
+    }
+    export const getVoidSalesDocumentUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/sales-documents/${documentId}/void`
+}
+
+export const voidSalesDocument = async (companyId: string,
+    documentId: string,
+    voidSalesDocumentBody: VoidSalesDocumentBody,
+    headers: VoidSalesDocumentHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<VoidSalesDocument200> => {
+
+  return apiFetch<VoidSalesDocument200>(getVoidSalesDocumentUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(voidSalesDocumentBody)
+  }
+);}
+
+
+
+
+
+export const getVoidSalesDocumentMutationKey = () => ['voidSalesDocument'] as const;
+
+export const getVoidSalesDocumentMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidSalesDocument>>, TError,VoidSalesDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof voidSalesDocument>>, TError,VoidSalesDocumentMutationVariables, TContext> => {
+
+const mutationKey = getVoidSalesDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof voidSalesDocument>>, VoidSalesDocumentMutationVariables> = (props) => {
+          const {companyId,documentId,data,headers} = props ?? {};
+
+          return  voidSalesDocument(companyId,documentId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VoidSalesDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof voidSalesDocument>>>
+    export type VoidSalesDocumentMutationBody = VoidSalesDocumentBody
+    export type VoidSalesDocumentMutationError = ErrorType<ApiError>
+    export type VoidSalesDocumentMutationVariables = {companyId: string;documentId: string;data: VoidSalesDocumentBody;headers: VoidSalesDocumentHeaders}
+
+    export const useVoidSalesDocument = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidSalesDocument>>, TError,VoidSalesDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof voidSalesDocument>>,
+        TError,
+        VoidSalesDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVoidSalesDocumentMutationOptions(options), queryClient);
+    }
+    export const getVoidSalesNumberUrl = (companyId: string,) => {
 
 
 

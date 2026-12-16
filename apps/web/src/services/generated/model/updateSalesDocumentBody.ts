@@ -20,6 +20,7 @@ export type UpdateSalesDocumentBody = {
   orderReference: string | null;
   bankAccountId: string | null;
   note: string | null;
+  reason?: string | null;
   /** @maxItems 200 */
   lines: UpdateSalesDocumentBodyLinesItem[];
   /** @nullable */
