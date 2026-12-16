@@ -6,6 +6,7 @@ interface UnitSelectProps {
   readonly value: UnitCode;
   readonly onChange: (value: UnitCode) => void;
   readonly onBlur?: () => void;
+  readonly className?: string | undefined;
   /** Given by FormField: the label points to the trigger, the error is tied to it. */
   readonly id?: string | undefined;
   readonly 'aria-invalid'?: boolean | undefined;
@@ -14,7 +15,7 @@ interface UnitSelectProps {
 
 // „Мерна единица“ of a product: the units of the contract (UNITS of packages/shared) by their
 // short names, as the list and the documents show them („бр.“, „час“, „кг“). A child of FormField.
-export function UnitSelect({ value, onChange, onBlur, ...field }: UnitSelectProps) {
+export function UnitSelect({ value, onChange, onBlur, className, ...field }: UnitSelectProps) {
   return (
     <Select
       value={value}
@@ -23,7 +24,7 @@ export function UnitSelect({ value, onChange, onBlur, ...field }: UnitSelectProp
         if (unit !== undefined) onChange(unit.code);
       }}
     >
-      <SelectTrigger {...field} onBlur={onBlur}>
+      <SelectTrigger {...field} className={className} onBlur={onBlur}>
         <SelectValue>{unitShortName(value)}</SelectValue>
       </SelectTrigger>
       <SelectContent>

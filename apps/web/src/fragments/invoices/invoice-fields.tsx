@@ -336,7 +336,12 @@ function InvoiceLine({ companyId, index, line, treatments, errors, netCents, onC
         <DecimalInput value={line.quantity} onChange={(quantity) => onChange({ quantity })} />
       </FormField>
       <FormField name={linePath(index, 'unitCode')} label={t('invoices.line.unit')} error={errors[linePath(index, 'unitCode')]} labelInHead>
-        <UnitSelect value={line.unitCode} onChange={(unitCode) => onChange({ unitCode })} />
+        {/* The unit column is 1 of 12 (about 60 px at 1280): without the arrow and with less padding „кВтч“ fits. */}
+        <UnitSelect
+          value={line.unitCode}
+          onChange={(unitCode) => onChange({ unitCode })}
+          className="md:px-2 md:[&_svg]:hidden"
+        />
       </FormField>
       <div className="md:col-span-2">
         <FormField name={linePath(index, 'unitPrice')} label={t('invoices.line.unitPrice')} error={errors[linePath(index, 'unitPrice')]} labelInHead>
