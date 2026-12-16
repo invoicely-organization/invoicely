@@ -6,6 +6,7 @@ import type { SalesDocument } from '../../services/sales-documents';
 import {
   changeOf,
   emptyLine,
+  formatFxRate,
   groundsOf,
   lineWithProduct,
   lineWithText,
@@ -29,6 +30,7 @@ const DRAFT = {
   issueDate: '2026-12-16',
   taxEventDate: '2026-12-16',
   dueDate: '2026-12-30',
+  currency: 'EUR',
   paymentMethod: 'bank_transfer',
   orderReference: null,
   bankAccountId: 'account-1',
@@ -60,6 +62,19 @@ describe('a draft in the panel', () => {
       lines: [{ productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: TREATMENT, saveAsProduct: true }],
       version: 1,
     });
+  });
+
+  test('the currency chosen is sent: a draft changed to dollars sends USD, and one kept in dollars opens in them', () => {
+    expect(changeOf({ ...valuesOf(DRAFT), currency: 'USD' }, DRAFT, null).currency).toBe('USD');
+    expect(valuesOf({ ...DRAFT, currency: 'USD' }).currency).toBe('USD');
+  });
+
+  test('a rate of the ECB is shown as published, with a comma: „1.096800“ is „1,0968“', () => {
+    expect(formatFxRate('1.096800')).toBe('1,0968');
+    expect(formatFxRate('0.836850')).toBe('0,83685');
+    expect(formatFxRate('173.920000')).toBe('173,92');
+    expect(formatFxRate('25.000000')).toBe('25');
+    expect(formatFxRate('1439.890000')).toBe('1439,89');
   });
 
   test('another number is sent as it is written, unless the api has just refused that very number', () => {

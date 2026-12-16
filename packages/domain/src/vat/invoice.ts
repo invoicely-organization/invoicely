@@ -1,4 +1,4 @@
-import { lineNetCents, sumCents, vatCentsOf } from '../money/index.ts';
+import { eurCentsOf, lineNetCents, sumCents, vatCentsOf } from '../money/index.ts';
 
 // A calendar date as text, 'YYYY-MM-DD', and a month as text, 'YYYY-MM'.
 type LocalDate = string;
@@ -67,6 +67,36 @@ export function invoiceTotals(lines: readonly InvoiceLineInput[]): InvoiceTotals
   const netCents = sumCents(byTreatment.map((row) => row.netCents));
   const vatCents = sumCents(byTreatment.map((row) => row.vatCents));
   return { lines: sums, byTreatment, netCents, vatCents, grossCents: sumCents([netCents, vatCents]) };
+}
+
+// The sums in euro of a document in another currency.
+export interface EuroTotals {
+  // The value of each line in euro: for the lines only, the sums of the document are not made of them.
+  readonly lines: readonly { readonly netEurCents: number }[];
+  readonly byTreatment: readonly { readonly vatTreatmentId: string; readonly netEurCents: number; readonly vatEurCents: number }[];
+  readonly netEurCents: number;
+  readonly vatEurCents: number;
+  readonly grossEurCents: number;
+}
+
+// The sums of a document in another currency in euro, by the rate of its currency (units of it for one euro, as the ECB
+// publishes it). The base and the VAT of each treatment are turned into euro by themselves, and the totals are their
+// sums (ADR-0006), so the VAT journals, which carry the rows by treatment, add up to the document.
+export function invoiceEuroTotals(totals: InvoiceTotals, rate: string): EuroTotals {
+  const byTreatment = totals.byTreatment.map((row) => ({
+    vatTreatmentId: row.vatTreatmentId,
+    netEurCents: eurCentsOf(row.netCents, rate),
+    vatEurCents: eurCentsOf(row.vatCents, rate),
+  }));
+  const netEurCents = sumCents(byTreatment.map((row) => row.netEurCents));
+  const vatEurCents = sumCents(byTreatment.map((row) => row.vatEurCents));
+  return {
+    lines: totals.lines.map((line) => ({ netEurCents: eurCentsOf(line.netCents, rate) })),
+    byTreatment,
+    netEurCents,
+    vatEurCents,
+    grossEurCents: sumCents([netEurCents, vatEurCents]),
+  };
 }
 
 // The term for issuing an invoice, in days from the tax event (чл. 113, ал. 4 ЗДДС).

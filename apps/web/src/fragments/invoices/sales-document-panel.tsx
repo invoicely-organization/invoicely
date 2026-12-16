@@ -155,7 +155,7 @@ function Summary({ companyId, document }: { readonly companyId: string; readonly
               <span className="min-w-0 wrap-break-word">
                 {line.description}
                 <span className="block text-xs text-muted-foreground">
-                  {t('sales.panel.line', { quantity: formatDecimalText(line.quantity), unit: unitShortName(line.unitCode), price: formatUnitPrice(line.unitPrice ?? '0') })}
+                  {t('sales.panel.line', { quantity: formatDecimalText(line.quantity), unit: unitShortName(line.unitCode), price: formatUnitPrice(line.unitPrice ?? '0', document.currency) })}
                 </span>
               </span>
               <span className="shrink-0 tabular-nums">{formatMoney(line.netCents, document.currency)}</span>

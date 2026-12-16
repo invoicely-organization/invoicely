@@ -116,6 +116,7 @@ describe('a document in an answer', () => {
     note: null,
     lines: [],
     totals: { netCents: 0, vatCents: 0, grossCents: 0 },
+    euro: null,
     vatBreakdown: [],
     warnings: [],
     problems: [],
@@ -146,6 +147,24 @@ describe('a document in an answer', () => {
     expect(salesDocumentSchema.safeParse({ ...draft, problems: undefined }).success).toBe(false);
     expect(salesDocumentSchema.safeParse({ ...draft, paymentMethod: 'cheque' }).success).toBe(false);
     expect(salesDocumentSchema.safeParse({ ...draft, lines: [{ ...line, saveAsProduct: undefined }] }).success).toBe(false);
+  });
+
+  test('a document in dollars carries its sums in euro with the rate of the ECB and the day the rate is of', () => {
+    const euro = { rate: '1.096800', rateDate: '2026-11-18', netCents: 255_288, vatCents: 0, grossCents: 255_288 };
+    const inDollars = { ...DOCUMENT, status: 'issued', state: 'unpaid', voidReason: null, currency: 'USD', totals: { netCents: 280_000, vatCents: 0, grossCents: 280_000 }, euro };
+    expect(salesDocumentSchema.safeParse(inDollars).success).toBe(true);
+    // A draft whose tax event has no rate yet has no sums in euro.
+    expect(salesDocumentSchema.safeParse({ ...inDollars, status: 'draft', state: 'draft', euro: null }).success).toBe(true);
+    expect(salesDocumentSchema.safeParse({ ...inDollars, euro: undefined }).success).toBe(false);
+    // The rate is a text with six decimals, never a number; its day is a date.
+    expect(salesDocumentSchema.safeParse({ ...inDollars, euro: { ...euro, rate: 1.0968 } }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...inDollars, euro: { ...euro, rate: '1.0968' } }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...inDollars, euro: { ...euro, rateDate: '18.11.2026' } }).success).toBe(false);
+  });
+
+  test('the currency of a document is one of the supported ones: no lev', () => {
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, currency: 'BGN' }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, currency: 'usd' }).success).toBe(false);
   });
 
   test('a paid one carries the day it was paid', () => {
@@ -206,8 +225,10 @@ describe('a draft is saved as it is', () => {
     expect(updateSalesDocumentSchema.parse({ ...DRAFT, lines: [{ ...LINE, saveAsProduct: false }] }).lines[0]?.saveAsProduct).toBe(false);
   });
 
-  test('the currency is the euro', () => {
-    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, currency: 'USD' }).success).toBe(false);
+  test('the currency is the euro or one the ECB publishes a rate for; the lev is not among them', () => {
+    for (const currency of ['EUR', 'USD', 'GBP', 'CHF']) expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, currency }).success).toBe(true);
+    expect(messagesOf({ ...DRAFT, currency: 'BGN' })).toEqual({ currency: 'Избери валута от списъка' });
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, currency: undefined }).success).toBe(false);
   });
 
   test('it is paid by bank, in cash or with a card', () => {

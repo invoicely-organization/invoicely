@@ -41,6 +41,15 @@ export const QUEUES = {
     retryBackoff: false,
     expireInSeconds: 300,
   },
+  // On working days after the ECB publishes, and at the first login of a day: loads the rates of exchange the table
+  // of module fx does not have yet. 4 attempts, 10 min growing pause (the ECB may be late or not answer), 2 min per attempt.
+  'fx.rates': {
+    policy: 'standard',
+    retryLimit: 3,
+    retryDelay: 600,
+    retryBackoff: true,
+    expireInSeconds: 120,
+  },
 } as const satisfies Readonly<Record<string, QueueSettings>>;
 
 export type QueueName = keyof typeof QUEUES;
@@ -51,11 +60,13 @@ export type QueueName = keyof typeof QUEUES;
 export const SCHEDULES: readonly { readonly queue: QueueName; readonly cron: string }[] = [
   { queue: 'audit.partitions', cron: '0 3 1 * *' },
   { queue: 'jobs.cleanup', cron: '30 3 * * *' },
+  // The ECB publishes at around 16:00 CET, 17:00 in Sofia, on working days.
+  { queue: 'fx.rates', cron: '30 17 * * 1-5' },
 ];
 export const SCHEDULE_TIME_ZONE = 'Europe/Sofia';
 
 // The work of the whole server that the first GET /me of the day sends, once a day (Jobs.sendDaily).
-export const DAILY_QUEUES = ['jobs.cleanup', 'audit.partitions'] as const satisfies readonly QueueName[];
+export const DAILY_QUEUES = ['jobs.cleanup', 'audit.partitions', 'fx.rates'] as const satisfies readonly QueueName[];
 
 // How often a worker asks the database for jobs of its queue, in seconds: the default of pg-boss's work()
 // (pollingIntervalSeconds). A local run may give a shorter one (JOBS_POLLING_SECONDS of common/config).

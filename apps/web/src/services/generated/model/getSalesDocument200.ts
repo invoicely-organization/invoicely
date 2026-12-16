@@ -7,6 +7,8 @@
  */
 import type { GetSalesDocument200Counterparty } from './getSalesDocument200Counterparty.ts';
 import type { GetSalesDocument200CounterpartyType } from './getSalesDocument200CounterpartyType.ts';
+import type { GetSalesDocument200Currency } from './getSalesDocument200Currency.ts';
+import type { GetSalesDocument200Euro } from './getSalesDocument200Euro.ts';
 import type { GetSalesDocument200IssuedBy } from './getSalesDocument200IssuedBy.ts';
 import type { GetSalesDocument200Issuer } from './getSalesDocument200Issuer.ts';
 import type { GetSalesDocument200Kind } from './getSalesDocument200Kind.ts';
@@ -40,7 +42,7 @@ export type GetSalesDocument200 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
-  currency: 'EUR';
+  currency: GetSalesDocument200Currency;
   paymentMethod: GetSalesDocument200PaymentMethod;
   /** @nullable */
   orderReference: string | null;
@@ -50,6 +52,7 @@ export type GetSalesDocument200 = {
   /** @maxItems 200 */
   lines: GetSalesDocument200LinesItem[];
   totals: GetSalesDocument200Totals;
+  euro: GetSalesDocument200Euro;
   vatBreakdown: GetSalesDocument200VatBreakdownItem[];
   warnings: GetSalesDocument200WarningsItem[];
   problems: GetSalesDocument200ProblemsItem[];

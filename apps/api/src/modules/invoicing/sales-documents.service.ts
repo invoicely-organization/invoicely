@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type DocumentSnapshot, type Refusal, type SnapshotDocument, decide } from '@invoicely/domain/document';
+import { type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, decide } from '@invoicely/domain/document';
 import { startsSequence, voidNumber } from '@invoicely/domain/numbering';
 import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
 import { isVatRegisteredOn } from '@invoicely/domain/vat';
@@ -7,9 +7,10 @@ import {
   COUNTERPARTY_TYPES,
   type CounterpartyType,
   type CreateSalesDocument,
+  type Currency,
   type DocumentKind,
+  EURO,
   type FieldError,
-  INVOICE_CURRENCY,
   type InvoiceVatRow,
   type InvoiceWarning,
   type IssueSalesDocument,
@@ -22,6 +23,7 @@ import {
   SALES_DOCUMENT_NOT_FOUND_MESSAGE,
   SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE,
   type SalesDocument,
+  type SalesDocumentEuro,
   type SalesDocumentKindFilter,
   type SalesDocumentPayment,
   type SalesDocumentPdf,
@@ -45,6 +47,7 @@ import { companiesQueries } from '../companies/index.js';
 import { counterpartiesQueries } from '../counterparties/index.js';
 import { DocumentsService, type IssuedDocument, type IssuedDraft, IssuedDocumentsService, documentsQueries } from '../documents/index.js';
 import { FilesService } from '../files/index.js';
+import { FxService } from '../fx/index.js';
 import { type InvoicePdfData, renderInvoicePdf } from './invoice-pdf.js';
 import { type IssuerSnapshot, invoicePdfDataOf, issuerOf, issuerSnapshotSchema, partyOf, partySnapshotSchema } from './invoice-snapshots.js';
 import * as repository from './invoicing.repository.js';
@@ -119,6 +122,7 @@ function documentOf(document: IssuedDocument): SnapshotDocument {
     issueDate: document.issueDate,
     taxEventDate: document.taxEventDate,
     dueDate: document.dueDate,
+    currency: document.currency,
     paymentMethod: document.paymentMethod,
     orderReference: document.orderReference,
     bankAccountId: document.bankAccountId,
@@ -135,10 +139,22 @@ function documentOf(document: IssuedDocument): SnapshotDocument {
   };
 }
 
+// The sums in euro of a document in another currency as an answer carries them; null for a document in euro and while
+// there is no rate.
+function euroOf(
+  currency: Currency,
+  rate: { readonly rate: string; readonly date: string } | null,
+  sums: { readonly netEurCents: number; readonly vatEurCents: number; readonly grossEurCents: number } | null,
+): SalesDocumentEuro | null {
+  if (currency === EURO || rate === null || sums === null) return null;
+  return { rate: rate.rate, rateDate: rate.date, netCents: sums.netEurCents, vatCents: sums.vatEurCents, grossCents: sums.grossEurCents };
+}
+
 // The sales documents of a company: the register, and one document from „Фактура“ through its changes to „Издай“ or
 // „Изтрий“, its payment, its PDF and „Анулирай номера“. Every decision is a rule of packages/domain (document,
 // register, numbering): here the snapshot the rule looks at is read, the rule is asked and its answer is written,
-// through IssuedDocumentsService and DocumentsService (ADR-0004). The audit trail of every change is written by the
+// through IssuedDocumentsService and DocumentsService (ADR-0004). The rate of a document in another currency is the
+// one module fx gives for its currency and the date of its tax event, whatever its kind. The audit trail of every change is written by the
 // triggers of the tables.
 @Injectable()
 export class SalesDocumentsService {
@@ -149,6 +165,7 @@ export class SalesDocumentsService {
     private readonly documents: IssuedDocumentsService,
     private readonly products: DocumentsService,
     private readonly files: FilesService,
+    private readonly rates: FxService,
   ) {}
 
   // GET /companies/{companyId}/sales-documents: a page of the register with its gaps in their place, and the sum of
@@ -199,9 +216,10 @@ export class SalesDocumentsService {
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
       withIdempotency(tx, { key, action: `POST /companies/${companyId}/sales-documents`, body: input, companyId, at }, 201, async () => {
         await repository.lockSequence(tx, sequenceOf(input.kind));
-        const account = await companiesQueries.defaultBankAccount(tx, INVOICE_CURRENCY);
+        // A new draft is in euro, paid to the account in euro of the company.
+        const account = await companiesQueries.defaultBankAccount(tx, EURO);
         const today = sofiaDate(at);
-        const snapshot = await this.snapshot(tx, null, { kind: input.kind, taxEventDate: today, bankAccountId: account?.id ?? null, around: null });
+        const snapshot = await this.snapshot(tx, null, { kind: input.kind, taxEventDate: today, currency: EURO, bankAccountId: account?.id ?? null, around: null });
         const { draft, sums } = decide(snapshot, { type: 'newDraft', kind: input.kind, bankAccountId: account?.id ?? null });
         const id = await this.documents.createDraft(tx, { ...draft, ...this.stored(sums) });
         return this.view(tx, await this.found(tx, id));
@@ -237,13 +255,14 @@ export class SalesDocumentsService {
       await repository.lockSequence(tx, sequenceOf(before.kind));
       const locked = await this.found(tx, id, true);
       if (locked.status === 'draft' && locked.version !== input.version) throw await this.versionConflict(tx, locked);
-      // The draft of the change, without what is not of the document: the version read and the currency (the euro only).
+      // The draft of the change, without what is not of the document: the version read.
       const fields = {
         number: input.number,
         counterpartyId: input.counterpartyId,
         issueDate: input.issueDate,
         taxEventDate: input.taxEventDate,
         dueDate: input.dueDate,
+        currency: input.currency,
         paymentMethod: input.paymentMethod,
         orderReference: input.orderReference,
         bankAccountId: input.bankAccountId,
@@ -254,6 +273,7 @@ export class SalesDocumentsService {
       const snapshot = await this.snapshot(tx, locked, {
         kind: locked.kind,
         taxEventDate: input.taxEventDate,
+        currency: input.currency,
         bankAccountId: input.bankAccountId,
         around: input.number ?? locked.number,
       });
@@ -296,6 +316,8 @@ export class SalesDocumentsService {
         // A line typed with no product points to the product kept for its name.
         const kept = await this.products.keepByName(tx, answer.products);
         const productOf = new Map(answer.products.flatMap((product, index) => product.lines.map((line) => [line, kept[index] ?? null] as const)));
+        // The rule issues a document in another currency only with a rate, so its sums in euro are there.
+        if (answer.sums.euro === null) throw new Error('issue: a document without its sums in euro');
         const lines = answer.sums.lines.map((line, index) => ({ ...line, productId: line.productId ?? productOf.get(index) ?? null }));
         const draft: IssuedDraft = { ...documentOf(before), ...this.stored({ ...answer.sums, lines }) };
         if (!(await this.documents.changeDraft(tx, id, before.version, draft))) throw notFound();
@@ -412,7 +434,8 @@ export class SalesDocumentsService {
     const { issuedAt } = document;
     if (issuedAt === null) throw new Error('the PDF of a document that is not issued');
     const lines = document.lines.map((line) => ({ ...line, unitPrice: line.unitPrice ?? '0' }));
-    return invoicePdfDataOf({ ...document, lines, issuedAt }, await this.vatBreakdown(tx, document.vatTotals));
+    const euro = euroOf(document.currency, document.fxRate === null || document.fxRateDate === null ? null : { rate: document.fxRate, date: document.fxRateDate }, document);
+    return invoicePdfDataOf({ ...document, lines, issuedAt, euro }, await this.vatBreakdown(tx, document.vatTotals));
   }
 
   private async found(tx: CompanyTx, id: string, lock = false): Promise<IssuedDocument> {
@@ -431,7 +454,7 @@ export class SalesDocumentsService {
   }
 
   // The records a change points to: each is of the company, else 400 on its field. The counterparty it names, as it
-  // is now.
+  // is now. The bank account is any account of the company: a document in dollars may be paid to an account in euro.
   private async pointedTo(tx: CompanyTx, input: UpdateSalesDocument): Promise<Party | null> {
     const fields: FieldError[] = [];
     const counterparty = input.counterpartyId === null ? null : await this.party(tx, input.counterpartyId);
@@ -440,7 +463,7 @@ export class SalesDocumentsService {
     }
     if (input.bankAccountId !== null) {
       const account = await companiesQueries.bankAccount(tx, input.bankAccountId);
-      if (account === null || account.currency !== INVOICE_CURRENCY) {
+      if (account === null) {
         fields.push({ path: 'bankAccountId', code: 'NOT_FOUND', message: NO_SUCH_BANK_ACCOUNT_MESSAGE });
       }
     }
@@ -483,15 +506,17 @@ export class SalesDocumentsService {
   // What the rule of the document looks at (DocumentSnapshot of packages/domain): the document, its counterparty and
   // the company as they are now, the treatments a document of this company may carry on the date of the tax event (a
   // company not registered for VAT that day has only the one for it), the numbers of its sequence next to `around`
-  // (all of them, and the issued ones: the date of a draft is not a fact yet) and today's day in Sofia. A change asks
-  // with the date, the bank account and the number it sends.
+  // (all of them, and the issued ones: the date of a draft is not a fact yet), the rate of its currency for the date
+  // of the tax event (module fx: the last one the ECB published on that date or before it) and today's day in Sofia. A
+  // change asks with the date, the currency, the bank account and the number it sends.
   private async snapshot(
     tx: CompanyTx,
     document: IssuedDocument | null,
-    at?: { readonly kind: DocumentKind; readonly taxEventDate: string; readonly bankAccountId: string | null; readonly around: string | null },
+    at?: { readonly kind: DocumentKind; readonly taxEventDate: string; readonly currency: Currency; readonly bankAccountId: string | null; readonly around: string | null },
   ): Promise<Snapshot> {
     const kind = at?.kind ?? document?.kind ?? 'invoice';
     const taxEventDate = at?.taxEventDate ?? document?.taxEventDate ?? sofiaDate(this.clock.now());
+    const currency = at?.currency ?? document?.currency ?? EURO;
     const around = at === undefined ? (document?.number ?? null) : at.around;
     const registration = await companiesQueries.vatRegistration(tx);
     const treatments = await documentsQueries.listSalesTreatments(tx, {
@@ -508,16 +533,36 @@ export class SalesDocumentsService {
       issuer: await this.issuer(tx, at === undefined ? (document?.bankAccountId ?? null) : at.bankAccountId),
       treatments,
       sequence: [...all, ...issued.filter((one) => !all.some((other) => other.number === one.number))],
+      rate: await this.rates.rateOn(tx, currency, taxEventDate),
       today: sofiaDate(this.clock.now()),
     };
   }
 
-  // The answer of the rule as module documents stores it: the value on each line, the VAT once for each treatment.
-  private stored(sums: { readonly lines: IssuedDraft['lines']; readonly byTreatment: IssuedDraft['vatTotals']; readonly netCents: number; readonly vatCents: number; readonly grossCents: number }): Pick<
+  // The answer of the rule as module documents stores it: the value on each line, the VAT once for each treatment, and
+  // the same in euro with the rate they were turned by. A draft in another currency without a rate yet keeps no sums in
+  // euro (0) and no rate: „Издай“ writes them, and the register counts only issued documents.
+  private stored(sums: DocumentSums): Pick<
     IssuedDraft,
-    'lines' | 'vatTotals' | 'netCents' | 'vatCents' | 'grossCents'
+    'lines' | 'vatTotals' | 'netCents' | 'vatCents' | 'grossCents' | 'netEurCents' | 'vatEurCents' | 'grossEurCents' | 'fxRate' | 'fxRateDate' | 'fxRateSource'
   > {
-    return { lines: sums.lines, vatTotals: sums.byTreatment, netCents: sums.netCents, vatCents: sums.vatCents, grossCents: sums.grossCents };
+    const { euro, rate } = sums;
+    return {
+      lines: sums.lines.map((line, index) => ({ ...line, netEurCents: euro?.lines[index]?.netEurCents ?? 0 })),
+      vatTotals: sums.byTreatment.map((row, index) => ({
+        ...row,
+        netEurCents: euro?.byTreatment[index]?.netEurCents ?? 0,
+        vatEurCents: euro?.byTreatment[index]?.vatEurCents ?? 0,
+      })),
+      netCents: sums.netCents,
+      vatCents: sums.vatCents,
+      grossCents: sums.grossCents,
+      netEurCents: euro?.netEurCents ?? 0,
+      vatEurCents: euro?.vatEurCents ?? 0,
+      grossEurCents: euro?.grossEurCents ?? 0,
+      fxRate: rate?.rate ?? null,
+      fxRateDate: rate?.date ?? null,
+      fxRateSource: rate?.source ?? null,
+    };
   }
 
   // The base and the VAT of each VAT treatment with its title and its ground, in the order the treatments first appear.
@@ -539,13 +584,18 @@ export class SalesDocumentsService {
 
   // The document of an answer. The two sides of a draft, and of a void number that was never issued, are as they are
   // now; of an issued document, its snapshots. A draft says what remains before „Издай“, by the rule; `warnings` are
-  // the ones of the change just made (the number fills a gap).
+  // the ones of the change just made (the number fills a gap). The sums in euro of an issued document are the ones it
+  // keeps, with the rate it was issued with; of a draft, the ones the rule gives with the rate of now.
   private async view(tx: CompanyTx, document: IssuedDocument, warnings: readonly InvoiceWarning[] = []): Promise<SalesDocument> {
     const issued = document.issuedAt !== null;
     const status = statusOf(document.status);
     const snapshot = issued ? null : await this.snapshot(tx, document);
     const remaining = snapshot === null || status !== 'draft' ? null : decide(snapshot, { type: 'remaining' });
     const counterparty = issued ? partySnapshotSchema.parse(document.counterpartySnapshot) : (snapshot?.counterparty ?? null);
+    const euro =
+      remaining?.ok === true
+        ? euroOf(document.currency, remaining.sums.rate, remaining.sums.euro)
+        : euroOf(document.currency, document.fxRate === null || document.fxRateDate === null ? null : { rate: document.fxRate, date: document.fxRateDate }, document);
     const issuer = issued ? issuerSnapshotSchema.parse(document.issuerSnapshot) : (snapshot?.issuer ?? (await this.issuer(tx, document.bankAccountId)));
     return {
       id: document.id,
@@ -568,7 +618,7 @@ export class SalesDocumentsService {
       dueDate: document.dueDate,
       paidOn: document.paidOn,
       voidReason: document.voidReason,
-      currency: INVOICE_CURRENCY,
+      currency: document.currency,
       paymentMethod: document.paymentMethod,
       orderReference: document.orderReference,
       bankAccountId: document.bankAccountId,
@@ -585,6 +635,7 @@ export class SalesDocumentsService {
         netCents: line.netCents,
       })),
       totals: { netCents: document.netCents, vatCents: document.vatCents, grossCents: document.grossCents },
+      euro,
       vatBreakdown: await this.vatBreakdown(tx, document.vatTotals),
       warnings: [...(remaining?.ok === true ? remaining.warnings : []), ...warnings],
       problems: remaining?.ok === true ? [...remaining.problems] : [],

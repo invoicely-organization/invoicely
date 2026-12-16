@@ -7,6 +7,8 @@
  */
 import type { CreateSalesDocument201Counterparty } from './createSalesDocument201Counterparty.ts';
 import type { CreateSalesDocument201CounterpartyType } from './createSalesDocument201CounterpartyType.ts';
+import type { CreateSalesDocument201Currency } from './createSalesDocument201Currency.ts';
+import type { CreateSalesDocument201Euro } from './createSalesDocument201Euro.ts';
 import type { CreateSalesDocument201IssuedBy } from './createSalesDocument201IssuedBy.ts';
 import type { CreateSalesDocument201Issuer } from './createSalesDocument201Issuer.ts';
 import type { CreateSalesDocument201Kind } from './createSalesDocument201Kind.ts';
@@ -40,7 +42,7 @@ export type CreateSalesDocument201 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
-  currency: 'EUR';
+  currency: CreateSalesDocument201Currency;
   paymentMethod: CreateSalesDocument201PaymentMethod;
   /** @nullable */
   orderReference: string | null;
@@ -50,6 +52,7 @@ export type CreateSalesDocument201 = {
   /** @maxItems 200 */
   lines: CreateSalesDocument201LinesItem[];
   totals: CreateSalesDocument201Totals;
+  euro: CreateSalesDocument201Euro;
   vatBreakdown: CreateSalesDocument201VatBreakdownItem[];
   warnings: CreateSalesDocument201WarningsItem[];
   problems: CreateSalesDocument201ProblemsItem[];

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, type PaymentMethod, invoiceAddressOf } from '@invoicely/shared';
+import { type Currency, type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, type PaymentMethod, type SalesDocumentEuro, invoiceAddressOf } from '@invoicely/shared';
 import type { InvoicePdfData, InvoicePdfLine } from './invoice-pdf.js';
 
 // What an issued document keeps of its two sides (`counterparty_snapshot`, `issuer_snapshot`): read back
@@ -55,6 +55,9 @@ export interface IssuedDocumentRecord {
   readonly netCents: number;
   readonly vatCents: number;
   readonly grossCents: number;
+  readonly currency: Currency;
+  // The sums in euro the document keeps, with its rate; null for a document in euro.
+  readonly euro: SalesDocumentEuro | null;
   readonly note: string | null;
 }
 
@@ -77,6 +80,8 @@ export function invoicePdfDataOf(document: IssuedDocumentRecord, vatBreakdown: r
     netCents: document.netCents,
     vatCents: document.vatCents,
     grossCents: document.grossCents,
+    currency: document.currency,
+    euro: document.euro,
     note: document.note,
   };
 }

@@ -7,6 +7,8 @@
  */
 import type { VoidSalesNumber201Counterparty } from './voidSalesNumber201Counterparty.ts';
 import type { VoidSalesNumber201CounterpartyType } from './voidSalesNumber201CounterpartyType.ts';
+import type { VoidSalesNumber201Currency } from './voidSalesNumber201Currency.ts';
+import type { VoidSalesNumber201Euro } from './voidSalesNumber201Euro.ts';
 import type { VoidSalesNumber201IssuedBy } from './voidSalesNumber201IssuedBy.ts';
 import type { VoidSalesNumber201Issuer } from './voidSalesNumber201Issuer.ts';
 import type { VoidSalesNumber201Kind } from './voidSalesNumber201Kind.ts';
@@ -40,7 +42,7 @@ export type VoidSalesNumber201 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
-  currency: 'EUR';
+  currency: VoidSalesNumber201Currency;
   paymentMethod: VoidSalesNumber201PaymentMethod;
   /** @nullable */
   orderReference: string | null;
@@ -50,6 +52,7 @@ export type VoidSalesNumber201 = {
   /** @maxItems 200 */
   lines: VoidSalesNumber201LinesItem[];
   totals: VoidSalesNumber201Totals;
+  euro: VoidSalesNumber201Euro;
   vatBreakdown: VoidSalesNumber201VatBreakdownItem[];
   warnings: VoidSalesNumber201WarningsItem[];
   problems: VoidSalesNumber201ProblemsItem[];

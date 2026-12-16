@@ -45,6 +45,23 @@ export function vatCentsOf(netCents: number, rateBp: number | null): number {
   return cents(divideRounded(BigInt(netCents) * BigInt(rateBp), BASIS_POINTS));
 }
 
+// A rate of exchange as the ECB publishes it: units of the currency for one euro, a decimal with a point and up to 6
+// digits after it ("1.0733", numeric(18,6) in the database).
+const RATE = /^(\d{1,12})(?:\.(\d{1,6}))?$/;
+const RATE_SCALE = 1_000_000n;
+
+// A sum in cents of another currency in euro cents, to the cent: the sum divided by the rate. 2 800,00 USD at 1.0733
+// USD for a euro are 2 608,7767… €, so 260878. A rate that is not such a decimal, or is zero, is a mistake of the
+// caller.
+export function eurCentsOf(amountCents: number, rate: string): number {
+  const match = RATE.exec(rate);
+  const [, whole = '0', fraction = ''] = match ?? [];
+  const millionths = BigInt(whole) * RATE_SCALE + BigInt(fraction.padEnd(6, '0'));
+  if (match === null || millionths === 0n) throw new Error(`Not a rate of exchange: "${rate}"`);
+  if (!Number.isSafeInteger(amountCents)) throw new Error(`Not a whole number of cents: ${amountCents}`);
+  return cents(divideRounded(BigInt(amountCents) * RATE_SCALE, millionths));
+}
+
 // The sum of whole cents.
 export function sumCents(values: readonly number[]): number {
   let total = 0n;

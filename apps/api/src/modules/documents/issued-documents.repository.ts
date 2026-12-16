@@ -1,10 +1,11 @@
-import type { DocumentKind, PaymentMethod, UnitCode } from '@invoicely/shared';
+import type { Currency, DocumentKind, FxRateSource, PaymentMethod, UnitCode } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module documents on its tables documents and document_lines for the documents the company issues,
 // private to the module. RLS shows the rows of the company of the transaction
 // only; every query also names the company. Every document here is outgoing and made on the platform
-// (`direction` outgoing, `source` issued), in euro, so its sums in euro are its sums.
+// (`direction` outgoing, `source` issued). Its sums are kept in its currency and in euro, with the rate they were
+// turned by (ADR-0006); of a document in euro the two are the same and there is no rate.
 
 // A document is read by a user of the company, or by a job of the system for it (the PDF).
 type ReadTx = CompanyTx | SystemCompanyTx;
@@ -34,9 +35,19 @@ export interface IssuedDocumentRow {
   readonly orderReference: string | null;
   readonly bankAccountId: string | null;
   readonly note: string | null;
+  readonly currency: Currency;
+  // The rate the sums in euro were made with: units of the currency for one euro as text with 6 decimals ("1.096800"),
+  // the day it is of and its source. All null for a document in euro and for a draft whose currency has no rate yet.
+  readonly fxRate: string | null;
+  readonly fxRateDate: string | null;
+  readonly fxRateSource: FxRateSource | null;
   readonly netCents: number;
   readonly vatCents: number;
   readonly grossCents: number;
+  // The sums in euro; of a draft in another currency without a rate they are 0.
+  readonly netEurCents: number;
+  readonly vatEurCents: number;
+  readonly grossEurCents: number;
   readonly vatPeriod: string | null;
   readonly issuedAt: Date | null;
   readonly issuedById: string | null;
@@ -54,6 +65,8 @@ const COLUMNS = `d.id::text as id, d.kind, d.status, d.number,
     d.paid_on::text as "paidOn", d.void_reason as "voidReason",
     coalesce(d.payment_method, 'bank_transfer') as "paymentMethod", d.order_reference as "orderReference", d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
     d.vat_cents::float8 as "vatCents", d.gross_cents::float8 as "grossCents", d.vat_period as "vatPeriod",
+    d.currency, d.fx_rate::text as "fxRate", d.fx_rate_date::text as "fxRateDate", d.fx_rate_source as "fxRateSource",
+    d.net_eur_cents::float8 as "netEurCents", d.vat_eur_cents::float8 as "vatEurCents", d.gross_eur_cents::float8 as "grossEurCents",
     d.issued_at as "issuedAt", d.issued_by::text as "issuedById",
     (select coalesce(nullif(u.full_name, ''), u.email) from app.users u where u.id = d.issued_by) as "issuedByName",
     d.pdf_file_id::text as "pdfFileId", d.counterparty_snapshot as "counterpartySnapshot",
@@ -74,15 +87,19 @@ export interface IssuedDocumentLineRow {
   readonly saveAsProduct: boolean;
   readonly rateBp: number | null;
   readonly netCents: number;
+  // The value in euro: the value itself in a document in euro.
+  readonly netEurCents: number;
 }
 
 // The base and the VAT of a document for one VAT treatment (`document_vat_totals`): the VAT is of the treatment, not of
-// a line (ADR-0006).
+// a line (ADR-0006). In the currency of the document and in euro: each is turned into euro by itself.
 export interface DocumentVatTotalRow {
   readonly vatTreatmentId: string;
   readonly rateBp: number | null;
   readonly netCents: number;
   readonly vatCents: number;
+  readonly netEurCents: number;
+  readonly vatEurCents: number;
 }
 
 // The document `id`; with `lock` its row is held until the end of the transaction, so of two „Издай“ at once the
@@ -99,7 +116,8 @@ export async function findLines(tx: ReadTx, documentId: string): Promise<IssuedD
   return tx.query<IssuedDocumentLineRow>(
     `select l.product_id::text as "productId", coalesce(l.description, '') as description, l.unit_code as "unitCode",
             trim_scale(l.quantity)::text as quantity, trim_scale(l.unit_price)::text as "unitPrice",
-            l.vat_treatment_id::text as "vatTreatmentId", l.save_as_product as "saveAsProduct", l.rate_bp as "rateBp", l.net_cents::float8 as "netCents"
+            l.vat_treatment_id::text as "vatTreatmentId", l.save_as_product as "saveAsProduct", l.rate_bp as "rateBp", l.net_cents::float8 as "netCents",
+            l.net_eur_cents::float8 as "netEurCents"
        from app.document_lines l
       where l.company_id = $1 and l.document_id = $2
       order by l.line_no`,
@@ -111,7 +129,7 @@ export async function findLines(tx: ReadTx, documentId: string): Promise<IssuedD
 export async function findVatTotals(tx: ReadTx, documentId: string): Promise<DocumentVatTotalRow[]> {
   return tx.query<DocumentVatTotalRow>(
     `select t.vat_treatment_id::text as "vatTreatmentId", t.rate_bp as "rateBp", t.net_cents::float8 as "netCents",
-            t.vat_cents::float8 as "vatCents"
+            t.vat_cents::float8 as "vatCents", t.net_eur_cents::float8 as "netEurCents", t.vat_eur_cents::float8 as "vatEurCents"
        from app.document_vat_totals t
       where t.company_id = $1 and t.document_id = $2
       order by (select min(l.line_no) from app.document_lines l
@@ -134,9 +152,16 @@ export interface DraftFields {
   readonly orderReference: string | null;
   readonly bankAccountId: string | null;
   readonly note: string | null;
+  readonly currency: Currency;
+  readonly fxRate: string | null;
+  readonly fxRateDate: string | null;
+  readonly fxRateSource: FxRateSource | null;
   readonly netCents: number;
   readonly vatCents: number;
   readonly grossCents: number;
+  readonly netEurCents: number;
+  readonly vatEurCents: number;
+  readonly grossEurCents: number;
 }
 
 export async function insertDraft(tx: CompanyTx, draft: DraftFields & { readonly id: string; readonly at: Date }): Promise<void> {
@@ -144,13 +169,15 @@ export async function insertDraft(tx: CompanyTx, draft: DraftFields & { readonly
     `insert into app.documents
        (id, created_at, created_by, updated_at, company_id, direction, kind, doc_type_code, status, source,
         totals_source, counterparty_id, issue_date, tax_event_date, due_date, bank_account_id, note, net_cents,
-        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, number, payment_method, order_reference)
+        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, number, payment_method, order_reference,
+        currency, fx_rate, fx_rate_date, fx_rate_source)
      values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, '${DRAFT}', 'issued', 'lines', $7, $8, $9, $10, $11, $12, $13, $14,
-             $15, $13, $14, $15, $16, $17, $18)`,
+             $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)`,
     [
       draft.id, draft.at, tx.userId, tx.companyId, draft.kind, draft.docTypeCode, draft.counterpartyId, draft.issueDate,
       draft.taxEventDate, draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents,
-      draft.number, draft.paymentMethod, draft.orderReference,
+      draft.netEurCents, draft.vatEurCents, draft.grossEurCents, draft.number, draft.paymentMethod, draft.orderReference,
+      draft.currency, draft.fxRate, draft.fxRateDate, draft.fxRateSource,
     ],
   );
 }
@@ -163,15 +190,17 @@ export async function updateDraft(
   const rows = await tx.query<{ id: string }>(
     `update app.documents d
         set doc_type_code = $4, counterparty_id = $5, issue_date = $6, tax_event_date = $7, due_date = $8,
-            bank_account_id = $9, note = $10, net_cents = $11, vat_cents = $12, gross_cents = $13, net_eur_cents = $11,
-            vat_eur_cents = $12, gross_eur_cents = $13, updated_at = $14, version = d.version + 1,
-            number = $15, payment_method = $16, order_reference = $17
+            bank_account_id = $9, note = $10, net_cents = $11, vat_cents = $12, gross_cents = $13, updated_at = $14,
+            version = d.version + 1, number = $15, payment_method = $16, order_reference = $17, net_eur_cents = $18,
+            vat_eur_cents = $19, gross_eur_cents = $20, currency = $21, fx_rate = $22, fx_rate_date = $23,
+            fx_rate_source = $24
       where ${OURS} and d.id = $2 and d.version = $3 and d.status = '${DRAFT}'
       returning d.id::text as id`,
     [
       tx.companyId, draft.id, draft.version, draft.docTypeCode, draft.counterpartyId, draft.issueDate, draft.taxEventDate,
       draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents, draft.at,
-      draft.number, draft.paymentMethod, draft.orderReference,
+      draft.number, draft.paymentMethod, draft.orderReference, draft.netEurCents, draft.vatEurCents, draft.grossEurCents,
+      draft.currency, draft.fxRate, draft.fxRateDate, draft.fxRateSource,
     ],
   );
   return rows.length === 1;
@@ -191,10 +220,11 @@ export async function replaceLines(
        (id, created_at, created_by, company_id, document_id, line_no, description, product_id, unit_code, quantity,
         unit_price, vat_treatment_id, rate_bp, net_cents, net_eur_cents, save_as_product)
      select l.id, $3, $4, $1, $2, l.line_no, l.description, l.product_id, l.unit_code, l.quantity, l.unit_price,
-            l.vat_treatment_id, l.rate_bp, l.net_cents, l.net_cents, l.save_as_product
+            l.vat_treatment_id, l.rate_bp, l.net_cents, l.net_eur_cents, l.save_as_product
        from jsonb_to_recordset($5::jsonb) as l(
               id uuid, line_no integer, description text, product_id uuid, unit_code text, quantity numeric(18,4),
-              unit_price numeric(18,4), vat_treatment_id uuid, rate_bp integer, net_cents bigint, save_as_product boolean)`,
+              unit_price numeric(18,4), vat_treatment_id uuid, rate_bp integer, net_cents bigint, net_eur_cents bigint,
+              save_as_product boolean)`,
     [
       tx.companyId,
       documentId,
@@ -212,6 +242,7 @@ export async function replaceLines(
           vat_treatment_id: line.vatTreatmentId,
           rate_bp: line.rateBp,
           net_cents: line.netCents,
+          net_eur_cents: line.netEurCents,
           save_as_product: line.saveAsProduct,
         })),
       ),
@@ -219,8 +250,7 @@ export async function replaceLines(
   );
 }
 
-// The sums by VAT treatment of a draft are written whole, as its lines. Every document is in euro today, so the sums in
-// euro are the same.
+// The sums by VAT treatment of a draft are written whole, as its lines, in the currency of the document and in euro.
 export async function replaceVatTotals(
   tx: CompanyTx,
   documentId: string,
@@ -233,8 +263,10 @@ export async function replaceVatTotals(
     `insert into app.document_vat_totals
        (id, created_at, created_by, company_id, document_id, vat_treatment_id, rate_bp, net_cents, vat_cents,
         net_eur_cents, vat_eur_cents)
-     select t.id, $3, $4, $1, $2, t.vat_treatment_id, t.rate_bp, t.net_cents, t.vat_cents, t.net_cents, t.vat_cents
-       from jsonb_to_recordset($5::jsonb) as t(id uuid, vat_treatment_id uuid, rate_bp integer, net_cents bigint, vat_cents bigint)`,
+     select t.id, $3, $4, $1, $2, t.vat_treatment_id, t.rate_bp, t.net_cents, t.vat_cents, t.net_eur_cents, t.vat_eur_cents
+       from jsonb_to_recordset($5::jsonb) as t(
+              id uuid, vat_treatment_id uuid, rate_bp integer, net_cents bigint, vat_cents bigint, net_eur_cents bigint,
+              vat_eur_cents bigint)`,
     [
       tx.companyId,
       documentId,
@@ -247,6 +279,8 @@ export async function replaceVatTotals(
           rate_bp: total.rateBp,
           net_cents: total.netCents,
           vat_cents: total.vatCents,
+          net_eur_cents: total.netEurCents,
+          vat_eur_cents: total.vatEurCents,
         })),
       ),
     ],

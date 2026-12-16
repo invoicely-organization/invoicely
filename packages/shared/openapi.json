@@ -5239,7 +5239,38 @@
                     },
                     "currency": {
                       "type": "string",
-                      "const": "EUR"
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
                     },
                     "paymentMethod": {
                       "type": "string",
@@ -5395,6 +5426,50 @@
                         "grossCents"
                       ],
                       "additionalProperties": false
+                    },
+                    "euro": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "netCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "vatCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "grossCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "netCents",
+                            "vatCents",
+                            "grossCents",
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "vatBreakdown": {
                       "type": "array",
@@ -5578,6 +5653,7 @@
                     "note",
                     "lines",
                     "totals",
+                    "euro",
                     "vatBreakdown",
                     "warnings",
                     "problems",
@@ -5938,7 +6014,38 @@
                     },
                     "currency": {
                       "type": "string",
-                      "const": "EUR"
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
                     },
                     "paymentMethod": {
                       "type": "string",
@@ -6094,6 +6201,50 @@
                         "grossCents"
                       ],
                       "additionalProperties": false
+                    },
+                    "euro": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "netCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "vatCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "grossCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "netCents",
+                            "vatCents",
+                            "grossCents",
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "vatBreakdown": {
                       "type": "array",
@@ -6277,6 +6428,7 @@
                     "note",
                     "lines",
                     "totals",
+                    "euro",
                     "vatBreakdown",
                     "warnings",
                     "problems",
@@ -6613,7 +6765,38 @@
                     },
                     "currency": {
                       "type": "string",
-                      "const": "EUR"
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
                     },
                     "paymentMethod": {
                       "type": "string",
@@ -6769,6 +6952,50 @@
                         "grossCents"
                       ],
                       "additionalProperties": false
+                    },
+                    "euro": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "netCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "vatCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "grossCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "netCents",
+                            "vatCents",
+                            "grossCents",
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "vatBreakdown": {
                       "type": "array",
@@ -6952,6 +7179,7 @@
                     "note",
                     "lines",
                     "totals",
+                    "euro",
                     "vatBreakdown",
                     "warnings",
                     "problems",
@@ -7089,7 +7317,38 @@
                   },
                   "currency": {
                     "type": "string",
-                    "const": "EUR"
+                    "enum": [
+                      "EUR",
+                      "USD",
+                      "GBP",
+                      "CHF",
+                      "JPY",
+                      "CZK",
+                      "DKK",
+                      "HUF",
+                      "PLN",
+                      "RON",
+                      "SEK",
+                      "NOK",
+                      "ISK",
+                      "TRY",
+                      "AUD",
+                      "CAD",
+                      "CNY",
+                      "HKD",
+                      "NZD",
+                      "SGD",
+                      "KRW",
+                      "ZAR",
+                      "INR",
+                      "BRL",
+                      "MXN",
+                      "ILS",
+                      "IDR",
+                      "MYR",
+                      "PHP",
+                      "THB"
+                    ]
                   },
                   "paymentMethod": {
                     "type": "string",
@@ -7618,7 +7877,38 @@
                     },
                     "currency": {
                       "type": "string",
-                      "const": "EUR"
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
                     },
                     "paymentMethod": {
                       "type": "string",
@@ -7774,6 +8064,50 @@
                         "grossCents"
                       ],
                       "additionalProperties": false
+                    },
+                    "euro": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "netCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "vatCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "grossCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "netCents",
+                            "vatCents",
+                            "grossCents",
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "vatBreakdown": {
                       "type": "array",
@@ -7957,6 +8291,7 @@
                     "note",
                     "lines",
                     "totals",
+                    "euro",
                     "vatBreakdown",
                     "warnings",
                     "problems",
@@ -8335,7 +8670,38 @@
                     },
                     "currency": {
                       "type": "string",
-                      "const": "EUR"
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
                     },
                     "paymentMethod": {
                       "type": "string",
@@ -8491,6 +8857,50 @@
                         "grossCents"
                       ],
                       "additionalProperties": false
+                    },
+                    "euro": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "netCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "vatCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "grossCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "netCents",
+                            "vatCents",
+                            "grossCents",
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "vatBreakdown": {
                       "type": "array",
@@ -8674,6 +9084,7 @@
                     "note",
                     "lines",
                     "totals",
+                    "euro",
                     "vatBreakdown",
                     "warnings",
                     "problems",
@@ -9191,7 +9602,38 @@
                     },
                     "currency": {
                       "type": "string",
-                      "const": "EUR"
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
                     },
                     "paymentMethod": {
                       "type": "string",
@@ -9347,6 +9789,50 @@
                         "grossCents"
                       ],
                       "additionalProperties": false
+                    },
+                    "euro": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "netCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "vatCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "grossCents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "netCents",
+                            "vatCents",
+                            "grossCents",
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "vatBreakdown": {
                       "type": "array",
@@ -9530,6 +10016,7 @@
                     "note",
                     "lines",
                     "totals",
+                    "euro",
                     "vatBreakdown",
                     "warnings",
                     "problems",
