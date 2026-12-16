@@ -46,11 +46,6 @@ export type IssuedDocumentStatus = (typeof ISSUED_DOCUMENT_STATUSES)[number];
 export const SEQUENCE_KINDS = ['invoice', 'proforma'] as const;
 export type SequenceKind = (typeof SEQUENCE_KINDS)[number];
 
-/** The sequence a document of `kind` takes its number from. */
-export function sequenceKindOf(kind: DocumentKind): SequenceKind {
-  return kind === 'proforma' ? 'proforma' : 'invoice';
-}
-
 // The source of an exchange rate.
 export const FX_RATE_SOURCES = ['ecb', 'bnb', 'fixed', 'manual'] as const;
 export type FxRateSource = (typeof FX_RATE_SOURCES)[number];

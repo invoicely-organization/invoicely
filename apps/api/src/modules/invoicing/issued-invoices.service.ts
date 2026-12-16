@@ -171,7 +171,7 @@ export class IssuedInvoicesService {
         vatCents: draft.vatCents,
         grossCents: draft.grossCents,
         vatBreakdown: await this.vatBreakdown(tx, draft.lines),
-        warnings: [...warningsOf(input), ...(input.number === null ? [] : await this.numberWarnings(tx, { ...input, number: input.number, id: input.invoiceId }))],
+        warnings: [...warningsOf(input), ...(await this.numberWarnings(tx, input))],
       };
     });
   }
@@ -343,17 +343,18 @@ export class IssuedInvoicesService {
     return input.number;
   }
 
-  // What a draft is told about its number: that it fills a gap of the sequence. A number the rule refuses has no
-  // warning: the save says why.
-  private async numberWarnings(
-    tx: CompanyTx,
-    draft: { readonly id: string | null; readonly number: string; readonly issueDate: string },
-  ): Promise<InvoiceWarning[]> {
+  // What the form is told about the number written in it, before it is saved: that it fills a gap of the sequence. The
+  // number the draft already has says nothing (a draft below the largest number is no change), and a number the rule
+  // refuses has no warning: the save says why.
+  private async numberWarnings(tx: CompanyTx, input: PreviewIssuedInvoice): Promise<InvoiceWarning[]> {
+    if (input.number === null) return [];
+    const saved = input.invoiceId === null ? null : await documentsQueries.getIssuedDocument(tx, input.invoiceId);
+    if (saved?.number === input.number) return [];
     const change = changeNumber({
       sequence: SEQUENCE,
-      number: draft.number,
-      issueDate: draft.issueDate,
-      others: await this.numbers(tx, draft.number, draft.id),
+      number: input.number,
+      issueDate: input.issueDate,
+      others: await this.numbers(tx, input.number, input.invoiceId),
     });
     return change.ok && change.warning !== null ? [change.warning] : [];
   }
@@ -538,7 +539,7 @@ export class IssuedInvoicesService {
       })),
       totals: { netCents: document.netCents, vatCents: document.vatCents, grossCents: document.grossCents },
       vatBreakdown: await this.vatBreakdown(tx, document.lines),
-      warnings: [...warningsOf(document), ...(draft ? await this.numberWarnings(tx, document) : [])],
+      warnings: warningsOf(document),
       vatPeriod: document.vatPeriod,
       issuedAt: document.issuedAt?.toISOString() ?? null,
       issuedBy:
