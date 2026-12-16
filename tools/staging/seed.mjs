@@ -87,12 +87,15 @@ const VAT = { s20: 'sale_standard_20', reverse: 'sale_eu_services', outside: 'sa
 const line = (description, unitCode, quantity, unitPrice, vat = 's20', product = null) => ({ description, unitCode, quantity, unitPrice, vat, product });
 // The sales documents, in the order of their numbers: an issued number has the date of its neighbours around it
 // (ADR-0001), so they are issued in this order. `due` in days after the date of issue; null for none. `payment` is how
-// it is paid (by bank when not said), `order` the number of the order of the client.
+// it is paid (by bank when not said), `order` the number of the order of the client, `currency` the currency of the
+// document (the euro when not said). The seed writes no rate of exchange: the api loads the rates of the ECB itself (the
+// job fx.rates at the first login of the day, and the first document in another currency waits for that load), so the
+// invoice in dollars takes the real rate the ECB published for its date.
 const INVOICES = [
   { number: 101, to: 'alfa', date: '2026-11-03', paid: true, lines: [line('Абонаментна поддръжка, ноември', 'MON', '1', '450', 's20', 'support')] },
   { number: 102, to: 'pekarna', date: '2026-11-05', paid: true, lines: [line('Сайт и онлайн поръчки', 'H87', '1', '1200'), line('Хостинг', 'MON', '12', '15', 's20', 'hosting')] },
   { number: 103, to: 'nordwind', date: '2026-11-12', paid: true, lines: [line('Software development', 'HUR', '64', '55', 'reverse', 'dev')] },
-  { number: 104, to: 'acme', date: '2026-11-18', paid: true, order: 'PO-4471', lines: [line('Integration work, November', 'HUR', '40', '70', 'outside', 'dev')] },
+  { number: 104, to: 'acme', date: '2026-11-18', paid: true, order: 'PO-4471', currency: 'USD', lines: [line('Integration work, November', 'HUR', '40', '70', 'outside', 'dev')] },
   // Three lines of 3 × 0,33 € at 20 %: a base of 2,97 € and a VAT of 0,59 € (ADR-0006). Overdue since 09.12.2026.
   {
     number: 105,
@@ -111,7 +114,7 @@ const INVOICES = [
   { number: 109, to: 'nordwind', date: '2026-12-04', lines: [line('Server hardware (resale)', 'H87', '2', '1890', 'icd')] },
   { number: 110, to: 'ivan', date: '2026-12-09', due: null, paid: true, payment: 'cash', lines: [line('Ремонт на лаптоп', 'H87', '1', '85')] },
 ];
-const DRAFT = { to: 'acme', lines: [line('Integration work, December', 'HUR', '24', '70', 'outside', 'dev')] };
+const DRAFT = { to: 'acme', currency: 'USD', lines: [line('Integration work, December', 'HUR', '24', '70', 'outside', 'dev')] };
 const STAGING_API_DEFAULT = 'https://invoicely-api-maco.onrender.com';
 const WAKE_MS = 3 * 60_000;
 
@@ -351,7 +354,7 @@ async function ensureSales(person, companyId) {
       issueDate: date,
       taxEventDate: date,
       dueDate: due === null ? null : addDays(date, due),
-      currency: 'EUR',
+      currency: invoice.currency ?? 'EUR',
       paymentMethod: invoice.payment ?? 'bank_transfer',
       orderReference: invoice.order ?? null,
       bankAccountId,
@@ -365,7 +368,12 @@ async function ensureSales(person, companyId) {
   async function draftOf(invoice, date, number) {
     const draft = await person.api.post(`${base}/sales-documents`, { kind: 'invoice' });
     try {
-      return await person.api.patch(`${base}/sales-documents/${draft.id}`, { ...(await bodyOf(invoice, date, number)), version: draft.version });
+      const filled = await person.api.patch(`${base}/sales-documents/${draft.id}`, { ...(await bodyOf(invoice, date, number)), version: draft.version });
+      // A document in another currency has its sums in euro once the api has the rate of the ECB for its date.
+      if (filled.currency !== 'EUR' && filled.euro === null) {
+        throw new Error(`няма курс на ЕЦБ за ${filled.currency} към ${date}: ${filled.problems.map((p) => p.text).join(' ')}`);
+      }
+      return filled;
     } catch (error) {
       await person.api.delete(`${base}/sales-documents/${draft.id}`);
       throw error;
