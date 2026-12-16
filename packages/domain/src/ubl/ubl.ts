@@ -12,7 +12,7 @@ import {
   type UnitCode,
   type VatCategory,
 } from '@invoicely/shared';
-import { sumCents } from '../money/index.ts';
+import { decimalCents, sumCents } from '../money/index.ts';
 
 // The UBL file of an issued sales document: UBL 2.1 by EN 16931 (`urn:cen.eu:en16931:2017`), the semantic model of the
 // European e-invoice. An invoice and a debit note are an `Invoice` (codes 380 and 383 of UNTDID 1001), a credit note a
@@ -78,8 +78,8 @@ export interface UblDocument {
   readonly netCents: number;
   readonly vatCents: number;
   readonly grossCents: number;
-  // The VAT in euro of a document in another currency, as the document keeps it; null for a document in euro.
-  readonly vatEurCents: number | null;
+  // The VAT in euro as the document keeps it; the file carries it only for a document in another currency.
+  readonly vatEurCents: number;
 }
 
 export type UblAnswer =
@@ -108,13 +108,6 @@ function el(name: string, text: string | null, attributes = ''): string {
 function group(name: string, ...children: readonly string[]): string {
   const inside = children.join('');
   return inside === '' ? '' : `<cac:${name}>${inside}</cac:${name}>`;
-}
-
-// 297 is "2.97": an amount has two decimals (BR-DEC).
-function decimal(cents: number): string {
-  const sign = cents < 0 ? '-' : '';
-  const digits = String(Math.abs(cents)).padStart(3, '0');
-  return `${sign}${digits.slice(0, -2)}.${digits.slice(-2)}`;
 }
 
 // 2000 is "20", 950 is "9.5".
@@ -230,23 +223,24 @@ export function ublOf(document: UblDocument): UblAnswer {
   const subtotals = breakdownOf(document.vatTotals).map((row) =>
     group(
       'TaxSubtotal',
-      el('TaxableAmount', decimal(row.netCents), money),
-      el('TaxAmount', decimal(row.vatCents), money),
+      el('TaxableAmount', decimalCents(row.netCents), money),
+      el('TaxAmount', decimalCents(row.vatCents), money),
       group('TaxCategory', categoryOf(row.vat, el('TaxExemptionReasonCode', row.codes.length === 1 ? (row.codes[0] ?? null) : null) + el('TaxExemptionReason', row.grounds.join('; ')))),
     ),
   );
   // The VAT in the currency of the document with its rows, and for another currency the VAT in euro, the currency the
   // VAT is accounted in (BT-6 and BT-111).
+  const inEuro = currency === EURO;
   const taxTotals =
-    group('TaxTotal', el('TaxAmount', decimal(document.vatCents), money), ...subtotals) +
-    (document.vatEurCents === null ? '' : group('TaxTotal', el('TaxAmount', decimal(document.vatEurCents), ` currencyID="${EURO}"`)));
+    group('TaxTotal', el('TaxAmount', decimalCents(document.vatCents), money), ...subtotals) +
+    (inEuro ? '' : group('TaxTotal', el('TaxAmount', decimalCents(document.vatEurCents), ` currencyID="${EURO}"`)));
 
   const lines = document.lines.map((line, index) =>
     group(
       `${root}Line`,
       el('ID', String(index + 1)),
       el(credit ? 'CreditedQuantity' : 'InvoicedQuantity', line.quantity, ` unitCode="${line.unitCode}"`),
-      el('LineExtensionAmount', decimal(line.netCents), money),
+      el('LineExtensionAmount', decimalCents(line.netCents), money),
       group('Item', el('Name', line.description), group('ClassifiedTaxCategory', categoryOf(line.vat))),
       group('Price', el('PriceAmount', line.unitPrice, money)),
     ),
@@ -260,7 +254,7 @@ export function ublOf(document: UblDocument): UblAnswer {
     el('IssueDate', document.issueDate),
     head,
     el('DocumentCurrencyCode', currency),
-    document.vatEurCents === null ? '' : el('TaxCurrencyCode', EURO),
+    inEuro ? '' : el('TaxCurrencyCode', EURO),
     group('OrderReference', el('ID', document.orderReference)),
     document.corrects === null ? '' : group('BillingReference', group('InvoiceDocumentReference', el('ID', document.corrects.number), el('IssueDate', document.corrects.issueDate))),
     group('AccountingSupplierParty', party(document.seller, withVatNumbers)),
@@ -270,10 +264,10 @@ export function ublOf(document: UblDocument): UblAnswer {
     taxTotals,
     group(
       'LegalMonetaryTotal',
-      el('LineExtensionAmount', decimal(document.netCents), money),
-      el('TaxExclusiveAmount', decimal(document.netCents), money),
-      el('TaxInclusiveAmount', decimal(document.grossCents), money),
-      el('PayableAmount', decimal(document.grossCents), money),
+      el('LineExtensionAmount', decimalCents(document.netCents), money),
+      el('TaxExclusiveAmount', decimalCents(document.netCents), money),
+      el('TaxInclusiveAmount', decimalCents(document.grossCents), money),
+      el('PayableAmount', decimalCents(document.grossCents), money),
     ),
     ...lines,
     `</${root}>`,

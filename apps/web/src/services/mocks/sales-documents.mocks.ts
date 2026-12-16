@@ -96,7 +96,7 @@ function inEuro(cents: number): number {
   return Number((BigInt(cents) * 20n + 11n) / 22n);
 }
 
-type Fields = Omit<UpdateSalesDocument, 'version' | 'number'>;
+type Fields = Omit<UpdateSalesDocument, 'version' | 'number' | 'fillGap'>;
 
 function problemsOf(fields: Fields): SalesDocumentProblem[] {
   const problems: SalesDocumentProblem[] = [];
@@ -132,7 +132,9 @@ function withRelated(documents: Map<string, SalesDocument>, document: SalesDocum
   const related = [...documents.values()].flatMap((other) =>
     (['corrects', 'basedOn', 'replaces'] as const).flatMap((relation) => (other[relation]?.id === document.id ? [{ ...linkOf(other), relation }] : [])),
   );
-  return { ...document, related };
+  // „Нов документ на негово място“ is offered while no document made in its place stands.
+  const replaceable = document.status === 'void' && !document.fillsGap && !related.some((other) => other.relation === 'replaces' && other.state !== 'voided');
+  return { ...document, related, replaceable };
 }
 
 function draftOf(id: string, version: number, fields: Fields, number: string, startsSequence: boolean, made: Made = INVOICE): SalesDocument {
@@ -163,6 +165,7 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
     fillsGap: false,
     reason: isNote(made.kind) ? fields.reason : null,
     related: [],
+    replaceable: false,
     currency: fields.currency,
     paymentMethod: fields.paymentMethod,
     orderReference: fields.orderReference,
@@ -304,16 +307,23 @@ export const salesDocumentsHandlers = [
     if (current === undefined) return notFound();
     if (current.status !== 'draft') return errorAnswer(409, 'ALREADY_ISSUED', alreadyIssuedMessage(current.number));
     if (current.version !== input.data.version) return errorAnswer(409, 'VERSION_CONFLICT', SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE, { current });
-    const fields: Fields = input.data;
-    const number = input.data.number ?? current.number;
+    const { fillGap, ...fields } = input.data;
+    let number = input.data.number ?? current.number;
     if (!/^(?=\d*[1-9])\d{10}$/.test(number)) return validationFailed([{ path: 'number', code: 'NUMBER_INVALID', message: 'Номерът е десет цифри' }]);
     if ([...documents.values()].some((other) => other.id !== current.id && sameSequence(other.kind, current.kind) && other.number === number)) {
       return validationFailed([{ path: 'number', code: 'NUMBER_TAKEN', message: `Номер ${number} вече е на друг документ` }]);
     }
-    const alone = ![...documents.values()].some((other) => other.id !== current.id && sameSequence(other.kind, current.kind));
-    const changed = draftOf(current.id, current.version + 1, fields, number, alone && number === FIRST_NUMBER, current);
+    const others = [...documents.values()].filter((other) => other.id !== current.id && sameSequence(other.kind, current.kind)).map((other) => Number(other.number));
+    // A gap of the invoices is taken only after the person confirms: until then the draft keeps its number and the
+    // answer carries the warning.
+    const gap = number !== current.number && current.kind !== 'proforma' && others.length > 0 && Number(number) > Math.min(...others) && Number(number) < Math.max(...others);
+    const asked = number;
+    if (gap && !fillGap) number = current.number;
+    const changed = draftOf(current.id, current.version + 1, fields, number, others.length === 0 && number === FIRST_NUMBER, current);
+    const answer: SalesDocument =
+      gap && !fillGap ? { ...changed, warnings: [...changed.warnings, { code: 'NUMBER_FILLS_GAP', message: `Номер ${asked} е пропуснат. Фактурата ще го запълни.` }] } : changed;
     documents.set(changed.id, changed);
-    return HttpResponse.json(changed);
+    return HttpResponse.json(answer);
   }),
 
   http.delete(ONE, ({ params }) => {
@@ -418,6 +428,10 @@ export const salesDocumentsHandlers = [
       } else {
         if (source.status !== 'void') return errorAnswer(422, 'NOT_VOID', 'Нов документ се прави само на мястото на анулиран');
         if (source.fillsGap) return errorAnswer(422, 'FILLS_GAP', 'Този документ запълва пропуск в номерацията: на негово място няма нов');
+        const standing = [...documents.values()].find((other) => other.replaces?.id === source.id && other.status !== 'void');
+        if (standing !== undefined) {
+          return errorAnswer(422, 'ALREADY_REPLACED', `На мястото на този документ вече ${standing.status === 'draft' ? 'има чернова' : 'е издаден'} № ${standing.number}`);
+        }
         made = { kind: source.kind, corrects: source.corrects, basedOn: source.basedOn, replaces: linkOf(source) };
       }
       const copied = route === 'notes' && made.kind === 'debit_note' ? [{ productId: null, description: '', unitCode: 'H87' as const, quantity: '1', unitPrice: null, vatTreatmentId: STANDARD_RATE_ID, saveAsProduct: true }] : source.lines;

@@ -18,6 +18,7 @@ import {
   type LinkedDocumentRow,
   type SalesDocumentListRow,
   type SalesDocumentsFilter,
+  type SalesDocumentsPosition,
   type SalesMonthSumRow,
   type SequenceNumberRow,
   type SequenceNumbersQuery,
@@ -43,6 +44,7 @@ export type {
   IssuedDocumentLineRow,
   SalesDocumentListRow,
   SalesDocumentsFilter,
+  SalesDocumentsPosition,
   SalesMonthSumRow,
   SequenceNumberRow,
   SequenceNumbersQuery,
@@ -116,11 +118,11 @@ export function documentsPointingTo(tx: CompanyTx | SystemCompanyTx, id: string)
 }
 
 // One page of the register of the sales documents: from the newest date of issue down, in a day from the largest
-// number down, after the document `afterId`.
+// number down, after the place `after`.
 export function listSalesDocuments(
   tx: CompanyTx,
   filter: SalesDocumentsFilter,
-  page: { readonly afterId: string | null; readonly limit: number },
+  page: { readonly after: SalesDocumentsPosition | null; readonly limit: number },
 ): Promise<SalesDocumentListRow[]> {
   return listSalesDocumentRows(tx, filter, page);
 }

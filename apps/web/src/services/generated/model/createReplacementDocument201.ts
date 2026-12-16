@@ -53,6 +53,7 @@ export type CreateReplacementDocument201 = {
   basedOn: CreateReplacementDocument201BasedOn;
   replaces: CreateReplacementDocument201Replaces;
   related: CreateReplacementDocument201RelatedItem[];
+  replaceable: boolean;
   currency: CreateReplacementDocument201Currency;
   paymentMethod: CreateReplacementDocument201PaymentMethod;
   /** @nullable */

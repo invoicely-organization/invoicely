@@ -53,6 +53,7 @@ export type VoidSalesDocument200 = {
   basedOn: VoidSalesDocument200BasedOn;
   replaces: VoidSalesDocument200Replaces;
   related: VoidSalesDocument200RelatedItem[];
+  replaceable: boolean;
   currency: VoidSalesDocument200Currency;
   paymentMethod: VoidSalesDocument200PaymentMethod;
   /** @nullable */

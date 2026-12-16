@@ -337,6 +337,8 @@
   "invoices.noValue": "—",
   "invoices.notKept": "Не е записано. Ще опитам пак при следващата промяна.",
   "invoices.number.first": "Ако си издавал в друга програма, смени го на следващия номер",
+  "invoices.number.keep": "Остави {number}",
+  "invoices.number.takeGap": "Вземи номера",
   "invoices.party.eik": "ЕИК {eik}",
   "invoices.party.vat": "ДДС {vatNumber}",
   "invoices.payment.bank_transfer": "По банка",

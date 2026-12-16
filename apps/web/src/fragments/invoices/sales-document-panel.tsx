@@ -210,9 +210,12 @@ function Summary({ companyId, document, onOpen }: { readonly companyId: string; 
       {document.status === 'void' && !document.fillsGap && (
         <div className="flex flex-wrap gap-2">
           <DocumentDownloads companyId={companyId} document={document} />
-          <Button size="sm" variant="outline" disabled={making} aria-busy={making} onClick={() => make('replacement')}>
-            {t('sales.action.replacement')}
-          </Button>
+          {/* Not while a document made in its place stands: that one is under „Свързани“. */}
+          {document.replaceable && (
+            <Button size="sm" variant="outline" disabled={making} aria-busy={making} onClick={() => make('replacement')}>
+              {t('sales.action.replacement')}
+            </Button>
+          )}
         </div>
       )}
       {issued && (

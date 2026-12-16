@@ -72,13 +72,19 @@ export function sumCents(values: readonly number[]): number {
   return cents(total);
 }
 
+// A sum in cents as a decimal with a point and two digits after it, as a file carries it: 297 is "2.97", -905 is
+// "-9.05".
+export function decimalCents(value: number): string {
+  if (!Number.isSafeInteger(value)) throw new Error(`Not a whole number of cents: ${value}`);
+  const digits = String(Math.abs(value)).padStart(3, '0');
+  return `${value < 0 ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
 // A sum in cents as a document prints it: 144000 is "1 440,00", -905 is "-9,05". The sign of the currency is the
 // caller's.
 export function formatCents(value: number): string {
-  if (!Number.isSafeInteger(value)) throw new Error(`Not a whole number of cents: ${value}`);
-  const digits = String(Math.abs(value)).padStart(3, '0');
-  const euros = digits.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ' ');
-  return `${value < 0 ? '-' : ''}${euros},${digits.slice(-2)}`;
+  const [units = '', fraction = ''] = decimalCents(value).split('.');
+  return `${units.replace(/\B(?=(\d{3})+$)/g, ' ')},${fraction}`;
 }
 
 // A rate in basis points as a document and a screen print it: 2000 is "20%", 950 is "9,5%".

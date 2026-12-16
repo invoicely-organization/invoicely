@@ -488,31 +488,46 @@ function filterValues(tx: CompanyTx, filter: SalesDocumentsFilter): unknown[] {
   return [tx.companyId, filter.kinds, filter.state, filter.q];
 }
 
-// One page of the register, after the document `afterId`, the last one of the page before: from the newest date of
-// issue down, in a day from the largest number down. An id is a UUID v7, so it grows with the time.
+// A sum of the database (bigint) read as text and given as a whole number of cents (ADR-0006): one a number does not
+// hold exactly is refused, never rounded.
+function centsOf(text: string): number {
+  const cents = Number(text);
+  if (!/^-?\d+$/.test(text) || !Number.isSafeInteger(cents)) throw new Error(`Not a whole number of cents a number holds: "${text}"`);
+  return cents;
+}
+
+// Where a page of the register starts: after the document with this date of issue, number and id, the last one of the
+// page before. The place is the values themselves, not the row: a document deleted or changed meanwhile moves nothing.
+export interface SalesDocumentsPosition {
+  readonly issueDate: string;
+  readonly number: string;
+  readonly id: string;
+}
+
+// One page of the register, after the place `after`: from the newest date of issue down, in a day from the largest
+// number down. An id is a UUID v7, so it grows with the time.
 export async function listSalesDocuments(
   tx: CompanyTx,
   filter: SalesDocumentsFilter,
-  page: { readonly afterId: string | null; readonly limit: number },
+  page: { readonly after: SalesDocumentsPosition | null; readonly limit: number },
 ): Promise<SalesDocumentListRow[]> {
-  return tx.query<SalesDocumentListRow>(
+  const rows = await tx.query<Omit<SalesDocumentListRow, 'grossCents'> & { readonly grossCents: string }>(
     `with filtered as (${FILTERED})
      select f.id::text as id, f.kind, f.status, f.number, f.issue_date::text as "issueDate", f.due_date::text as "dueDate",
             f.paid_on::text as "paidOn", f.counterparty_name as "counterpartyName", f.currency,
-            f.gross_cents::float8 as "grossCents",
+            f.gross_cents::text as "grossCents",
             case when f.kind <> 'proforma' then
               (select min(n.number) from app.documents n
                 where n.company_id = f.company_id and n.direction = 'outgoing' and n.source = 'issued'
                   and n.kind <> 'proforma' and n.number > f.number)
             end as "numberAbove"
        from filtered f
-      where $5::uuid is null or exists (
-              select 1 from filtered l
-               where l.id = $5::uuid and (l.issue_date, l.number, l.id) > (f.issue_date, f.number, f.id))
+      where $5::date is null or (f.issue_date, f.number, f.id) < ($5::date, $6::text, $7::uuid)
       order by f.issue_date desc, f.number desc, f.id desc
-      limit $6`,
-    [...filterValues(tx, filter), page.afterId, page.limit],
+      limit $8`,
+    [...filterValues(tx, filter), page.after?.issueDate ?? null, page.after?.number ?? null, page.after?.id ?? null, page.limit],
   );
+  return rows.map((row) => ({ ...row, grossCents: centsOf(row.grossCents) }));
 }
 
 // The sum in euro of the documents of the filter of one month, one kind and one status.
@@ -526,14 +541,15 @@ export interface SalesMonthSumRow {
 // The sums of the whole filter in the months `months` ('YYYY-MM'), not of the rows of a page.
 export async function sumSalesDocumentsByMonth(tx: CompanyTx, filter: SalesDocumentsFilter, months: readonly string[]): Promise<SalesMonthSumRow[]> {
   if (months.length === 0) return [];
-  return tx.query<SalesMonthSumRow>(
+  const rows = await tx.query<Omit<SalesMonthSumRow, 'grossEurCents'> & { readonly grossEurCents: string }>(
     `with filtered as (${FILTERED})
-     select to_char(f.issue_date, 'YYYY-MM') as month, f.kind, f.status, sum(f.gross_eur_cents)::float8 as "grossEurCents"
+     select to_char(f.issue_date, 'YYYY-MM') as month, f.kind, f.status, sum(f.gross_eur_cents)::text as "grossEurCents"
        from filtered f
       where to_char(f.issue_date, 'YYYY-MM') = any($5::text[])
       group by 1, 2, 3`,
     [...filterValues(tx, filter), months],
   );
+  return rows.map((row) => ({ ...row, grossEurCents: centsOf(row.grossEurCents) }));
 }
 
 // The sum in euro of the unpaid documents of one counterparty, one kind and one status.
@@ -548,13 +564,14 @@ export interface UnpaidSumRow {
 // „дължи“ is read from. The drafts and the void documents are left out here already, so a company with many of them
 // does not read them; which of the rest are owed is the rule's.
 export async function sumUnpaidByCounterparty(tx: CompanyTx): Promise<UnpaidSumRow[]> {
-  return tx.query<UnpaidSumRow>(
-    `select d.counterparty_id::text as "counterpartyId", d.kind, d.status, sum(d.gross_eur_cents)::float8 as "grossEurCents"
+  const rows = await tx.query<Omit<UnpaidSumRow, 'grossEurCents'> & { readonly grossEurCents: string }>(
+    `select d.counterparty_id::text as "counterpartyId", d.kind, d.status, sum(d.gross_eur_cents)::text as "grossEurCents"
        from app.documents d
       where ${OURS} and d.counterparty_id is not null and d.paid_on is null and d.status not in ('${DRAFT}', 'void')
       group by 1, 2, 3`,
     [tx.companyId],
   );
+  return rows.map((row) => ({ ...row, grossEurCents: centsOf(row.grossEurCents) }));
 }
 
 // How many documents the company issues, the drafts and the void ones too, whatever the filter.
@@ -563,7 +580,8 @@ export async function countSalesDocuments(tx: CompanyTx): Promise<number> {
   return rows[0]?.count ?? 0;
 }
 
-// A number of a sequence with the date of issue of its document, and whether the document is issued (a draft is not).
+// A number of a sequence with the date of issue of its document, and whether the document was issued: a draft was
+// not, and neither was a void number that fills a gap, which carries the day it was made void.
 export interface SequenceNumberRow {
   readonly number: string;
   readonly issueDate: string | null;
@@ -571,7 +589,8 @@ export interface SequenceNumberRow {
 }
 
 // Which numbers of a sequence are read: the sequence is the documents of `kinds` the company issues; without the
-// document `exceptId` (the draft that asks); only the issued ones with `issuedOnly`, else the drafts too; `around` is
+// document `exceptId` (the draft that asks); only the ones that were issued with `issuedOnly`, else the drafts and the
+// void numbers that fill a gap too; `around` is
 // the number the question is about, null when it is only about the next number.
 export interface SequenceNumbersQuery {
   readonly kinds: readonly DocumentKind[];
@@ -586,10 +605,10 @@ export interface SequenceNumbersQuery {
 export async function findSequenceNumbers(tx: CompanyTx, query: SequenceNumbersQuery): Promise<SequenceNumberRow[]> {
   return tx.query<SequenceNumberRow>(
     `with n as (
-       select d.number, d.issue_date::text as "issueDate", d.status <> '${DRAFT}' as issued
+       select d.number, d.issue_date::text as "issueDate", d.issued_at is not null as issued
          from app.documents d
         where ${OURS} and d.kind = any($2::text[]) and ($3::uuid is null or d.id <> $3::uuid)
-          and (not $4::boolean or d.status <> '${DRAFT}')
+          and (not $4::boolean or d.issued_at is not null)
      )
      (select * from n order by number limit 1)
      union (select * from n order by number desc limit 1)

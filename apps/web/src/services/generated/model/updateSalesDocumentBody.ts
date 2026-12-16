@@ -26,6 +26,7 @@ export type UpdateSalesDocumentBody = {
   lines: UpdateSalesDocumentBodyLinesItem[];
   /** @nullable */
   number?: string | null;
+  fillGap?: boolean;
   /**
      * @minimum 1
      * @maximum 9007199254740991

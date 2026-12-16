@@ -1,5 +1,6 @@
 import type { DocumentKind, IssuedDocumentStatus, SalesDocumentKindFilter, SalesDocumentState, SalesDocumentStateFilter } from '@invoicely/shared';
 import { sumCents } from '../money/index.ts';
+import { numberOf } from '../numbering/index.ts';
 
 // The register of the sales documents of a company: what each row says, the months and the gaps of the numbering in
 // their place. Pure: the service reads the documents and the sums and shows the answer.
@@ -93,12 +94,6 @@ export type RegisterRow<Document extends RegisterDocument> =
 /** Up to this many missing numbers in a row are a row each; a longer run is one row. */
 export const GAP_ROWS_MAX = 20;
 
-const DIGITS = 10;
-
-function numberOf(value: number): string {
-  return String(value).padStart(DIGITS, '0');
-}
-
 // The rows of the numbers missing between a document and the next number above it, the largest first.
 function gapRowsAbove(document: RegisterDocument, month: YearMonth): RegisterRow<never>[] {
   if (document.kind === 'proforma' || document.numberAbove === null) return [];
@@ -153,11 +148,11 @@ export type PaymentChange =
   | { readonly ok: false; readonly code: 'NOT_ISSUED' | 'DOCUMENT_VOID'; readonly message: string };
 
 /**
- * „Платена“ and „Неплатена“: only an issued document. Paid is the day `today`, the day the person marks it; unpaid
- * takes the day away.
+ * „Платена“ and „Неплатена“: only an issued document. Paid is the day `today`, the day the person marks it; a
+ * document already paid keeps the day it was paid. Unpaid takes the day away.
  */
-export function paymentOf(document: { readonly status: IssuedDocumentStatus }, paid: boolean, today: LocalDate): PaymentChange {
+export function paymentOf(document: { readonly status: IssuedDocumentStatus; readonly paidOn: LocalDate | null }, paid: boolean, today: LocalDate): PaymentChange {
   if (document.status === 'draft') return { ok: false, code: 'NOT_ISSUED', message: 'Документът не е издаден' };
   if (document.status === 'void') return { ok: false, code: 'DOCUMENT_VOID', message: 'Документът е анулиран' };
-  return { ok: true, paidOn: paid ? today : null };
+  return { ok: true, paidOn: paid ? (document.paidOn ?? today) : null };
 }

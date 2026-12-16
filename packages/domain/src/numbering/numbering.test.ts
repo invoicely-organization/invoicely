@@ -2,7 +2,7 @@
 // of the spec: a gap at 24 under a largest number 30, an empty sequence, a company that came from another program at
 // 0000004311.
 import { describe, expect, test } from 'vitest';
-import { VOIDED_NUMBER_REASON, changeNumber, gapsOf, issueDateRefusal, nextNumber, startsSequence, voidNumber, type SequenceNumber } from './index.ts';
+import { SEQUENCE_DOCUMENT_KINDS, fillsGap, VOIDED_NUMBER_REASON, changeNumber, gapsOf, issueDateRefusal, nextNumber, sequenceOf, startsSequence, voidNumber, type SequenceNumber } from './index.ts';
 
 // The numbers `from`..`to` as the sequence keeps them, without the ones in `without`.
 function numbers(from: number, to: number, without: readonly number[] = []): string[] {
@@ -64,7 +64,7 @@ describe('the first draft of an empty sequence is told it may go on from another
 
 // The sequence of the invoices of the spec: 1 to 30 with a gap at 24; 23 is of 10.11.2026 and 25 of 14.11.2026.
 const DATES: Readonly<Record<string, string>> = { '0000000023': '2026-11-10', '0000000025': '2026-11-14', '0000000030': '2026-11-28' };
-const OTHERS: readonly SequenceNumber[] = numbers(1, 30, [24]).map((number) => ({ number, issueDate: DATES[number] ?? null }));
+const OTHERS: readonly SequenceNumber[] = numbers(1, 30, [24]).map((number) => ({ number, issueDate: DATES[number] ?? null, issued: true }));
 
 describe('the number of a draft is changed forward, or back into a gap', () => {
   test('forward, above every number of the sequence, it is taken with no warning', () => {
@@ -104,8 +104,36 @@ describe('the number of a draft is changed forward, or back into a gap', () => {
   });
 
   test('a neighbour without a date is not compared with', () => {
-    const others = [{ number: '0000000023', issueDate: null }, { number: '0000000025', issueDate: null }];
+    const others = [{ number: '0000000023', issueDate: null, issued: true }, { number: '0000000025', issueDate: null, issued: true }];
     expect(changeNumber({ sequence: 'invoice', number: '0000000024', issueDate: '2026-12-16', others }).ok).toBe(true);
+  });
+
+  test('forward is free whatever the dates: 31 of 20.11.2026 is taken though the issued 30 under it is of 28.11.2026', () => {
+    expect(changeNumber({ sequence: 'invoice', number: '0000000031', issueDate: '2026-11-20', others: OTHERS })).toEqual({ ok: true, warning: null });
+  });
+
+  test('the date of a draft next to the gap does not count: the nearest issued numbers do', () => {
+    // 25 is a draft of 1.11.2026; the issued number above the gap is 26, of 16.11.2026.
+    const others: SequenceNumber[] = [
+      { number: '0000000023', issueDate: '2026-11-10', issued: true },
+      { number: '0000000025', issueDate: '2026-11-01', issued: false },
+      { number: '0000000026', issueDate: '2026-11-16', issued: true },
+    ];
+    expect(changeNumber({ sequence: 'invoice', number: '0000000024', issueDate: '2026-11-15', others }).ok).toBe(true);
+    expect(changeNumber({ sequence: 'invoice', number: '0000000024', issueDate: '2026-11-17', others })).toMatchObject({
+      ok: false,
+      message: 'Номер 0000000026 е от 16.11.2026. Датата на издаване не може да е след нея.',
+    });
+  });
+
+  test('a void number that fills a gap is of the day it was made void and is not in the order of the dates', () => {
+    // „Анулирай номера“ on 25 on 16.12.2026: 26 of 12.11.2026 is still between the issued 23 and 27.
+    const others: SequenceNumber[] = [
+      { number: '0000000023', issueDate: '2026-11-10', issued: true },
+      { number: '0000000025', issueDate: '2026-12-16', issued: false },
+      { number: '0000000027', issueDate: '2026-11-16', issued: true },
+    ];
+    expect(changeNumber({ sequence: 'invoice', number: '0000000026', issueDate: '2026-11-12', others }).ok).toBe(true);
   });
 
   test('a number another document carries is refused', () => {
@@ -131,9 +159,15 @@ describe('the number of a draft is changed forward, or back into a gap', () => {
 
 describe('a document is issued with a date between the dates of the issued numbers next to it', () => {
   const issued: readonly SequenceNumber[] = [
-    { number: '0000000023', issueDate: '2026-11-10' },
-    { number: '0000000025', issueDate: '2026-11-14' },
+    { number: '0000000023', issueDate: '2026-11-10', issued: true },
+    { number: '0000000025', issueDate: '2026-11-14', issued: true },
   ];
+
+  test('after „Анулирай номера“ on 27 today, 28 of 20.11.2026 is issued: the void number is not in the order of the dates', () => {
+    const others = [...issued, { number: '0000000027', issueDate: '2026-12-16', issued: false }, { number: '0000000029', issueDate: '2026-11-25', issued: true }];
+    expect(issueDateRefusal({ number: '0000000028', issueDate: '2026-11-20', others })).toBeNull();
+    expect(issueDateRefusal({ number: '0000000028', issueDate: '2026-11-13', others })).toMatchObject({ message: 'Номер 0000000025 е от 14.11.2026. Датата на издаване не може да е преди нея.' });
+  });
 
   test('24 of 12.11.2026 is issued', () => {
     expect(issueDateRefusal({ number: '0000000024', issueDate: '2026-11-12', others: issued })).toBeNull();
@@ -180,5 +214,26 @@ describe('„Анулирай номера“ fills a gap with a void invoice', 
         message: 'Този номер не е пропуск в поредицата',
       });
     }
+  });
+});
+
+describe('the two sequences', () => {
+  test('an invoice and its notes share one sequence, the proformas have their own', () => {
+    expect(['invoice', 'credit_note', 'debit_note', 'proforma'].map((kind) => sequenceOf(kind as 'invoice'))).toEqual(['invoice', 'invoice', 'invoice', 'proforma']);
+    expect(SEQUENCE_DOCUMENT_KINDS).toEqual({ invoice: ['invoice', 'debit_note', 'credit_note'], proforma: ['proforma'] });
+  });
+});
+
+describe('a void invoice that fills a gap', () => {
+  const AT = new Date('2026-12-16T10:00:00Z');
+
+  test('is a void document that was never issued: the one „Анулирай номера“ made', () => {
+    expect(fillsGap({ status: 'void', issuedAt: null })).toBe(true);
+  });
+
+  test('an issued document made void, a draft and an issued document are not', () => {
+    expect(fillsGap({ status: 'void', issuedAt: AT })).toBe(false);
+    expect(fillsGap({ status: 'draft', issuedAt: null })).toBe(false);
+    expect(fillsGap({ status: 'issued', issuedAt: AT })).toBe(false);
   });
 });

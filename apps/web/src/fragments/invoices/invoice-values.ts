@@ -79,17 +79,19 @@ export function valuesOf(document: SalesDocument): DraftValues {
 
 /**
  * The values as a change of the draft `saved`, at its version. The number is sent only when another one is written,
- * and not the one the api has just refused (`refusedNumber`), so the rest of the draft is still saved. An emptied date
+ * and not the one the api has just refused (`refusedNumber`), so the rest of the draft is still saved; `gapNumber` is
+ * the number the person has confirmed to take though it fills a gap of the sequence. An emptied date
  * of issue or of the tax event stays the saved one; an empty quantity goes as 0 and an empty price as none, and
  * „Остава“ names them. What the form does not show (the bank account, the note) goes as it is saved.
  */
-export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumber: string | null): SalesDocumentChange {
+export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumber: string | null, gapNumber: string | null = null): SalesDocumentChange {
   const number = values.number.trim();
   const order = values.orderReference.trim();
   const reason = values.reason.trim();
   return {
     counterpartyId: values.counterpartyId,
     number: number === saved.number || number === refusedNumber ? null : number,
+    fillGap: number === gapNumber,
     issueDate: values.issueDate ?? saved.issueDate,
     taxEventDate: values.taxEventDate ?? saved.taxEventDate,
     dueDate: values.dueDate,
