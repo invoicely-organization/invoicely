@@ -31,6 +31,7 @@ import {
   createSalesDocumentSchema,
   issueSalesDocumentSchema,
   updateSalesDocumentSchema,
+  voidNumberSchema,
   voidSalesDocumentSchema,
 } from '@invoicely/shared';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
@@ -698,7 +699,7 @@ describe('the UBL file of each sample', () => {
 // services of the api, as the role app_api under RLS, in a Postgres with the migrations of the project. Then what the
 // database keeps is read with plain SQL, as app_owner, and is the sample written by hand above; and the PDF and the UBL
 // file the api makes of it pass the checks above. The day is 15.12.2026; on 16.12.2026 one invoice is paid, one is made
-// void and a new one is issued in its place.
+// void and a new one is issued in its place, two numbers on, and „Анулирай номера“ fills the gap left between them.
 //
 // It runs with the two addresses of a test database, and CI gives them (.github/workflows/ci.yml):
 //   TEST_MIGRATIONS_DATABASE_URL: as app_owner, for the migrations and for the reading;
@@ -774,7 +775,7 @@ const nameOfParty = (snapshot: unknown): string => (snapshot as { name: string }
 const REPLACED = '0000000215';
 const REPLACEMENT = sample({
   name: 'the invoice in the place of the void one',
-  number: '0000000217',
+  number: '0000000219',
   issueDate: '2026-12-16',
   taxEventDate: '2026-12-16',
   dueDate: '2026-12-30',
@@ -783,11 +784,14 @@ const REPLACEMENT = sample({
   vatTotals: [['sale_standard_20', 100000, 20000]],
   sums: [100000, 20000, 120000],
   owedEurCents: 120000,
-  printed: ['ФАКТУРА', 'Номер: 0000000217', 'Дата на издаване: 16.12.2026', 'Сума за плащане: 1 200,00 EUR'],
+  printed: ['ФАКТУРА', 'Номер: 0000000219', 'Дата на издаване: 16.12.2026', 'Сума за плащане: 1 200,00 EUR'],
   notPrinted: ['АНУЛИРАН'],
   ubl: [['S 20', 100000, 20000]],
 });
-// The documents the database holds at the end: the samples and the invoice in the place of the void one.
+// The number left free under it, which „Анулирай номера“ fills on 16.12.2026.
+const GAP = '0000000218';
+// The documents the database holds at the end besides the void number: the samples and the invoice in the place of
+// the void one.
 const ISSUED = [...CASES, [REPLACEMENT.name, REPLACEMENT] as const];
 
 describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the database as it is written by hand', () => {
@@ -906,6 +910,8 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
       await sales.void(YOAN, companyId, idOf(documentIds, `${companyId}:${document.number}`), voidSalesDocumentSchema.parse({ reason: document.voidReason }), randomUUID());
     }
     await issue(REPLACEMENT, REPLACED);
+    const filled = (await sales.voidNumber(YOAN, futureX, voidNumberSchema.parse({ number: GAP }), randomUUID())) as SalesDocument;
+    documentIds.set(`${futureX}:${GAP}`, filled.id);
 
     world = { owner, db, sales, companyIds, counterpartyIds, documentIds };
   }, 60_000);
@@ -1034,7 +1040,78 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     const futureX = idOf(world.companyIds, FUTURE_X.name);
     const protocol = await world.sales.voidingProtocol(YOAN, futureX, idOf(world.documentIds, `${futureX}:${REPLACED}`));
     const text = await textOf(Buffer.from(protocol.contentBase64, 'base64'));
-    for (const part of [...PROTOCOL, 'Нов документ: Фактура № 0000000217 от 16.12.2026']) expect(text, `the protocol has no „${part}“`).toContain(part);
+    for (const part of [...PROTOCOL, 'Нов документ: Фактура № 0000000219 от 16.12.2026']) expect(text, `the protocol has no „${part}“`).toContain(part);
+  });
+
+  // „Анулирай номера“ (ADR-0001): a void invoice of the day, with the number and the reason and nothing of an issued
+  // document; its sheet and its PDF name the company as it is now.
+  test('the void number that fills the gap: the rows of the database, the answer of the api, its sheet and its PDF', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const id = idOf(world.documentIds, `${futureX}:${GAP}`);
+    const at = new Date('2026-12-16T08:00:00Z');
+    expect(await storedOf(world.owner, id)).toEqual({
+      document: {
+        companyId: futureX,
+        direction: 'outgoing',
+        source: 'issued',
+        kind: 'invoice',
+        docTypeCode: '01',
+        status: 'void',
+        number: GAP,
+        issueDate: '2026-12-16',
+        taxEventDate: '2026-12-16',
+        dueDate: null,
+        vatPeriod: null,
+        accountingPeriod: null,
+        currency: 'EUR',
+        fxRate: null,
+        fxRateDate: null,
+        fxRateSource: null,
+        netCents: 0,
+        vatCents: 0,
+        grossCents: 0,
+        netEurCents: 0,
+        vatEurCents: 0,
+        grossEurCents: 0,
+        totalsSource: 'lines',
+        paymentMethod: null,
+        orderReference: null,
+        note: null,
+        reason: null,
+        counterpartyId: null,
+        counterpartySnapshot: null,
+        issuerSnapshot: null,
+        issuedAt: null,
+        issuedBy: null,
+        paidOn: null,
+        voidReason: 'Анулиран номер, запълва пропуск',
+        voidedAt: at,
+        voidedBy: YOAN.id,
+        corrects: null,
+        basedOn: null,
+        replaces: null,
+      },
+      lines: [],
+      vatTotals: [],
+      issuedNumber: { sequence: 'invoice', number: Number(GAP), origin: 'platform', status: 'void', voidReason: 'Анулиран номер, запълва пропуск', voidedAt: at, voidedBy: YOAN.id },
+    });
+
+    const answer = await world.sales.get(YOAN, futureX, id);
+    expect(answer).toMatchObject({ status: 'void', state: 'voided', fillsGap: true, replaceable: false, counterparty: null, lines: [], voidedOn: '2026-12-16', voidedBy: { id: YOAN.id, name: 'Йоан Димитров' } });
+    expect(answer.issuer).toMatchObject({ name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: 'BG206450255' });
+
+    const sheet = await world.sales.sheet(YOAN, futureX, id);
+    expect(sheet).toEqual(voidedNumberSheet({ kind: 'invoice', number: GAP, voidedOn: '2026-12-16', voidReason: 'Анулиран номер, запълва пропуск', issuer: partyOf(partySnapshotSchema.parse(FUTURE_X)) }));
+    const pdf = await world.sales.pdf(YOAN, futureX, id);
+    expect(pdf.fileName).toBe(`faktura-${GAP}.pdf`);
+    const text = await textOf(Buffer.from(pdf.contentBase64, 'base64'));
+    for (const part of [...textsOf(sheet), 'АНУЛИРАНА', `Номер: ${GAP}`, 'Дата на анулиране: 16.12.2026', 'Причина за анулиране: Анулиран номер, запълва пропуск', 'Фючър Екс ЕООД']) expect(text, `the PDF has no „${part}“`).toContain(part);
+    for (const part of ['Получател', 'Сума за плащане', '999999999']) expect(text, `the PDF has „${part}“`).not.toContain(part);
+
+    // Nothing was issued with the number: no UBL file, no protocol, no document in its place.
+    await expect(world.sales.ubl(YOAN, futureX, id)).rejects.toMatchObject({ code: 'DOCUMENT_VOID' });
+    await expect(world.sales.voidingProtocol(YOAN, futureX, id)).rejects.toMatchObject({ code: 'FILLS_GAP' });
+    await expect(world.sales.draftFrom(YOAN, futureX, id, { type: 'replacement' }, randomUUID())).rejects.toMatchObject({ code: 'FILLS_GAP' });
   });
 
   test('„дължи“ of each counterparty is its unpaid documents, as the database keeps them', async () => {
@@ -1044,9 +1121,10 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
       return Object.fromEntries(items.map((item) => [names.get(item.counterpartyId), item.owedEurCents]));
     };
     expect(await owedIn(FUTURE_X.name)).toEqual({
-      // 201, 203, 206 in euro, 211, 213 in euro, 214 and 217, less the credit notes 210 and 212 in euro: 3,56 +
-      // 1 308,99 + 1 788,88 + 60,00 + 223,61 + 600,00 + 1 200,00 − 1,19 − 111,80. 202 is paid, 215 is void.
-      'Фючър Екс ЕООД:Алфа Софт ООД': 507205,
+      // 201, 203, 206 in euro, 211, 213 in euro, 214, 217 and 219, less the credit notes 210 and 212 in euro: 3,56 +
+      // 1 308,99 + 1 788,88 + 60,00 + 223,61 + 600,00 + 3 001,20 + 1 200,00 − 1,19 − 111,80. 202 is paid, 215 is
+      // void, and 218 is a void number.
+      'Фючър Екс ЕООД:Алфа Софт ООД': 807325,
       // 204 and 207.
       'Фючър Екс ЕООД:Nordwind Logistik GmbH': 300000,
       // 205, 208 and 216.
@@ -1076,8 +1154,9 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     // and only to a person with an access to it.
     const seen = (user: AuthUser, companyId: string, table: string): Promise<{ companyId: string; rows: number }[]> =>
       world.db.withCompanyTx({ userId: user.id, companyId }, (tx) => tx.query(`select company_id::text as "companyId", count(*)::int as rows from app.${table} group by 1`));
-    // „Фючър Екс“: 17 samples and the invoice of 16.12.2026, with 23 lines and 21 sums by treatment. „Дими Консулт“: one.
-    for (const [table, rowsOfFutureX] of [['documents', 18], ['document_lines', 23], ['document_vat_totals', 21], ['issued_numbers', 18]] as const) {
+    // „Фючър Екс“: 18 samples, the invoice of 16.12.2026 and the void number, with 24 lines and 22 sums by treatment.
+    // „Дими Консулт“: one.
+    for (const [table, rowsOfFutureX] of [['documents', 20], ['document_lines', 24], ['document_vat_totals', 22], ['issued_numbers', 20]] as const) {
       expect(await seen(YOAN, futureX, table), table).toEqual([{ companyId: futureX, rows: rowsOfFutureX }]);
       expect(await seen(YOAN, dimi, table), table).toEqual([{ companyId: dimi, rows: 1 }]);
       expect(await seen(IVA, futureX, table), table).toEqual([]);
