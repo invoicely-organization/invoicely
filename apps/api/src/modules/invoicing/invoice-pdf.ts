@@ -177,8 +177,10 @@ export async function renderInvoicePdf(invoice: InvoicePdfData): Promise<Uint8Ar
   });
   rule(doc, y);
 
-  // The sums: the base, the tax by rate with the ground of a supply without tax, and what is paid (т. 12–15).
-  const closing = 60 + invoice.vatBreakdown.length * 32 + 110;
+  // The sums (т. 12–15): the base of each VAT treatment, the tax of each rate, the whole tax and what is paid, then the
+  // ground of each supply without tax. The tax is of the treatment, worked out once from its base (ADR-0006).
+  const grounds = [...new Set(invoice.vatBreakdown.flatMap((row) => (row.legalBasis === null ? [] : [row.legalBasis])))];
+  const closing = 60 + invoice.vatBreakdown.length * 34 + grounds.length * 14 + 110;
   if (y + closing > PAGE_END) {
     doc.addPage();
     y = TOP;
@@ -191,16 +193,14 @@ export async function renderInvoicePdf(invoice: InvoicePdfData): Promise<Uint8Ar
     doc.font(REGULAR);
     y += 17;
   };
-  sum('Данъчна основа:', formatCents(invoice.netCents));
   for (const row of invoice.vatBreakdown) {
-    if (row.vatRateBp === null) {
-      sum(`${row.title}:`, formatCents(row.netCents));
-    } else {
-      sum(`ДДС ${rateText(row.vatRateBp)}:`, formatCents(row.vatCents));
-    }
-    if (row.legalBasis !== null) y = write(doc, `Основание: ${row.legalBasis}`, LEFT, y, SIZE.small, WIDTH, 'right') + 5;
+    // A plain rate is named by it; a supply with a ground by the title of its treatment.
+    sum(row.vatRateBp !== null && row.legalBasis === null ? `Данъчна основа ${rateText(row.vatRateBp)}:` : `${row.title}:`, formatCents(row.netCents));
+    if (row.vatRateBp !== null && row.vatRateBp > 0) sum(`ДДС ${rateText(row.vatRateBp)}:`, formatCents(row.vatCents));
   }
+  sum('Общо ДДС:', formatCents(invoice.vatCents));
   sum('Сума за плащане:', `${formatCents(invoice.grossCents)} EUR`, true);
+  for (const ground of grounds) y = write(doc, `Основание за неначисляване на ДДС: ${ground}`, LEFT, y, SIZE.small, WIDTH, 'right') + 3;
 
   y += 10;
   y = write(doc, 'Всички суми са в евро (EUR).', LEFT, y, SIZE.text, WIDTH) + 2;

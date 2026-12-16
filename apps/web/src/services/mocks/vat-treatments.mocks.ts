@@ -12,7 +12,7 @@ import { http, HttpResponse } from 'msw';
 const INVOICE_AND_NOTES: readonly DocumentKind[] = ['invoice', 'debit_note', 'credit_note'];
 const WITH_REPORT: readonly DocumentKind[] = [...INVOICE_AND_NOTES, 'sales_report'];
 
-interface MockTreatment extends VatTreatment {
+interface MockTreatment extends Omit<VatTreatment, 'vatCategory' | 'exemptionReasonCode' | 'counterpartyTypes' | 'startsFor'> {
   readonly documentKinds: readonly DocumentKind[];
   // Only for a company without VAT registration (ЗДДС чл. 113, ал. 9).
   readonly notRegisteredOnly: boolean;
@@ -142,6 +142,24 @@ const TREATMENTS: readonly MockTreatment[] = [
   },
 ];
 
+// What an e-invoice asks of a treatment and whom it is for, by code, as the reference table has them: the VAT category
+// of EN 16931, the code of the reason by VATEX, the kinds of counterparty a line may carry it for and those whose new
+// line starts with it.
+const ALL: VatTreatment['counterpartyTypes'] = ['bg_company', 'eu_company', 'non_eu_company', 'person'];
+type ForCounterparty = Pick<VatTreatment, 'vatCategory' | 'exemptionReasonCode' | 'counterpartyTypes' | 'startsFor'>;
+const NOT_FOR_A_COUNTERPARTY: ForCounterparty = { vatCategory: null, exemptionReasonCode: null, counterpartyTypes: [], startsFor: [] };
+const FOR_COUNTERPARTY: Readonly<Partial<Record<string, ForCounterparty>>> = {
+  sale_standard_20: { vatCategory: 'S', exemptionReasonCode: null, counterpartyTypes: ALL, startsFor: ['bg_company', 'person'] },
+  sale_reduced_9: { vatCategory: 'S', exemptionReasonCode: null, counterpartyTypes: ALL, startsFor: [] },
+  sale_icd_goods: { vatCategory: 'K', exemptionReasonCode: 'VATEX-EU-IC', counterpartyTypes: ['eu_company'], startsFor: [] },
+  sale_export_goods: { vatCategory: 'G', exemptionReasonCode: 'VATEX-EU-G', counterpartyTypes: ['non_eu_company'], startsFor: [] },
+  sale_eu_services: { vatCategory: 'AE', exemptionReasonCode: 'VATEX-EU-AE', counterpartyTypes: ['eu_company'], startsFor: ['eu_company'] },
+  sale_non_eu_services: { vatCategory: 'O', exemptionReasonCode: 'VATEX-EU-O', counterpartyTypes: ['non_eu_company'], startsFor: ['non_eu_company'] },
+  sale_exempt_housing_rent: { vatCategory: 'E', exemptionReasonCode: null, counterpartyTypes: ['person'], startsFor: [] },
+  sale_exempt_land_buildings: { vatCategory: 'E', exemptionReasonCode: null, counterpartyTypes: ALL, startsFor: [] },
+  sale_not_registered: { vatCategory: 'O', exemptionReasonCode: null, counterpartyTypes: ALL, startsFor: [] },
+};
+
 function answerOf(t: MockTreatment): VatTreatment {
   return {
     id: t.id,
@@ -151,6 +169,7 @@ function answerOf(t: MockTreatment): VatTreatment {
     legalBasis: t.legalBasis,
     requiresVatNumber: t.requiresVatNumber,
     viesKind: t.viesKind,
+    ...(FOR_COUNTERPARTY[t.code] ?? NOT_FOR_A_COUNTERPARTY),
   };
 }
 

@@ -1,4 +1,12 @@
-import { type DocumentKind, type NewProduct, PRODUCT_CODE_MAX_LENGTH, type Product, type ViesKind } from '@invoicely/shared';
+import {
+  type CounterpartyType,
+  type DocumentKind,
+  type NewProduct,
+  PRODUCT_CODE_MAX_LENGTH,
+  type Product,
+  type VatCategory,
+  type ViesKind,
+} from '@invoicely/shared';
 import type { DocumentKindDirection, VatCredit } from '@invoicely/db/documents';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 import { inForceOn } from '../../common/reference/index.js';
@@ -141,7 +149,8 @@ export async function findDocumentKind(tx: CompanyTx | SystemCompanyTx, code: Do
 
 // One version of a VAT treatment: a row of the reference table vat_treatments, the same for every
 // company: a line of a document keeps its id. `cells` is the cell of the base and of the tax in the VAT
-// return; both missing: the line writes nothing there.
+// return; both missing: the line writes nothing there. `vatCategory` and `exemptionReasonCode` are what an e-invoice
+// carries for it (EN 16931: BT-151 and BT-121); `counterpartyTypes` the kinds of counterparty a line may carry it for.
 export interface VatTreatmentVersion {
   readonly id: string;
   readonly code: string;
@@ -153,10 +162,14 @@ export interface VatTreatmentVersion {
   readonly requiresProtocol117: boolean;
   readonly requiresVatNumber: boolean;
   readonly viesKind: ViesKind | null;
+  readonly vatCategory: VatCategory | null;
+  readonly exemptionReasonCode: string | null;
+  readonly counterpartyTypes: readonly CounterpartyType[];
 }
 
 const VAT_TREATMENT_COLUMNS = `id::text as id, code, title, legal_basis as "legalBasis", rate_bp as "rateBp", credit, cells,
-  requires_protocol_117 as "requiresProtocol117", requires_vat_number as "requiresVatNumber", vies_kind as "viesKind"`;
+  requires_protocol_117 as "requiresProtocol117", requires_vat_number as "requiresVatNumber", vies_kind as "viesKind",
+  en16931_category as "vatCategory", exemption_reason_code as "exemptionReasonCode", counterparty_types as "counterpartyTypes"`;
 
 // The version with this id, in force or not: a document keeps the version it was made with.
 export async function findVatTreatment(tx: CompanyTx | SystemCompanyTx, id: string): Promise<VatTreatmentVersion | null> {

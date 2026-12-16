@@ -4,14 +4,16 @@ import { type CompanyTx, type SystemCompanyTx, uuidV7 } from '../../common/db/in
 import { findDocumentKind } from './documents.repository.js';
 import * as repository from './issued-documents.repository.js';
 
-// A draft of a document the company issues, as module invoicing gives it: checked, with the sums of every line.
+// A draft of a document the company issues, as module invoicing gives it: checked, with the value of every line and the
+// base and the VAT of every VAT treatment, in the order the treatments first appear on the lines.
 export interface IssuedDraft extends Omit<repository.DraftFields, 'docTypeCode'> {
   readonly lines: readonly repository.IssuedDocumentLineRow[];
+  readonly vatTotals: readonly repository.DocumentVatTotalRow[];
 }
 
 export type IssuedMark = Omit<repository.IssuedFields, 'at'>;
 
-// The documents a company issues: the only writer of `documents` and `document_lines`
+// The documents a company issues: the only writer of `documents`, `document_lines` and `document_vat_totals`
 // (ADR-0004). Module invoicing decides what is written (the checks, the sums, the number); every method works in the
 // transaction of its caller, so a draft, its lines, its number and its job are one change.
 @Injectable()
@@ -24,6 +26,7 @@ export class IssuedDocumentsService {
     const id = uuidV7(at.getTime());
     await repository.insertDraft(tx, { ...draft, id, at, docTypeCode: await this.docTypeCode(tx, draft) });
     await repository.replaceLines(tx, id, this.withIds(draft.lines, at), at);
+    await repository.replaceVatTotals(tx, id, this.withIds(draft.vatTotals, at), at);
     return id;
   }
 
@@ -31,7 +34,10 @@ export class IssuedDocumentsService {
   async changeDraft(tx: CompanyTx, id: string, version: number, draft: IssuedDraft): Promise<boolean> {
     const at = this.clock.now();
     const changed = await repository.updateDraft(tx, { ...draft, id, version, at, docTypeCode: await this.docTypeCode(tx, draft) });
-    if (changed) await repository.replaceLines(tx, id, this.withIds(draft.lines, at), at);
+    if (changed) {
+      await repository.replaceLines(tx, id, this.withIds(draft.lines, at), at);
+      await repository.replaceVatTotals(tx, id, this.withIds(draft.vatTotals, at), at);
+    }
     return changed;
   }
 
@@ -51,7 +57,7 @@ export class IssuedDocumentsService {
     return (await findDocumentKind(tx, draft.kind, draft.taxEventDate))?.napDocTypeCode ?? null;
   }
 
-  private withIds(lines: readonly repository.IssuedDocumentLineRow[], at: Date): (repository.IssuedDocumentLineRow & { id: string })[] {
-    return lines.map((line) => ({ ...line, id: uuidV7(at.getTime()) }));
+  private withIds<T>(rows: readonly T[], at: Date): (T & { id: string })[] {
+    return rows.map((row) => ({ ...row, id: uuidV7(at.getTime()) }));
   }
 }

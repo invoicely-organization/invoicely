@@ -8,7 +8,7 @@ import { formatMoney, formatUnitPrice } from '../../helpers/money';
 import { unitShortName } from '../../helpers/units';
 import { t } from '../../i18n/t';
 import { useDownloadIssuedInvoicePdf, type IssuedInvoice } from '../../services/issued-invoices';
-import { vatRowLabel } from './invoice-values';
+import { Grounds, TotalsRows } from './invoice-fields';
 
 // An issued invoice: the document and „Свали PDF“.
 
@@ -68,25 +68,12 @@ export function InvoiceDocument({ invoice }: { readonly invoice: IssuedInvoice }
         </TableBody>
       </Table>
       <dl className="flex flex-col gap-1 self-end text-sm md:w-72">
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">{t('invoices.totals.net')}</dt> <dd className="tabular-nums">{formatMoney(totals.netCents, invoice.currency)}</dd>
-        </div>
-        {invoice.vatBreakdown.map((row) => (
-          <div key={row.vatTreatmentId} className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">{vatRowLabel(row)}</dt> <dd className="tabular-nums">{formatMoney(row.vatCents, invoice.currency)}</dd>
-          </div>
-        ))}
+        <TotalsRows sums={{ vatCents: totals.vatCents, vatBreakdown: invoice.vatBreakdown }} currency={invoice.currency} />
         <div className="flex justify-between gap-3 border-t pt-1 text-base font-bold">
           <dt>{t('invoices.totals.label')}</dt> <dd className="tabular-nums">{formatMoney(totals.grossCents, invoice.currency)}</dd>
         </div>
       </dl>
-      {invoice.vatBreakdown
-        .filter((row) => row.legalBasis !== null)
-        .map((row) => (
-          <p key={row.vatTreatmentId} className="text-sm text-muted-foreground">
-            {t('invoices.document.legalBasis', { basis: row.legalBasis ?? '' })}
-          </p>
-        ))}
+      <Grounds vatBreakdown={invoice.vatBreakdown} />
       {invoice.note !== null && <p className="text-sm whitespace-pre-line">{invoice.note}</p>}
       <footer className="flex flex-col gap-1 border-t pt-4 text-sm text-muted-foreground">
         {issuer.iban !== null && <p>{t('invoices.document.payment', { iban: groupedIban(issuer.iban), bank: issuer.bankName ?? '' })}</p>}

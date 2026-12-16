@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { sumCents } from '@invoicely/domain/money';
 import { changeNumber, issueDateRefusal, nextNumber, startsSequence } from '@invoicely/domain/numbering';
 import {
   invoiceAccountingPeriod,
@@ -9,6 +8,7 @@ import {
   lateInvoiceDays,
   missingIssuerInvoiceData,
   missingRecipientInvoiceData,
+  treatmentProblems,
 } from '@invoicely/domain/vat';
 import {
   DATE_IN_FUTURE_MESSAGE,
@@ -38,9 +38,12 @@ import {
   VAT_TREATMENT_NOT_ALLOWED_MESSAGE,
   alreadyIssuedMessage,
   counterpartyDataMissingMessage,
+  counterpartyTypeOf,
   issuableInvoiceSchema,
   issuerDataMissingMessage,
   lateInvoiceMessage,
+  treatmentNotForCounterpartyMessage,
+  vatNumberRequiredMessage,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock, sofiaDate } from '../../common/clock/index.js';
@@ -166,11 +169,11 @@ export class IssuedInvoicesService {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const draft = await this.checked(tx, input, input.number ?? '');
       return {
-        lines: draft.lines.map((line) => ({ netCents: line.netCents, vatCents: line.vatCents, grossCents: sumCents([line.netCents, line.vatCents]) })),
+        lines: draft.lines.map((line) => ({ netCents: line.netCents })),
         netCents: draft.netCents,
         vatCents: draft.vatCents,
         grossCents: draft.grossCents,
-        vatBreakdown: await this.vatBreakdown(tx, draft.lines),
+        vatBreakdown: await this.vatBreakdown(tx, draft.vatTotals),
         warnings: [...warningsOf(input), ...(await this.numberWarnings(tx, input))],
       };
     });
@@ -234,6 +237,7 @@ export class IssuedInvoicesService {
         const draft = await this.checked(tx, saved, before.number);
         const issuerSnapshot = await this.issuerSnapshot(tx, saved.bankAccountId);
         const counterpartySnapshot = await this.counterpartySnapshot(tx, saved.counterpartyId);
+        await this.refuseTreatmentsNotForCounterparty(tx, saved, counterpartySnapshot);
 
         await this.refuseDateOutOfOrder(tx, before);
 
@@ -301,7 +305,7 @@ export class IssuedInvoicesService {
   private async pdfDataOf(tx: CompanyTx | SystemCompanyTx, document: IssuedDocument): Promise<InvoicePdfData> {
     const { issuedAt } = document;
     if (issuedAt === null) throw new Error('the PDF of a document that is not issued');
-    return invoicePdfDataOf({ ...document, issuedAt }, await this.vatBreakdown(tx, document.lines));
+    return invoicePdfDataOf({ ...document, issuedAt }, await this.vatBreakdown(tx, document.vatTotals));
   }
 
   private async found(tx: CompanyTx, id: string, lock = false): Promise<IssuedDocument> {
@@ -360,7 +364,8 @@ export class IssuedInvoicesService {
   }
 
   // The draft as it is written, with the number it is saved with: every record it points to is of the company and may
-  // be used (else 400 on its field), and the sums are made from the lines with the rate of each VAT treatment.
+  // be used (else 400 on its field), and the sums are made from the lines with the rate of each VAT treatment: the value
+  // on each line, the VAT once for each treatment (ADR-0006).
   private async checked(tx: CompanyTx, input: SaveIssuedInvoice, number: string): Promise<IssuedDraft> {
     const fields: FieldError[] = [];
     if (input.counterpartyId !== null && !(await counterpartiesQueries.exists(tx, input.counterpartyId))) {
@@ -375,13 +380,7 @@ export class IssuedInvoicesService {
     const productIds = [...new Set(input.lines.flatMap((line) => (line.productId === null ? [] : [line.productId])))];
     const products = productIds.length === 0 ? [] : await documentsQueries.listProductsByIds(tx, productIds);
     const active = new Set(products.filter((product) => product.isActive).map((product) => product.id));
-    // The treatments an invoice of this company may carry on the date of its tax event.
-    const registration = await companiesQueries.vatRegistration(tx);
-    const allowed = await documentsQueries.listSalesTreatments(tx, {
-      documentKind: KIND,
-      date: input.taxEventDate,
-      vatRegistered: registration !== null && isVatRegisteredOn(registration, input.taxEventDate),
-    });
+    const allowed = await this.allowedTreatments(tx, input.taxEventDate);
     const rates = new Map(allowed.map((treatment) => [treatment.id, treatment.rateBp]));
     input.lines.forEach((line, index) => {
       if (line.productId !== null && !active.has(line.productId)) {
@@ -407,12 +406,43 @@ export class IssuedInvoicesService {
       netCents: totals.netCents,
       vatCents: totals.vatCents,
       grossCents: totals.grossCents,
-      lines: lines.map((line, index) => ({
-        ...line,
-        netCents: totals.lines[index]?.netCents ?? 0,
-        vatCents: totals.lines[index]?.vatCents ?? 0,
-      })),
+      lines: lines.map((line, index) => ({ ...line, netCents: totals.lines[index]?.netCents ?? 0 })),
+      vatTotals: totals.byTreatment,
     };
+  }
+
+  // The treatments an invoice of this company may carry on the date of its tax event: a company that is not registered
+  // for VAT that day has only the one for it.
+  private async allowedTreatments(tx: CompanyTx, taxEventDate: string): Promise<documentsQueries.VatTreatmentVersion[]> {
+    const registration = await companiesQueries.vatRegistration(tx);
+    return documentsQueries.listSalesTreatments(tx, {
+      documentKind: KIND,
+      date: taxEventDate,
+      vatRegistered: registration !== null && isVatRegisteredOn(registration, taxEventDate),
+    });
+  }
+
+  // „Издай“ stops at a line whose VAT is not for the counterparty: an intra-community supply or a reverse charge to
+  // one without a VAT number, or a treatment that is not for its kind (treatmentProblems of packages/domain). Each is
+  // said under the VAT of its line.
+  private async refuseTreatmentsNotForCounterparty(
+    tx: CompanyTx,
+    invoice: SaveIssuedInvoice,
+    counterparty: counterpartiesQueries.CounterpartySnapshot,
+  ): Promise<void> {
+    const problems = treatmentProblems(
+      invoice.lines.map((line) => line.vatTreatmentId),
+      await this.allowedTreatments(tx, invoice.taxEventDate),
+      { type: counterpartyTypeOf(counterparty), vatNumber: counterparty.vatNumber },
+    );
+    if (problems.length === 0) return;
+    throw wrongFields(
+      problems.map(({ line, code, treatment }) => ({
+        path: `lines.${line}.vatTreatmentId`,
+        code,
+        message: code === 'VAT_NUMBER_REQUIRED' ? vatNumberRequiredMessage(treatment.title) : treatmentNotForCounterpartyMessage(treatment.title),
+      })),
+    );
   }
 
   // The date of issue is between the dates of the issued numbers next to the number of the draft (ADR-0001), so a
@@ -479,13 +509,13 @@ export class IssuedInvoicesService {
     return counterparty;
   }
 
-  // The sums by VAT treatment with the title and the ground of each, in the order the treatments first appear.
+  // The base and the VAT of each VAT treatment with its title and its ground, in the order the treatments first appear.
   private async vatBreakdown(
     tx: CompanyTx | SystemCompanyTx,
-    lines: readonly documentsQueries.IssuedDocumentLineRow[],
+    vatTotals: readonly documentsQueries.DocumentVatTotalRow[],
   ): Promise<InvoiceVatRow[]> {
     const rows: InvoiceVatRow[] = [];
-    for (const sums of invoiceTotals(lines).byTreatment) {
+    for (const sums of vatTotals) {
       const treatment = await documentsQueries.getVatTreatment(tx, sums.vatTreatmentId);
       rows.push({
         vatTreatmentId: sums.vatTreatmentId,
@@ -534,11 +564,9 @@ export class IssuedInvoicesService {
         vatTreatmentId: line.vatTreatmentId,
         vatRateBp: line.rateBp,
         netCents: line.netCents,
-        vatCents: line.vatCents,
-        grossCents: sumCents([line.netCents, line.vatCents]),
       })),
       totals: { netCents: document.netCents, vatCents: document.vatCents, grossCents: document.grossCents },
-      vatBreakdown: await this.vatBreakdown(tx, document.lines),
+      vatBreakdown: await this.vatBreakdown(tx, document.vatTotals),
       warnings: warningsOf(document),
       vatPeriod: document.vatPeriod,
       issuedAt: document.issuedAt?.toISOString() ?? null,

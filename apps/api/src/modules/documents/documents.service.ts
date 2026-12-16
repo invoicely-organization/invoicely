@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  COUNTERPARTY_TYPES,
   type NewProduct,
   type NextProductCode,
   PRODUCTS_PAGE_SIZE,
@@ -10,7 +11,7 @@ import {
   productCodeExistsMessage,
   searchTermsOf,
 } from '@invoicely/shared';
-import { isVatRegisteredOn } from '@invoicely/domain/vat';
+import { defaultTreatment, isVatRegisteredOn } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
 import { Database, uuidV7 } from '../../common/db/index.js';
@@ -140,7 +141,8 @@ export class DocumentsService {
   }
 
   // GET /companies/{companyId}/vat-treatments: the treatments a document of this kind may carry on this date
-  // for this company, by whether it is registered for VAT that day; the guard checked the access.
+  // for this company, by whether it is registered for VAT that day; the guard checked the access. `startsFor` is the
+  // rule of packages/domain for what a new line starts with, so the web asks no rule of its own.
   async listVatTreatments(user: AuthUser, companyId: string, query: Pick<SalesTreatmentsFilter, 'documentKind' | 'date'>): Promise<{ items: VatTreatment[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const registration = await companiesQueries.vatRegistration(tx);
@@ -155,6 +157,10 @@ export class DocumentsService {
           legalBasis: v.legalBasis,
           requiresVatNumber: v.requiresVatNumber,
           viesKind: v.viesKind,
+          vatCategory: v.vatCategory,
+          exemptionReasonCode: v.exemptionReasonCode,
+          counterpartyTypes: [...v.counterpartyTypes],
+          startsFor: COUNTERPARTY_TYPES.filter((type) => defaultTreatment(versions, type)?.id === v.id),
         })),
         nextCursor: null,
       };

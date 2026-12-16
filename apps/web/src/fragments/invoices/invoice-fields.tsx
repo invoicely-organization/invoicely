@@ -27,7 +27,8 @@ import {
   emptyLine,
   lineWithProduct,
   lineWithText,
-  vatRowLabel,
+  groundsOf,
+  totalsRowsOf,
   type InvoiceLineValues,
 } from './invoice-values';
 import { LINES_PATH, headPath, linePath, type InvoiceForm } from './use-invoice-form';
@@ -221,8 +222,10 @@ function BankAccountSelect({ bankAccounts, value, onChange, ...field }: BankAcco
 interface InvoiceLinesProps {
   readonly companyId: string;
   readonly form: InvoiceForm;
-  /** What a line of an invoice may carry on its date. */
+  /** What the VAT of a line offers: the treatments of the date for the kind of the client. */
   readonly treatments: readonly VatTreatment[];
+  /** Every treatment of the date: a line that carries one not for the client still shows it by its name. */
+  readonly allTreatments: readonly VatTreatment[];
   /** The treatment a new line starts with: the one of the client. */
   readonly lineTreatment: string;
   /** Said under the lines, e.g. what the VAT of a client outside the EU is. */
@@ -240,7 +243,7 @@ const LINES_ERROR_ID = `${fieldId(LINES_PATH)}-error`;
 // The lines of „Нова фактура“ (the approved sketches 3, 3а): on each row what is sold,
 // typed or taken from „Продукти и услуги“, the quantity, the unit, the price of a unit, the VAT and the value. No code
 // of a product; a new line is 1 „бр.“. The value of a line comes from the server.
-export function InvoiceLines({ companyId, form, treatments, lineTreatment, note, sums }: InvoiceLinesProps) {
+export function InvoiceLines({ companyId, form, treatments, allTreatments, lineTreatment, note, sums }: InvoiceLinesProps) {
   const { values, errors } = form;
   const linesError = errors[LINES_PATH];
   const sumsFit = sums !== undefined && sums.lines.length === values.lines.length;
@@ -263,7 +266,7 @@ export function InvoiceLines({ companyId, form, treatments, lineTreatment, note,
           companyId={companyId}
           index={index}
           line={line}
-          treatments={treatments}
+          treatments={withCarried(treatments, allTreatments, line.vatTreatmentId)}
           errors={errors}
           netCents={sumsFit ? sums.lines[index]?.netCents : undefined}
           onChange={(changes) => form.setLine(index, changes)}
@@ -287,6 +290,13 @@ export function InvoiceLines({ companyId, form, treatments, lineTreatment, note,
       </div>
     </div>
   );
+}
+
+// The choice of the VAT of a line: what is offered, and after it the treatment the line carries when it is not offered.
+function withCarried(offered: readonly VatTreatment[], all: readonly VatTreatment[], carriedId: string): readonly VatTreatment[] {
+  if (offered.some((treatment) => treatment.id === carriedId)) return offered;
+  const carried = all.find((treatment) => treatment.id === carriedId);
+  return carried === undefined ? offered : [...offered, carried];
 }
 
 interface InvoiceLineProps {
@@ -382,8 +392,9 @@ interface InvoiceTotalsProps {
   readonly sums: Pick<InvoiceSums, 'netCents' | 'vatCents' | 'grossCents' | 'vatBreakdown'> | undefined;
 }
 
-// „Общо“ of „Нова фактура“ (the approved sketches): the sum to pay in large type, the tax base and the VAT
-// by rate. Every sum is the server's. The number is in „Фактура №“, not here.
+// The sums of „Нова фактура“: „За плащане“ in large type; under it the base of each VAT treatment, the VAT of each
+// rate and the whole VAT (the VAT is worked out once for a treatment, ADR-0006), then the ground of each supply without
+// VAT. Every sum is the server's. The number is in „Фактура №“, not here.
 export function InvoiceTotals({ sums }: InvoiceTotalsProps) {
   const money = (cents: number | undefined): string => (cents === undefined ? t('invoices.noValue') : formatMoney(cents, INVOICE_CURRENCY));
   return (
@@ -391,17 +402,36 @@ export function InvoiceTotals({ sums }: InvoiceTotalsProps) {
       <p className="text-sm text-muted-foreground">{t('invoices.totals.label')}</p>
       <p className="text-display font-bold tracking-tight tabular-nums">{money(sums?.grossCents)}</p>
       <dl className="flex flex-col gap-1 border-t pt-2 text-sm">
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">{t('invoices.totals.net')}</dt>{' '}
-          <dd className="tabular-nums">{money(sums?.netCents)}</dd>
-        </div>
-        {sums?.vatBreakdown.map((row) => (
-          <div key={row.vatTreatmentId} className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">{vatRowLabel(row)}</dt> <dd className="tabular-nums">{formatMoney(row.vatCents, INVOICE_CURRENCY)}</dd>
-          </div>
-        ))}
+        {sums !== undefined && <TotalsRows sums={sums} currency={INVOICE_CURRENCY} />}
       </dl>
+      {sums !== undefined && <Grounds vatBreakdown={sums.vatBreakdown} />}
     </section>
+  );
+}
+
+/** The rows of the sums under „За плащане“, inside a `dl`: a long name wraps, the sum stays on one line. */
+export function TotalsRows({ sums, currency }: { readonly sums: Pick<InvoiceSums, 'vatCents' | 'vatBreakdown'>; readonly currency: string }) {
+  return (
+    <>
+      {totalsRowsOf(sums).map((row) => (
+        <div key={row.key} className="flex justify-between gap-3">
+          <dt className="min-w-0 text-muted-foreground">{row.label}</dt> <dd className="shrink-0 tabular-nums">{formatMoney(row.cents, currency)}</dd>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** „Основание за неначисляване на ДДС: …“ for each ground the document carries no VAT by. */
+export function Grounds({ vatBreakdown }: { readonly vatBreakdown: InvoiceSums['vatBreakdown'] }) {
+  return (
+    <>
+      {groundsOf(vatBreakdown).map((ground) => (
+        <p key={ground} className="text-sm text-muted-foreground">
+          {t('invoices.totals.ground', { basis: ground })}
+        </p>
+      ))}
+    </>
   );
 }
 

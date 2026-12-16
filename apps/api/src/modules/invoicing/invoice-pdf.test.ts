@@ -1,11 +1,13 @@
 // The PDF of an issued invoice carries its data. The file is drawn from fixed data and read back with
 // pdf-parse, as the samples are (apps/api/scripts/samples/samples.test.ts).
 import { PDFParse } from 'pdf-parse';
+import { invoiceTotals } from '@invoicely/domain/vat';
 import { describe, expect, test } from 'vitest';
 import { type InvoicePdfData, renderInvoicePdf } from './invoice-pdf.ts';
 import { type IssuedInvoiceRecord, invoicePdfDataOf } from './invoice-snapshots.ts';
 
 const TREATMENT = '0193a000-0000-7000-8000-000000000001';
+const OTHER_TREATMENT = '0193a000-0000-7000-8000-000000000002';
 
 const INVOICE: InvoicePdfData = {
   number: '0000000150',
@@ -73,8 +75,9 @@ describe('the PDF of an issued invoice', () => {
       '100,00',
       '20%',
       '1 000,00',
-      'Данъчна основа: 1 200,00',
+      'Данъчна основа 20%: 1 200,00',
       'ДДС 20%: 240,00',
+      'Общо ДДС: 240,00',
       'Сума за плащане: 1 440,00 EUR',
       'Банка: Банка ДСК',
       'Благодарим ви.',
@@ -98,8 +101,59 @@ describe('the PDF of an issued invoice', () => {
         grossCents: 10000,
       }),
     );
-    expect(text).toContain('Основание: чл. 21, ал. 2 ЗДДС');
+    expect(text).toContain('Обратно начисляване: 100,00');
+    expect(text).toContain('Общо ДДС: 0,00');
+    expect(text).toContain('Основание за неначисляване на ДДС: чл. 21, ал. 2 ЗДДС');
     expect(text).not.toContain('IBAN');
+  });
+
+  test('three lines of 3 × 0,33 € at 20% print a base of 2,97 € and 0,59 € of VAT, not 0,60 €', async () => {
+    const line = { description: 'Химикалка', unitCode: 'H87', quantity: '3', unitPrice: '0.33', rateBp: 2000 } as const;
+    const totals = invoiceTotals([line, line, line].map((l) => ({ ...l, vatTreatmentId: TREATMENT })));
+    const { text } = await read(
+      await renderInvoicePdf({
+        ...INVOICE,
+        lines: totals.lines.map((sums) => ({ ...line, netCents: sums.netCents })),
+        vatBreakdown: totals.byTreatment.map((row) => ({ ...row, title: '20%', vatRateBp: row.rateBp, legalBasis: null })),
+        netCents: totals.netCents,
+        vatCents: totals.vatCents,
+        grossCents: totals.grossCents,
+      }),
+    );
+    for (const part of ['Данъчна основа 20%: 2,97', 'ДДС 20%: 0,59', 'Общо ДДС: 0,59', 'Сума за плащане: 3,56 EUR']) {
+      expect(text, `the PDF has no „${part}“`).toContain(part);
+    }
+    expect(text).not.toContain('0,60');
+  });
+
+  test('a document with two treatments prints the base of each, the VAT of the rate, the whole VAT and the ground', async () => {
+    // By hand: 1 000,00 € of a service to a company of the EU without VAT and 100,00 € at 20% with 20,00 € of VAT.
+    const { text } = await read(
+      await renderInvoicePdf({
+        ...INVOICE,
+        lines: [
+          { description: 'Разработка', unitCode: 'HUR', quantity: '10', unitPrice: '100', rateBp: null, netCents: 100000 },
+          { description: 'Обучение в София', unitCode: 'H87', quantity: '1', unitPrice: '100', rateBp: 2000, netCents: 10000 },
+        ],
+        vatBreakdown: [
+          { vatTreatmentId: OTHER_TREATMENT, title: 'Без ДДС: услуга за фирма от ЕС', vatRateBp: null, legalBasis: 'чл. 21, ал. 2 ЗДДС, обратно начисляване', netCents: 100000, vatCents: 0 },
+          { vatTreatmentId: TREATMENT, title: '20%', vatRateBp: 2000, legalBasis: null, netCents: 10000, vatCents: 2000 },
+        ],
+        netCents: 110000,
+        vatCents: 2000,
+        grossCents: 112000,
+      }),
+    );
+    for (const part of [
+      'Без ДДС: услуга за фирма от ЕС: 1 000,00',
+      'Данъчна основа 20%: 100,00',
+      'ДДС 20%: 20,00',
+      'Общо ДДС: 20,00',
+      'Сума за плащане: 1 120,00 EUR',
+      'Основание за неначисляване на ДДС: чл. 21, ал. 2 ЗДДС, обратно начисляване',
+    ]) {
+      expect(text, `the PDF has no „${part}“`).toContain(part);
+    }
   });
 
   test('the same invoice gives the same file, dated at the moment of „Издай“, and 200 lines go on to more pages', async () => {

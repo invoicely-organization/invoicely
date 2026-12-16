@@ -6,7 +6,7 @@ import { PageState } from '../../components/page-state';
 import { StatusBadge } from '../../components/status-badge';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
 import { InvoiceDocument, InvoicePdfButton } from '../../fragments/invoices/invoice-document';
-import { invoiceStatusBadge, vatRowLabel } from '../../fragments/invoices/invoice-values';
+import { invoiceStatusBadge, totalsRowsOf } from '../../fragments/invoices/invoice-values';
 import { formatDate, formatDateSofia, formatTimeSofia } from '../../helpers/date';
 import { groupedIban } from '../../helpers/iban';
 import { formatMoney } from '../../helpers/money';
@@ -60,7 +60,8 @@ export function InvoiceScreen({ companyId, invoiceId }: InvoiceScreenProps) {
         description={company.data?.name}
       />
       <div className="grid gap-stack wide:grid-cols-3 wide:items-start">
-        <Card className="wide:col-span-2">
+        {/* min-w-0: a wide table of lines scrolls inside the document, it does not widen the page of a phone. */}
+        <Card className="min-w-0 wide:col-span-2">
           <CardContent>
             <InvoiceDocument invoice={issued} />
           </CardContent>
@@ -87,10 +88,10 @@ export function InvoiceScreen({ companyId, invoiceId }: InvoiceScreenProps) {
 function InvoiceFacts({ invoice }: { readonly invoice: IssuedInvoice }) {
   const { issuer, totals, counterparty, currency } = invoice;
   const client = [counterparty?.name, counterparty?.eik == null ? null : t('invoices.party.eik', { eik: counterparty.eik })].filter(Boolean);
-  const sums = [
-    formatMoney(totals.netCents, currency),
-    ...invoice.vatBreakdown.map((row) => t('invoices.facts.vatRow', { label: vatRowLabel(row), sum: formatMoney(row.vatCents, currency) })),
-  ];
+  // The base of each treatment and the VAT of each rate; the whole VAT is in the document under it.
+  const sums = totalsRowsOf({ vatCents: totals.vatCents, vatBreakdown: invoice.vatBreakdown })
+    .slice(0, -1)
+    .map((row) => t('invoices.facts.vatRow', { label: row.label, sum: formatMoney(row.cents, currency) }));
   return (
     <KeyValueList>
       <KeyValue label={t('invoices.facts.document')}>

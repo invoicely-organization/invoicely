@@ -5,6 +5,9 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { ListVatTreatments200ItemsItemCounterpartyTypesItem } from './listVatTreatments200ItemsItemCounterpartyTypesItem.ts';
+import type { ListVatTreatments200ItemsItemStartsForItem } from './listVatTreatments200ItemsItemStartsForItem.ts';
+import type { ListVatTreatments200ItemsItemVatCategory } from './listVatTreatments200ItemsItemVatCategory.ts';
 import type { ListVatTreatments200ItemsItemViesKind } from './listVatTreatments200ItemsItemViesKind.ts';
 
 export type ListVatTreatments200ItemsItem = {
@@ -18,4 +21,8 @@ export type ListVatTreatments200ItemsItem = {
   legalBasis: string | null;
   requiresVatNumber: boolean;
   viesKind: ListVatTreatments200ItemsItemViesKind;
+  vatCategory: ListVatTreatments200ItemsItemVatCategory;
+  exemptionReasonCode: string | null;
+  counterpartyTypes: ListVatTreatments200ItemsItemCounterpartyTypesItem[];
+  startsFor: ListVatTreatments200ItemsItemStartsForItem[];
 };

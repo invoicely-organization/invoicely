@@ -38,7 +38,7 @@ export function InvoiceEditScreen({ companyId, invoiceId }: InvoiceEditScreenPro
           <InvoiceForm
             companyId={companyId}
             invoice={invoice.data}
-            initial={valuesOfInvoice(invoice.data, products.data, lineTreatmentOf(data.treatments, 'domestic')?.id ?? '')}
+            initial={valuesOfInvoice(invoice.data, products.data, lineTreatmentOf(data.treatments, null)?.id ?? '')}
             bankAccounts={data.bankAccounts}
             treatments={data.treatments}
           />

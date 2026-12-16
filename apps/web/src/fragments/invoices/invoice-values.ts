@@ -17,8 +17,8 @@ import type { PickedCounterparty } from '../counterparties/counterparty-picker';
 
 // The rules of an invoice, with no screen in them (the money tests are in invoice-values.test.ts): the values of the
 // form „Нова фактура“ and what is made of them, the body of a draft by the contract and the errors the form
-// shows before it asks the server; the number of „Фактура №“; the VAT a line starts with for the client; the kind of
-// product a typed line becomes; the names of the rows of the VAT and of the status of an invoice.
+// shows before it asks the server; the number of „Фактура №“; the VAT a line may carry and starts with for the client;
+// the kind of product a typed line becomes; the rows of the sums under the lines and the status of an invoice.
 
 /** A line of the form. `key` names it on the screen; the server never sees it. */
 export interface InvoiceLineValues {
@@ -191,32 +191,40 @@ export function showsFirstNumberHint(invoice: Pick<IssuedInvoice, 'number' | 'st
   return invoice.startsSequence && typed.trim() === invoice.number;
 }
 
-// The VAT of the lines by the client.
+// The VAT of the lines by the client. The rules are of the api (packages/domain): it says for which kinds of
+// counterparty a treatment is (`counterpartyTypes`) and whose new line starts with it (`startsFor`); here they are read.
 
-/** Who the invoice is for, as far as the VAT of its lines goes. */
-export type PartyKind = 'domestic' | 'eu_vat' | 'non_eu';
+// Before a counterparty is chosen the lines are those of a sale to a company of Bulgaria.
+const NO_COUNTERPARTY: CounterpartyType = 'bg_company';
 
-// The treatment a line starts with for a client of the EU with a VAT number and for one outside the EU (ЗДДС чл. 21,
-// ал. 2: the place of a service to a business is where the client is). The codes are of the reference table
-// `vat_treatments`.
-const PARTY_TREATMENT: Readonly<Record<Exclude<PartyKind, 'domestic'>, string>> = {
-  eu_vat: 'sale_eu_services',
-  non_eu: 'sale_non_eu_services',
-};
 /** The treatment the note under the lines offers for goods sold outside the EU. */
 export const EXPORT_GOODS_TREATMENT = 'sale_export_goods';
 
-export function partyKindOf(type: CounterpartyType, vatNumber: string | null): PartyKind {
-  if (type === 'non_eu_company') return 'non_eu';
-  if (type === 'eu_company' && vatNumber !== null && vatNumber.trim() !== '') return 'eu_vat';
-  return 'domestic';
+/** The treatments the choice of the VAT of a line shows for this kind of counterparty. */
+export function treatmentsFor(treatments: readonly VatTreatment[], type: CounterpartyType | null): readonly VatTreatment[] {
+  return treatments.filter((treatment) => treatment.counterpartyTypes.includes(type ?? NO_COUNTERPARTY));
 }
 
-/** The treatment a line of an invoice for this client starts with: the first one of the date, unless the client asks for another. */
-export function lineTreatmentOf(treatments: readonly VatTreatment[], kind: PartyKind): VatTreatment | undefined {
-  const fallback = treatments[0];
-  if (kind === 'domestic') return fallback;
-  return treatments.find((treatment) => treatment.code === PARTY_TREATMENT[kind]) ?? fallback;
+/** The treatment a new line of an invoice for this kind of counterparty starts with. */
+export function lineTreatmentOf(treatments: readonly VatTreatment[], type: CounterpartyType | null): VatTreatment | undefined {
+  return treatments.find((treatment) => treatment.startsFor.includes(type ?? NO_COUNTERPARTY)) ?? treatmentsFor(treatments, type)[0];
+}
+
+/**
+ * The lines after the counterparty becomes one of this kind: an untouched line takes the treatment a line starts with.
+ * When the counterparty was `changed` by the person, so does a line whose treatment is not for the new one; a draft as
+ * it opens keeps what its lines carry.
+ */
+export function linesForCounterparty(
+  lines: readonly InvoiceLineValues[],
+  treatments: readonly VatTreatment[],
+  type: CounterpartyType | null,
+  changed: boolean,
+): readonly InvoiceLineValues[] {
+  const start = lineTreatmentOf(treatments, type)?.id;
+  if (start === undefined) return lines;
+  const offered = new Set(treatmentsFor(treatments, type).map((treatment) => treatment.id));
+  return lines.map((line) => (isUntouched(line) || (changed && !offered.has(line.vatTreatmentId)) ? { ...line, vatTreatmentId: start } : line));
 }
 
 // The product a line typed with no product becomes at „Издай“.
@@ -238,13 +246,32 @@ export function productKindOfLine(line: Pick<InvoiceLineValues, 'unitCode'>, tre
   return SERVICE_UNITS.includes(line.unitCode) ? 'service' : 'goods';
 }
 
+/** A row of the sums under the lines: its name and its sum in cents. */
+export interface TotalsRow {
+  readonly key: string;
+  readonly label: string;
+  readonly cents: number;
+}
+
 /**
- * The name of a row of the VAT by rate: „ДДС 20%“; a supply without VAT by its ground, „Без ДДС, чл. 21, ал. 2 ЗДДС“,
- * or by its treatment when it has none.
+ * The rows of the sums under the lines (ADR-0006): the base of each VAT treatment, „Основа 20%“ for a plain rate and
+ * the title of the treatment for a supply with a ground; under it the VAT of a rate above 0, „ДДС 20%“; and the whole
+ * VAT last. The VAT is of the treatment, never of a line.
  */
-export function vatRowLabel(row: InvoiceSums['vatBreakdown'][number]): string {
-  if (row.vatRateBp !== null) return t('invoices.totals.vat', { rate: row.title });
-  return row.legalBasis === null ? row.title : t('invoices.totals.noVat', { basis: row.legalBasis });
+export function totalsRowsOf(sums: Pick<InvoiceSums, 'vatCents' | 'vatBreakdown'>): readonly TotalsRow[] {
+  const rows: TotalsRow[] = [];
+  for (const row of sums.vatBreakdown) {
+    const plainRate = row.vatRateBp !== null && row.legalBasis === null;
+    rows.push({ key: `${row.vatTreatmentId}-base`, label: plainRate ? t('invoices.totals.base', { rate: row.title }) : row.title, cents: row.netCents });
+    if (row.vatRateBp !== null && row.vatRateBp > 0) rows.push({ key: `${row.vatTreatmentId}-vat`, label: t('invoices.totals.vat', { rate: row.title }), cents: row.vatCents });
+  }
+  rows.push({ key: 'vat-total', label: t('invoices.totals.vatTotal'), cents: sums.vatCents });
+  return rows;
+}
+
+/** The grounds the document carries no VAT by, each once, in the order of its treatments. */
+export function groundsOf(vatBreakdown: InvoiceSums['vatBreakdown']): readonly string[] {
+  return [...new Set(vatBreakdown.flatMap((row) => (row.legalBasis === null ? [] : [row.legalBasis])))];
 }
 
 const TONE: Readonly<Record<IssuedInvoiceRow['status'], StatusTone>> = { draft: 'neutral', issued: 'success', void: 'error' };

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DOCUMENT_KINDS } from '../enums.ts';
+import { COUNTERPARTY_TYPES } from './counterparties.ts';
 import { companyParamsSchema, listOf, localDateSchema, momentSchema, uuidSchema, vatRateBpSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
@@ -10,9 +11,20 @@ import type { ApiRoute } from './route.ts';
 export const VIES_KINDS = ['goods', 'services'] as const;
 export type ViesKind = (typeof VIES_KINDS)[number];
 
+// The VAT category of a treatment in an e-invoice by EN 16931 (BT-151 and BT-118; the codes are of UNCL5305, as the
+// code list of EN 16931 keeps them): S a rate, Z a zero rate, E exempt, AE reverse charge, K intra-community supply,
+// G export outside the EU, O not subject to VAT.
+export const VAT_CATEGORIES = ['S', 'Z', 'E', 'AE', 'K', 'G', 'O'] as const;
+export type VatCategory = (typeof VAT_CATEGORIES)[number];
+
+// A code of the reason a supply carries no VAT (BT-121, the code list VATEX of EN 16931): "VATEX-EU-IC".
+export const VATEX_CODE = /^VATEX-[A-Z]{2}-[A-Z0-9/-]+$/;
+
 // A VAT treatment in an answer (`vat_treatments`). `vatRateBp` is null when the supply has no rate on the
 // document (without VAT or exempt) and 0 for a zero rate; `legalBasis` is the ground printed on the document (ЗДДС
-// чл. 114, ал. 1, т. 12), null for a taxed supply.
+// чл. 114, ал. 1, т. 12), null for a taxed supply. `vatCategory` and `exemptionReasonCode` are what an e-invoice carries
+// for it. `counterpartyTypes` are the kinds of counterparty the choice of the VAT of a line shows it for, and
+// `startsFor` those whose new line starts with it.
 export const vatTreatmentSchema = z.object({
   id: uuidSchema,
   code: z.string().min(1),
@@ -21,6 +33,10 @@ export const vatTreatmentSchema = z.object({
   legalBasis: z.string().min(1).nullable(),
   requiresVatNumber: z.boolean(),
   viesKind: z.enum(VIES_KINDS).nullable(),
+  vatCategory: z.enum(VAT_CATEGORIES).nullable(),
+  exemptionReasonCode: z.string().regex(VATEX_CODE).nullable(),
+  counterpartyTypes: z.array(z.enum(COUNTERPARTY_TYPES)),
+  startsFor: z.array(z.enum(COUNTERPARTY_TYPES)),
 });
 export type VatTreatment = z.infer<typeof vatTreatmentSchema>;
 

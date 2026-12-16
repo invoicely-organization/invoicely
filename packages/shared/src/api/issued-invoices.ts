@@ -48,6 +48,16 @@ export const NO_SUCH_COUNTERPARTY_MESSAGE = 'Няма такъв контраг�
 export const NO_SUCH_BANK_ACCOUNT_MESSAGE = 'Няма такава банкова сметка';
 export const NO_SUCH_PRODUCT_MESSAGE = 'Няма такъв активен продукт';
 export const VAT_TREATMENT_NOT_ALLOWED_MESSAGE = 'Това ДДС третиране не е за фактура на тази дата';
+
+// What stops „Издай“ in the VAT of a line, under the VAT of that line, with the title of its treatment: an
+// intra-community supply or a reverse charge to a counterparty without a VAT number (the codes VAT_NUMBER_REQUIRED and
+// NOT_FOR_COUNTERPARTY of a field error).
+export function vatNumberRequiredMessage(treatmentTitle: string): string {
+  return `„${treatmentTitle}“ иска ДДС номер на контрагента, а той няма. Въведи го в контрагента или избери друго ДДС.`;
+}
+export function treatmentNotForCounterpartyMessage(treatmentTitle: string): string {
+  return `„${treatmentTitle}“ не е за този вид контрагент. Избери друго ДДС.`;
+}
 export const DATE_IN_FUTURE_MESSAGE = 'Датата не може да е в бъдещето';
 
 /** "2026-11-30" as a message and a printed document show it: "30.11.2026". */
@@ -209,8 +219,11 @@ export const issuableInvoiceSchema = z
 export const issueInvoiceSchema = z.object({ version: versionSchema });
 export type IssueInvoice = z.infer<typeof issueInvoiceSchema>;
 
-// The sums of a line, of a VAT treatment and of the invoice, in euro cents (the api makes them, never the web).
-const lineSumsSchema = z.object({ netCents: centsSchema, vatCents: centsSchema, grossCents: centsSchema });
+// The sums of the invoice, of a line and of a VAT treatment, in euro cents (the api makes them, never the web). A line
+// has its value without VAT only: the VAT is worked out once for each treatment, from the sum of the values of its
+// lines (ADR-0006), so the base and the VAT are of the treatment.
+const totalsSchema = z.object({ netCents: centsSchema, vatCents: centsSchema, grossCents: centsSchema });
+const lineSumsSchema = z.object({ netCents: centsSchema });
 export const invoiceVatRowSchema = z.object({
   vatTreatmentId: uuidSchema,
   title: z.string().min(1),
@@ -227,9 +240,9 @@ export const INVOICE_WARNING_CODES = ['LATE_INVOICE', 'NUMBER_FILLS_GAP'] as con
 export const invoiceWarningSchema = z.object({ code: z.enum(INVOICE_WARNING_CODES), message: z.string().min(1) });
 export type InvoiceWarning = z.infer<typeof invoiceWarningSchema>;
 
-// The answer of the preview: the sums of each line in the order they were sent, the totals, a row per VAT
+// The answer of the preview: the value of each line in the order they were sent, the totals, a row per VAT
 // treatment and the warnings.
-export const invoicePreviewSchema = lineSumsSchema.extend({
+export const invoicePreviewSchema = totalsSchema.extend({
   lines: z.array(lineSumsSchema),
   vatBreakdown: z.array(invoiceVatRowSchema),
   warnings: z.array(invoiceWarningSchema),
@@ -254,8 +267,6 @@ export type InvoiceIssuer = z.infer<typeof invoiceIssuerSchema>;
 export const issuedInvoiceLineSchema = issuedInvoiceLineInputSchema.extend({
   vatRateBp: vatRateBpSchema.nullable(),
   netCents: centsSchema,
-  vatCents: centsSchema,
-  grossCents: centsSchema,
 });
 export type IssuedInvoiceLine = z.infer<typeof issuedInvoiceLineSchema>;
 
@@ -277,7 +288,7 @@ export const issuedInvoiceSchema = z.object({
   bankAccountId: uuidSchema.nullable(),
   note: z.string().nullable(),
   lines: z.array(issuedInvoiceLineSchema).max(MAX_DOCUMENT_LINES),
-  totals: lineSumsSchema,
+  totals: totalsSchema,
   vatBreakdown: z.array(invoiceVatRowSchema),
   warnings: z.array(invoiceWarningSchema),
   // The VAT month, the moment and the user of „Издай“; null for a draft.

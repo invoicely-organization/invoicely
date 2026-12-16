@@ -8,7 +8,7 @@ export const owners = {
   files: ['files'],
   companies: ['companies', 'bank_accounts'],
   counterparties: ['counterparties', 'counterparty_ibans', 'vies_checks'],
-  documents: ['documents', 'document_lines', 'document_kinds', 'vat_treatments', 'products'],
+  documents: ['documents', 'document_lines', 'document_vat_totals', 'document_kinds', 'vat_treatments', 'products'],
   invoicing: ['number_sequences', 'issued_numbers'],
   // Infrastructure (apps/api/src/common)
   'common/jobs': ['operations'],

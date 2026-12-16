@@ -3,6 +3,7 @@
 // audit trigger and the triggers that keep an issued document are in the SQL migration, so this schema does not import
 // the tables of another module.
 import {
+  COUNTERPARTY_TYPES,
   DOCUMENT_DIRECTIONS,
   DOCUMENT_KINDS,
   DOCUMENT_SOURCES,
@@ -13,6 +14,7 @@ import {
   PRODUCT_NAME_MAX_LENGTH,
   SERVICE_CN8_CODE,
   UNITS,
+  VAT_CATEGORIES,
   VIES_KINDS,
 } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
@@ -177,7 +179,8 @@ export const documents = app.table(
 );
 
 // A line of a document: the VAT treatment is on the line only; the sum of the line in cents leads, the quantity and the
-// price of a unit are numeric(18,4). `category_id`, `posting_rule_id` and `vehicle_id` get their foreign keys when the
+// price of a unit are numeric(18,4). A line of a sale has no VAT of its own (`vat_cents` stays 0): the VAT of a sale is
+// worked out once for each treatment and kept in `document_vat_totals` (ADR-0006). `category_id`, `posting_rule_id` and `vehicle_id` get their foreign keys when the
 // tables they point to come.
 export const documentLines = app.table(
   'document_lines',
@@ -212,6 +215,31 @@ export const documentLines = app.table(
   ],
 );
 
+// The base and the VAT of a document for one VAT treatment (ADR-0006): the VAT is worked out once for each treatment,
+// from the sum of the values of its lines, and kept here, not on the lines. In the currency of the document and in
+// euro; the totals of the document are the sums of these rows. The rows of a draft are written again at every save; a
+// trigger of the migration keeps those of an issued document.
+export const documentVatTotals = app.table(
+  'document_vat_totals',
+  {
+    ...rowColumns(),
+    companyId: uuid('company_id').notNull(),
+    documentId: uuid('document_id').notNull(),
+    vatTreatmentId: uuid('vat_treatment_id').notNull(),
+    // The rate of the treatment in basis points; empty for a supply without a rate on the document.
+    rateBp: integer('rate_bp'),
+    netCents: cents('net_cents'),
+    vatCents: cents('vat_cents'),
+    netEurCents: cents('net_eur_cents'),
+    vatEurCents: cents('vat_eur_cents'),
+  },
+  (t) => [
+    unique('document_vat_totals_company_id_document_id_vat_treatment_id_key').on(t.companyId, t.documentId, t.vatTreatmentId),
+    foreignKey({ name: 'document_vat_totals_document_fk', columns: [t.companyId, t.documentId], foreignColumns: [documents.companyId, documents.id] }),
+    check('document_vat_totals_rate_bp_check', sql`${sql.identifier(t.rateBp.name)} between 0 and 10000`),
+  ],
+);
+
 // The right to a tax credit a treatment gives; `none` for every sale.
 export const VAT_CREDITS = ['full', 'none', 'partial'] as const;
 export type VatCredit = (typeof VAT_CREDITS)[number];
@@ -220,6 +248,10 @@ export type VatCredit = (typeof VAT_CREDITS)[number];
 // VAT return. `rate_bp` is in basis points, empty when the document carries no rate (without VAT or exempt) and 0 for a
 // zero rate. `cells` holds the cell of the base (`base`) and of the tax (`vat`) of the return (ППЗДДС, Приложение 13);
 // an empty object: the line writes nothing in the VAT return. `saft_tax_code` stays empty until the export of SAF-T.
+// `en16931_category` is the VAT category of the treatment in an e-invoice (EN 16931, BT-151: the codes of UNCL5305) and
+// `exemption_reason_code` the code of the reason it carries no VAT (BT-121: the code list VATEX); the text of the reason
+// is `legal_basis`. `counterparty_types` are the kinds of counterparty a line may carry the treatment for; empty for a
+// treatment no line of a document to a counterparty carries (the supplies to oneself).
 export const vatTreatments = app.table(
   'vat_treatments',
   {
@@ -233,11 +265,20 @@ export const vatTreatments = app.table(
     requiresVatNumber: boolean('requires_vat_number').notNull(),
     viesKind: text('vies_kind', { enum: VIES_KINDS }),
     saftTaxCode: text('saft_tax_code'),
+    en16931Category: text('en16931_category', { enum: VAT_CATEGORIES }),
+    exemptionReasonCode: text('exemption_reason_code'),
+    counterpartyTypes: text('counterparty_types', { enum: COUNTERPARTY_TYPES }).array().notNull().default(sql`'{}'::text[]`),
   },
   (t) => [
     check('vat_treatments_rate_bp_check', sql`${sql.identifier(t.rateBp.name)} between 0 and 10000`),
     check('vat_treatments_credit_check', oneOf(t.credit, VAT_CREDITS)),
     check('vat_treatments_cells_check', sql`jsonb_typeof(${sql.identifier(t.cells.name)}) = 'object'`),
     check('vat_treatments_vies_kind_check', oneOf(t.viesKind, VIES_KINDS)),
+    check('vat_treatments_en16931_category_check', oneOf(t.en16931Category, VAT_CATEGORIES)),
+    check('vat_treatments_exemption_reason_code_check', sql`${sql.identifier(t.exemptionReasonCode.name)} ~ '^VATEX-[A-Z]{2}-[A-Z0-9/-]+$'`),
+    check(
+      'vat_treatments_counterparty_types_check',
+      sql`${sql.identifier(t.counterpartyTypes.name)} <@ array[${sql.join(COUNTERPARTY_TYPES.map((v) => sql.raw(`'${v}'`)), sql.raw(', '))}]`,
+    ),
   ],
 );

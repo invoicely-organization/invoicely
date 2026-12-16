@@ -11,6 +11,7 @@ import {
   findVatTreatmentsInForce,
 } from './documents.repository.js';
 import {
+  type DocumentVatTotalRow,
   type IssuedDocumentLineRow,
   type IssuedDocumentListRow,
   type IssuedDocumentRow,
@@ -20,6 +21,7 @@ import {
   type SequenceNumbersQuery,
   findIssuedDocument,
   findLines,
+  findVatTotals,
   findSequenceNumbers,
   listIssuedDocuments as listIssuedDocumentRows,
   totalsOfIssuedDocuments,
@@ -28,6 +30,7 @@ import {
 export type {
   DocumentKindVersion,
   VatTreatmentVersion,
+  DocumentVatTotalRow,
   IssuedDocumentLineRow,
   IssuedDocumentListRow,
   IssuedDocumentsFilter,
@@ -79,6 +82,8 @@ export function listSalesTreatments(tx: CompanyTx | SystemCompanyTx, filter: Sal
 // then ready with `issuedAt`).
 export interface IssuedDocument extends IssuedDocumentRow {
   readonly lines: readonly IssuedDocumentLineRow[];
+  // The base and the VAT of each VAT treatment, in the order the treatments first appear on the lines.
+  readonly vatTotals: readonly DocumentVatTotalRow[];
 }
 
 // The document `id` the company issues; null when the company has none. With `lock` its row is held until the end of
@@ -86,7 +91,7 @@ export interface IssuedDocument extends IssuedDocumentRow {
 export async function getIssuedDocument(tx: CompanyTx | SystemCompanyTx, id: string, lock = false): Promise<IssuedDocument | null> {
   const row = await findIssuedDocument(tx, id, lock);
   if (row === null) return null;
-  return { ...row, lines: await findLines(tx, id) };
+  return { ...row, lines: await findLines(tx, id), vatTotals: await findVatTotals(tx, id) };
 }
 
 // One page of the documents the company issues (the drafts first, then by number, the largest first), after the
