@@ -120,6 +120,7 @@ describe('a new draft', () => {
         note: null,
         lines: [BLANK],
       },
+      sums: { lines: [{ ...BLANK, rateBp: 2000, netCents: 0 }], byTreatment: [{ vatTreatmentId: S20.id, rateBp: 2000, netCents: 0, vatCents: 0 }], netCents: 0, vatCents: 0, grossCents: 0 },
     });
   });
 
@@ -320,6 +321,15 @@ describe('what remains before „Издай“', () => {
     expect(remaining({ document: afterDraft, sequence: [...SEQUENCE, { number: '0000000111', issueDate: TODAY, issued: false }] })).toEqual([]);
   });
 
+  test('a draft more than 5 days after its tax event carries the warning of a late invoice, and nothing remains because of it', () => {
+    expect(decide(snapshot({ document: draft({ taxEventDate: '2026-12-10' }) }), { type: 'remaining' })).toEqual({
+      ok: true,
+      problems: [],
+      warnings: [{ code: 'LATE_INVOICE', message: 'Фактурата се издава 6 дни след данъчното събитие; срокът е 5 дни (чл. 113, ал. 4 ЗДДС)' }],
+    });
+    expect(decide(snapshot({ document: draft({ taxEventDate: '2026-12-11' }) }), { type: 'remaining' })).toEqual({ ok: true, problems: [], warnings: [] });
+  });
+
   test('an issued document has nothing remaining to ask about', () => {
     expect(remaining({ document: draft({ status: 'issued' }) })).toMatchObject({ ok: false, code: 'ALREADY_ISSUED' });
   });
@@ -372,8 +382,8 @@ describe('„Издай“', () => {
     ];
     const answer = decide(snapshot({ document: draft({ lines }) }), { type: 'issue' });
     expect(answer.ok && answer.products).toEqual([
-      { line: 0, name: 'Консултация', unitCode: 'HUR', kind: 'service' },
-      { line: 4, name: 'Сървър', unitCode: 'H87', kind: 'goods' },
+      { lines: [0, 3], name: 'Консултация', unitCode: 'HUR', kind: 'service' },
+      { lines: [4], name: 'Сървър', unitCode: 'H87', kind: 'goods' },
     ]);
   });
 

@@ -14,6 +14,8 @@ const INVOICE: InvoicePdfData = {
   issueDate: '2026-11-30',
   taxEventDate: '2026-11-30',
   dueDate: '2026-12-14',
+  paymentMethod: 'bank_transfer',
+  orderReference: 'PO-4471',
   issuedAt: new Date('2026-11-30T08:00:00Z'),
   issuedByName: 'Мария Тестова',
   issuer: {
@@ -68,6 +70,8 @@ describe('the PDF of an issued invoice', () => {
       'Дата на издаване: 30.11.2026',
       'Дата на данъчното събитие: 30.11.2026',
       'Срок за плащане: 14.12.2026',
+      'Начин на плащане: По банка',
+      'Поръчка №: PO-4471',
       'ЕИК: 203456783',
       'ДДС №: BG203456783',
       'Адрес: ул. Тестова 5, 1000 София',
@@ -178,6 +182,8 @@ const ISSUED: IssuedInvoiceRecord = {
   taxEventDate: '2026-12-09',
   dueDate: null,
   issuedAt: new Date('2026-12-09T09:00:00Z'),
+  paymentMethod: 'cash',
+  orderReference: null,
   issuedByName: 'Мария Тестова',
   issuerSnapshot: {
     name: 'Фирма А ЕООД',
@@ -227,8 +233,11 @@ describe('the PDF is made at the click from what „Издай“ kept', () => {
     const second = await renderInvoicePdf(invoicePdfDataOf(ISSUED, VAT_20));
     expect(Buffer.from(second).equals(Buffer.from(first))).toBe(true);
     const { text } = await read(first);
-    for (const part of ['0000000034', 'Фирма А ЕООД', 'Клиент Едно ООД', 'BG999000113', 'Адрес: ул. Тестова 5, 1000 София', 'Сума за плащане: 120,00 EUR']) {
+    for (const part of ['0000000034', 'Фирма А ЕООД', 'Клиент Едно ООД', 'BG999000113', 'Адрес: ул. Тестова 5, 1000 София', 'Сума за плащане: 120,00 EUR', 'Начин на плащане: В брой']) {
       expect(text, `the PDF has no „${part}“`).toContain(part);
     }
+    // Paid in cash: no bank account, and no order when the client gave none.
+    expect(text).not.toContain('IBAN');
+    expect(text).not.toContain('Поръчка');
   });
 });

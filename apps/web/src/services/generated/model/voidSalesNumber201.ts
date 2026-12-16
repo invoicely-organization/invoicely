@@ -6,10 +6,13 @@
  * OpenAPI spec version: 1
  */
 import type { VoidSalesNumber201Counterparty } from './voidSalesNumber201Counterparty.ts';
+import type { VoidSalesNumber201CounterpartyType } from './voidSalesNumber201CounterpartyType.ts';
 import type { VoidSalesNumber201IssuedBy } from './voidSalesNumber201IssuedBy.ts';
 import type { VoidSalesNumber201Issuer } from './voidSalesNumber201Issuer.ts';
 import type { VoidSalesNumber201Kind } from './voidSalesNumber201Kind.ts';
 import type { VoidSalesNumber201LinesItem } from './voidSalesNumber201LinesItem.ts';
+import type { VoidSalesNumber201PaymentMethod } from './voidSalesNumber201PaymentMethod.ts';
+import type { VoidSalesNumber201ProblemsItem } from './voidSalesNumber201ProblemsItem.ts';
 import type { VoidSalesNumber201State } from './voidSalesNumber201State.ts';
 import type { VoidSalesNumber201Status } from './voidSalesNumber201Status.ts';
 import type { VoidSalesNumber201Totals } from './voidSalesNumber201Totals.ts';
@@ -27,6 +30,7 @@ export type VoidSalesNumber201 = {
   startsSequence: boolean;
   counterpartyId: string | null;
   counterparty: VoidSalesNumber201Counterparty;
+  counterpartyType: VoidSalesNumber201CounterpartyType;
   issuer: VoidSalesNumber201Issuer;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   issueDate: string;
@@ -37,6 +41,9 @@ export type VoidSalesNumber201 = {
   /** @nullable */
   voidReason: string | null;
   currency: 'EUR';
+  paymentMethod: VoidSalesNumber201PaymentMethod;
+  /** @nullable */
+  orderReference: string | null;
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
@@ -45,6 +52,7 @@ export type VoidSalesNumber201 = {
   totals: VoidSalesNumber201Totals;
   vatBreakdown: VoidSalesNumber201VatBreakdownItem[];
   warnings: VoidSalesNumber201WarningsItem[];
+  problems: VoidSalesNumber201ProblemsItem[];
   vatPeriod: string | null;
   issuedAt: string | null;
   issuedBy: VoidSalesNumber201IssuedBy;

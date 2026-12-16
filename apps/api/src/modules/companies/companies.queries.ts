@@ -48,6 +48,18 @@ export async function bankAccount(tx: CompanyTx, id: string): Promise<CompanyBan
   return rows[0] ?? null;
 }
 
+// The bank account of the company a new document in `currency` is paid to: its main one when that is in the currency,
+// else the first one in it; null when the company has none.
+export async function defaultBankAccount(tx: CompanyTx, currency: string): Promise<CompanyBankAccount | null> {
+  const rows = await tx.query<CompanyBankAccount>(
+    `select id::text as id, iban, bank_name as "bankName", currency
+       from app.bank_accounts where company_id = $1 and currency = $2
+      order by is_default desc, id limit 1`,
+    [tx.companyId, currency],
+  );
+  return rows[0] ?? null;
+}
+
 // The VAT registration of the company (the input of isVatRegisteredOn of packages/domain), which decides the
 // VAT treatments its documents may carry (module documents). The company of the transaction; null when it is not there.
 export async function vatRegistration(tx: CompanyTx | SystemCompanyTx): Promise<VatRegistration | null> {

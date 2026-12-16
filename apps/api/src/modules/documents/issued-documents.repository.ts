@@ -1,4 +1,4 @@
-import type { DocumentKind, UnitCode } from '@invoicely/shared';
+import type { DocumentKind, PaymentMethod, UnitCode } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module documents on its tables documents and document_lines for the documents the company issues,
@@ -28,6 +28,10 @@ export interface IssuedDocumentRow {
   readonly paidOn: string | null;
   // Why a void document is void; null for every other one.
   readonly voidReason: string | null;
+  // How it is paid; a document made before the payment method is paid by bank.
+  readonly paymentMethod: PaymentMethod;
+  // The number of the order of the client.
+  readonly orderReference: string | null;
   readonly bankAccountId: string | null;
   readonly note: string | null;
   readonly netCents: number;
@@ -47,7 +51,8 @@ export interface IssuedDocumentRow {
 const COLUMNS = `d.id::text as id, d.kind, d.status, d.number,
     d.counterparty_id::text as "counterpartyId",
     d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.due_date::text as "dueDate",
-    d.paid_on::text as "paidOn", d.void_reason as "voidReason", d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
+    d.paid_on::text as "paidOn", d.void_reason as "voidReason",
+    coalesce(d.payment_method, 'bank_transfer') as "paymentMethod", d.order_reference as "orderReference", d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
     d.vat_cents::float8 as "vatCents", d.gross_cents::float8 as "grossCents", d.vat_period as "vatPeriod",
     d.issued_at as "issuedAt", d.issued_by::text as "issuedById",
     (select coalesce(nullif(u.full_name, ''), u.email) from app.users u where u.id = d.issued_by) as "issuedByName",
@@ -62,8 +67,11 @@ export interface IssuedDocumentLineRow {
   readonly unitCode: UnitCode;
   // numeric(18,4) as text without the zeros at the end ("10.0000" is "10"): never a float.
   readonly quantity: string;
-  readonly unitPrice: string;
+  // Null on a line of a draft with no price written yet.
+  readonly unitPrice: string | null;
   readonly vatTreatmentId: string;
+  // „Запази като продукт при издаване“.
+  readonly saveAsProduct: boolean;
   readonly rateBp: number | null;
   readonly netCents: number;
 }
@@ -91,7 +99,7 @@ export async function findLines(tx: ReadTx, documentId: string): Promise<IssuedD
   return tx.query<IssuedDocumentLineRow>(
     `select l.product_id::text as "productId", coalesce(l.description, '') as description, l.unit_code as "unitCode",
             trim_scale(l.quantity)::text as quantity, trim_scale(l.unit_price)::text as "unitPrice",
-            l.vat_treatment_id::text as "vatTreatmentId", l.rate_bp as "rateBp", l.net_cents::float8 as "netCents"
+            l.vat_treatment_id::text as "vatTreatmentId", l.save_as_product as "saveAsProduct", l.rate_bp as "rateBp", l.net_cents::float8 as "netCents"
        from app.document_lines l
       where l.company_id = $1 and l.document_id = $2
       order by l.line_no`,
@@ -122,6 +130,8 @@ export interface DraftFields {
   readonly issueDate: string;
   readonly taxEventDate: string;
   readonly dueDate: string | null;
+  readonly paymentMethod: PaymentMethod;
+  readonly orderReference: string | null;
   readonly bankAccountId: string | null;
   readonly note: string | null;
   readonly netCents: number;
@@ -134,13 +144,13 @@ export async function insertDraft(tx: CompanyTx, draft: DraftFields & { readonly
     `insert into app.documents
        (id, created_at, created_by, updated_at, company_id, direction, kind, doc_type_code, status, source,
         totals_source, counterparty_id, issue_date, tax_event_date, due_date, bank_account_id, note, net_cents,
-        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, number)
+        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, number, payment_method, order_reference)
      values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, '${DRAFT}', 'issued', 'lines', $7, $8, $9, $10, $11, $12, $13, $14,
-             $15, $13, $14, $15, $16)`,
+             $15, $13, $14, $15, $16, $17, $18)`,
     [
       draft.id, draft.at, tx.userId, tx.companyId, draft.kind, draft.docTypeCode, draft.counterpartyId, draft.issueDate,
       draft.taxEventDate, draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents,
-      draft.number,
+      draft.number, draft.paymentMethod, draft.orderReference,
     ],
   );
 }
@@ -155,13 +165,13 @@ export async function updateDraft(
         set doc_type_code = $4, counterparty_id = $5, issue_date = $6, tax_event_date = $7, due_date = $8,
             bank_account_id = $9, note = $10, net_cents = $11, vat_cents = $12, gross_cents = $13, net_eur_cents = $11,
             vat_eur_cents = $12, gross_eur_cents = $13, updated_at = $14, version = d.version + 1,
-            number = $15
+            number = $15, payment_method = $16, order_reference = $17
       where ${OURS} and d.id = $2 and d.version = $3 and d.status = '${DRAFT}'
       returning d.id::text as id`,
     [
       tx.companyId, draft.id, draft.version, draft.docTypeCode, draft.counterpartyId, draft.issueDate, draft.taxEventDate,
       draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents, draft.at,
-      draft.number,
+      draft.number, draft.paymentMethod, draft.orderReference,
     ],
   );
   return rows.length === 1;
@@ -179,12 +189,12 @@ export async function replaceLines(
   await tx.query(
     `insert into app.document_lines
        (id, created_at, created_by, company_id, document_id, line_no, description, product_id, unit_code, quantity,
-        unit_price, vat_treatment_id, rate_bp, net_cents, net_eur_cents)
+        unit_price, vat_treatment_id, rate_bp, net_cents, net_eur_cents, save_as_product)
      select l.id, $3, $4, $1, $2, l.line_no, l.description, l.product_id, l.unit_code, l.quantity, l.unit_price,
-            l.vat_treatment_id, l.rate_bp, l.net_cents, l.net_cents
+            l.vat_treatment_id, l.rate_bp, l.net_cents, l.net_cents, l.save_as_product
        from jsonb_to_recordset($5::jsonb) as l(
               id uuid, line_no integer, description text, product_id uuid, unit_code text, quantity numeric(18,4),
-              unit_price numeric(18,4), vat_treatment_id uuid, rate_bp integer, net_cents bigint)`,
+              unit_price numeric(18,4), vat_treatment_id uuid, rate_bp integer, net_cents bigint, save_as_product boolean)`,
     [
       tx.companyId,
       documentId,
@@ -202,6 +212,7 @@ export async function replaceLines(
           vat_treatment_id: line.vatTreatmentId,
           rate_bp: line.rateBp,
           net_cents: line.netCents,
+          save_as_product: line.saveAsProduct,
         })),
       ),
     ],
@@ -240,6 +251,21 @@ export async function replaceVatTotals(
       ),
     ],
   );
+}
+
+// „Изтрий“: the draft `id` goes with its lines and its sums; false when the company has no such draft. Its number is
+// free again: a gap of the sequence when larger numbers are taken (ADR-0001). An issued document is never deleted (the
+// condition, and the trigger of the migration whoever asks).
+export async function deleteDraft(tx: CompanyTx, id: string): Promise<boolean> {
+  const drafts = await tx.query<{ id: string }>(
+    `select d.id::text as id from app.documents d where ${OURS} and d.id = $2 and d.status = '${DRAFT}' for update of d`,
+    [tx.companyId, id],
+  );
+  if (drafts.length === 0) return false;
+  await tx.query('delete from app.document_lines where company_id = $1 and document_id = $2', [tx.companyId, id]);
+  await tx.query('delete from app.document_vat_totals where company_id = $1 and document_id = $2', [tx.companyId, id]);
+  await tx.query(`delete from app.documents d where ${OURS} and d.id = $2 and d.status = '${DRAFT}'`, [tx.companyId, id]);
+  return true;
 }
 
 // What „Издай“ writes on a draft, which keeps its number: after it the triggers of the initial migration keep the document.
@@ -414,10 +440,11 @@ export async function countSalesDocuments(tx: CompanyTx): Promise<number> {
   return rows[0]?.count ?? 0;
 }
 
-// A number of a sequence with the date of issue of its document.
+// A number of a sequence with the date of issue of its document, and whether the document is issued (a draft is not).
 export interface SequenceNumberRow {
   readonly number: string;
   readonly issueDate: string | null;
+  readonly issued: boolean;
 }
 
 // Which numbers of a sequence are read: the sequence is the documents of `kinds` the company issues; without the
@@ -436,7 +463,7 @@ export interface SequenceNumbersQuery {
 export async function findSequenceNumbers(tx: CompanyTx, query: SequenceNumbersQuery): Promise<SequenceNumberRow[]> {
   return tx.query<SequenceNumberRow>(
     `with n as (
-       select d.number, d.issue_date::text as "issueDate"
+       select d.number, d.issue_date::text as "issueDate", d.status <> '${DRAFT}' as issued
          from app.documents d
         where ${OURS} and d.kind = any($2::text[]) and ($3::uuid is null or d.id <> $3::uuid)
           and (not $4::boolean or d.status <> '${DRAFT}')

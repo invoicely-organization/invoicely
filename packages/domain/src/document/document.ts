@@ -96,7 +96,9 @@ export interface SnapshotCounterparty extends RecipientInvoiceData {
 /**
  * What a decision looks at: the document with its lines (null before it exists), its counterparty and the company as
  * they are now, the treatments the document may carry on the date of its tax event, the other documents of its
- * sequence (the smallest, the largest and the ones next to its number are enough) and today's day in Sofia.
+ * sequence (the smallest, the largest and the ones next to its number are enough) and today's day in Sofia. For a
+ * change the treatments are the ones of the date of the tax event the change sends, and the sequence is around the
+ * number it sends.
  */
 export interface DocumentSnapshot<C extends SnapshotCounterparty = SnapshotCounterparty, I extends IssuerInvoiceData = IssuerInvoiceData> {
   readonly document: SnapshotDocument | null;
@@ -154,9 +156,9 @@ export interface DocumentSums {
   readonly grossCents: number;
 }
 
-/** A product „Издай“ keeps: of a line typed with no product; `line` is the place of the first line with this name. */
+/** A product „Издай“ keeps: of the lines typed with no product that carry this name, by their places from 0; its unit and kind are of the first one. */
 export interface ProductToSave {
-  readonly line: number;
+  readonly lines: readonly number[];
   readonly name: string;
   readonly unitCode: UnitCode;
   readonly kind: ProductKind;
@@ -170,6 +172,7 @@ export interface IssueWarning {
 export interface NewDraft {
   readonly ok: true;
   readonly draft: DraftFields;
+  readonly sums: DocumentSums;
 }
 export interface DraftChanged {
   readonly ok: true;
@@ -181,6 +184,8 @@ export interface DraftChanged {
 export interface Remaining {
   readonly ok: true;
   readonly problems: readonly Problem[];
+  /** What the person is told and may still go on: the invoice is late. */
+  readonly warnings: readonly IssueWarning[];
 }
 export interface Issued<C, I> {
   readonly ok: true;
@@ -233,6 +238,8 @@ function sumsOf(lines: readonly DraftLine[], treatments: readonly DocumentTreatm
 
 function newDraft(snapshot: DocumentSnapshot, action: Extract<DocumentAction, { type: 'newDraft' }>): NewDraft {
   const start = defaultTreatment(snapshot.treatments, null);
+  const lines: DraftLine[] =
+    start === undefined ? [] : [{ productId: null, description: '', unitCode: DEFAULT_UNIT, quantity: '1', unitPrice: null, vatTreatmentId: start.id, saveAsProduct: true }];
   return {
     ok: true,
     draft: {
@@ -246,11 +253,9 @@ function newDraft(snapshot: DocumentSnapshot, action: Extract<DocumentAction, { 
       orderReference: null,
       bankAccountId: action.bankAccountId,
       note: null,
-      lines:
-        start === undefined
-          ? []
-          : [{ productId: null, description: '', unitCode: DEFAULT_UNIT, quantity: '1', unitPrice: null, vatTreatmentId: start.id, saveAsProduct: true }],
+      lines,
     },
+    sums: sumsOf(lines, snapshot.treatments),
   };
 }
 
@@ -336,9 +341,14 @@ function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Pro
   return problems;
 }
 
+function warningsOf(document: SnapshotDocument): IssueWarning[] {
+  const late = lateInvoiceDays(document.issueDate, document.taxEventDate);
+  return late === null ? [] : [{ code: 'LATE_INVOICE', message: lateInvoiceMessage(late) }];
+}
+
 function remaining(snapshot: DocumentSnapshot): Remaining | Refusal {
   const document = draftOf(snapshot);
-  return 'ok' in document ? document : { ok: true, problems: problemsOf(snapshot, document) };
+  return 'ok' in document ? document : { ok: true, problems: problemsOf(snapshot, document), warnings: warningsOf(document) };
 }
 
 // The units of time: a line sold by the hour, day, month or year is a service.
@@ -359,10 +369,16 @@ function productsOf(lines: readonly DraftLine[], treatments: readonly DocumentTr
   const products = new Map<string, ProductToSave>();
   lines.forEach((line, index) => {
     const name = line.description.trim();
-    const key = name.toLocaleLowerCase('bg');
     // A text longer than the name of a product stays only the text of its line.
-    if (line.productId !== null || !line.saveAsProduct || name === '' || name.length > PRODUCT_NAME_MAX_LENGTH || products.has(key)) return;
-    products.set(key, { line: index, name, unitCode: line.unitCode, kind: productKindOf(line, treatments.find((treatment) => treatment.id === line.vatTreatmentId)) });
+    if (line.productId !== null || !line.saveAsProduct || name === '' || name.length > PRODUCT_NAME_MAX_LENGTH) return;
+    const key = name.toLocaleLowerCase('bg');
+    const first = products.get(key);
+    products.set(
+      key,
+      first === undefined
+        ? { lines: [index], name, unitCode: line.unitCode, kind: productKindOf(line, treatments.find((treatment) => treatment.id === line.vatTreatmentId)) }
+        : { ...first, lines: [...first.lines, index] },
+    );
   });
   return [...products.values()];
 }
@@ -373,7 +389,6 @@ function issue<C extends SnapshotCounterparty, I extends IssuerInvoiceData>(snap
   const problems = problemsOf(snapshot, document);
   const { counterparty } = snapshot;
   if (problems.length > 0 || counterparty === null) return refusal('NOT_READY_TO_ISSUE', NOT_READY_TO_ISSUE_MESSAGE, { problems });
-  const late = lateInvoiceDays(document.issueDate, document.taxEventDate);
   return {
     ok: true,
     counterpartySnapshot: counterparty,
@@ -382,7 +397,7 @@ function issue<C extends SnapshotCounterparty, I extends IssuerInvoiceData>(snap
     vatPeriod: invoiceVatPeriod(document.issueDate, document.taxEventDate),
     accountingPeriod: invoiceAccountingPeriod(document.taxEventDate),
     products: productsOf(document.lines, snapshot.treatments),
-    warnings: late === null ? [] : [{ code: 'LATE_INVOICE', message: lateInvoiceMessage(late) }],
+    warnings: warningsOf(document),
   };
 }
 

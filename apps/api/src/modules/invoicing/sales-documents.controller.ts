@@ -1,14 +1,21 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
-  type IssuedInvoice,
+  type CreateSalesDocument,
+  type IssueSalesDocument,
+  type SalesDocument,
   type SalesDocumentPayment,
+  type SalesDocumentPdf,
   type SalesDocumentsQuery,
   type SalesRegister,
+  type UpdateSalesDocument,
   type VoidNumber,
   companyParamsSchema,
+  createSalesDocumentSchema,
+  issueSalesDocumentSchema,
   salesDocumentParamsSchema,
   salesDocumentPaymentSchema,
   salesDocumentsQuerySchema,
+  updateSalesDocumentSchema,
   voidNumberSchema,
 } from '@invoicely/shared';
 import type { z } from 'zod';
@@ -41,6 +48,17 @@ export class SalesDocumentsController {
     return this.documents.register(user, params.companyId, query);
   }
 
+  @Post(LIST)
+  create(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(companyParamsSchema)) params: CompanyParams,
+    @Body(new ZodValidationPipe(createSalesDocumentSchema)) body: CreateSalesDocument,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ): Promise<unknown> {
+    const key = requireIdempotencyKey(idempotencyKey);
+    return this.documents.create(user, params.companyId, body, key);
+  }
+
   // Before the routes of one document: Nest matches in the order of the methods, and "void-number" is not an id.
   @Post(`${LIST}/void-number`)
   voidNumber(
@@ -57,7 +75,7 @@ export class SalesDocumentsController {
   get(
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams,
-  ): Promise<IssuedInvoice> {
+  ): Promise<SalesDocument> {
     return this.documents.get(user, params.companyId, params.documentId);
   }
 
@@ -66,7 +84,39 @@ export class SalesDocumentsController {
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams,
     @Body(new ZodValidationPipe(salesDocumentPaymentSchema)) body: SalesDocumentPayment,
-  ): Promise<IssuedInvoice> {
+  ): Promise<SalesDocument> {
     return this.documents.setPayment(user, params.companyId, params.documentId, body);
+  }
+
+  @Patch(ONE)
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams,
+    @Body(new ZodValidationPipe(updateSalesDocumentSchema)) body: UpdateSalesDocument,
+  ): Promise<SalesDocument> {
+    return this.documents.update(user, params.companyId, params.documentId, body);
+  }
+
+  @Delete(ONE)
+  @HttpCode(204)
+  remove(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams): Promise<void> {
+    return this.documents.remove(user, params.companyId, params.documentId);
+  }
+
+  @Post(`${ONE}/issue`)
+  @HttpCode(200)
+  issue(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams,
+    @Body(new ZodValidationPipe(issueSalesDocumentSchema)) body: IssueSalesDocument,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ): Promise<unknown> {
+    const key = requireIdempotencyKey(idempotencyKey);
+    return this.documents.issue(user, params.companyId, params.documentId, body, key);
+  }
+
+  @Get(`${ONE}/pdf`)
+  pdf(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams): Promise<SalesDocumentPdf> {
+    return this.documents.pdf(user, params.companyId, params.documentId);
   }
 }

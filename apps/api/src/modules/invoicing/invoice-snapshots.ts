@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, invoiceAddressOf } from '@invoicely/shared';
+import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, type PaymentMethod, invoiceAddressOf } from '@invoicely/shared';
 import type { InvoicePdfData, InvoicePdfLine } from './invoice-pdf.js';
 
 // What an issued document keeps of its two sides (`counterparty_snapshot`, `issuer_snapshot`): read back
@@ -45,6 +45,8 @@ export interface IssuedInvoiceRecord {
   readonly issueDate: string;
   readonly taxEventDate: string;
   readonly dueDate: string | null;
+  readonly paymentMethod: PaymentMethod;
+  readonly orderReference: string | null;
   readonly issuedAt: Date;
   readonly issuedByName: string | null;
   readonly issuerSnapshot: unknown;
@@ -64,6 +66,8 @@ export function invoicePdfDataOf(document: IssuedInvoiceRecord, vatBreakdown: re
     issueDate: document.issueDate,
     taxEventDate: document.taxEventDate,
     dueDate: document.dueDate,
+    paymentMethod: document.paymentMethod,
+    orderReference: document.orderReference,
     issuedAt: document.issuedAt,
     issuedByName: document.issuedByName,
     issuer: issuerOf(issuerSnapshotSchema.parse(document.issuerSnapshot)),

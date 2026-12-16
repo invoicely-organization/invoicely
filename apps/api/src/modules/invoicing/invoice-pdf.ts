@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { formatCents, formatRateBp } from '@invoicely/domain/money';
-import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, UNITS, type UnitCode, bgDate } from '@invoicely/shared';
+import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, type PaymentMethod, UNITS, type UnitCode, bgDate } from '@invoicely/shared';
 
 // The PDF of an issued invoice (ЗДДС чл. 114, ал. 1: what an invoice carries), drawn with pdfkit and the
 // embedded Cyrillic font of apps/api/assets/fonts. Only the layout is here: every sum comes ready, in cents.
@@ -21,6 +21,9 @@ export interface InvoicePdfData {
   readonly issueDate: string;
   readonly taxEventDate: string;
   readonly dueDate: string | null;
+  readonly paymentMethod: PaymentMethod;
+  // The number of the order of the client; null when the document has none.
+  readonly orderReference: string | null;
   // The moment of „Издай“: the creation date of the file, so the same invoice always gives the same bytes.
   readonly issuedAt: Date;
   readonly issuedByName: string | null;
@@ -33,6 +36,9 @@ export interface InvoicePdfData {
   readonly grossCents: number;
   readonly note: string | null;
 }
+
+// How the document is paid, as it is printed.
+const PAYMENT_METHOD_TEXT: Readonly<Record<PaymentMethod, string>> = { bank_transfer: 'По банка', cash: 'В брой', card: 'С карта' };
 
 // From src/modules/invoicing and from dist/modules/invoicing alike: apps/api/assets/fonts.
 const FONT_DIR = join(__dirname, '../../../assets/fonts');
@@ -148,6 +154,8 @@ export async function renderInvoicePdf(invoice: InvoicePdfData): Promise<Uint8Ar
   y = write(doc, `Дата на издаване: ${bgDate(invoice.issueDate)}`, LEFT, y, SIZE.heading, WIDTH) + 2;
   y = write(doc, `Дата на данъчното събитие: ${bgDate(invoice.taxEventDate)}`, LEFT, y, SIZE.heading, WIDTH) + 2;
   if (invoice.dueDate !== null) y = write(doc, `Срок за плащане: ${bgDate(invoice.dueDate)}`, LEFT, y, SIZE.heading, WIDTH) + 2;
+  y = write(doc, `Начин на плащане: ${PAYMENT_METHOD_TEXT[invoice.paymentMethod]}`, LEFT, y, SIZE.heading, WIDTH) + 2;
+  if (invoice.orderReference !== null) y = write(doc, `Поръчка №: ${invoice.orderReference}`, LEFT, y, SIZE.heading, WIDTH) + 2;
 
   y += 14;
   y = Math.max(party(doc, 'Доставчик', invoice.issuer, LEFT, y), party(doc, 'Получател', invoice.recipient, SECOND_PARTY_X, y)) + 18;
@@ -204,8 +212,10 @@ export async function renderInvoicePdf(invoice: InvoicePdfData): Promise<Uint8Ar
 
   y += 10;
   y = write(doc, 'Всички суми са в евро (EUR).', LEFT, y, SIZE.text, WIDTH) + 2;
-  if (invoice.issuer.iban !== null) y = write(doc, `Банкова сметка (IBAN): ${invoice.issuer.iban}`, LEFT, y, SIZE.text, WIDTH) + 2;
-  if (invoice.issuer.bankName !== null) y = write(doc, `Банка: ${invoice.issuer.bankName}`, LEFT, y, SIZE.text, WIDTH) + 2;
+  // The bank account is printed on a document paid by bank.
+  const byBank = invoice.paymentMethod === 'bank_transfer';
+  if (byBank && invoice.issuer.iban !== null) y = write(doc, `Банкова сметка (IBAN): ${invoice.issuer.iban}`, LEFT, y, SIZE.text, WIDTH) + 2;
+  if (byBank && invoice.issuer.bankName !== null) y = write(doc, `Банка: ${invoice.issuer.bankName}`, LEFT, y, SIZE.text, WIDTH) + 2;
   if (invoice.note !== null && invoice.note.trim() !== '') y = write(doc, invoice.note, LEFT, y + 8, SIZE.text, WIDTH) + 2;
   if (invoice.issuedByName !== null) write(doc, `Съставил: ${invoice.issuedByName}`, LEFT, y + 12, SIZE.text, WIDTH);
 
