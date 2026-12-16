@@ -23,6 +23,7 @@ import type { SetSalesDocumentPayment200State } from './setSalesDocumentPayment2
 import type { SetSalesDocumentPayment200Status } from './setSalesDocumentPayment200Status.ts';
 import type { SetSalesDocumentPayment200Totals } from './setSalesDocumentPayment200Totals.ts';
 import type { SetSalesDocumentPayment200VatBreakdownItem } from './setSalesDocumentPayment200VatBreakdownItem.ts';
+import type { SetSalesDocumentPayment200VatChangesItem } from './setSalesDocumentPayment200VatChangesItem.ts';
 import type { SetSalesDocumentPayment200VoidedBy } from './setSalesDocumentPayment200VoidedBy.ts';
 import type { SetSalesDocumentPayment200WarningsItem } from './setSalesDocumentPayment200WarningsItem.ts';
 
@@ -70,6 +71,7 @@ export type SetSalesDocumentPayment200 = {
   euro: SetSalesDocumentPayment200Euro;
   vatBreakdown: SetSalesDocumentPayment200VatBreakdownItem[];
   warnings: SetSalesDocumentPayment200WarningsItem[];
+  vatChanges: SetSalesDocumentPayment200VatChangesItem[];
   problems: SetSalesDocumentPayment200ProblemsItem[];
   vatPeriod: string | null;
   issuedAt: string | null;

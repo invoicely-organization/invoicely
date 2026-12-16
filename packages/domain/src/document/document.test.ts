@@ -203,11 +203,49 @@ describe('a change of the counterparty', () => {
     expect(answer.ok && answer.draft.lines.map((l) => l.vatTreatmentId)).toEqual([NON_EU_SERVICES.id, S9.id]);
   });
 
+  // „Освободен наем на жилище“ is only for a person (ЗДДС чл. 45, ал. 4): the flat let to Иван Георгиев, then the
+  // counterparty becomes „Алфа Софт“.
+  const RENT = treatment('sale_exempt_housing_rent', 'Освободена: наем на жилище на физическо лице', null, ['person']);
+  const IVAN: Party = { id: 'ivan', type: 'person', name: 'Иван Георгиев', street: 'ул. Раковски 12', city: 'Пловдив', vatNumber: null };
+  const WITH_RENT = [...REGISTERED, RENT];
+
+  test('says which written lines took another VAT, from what to what: the rent let to a person is at 20% for a company', () => {
+    const lines = [line(), line({ description: 'Наем на жилище', unitCode: 'MON', quantity: '1', unitPrice: '400', vatTreatmentId: RENT.id })];
+    const before = snapshot({ document: draft({ counterpartyId: IVAN.id, lines }), counterparty: IVAN, treatments: WITH_RENT });
+    const answer = decide(before, { type: 'change', fields: fieldsOf(draft({ lines }), { counterpartyId: ALFA.id }), counterparty: ALFA });
+    expect(answer.ok && answer.draft.lines.map((l) => l.vatTreatmentId)).toEqual([S20.id, S20.id]);
+    expect(answer.ok && answer.vatChanges).toEqual([{ line: 1, from: RENT, to: S20 }]);
+    // 100,00 € and 400,00 € at 20%: the VAT of the document is 100,00 € now, not 20,00 €.
+    expect(answer.ok && answer.sums.vatCents).toBe(10000);
+  });
+
+  test('says nothing of a line with nothing written in it: it follows the counterparty', () => {
+    const lines = [{ ...BLANK, vatTreatmentId: RENT.id }];
+    const before = snapshot({ document: draft({ counterpartyId: IVAN.id, lines }), counterparty: IVAN, treatments: WITH_RENT });
+    const answer = decide(before, { type: 'change', fields: fieldsOf(draft({ lines }), { counterpartyId: ALFA.id }), counterparty: ALFA });
+    expect(answer.ok && answer.draft.lines.map((l) => l.vatTreatmentId)).toEqual([S20.id]);
+    expect(answer.ok && answer.vatChanges).toEqual([]);
+  });
+
+  test('says nothing when every written line keeps its VAT', () => {
+    const before = snapshot({ document: draft({ counterpartyId: IVAN.id }), counterparty: IVAN, treatments: WITH_RENT });
+    const answer = decide(before, { type: 'change', fields: fieldsOf(draft(), { counterpartyId: ALFA.id }), counterparty: ALFA });
+    expect(answer.ok && answer.vatChanges).toEqual([]);
+  });
+
+  test('a written line with a VAT the document may not carry on its date is refused on its field, not moved', () => {
+    const lines = [line({ vatTreatmentId: 'id-of-another-date' })];
+    const before = snapshot({ document: draft({ counterpartyId: IVAN.id, lines }), counterparty: IVAN });
+    const answer = decide(before, { type: 'change', fields: fieldsOf(draft({ lines }), { counterpartyId: ALFA.id }), counterparty: ALFA });
+    expect(answer).toMatchObject({ ok: false, code: 'VALIDATION_FAILED', fields: [{ path: 'lines.0.vatTreatmentId', code: 'NOT_ALLOWED' }] });
+  });
+
   test('a change of anything else leaves the VAT of the lines as it is typed, also when it is not for the counterparty', () => {
     const lines = [line({ vatTreatmentId: ICD.id })];
     const answer = decide(snapshot({ document: draft({ lines }) }), { type: 'change', fields: fieldsOf(draft({ lines }), { note: 'Благодарим!' }), counterparty: ALFA });
     expect(answer.ok && answer.draft.lines.map((l) => l.vatTreatmentId)).toEqual([ICD.id]);
     expect(answer.ok && answer.draft.note).toBe('Благодарим!');
+    expect(answer.ok && answer.vatChanges).toEqual([]);
   });
 });
 
@@ -646,6 +684,13 @@ describe('a proforma', () => {
   test('issued long after its date carries no warning of a late invoice: it is not a tax document', () => {
     const old = snapshot({ document: { ...PROFORMA_20, status: 'draft', issueDate: TODAY, dueDate: null }, sequence: [] });
     expect(decide(old, { type: 'remaining' })).toMatchObject({ ok: true, problems: [], warnings: [] });
+  });
+});
+
+describe('„Издай“ of a proforma', () => {
+  test('gives no month of the VAT and no month of the accounting: it is not in the sales journal and is not posted', () => {
+    const answer = decide(snapshot({ document: { ...PROFORMA_20, status: 'draft', issueDate: TODAY, dueDate: null }, sequence: [] }), { type: 'issue' });
+    expect(answer).toMatchObject({ ok: true, vatPeriod: null, accountingPeriod: null });
   });
 });
 
