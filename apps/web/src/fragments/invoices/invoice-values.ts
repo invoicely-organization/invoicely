@@ -6,9 +6,9 @@ import type { CounterpartyType } from '../../services/counterparties';
 import type { PaymentMethod, SalesDocument, SalesDocumentChange, SalesDocumentState } from '../../services/sales-documents';
 import type { VatTreatment } from '../../services/vat-treatments';
 
-// What the panel of a sales document makes of a document, with no screen in it (the tests are in
+// What the panel and the form of a sales document make of a document, with no screen in it (the tests are in
 // invoice-values.test.ts): a draft as its form holds it and as a change sends it, the VAT the choice of a line shows,
-// the rows of the sums under the lines and the badge of a state. Every rule is the api's (packages/domain): what
+// the rows of the sums under the lines, the badge of a state and what „Редактирай“ does. Every rule is the api's (packages/domain): what
 // remains before „Издай“, the VAT a line takes after a new counterparty, the sums, the products.
 
 /** A line of the form of a draft. `key` names it on the screen; the server never sees it. */
@@ -227,4 +227,16 @@ export function salesKindMark(kind: string): string | null {
 /** "0000000108" as "108": the number in a row of the register. */
 export function shortNumber(number: string): string {
   return number.replace(/^0+(?=\d)/, '');
+}
+
+/**
+ * What „Редактирай“ does in the panel of a document. A draft opens in its form. An issued document is never changed
+ * (ЗДДС чл. 116): it is made void and a new one is made in its place, unless the api would refuse to make it void (an
+ * invoice with an issued note). A void one gets a new document in its place while the api offers that. Null: no button.
+ */
+export function editOf(document: Pick<SalesDocument, 'status' | 'related' | 'replaceable'>): 'form' | 'voidAndReplace' | 'replace' | null {
+  if (document.status === 'draft') return 'form';
+  if (document.status === 'void') return document.replaceable ? 'replace' : null;
+  const issuedNote = document.related.some((other) => other.relation === 'corrects' && other.state !== 'draft' && other.state !== 'voided');
+  return issuedNote ? null : 'voidAndReplace';
 }

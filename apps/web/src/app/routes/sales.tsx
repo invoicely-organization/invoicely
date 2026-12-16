@@ -20,29 +20,32 @@ type SalesSearch = {
   readonly q?: string;
   readonly kind?: ListSalesDocumentsKind;
   readonly state?: ListSalesDocumentsState;
-  /** The document open in the panel. */
+  /** The open document: in the panel, or in its form with `edit`. */
   readonly doc?: string;
+  /** The form of the open document, on the whole screen. */
+  readonly edit?: true;
 };
 
-// The filters of the register and the open document are in the address, so a reload keeps them and a link leads to
-// the document: "/c/<id>/sales?state=unpaid&doc=<id>". Checked by hand, not with zod: this file is in the initial load.
+// The filters of the register, the open document and whether its form is open are in the address, so a reload keeps
+// them and a link leads to the document: "/c/<id>/sales?state=unpaid&doc=<id>", with "&edit=true" to its form. Checked by hand, not with zod: this file is in the initial load.
 // The router hands a route its checked search over the raw one of the address, so a value that did not pass is still
 // there under its name: the route reads its search through this function again (`loaderDeps`, the component).
-function salesSearch(search: Record<string, unknown>): SalesSearch {
-  const { q, kind, state, doc } = search;
+export function salesSearch(search: Record<string, unknown>): SalesSearch {
+  const { q, kind, state, doc, edit } = search;
   const kindOf = KINDS.find((value) => value === kind);
   const stateOf = STATES.find((value) => value === state);
   return {
     ...(typeof q === 'string' && q !== '' ? { q } : {}),
     ...(kindOf === undefined ? {} : { kind: kindOf }),
     ...(stateOf === undefined ? {} : { state: stateOf }),
-    ...(typeof doc === 'string' && UUID.test(doc) ? { doc } : {}),
+    ...(typeof doc === 'string' && UUID.test(doc) ? { doc, ...(edit === true ? { edit } : {}) } : {}),
   };
 }
 
 const filtersOf = (search: SalesSearch) => ({ q: search.q ?? '', kind: search.kind ?? ('' as const), state: search.state ?? ('' as const) });
 
-// "/c/$companyId/sales": the register „Фактури за продажба“ of a company with the open document in its panel. The
+// "/c/$companyId/sales": the register „Фактури за продажба“ of a company with the open document in its panel, or the
+// form of that document in the place of both. Closing the form replaces its address, so Back never opens a form again. The
 // company comes only from the address (everything of a company is under /c/$companyId); the screen is created anew for
 // another company (`key`).
 export const salesRoute = createRoute({
@@ -74,7 +77,10 @@ export const salesRoute = createRoute({
         filters={filtersOf(search)}
         onFilters={(filters) => go({ ...filters, doc: search.doc }, true)}
         documentId={search.doc ?? null}
-        onOpen={(doc) => go({ ...search, doc }, false)}
+        editing={search.edit === true}
+        onOpen={(doc) => go({ ...search, doc, edit: undefined }, false)}
+        onEdit={(doc) => go({ ...search, doc, edit: true }, false)}
+        onEditClosed={(doc) => go({ ...search, doc, edit: undefined }, true)}
       />
     );
   },

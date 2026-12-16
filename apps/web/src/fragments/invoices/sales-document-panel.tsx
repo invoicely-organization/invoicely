@@ -26,26 +26,37 @@ import { DocumentDownloads } from './document-downloads';
 import { ShowDocument } from './document-sheet';
 import { DraftForm } from './draft-form';
 import { Totals } from './invoice-fields';
-import { salesKindName, salesStateBadge } from './invoice-values';
+import { editOf, salesKindName, salesStateBadge } from './invoice-values';
 import { pendingSaveOf } from './use-draft';
 
 interface SalesDocumentPanelProps {
   readonly companyId: string;
   readonly documentId: string;
+  /** The form of the document, not its view: only a draft has one. */
+  readonly editing: boolean;
   readonly onClose: () => void;
-  /** Another document opens in the panel: one this one is tied to, or a draft just made from it. */
+  /** Another document opens in the panel: one this one is tied to. */
   readonly onOpen: (documentId: string) => void;
+  /** A draft opens in its form: this one, or one just made from this document. */
+  readonly onEdit: (documentId: string) => void;
+  /** The form is left: for the panel of the document, or for the register alone (null) after „Изтрий“. */
+  readonly onEditClosed: (documentId: string | null) => void;
 }
 
-// The panel of a sales document beside the register (on a narrow screen in its place). A draft is changed right here
-// (draft-form.tsx) and keeps itself; an issued or a void document shows what it is, its state, the two dates, how it
-// is paid, the counterparty as it was at the issuing, the lines and the sums, with „Платена“ or „Неплатена“, the
-// downloads and „Покажи документа“ (its sheet, as the counterparty gets it), and nothing of it is changed. From an issued one: „КИ“ and „ДИ“ (an invoice), „Фактура по нея“ (a proforma)
-// and „Анулирай“ with its reason; from a void one „Нов документ на негово място“. Above, what the document is tied
-// to; under the sums „Свързани“: the documents tied to it, each opened from there. A document of another company and one that does not exist are the same answer
-// of the api.
-export function SalesDocumentPanel({ companyId, documentId, onClose, onOpen }: SalesDocumentPanelProps) {
-  // A draft closed a moment ago may still be sending what was typed last: the panel opens with what the api kept.
+// A sales document open from the register. The panel beside the register (on a narrow screen in its place) is only a
+// view, of every document: what it is, its state, the dates, how it is paid, the counterparty, the lines and the sums,
+// as far as a draft has them; nothing is changed in it. Of an issued one also „Платена“ or „Неплатена“, the downloads,
+// „Покажи документа“ (its sheet, as the counterparty gets it), „КИ“ and „ДИ“ (an invoice), „Фактура по нея“ (a
+// proforma) and „Анулирай“ with its reason; of a void one „Нов документ на негово място“. Above, what the document is
+// tied to; under the sums „Свързани“: the documents tied to it, each opened from there. „Редактирай“ beside
+// „Затвори“ (`editOf`): a draft opens in its form; an issued document is made void, with its reason, and the new draft
+// made in its place opens in its form; a void one gets its new document. With `editing` this is the form of a draft
+// (draft-form.tsx), which the screen gives its whole width: every new draft opens there, and „Издай“ and „Изтрий“ are
+// only there. A document of another company and one that does not exist are the same answer of the api.
+export function SalesDocumentPanel(props: SalesDocumentPanelProps) {
+  const { documentId, editing, onClose, onOpen, onEditClosed } = props;
+  // A form closed a moment ago may still be sending what was typed last: the panel, and the form opened again, start
+  // with what the api kept.
   const [waiting, setWaiting] = useState(() => pendingSaveOf(documentId) !== undefined);
   useEffect(() => {
     const save = pendingSaveOf(documentId);
@@ -61,27 +72,40 @@ export function SalesDocumentPanel({ companyId, documentId, onClose, onOpen }: S
 
   if (waiting) {
     return (
-      <Frame document={undefined} onClose={onClose} onOpen={onOpen}>
+      <Frame document={undefined} onClose={editing ? () => onEditClosed(documentId) : onClose} onOpen={onOpen}>
         <PageState kind="loading" />
       </Frame>
     );
   }
-  return <Loaded companyId={companyId} documentId={documentId} onClose={onClose} onOpen={onOpen} />;
+  return <Loaded {...props} />;
 }
 
-function Loaded({ companyId, documentId, onClose, onOpen }: SalesDocumentPanelProps) {
+function Loaded({ companyId, documentId, editing, onClose, onOpen, onEdit, onEditClosed }: SalesDocumentPanelProps) {
   const document = useSalesDocument(companyId, documentId);
   const { data } = document;
+  // Only a draft has a form: an address of the form of another document (the draft was issued a moment ago, here or by
+  // a colleague) becomes the address of its panel.
+  const notADraft = editing && data !== undefined && data.status !== 'draft';
+  useEffect(() => {
+    if (notADraft) onEditClosed(documentId);
+  }, [notADraft, documentId, onEditClosed]);
+
+  if (data !== undefined && !editing) return <Summary companyId={companyId} document={data} onClose={onClose} onOpen={onOpen} onEdit={onEdit} />;
+  if (data?.status === 'draft') {
+    return (
+      <Frame document={data} onClose={() => onEditClosed(data.id)} onOpen={onOpen}>
+        <DraftForm key={data.id} companyId={companyId} document={data} onDeleted={() => onEditClosed(null)} />
+      </Frame>
+    );
+  }
 
   let body;
-  if (data?.status === 'draft') body = <DraftForm key={data.id} companyId={companyId} document={data} onClose={onClose} />;
-  else if (data !== undefined) body = <Summary companyId={companyId} document={data} onOpen={onOpen} />;
-  else if (document.error instanceof ApiError && document.error.status === 404) body = <p role="alert">{document.error.message}</p>;
+  if (document.error instanceof ApiError && document.error.status === 404) body = <p role="alert">{document.error.message}</p>;
   else if (document.isError) body = <PageState kind="error" title={t('sales.panel.loadError')} onRetry={() => void document.refetch()} />;
   else body = <PageState kind="loading" />;
 
   return (
-    <Frame document={data} onClose={onClose} onOpen={onOpen}>
+    <Frame document={undefined} onClose={editing ? () => onEditClosed(null) : onClose} onOpen={onOpen}>
       {body}
     </Frame>
   );
@@ -96,10 +120,12 @@ interface FrameProps {
   readonly document: SalesDocument | undefined;
   readonly onClose: () => void;
   readonly onOpen: (documentId: string) => void;
+  /** „Редактирай“, beside „Затвори“. */
+  readonly actions?: ReactNode;
   readonly children: ReactNode;
 }
 
-function Frame({ document, onClose, onOpen, children }: FrameProps) {
+function Frame({ document, onClose, onOpen, actions, children }: FrameProps) {
   // What the document points to: „Към фактура № … от …“, „По проформа № … от …“, „На мястото на анулиран № … от …“.
   const links = (['corrects', 'basedOn', 'replaces'] as const).flatMap((relation) => {
     const other = document?.[relation] ?? null;
@@ -129,39 +155,75 @@ function Frame({ document, onClose, onOpen, children }: FrameProps) {
             </>
           )}
         </div>
-        <IconButton label={t('ui.close')} icon={X} onClick={onClose} />
+        <div className="flex shrink-0 items-center gap-2">
+          {actions}
+          <IconButton label={t('ui.close')} icon={X} onClick={onClose} />
+        </div>
       </div>
       {children}
     </section>
   );
 }
 
-function Summary({ companyId, document, onOpen }: { readonly companyId: string; readonly document: SalesDocument; readonly onOpen: (documentId: string) => void }) {
+interface SummaryProps {
+  readonly companyId: string;
+  readonly document: SalesDocument;
+  readonly onClose: () => void;
+  readonly onOpen: (documentId: string) => void;
+  readonly onEdit: (documentId: string) => void;
+}
+
+function Summary({ companyId, document, onClose, onOpen, onEdit }: SummaryProps) {
   const payment = useSetPayment(companyId);
   const draftFrom = useDraftFrom(companyId);
-  const [voiding, setVoiding] = useState(false);
+  const voidDocument = useVoidDocument(companyId);
+  // The reason is asked for „Анулирай“, or for „Редактирай“ of an issued document (`replace`).
+  const [asking, setAsking] = useState<'void' | 'replace' | null>(null);
   // One Idempotency-Key for each draft asked from this document: a second click before the answer makes no second one.
   const keys = useRef(new Map<DraftFrom, string>());
+  // One Idempotency-Key for a reason: a second click voids nothing twice.
+  const voidKeys = useRef(new Map<string, string>());
   const { counterparty, state } = document;
   const issued = document.status === 'issued';
+  const draft = document.status === 'draft';
   const paid = state === 'paid';
+  const edit = editOf(document);
 
-  // „КИ“, „ДИ“, „Фактура по нея“, „Нов документ на негово място“: the draft is made at once and opens in the panel.
-  function make(what: DraftFrom): void {
+  // „КИ“, „ДИ“, „Фактура по нея“, „Нов документ на негово място“: the draft is made at once and opens in its form.
+  async function make(what: DraftFrom): Promise<void> {
     const key = keys.current.get(what) ?? crypto.randomUUID();
     keys.current.set(what, key);
-    draftFrom.mutate(
-      { documentId: document.id, make: what, key },
-      {
-        onSuccess: (draft) => {
-          keys.current.delete(what);
-          onOpen(draft.id);
-        },
-        onError: (error) => toast.error(error instanceof ApiError ? error.message : t('sales.action.failed')),
-      },
-    );
+    try {
+      const made = await draftFrom.mutateAsync({ documentId: document.id, make: what, key });
+      keys.current.delete(what);
+      onEdit(made.id);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : t('sales.action.failed'));
+    }
   }
   const making = draftFrom.isPending;
+
+  // „Анулирай“ with its reason. For „Редактирай“ the new draft in its place is made right after, by a second request:
+  // when that one fails the document stays void, and its „Редактирай“ makes the new one.
+  async function makeVoid(reason: string): Promise<void> {
+    const replace = asking === 'replace';
+    const key = voidKeys.current.get(reason) ?? crypto.randomUUID();
+    voidKeys.current.set(reason, key);
+    try {
+      await voidDocument.mutateAsync({ documentId: document.id, reason, key });
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : t('sales.void.failed'));
+      return;
+    }
+    setAsking(null);
+    if (replace) await make('replacement');
+  }
+
+  function startEdit(): void {
+    if (edit === 'form') onEdit(document.id);
+    else if (edit === 'replace') void make('replacement');
+    else setAsking('replace');
+  }
 
   function setPaid(next: boolean): void {
     payment.mutate(
@@ -171,12 +233,24 @@ function Summary({ companyId, document, onOpen }: { readonly companyId: string; 
   }
 
   return (
-    <>
+    <Frame
+      document={document}
+      onClose={onClose}
+      onOpen={onOpen}
+      actions={
+        edit !== null && (
+          <Button size="sm" variant="outline" disabled={making || asking !== null} aria-busy={edit === 'replace' && making} onClick={startEdit}>
+            {t('sales.edit')}
+          </Button>
+        )
+      }
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge {...salesStateBadge(state)} />
+        {/* „Чернова“ is beside the kind, above. */}
+        {!draft && <StatusBadge {...salesStateBadge(state)} />}
         <span className="text-sm text-muted-foreground">
           {formatDate(document.issueDate)}
-          {issued && !paid && document.dueDate !== null && t('sales.panel.due', { date: formatDate(document.dueDate) })}
+          {(draft || (issued && !paid)) && document.dueDate !== null && t('sales.panel.due', { date: formatDate(document.dueDate) })}
           {paid && document.paidOn !== null && t('sales.panel.paidOn', { date: formatDate(document.paidOn) })}
         </span>
       </div>
@@ -188,37 +262,39 @@ function Summary({ companyId, document, onOpen }: { readonly companyId: string; 
           <DocumentDownloads companyId={companyId} document={document} />
           {document.kind === 'invoice' && (
             <>
-              <Button size="sm" variant="outline" aria-label={t('sales.action.creditNoteLabel')} disabled={making} onClick={() => make('credit_note')}>
+              <Button size="sm" variant="outline" aria-label={t('sales.action.creditNoteLabel')} disabled={making} onClick={() => void make('credit_note')}>
                 {t('sales.action.creditNote')}
               </Button>
-              <Button size="sm" variant="outline" aria-label={t('sales.action.debitNoteLabel')} disabled={making} onClick={() => make('debit_note')}>
+              <Button size="sm" variant="outline" aria-label={t('sales.action.debitNoteLabel')} disabled={making} onClick={() => void make('debit_note')}>
                 {t('sales.action.debitNote')}
               </Button>
             </>
           )}
           {document.kind === 'proforma' && (
-            <Button size="sm" variant="outline" disabled={making} onClick={() => make('invoice')}>
+            <Button size="sm" variant="outline" disabled={making} onClick={() => void make('invoice')}>
               {t('sales.action.invoiceByProforma')}
             </Button>
           )}
-          <Button size="sm" variant="ghost" className="text-destructive" aria-expanded={voiding} onClick={() => setVoiding(true)}>
+          <Button size="sm" variant="ghost" className="text-destructive" aria-expanded={asking === 'void'} disabled={asking === 'replace'} onClick={() => setAsking('void')}>
             {t('sales.action.void')}
           </Button>
         </div>
       )}
-      {issued && voiding && <VoidForm companyId={companyId} document={document} onDone={() => setVoiding(false)} />}
+      {asking !== null && (
+        <VoidForm key={asking} document={document} replace={asking === 'replace'} pending={voidDocument.isPending} onSubmit={(reason) => void makeVoid(reason)} onCancel={() => setAsking(null)} />
+      )}
       {document.status === 'void' && !document.fillsGap && (
         <div className="flex flex-wrap gap-2">
           <DocumentDownloads companyId={companyId} document={document} />
           {/* Not while a document made in its place stands: that one is under „Свързани“. */}
           {document.replaceable && (
-            <Button size="sm" variant="outline" disabled={making} aria-busy={making} onClick={() => make('replacement')}>
+            <Button size="sm" variant="outline" disabled={making} aria-busy={making} onClick={() => void make('replacement')}>
               {t('sales.action.replacement')}
             </Button>
           )}
         </div>
       )}
-      {issued && (
+      {(issued || draft) && (
         <p className="text-sm text-muted-foreground wrap-break-word">
           {[
             t('invoices.summary.payment', { method: t(`invoices.payment.${document.paymentMethod}`) }),
@@ -262,8 +338,8 @@ function Summary({ companyId, document, onOpen }: { readonly companyId: string; 
       {document.voidReason !== null && <p className="text-sm text-muted-foreground wrap-break-word">{t('sales.panel.voidReason', { reason: document.voidReason })}</p>}
       {document.note !== null && <p className="text-sm whitespace-pre-line wrap-break-word">{document.note}</p>}
       {document.related.length > 0 && <Related documents={document.related} onOpen={onOpen} />}
-      {!document.fillsGap && <ShowDocument companyId={companyId} document={document} title={titleOf(document)} />}
-    </>
+      {!draft && !document.fillsGap && <ShowDocument companyId={companyId} document={document} title={titleOf(document)} />}
+    </Frame>
   );
 }
 
@@ -291,28 +367,27 @@ function Related({ documents, onOpen }: { readonly documents: readonly SalesDocu
   );
 }
 
-// „Анулирай“: it says first that the number stays taken for good and the document stays visible, and asks for the
-// reason; without one the button is off.
-function VoidForm({ companyId, document, onDone }: { readonly companyId: string; readonly document: SalesDocument; readonly onDone: () => void }) {
-  const voidDocument = useVoidDocument(companyId);
-  const [reason, setReason] = useState('');
-  // One Idempotency-Key for a reason: a second click voids nothing twice.
-  const keys = useRef(new Map<string, string>());
-  const typed = reason.trim();
+interface VoidFormProps {
+  readonly document: SalesDocument;
+  /** For „Редактирай“: a new document is made in the place of the void one. */
+  readonly replace: boolean;
+  readonly pending: boolean;
+  readonly onSubmit: (reason: string) => void;
+  readonly onCancel: () => void;
+}
 
-  function submit(): void {
-    const key = keys.current.get(typed) ?? crypto.randomUUID();
-    keys.current.set(typed, key);
-    voidDocument.mutate(
-      { documentId: document.id, reason: typed, key },
-      { onSuccess: onDone, onError: (error) => toast.error(error instanceof ApiError ? error.message : t('sales.void.failed')) },
-    );
-  }
+// „Анулирай“: it says first that the number stays taken for good and the document stays visible, and asks for the
+// reason; without one the button is off. For „Редактирай“ of an issued document it says that the document will be
+// made void and a new one with a new number made in its place.
+function VoidForm({ document, replace, pending, onSubmit, onCancel }: VoidFormProps) {
+  const [reason, setReason] = useState('');
+  const typed = reason.trim();
+  const title = t(replace ? 'sales.edit.title' : 'sales.void.title', { document: titleOf(document) });
 
   return (
-    <div role="group" aria-label={t('sales.void.title', { document: titleOf(document) })} className="flex flex-col gap-2 rounded-xl bg-destructive-soft p-3">
-      <p className="text-sm font-semibold text-destructive wrap-break-word">{t('sales.void.title', { document: titleOf(document) })}</p>
-      <p className="text-xs text-muted-foreground">{t('sales.void.warning')}</p>
+    <div role="group" aria-label={title} className="flex flex-col gap-2 rounded-xl bg-destructive-soft p-3">
+      <p className="text-sm font-semibold text-destructive wrap-break-word">{title}</p>
+      <p className="text-xs text-muted-foreground">{t(replace ? 'sales.edit.warning' : 'sales.void.warning')}</p>
       <Input
         type="text"
         autoFocus
@@ -323,11 +398,11 @@ function VoidForm({ companyId, document, onDone }: { readonly companyId: string;
         value={reason}
         onChange={(event) => setReason(event.target.value)}
       />
-      <div className="flex gap-2">
-        <Button size="sm" variant="destructive" disabled={typed === '' || voidDocument.isPending} aria-busy={voidDocument.isPending} onClick={submit}>
-          {t('sales.action.void')}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="destructive" disabled={typed === '' || pending} aria-busy={pending} onClick={() => onSubmit(typed)}>
+          {t(replace ? 'sales.edit.confirm' : 'sales.action.void')}
         </Button>
-        <Button size="sm" variant="ghost" disabled={voidDocument.isPending} onClick={onDone}>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
           {t('sales.void.cancel')}
         </Button>
       </div>
