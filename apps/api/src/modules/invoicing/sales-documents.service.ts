@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type DocumentAction, type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, decide } from '@invoicely/domain/document';
 import { startsSequence, voidNumber } from '@invoicely/domain/numbering';
 import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
+import { type UblParty, ublOf } from '@invoicely/domain/ubl';
 import { isVatRegisteredOn } from '@invoicely/domain/vat';
 import {
   COUNTERPARTY_TYPES,
@@ -29,6 +30,7 @@ import {
   type SalesDocumentLink,
   type SalesDocumentPayment,
   type SalesDocumentPdf,
+  type SalesDocumentUbl,
   type SalesDocumentsQuery,
   type SalesRegister,
   type SequenceKind,
@@ -78,6 +80,15 @@ const PDF_MIME = 'application/pdf';
 function pdfFileName(number: string): string {
   return `faktura-${number}.pdf`;
 }
+
+// The name of the UBL file of a document: „ubl-0000000034.xml“.
+function ublFileName(number: string): string {
+  return `ubl-${number}.xml`;
+}
+
+// The sides of a document that was never issued, which keeps no snapshots: the rule of the UBL file refuses it before
+// it reads them.
+const NO_PARTY: UblParty = { name: '', eik: null, vatNumber: null, street: null, streetNumber: null, postalCode: null, city: null, country: null };
 
 // The same refusal for a document the company does not have and for one of another company: RLS shows neither.
 function notFound(): AppError {
@@ -462,6 +473,57 @@ export class SalesDocumentsService {
     });
     const bytes = await renderInvoicePdf(data);
     return { fileName: pdfFileName(data.number), contentBase64: Buffer.from(bytes).toString('base64') };
+  }
+
+  // GET /companies/{companyId}/sales-documents/{documentId}/ubl: the UBL file (UBL 2.1 by EN 16931) made now from what
+  // the issued document keeps: the snapshots of its two sides, its lines, the sums of each of its VAT treatments and
+  // the category of each treatment. The file, and whether the document has one, is the rule of packages/domain (ubl).
+  async ubl(user: AuthUser, companyId: string, id: string): Promise<SalesDocumentUbl> {
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const document = await this.found(tx, id);
+      const issued = document.issuedAt !== null;
+      const issuer = issued ? issuerSnapshotSchema.parse(document.issuerSnapshot) : null;
+      const treatmentIds = [...new Set([...document.lines, ...document.vatTotals].map((row) => row.vatTreatmentId))];
+      const treatments = new Map<string, documentsQueries.VatTreatmentVersion | null>();
+      for (const treatmentId of treatmentIds) treatments.set(treatmentId, await documentsQueries.getVatTreatment(tx, treatmentId));
+      const vatOf = (treatmentId: string, rateBp: number | null) => {
+        const treatment = treatments.get(treatmentId) ?? null;
+        return { category: treatment?.vatCategory ?? null, rateBp, legalBasis: treatment?.legalBasis ?? null, exemptionReasonCode: treatment?.exemptionReasonCode ?? null };
+      };
+      const [corrected] = document.correctsDocumentId === null ? [] : await documentsQueries.linkedDocuments(tx, [document.correctsDocumentId]);
+      const answer = ublOf({
+        kind: document.kind,
+        status: statusOf(document.status),
+        number: document.number,
+        issueDate: document.issueDate,
+        taxEventDate: document.taxEventDate,
+        dueDate: document.dueDate,
+        currency: document.currency,
+        note: document.note,
+        reason: document.reason,
+        orderReference: document.orderReference,
+        corrects: corrected === undefined ? null : { number: corrected.number, issueDate: corrected.issueDate },
+        seller: issuer ?? NO_PARTY,
+        buyer: issued ? partySnapshotSchema.parse(document.counterpartySnapshot) : NO_PARTY,
+        paymentMethod: document.paymentMethod,
+        iban: issuer?.iban ?? null,
+        lines: document.lines.map((line) => ({
+          description: line.description,
+          unitCode: line.unitCode,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice ?? '0',
+          netCents: line.netCents,
+          vat: vatOf(line.vatTreatmentId, line.rateBp),
+        })),
+        vatTotals: document.vatTotals.map((row) => ({ vat: vatOf(row.vatTreatmentId, row.rateBp), netCents: row.netCents, vatCents: row.vatCents })),
+        netCents: document.netCents,
+        vatCents: document.vatCents,
+        grossCents: document.grossCents,
+        vatEurCents: document.currency === EURO ? null : document.vatEurCents,
+      });
+      if (!answer.ok) throw new AppError({ code: answer.code, status: ERROR_STATUS[answer.code], message: answer.message });
+      return { fileName: ublFileName(document.number), contentBase64: Buffer.from(answer.xml, 'utf8').toString('base64') };
+    });
   }
 
   // The job invoicing.pdf: the archive copy of the PDF of an issued document in Storage (the copy is an archive, the

@@ -10,7 +10,8 @@
     "./numbering": "./src/numbering/index.ts",
     "./register": "./src/register/index.ts",
     "./document": "./src/document/index.ts",
-    "./fx": "./src/fx/index.ts"
+    "./fx": "./src/fx/index.ts",
+    "./ubl": "./src/ubl/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"
@@ -19,6 +20,7 @@
     "@invoicely/shared": "workspace:*"
   },
   "devDependencies": {
+    "fast-xml-parser": "^5.12.1",
     "typescript": "^5.9.0"
   }
 }

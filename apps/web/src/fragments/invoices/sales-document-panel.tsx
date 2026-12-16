@@ -15,6 +15,7 @@ import { t } from '../../i18n/t';
 import { DOCUMENT_REASON_MAX_LENGTH } from '@invoicely/shared';
 import {
   useDownloadPdf,
+  useDownloadUbl,
   useDraftFrom,
   useSalesDocument,
   useSetPayment,
@@ -185,6 +186,7 @@ function Summary({ companyId, document, onOpen }: { readonly companyId: string; 
             {t(paid ? 'sales.markUnpaid' : 'sales.markPaid')}
           </Button>
           <PdfButton companyId={companyId} documentId={document.id} />
+          {document.kind !== 'proforma' && <UblButton companyId={companyId} documentId={document.id} />}
           {document.kind === 'invoice' && (
             <>
               <Button size="sm" variant="outline" aria-label={t('sales.action.creditNoteLabel')} disabled={making} onClick={() => make('credit_note')}>
@@ -342,6 +344,26 @@ function PdfButton({ companyId, documentId }: { readonly companyId: string; read
       {download.isError && (
         <p role="alert" className="w-full text-sm text-destructive">
           {t('invoices.pdfFailed')}
+        </p>
+      )}
+    </>
+  );
+}
+
+// „Свали UBL“ of an issued invoice or note (a proforma has no UBL file): a click makes the file of the e-invoice and
+// saves it. A document the standard cannot hold has no file: the line under the buttons says why, in the words of the
+// api.
+function UblButton({ companyId, documentId }: { readonly companyId: string; readonly documentId: string }) {
+  const download = useDownloadUbl(companyId, documentId);
+  return (
+    <>
+      <Button type="button" size="sm" variant="outline" disabled={download.isPending} aria-busy={download.isPending} onClick={() => download.mutate()}>
+        <Download aria-hidden="true" />
+        {t('invoices.downloadUbl')}
+      </Button>
+      {download.isError && (
+        <p role="alert" className="w-full text-sm text-destructive wrap-break-word">
+          {download.error instanceof ApiError && download.error.code === 'NO_UBL' ? download.error.message : t('invoices.ublFailed')}
         </p>
       )}
     </>

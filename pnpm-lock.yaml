@@ -246,6 +246,9 @@ importers:
         specifier: workspace:*
         version: link:../shared
     devDependencies:
+      fast-xml-parser:
+        specifier: ^5.12.1
+        version: 5.12.1
       typescript:
         specifier: ^5.9.0
         version: 5.9.3
