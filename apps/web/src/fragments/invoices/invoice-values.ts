@@ -1,4 +1,4 @@
-import { INVOICE_CURRENCY, type UnitCode } from '@invoicely/shared';
+import type { Currency, UnitCode } from '@invoicely/shared';
 import type { StatusTone } from '../../components/status-badge';
 import { unitPriceWithCents } from '../../helpers/money';
 import { t, type TextKey } from '../../i18n/t';
@@ -33,6 +33,7 @@ export interface DraftValues {
   readonly issueDate: string | null;
   readonly taxEventDate: string | null;
   readonly dueDate: string | null;
+  readonly currency: Currency;
   readonly paymentMethod: PaymentMethod;
   readonly orderReference: string;
   /** Of a note: why it is issued. */
@@ -59,6 +60,7 @@ export function valuesOf(document: SalesDocument): DraftValues {
     issueDate: document.issueDate,
     taxEventDate: document.taxEventDate,
     dueDate: document.dueDate,
+    currency: document.currency,
     paymentMethod: document.paymentMethod,
     orderReference: document.orderReference ?? '',
     reason: document.reason ?? '',
@@ -91,7 +93,7 @@ export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumbe
     issueDate: values.issueDate ?? saved.issueDate,
     taxEventDate: values.taxEventDate ?? saved.taxEventDate,
     dueDate: values.dueDate,
-    currency: INVOICE_CURRENCY,
+    currency: values.currency,
     paymentMethod: values.paymentMethod,
     orderReference: order === '' ? null : order,
     bankAccountId: saved.bankAccountId,
@@ -171,6 +173,12 @@ export function totalsRowsOf(sums: SalesSums): readonly TotalsRow[] {
   }
   rows.push({ key: 'vat-total', label: t('invoices.totals.vatTotal'), cents: sums.vatCents });
   return rows;
+}
+
+/** A rate of exchange as a screen shows it: "1.096800" is "1,0968". */
+export function formatFxRate(rate: string): string {
+  // The zeros after the last digit of the fraction go; a rate always comes with its six decimals.
+  return rate.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ',');
 }
 
 /** The grounds the document carries no VAT by, each once, in the order of its treatments. */

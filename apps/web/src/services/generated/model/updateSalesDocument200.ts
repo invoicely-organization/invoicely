@@ -9,6 +9,8 @@ import type { UpdateSalesDocument200BasedOn } from './updateSalesDocument200Base
 import type { UpdateSalesDocument200Corrects } from './updateSalesDocument200Corrects.ts';
 import type { UpdateSalesDocument200Counterparty } from './updateSalesDocument200Counterparty.ts';
 import type { UpdateSalesDocument200CounterpartyType } from './updateSalesDocument200CounterpartyType.ts';
+import type { UpdateSalesDocument200Currency } from './updateSalesDocument200Currency.ts';
+import type { UpdateSalesDocument200Euro } from './updateSalesDocument200Euro.ts';
 import type { UpdateSalesDocument200IssuedBy } from './updateSalesDocument200IssuedBy.ts';
 import type { UpdateSalesDocument200Issuer } from './updateSalesDocument200Issuer.ts';
 import type { UpdateSalesDocument200Kind } from './updateSalesDocument200Kind.ts';
@@ -51,7 +53,7 @@ export type UpdateSalesDocument200 = {
   basedOn: UpdateSalesDocument200BasedOn;
   replaces: UpdateSalesDocument200Replaces;
   related: UpdateSalesDocument200RelatedItem[];
-  currency: 'EUR';
+  currency: UpdateSalesDocument200Currency;
   paymentMethod: UpdateSalesDocument200PaymentMethod;
   /** @nullable */
   orderReference: string | null;
@@ -61,6 +63,7 @@ export type UpdateSalesDocument200 = {
   /** @maxItems 200 */
   lines: UpdateSalesDocument200LinesItem[];
   totals: UpdateSalesDocument200Totals;
+  euro: UpdateSalesDocument200Euro;
   vatBreakdown: UpdateSalesDocument200VatBreakdownItem[];
   warnings: UpdateSalesDocument200WarningsItem[];
   problems: UpdateSalesDocument200ProblemsItem[];

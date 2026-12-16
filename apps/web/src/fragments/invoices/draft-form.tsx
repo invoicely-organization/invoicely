@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { Plus, Trash2, TriangleAlertIcon } from 'lucide-react';
-import { DOCUMENT_REASON_MAX_LENGTH, INVOICE_CURRENCY, ORDER_REFERENCE_MAX_LENGTH, PAYMENT_METHODS } from '@invoicely/shared';
+import { DOCUMENT_REASON_MAX_LENGTH, ORDER_REFERENCE_MAX_LENGTH, PAYMENT_METHODS } from '@invoicely/shared';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { Checkbox } from '../../components/checkbox';
+import { CurrencySelect } from '../../components/currency-select';
 import { DateInput } from '../../components/date-input';
 import { DecimalInput } from '../../components/decimal-input';
 import { FormField } from '../../components/form-field';
@@ -94,7 +95,7 @@ export function DraftForm({ companyId, document, onClose }: DraftFormProps) {
     t('invoices.summary.date', { date: values.issueDate === null ? t('invoices.details.noDate') : formatDate(values.issueDate) }),
     t(`invoices.payment.${values.paymentMethod}`),
     values.dueDate === null ? t('invoices.details.noDue') : t('invoices.summary.due', { date: formatDate(values.dueDate) }),
-    INVOICE_CURRENCY,
+    values.currency,
   ].join(t('sales.panel.separator'));
 
   return (
@@ -121,6 +122,7 @@ export function DraftForm({ companyId, document, onClose }: DraftFormProps) {
             line={line}
             treatments={withCarried(offered, all, line.vatTreatmentId)}
             netCents={saved.lines[index]?.netCents}
+            currency={saved.currency}
             onChange={(next) => draft.changeLine(index, next)}
             onRemove={() => draft.removeLine(index)}
           />
@@ -193,13 +195,15 @@ interface LineProps {
   readonly treatments: readonly VatTreatment[];
   /** The value of the line as the api worked it out at the last change. */
   readonly netCents: number | undefined;
+  /** The currency of the document as the api keeps it: the one the value is in. */
+  readonly currency: string;
   readonly onChange: (line: DraftLineValues) => void;
   readonly onRemove: () => void;
 }
 
 // A line: what is sold (a product of the company fills the name and the unit; a text typed becomes a product at
 // „Издай“ unless the box is cleared), the quantity, the unit and the price, the VAT and the value.
-function Line({ companyId, index, line, treatments, netCents, onChange, onRemove }: LineProps) {
+function Line({ companyId, index, line, treatments, netCents, currency, onChange, onRemove }: LineProps) {
   const n = index + 1;
   const path = (field: string): string => `lines.${String(index)}.${field}`;
   return (
@@ -243,7 +247,7 @@ function Line({ companyId, index, line, treatments, netCents, onChange, onRemove
         </div>
         <p className="flex h-10 shrink-0 items-center font-semibold whitespace-nowrap tabular-nums">
           <span className="sr-only">{t('invoices.line.value')} </span>
-          {netCents === undefined ? t('invoices.noValue') : formatMoney(netCents, INVOICE_CURRENCY)}
+          {netCents === undefined ? t('invoices.noValue') : formatMoney(netCents, currency)}
         </p>
       </div>
       {line.productId === null && (
@@ -259,10 +263,12 @@ function Line({ companyId, index, line, treatments, netCents, onChange, onRemove
 }
 
 // What the row „Дата … · По банка · падеж … · EUR“ opens: the two dates, how it is paid and by when, the currency
-// (the euro only), the number and the number of the order of the customer.
+// (the euro or one the ECB publishes a rate for), the number and the number of the order of the customer.
 function Details({ draft }: { readonly draft: Draft }) {
   const { values, saved } = draft;
   const problem = (field: string): string | undefined => saved.problems.find((p) => p.field === field)?.text;
+  // A note is in the currency of its invoice: the api refuses another one.
+  const isNote = saved.kind === 'credit_note' || saved.kind === 'debit_note';
   return (
     // Two columns where the panel is wide enough for two dates side by side (beside the register), one on a phone.
     <div className="@container">
@@ -279,8 +285,8 @@ function Details({ draft }: { readonly draft: Draft }) {
         <FormField name="dueDate" label={t('invoices.field.dueDate')} error={problem('dueDate')}>
           <DateInput value={values.dueDate} onChange={(dueDate) => draft.change({ dueDate })} />
         </FormField>
-        <FormField name="currency" label={t('invoices.field.currency')}>
-          <Input type="text" value={INVOICE_CURRENCY} disabled readOnly />
+        <FormField name="currency" label={t('invoices.field.currency')} error={problem('currency')}>
+          <CurrencySelect value={values.currency} onChange={(currency) => draft.change({ currency })} disabled={isNote} />
         </FormField>
         <FormField name="number" label={t('invoices.field.numberShort')} error={draft.numberError ?? undefined}>
           <Input

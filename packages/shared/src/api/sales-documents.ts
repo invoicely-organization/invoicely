@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  CURRENCIES,
   DOCUMENT_KINDS,
   ISSUED_DOCUMENT_STATUSES,
   PAYMENT_METHODS,
@@ -14,6 +15,7 @@ import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import {
   centsSchema,
   companyParamsSchema,
+  fxRateSchema,
   listQuerySchema,
   localDateSchema,
   momentSchema,
@@ -31,10 +33,10 @@ import type { ApiRoute } from './route.ts';
 // draft has its number from the start (ADR-0001) and is saved as it is; „Издай“ keeps that number and gives the
 // document the snapshots of the two sides and a PDF, and after that it is not changed. Every decision is the rule of
 // packages/domain (document, numbering, register); the web only shows what the api answers. The rows are `documents`
-// and `document_lines` of module documents. The currency of a document is the euro for now.
+// and `document_lines` of module documents. A document is in euro or in a currency the ECB publishes a rate for
+// (CURRENCIES); its sums are kept in its currency and in euro, by the rate for the date of its tax event (ADR-0006).
 
 export const SALES_DOCUMENT_NOT_FOUND_MESSAGE = 'Няма такъв документ';
-export const INVOICE_CURRENCY = 'EUR';
 export const INVOICE_NOTE_MAX_LENGTH = 500;
 export const DOCUMENT_REASON_MAX_LENGTH = 500;
 export const ORDER_REFERENCE_MAX_LENGTH = 100;
@@ -42,6 +44,7 @@ export const INVOICE_LINE_DESCRIPTION_MAX_LENGTH = 300;
 export const MAX_DOCUMENT_LINES = 200;
 
 // The texts of the errors and of the warning.
+export const INVOICE_CURRENCY_MESSAGE = 'Избери валута от списъка';
 export const ADD_A_LINE_MESSAGE = 'Добави поне един ред';
 export const INVOICE_QUANTITY_MESSAGE = 'Въведи количество с до 4 знака след запетаята';
 export const INVOICE_UNIT_PRICE_MESSAGE = 'Въведи цена с до 4 знака след запетаята';
@@ -161,7 +164,8 @@ export const updateSalesDocumentSchema = z.object({
   issueDate: localDateSchema,
   taxEventDate: localDateSchema,
   dueDate: localDateSchema.nullable(),
-  currency: z.literal(INVOICE_CURRENCY),
+  // The currency of the sums of the document: the euro, or one the ECB publishes a rate for. No lev.
+  currency: z.enum(CURRENCIES, { error: INVOICE_CURRENCY_MESSAGE }),
   paymentMethod: z.enum(PAYMENT_METHODS),
   // The number of the order of the client; it is printed on the document and goes into the e-invoice.
   orderReference: z.string().max(ORDER_REFERENCE_MAX_LENGTH, ORDER_REFERENCE_TOO_LONG_MESSAGE).nullable(),
@@ -193,7 +197,8 @@ export type VoidSalesDocument = z.infer<typeof voidSalesDocumentSchema>;
 export const createSalesNoteSchema = z.strictObject({ kind: z.enum(SALES_NOTE_KINDS) });
 export type CreateSalesNote = z.infer<typeof createSalesNoteSchema>;
 
-// The sums of the document, of a line and of a VAT treatment, in euro cents (the api makes them, never the web). A line
+// The sums of the document, of a line and of a VAT treatment, in cents of the currency of the document (the api makes
+// them, never the web). A line
 // has its value without VAT only: the VAT is worked out once for each treatment, from the sum of the values of its
 // lines (ADR-0006), so the base and the VAT are of the treatment.
 const totalsSchema = z.object({ netCents: centsSchema, vatCents: centsSchema, grossCents: centsSchema });
@@ -208,6 +213,13 @@ export const invoiceVatRowSchema = z.object({
 });
 export type InvoiceVatRow = z.infer<typeof invoiceVatRowSchema>;
 
+// The sums of a document in another currency in euro, by the last rate the ECB published on the date of the tax event
+// or before it (ЗДДС чл. 26, ал. 6): `rate` is units of the currency for one euro, `rateDate` the day it is of. The
+// base and the VAT of each VAT treatment are turned into euro by themselves, and these are their sums. An issued
+// document keeps the rate it was issued with; a draft shows the rate of the moment of the answer.
+export const salesDocumentEuroSchema = totalsSchema.extend({ rate: fxRateSchema, rateDate: localDateSchema });
+export type SalesDocumentEuro = z.infer<typeof salesDocumentEuroSchema>;
+
 // What the user is told and may still go on: the invoice is issued late; the number just written in the draft fills a
 // gap of the sequence (only in the answer of the change that wrote it).
 export const INVOICE_WARNING_CODES = ['LATE_INVOICE', 'NUMBER_FILLS_GAP'] as const;
@@ -215,7 +227,8 @@ export const invoiceWarningSchema = z.object({ code: z.enum(INVOICE_WARNING_CODE
 export type InvoiceWarning = z.infer<typeof invoiceWarningSchema>;
 
 // What stops a draft from being issued („Остава: …“), by the rule of packages/domain (document): the field it belongs
-// to (counterparty, issuer, number, issueDate, taxEventDate, dueDate, lines, or line-<place from 0>) and the text.
+// to (counterparty, issuer, number, issueDate, taxEventDate, dueDate, currency, lines, or line-<place from 0>) and the
+// text.
 export const salesDocumentProblemSchema = z.object({ field: z.string().min(1), text: z.string().min(1) });
 export type SalesDocumentProblem = z.infer<typeof salesDocumentProblemSchema>;
 
@@ -293,13 +306,15 @@ export const salesDocumentSchema = z.object({
   replaces: salesDocumentLinkSchema.nullable(),
   // „Свързани“: the documents that point to this one, the oldest first.
   related: z.array(salesDocumentLinkSchema.extend({ relation: z.enum(SALES_DOCUMENT_RELATIONS) })),
-  currency: z.literal(INVOICE_CURRENCY),
+  currency: z.enum(CURRENCIES),
   paymentMethod: z.enum(PAYMENT_METHODS),
   orderReference: z.string().nullable(),
   bankAccountId: uuidSchema.nullable(),
   note: z.string().nullable(),
   lines: z.array(salesDocumentLineSchema).max(MAX_DOCUMENT_LINES),
   totals: totalsSchema,
+  // Null for a document in euro, and for a draft in another currency while there is no rate for its tax event.
+  euro: salesDocumentEuroSchema.nullable(),
   vatBreakdown: z.array(invoiceVatRowSchema),
   warnings: z.array(invoiceWarningSchema),
   // What stops „Издай“ of a draft; empty when it can be issued, and for every document that is not a draft.

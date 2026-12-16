@@ -9,6 +9,8 @@ import type { CreateReplacementDocument201BasedOn } from './createReplacementDoc
 import type { CreateReplacementDocument201Corrects } from './createReplacementDocument201Corrects.ts';
 import type { CreateReplacementDocument201Counterparty } from './createReplacementDocument201Counterparty.ts';
 import type { CreateReplacementDocument201CounterpartyType } from './createReplacementDocument201CounterpartyType.ts';
+import type { CreateReplacementDocument201Currency } from './createReplacementDocument201Currency.ts';
+import type { CreateReplacementDocument201Euro } from './createReplacementDocument201Euro.ts';
 import type { CreateReplacementDocument201IssuedBy } from './createReplacementDocument201IssuedBy.ts';
 import type { CreateReplacementDocument201Issuer } from './createReplacementDocument201Issuer.ts';
 import type { CreateReplacementDocument201Kind } from './createReplacementDocument201Kind.ts';
@@ -51,7 +53,7 @@ export type CreateReplacementDocument201 = {
   basedOn: CreateReplacementDocument201BasedOn;
   replaces: CreateReplacementDocument201Replaces;
   related: CreateReplacementDocument201RelatedItem[];
-  currency: 'EUR';
+  currency: CreateReplacementDocument201Currency;
   paymentMethod: CreateReplacementDocument201PaymentMethod;
   /** @nullable */
   orderReference: string | null;
@@ -61,6 +63,7 @@ export type CreateReplacementDocument201 = {
   /** @maxItems 200 */
   lines: CreateReplacementDocument201LinesItem[];
   totals: CreateReplacementDocument201Totals;
+  euro: CreateReplacementDocument201Euro;
   vatBreakdown: CreateReplacementDocument201VatBreakdownItem[];
   warnings: CreateReplacementDocument201WarningsItem[];
   problems: CreateReplacementDocument201ProblemsItem[];

@@ -9,6 +9,8 @@ import type { VoidSalesDocument200BasedOn } from './voidSalesDocument200BasedOn.
 import type { VoidSalesDocument200Corrects } from './voidSalesDocument200Corrects.ts';
 import type { VoidSalesDocument200Counterparty } from './voidSalesDocument200Counterparty.ts';
 import type { VoidSalesDocument200CounterpartyType } from './voidSalesDocument200CounterpartyType.ts';
+import type { VoidSalesDocument200Currency } from './voidSalesDocument200Currency.ts';
+import type { VoidSalesDocument200Euro } from './voidSalesDocument200Euro.ts';
 import type { VoidSalesDocument200IssuedBy } from './voidSalesDocument200IssuedBy.ts';
 import type { VoidSalesDocument200Issuer } from './voidSalesDocument200Issuer.ts';
 import type { VoidSalesDocument200Kind } from './voidSalesDocument200Kind.ts';
@@ -51,7 +53,7 @@ export type VoidSalesDocument200 = {
   basedOn: VoidSalesDocument200BasedOn;
   replaces: VoidSalesDocument200Replaces;
   related: VoidSalesDocument200RelatedItem[];
-  currency: 'EUR';
+  currency: VoidSalesDocument200Currency;
   paymentMethod: VoidSalesDocument200PaymentMethod;
   /** @nullable */
   orderReference: string | null;
@@ -61,6 +63,7 @@ export type VoidSalesDocument200 = {
   /** @maxItems 200 */
   lines: VoidSalesDocument200LinesItem[];
   totals: VoidSalesDocument200Totals;
+  euro: VoidSalesDocument200Euro;
   vatBreakdown: VoidSalesDocument200VatBreakdownItem[];
   warnings: VoidSalesDocument200WarningsItem[];
   problems: VoidSalesDocument200ProblemsItem[];

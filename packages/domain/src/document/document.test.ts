@@ -4,7 +4,7 @@
 // person). The treatments are the rows of the table of the spec; the sums are worked out by hand.
 import type { CounterpartyType } from '@invoicely/shared';
 import { describe, expect, test } from 'vitest';
-import { decide, type DocumentSnapshot, type DocumentTreatment, type DraftLine, type SnapshotDocument, type TakenNumber } from './index.ts';
+import { decide, type DocumentRate, type DocumentSnapshot, type DocumentTreatment, type DraftLine, type SnapshotDocument, type TakenNumber } from './index.ts';
 
 const TODAY = '2026-12-16';
 
@@ -86,6 +86,7 @@ const draft = (changes: Partial<SnapshotDocument> = {}): SnapshotDocument => ({
   issueDate: TODAY,
   taxEventDate: TODAY,
   dueDate: '2026-12-30',
+  currency: 'EUR',
   paymentMethod: 'bank_transfer',
   orderReference: null,
   bankAccountId: null,
@@ -105,6 +106,7 @@ const snapshot = (changes: Partial<Snapshot> = {}): Snapshot => ({
   issuer: FUTUREX,
   treatments: REGISTERED,
   sequence: SEQUENCE,
+  rate: null,
   corrected: null,
   notes: [],
   today: TODAY,
@@ -124,6 +126,7 @@ describe('a new draft', () => {
         issueDate: '2026-12-16',
         taxEventDate: '2026-12-16',
         dueDate: '2026-12-30',
+        currency: 'EUR',
         paymentMethod: 'bank_transfer',
         orderReference: null,
         bankAccountId: 'account',
@@ -134,7 +137,15 @@ describe('a new draft', () => {
         replacesDocumentId: null,
         lines: [BLANK],
       },
-      sums: { lines: [{ ...BLANK, rateBp: 2000, netCents: 0 }], byTreatment: [{ vatTreatmentId: S20.id, rateBp: 2000, netCents: 0, vatCents: 0 }], netCents: 0, vatCents: 0, grossCents: 0 },
+      sums: {
+        lines: [{ ...BLANK, rateBp: 2000, netCents: 0 }],
+        byTreatment: [{ vatTreatmentId: S20.id, rateBp: 2000, netCents: 0, vatCents: 0 }],
+        netCents: 0,
+        vatCents: 0,
+        grossCents: 0,
+        rate: null,
+        euro: { lines: [{ netEurCents: 0 }], byTreatment: [{ vatTreatmentId: S20.id, netEurCents: 0, vatEurCents: 0 }], netEurCents: 0, vatEurCents: 0, grossEurCents: 0 },
+      },
     });
   });
 
@@ -157,8 +168,8 @@ describe('a new draft', () => {
 
 // The draft of the snapshot as a change sends it, with some fields typed anew.
 const fieldsOf = (document: SnapshotDocument, changes: Partial<Omit<SnapshotDocument, 'number'>> & { readonly number?: string | null } = {}) => {
-  const { number, counterpartyId, issueDate, taxEventDate, dueDate, paymentMethod, orderReference, bankAccountId, note, reason, lines } = { ...document, ...changes };
-  return { number, counterpartyId, issueDate, taxEventDate, dueDate, paymentMethod, orderReference, bankAccountId, note, reason, lines };
+  const { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, lines } = { ...document, ...changes };
+  return { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, lines };
 };
 
 describe('a new proforma', () => {
@@ -351,12 +362,12 @@ describe('what remains before „Издай“', () => {
   });
 
   test('a draft more than 5 days after its tax event carries the warning of a late invoice, and nothing remains because of it', () => {
-    expect(decide(snapshot({ document: draft({ taxEventDate: '2026-12-10' }) }), { type: 'remaining' })).toEqual({
+    expect(decide(snapshot({ document: draft({ taxEventDate: '2026-12-10' }) }), { type: 'remaining' })).toMatchObject({
       ok: true,
       problems: [],
       warnings: [{ code: 'LATE_INVOICE', message: 'Фактурата се издава 6 дни след данъчното събитие; срокът е 5 дни (чл. 113, ал. 4 ЗДДС)' }],
     });
-    expect(decide(snapshot({ document: draft({ taxEventDate: '2026-12-11' }) }), { type: 'remaining' })).toEqual({ ok: true, problems: [], warnings: [] });
+    expect(decide(snapshot({ document: draft({ taxEventDate: '2026-12-11' }) }), { type: 'remaining' })).toMatchObject({ ok: true, problems: [], warnings: [] });
   });
 
   test('an issued document has nothing remaining to ask about', () => {
@@ -438,6 +449,68 @@ describe('„Издай“', () => {
   });
 });
 
+describe('a document in another currency (ADR-0006)', () => {
+  // „Integration work“ for Acme Corp.: 40 hours × 70 USD, a service outside the EU, with its tax event on 18.11.2026.
+  // The ECB published 1.0968 USD for a euro that day, so by hand: 2 800 / 1.0968 = 2 552,8811, 2 552,88 €.
+  const USD_18_11: DocumentRate = { rate: '1.0968', date: '2026-11-18', source: 'ecb' };
+  const work = line({ description: 'Integration work', quantity: '40', unitPrice: '70', vatTreatmentId: NON_EU_SERVICES.id });
+  const inDollars = draft({ counterpartyId: ACME.id, currency: 'USD', issueDate: '2026-11-18', taxEventDate: '2026-11-18', dueDate: null, number: '0000000105', lines: [work] });
+  const acme = (changes: Partial<Snapshot> = {}): Snapshot => snapshot({ document: inDollars, counterparty: ACME, sequence: [], rate: USD_18_11, ...changes });
+
+  test('a change to dollars keeps the currency and gives the sums in dollars and in euro by the rate of the snapshot', () => {
+    const answer = decide(acme({ document: draft({ ...inDollars, currency: 'EUR' }), rate: USD_18_11 }), { type: 'change', fields: fieldsOf(inDollars), counterparty: ACME });
+    expect(answer.ok && answer.draft.currency).toBe('USD');
+    expect(answer.ok && answer.sums).toMatchObject({
+      netCents: 280_000,
+      vatCents: 0,
+      grossCents: 280_000,
+      rate: USD_18_11,
+      euro: { byTreatment: [{ vatTreatmentId: NON_EU_SERVICES.id, netEurCents: 255_288, vatEurCents: 0 }], netEurCents: 255_288, vatEurCents: 0, grossEurCents: 255_288 },
+    });
+  });
+
+  test('the base and the VAT of each treatment go into euro by themselves: 100,00 USD at 20% are 91,17 € and 18,23 €, 109,40 € in all', () => {
+    // By hand: 100 / 1.0968 = 91,1743; 20 / 1.0968 = 18,2349.
+    const answer = decide(acme({ document: draft({ ...inDollars, lines: [line({ quantity: '1', unitPrice: '100' })] }) }), { type: 'issue' });
+    expect(answer.ok && answer.sums.euro).toMatchObject({ netEurCents: 9_117, vatEurCents: 1_823, grossEurCents: 10_940 });
+  });
+
+  test('a document in euro has its sums as its sums in euro and no rate, whatever rate the snapshot carries', () => {
+    const answer = decide(snapshot({ rate: USD_18_11 }), { type: 'issue' });
+    expect(answer.ok && answer.sums).toMatchObject({ grossCents: 12_000, rate: null, euro: { netEurCents: 10_000, vatEurCents: 2_000, grossEurCents: 12_000 } });
+  });
+
+  test('„Издай“ gives the rate the document keeps and its sums in euro', () => {
+    const answer = decide(acme(), { type: 'issue' });
+    expect(answer).toMatchObject({ ok: true, sums: { grossCents: 280_000, rate: USD_18_11, euro: { lines: [{ netEurCents: 255_288 }], grossEurCents: 255_288 } } });
+  });
+
+  test('nothing remains for a document in dollars with a rate, and what remains comes with its sums in euro', () => {
+    expect(decide(acme(), { type: 'remaining' })).toMatchObject({ ok: true, problems: [], sums: { rate: USD_18_11, euro: { grossEurCents: 255_288 } } });
+  });
+
+  test('without a rate for the date of the tax event it is saved with no sums in euro', () => {
+    const answer = decide(acme({ rate: null }), { type: 'change', fields: fieldsOf(inDollars), counterparty: ACME });
+    expect(answer.ok && answer.sums).toMatchObject({ grossCents: 280_000, rate: null, euro: null });
+  });
+
+  test('without a rate it is not issued, and „Остава“ says the rate of the ECB for that date is not there', () => {
+    const problem = { field: 'currency', text: 'Няма курс на ЕЦБ за USD към 18.11.2026. Опитай пак след малко.' };
+    expect(decide(acme({ rate: null }), { type: 'remaining' })).toMatchObject({ ok: true, problems: [problem], sums: { euro: null } });
+    expect(decide(acme({ rate: null }), { type: 'issue' })).toEqual({ ok: false, code: 'NOT_READY_TO_ISSUE', message: 'Документът още не може да се издаде', problems: [problem] });
+  });
+
+  test('a tax event in the future has no rate yet, and „Остава“ says so', () => {
+    const later = draft({ ...inDollars, issueDate: TODAY, taxEventDate: '2026-12-18' });
+    const answer = decide(acme({ document: later, rate: null }), { type: 'remaining' });
+    expect(answer.ok && answer.problems).toContainEqual({ field: 'currency', text: 'ЕЦБ още няма курс за USD за 18.12.2026: данъчното събитие е в бъдещето.' });
+  });
+
+  test('a document in euro asks for no rate', () => {
+    expect(decide(snapshot({ rate: null }), { type: 'remaining' })).toMatchObject({ ok: true, problems: [] });
+  });
+});
+
 describe('„Изтрий“', () => {
   test('removes a draft, whatever is written in it', () => {
     expect(decide(snapshot({ document: draft({ counterpartyId: null, lines: [] }), counterparty: null }), { type: 'remove' })).toEqual({ ok: true });
@@ -464,6 +537,7 @@ describe('„КИ“ and „ДИ“: a note to an invoice', () => {
         issueDate: '2026-12-16',
         taxEventDate: '2026-12-16',
         dueDate: '2026-12-30',
+        currency: 'EUR',
         paymentMethod: 'cash',
         orderReference: null,
         bankAccountId: 'account',
@@ -474,7 +548,7 @@ describe('„КИ“ and „ДИ“: a note to an invoice', () => {
         replacesDocumentId: null,
         lines: [SUPPORT],
       },
-      sums: { lines: [{ ...SUPPORT, rateBp: 2000, netCents: 45000 }], byTreatment: [{ vatTreatmentId: S20.id, rateBp: 2000, netCents: 45000, vatCents: 9000 }], netCents: 45000, vatCents: 9000, grossCents: 54000 },
+      sums: { lines: [{ ...SUPPORT, rateBp: 2000, netCents: 45000 }], byTreatment: [{ vatTreatmentId: S20.id, rateBp: 2000, netCents: 45000, vatCents: 9000 }], netCents: 45000, vatCents: 9000, grossCents: 54000, rate: null, euro: expect.objectContaining({ netEurCents: 45000, vatEurCents: 9000, grossEurCents: 54000 }) },
     });
   });
 
@@ -538,7 +612,7 @@ const PROFORMA_20 = draft({ id: 'proforma-20', kind: 'proforma', status: 'issued
 describe('a proforma', () => {
   test('issued long after its date carries no warning of a late invoice: it is not a tax document', () => {
     const old = snapshot({ document: { ...PROFORMA_20, status: 'draft', issueDate: TODAY, dueDate: null }, sequence: [] });
-    expect(decide(old, { type: 'remaining' })).toEqual({ ok: true, problems: [], warnings: [] });
+    expect(decide(old, { type: 'remaining' })).toMatchObject({ ok: true, problems: [], warnings: [] });
   });
 });
 
@@ -653,5 +727,39 @@ describe('„Нов документ на негово място“', () => {
   test('not in the place of a void document that fills a gap: nothing was ever issued with its number', () => {
     const filler = draft({ status: 'void', number: '0000000108', counterpartyId: null, lines: [], fillsGap: true });
     expect(decide(snapshot({ document: filler, counterparty: null }), { type: 'replacement' })).toEqual({ ok: false, code: 'FILLS_GAP', message: 'Този документ запълва пропуск в номерацията: на негово място няма нов' });
+  });
+});
+
+describe('a document made from one in another currency', () => {
+  // Invoice 104 to Acme Corp. in dollars, of 18.11.2026. A note to it made on 16.12.2026 has its own tax event, so its
+  // sums in euro are by the rate for that day (1.0733 on 15.12.2026, the last one published), not by the 1.0968 of the
+  // invoice. By hand: 2 800 / 1.0733 = 2 608,7767, 2 608,78 €.
+  const USD_15_12: DocumentRate = { rate: '1.0733', date: '2026-12-15', source: 'ecb' };
+  const work = line({ description: 'Integration work', quantity: '40', unitPrice: '70', vatTreatmentId: NON_EU_SERVICES.id });
+  const INVOICE_104 = draft({ id: 'invoice-104', status: 'issued', number: '0000000104', counterpartyId: ACME.id, currency: 'USD', issueDate: '2026-11-18', taxEventDate: '2026-11-18', lines: [work] });
+  const from = (document: SnapshotDocument) => snapshot({ document, counterparty: ACME, rate: USD_15_12 });
+
+  test('a credit note to an invoice in dollars is in dollars, with its sums in euro by the rate of its own date', () => {
+    const answer = decide(from(INVOICE_104), { type: 'note', kind: 'credit_note' });
+    expect(answer).toMatchObject({
+      ok: true,
+      draft: { kind: 'credit_note', currency: 'USD', taxEventDate: '2026-12-16' },
+      sums: { grossCents: 280_000, rate: USD_15_12, euro: { netEurCents: 260_878, vatEurCents: 0, grossEurCents: 260_878 } },
+    });
+  });
+
+  test('a note keeps the currency of its invoice: another one is refused on its field', () => {
+    const note = draft({ ...INVOICE_104, id: 'note', kind: 'credit_note', status: 'draft', number: '0000000111', issueDate: TODAY, taxEventDate: TODAY, reason: 'Отстъпка', correctsDocumentId: 'invoice-104' });
+    const corrected = { id: 'invoice-104', kind: 'invoice', status: 'issued', number: '0000000104' } as const;
+    const answer = decide(snapshot({ document: note, counterparty: ACME, corrected, rate: USD_15_12 }), { type: 'change', fields: fieldsOf(note, { currency: 'EUR' }), counterparty: ACME });
+    expect(answer).toMatchObject({ ok: false, code: 'VALIDATION_FAILED', fields: [{ path: 'currency', code: 'NOTE_CURRENCY_FIXED', message: 'Известието е във валутата на фактурата си' }] });
+    const same = decide(snapshot({ document: note, counterparty: ACME, corrected, rate: USD_15_12 }), { type: 'change', fields: fieldsOf(note, { reason: 'Върната стока' }), counterparty: ACME });
+    expect(same).toMatchObject({ ok: true, draft: { currency: 'USD' } });
+  });
+
+  test('an invoice by a proforma in dollars and a new document in the place of a void one in dollars are in dollars', () => {
+    const proforma = draft({ ...INVOICE_104, id: 'proforma', kind: 'proforma', number: '0000000022' });
+    expect(decide(from(proforma), { type: 'invoiceByProforma' })).toMatchObject({ ok: true, draft: { kind: 'invoice', currency: 'USD' } });
+    expect(decide(from({ ...INVOICE_104, status: 'void' }), { type: 'replacement' })).toMatchObject({ ok: true, draft: { kind: 'invoice', currency: 'USD' } });
   });
 });

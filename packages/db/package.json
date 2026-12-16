@@ -8,6 +8,7 @@
     "./workspaces": "./src/workspaces/schema.ts",
     "./audit": "./src/audit/schema.ts",
     "./files": "./src/files/schema.ts",
+    "./fx": "./src/fx/schema.ts",
     "./companies": "./src/companies/schema.ts",
     "./counterparties": "./src/counterparties/schema.ts",
     "./documents": "./src/documents/schema.ts",

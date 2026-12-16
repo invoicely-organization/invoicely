@@ -1,6 +1,6 @@
 import {
   type FieldError,
-  INVOICE_CURRENCY,
+  EURO,
   NOT_ISSUED_MESSAGE,
   NOT_READY_TO_ISSUE_MESSAGE,
   SALES_DOCUMENT_NOT_FOUND_MESSAGE,
@@ -81,6 +81,12 @@ function netCentsOf(quantity: string, unitPrice: string | null): number {
   return Number((tenThousandths(quantity) * tenThousandths(unitPrice ?? '0') + 500_000n) / 1_000_000n);
 }
 
+const MOCK_RATE = '1.100000';
+// A plausible sum in euro at the made-up rate, the half up.
+function inEuro(cents: number): number {
+  return Number((BigInt(cents) * 20n + 11n) / 22n);
+}
+
 type Fields = Omit<UpdateSalesDocument, 'version' | 'number'>;
 
 function problemsOf(fields: Fields): SalesDocumentProblem[] {
@@ -148,13 +154,18 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
     fillsGap: false,
     reason: isNote(made.kind) ? fields.reason : null,
     related: [],
-    currency: INVOICE_CURRENCY,
+    currency: fields.currency,
     paymentMethod: fields.paymentMethod,
     orderReference: fields.orderReference,
     bankAccountId: fields.bankAccountId,
     note: fields.note,
     lines,
     totals: { netCents, vatCents, grossCents: netCents + vatCents },
+    // A made-up rate for every other currency: 1.1 units for a euro, of the day of the tax event.
+    euro:
+      fields.currency === EURO
+        ? null
+        : { rate: MOCK_RATE, rateDate: fields.taxEventDate, netCents: inEuro(netCents), vatCents: inEuro(vatCents), grossCents: inEuro(netCents) + inEuro(vatCents) },
     vatBreakdown: first === undefined ? [] : [{ vatTreatmentId: first.vatTreatmentId, title: '20%', vatRateBp: RATE_BP, legalBasis: null, netCents, vatCents }],
     warnings: days > LATE_AFTER_DAYS ? [{ code: 'LATE_INVOICE', message: lateInvoiceMessage(days) }] : [],
     problems,
@@ -235,7 +246,7 @@ export const salesDocumentsHandlers = [
       issueDate: today(),
       taxEventDate: today(),
       dueDate: daysFromToday(kind === 'proforma' ? PROFORMA_DUE_DAYS : DUE_DAYS),
-      currency: INVOICE_CURRENCY,
+      currency: EURO,
       paymentMethod: 'bank_transfer',
       orderReference: null,
       bankAccountId: null,
@@ -259,7 +270,7 @@ export const salesDocumentsHandlers = [
     if ([...documents.values()].some((document) => document.number === input.data.number)) {
       return errorAnswer(422, 'NUMBER_NOT_A_GAP', 'Този номер не е пропуск в поредицата');
     }
-    const fields: Fields = { counterpartyId: null, issueDate: today(), taxEventDate: today(), dueDate: null, currency: INVOICE_CURRENCY, paymentMethod: 'bank_transfer', orderReference: null, bankAccountId: null, note: null, lines: [], reason: null };
+    const fields: Fields = { counterpartyId: null, issueDate: today(), taxEventDate: today(), dueDate: null, currency: EURO, paymentMethod: 'bank_transfer', orderReference: null, bankAccountId: null, note: null, lines: [], reason: null };
     const voided: SalesDocument = { ...draftOf(crypto.randomUUID(), 1, fields, input.data.number, false), status: 'void', state: 'voided', voidReason: 'Анулиран номер, запълва пропуск', fillsGap: true, problems: [] };
     documents.set(voided.id, voided);
     return HttpResponse.json(voided, { status: 201 });
@@ -406,7 +417,7 @@ export const salesDocumentsHandlers = [
         issueDate: today(),
         taxEventDate: today(),
         dueDate: daysFromToday(made.kind === 'proforma' ? PROFORMA_DUE_DAYS : DUE_DAYS),
-        currency: INVOICE_CURRENCY,
+        currency: source.currency,
         paymentMethod: source.paymentMethod,
         orderReference: route === 'replacement' ? source.orderReference : null,
         bankAccountId: source.bankAccountId,

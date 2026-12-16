@@ -9,6 +9,8 @@ import type { CreateSalesNote201BasedOn } from './createSalesNote201BasedOn.ts';
 import type { CreateSalesNote201Corrects } from './createSalesNote201Corrects.ts';
 import type { CreateSalesNote201Counterparty } from './createSalesNote201Counterparty.ts';
 import type { CreateSalesNote201CounterpartyType } from './createSalesNote201CounterpartyType.ts';
+import type { CreateSalesNote201Currency } from './createSalesNote201Currency.ts';
+import type { CreateSalesNote201Euro } from './createSalesNote201Euro.ts';
 import type { CreateSalesNote201IssuedBy } from './createSalesNote201IssuedBy.ts';
 import type { CreateSalesNote201Issuer } from './createSalesNote201Issuer.ts';
 import type { CreateSalesNote201Kind } from './createSalesNote201Kind.ts';
@@ -51,7 +53,7 @@ export type CreateSalesNote201 = {
   basedOn: CreateSalesNote201BasedOn;
   replaces: CreateSalesNote201Replaces;
   related: CreateSalesNote201RelatedItem[];
-  currency: 'EUR';
+  currency: CreateSalesNote201Currency;
   paymentMethod: CreateSalesNote201PaymentMethod;
   /** @nullable */
   orderReference: string | null;
@@ -61,6 +63,7 @@ export type CreateSalesNote201 = {
   /** @maxItems 200 */
   lines: CreateSalesNote201LinesItem[];
   totals: CreateSalesNote201Totals;
+  euro: CreateSalesNote201Euro;
   vatBreakdown: CreateSalesNote201VatBreakdownItem[];
   warnings: CreateSalesNote201WarningsItem[];
   problems: CreateSalesNote201ProblemsItem[];

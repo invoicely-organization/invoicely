@@ -9,7 +9,8 @@
     "./money": "./src/money/index.ts",
     "./numbering": "./src/numbering/index.ts",
     "./register": "./src/register/index.ts",
-    "./document": "./src/document/index.ts"
+    "./document": "./src/document/index.ts",
+    "./fx": "./src/fx/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

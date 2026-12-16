@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, type KeyboardEvent } from 'react';
 import { Check, Plus } from 'lucide-react';
-import { INVOICE_CURRENCY } from '@invoicely/shared';
+import { EURO } from '@invoicely/shared';
 import { Button } from '../../components/button';
 import { monthTitle } from '../../components/calendar-names';
 import { FilterChip } from '../../components/filter-chip';
@@ -231,7 +231,7 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
                             <th scope="rowgroup" colSpan={COLUMNS} className="px-3 py-1.5 text-xs font-semibold text-muted-foreground @2xl:px-4">
                               <span className="flex justify-between gap-3">
                                 <span className="tracking-label uppercase">{monthName(month)}</span>
-                                <span className="tabular-nums">{t('sales.monthIssued', { sum: formatMoney(sums.get(month) ?? 0, INVOICE_CURRENCY) })}</span>
+                                <span className="tabular-nums">{t('sales.monthIssued', { sum: formatMoney(sums.get(month) ?? 0, EURO) })}</span>
                               </span>
                             </th>
                           </tr>

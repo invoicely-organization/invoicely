@@ -1,10 +1,22 @@
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { formatCents, formatRateBp } from '@invoicely/domain/money';
-import { type InvoiceIssuer, type InvoiceParty, type InvoiceVatRow, type PaymentMethod, UNITS, type UnitCode, bgDate } from '@invoicely/shared';
+import {
+  type Currency,
+  EURO,
+  type InvoiceIssuer,
+  type InvoiceParty,
+  type InvoiceVatRow,
+  type PaymentMethod,
+  type SalesDocumentEuro,
+  UNITS,
+  type UnitCode,
+  bgDate,
+} from '@invoicely/shared';
 
 // The PDF of an issued invoice (ЗДДС чл. 114, ал. 1: what an invoice carries), drawn with pdfkit and the
-// embedded Cyrillic font of apps/api/assets/fonts. Only the layout is here: every sum comes ready, in cents.
+// embedded Cyrillic font of apps/api/assets/fonts. Only the layout is here: every sum comes ready, in cents of the
+// currency of the document, and for another currency also in euro (чл. 114, ал. 5).
 
 export interface InvoicePdfLine {
   readonly description: string;
@@ -34,6 +46,9 @@ export interface InvoicePdfData {
   readonly netCents: number;
   readonly vatCents: number;
   readonly grossCents: number;
+  readonly currency: Currency;
+  // The base and the VAT in euro with the rate of the ECB they were turned by; null for a document in euro.
+  readonly euro: SalesDocumentEuro | null;
   readonly note: string | null;
 }
 
@@ -90,6 +105,12 @@ function decimalText(value: string): string {
 function unitPriceText(value: string): string {
   const [whole = '0', fraction = ''] = value.split('.');
   return `${whole},${fraction.padEnd(2, '0')}`;
+}
+
+// A rate of exchange as it is printed: "1.096800" is "1,0968".
+function fxRateText(rate: string): string {
+  // The zeros after the last digit of the fraction go; a rate always comes with its six decimals.
+  return rate.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ',');
 }
 
 // A supply without a rate prints none.
@@ -188,7 +209,7 @@ export async function renderInvoicePdf(invoice: InvoicePdfData): Promise<Uint8Ar
   // The sums (т. 12–15): the base of each VAT treatment, the tax of each rate, the whole tax and what is paid, then the
   // ground of each supply without tax. The tax is of the treatment, worked out once from its base (ADR-0006).
   const grounds = [...new Set(invoice.vatBreakdown.flatMap((row) => (row.legalBasis === null ? [] : [row.legalBasis])))];
-  const closing = 60 + invoice.vatBreakdown.length * 34 + grounds.length * 14 + 110;
+  const closing = 60 + invoice.vatBreakdown.length * 34 + grounds.length * 14 + 110 + (invoice.euro === null ? 0 : 30);
   if (y + closing > PAGE_END) {
     doc.addPage();
     y = TOP;
@@ -207,11 +228,21 @@ export async function renderInvoicePdf(invoice: InvoicePdfData): Promise<Uint8Ar
     if (row.vatRateBp !== null && row.vatRateBp > 0) sum(`ДДС ${rateText(row.vatRateBp)}:`, formatCents(row.vatCents));
   }
   sum('Общо ДДС:', formatCents(invoice.vatCents));
-  sum('Сума за плащане:', `${formatCents(invoice.grossCents)} EUR`, true);
+  sum('Сума за плащане:', `${formatCents(invoice.grossCents)} ${invoice.currency}`, true);
   for (const ground of grounds) y = write(doc, `Основание за неначисляване на ДДС: ${ground}`, LEFT, y, SIZE.small, WIDTH, 'right') + 3;
 
   y += 10;
-  y = write(doc, 'Всички суми са в евро (EUR).', LEFT, y, SIZE.text, WIDTH) + 2;
+  if (invoice.currency === EURO || invoice.euro === null) {
+    y = write(doc, 'Всички суми са в евро (EUR).', LEFT, y, SIZE.text, WIDTH) + 2;
+  } else {
+    // The base and the tax of a document in another currency are also in euro, by the last rate the ECB published on
+    // the date of the tax event or before it (чл. 114, ал. 5 and чл. 26, ал. 6).
+    const { euro } = invoice;
+    y = write(doc, `Сумите са в ${invoice.currency}.`, LEFT, y, SIZE.text, WIDTH) + 2;
+    y = write(doc, `Данъчна основа в евро: ${formatCents(euro.netCents)} EUR`, LEFT, y, SIZE.text, WIDTH) + 2;
+    y = write(doc, `ДДС в евро: ${formatCents(euro.vatCents)} EUR`, LEFT, y, SIZE.text, WIDTH) + 2;
+    y = write(doc, `Курс на ЕЦБ за ${bgDate(euro.rateDate)}: 1 EUR = ${fxRateText(euro.rate)} ${invoice.currency}`, LEFT, y, SIZE.text, WIDTH) + 2;
+  }
   // The bank account is printed on a document paid by bank.
   const byBank = invoice.paymentMethod === 'bank_transfer';
   if (byBank && invoice.issuer.iban !== null) y = write(doc, `Банкова сметка (IBAN): ${invoice.issuer.iban}`, LEFT, y, SIZE.text, WIDTH) + 2;

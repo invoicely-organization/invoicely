@@ -36,6 +36,8 @@ const INVOICE: InvoicePdfData = {
   netCents: 120000,
   vatCents: 24000,
   grossCents: 144000,
+  currency: 'EUR',
+  euro: null,
   note: 'Благодарим ви.',
 };
 
@@ -160,6 +162,40 @@ describe('the PDF of an issued invoice', () => {
     }
   });
 
+  test('an invoice in dollars prints its sums in dollars, and the base and the VAT in euro with the rate of the ECB and its day', async () => {
+    // „Integration work“ for Acme Corp.: 40 hours × 70 USD; at 1.0968 USD for a euro on 18.11.2026 that is 2 552,88 €.
+    const treatment = { vatTreatmentId: OTHER_TREATMENT, title: 'Услуга извън ЕС', vatRateBp: null, legalBasis: 'чл. 21, ал. 2 ЗДДС', netCents: 280000, vatCents: 0 };
+    const { text } = await read(
+      await renderInvoicePdf({
+        ...INVOICE,
+        lines: [{ description: 'Integration work', unitCode: 'HUR', quantity: '40', unitPrice: '70', rateBp: null, netCents: 280000 }],
+        vatBreakdown: [treatment],
+        netCents: 280000,
+        vatCents: 0,
+        grossCents: 280000,
+        currency: 'USD',
+        euro: { rate: '1.096800', rateDate: '2026-11-18', netCents: 255288, vatCents: 0, grossCents: 255288 },
+      }),
+    );
+    for (const part of [
+      'Сума за плащане: 2 800,00 USD',
+      'Сумите са в USD.',
+      'Данъчна основа в евро: 2 552,88 EUR',
+      'ДДС в евро: 0,00 EUR',
+      'Курс на ЕЦБ за 18.11.2026: 1 EUR = 1,0968 USD',
+    ]) {
+      expect(text, `the PDF has no „${part}“`).toContain(part);
+    }
+    expect(text).not.toContain('Всички суми са в евро');
+  });
+
+  test('an invoice in euro prints no rate and no second sums', async () => {
+    const { text } = await read(await renderInvoicePdf(INVOICE));
+    expect(text).toContain('Всички суми са в евро (EUR).');
+    expect(text).not.toContain('Курс на ЕЦБ');
+    expect(text).not.toContain('в евро:');
+  });
+
   test('the same invoice gives the same file, dated at the moment of „Издай“, and 200 lines go on to more pages', async () => {
     const first = await renderInvoicePdf(INVOICE);
     expect(Buffer.from(await renderInvoicePdf(INVOICE)).equals(Buffer.from(first))).toBe(true);
@@ -213,6 +249,8 @@ const ISSUED: IssuedDocumentRecord = {
   netCents: 10000,
   vatCents: 2000,
   grossCents: 12000,
+  currency: 'EUR',
+  euro: null,
   note: null,
 };
 const VAT_20 = [{ vatTreatmentId: TREATMENT, title: '20%', vatRateBp: 2000, legalBasis: null, netCents: 10000, vatCents: 2000 }];

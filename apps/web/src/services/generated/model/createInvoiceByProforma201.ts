@@ -9,6 +9,8 @@ import type { CreateInvoiceByProforma201BasedOn } from './createInvoiceByProform
 import type { CreateInvoiceByProforma201Corrects } from './createInvoiceByProforma201Corrects.ts';
 import type { CreateInvoiceByProforma201Counterparty } from './createInvoiceByProforma201Counterparty.ts';
 import type { CreateInvoiceByProforma201CounterpartyType } from './createInvoiceByProforma201CounterpartyType.ts';
+import type { CreateInvoiceByProforma201Currency } from './createInvoiceByProforma201Currency.ts';
+import type { CreateInvoiceByProforma201Euro } from './createInvoiceByProforma201Euro.ts';
 import type { CreateInvoiceByProforma201IssuedBy } from './createInvoiceByProforma201IssuedBy.ts';
 import type { CreateInvoiceByProforma201Issuer } from './createInvoiceByProforma201Issuer.ts';
 import type { CreateInvoiceByProforma201Kind } from './createInvoiceByProforma201Kind.ts';
@@ -51,7 +53,7 @@ export type CreateInvoiceByProforma201 = {
   basedOn: CreateInvoiceByProforma201BasedOn;
   replaces: CreateInvoiceByProforma201Replaces;
   related: CreateInvoiceByProforma201RelatedItem[];
-  currency: 'EUR';
+  currency: CreateInvoiceByProforma201Currency;
   paymentMethod: CreateInvoiceByProforma201PaymentMethod;
   /** @nullable */
   orderReference: string | null;
@@ -61,6 +63,7 @@ export type CreateInvoiceByProforma201 = {
   /** @maxItems 200 */
   lines: CreateInvoiceByProforma201LinesItem[];
   totals: CreateInvoiceByProforma201Totals;
+  euro: CreateInvoiceByProforma201Euro;
   vatBreakdown: CreateInvoiceByProforma201VatBreakdownItem[];
   warnings: CreateInvoiceByProforma201WarningsItem[];
   problems: CreateInvoiceByProforma201ProblemsItem[];

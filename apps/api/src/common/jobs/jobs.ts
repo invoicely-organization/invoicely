@@ -190,7 +190,7 @@ export class Jobs {
     if (this.options.enabled) jobLog.log({ event: 'jobs.stopped', message: 'Background jobs stopped' });
   }
 
-  // The work of the day of the whole server: one jobs.cleanup and one audit.partitions for `today` (a
+  // The work of the day of the whole server: one jobs.cleanup, one audit.partitions and one fx.rates for `today` (a
   // day in Sofia time), whoever asks first. The id of the job is made of the queue and the day, so a second send of
   // the day, also by another process or after a restart, adds nothing (pg-boss keeps a finished job for days).
   async sendDaily(today: string): Promise<void> {

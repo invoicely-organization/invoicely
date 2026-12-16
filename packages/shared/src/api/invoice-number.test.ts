@@ -43,6 +43,7 @@ const DRAFT = {
   counterpartyType: null,
   issuer: { name: 'Фючър Екс ЕООД', eik: null, vatNumber: null, address: null, country: null, iban: null, bankName: null },
   totals: { netCents: 0, vatCents: 0, grossCents: 0 },
+  euro: null,
   vatBreakdown: [],
   warnings: [],
   problems: [{ field: 'counterparty', text: 'Избери контрагент.' }],

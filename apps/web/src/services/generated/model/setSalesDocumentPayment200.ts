@@ -9,6 +9,8 @@ import type { SetSalesDocumentPayment200BasedOn } from './setSalesDocumentPaymen
 import type { SetSalesDocumentPayment200Corrects } from './setSalesDocumentPayment200Corrects.ts';
 import type { SetSalesDocumentPayment200Counterparty } from './setSalesDocumentPayment200Counterparty.ts';
 import type { SetSalesDocumentPayment200CounterpartyType } from './setSalesDocumentPayment200CounterpartyType.ts';
+import type { SetSalesDocumentPayment200Currency } from './setSalesDocumentPayment200Currency.ts';
+import type { SetSalesDocumentPayment200Euro } from './setSalesDocumentPayment200Euro.ts';
 import type { SetSalesDocumentPayment200IssuedBy } from './setSalesDocumentPayment200IssuedBy.ts';
 import type { SetSalesDocumentPayment200Issuer } from './setSalesDocumentPayment200Issuer.ts';
 import type { SetSalesDocumentPayment200Kind } from './setSalesDocumentPayment200Kind.ts';
@@ -51,7 +53,7 @@ export type SetSalesDocumentPayment200 = {
   basedOn: SetSalesDocumentPayment200BasedOn;
   replaces: SetSalesDocumentPayment200Replaces;
   related: SetSalesDocumentPayment200RelatedItem[];
-  currency: 'EUR';
+  currency: SetSalesDocumentPayment200Currency;
   paymentMethod: SetSalesDocumentPayment200PaymentMethod;
   /** @nullable */
   orderReference: string | null;
@@ -61,6 +63,7 @@ export type SetSalesDocumentPayment200 = {
   /** @maxItems 200 */
   lines: SetSalesDocumentPayment200LinesItem[];
   totals: SetSalesDocumentPayment200Totals;
+  euro: SetSalesDocumentPayment200Euro;
   vatBreakdown: SetSalesDocumentPayment200VatBreakdownItem[];
   warnings: SetSalesDocumentPayment200WarningsItem[];
   problems: SetSalesDocumentPayment200ProblemsItem[];

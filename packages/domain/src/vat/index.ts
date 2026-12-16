@@ -27,11 +27,13 @@ export {
 export {
   INVOICE_TERM_DAYS,
   invoiceAccountingPeriod,
+  invoiceEuroTotals,
   invoiceTotals,
   invoiceVatPeriod,
   lateInvoiceDays,
   missingIssuerInvoiceData,
   missingRecipientInvoiceData,
+  type EuroTotals,
   type InvoiceLineInput,
   type IssuerInvoiceData,
   type IssuerInvoiceField,

@@ -50,6 +50,13 @@
       "when": 1797389523863,
       "tag": "0006_notes_proforma_and_voiding",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797390367848,
+      "tag": "0007_fx_rates",
+      "breakpoints": true
     }
   ]
 }

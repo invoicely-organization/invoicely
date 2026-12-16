@@ -102,6 +102,9 @@ export const CURRENCIES = [
 ] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
+// The currency every sum is also kept in (ADR-0006): a document in it needs no rate.
+export const EURO = 'EUR' satisfies Currency;
+
 // The units of a line (`unit_code`): codes of UN/ECE Recommendation 20, with the name and the short name
 // shown on the screen and on the document.
 export const UNITS = [
