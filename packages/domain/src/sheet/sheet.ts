@@ -75,20 +75,18 @@ export interface SheetDocument {
 const PAYMENT_METHOD_TEXT: Readonly<Record<PaymentMethod, string>> = { bank_transfer: 'По банка', cash: 'В брой', card: 'С карта' };
 
 // What each kind of sales document prints of its own: its title, its name inside a sentence, whether it is a tax
-// document („ОРИГИНАЛ“ and the date of the tax event; a proforma is none), whether it asks for a payment until a day
-// (a credit note gives back) and the word on it once it is void.
+// document („ОРИГИНАЛ“ and the date of the tax event; a proforma is none) and the word on it once it is void.
 interface KindTexts {
   readonly title: string;
   readonly name: string;
   readonly taxDocument: boolean;
-  readonly asksPayment: boolean;
   readonly voidStamp: string;
 }
 const KINDS: Partial<Record<DocumentKind, KindTexts>> = {
-  invoice: { title: 'ФАКТУРА', name: 'Фактура', taxDocument: true, asksPayment: true, voidStamp: 'АНУЛИРАНА' },
-  credit_note: { title: 'КРЕДИТНО ИЗВЕСТИЕ', name: 'Кредитно известие', taxDocument: true, asksPayment: false, voidStamp: 'АНУЛИРАНО' },
-  debit_note: { title: 'ДЕБИТНО ИЗВЕСТИЕ', name: 'Дебитно известие', taxDocument: true, asksPayment: true, voidStamp: 'АНУЛИРАНО' },
-  proforma: { title: 'ПРОФОРМА ФАКТУРА', name: 'Проформа фактура', taxDocument: false, asksPayment: true, voidStamp: 'АНУЛИРАНА' },
+  invoice: { title: 'ФАКТУРА', name: 'Фактура', taxDocument: true, voidStamp: 'АНУЛИРАНА' },
+  credit_note: { title: 'КРЕДИТНО ИЗВЕСТИЕ', name: 'Кредитно известие', taxDocument: true, voidStamp: 'АНУЛИРАНО' },
+  debit_note: { title: 'ДЕБИТНО ИЗВЕСТИЕ', name: 'Дебитно известие', taxDocument: true, voidStamp: 'АНУЛИРАНО' },
+  proforma: { title: 'ПРОФОРМА ФАКТУРА', name: 'Проформа фактура', taxDocument: false, voidStamp: 'АНУЛИРАНА' },
 };
 
 function kindTexts(kind: DocumentKind): KindTexts {
@@ -163,7 +161,9 @@ export function documentSheet(document: SheetDocument): DocumentSheet {
     { label: 'Номер', value: document.number },
     { label: 'Дата на издаване', value: bgDate(document.issueDate) },
     ...(kind.taxDocument ? [{ label: 'Дата на данъчното събитие', value: bgDate(document.taxEventDate) }] : []),
-    ...(document.dueDate === null || !kind.asksPayment ? [] : [{ label: 'Срок за плащане', value: bgDate(document.dueDate) }]),
+    // Of every kind, a credit note too: its UBL file carries the term (BT-9, rule BR-CO-25 of EN 16931), and the sheet
+    // and the file say the same.
+    ...(document.dueDate === null ? [] : [{ label: 'Срок за плащане', value: bgDate(document.dueDate) }]),
     { label: 'Начин на плащане', value: PAYMENT_METHOD_TEXT[document.paymentMethod] },
     ...(document.orderReference === null ? [] : [{ label: 'Поръчка №', value: document.orderReference }]),
   ];
