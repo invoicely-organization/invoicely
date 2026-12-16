@@ -1,25 +1,285 @@
 import { z } from 'zod';
-import { DOCUMENT_KINDS, SALES_DOCUMENT_KIND_FILTERS, SALES_DOCUMENT_STATES, SALES_DOCUMENT_STATE_FILTERS } from '../enums.ts';
+import {
+  DOCUMENT_KINDS,
+  ISSUED_DOCUMENT_STATUSES,
+  PAYMENT_METHODS,
+  SALES_DOCUMENT_KIND_FILTERS,
+  SALES_DOCUMENT_STATES,
+  SALES_DOCUMENT_STATE_FILTERS,
+  UNITS,
+  type UnitCode,
+} from '../enums.ts';
+import { COUNTERPARTY_TYPES } from './counterparties.ts';
 import { IDEMPOTENCY_ERRORS } from './errors.ts';
-import { issuedInvoiceSchema } from './issued-invoices.ts';
 import {
   centsSchema,
   companyParamsSchema,
   listQuerySchema,
   localDateSchema,
+  momentSchema,
   nextCursorSchema,
   periodSchema,
   sequenceNumberSchema,
+  userRefSchema,
   uuidSchema,
+  vatRateBpSchema,
+  versionSchema,
 } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
-// The sales documents of a company: the register „Фактури за продажба“, one document, its payment and „Анулирай
-// номера“. They take the place of the list and the reading of „issued-invoices“; the draft is still written through
-// those routes. The rows, the months and the gaps are made by packages/domain (register); the web only shows them.
+// The sales documents of a company: the register „Фактури за продажба“ and one document from its draft to „Издай“. A
+// draft has its number from the start (ADR-0001) and is saved as it is; „Издай“ keeps that number and gives the
+// document the snapshots of the two sides and a PDF, and after that it is not changed. Every decision is the rule of
+// packages/domain (document, numbering, register); the web only shows what the api answers. The rows are `documents`
+// and `document_lines` of module documents. The currency of a document is the euro for now.
+
+export const SALES_DOCUMENT_NOT_FOUND_MESSAGE = 'Няма такъв документ';
+export const INVOICE_CURRENCY = 'EUR';
+export const INVOICE_NOTE_MAX_LENGTH = 500;
+export const ORDER_REFERENCE_MAX_LENGTH = 100;
+export const INVOICE_LINE_DESCRIPTION_MAX_LENGTH = 300;
+export const MAX_DOCUMENT_LINES = 200;
+
+// The texts of the errors and of the warning.
+export const ADD_A_LINE_MESSAGE = 'Добави поне един ред';
+export const INVOICE_QUANTITY_MESSAGE = 'Въведи количество с до 4 знака след запетаята';
+export const INVOICE_UNIT_PRICE_MESSAGE = 'Въведи цена с до 4 знака след запетаята';
+export const TAX_EVENT_AFTER_ISSUE_MESSAGE =
+  'Датата на данъчното събитие не може да е след датата на издаване. При аванс въведи датата на плащането.';
+export const DUE_BEFORE_ISSUE_MESSAGE = 'Срокът за плащане не може да е преди датата на издаване';
+export const INVOICE_NOTE_TOO_LONG_MESSAGE = `Бележката е до ${INVOICE_NOTE_MAX_LENGTH} знака`;
+export const ORDER_REFERENCE_TOO_LONG_MESSAGE = `Номерът на поръчката е до ${ORDER_REFERENCE_MAX_LENGTH} знака`;
+export const INVOICE_DESCRIPTION_TOO_LONG_MESSAGE = `Описанието е до ${INVOICE_LINE_DESCRIPTION_MAX_LENGTH} знака`;
+export const NOT_ISSUED_MESSAGE = 'Документът не е издаден';
+export const SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE = 'Документът е променен от друг. Виж текущите данни и опитай пак.';
+// The field errors of a record the draft points to: one the company does not have, or one it may not use.
+export const NO_SUCH_COUNTERPARTY_MESSAGE = 'Няма такъв контрагент';
+export const NO_SUCH_BANK_ACCOUNT_MESSAGE = 'Няма такава банкова сметка';
+export const NO_SUCH_PRODUCT_MESSAGE = 'Няма такъв активен продукт';
+export const VAT_TREATMENT_NOT_ALLOWED_MESSAGE = 'Това ДДС третиране не е за фактура на тази дата';
+
+/** "2026-11-30" as a message and a printed document show it: "30.11.2026". */
+export function bgDate(date: string): string {
+  const [year = '', month = '', day = ''] = date.split('-');
+  return `${day}.${month}.${year}`;
+}
+
+// 409 ALREADY_ISSUED: "Фактурата вече е издадена с № 0000000152".
+export function alreadyIssuedMessage(number: string): string {
+  return `Фактурата вече е издадена с № ${number}`;
+}
+
+// 422 NOT_READY_TO_ISSUE: „Издай“ of a draft with something remaining; `details.problems` says what.
+export const NOT_READY_TO_ISSUE_MESSAGE = 'Документът още не може да се издаде';
+
+// The warning LATE_INVOICE.
+export function lateInvoiceMessage(days: number): string {
+  return `Фактурата се издава ${days} дни след данъчното събитие; срокът е 5 дни (чл. 113, ал. 4 ЗДДС)`;
+}
+
+// The data of a side of an invoice (ЗДДС чл. 114, ал. 1, т. 4, 5, 7 and 8), each with its word in a message.
+export const INVOICE_PARTY_FIELD_WORDS = {
+  name: 'име',
+  eik: 'ЕИК',
+  street: 'улица',
+  city: 'град',
+  postalCode: 'пощенски код',
+  country: 'държава',
+  vatNumber: 'ДДС номер',
+} as const;
+export type InvoicePartyField = keyof typeof INVOICE_PARTY_FIELD_WORDS;
+const INVOICE_PARTY_FIELDS = Object.keys(INVOICE_PARTY_FIELD_WORDS) as [InvoicePartyField, ...InvoicePartyField[]];
+
+function wordsOf(fields: readonly InvoicePartyField[]): string {
+  return fields.map((field) => INVOICE_PARTY_FIELD_WORDS[field]).join(', ');
+}
+
+// What remains before „Издай“: "На контрагента липсват данни за фактура: улица, град".
+export function counterpartyDataMissingMessage(fields: readonly InvoicePartyField[]): string {
+  return `На контрагента липсват данни за фактура: ${wordsOf(fields)}`;
+}
+
+// What remains before „Издай“: "На фирмата липсват данни за фактура: град, пощенски код".
+export function issuerDataMissingMessage(fields: readonly InvoicePartyField[]): string {
+  return `На фирмата липсват данни за фактура: ${wordsOf(fields)}`;
+}
+
+/** The address of a side on one line: "ул. Тестова 5, 1000 София"; null when it has neither a street nor a city. */
+export function invoiceAddressOf(parts: {
+  street: string | null;
+  streetNumber: string | null;
+  postalCode: string | null;
+  city: string | null;
+}): string | null {
+  const join = (values: readonly (string | null)[]): string =>
+    values
+      .map((value) => (value ?? '').trim())
+      .filter((value) => value !== '')
+      .join(' ');
+  const address = [join([parts.street, parts.streetNumber]), join([parts.postalCode, parts.city])].filter((part) => part !== '');
+  return address.length === 0 ? null : address.join(', ');
+}
+
+const UNIT_CODES: readonly UnitCode[] = UNITS.map((u) => u.code);
+
+// A quantity and the price of a unit: text with a decimal point, up to 4 decimals, not negative (numeric(18,4)
+// in the database). A number is refused.
+const quantityInputSchema = z.string({ error: INVOICE_QUANTITY_MESSAGE }).regex(/^\d{1,14}(\.\d{1,4})?$/, INVOICE_QUANTITY_MESSAGE);
+const unitPriceInputSchema = z.string({ error: INVOICE_UNIT_PRICE_MESSAGE }).regex(/^\d{1,14}(\.\d{1,4})?$/, INVOICE_UNIT_PRICE_MESSAGE);
+
+// A line as it is sent. The description and the unit start as the ones of the product and are changed on the line. A
+// line is saved as it is: without a description, with a quantity of 0, without a price (null) yet.
+export const salesDocumentLineInputSchema = z.object({
+  productId: uuidSchema.nullable(),
+  description: z.string().max(INVOICE_LINE_DESCRIPTION_MAX_LENGTH, INVOICE_DESCRIPTION_TOO_LONG_MESSAGE),
+  unitCode: z.enum(UNIT_CODES),
+  quantity: quantityInputSchema,
+  unitPrice: unitPriceInputSchema.nullable(),
+  vatTreatmentId: uuidSchema,
+  // „Запази като продукт при издаване“: a line typed with no product becomes a product at „Издай“ unless this is false.
+  saveAsProduct: z.boolean().default(true),
+});
+export type SalesDocumentLineInput = z.infer<typeof salesDocumentLineInputSchema>;
+
+// The kinds a new draft is made of. The proforma and the notes come with their tickets.
+export const NEW_SALES_DOCUMENT_KINDS = ['invoice'] as const;
+
+// The body of POST /sales-documents: „Фактура“ makes the draft at once; what it starts with (its number, today's date,
+// the due date, one empty line) is the rule of packages/domain (document).
+export const createSalesDocumentSchema = z.strictObject({ kind: z.enum(NEW_SALES_DOCUMENT_KINDS) });
+export type CreateSalesDocument = z.infer<typeof createSalesDocumentSchema>;
+
+// The body of PATCH /sales-documents/{documentId}: the whole draft as it is typed, with the `version` the client read.
+// A draft is saved as it is: it may have no counterparty, no lines, dates out of order; what stops „Издай“ comes back
+// in `problems`. A counterparty other than the saved one moves the VAT of the lines (the answer has them).
+export const updateSalesDocumentSchema = z.object({
+  counterpartyId: uuidSchema.nullable(),
+  issueDate: localDateSchema,
+  taxEventDate: localDateSchema,
+  dueDate: localDateSchema.nullable(),
+  currency: z.literal(INVOICE_CURRENCY),
+  paymentMethod: z.enum(PAYMENT_METHODS),
+  // The number of the order of the client; it is printed on the document and goes into the e-invoice.
+  orderReference: z.string().max(ORDER_REFERENCE_MAX_LENGTH, ORDER_REFERENCE_TOO_LONG_MESSAGE).nullable(),
+  bankAccountId: uuidSchema.nullable(),
+  note: z.string().max(INVOICE_NOTE_MAX_LENGTH, INVOICE_NOTE_TOO_LONG_MESSAGE).nullable(),
+  lines: z.array(salesDocumentLineInputSchema).max(MAX_DOCUMENT_LINES),
+  // The number of the draft (ADR-0001). Null or left out keeps it. Whether another number may be taken is the rule of
+  // packages/domain (numbering): one that is not ten digits, is of another document or is out of the order of the
+  // dates is refused on this field; one that fills a gap is taken, with a warning in the answer.
+  number: z.string().nullable().default(null),
+  version: versionSchema,
+});
+export type UpdateSalesDocument = z.infer<typeof updateSalesDocumentSchema>;
+
+// The body of POST /sales-documents/{documentId}/issue: the version of the draft the user saw.
+export const issueSalesDocumentSchema = z.object({ version: versionSchema });
+export type IssueSalesDocument = z.infer<typeof issueSalesDocumentSchema>;
+
+// The sums of the document, of a line and of a VAT treatment, in euro cents (the api makes them, never the web). A line
+// has its value without VAT only: the VAT is worked out once for each treatment, from the sum of the values of its
+// lines (ADR-0006), so the base and the VAT are of the treatment.
+const totalsSchema = z.object({ netCents: centsSchema, vatCents: centsSchema, grossCents: centsSchema });
+export const invoiceVatRowSchema = z.object({
+  vatTreatmentId: uuidSchema,
+  title: z.string().min(1),
+  vatRateBp: vatRateBpSchema.nullable(),
+  // The ground printed on the document for a supply without VAT; null for a taxed one.
+  legalBasis: z.string().min(1).nullable(),
+  netCents: centsSchema,
+  vatCents: centsSchema,
+});
+export type InvoiceVatRow = z.infer<typeof invoiceVatRowSchema>;
+
+// What the user is told and may still go on: the invoice is issued late; the number just written in the draft fills a
+// gap of the sequence (only in the answer of the change that wrote it).
+export const INVOICE_WARNING_CODES = ['LATE_INVOICE', 'NUMBER_FILLS_GAP'] as const;
+export const invoiceWarningSchema = z.object({ code: z.enum(INVOICE_WARNING_CODES), message: z.string().min(1) });
+export type InvoiceWarning = z.infer<typeof invoiceWarningSchema>;
+
+// What stops a draft from being issued („Остава: …“), by the rule of packages/domain (document): the field it belongs
+// to (counterparty, issuer, number, issueDate, taxEventDate, dueDate, lines, or line-<place from 0>) and the text.
+export const salesDocumentProblemSchema = z.object({ field: z.string().min(1), text: z.string().min(1) });
+export type SalesDocumentProblem = z.infer<typeof salesDocumentProblemSchema>;
+
+// The `details` of 422 NOT_READY_TO_ISSUE.
+export const notReadyToIssueDetailsSchema = z.object({ problems: z.array(salesDocumentProblemSchema).min(1) });
+
+// A side of the document: the counterparty or the company. Of a draft it is the data as it is now; of an issued
+// document the snapshot taken at „Издай“.
+export const invoicePartySchema = z.object({
+  name: z.string(),
+  eik: z.string().nullable(),
+  vatNumber: z.string().nullable(),
+  address: z.string().nullable(),
+  country: z.string().nullable(),
+});
+export type InvoiceParty = z.infer<typeof invoicePartySchema>;
+
+// The company with the bank account the document is paid to; both null without an account.
+export const invoiceIssuerSchema = invoicePartySchema.extend({ iban: z.string().nullable(), bankName: z.string().nullable() });
+export type InvoiceIssuer = z.infer<typeof invoiceIssuerSchema>;
+
+export const salesDocumentLineSchema = salesDocumentLineInputSchema.extend({
+  saveAsProduct: z.boolean(),
+  vatRateBp: vatRateBpSchema.nullable(),
+  netCents: centsSchema,
+});
+export type SalesDocumentLine = z.infer<typeof salesDocumentLineSchema>;
+
+// A sales document in an answer.
+export const salesDocumentSchema = z.object({
+  id: uuidSchema,
+  kind: z.enum(DOCUMENT_KINDS),
+  status: z.enum(ISSUED_DOCUMENT_STATUSES),
+  // What the register says about it on the day of the answer: the status, and for an issued one the payment.
+  state: z.enum(SALES_DOCUMENT_STATES),
+  number: sequenceNumberSchema,
+  // The draft is the first document of an empty sequence, still at the first number: a company that issued in another
+  // program changes it to its next number. False for every other document.
+  startsSequence: z.boolean(),
+  counterpartyId: uuidSchema.nullable(),
+  counterparty: invoicePartySchema.nullable(),
+  // The kind of the counterparty: the VAT a line may carry follows it. Null without a counterparty.
+  counterpartyType: z.enum(COUNTERPARTY_TYPES).nullable(),
+  issuer: invoiceIssuerSchema,
+  issueDate: localDateSchema,
+  taxEventDate: localDateSchema,
+  dueDate: localDateSchema.nullable(),
+  // The day the document was marked paid; null for an unpaid one.
+  paidOn: localDateSchema.nullable(),
+  // Why a void document is void; null for every other one.
+  voidReason: z.string().nullable(),
+  currency: z.literal(INVOICE_CURRENCY),
+  paymentMethod: z.enum(PAYMENT_METHODS),
+  orderReference: z.string().nullable(),
+  bankAccountId: uuidSchema.nullable(),
+  note: z.string().nullable(),
+  lines: z.array(salesDocumentLineSchema).max(MAX_DOCUMENT_LINES),
+  totals: totalsSchema,
+  vatBreakdown: z.array(invoiceVatRowSchema),
+  warnings: z.array(invoiceWarningSchema),
+  // What stops „Издай“ of a draft; empty when it can be issued, and for every document that is not a draft.
+  problems: z.array(salesDocumentProblemSchema),
+  // The VAT month, the moment and the user of „Издай“; null for a draft.
+  vatPeriod: periodSchema.nullable(),
+  issuedAt: momentSchema.nullable(),
+  issuedBy: userRefSchema.nullable(),
+  version: versionSchema,
+});
+export type SalesDocument = z.infer<typeof salesDocumentSchema>;
+
+// The PDF of an issued document, made at the click from the snapshots of the document: the name of the
+// file and its bytes in base64, so the answer is JSON like every other one of the contract.
+export const salesDocumentPdfSchema = z.object({
+  fileName: z.string().regex(/^faktura-\d{10}\.pdf$/),
+  contentBase64: z.base64(),
+});
+export type SalesDocumentPdf = z.infer<typeof salesDocumentPdfSchema>;
+
+// The register.
 
 export const SALES_DOCUMENTS_PAGE_SIZE = 100;
-export const SALES_DOCUMENT_NOT_FOUND_MESSAGE = 'Няма такъв документ';
 
 // The query of the register: a text in the number (with or without its leading zeros) or in the name of the
 // counterparty, one kind and one state. Pages of 100 documents, from the newest date down and in a day from the
@@ -96,6 +356,20 @@ export const listSalesDocuments = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
 } as const satisfies ApiRoute;
 
+// „Фактура“: a new draft, made at once. One Idempotency-Key for a click, so a retry makes no second draft.
+export const createSalesDocument = {
+  name: 'createSalesDocument',
+  method: 'POST',
+  path: DOCUMENTS,
+  module: 'invoicing',
+  access: 'write',
+  idempotencyKey: true,
+  params: companyParamsSchema,
+  body: createSalesDocumentSchema,
+  response: salesDocumentSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', ...IDEMPOTENCY_ERRORS],
+} as const satisfies ApiRoute;
+
 // Before the route of one document, so a router that matches in order does not read "void-number" as an id.
 export const voidSalesNumber = {
   name: 'voidSalesNumber',
@@ -106,7 +380,7 @@ export const voidSalesNumber = {
   idempotencyKey: true,
   params: companyParamsSchema,
   body: voidNumberSchema,
-  response: issuedInvoiceSchema,
+  response: salesDocumentSchema,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', ...IDEMPOTENCY_ERRORS, 'NUMBER_NOT_A_GAP'],
 } as const satisfies ApiRoute;
 
@@ -118,7 +392,7 @@ export const getSalesDocument = {
   access: 'read',
   idempotencyKey: false,
   params: salesDocumentParamsSchema,
-  response: issuedInvoiceSchema,
+  response: salesDocumentSchema,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND'],
 } as const satisfies ApiRoute;
 
@@ -131,6 +405,60 @@ export const setSalesDocumentPayment = {
   idempotencyKey: false,
   params: salesDocumentParamsSchema,
   body: salesDocumentPaymentSchema,
-  response: issuedInvoiceSchema,
+  response: salesDocumentSchema,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID'],
+} as const satisfies ApiRoute;
+
+export const updateSalesDocument = {
+  name: 'updateSalesDocument',
+  method: 'PATCH',
+  path: `${DOCUMENTS}/{documentId}`,
+  module: 'invoicing',
+  access: 'write',
+  idempotencyKey: false,
+  params: salesDocumentParamsSchema,
+  body: updateSalesDocumentSchema,
+  response: salesDocumentSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'ALREADY_ISSUED'],
+} as const satisfies ApiRoute;
+
+// „Изтрий“: only a draft; its number stays a gap of the sequence.
+export const deleteSalesDocument = {
+  name: 'deleteSalesDocument',
+  method: 'DELETE',
+  path: `${DOCUMENTS}/{documentId}`,
+  module: 'invoicing',
+  access: 'write',
+  idempotencyKey: false,
+  params: salesDocumentParamsSchema,
+  response: z.undefined(),
+  status: 204,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'ALREADY_ISSUED'],
+} as const satisfies ApiRoute;
+
+// „Издай“: only with nothing remaining, else 422 NOT_READY_TO_ISSUE with `details.problems`.
+export const issueSalesDocument = {
+  name: 'issueSalesDocument',
+  method: 'POST',
+  path: `${DOCUMENTS}/{documentId}/issue`,
+  module: 'invoicing',
+  access: 'write',
+  idempotencyKey: true,
+  params: salesDocumentParamsSchema,
+  body: issueSalesDocumentSchema,
+  response: salesDocumentSchema,
+  status: 200,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', ...IDEMPOTENCY_ERRORS, 'ALREADY_ISSUED', 'NOT_READY_TO_ISSUE'],
+} as const satisfies ApiRoute;
+
+export const getSalesDocumentPdf = {
+  name: 'getSalesDocumentPdf',
+  method: 'GET',
+  path: `${DOCUMENTS}/{documentId}/pdf`,
+  module: 'invoicing',
+  access: 'read',
+  idempotencyKey: false,
+  params: salesDocumentParamsSchema,
+  response: salesDocumentPdfSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'NOT_ISSUED'],
 } as const satisfies ApiRoute;

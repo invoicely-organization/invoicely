@@ -8,7 +8,6 @@ export * from './countries.ts';
 export * from './eik.ts';
 export * from './errors.ts';
 export * from './iban.ts';
-export * from './issued-invoices.ts';
 export * from './jobs.ts';
 export * from './primitives.ts';
 export * from './products.ts';

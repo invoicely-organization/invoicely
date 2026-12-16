@@ -36,3 +36,27 @@ export const lookupEik = {
   response: eikLookupSchema,
   errors: [],
 } as const satisfies ApiRoute;
+
+// GET /registry/vat/{vatNumber}: what VIES knows about a VAT number of another member state, outside any company, so
+// a counterparty of the EU is found by its number before it is written. `country` is the member state of the prefix
+// (GR for EL); `vies` is null for a text that is not such a number (VIES is not asked).
+export const vatNumberLookupSchema = z.object({
+  vatNumber: z.string(),
+  country: z.string().nullable(),
+  vies: viesLookupSchema.nullable(),
+});
+export type VatNumberLookup = z.infer<typeof vatNumberLookupSchema>;
+
+export const vatNumberParamsSchema = z.object({ vatNumber: z.string() });
+
+export const lookupVatNumber = {
+  name: 'lookupVatNumber',
+  method: 'GET',
+  path: '/registry/vat/{vatNumber}',
+  module: 'companies',
+  access: 'read',
+  idempotencyKey: false,
+  params: vatNumberParamsSchema,
+  response: vatNumberLookupSchema,
+  errors: [],
+} as const satisfies ApiRoute;
