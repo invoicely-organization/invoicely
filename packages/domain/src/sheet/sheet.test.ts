@@ -1,7 +1,7 @@
 // The sheet of a sales document: everything that is printed on it, as the counterparty gets it. The documents are the
 // ones of „Фючър Екс“ of the prototype's world; every text and every sum is written by hand.
 import { describe, expect, test } from 'vitest';
-import { type SheetDocument, documentSheet, protocolRefusal, voidingProtocol } from './index.ts';
+import { type SheetDocument, documentSheet, protocolRefusal, voidedNumberSheet, voidingProtocol } from './index.ts';
 
 const SUPPLIER = {
   name: 'Фючър Екс ЕООД',
@@ -272,5 +272,43 @@ describe('the protocol of the voiding (ЗДДС чл. 116, ал. 4)', () => {
       code: 'FILLS_GAP',
       message: 'Този документ запълва пропуск в номерацията: с номера му нищо не е издавано и протокол няма',
     });
+  });
+});
+
+describe('the sheet of a void number that fills a gap', () => {
+  const sheet = voidedNumberSheet({ kind: 'invoice', number: '0000000108', voidedOn: '2026-12-17', voidReason: 'Анулиран номер, запълва пропуск', issuer: SUPPLIER });
+
+  test('it is a void invoice of the company: its number, the day it was made void, the stamp and the reason', () => {
+    expect(sheet.title).toBe('ФАКТУРА');
+    expect(sheet.stamp).toBe('АНУЛИРАНА');
+    expect(sheet.voidReason).toBe('Причина за анулиране: Анулиран номер, запълва пропуск');
+    expect(sheet.facts).toEqual([
+      { label: 'Номер', value: '0000000108' },
+      { label: 'Дата на анулиране', value: '17.12.2026' },
+    ]);
+    expect(sheet.supplier).toEqual({ label: 'Издател', name: 'Фючър Екс ЕООД', details: ['ЕИК: 203456783', 'ДДС №: BG203456783', 'Адрес: ул. Примерна 1, 1000 София'] });
+  });
+
+  test('nothing was issued with the number: no original, no recipient, no lines, no sums and nothing to pay', () => {
+    expect(sheet.copy).toBeNull();
+    expect(sheet.recipient).toBeNull();
+    expect(sheet.columns).toEqual([]);
+    expect(sheet.rows).toEqual([]);
+    expect(sheet.sums).toEqual([]);
+    expect(sheet.grounds).toEqual([]);
+    expect(sheet.remarks).toEqual([]);
+    expect([sheet.link, sheet.reason, sheet.note, sheet.issuedBy]).toEqual([null, null, null, null]);
+  });
+});
+
+describe('the price of a unit on the sheet', () => {
+  const priced = (unitPrice: string): string | undefined => documentSheet({ ...INVOICE, lines: [{ description: 'Сървър', unitCode: 'H87', quantity: '2', unitPrice, rateBp: 2000, netCents: 0 }] }).rows[0]?.[4];
+
+  test('its thousands are set apart by a space, as in every other amount, and it keeps its own decimals', () => {
+    expect(priced('1250.5')).toBe('1 250,50');
+    expect(priced('1234567.8912')).toBe('1 234 567,8912');
+    expect(priced('999.99')).toBe('999,99');
+    expect(priced('1000')).toBe('1 000,00');
+    expect(priced('0.0005')).toBe('0,0005');
   });
 });

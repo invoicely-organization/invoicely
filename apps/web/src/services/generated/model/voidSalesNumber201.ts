@@ -23,6 +23,7 @@ import type { VoidSalesNumber201State } from './voidSalesNumber201State.ts';
 import type { VoidSalesNumber201Status } from './voidSalesNumber201Status.ts';
 import type { VoidSalesNumber201Totals } from './voidSalesNumber201Totals.ts';
 import type { VoidSalesNumber201VatBreakdownItem } from './voidSalesNumber201VatBreakdownItem.ts';
+import type { VoidSalesNumber201VoidedBy } from './voidSalesNumber201VoidedBy.ts';
 import type { VoidSalesNumber201WarningsItem } from './voidSalesNumber201WarningsItem.ts';
 
 export type VoidSalesNumber201 = {
@@ -46,6 +47,8 @@ export type VoidSalesNumber201 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
+  voidedOn: string | null;
+  voidedBy: VoidSalesNumber201VoidedBy;
   fillsGap: boolean;
   /** @nullable */
   reason: string | null;

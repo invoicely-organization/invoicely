@@ -11,4 +11,4 @@ export type GetSalesDocumentSheet200Recipient = {
   label: string;
   name: string;
   details: string[];
-};
+} | null;

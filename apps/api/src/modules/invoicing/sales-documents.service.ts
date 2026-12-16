@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type DocumentAction, type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, decide, replacementRefusal } from '@invoicely/domain/document';
 import { SEQUENCE_DOCUMENT_KINDS, fillsGap, sequenceOf, startsSequence, voidNumber } from '@invoicely/domain/numbering';
-import { type SheetLink, documentSheet, protocolRefusal, voidingProtocol } from '@invoicely/domain/sheet';
+import { type SheetLink, documentSheet, protocolRefusal, voidedNumberSheet, voidingProtocol } from '@invoicely/domain/sheet';
 import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
 import { ublOf } from '@invoicely/domain/ubl';
 import { isVatRegisteredOn } from '@invoicely/domain/vat';
@@ -582,10 +582,16 @@ export class SalesDocumentsService {
   }
 
   // What is printed of an issued or a void document: its sheet, made from the snapshots of the two sides, the lines and
-  // the sums as they were at „Издай“, and the documents it names. A draft and a void number that fills a gap have
-  // none: 409 NOT_ISSUED. The file is dated at „Издай“, of a void document at „Анулирай“.
+  // the sums as they were at „Издай“, and the documents it names. A draft has none: 409 NOT_ISSUED. The file is dated
+  // at „Издай“, of a void document at „Анулирай“. A void number that fills a gap was never issued and keeps no
+  // snapshots: its sheet names the company as it is now, the number, the day of „Анулирай номера“ and the reason.
   private async printed(tx: CompanyTx | SystemCompanyTx, document: IssuedDocument): Promise<Printed> {
-    const { issuedAt } = document;
+    const { issuedAt, voidedAt, voidReason } = document;
+    if (fillsGapOf(document) && voidedAt !== null && voidReason !== null) {
+      const issuer = issuerOf(await this.issuerWith(tx, null));
+      const sheet = voidedNumberSheet({ kind: document.kind, number: document.number, voidedOn: document.issueDate, voidReason, issuer });
+      return { sheet, info: { title: `${sheet.title} ${document.number}`, author: issuer.name, createdAt: voidedAt }, fileName: pdfFileName(document) };
+    }
     if (issuedAt === null) throw notIssued();
     const lines = document.lines.map((line) => ({ ...line, unitPrice: line.unitPrice ?? '0' }));
     const euro = euroOf(document.currency, document.fxRate === null || document.fxRateDate === null ? null : { rate: document.fxRate, date: document.fxRateDate }, document);
@@ -667,9 +673,14 @@ export class SalesDocumentsService {
 
   // The company as it is now, with the bank account of the document: what an issued document keeps of its issuer.
   private async issuer(tx: CompanyTx, bankAccountId: string | null): Promise<Issuer> {
+    const account = bankAccountId === null ? null : await companiesQueries.bankAccount(tx, bankAccountId);
+    return this.issuerWith(tx, account);
+  }
+
+  // The company as it is now, without a bank account or with the one given.
+  private async issuerWith(tx: CompanyTx | SystemCompanyTx, account: companiesQueries.CompanyBankAccount | null): Promise<Issuer> {
     const company = await companiesQueries.issuer(tx);
     if (company === null) throw notFound();
-    const account = bankAccountId === null ? null : await companiesQueries.bankAccount(tx, bankAccountId);
     return {
       name: company.name ?? '',
       eik: company.eik,
@@ -833,6 +844,8 @@ export class SalesDocumentsService {
       dueDate: document.dueDate,
       paidOn: document.paidOn,
       voidReason: document.voidReason,
+      voidedOn: document.voidedAt === null ? null : sofiaDate(document.voidedAt),
+      voidedBy: document.voidedById === null || document.voidedByName === null ? null : { id: document.voidedById, name: document.voidedByName },
       fillsGap: fillsGapOf(document),
       reason: document.reason,
       corrects: pointed(document.correctsDocumentId),

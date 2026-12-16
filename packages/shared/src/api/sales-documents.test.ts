@@ -113,6 +113,8 @@ describe('a document in an answer', () => {
     dueDate: null,
     paidOn: null,
     voidReason: 'Анулиран номер, запълва пропуск',
+    voidedOn: '2026-12-17',
+    voidedBy: { id: ID, name: 'Йоан Димитров' },
     fillsGap: true,
     reason: null,
     corrects: null,
@@ -137,7 +139,7 @@ describe('a document in an answer', () => {
     version: 1,
   };
 
-  test('a void number: no counterparty, no lines, with its reason', () => {
+  test('a void number: no counterparty, no lines, with its reason, the day and who made it void', () => {
     expect(salesDocumentSchema.safeParse(DOCUMENT).success).toBe(true);
   });
 
@@ -201,6 +203,8 @@ describe('what a document is tied to', () => {
     dueDate: null,
     paidOn: null,
     voidReason: null,
+    voidedOn: null,
+    voidedBy: null,
     fillsGap: false,
     reason: 'Отстъпка за прекъсване на услугата',
     corrects: { id: ID, kind: 'invoice', number: '0000000101', issueDate: '2026-11-03', state: 'paid' },

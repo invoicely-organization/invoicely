@@ -115,10 +115,11 @@ function decimalText(value: string): string {
   return value.replace('.', ',');
 }
 
-// The price of a unit with at least two decimals: "100" is "100,00", "33.3333" is "33,3333".
+// The price of a unit with at least two decimals and its thousands set apart as in every other amount: "100" is
+// "100,00", "33.3333" is "33,3333", "1250.5" is "1 250,50".
 function unitPriceText(value: string): string {
   const [whole = '0', fraction = ''] = value.split('.');
-  return `${whole},${fraction.padEnd(2, '0')}`;
+  return `${whole.replace(/\B(?=(\d{3})+$)/g, ' ')},${fraction.padEnd(2, '0')}`;
 }
 
 // A rate of exchange as it is printed: "1.096800" is "1,0968".
@@ -232,6 +233,48 @@ export function documentSheet(document: SheetDocument): DocumentSheet {
     reason: document.reason === null || document.reason.trim() === '' ? null : `Основание: ${document.reason}`,
     note: document.note === null || document.note.trim() === '' ? null : document.note,
     issuedBy: document.issuedByName === null ? null : `Съставил: ${document.issuedByName}`,
+  };
+}
+
+/** A void number that fills a gap of the sequence, as its sheet reads it. */
+export interface VoidedNumber {
+  readonly kind: DocumentKind;
+  readonly number: string;
+  /** The day „Анулирай номера“ made it, in Sofia. */
+  readonly voidedOn: LocalDate;
+  readonly voidReason: string;
+  /** The company whose number it is. */
+  readonly issuer: InvoiceParty;
+}
+
+/**
+ * The sheet of a void number that fills a gap (ADR-0001): the document the company keeps for the number (ППЗДДС
+ * чл. 78, ал. 5). It names the company, the number, the day it was made void and the reason, under the stamp of a
+ * void document. Nothing was issued with the number, so the sheet is no original and has no recipient, no lines and
+ * no sums; the company is its „Издател“, not the supplier of anything.
+ */
+export function voidedNumberSheet(voided: VoidedNumber): DocumentSheet {
+  const kind = kindTexts(voided.kind);
+  return {
+    title: kind.title,
+    copy: null,
+    stamp: kind.voidStamp,
+    voidReason: `Причина за анулиране: ${voided.voidReason}`,
+    link: null,
+    facts: [
+      { label: 'Номер', value: voided.number },
+      { label: 'Дата на анулиране', value: bgDate(voided.voidedOn) },
+    ],
+    supplier: partyOf('Издател', voided.issuer),
+    recipient: null,
+    columns: [],
+    rows: [],
+    sums: [],
+    grounds: [],
+    remarks: [],
+    reason: null,
+    note: null,
+    issuedBy: null,
   };
 }
 

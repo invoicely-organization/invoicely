@@ -23,6 +23,7 @@ import type { CreateSalesDocument201State } from './createSalesDocument201State.
 import type { CreateSalesDocument201Status } from './createSalesDocument201Status.ts';
 import type { CreateSalesDocument201Totals } from './createSalesDocument201Totals.ts';
 import type { CreateSalesDocument201VatBreakdownItem } from './createSalesDocument201VatBreakdownItem.ts';
+import type { CreateSalesDocument201VoidedBy } from './createSalesDocument201VoidedBy.ts';
 import type { CreateSalesDocument201WarningsItem } from './createSalesDocument201WarningsItem.ts';
 
 export type CreateSalesDocument201 = {
@@ -46,6 +47,8 @@ export type CreateSalesDocument201 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
+  voidedOn: string | null;
+  voidedBy: CreateSalesDocument201VoidedBy;
   fillsGap: boolean;
   /** @nullable */
   reason: string | null;

@@ -162,6 +162,8 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
     dueDate: fields.dueDate,
     paidOn: null,
     voidReason: null,
+    voidedOn: null,
+    voidedBy: null,
     fillsGap: false,
     reason: isNote(made.kind) ? fields.reason : null,
     related: [],
@@ -283,7 +285,7 @@ export const salesDocumentsHandlers = [
       return errorAnswer(422, 'NUMBER_NOT_A_GAP', 'Този номер не е пропуск в поредицата');
     }
     const fields: Fields = { counterpartyId: null, issueDate: today(), taxEventDate: today(), dueDate: null, currency: EURO, paymentMethod: 'bank_transfer', orderReference: null, bankAccountId: null, note: null, lines: [], reason: null };
-    const voided: SalesDocument = { ...draftOf(crypto.randomUUID(), 1, fields, input.data.number, false), status: 'void', state: 'voided', voidReason: 'Анулиран номер, запълва пропуск', fillsGap: true, problems: [] };
+    const voided: SalesDocument = { ...draftOf(crypto.randomUUID(), 1, fields, input.data.number, false), status: 'void', state: 'voided', voidReason: 'Анулиран номер, запълва пропуск', voidedOn: today(), voidedBy: ISSUED_BY, fillsGap: true, problems: [] };
     documents.set(voided.id, voided);
     return HttpResponse.json(voided, { status: 201 });
   }),
@@ -398,7 +400,7 @@ export const salesDocumentsHandlers = [
     if (current.status === 'void') return errorAnswer(422, 'DOCUMENT_VOID', 'Документът вече е анулиран');
     const note = [...documents.values()].find((other) => other.corrects?.id === current.id && other.status === 'issued');
     if (note !== undefined) return errorAnswer(422, 'HAS_ISSUED_NOTE', `Към фактурата има издадено известие № ${note.number}. Анулирай първо него.`);
-    const voided: SalesDocument = { ...current, status: 'void', state: 'voided', voidReason: input.data.reason, version: current.version + 1 };
+    const voided: SalesDocument = { ...current, status: 'void', state: 'voided', voidReason: input.data.reason, voidedOn: today(), voidedBy: ISSUED_BY, version: current.version + 1 };
     documents.set(voided.id, voided);
     return HttpResponse.json(withRelated(documents, voided));
   }),
@@ -471,31 +473,35 @@ export const salesDocumentsHandlers = [
     if (!path.success) return wrongParams(path.error);
     const document = documentsOf(path.data.companyId).get(path.data.documentId);
     if (document === undefined) return notFound();
-    if (document.status === 'draft' || document.fillsGap) return errorAnswer(409, 'NOT_ISSUED', NOT_ISSUED_MESSAGE);
+    if (document.status === 'draft') return errorAnswer(409, 'NOT_ISSUED', NOT_ISSUED_MESSAGE);
     const cents = (value: number): string => (value / 100).toFixed(2).replace('.', ',');
     const side = (label: string, party: { readonly name: string; readonly address: string | null } | null) => ({
       label,
       name: party?.name ?? '',
       details: party === null || party.address === null ? [] : [`Адрес: ${party.address}`],
     });
+    // A void number that fills a gap: the company, the number, the day, the stamp and the reason, and nothing else.
+    const gap = document.fillsGap;
     const sheet: DocumentSheet = {
       title: SHEET_TITLE_OF[document.kind] ?? 'ФАКТУРА',
-      copy: document.kind === 'proforma' ? null : 'ОРИГИНАЛ',
+      copy: document.kind === 'proforma' || gap ? null : 'ОРИГИНАЛ',
       stamp: document.status === 'void' ? 'АНУЛИРАНА' : null,
       voidReason: document.voidReason === null ? null : `Причина за анулиране: ${document.voidReason}`,
       link: document.corrects === null ? null : `Към фактура № ${document.corrects.number} от ${bgDate(document.corrects.issueDate)}`,
       facts: [
         { label: 'Номер', value: document.number },
-        { label: 'Дата на издаване', value: bgDate(document.issueDate) },
+        { label: gap ? 'Дата на анулиране' : 'Дата на издаване', value: bgDate(document.issueDate) },
       ],
-      supplier: side('Доставчик', document.issuer),
-      recipient: side('Получател', document.counterparty),
-      columns: ['№', 'Описание', 'Мярка', 'Количество', 'Ед. цена', 'ДДС', 'Стойност'].map((title, index) => ({ title, align: index < 2 ? 'left' : 'right' })),
+      supplier: side(gap ? 'Издател' : 'Доставчик', document.issuer),
+      recipient: gap ? null : side('Получател', document.counterparty),
+      columns: gap ? [] : ['№', 'Описание', 'Мярка', 'Количество', 'Ед. цена', 'ДДС', 'Стойност'].map((title, index) => ({ title, align: index < 2 ? ('left' as const) : ('right' as const) })),
       rows: document.lines.map((line, index) => [String(index + 1), line.description, line.unitCode, line.quantity, line.unitPrice ?? '', '20%', cents(line.netCents)]),
-      sums: [
-        { label: 'Общо ДДС', value: cents(document.totals.vatCents), strong: false },
-        { label: 'Сума за плащане', value: `${cents(document.totals.grossCents)} ${document.currency}`, strong: true },
-      ],
+      sums: gap
+        ? []
+        : [
+            { label: 'Общо ДДС', value: cents(document.totals.vatCents), strong: false },
+            { label: 'Сума за плащане', value: `${cents(document.totals.grossCents)} ${document.currency}`, strong: true },
+          ],
       grounds: [],
       remarks: [],
       reason: document.reason === null ? null : `Основание: ${document.reason}`,

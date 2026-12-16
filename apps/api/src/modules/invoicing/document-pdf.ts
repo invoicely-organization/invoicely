@@ -27,11 +27,13 @@ const TOP = 40;
 const PAGE_END = 780;
 const PARTY_WIDTH = 235;
 const SECOND_PARTY_X = RIGHT - PARTY_WIDTH;
-// The facts of the heading leave the right corner to „ОРИГИНАЛ“ and to the mark of a void document.
+// The facts of the heading leave the right corner to „ОРИГИНАЛ“.
 const FACTS_WIDTH = 330;
 const BLACK = '#000000';
+// The stamp of a void document: red, and as dark as black on a printer without colours.
+const STAMP_RED = '#B91C1C';
 
-const SIZE = { title: 22, original: 14, heading: 11, text: 10, small: 8 } as const;
+const SIZE = { stamp: 34, title: 22, original: 14, heading: 11, text: 10, small: 8 } as const;
 
 // The table of the lines: where each column of the sheet stands. Its heads and its alignment are the sheet's.
 const COLUMNS = [
@@ -105,20 +107,20 @@ function start(info: PdfFileInfo): { doc: PDFDocument; done: Promise<Uint8Array>
 export async function renderDocumentPdf(sheet: DocumentSheet, info: PdfFileInfo): Promise<Uint8Array> {
   const { doc, done } = start(info);
 
-  // The heading: the name of the document, „ОРИГИНАЛ“, and on a void one „АНУЛИРАНА“ in a frame under it.
+  // The heading: the name of the document and „ОРИГИНАЛ“. Under it, on a void one, the stamp: „АНУЛИРАНА“ across
+  // the page in a thick red frame, the largest text of the sheet, so nobody takes the document for a valid one.
   doc.font(BOLD);
   write(doc, sheet.title, LEFT, TOP, SIZE.title, WIDTH);
   doc.font(REGULAR);
   if (sheet.copy !== null) write(doc, sheet.copy, LEFT, TOP + 6, SIZE.original, WIDTH, 'right');
-  if (sheet.stamp !== null) {
-    doc.font(BOLD).fontSize(SIZE.original);
-    const width = doc.widthOfString(sheet.stamp) + 16;
-    const top = TOP + (sheet.copy === null ? 2 : 28);
-    doc.rect(RIGHT - width, top, width, 24).stroke();
-    write(doc, sheet.stamp, RIGHT - width, top + 5, SIZE.original, width, 'center');
-    doc.font(REGULAR);
-  }
   let y = TOP + 38;
+  if (sheet.stamp !== null) {
+    doc.font(BOLD).fontSize(SIZE.stamp).fillColor(STAMP_RED).strokeColor(STAMP_RED).lineWidth(3);
+    doc.rect(LEFT + 1.5, y, WIDTH - 3, 56).stroke();
+    doc.text(sheet.stamp, LEFT, y + 9, { width: WIDTH, align: 'center' });
+    doc.font(REGULAR).fillColor(BLACK).strokeColor(BLACK).lineWidth(0.7);
+    y += 70;
+  }
   if (sheet.link !== null) y = write(doc, sheet.link, LEFT, y, SIZE.heading, FACTS_WIDTH) + 2;
   for (const fact of sheet.facts) y = write(doc, `${fact.label}: ${fact.value}`, LEFT, y, SIZE.heading, FACTS_WIDTH) + 2;
   if (sheet.voidReason !== null) {
@@ -128,7 +130,14 @@ export async function renderDocumentPdf(sheet: DocumentSheet, info: PdfFileInfo)
   }
 
   y += 14;
-  y = Math.max(party(doc, sheet.supplier, LEFT, y), party(doc, sheet.recipient, SECOND_PARTY_X, y)) + 18;
+  y = Math.max(party(doc, sheet.supplier, LEFT, y), sheet.recipient === null ? y : party(doc, sheet.recipient, SECOND_PARTY_X, y)) + 18;
+
+  // A sheet without a table (a void number that fills a gap) ends here: it has no lines, no sums and nothing under
+  // them.
+  if (sheet.columns.length === 0) {
+    doc.end();
+    return done;
+  }
 
   // The lines: what is sold, how much, at what price and rate (чл. 114, ал. 1, т. 9, 10 and 12).
   y = tableHead(doc, sheet.columns, y);
