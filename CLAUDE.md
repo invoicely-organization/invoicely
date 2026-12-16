@@ -56,6 +56,11 @@ Read the conversation too. When it disagrees with what is recorded, the record m
 a newer decision: say which, and ask Yoan before acting on either. A decision made in a session goes into `main` or
 Linear in the same session, so the next session finds it.
 
+Before merging, check the change against `GLOSSARY.md`, `docs/adr/`, this file and the open specs and tickets in
+Linear. Where the change and a record disagree, bring them in line in the same PR or the same session, so `main` and
+Linear never say different things. In the final report of the task, list every mismatch found and every record changed
+because of one, under its own heading, so Yoan sees them and can correct them.
+
 ## Stack and layout
 
 pnpm monorepo, strict TypeScript, Node 22.
