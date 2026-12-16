@@ -26,12 +26,12 @@ export interface InvoiceLineInput {
   readonly rateBp: number | null;
 }
 
+// The value of a line without VAT. A line has no VAT of its own: the VAT is of the treatment (ADR-0006).
 export interface LineSums {
   readonly netCents: number;
-  readonly vatCents: number;
-  readonly grossCents: number;
 }
 
+// The base and the VAT of one treatment of a document.
 export interface TreatmentSums {
   readonly vatTreatmentId: string;
   readonly rateBp: number | null;
@@ -39,35 +39,34 @@ export interface TreatmentSums {
   readonly vatCents: number;
 }
 
-export interface InvoiceTotals extends LineSums {
+export interface InvoiceTotals {
   readonly lines: readonly LineSums[];
   // One row per VAT treatment, in the order the treatments first appear on the lines.
   readonly byTreatment: readonly TreatmentSums[];
+  readonly netCents: number;
+  readonly vatCents: number;
+  readonly grossCents: number;
 }
 
-// The sums of an outgoing document: the totals are the sum of the lines. The value and the VAT
-// are rounded on each line, so the totals and the rows by treatment are sums of whole cents and always agree.
+// The sums of an outgoing document (ADR-0006). The value of each line is rounded to the cent; the VAT is worked out
+// once for each treatment, from the sum of the values of its lines, so it is the rate of the base exactly: three lines
+// of 0,99 € at 20% are 2,97 € and 0,59 €, not three times 0,20 €. The totals are the sums of the rows by treatment.
 export function invoiceTotals(lines: readonly InvoiceLineInput[]): InvoiceTotals {
-  const sums = lines.map((line) => {
-    const netCents = lineNetCents(line.quantity, line.unitPrice);
-    const vatCents = vatCentsOf(netCents, line.rateBp);
-    return { netCents, vatCents, grossCents: sumCents([netCents, vatCents]) };
-  });
-  const byTreatment = new Map<string, TreatmentSums>();
+  const sums = lines.map((line) => ({ netCents: lineNetCents(line.quantity, line.unitPrice) }));
+  const bases = new Map<string, { rateBp: number | null; netCents: number }>();
   lines.forEach((line, index) => {
-    const sum = sums[index];
-    if (sum === undefined) return;
-    const known = byTreatment.get(line.vatTreatmentId);
-    byTreatment.set(line.vatTreatmentId, {
-      vatTreatmentId: line.vatTreatmentId,
-      rateBp: line.rateBp,
-      netCents: sumCents([known?.netCents ?? 0, sum.netCents]),
-      vatCents: sumCents([known?.vatCents ?? 0, sum.vatCents]),
-    });
+    const known = bases.get(line.vatTreatmentId);
+    bases.set(line.vatTreatmentId, { rateBp: line.rateBp, netCents: sumCents([known?.netCents ?? 0, sums[index]?.netCents ?? 0]) });
   });
-  const netCents = sumCents(sums.map((s) => s.netCents));
-  const vatCents = sumCents(sums.map((s) => s.vatCents));
-  return { lines: sums, netCents, vatCents, grossCents: sumCents([netCents, vatCents]), byTreatment: [...byTreatment.values()] };
+  const byTreatment = [...bases].map(([vatTreatmentId, { rateBp, netCents }]) => ({
+    vatTreatmentId,
+    rateBp,
+    netCents,
+    vatCents: vatCentsOf(netCents, rateBp),
+  }));
+  const netCents = sumCents(byTreatment.map((row) => row.netCents));
+  const vatCents = sumCents(byTreatment.map((row) => row.vatCents));
+  return { lines: sums, byTreatment, netCents, vatCents, grossCents: sumCents([netCents, vatCents]) };
 }
 
 // The term for issuing an invoice, in days from the tax event (чл. 113, ал. 4 ЗДДС).
