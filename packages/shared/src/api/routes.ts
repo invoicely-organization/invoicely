@@ -21,6 +21,7 @@ import {
   deleteSalesDocument,
   getSalesDocument,
   getSalesDocumentPdf,
+  getSalesDocumentUbl,
   issueSalesDocument,
   listSalesDocuments,
   setSalesDocumentPayment,
@@ -100,6 +101,7 @@ export const routes: readonly ApiRoute[] = [
   issueSalesDocument,
   setSalesDocumentPayment,
   getSalesDocumentPdf,
+  getSalesDocumentUbl,
   // „Анулирай“, and the drafts made from another document: a note to an invoice, an invoice by a proforma, a new
   // document in the place of a void one.
   voidSalesDocument,

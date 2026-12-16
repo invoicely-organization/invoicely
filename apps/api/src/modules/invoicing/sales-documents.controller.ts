@@ -7,6 +7,7 @@ import {
   type Owed,
   type SalesDocumentPayment,
   type SalesDocumentPdf,
+  type SalesDocumentUbl,
   type SalesDocumentsQuery,
   type SalesRegister,
   type UpdateSalesDocument,
@@ -175,5 +176,10 @@ export class SalesDocumentsController {
   @Get(`${ONE}/pdf`)
   pdf(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams): Promise<SalesDocumentPdf> {
     return this.documents.pdf(user, params.companyId, params.documentId);
+  }
+
+  @Get(`${ONE}/ubl`)
+  ubl(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams): Promise<SalesDocumentUbl> {
+    return this.documents.ubl(user, params.companyId, params.documentId);
   }
 }

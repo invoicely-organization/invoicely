@@ -10,6 +10,7 @@ import {
   getListSalesDocumentsQueryKey,
   getSalesDocument,
   getSalesDocumentPdf,
+  getSalesDocumentUbl,
   issueSalesDocument,
   listSalesDocuments,
   setSalesDocumentPayment,
@@ -190,6 +191,17 @@ export function useDownloadPdf(companyId: string, documentId: string) {
     mutationFn: async () => {
       const pdf = await getSalesDocumentPdf(companyId, documentId);
       saveBlob(blobOfBase64(pdf.contentBase64, 'application/pdf'), pdf.fileName);
+    },
+  });
+}
+
+// „Свали UBL“: the server makes the UBL file (EN 16931) of the issued document at the click and the browser saves it.
+// A document the standard cannot hold is refused with the reason as the message.
+export function useDownloadUbl(companyId: string, documentId: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const ubl = await getSalesDocumentUbl(companyId, documentId);
+      saveBlob(blobOfBase64(ubl.contentBase64, 'application/xml'), ubl.fileName);
     },
   });
 }

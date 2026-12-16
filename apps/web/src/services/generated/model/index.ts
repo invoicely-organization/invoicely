@@ -224,6 +224,7 @@ export * from './getSalesDocument200VatBreakdownItem.ts';
 export * from './getSalesDocument200WarningsItem.ts';
 export * from './getSalesDocument200WarningsItemCode.ts';
 export * from './getSalesDocumentPdf200.ts';
+export * from './getSalesDocumentUbl200.ts';
 export * from './getWorkspace200.ts';
 export * from './getWorkspace200UpdatedBy.ts';
 export * from './issueSalesDocument200.ts';

@@ -38,6 +38,7 @@ import type {
   CreateSalesNoteHeaders,
   GetSalesDocument200,
   GetSalesDocumentPdf200,
+  GetSalesDocumentUbl200,
   IssueSalesDocument200,
   IssueSalesDocumentBody,
   IssueSalesDocumentHeaders,
@@ -1051,7 +1052,105 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getCreateReplacementDocumentMutationOptions(options), queryClient);
     }
-    export const getVoidSalesDocumentUrl = (companyId: string,
+    export const getGetSalesDocumentUblUrl = (companyId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/sales-documents/${documentId}/ubl`
+}
+
+export const getSalesDocumentUbl = async (companyId: string,
+    documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<GetSalesDocumentUbl200> => {
+
+  return apiFetch<GetSalesDocumentUbl200>(getGetSalesDocumentUblUrl(companyId,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesDocumentUblQueryKey = (companyId: string,
+    documentId: string,) =>
+    buildQueryKey({ companyId,documentId }, { url: `/api/v1/companies/${companyId}/sales-documents/${documentId}/ubl` });
+
+
+export const useGetSalesDocumentUblQueryOptions = <TData = Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError = ErrorType<ApiError>>(companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId,documentId }, { url: `/api/v1/companies/${companyId}/sales-documents/${documentId}/ubl`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesDocumentUbl>>> = ({ signal }) => getSalesDocumentUbl(companyId,documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined && documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesDocumentUblQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesDocumentUbl>>>
+export type GetSalesDocumentUblQueryError = ErrorType<ApiError>
+
+
+export function useGetSalesDocumentUbl<TData = Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesDocumentUbl>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesDocumentUbl>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDocumentUbl<TData = Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesDocumentUbl>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesDocumentUbl>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDocumentUbl<TData = Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDocumentUbl<TData = Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDocumentUbl>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetSalesDocumentUblQueryOptions(companyId,documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getVoidSalesDocumentUrl = (companyId: string,
     documentId: string,) => {
 
 
