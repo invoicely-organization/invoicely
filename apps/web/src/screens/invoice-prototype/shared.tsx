@@ -60,8 +60,8 @@ export function useInvoiceNav() {
   const search: InvoiceSearch = useSearch({ strict: false });
   const navigate = useNavigate();
   return {
-    v: search.v ?? '1',
-    frame: search.frame ?? 'A',
+    v: search.v ?? '3',
+    frame: search.frame ?? 'A+',
     doc: search.doc,
     filter: search.filter ?? '',
     go: (patch: InvoiceSearch): void => {

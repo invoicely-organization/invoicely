@@ -7,6 +7,7 @@ import { Fragment, useState } from 'react';
 import { Check, FileText, Plus, Search, Trash2, X } from 'lucide-react';
 import { Button } from '../../components/button';
 import { FilterChip } from '../../components/filter-chip';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../components/sheet';
 import { cn } from '../../components/utils';
 import { unitShortName } from '../../helpers/units';
 import {
@@ -475,10 +476,23 @@ function IssuedSummary({ d }: { readonly d: Doc }) {
           ))}
         </div>
       )}
-      <Button variant="outline" onClick={() => setPaper(!paper)}>
-        <FileText /> {paper ? 'Скрий документа' : 'Покажи документа'}
+      <Button variant="outline" onClick={() => setPaper(true)}>
+        <FileText /> Покажи документа
       </Button>
-      {paper && <PaperDocument d={d} className="p-3 md:p-4" />}
+      <Sheet open={paper} onOpenChange={setPaper}>
+        <SheetContent className="!w-full !max-w-[min(100vw,80rem)] bg-muted max-md:rounded-none max-md:p-3 lg:p-8">
+          <SheetHeader>
+            <SheetTitle>{docTitle(d)}</SheetTitle>
+            <SheetDescription>Така изглежда документът, който получава {p?.name ?? 'контрагентът'}.</SheetDescription>
+          </SheetHeader>
+          {d.status === 'issued' && (
+            <div className="flex flex-wrap gap-2">
+              <DownloadButtons d={d} />
+            </div>
+          )}
+          <PaperDocument d={d} className="mx-auto w-full max-w-5xl gap-8 text-base md:aspect-[210/297] md:p-16" />
+        </SheetContent>
+      </Sheet>
     </>
   );
 }
