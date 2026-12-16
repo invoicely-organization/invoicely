@@ -18,8 +18,9 @@ export type UpdateIssuedInvoice200 = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   status: UpdateIssuedInvoice200Status;
-  number: string | null;
-  requestedNumber: string | null;
+  /** @pattern ^\d{10}$ */
+  number: string;
+  startsSequence: boolean;
   counterpartyId: string | null;
   counterparty: UpdateIssuedInvoice200Counterparty;
   issuer: UpdateIssuedInvoice200Issuer;

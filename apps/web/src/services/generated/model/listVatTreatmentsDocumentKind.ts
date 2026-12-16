@@ -13,6 +13,7 @@ export const ListVatTreatmentsDocumentKind = {
   invoice: 'invoice',
   debit_note: 'debit_note',
   credit_note: 'credit_note',
+  proforma: 'proforma',
   protocol_117: 'protocol_117',
   sales_report: 'sales_report',
   customs_declaration: 'customs_declaration',

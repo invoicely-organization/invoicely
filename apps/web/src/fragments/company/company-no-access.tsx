@@ -10,7 +10,7 @@ export function isNoAccess(error: unknown): boolean {
 }
 
 // The answer 403 on a screen of a company: "Нямаш достъп до тази фирма" with the link to the list of the companies,
-// and nothing of the company. One place for every screen of a company („Данни на фирмата“, „Номерация“, …).
+// and nothing of the company. One place for every screen of a company („Данни на фирмата“, „Банкови сметки“, …).
 export function CompanyNoAccess() {
   return (
     <Alert variant="destructive">

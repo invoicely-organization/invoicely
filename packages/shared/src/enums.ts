@@ -1,11 +1,13 @@
 // The enums of documents, sequences, rates and units. The statuses are CHECKs in the database; the kinds of documents
 // are also rows of the reference table `document_kinds`.
 
-// The kind of a document. `sales_report` is the report under чл. 119 ЗДДС (code 81 in the sales journal).
+// The kind of a document. `sales_report` is the report under чл. 119 ЗДДС (code 81 in the sales journal). A proforma
+// is not a tax document: it is never in a VAT journal.
 export const DOCUMENT_KINDS = [
   'invoice',
   'debit_note',
   'credit_note',
+  'proforma',
   'protocol_117',
   'sales_report',
   'customs_declaration',
@@ -40,8 +42,8 @@ export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 export const ISSUED_DOCUMENT_STATUSES = ['draft', 'issued', 'void'] as const;
 export type IssuedDocumentStatus = (typeof ISSUED_DOCUMENT_STATUSES)[number];
 
-// The kind of a number sequence: invoices and notes share `invoice` (ADR-0001).
-export const SEQUENCE_KINDS = ['invoice', 'protocol_117', 'sales_report'] as const;
+// The kind of a number sequence: invoices and notes share `invoice`, the proformas have their own (ADR-0001).
+export const SEQUENCE_KINDS = ['invoice', 'proforma'] as const;
 export type SequenceKind = (typeof SEQUENCE_KINDS)[number];
 
 // The source of an exchange rate.

@@ -11,4 +11,5 @@ export type UpdateIssuedInvoice200WarningsItemCode = typeof UpdateIssuedInvoice2
 
 export const UpdateIssuedInvoice200WarningsItemCode = {
   LATE_INVOICE: 'LATE_INVOICE',
+  NUMBER_FILLS_GAP: 'NUMBER_FILLS_GAP',
 } as const;

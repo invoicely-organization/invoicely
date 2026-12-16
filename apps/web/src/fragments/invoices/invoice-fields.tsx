@@ -27,12 +27,9 @@ import {
   emptyLine,
   lineWithProduct,
   lineWithText,
-  numberStateOf,
   groundsOf,
   totalsRowsOf,
   type InvoiceLineValues,
-  type InvoiceNumbering,
-  type NumberState,
 } from './invoice-values';
 import { LINES_PATH, headPath, linePath, type InvoiceForm } from './use-invoice-form';
 
@@ -65,56 +62,43 @@ export function InvoiceCounterpartyBox({ companyId, counterpartyId }: InvoiceCou
 
 interface InvoiceNumberFieldProps {
   readonly form: InvoiceForm;
-  readonly numbering: InvoiceNumbering;
+  /** The first draft of an empty sequence, its first number still written: the hint under the field. */
+  readonly first: boolean;
+  /** The number written fills a gap of the sequence: the text of the warning of the server. */
+  readonly warning: string | undefined;
 }
 
-/** „Липсват номера 0000000033 до 0000000039.“, or „Липсва номер 0000000033.“ for one. */
-function skippedText(from: string, to: string): string {
-  return from === to ? t('invoices.number.skippedOne', { n: from }) : t('invoices.number.skipped', { from, to });
-}
-
-// Only the first invoice has a line under the field; the next number needs none.
-function hintOf(state: NumberState): string | undefined {
-  return state.kind === 'first' ? t('invoices.number.first') : undefined;
-}
-
-// „Фактура №“ of „Нова фактура“ (the approved sketches 1, 3б, 3д): the number is written in the invoice
-// itself. Before the first invoice it is empty with the suggestion of the server; after it, the next number, with no
-// text under it; a jump forward is allowed with a yellow warning and „Върни …“. A number that is issued or
-// before the last one is said under it at „Издай“ (the rule of the contract, the same the api refuses with).
-export function InvoiceNumberField({ form, numbering }: InvoiceNumberFieldProps) {
+// „Фактура №“ of a draft: the number the draft has from its start, changed in place
+// (ADR-0001). The first draft of an empty sequence says the company may go on from the numbers of another program; a
+// number that fills a gap is taken with a yellow warning. A number of another document, one that is not ten digits or
+// one out of the order of the dates is said under the field when the draft is saved: the rule is the api's.
+export function InvoiceNumberField({ form, first, warning }: InvoiceNumberFieldProps) {
   const warningId = useId();
-  const path = headPath('requestedNumber');
-  const typed = form.values.requestedNumber;
+  const path = headPath('number');
   const error = form.errors[path];
-  const state = numberStateOf(numbering, typed);
-  const skip = state.kind === 'skip' && error === undefined ? state : null;
+  const shown = error === undefined ? warning : undefined;
 
   return (
     <div className="flex flex-col gap-3">
       <div className="md:max-w-xs">
-        <FormField name={path} label={t('invoices.field.number')} hint={error === undefined ? hintOf(state) : undefined} error={error}>
+        <FormField name={path} label={t('invoices.field.number')} hint={error === undefined && first ? t('invoices.number.first') : undefined} error={error}>
           <Input
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            value={typed}
-            placeholder={state.kind === 'first' ? t('invoices.number.placeholder', { n: state.suggested }) : undefined}
-            aria-describedby={skip === null ? undefined : warningId}
-            className={cn('font-mono tabular-nums', skip !== null && 'border-warning focus-visible:border-warning')}
-            onChange={(event) => form.set('requestedNumber', event.target.value)}
+            maxLength={10}
+            value={form.values.number}
+            aria-describedby={shown === undefined ? undefined : warningId}
+            className={cn('font-mono tabular-nums', shown !== undefined && 'border-warning focus-visible:border-warning')}
+            onChange={(event) => form.set('number', event.target.value)}
           />
         </FormField>
       </div>
-      {skip !== null && (
+      {shown !== undefined && (
         <Alert id={warningId} variant="warning">
           <TriangleAlertIcon aria-hidden="true" />
-          <AlertDescription className="flex flex-col items-start gap-1">
-            <p className="font-semibold">{skippedText(skip.from, skip.to)}</p>
-            <p>{t('invoices.number.inOrder')}</p>
-            <Button type="button" variant="link" size="inline" onClick={() => form.set('requestedNumber', skip.next)}>
-              {t('invoices.number.back', { n: skip.next })}
-            </Button>
+          <AlertDescription>
+            <p>{shown}</p>
           </AlertDescription>
         </Alert>
       )}
@@ -451,12 +435,11 @@ export function Grounds({ vatBreakdown }: { readonly vatBreakdown: InvoiceSums['
   );
 }
 
-/** The question of „Издай“: the number, the counterparty, the sum and the numbers a jump leaves out. */
+/** The question of „Издай“: the number, the counterparty and the sum. */
 export interface IssueQuestion {
   readonly number: string;
   readonly name: string;
   readonly grossCents: number;
-  readonly skipped: { readonly from: string; readonly to: string } | null;
 }
 
 interface InvoiceQuestionProps {
@@ -474,7 +457,6 @@ export function InvoiceQuestion({ question, pending, onCancel, onIssue }: Invoic
   const questionId = useId();
   const noteId = useId();
   const issueButton = useRef<HTMLButtonElement>(null);
-  const { skipped } = question;
 
   useEffect(() => {
     issueButton.current?.focus();
@@ -498,13 +480,6 @@ export function InvoiceQuestion({ question, pending, onCancel, onIssue }: Invoic
           {t('invoices.question', { number: question.number, name: question.name, sum: formatMoney(question.grossCents, INVOICE_CURRENCY) })}
         </p>
         <p id={noteId} className="text-sm text-muted-foreground">
-          {skipped !== null && (
-            <span className="font-medium text-warning">
-              {skipped.from === skipped.to
-                ? t('invoices.questionSkippedOne', { n: skipped.from })
-                : t('invoices.questionSkipped', { from: skipped.from, to: skipped.to })}{' '}
-            </span>
-          )}
           {t('invoices.questionNote')}
         </p>
       </div>

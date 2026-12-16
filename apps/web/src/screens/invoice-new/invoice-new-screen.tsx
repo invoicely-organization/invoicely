@@ -1,48 +1,61 @@
-import { useMemo } from 'react';
-import { Link } from '@tanstack/react-router';
-import { Card, CardContent } from '../../components/card';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/page-header';
 import { PageState } from '../../components/page-state';
 import { CompanyNoAccess } from '../../fragments/company/company-no-access';
-import { InvoiceForm } from '../../fragments/invoices/invoice-form';
-import { initialNumber, lineTreatmentOf, newInvoiceValues } from '../../fragments/invoices/invoice-values';
+import { newDraftOf } from '../../fragments/invoices/invoice-values';
 import { useInvoiceFormData } from '../../fragments/invoices/use-invoice-form';
 import { todaySofia } from '../../helpers/date';
 import { t } from '../../i18n/t';
+import { createIssuedInvoice } from '../../services/generated';
+import { keepIssuedInvoice } from '../../services/issued-invoices';
 
 interface InvoiceNewScreenProps {
   readonly companyId: string;
 }
 
-// The page „Нова фактура“ (the approved sketches) at /c/$companyId/sales/invoices/new: a page, not a
-// dialog, with the link back to „Продажби“ and one main action, „Издай“. It opens with today's date for the issue and
-// the tax event, the euro and the default bank account of the company. 403 is only "Нямаш достъп до тази фирма".
+// „Нова фактура“ at /c/$companyId/sales/invoices/new: a draft has its number from the start (ADR-0001), so the page
+// makes the draft at once, with today's date and the default bank account of the company, and opens it in its form;
+// the address of the draft takes the place of this one. One Idempotency-Key for the page, so „Опитай пак“ makes no
+// second draft. 403 is only "Нямаш достъп до тази фирма".
 export function InvoiceNewScreen({ companyId }: InvoiceNewScreenProps) {
   const data = useInvoiceFormData(companyId);
-  const today = useMemo(() => todaySofia(), []);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const key = useRef(crypto.randomUUID());
+  // The draft is asked for once: a second run of the effect (a refresh of the accounts, the strict mode) asks nothing.
+  const asked = useRef(false);
+  const [failed, setFailed] = useState(false);
+  const accounts = data.state === 'ready' ? data.bankAccounts : null;
+
+  useEffect(() => {
+    if (accounts === null || failed || asked.current) return;
+    asked.current = true;
+    const account = accounts.find((a) => a.isDefault) ?? accounts[0];
+    createIssuedInvoice(companyId, newDraftOf(todaySofia(), account?.id ?? null), { 'Idempotency-Key': key.current })
+      .then((draft) => {
+        keepIssuedInvoice(queryClient, companyId, draft);
+        return navigate({ to: '/c/$companyId/sales/invoices/$invoiceId/edit', params: { companyId, invoiceId: draft.id }, replace: true });
+      })
+      .catch(() => {
+        asked.current = false;
+        setFailed(true);
+      });
+  }, [companyId, accounts, failed, queryClient, navigate]);
 
   if (data.state === 'no-access') return <CompanyNoAccess />;
 
-  let body;
-  if (data.state === 'ready') {
-    const account = data.bankAccounts.find((a) => a.isDefault) ?? data.bankAccounts[0];
+  let body = <PageState kind="loading" />;
+  if (data.state === 'error') body = <PageState kind="error" title={t('invoices.loadError')} onRetry={data.retry} />;
+  else if (failed) {
     body = (
-      <Card>
-        <CardContent>
-          <InvoiceForm
-            companyId={companyId}
-            initial={newInvoiceValues(today, account?.id ?? null, initialNumber(data.numbering), lineTreatmentOf(data.treatments, null)?.id ?? '')}
-            bankAccounts={data.bankAccounts}
-            treatments={data.treatments}
-            numbering={data.numbering}
-          />
-        </CardContent>
-      </Card>
+      <PageState
+        kind="error"
+        title={t('invoices.loadError')}
+        onRetry={() => setFailed(false)}
+      />
     );
-  } else if (data.state === 'error') {
-    body = <PageState kind="error" title={t('invoices.loadError')} onRetry={data.retry} />;
-  } else {
-    body = <PageState kind="loading" />;
   }
 
   return (

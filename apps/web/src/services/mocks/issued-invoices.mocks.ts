@@ -16,19 +16,19 @@ import {
   issuedInvoiceParamsSchema,
   issuedInvoicesQuerySchema,
   lateInvoiceMessage,
-  refusedNumberMessage,
+  previewIssuedInvoiceSchema,
   saveIssuedInvoiceSchema,
-  sequenceNumberOf,
   updateIssuedInvoiceSchema,
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
 import { errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
-import { invoiceSequenceOf, recordIssuedInvoice } from './sequences.mocks';
 
 // The mocks of the issued invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF. The
-// invoices are kept in memory per company; a company the mock has not seen has none. „Издай“ takes the number written
-// in the draft or the next one of the sequence of the mock of the sequences. The two sides and the rate are made up: every line is at 20%, the counterparty is
+// invoices are kept in memory per company; a company the mock has not seen has none. A draft has its number from the
+// start: the one written in it, else the largest number of the company plus one; a number of another invoice and one
+// that is not ten digits are refused, and „Издай“ keeps the number. The order of the dates and the gaps are the api's
+// (packages/domain, numbering). The two sides and the rate are made up: every line is at 20%, the counterparty is
 // „Клиент Едно ООД“. The real sums, checks and snapshots are the api's (modules/invoicing).
 const RATE_BP = 2000;
 // A PDF of one empty page stands for the file the api draws.
@@ -94,13 +94,28 @@ function sumsOf(input: SaveIssuedInvoice): InvoicePreview {
   };
 }
 
-function draftOf(id: string, version: number, input: SaveIssuedInvoice): IssuedInvoice {
+const FIRST_NUMBER = '0000000001';
+
+// The number a draft is saved with, or why the number written in it is refused; `own` is the draft itself, when saved.
+function numberOf(company: CompanyInvoices, input: SaveIssuedInvoice, own: IssuedInvoice | null): string | FieldError {
+  const others = [...company.invoices.values()].filter((invoice) => invoice.id !== own?.id).map((invoice) => invoice.number);
+  if (input.number === null) {
+    return own?.number ?? (others.length === 0 ? FIRST_NUMBER : String(Math.max(...others.map(Number)) + 1).padStart(10, '0'));
+  }
+  if (!/^(?=\d*[1-9])\d{10}$/.test(input.number)) return { path: 'number', code: 'NUMBER_INVALID', message: 'Номерът е десет цифри' };
+  if (others.includes(input.number)) {
+    return { path: 'number', code: 'NUMBER_TAKEN', message: `Номер ${input.number} вече е на друг документ` };
+  }
+  return input.number;
+}
+
+function draftOf(id: string, version: number, input: SaveIssuedInvoice, number: string, startsSequence: boolean): IssuedInvoice {
   const sums = sumsOf(input);
   return {
     id,
     status: 'draft',
-    number: null,
-    requestedNumber: input.requestedNumber === null ? null : sequenceNumberOf(input.requestedNumber),
+    number,
+    startsSequence,
     counterpartyId: input.counterpartyId,
     counterparty: input.counterpartyId === null ? null : COUNTERPARTY,
     issuer: { ...ISSUER, iban: input.bankAccountId === null ? null : BANK.iban, bankName: input.bankAccountId === null ? null : BANK.bankName },
@@ -163,9 +178,9 @@ export const issuedInvoicesHandlers = [
       .filter((invoice) => status === undefined || invoice.status === status)
       .filter((invoice) => from === undefined || invoice.issueDate >= from)
       .filter((invoice) => to === undefined || invoice.issueDate <= to)
-      .filter((invoice) => `${invoice.number ?? ''} ${invoice.counterparty?.name ?? ''}`.toLocaleLowerCase('bg').includes(text))
-      // The drafts first, then by number, the largest first.
-      .sort((a, b) => (b.number ?? '~').localeCompare(a.number ?? '~'))
+      .filter((invoice) => `${invoice.number} ${invoice.counterparty?.name ?? ''}`.toLocaleLowerCase('bg').includes(text))
+      // The drafts first, then the issued ones, each by number, the largest first.
+      .sort((a, b) => Number(a.status !== 'draft') - Number(b.status !== 'draft') || b.number.localeCompare(a.number))
       .map(listItemOf);
     const issued = items.filter((item) => item.status === 'issued');
     const totals = {
@@ -183,16 +198,19 @@ export const issuedInvoicesHandlers = [
     const body = await jsonBody(request);
     const input = saveIssuedInvoiceSchema.safeParse(body);
     if (!input.success) return wrong(saveIssuedInvoiceSchema, input.error, body);
-    const draft = draftOf(crypto.randomUUID(), 1, input.data);
-    invoicesOf(String(params['companyId'])).invoices.set(draft.id, draft);
+    const company = invoicesOf(String(params['companyId']));
+    const number = numberOf(company, input.data, null);
+    if (typeof number !== 'string') return validationFailed([number]);
+    const draft = draftOf(crypto.randomUUID(), 1, input.data, number, company.invoices.size === 0 && number === FIRST_NUMBER);
+    company.invoices.set(draft.id, draft);
     return HttpResponse.json(draft, { status: 201 });
   }),
 
   // Before the routes of one invoice: MSW takes the first handler that matches, and "preview" is not an id.
   http.post(`${LIST}/preview`, async ({ request }) => {
     const body = await jsonBody(request);
-    const input = saveIssuedInvoiceSchema.safeParse(body);
-    if (!input.success) return wrong(saveIssuedInvoiceSchema, input.error, body);
+    const input = previewIssuedInvoiceSchema.safeParse(body);
+    if (!input.success) return wrong(previewIssuedInvoiceSchema, input.error, body);
     return HttpResponse.json(sumsOf(input.data));
   }),
 
@@ -209,14 +227,17 @@ export const issuedInvoicesHandlers = [
     const body = await jsonBody(request);
     const input = updateIssuedInvoiceSchema.safeParse(body);
     if (!input.success) return wrong(updateIssuedInvoiceSchema, input.error, body);
-    const { invoices } = invoicesOf(path.data.companyId);
+    const company = invoicesOf(path.data.companyId);
+    const { invoices } = company;
     const current = invoices.get(path.data.invoiceId);
     if (current === undefined) return notFound();
-    if (current.status !== 'draft') return errorAnswer(409, 'ALREADY_ISSUED', alreadyIssuedMessage(current.number ?? ''));
+    if (current.status !== 'draft') return errorAnswer(409, 'ALREADY_ISSUED', alreadyIssuedMessage(current.number));
     if (current.version !== input.data.version) {
       return errorAnswer(409, 'VERSION_CONFLICT', INVOICE_VERSION_CONFLICT_MESSAGE, { current });
     }
-    const changed = draftOf(current.id, current.version + 1, input.data);
+    const number = numberOf(company, input.data, current);
+    if (typeof number !== 'string') return validationFailed([number]);
+    const changed = draftOf(current.id, current.version + 1, input.data, number, invoices.size === 1 && number === FIRST_NUMBER);
     invoices.set(changed.id, changed);
     return HttpResponse.json(changed);
   }),
@@ -232,29 +253,22 @@ export const issuedInvoicesHandlers = [
     const company = invoicesOf(path.data.companyId);
     const current = company.invoices.get(path.data.invoiceId);
     if (current === undefined) return notFound();
-    if (current.status !== 'draft') return errorAnswer(409, 'ALREADY_ISSUED', alreadyIssuedMessage(current.number ?? ''));
+    if (current.status !== 'draft') return errorAnswer(409, 'ALREADY_ISSUED', alreadyIssuedMessage(current.number));
     if (current.version !== input.data.version) {
       return errorAnswer(409, 'VERSION_CONFLICT', INVOICE_VERSION_CONFLICT_MESSAGE, { current });
     }
     const issuable = issuableInvoiceSchema.safeParse(current);
     if (!issuable.success) return wrong(issuableInvoiceSchema, issuable.error, current);
-    // The number written in the draft, only forward; else the next one, or the suggestion for the
-    // first invoice.
-    const sequence = invoiceSequenceOf(path.data.companyId);
-    const next = (sequence.startNumberSetAt === null ? sequence.suggestedStartNumber : sequence.nextNumber) ?? sequenceNumberOf('1');
-    const refusal = current.requestedNumber === null ? null : refusedNumberMessage(sequence.lastNumber, next, current.requestedNumber);
-    if (refusal !== null) return errorAnswer(422, 'NUMBER_NOT_AFTER_LAST', refusal);
-    const number = current.requestedNumber ?? next;
+    // The invoice keeps the number of its draft.
     const issued: IssuedInvoice = {
       ...current,
       status: 'issued',
-      number,
+      startsSequence: false,
       vatPeriod: current.issueDate.slice(0, 7),
       issuedAt: new Date().toISOString(),
       issuedBy: ISSUED_BY,
       version: current.version + 1,
     };
-    recordIssuedInvoice(path.data.companyId, number, current.issueDate);
     company.invoices.set(issued.id, issued);
     return HttpResponse.json(issued);
   }),
@@ -267,7 +281,7 @@ export const issuedInvoicesHandlers = [
     if (invoice === undefined) return notFound();
     if (invoice.status === 'draft') return errorAnswer(409, 'NOT_ISSUED', NOT_ISSUED_MESSAGE);
     // The file at once, as the api makes it at the click: a PDF of one empty page stands for it.
-    const pdf: IssuedInvoicePdf = { fileName: `faktura-${invoice.number ?? ''}.pdf`, contentBase64: MOCK_PDF_BASE64 };
+    const pdf: IssuedInvoicePdf = { fileName: `faktura-${invoice.number}.pdf`, contentBase64: MOCK_PDF_BASE64 };
     return HttpResponse.json(pdf);
   }),
 ];

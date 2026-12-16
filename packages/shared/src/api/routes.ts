@@ -21,7 +21,6 @@ import {
 import { getFileDownloadUrl, listVatTreatments } from './reference.ts';
 import { lookupEik } from './registry.ts';
 import type { ApiRoute } from './route.ts';
-import { listSequences, setSequenceStartNumber } from './sequences.ts';
 import {
   acceptInvitation,
   cancelInvitation,
@@ -57,9 +56,6 @@ export const routes: readonly ApiRoute[] = [
   // The read-only reference routes of a company: the VAT rates and the download link of a file.
   listVatTreatments,
   getFileDownloadUrl,
-  // The number sequences and their start number.
-  listSequences,
-  setSequenceStartNumber,
   // The status of a long operation.
   getJob,
   // The products of a company. next-code before {productId}, so a router that matches in order does not read

@@ -16,10 +16,10 @@ import type {
   ListIssuedInvoices200ItemsItem,
   ListIssuedInvoicesStatus,
   PreviewIssuedInvoice200,
+  PreviewIssuedInvoiceBody,
 } from './generated/model';
 import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
-import { sequenceKeys } from './sequences';
 
 // The issued invoices of a company: the routes under /companies/{companyId}/issued-invoices through the
 // generated client.
@@ -29,6 +29,8 @@ export type IssuedInvoiceTotals = ListIssuedInvoices200['totals'];
 export type IssuedInvoiceStatus = ListIssuedInvoicesStatus;
 export type InvoiceDraft = CreateIssuedInvoiceBody;
 export type InvoiceSums = PreviewIssuedInvoice200;
+/** The draft the sums are asked for, with the saved draft it is typed in: its own number is not counted against it. */
+export type InvoicePreviewDraft = PreviewIssuedInvoiceBody;
 
 /** What the list „Продажби“ is asked for: the status, the dates of issue and the text of the search; '' is "any". */
 export interface IssuedInvoiceFilters {
@@ -46,7 +48,7 @@ export const issuedInvoiceKeys = {
   lists: (companyId: string) => [...getListIssuedInvoicesQueryKey(companyId), 'pages'] as const,
   pages: (companyId: string, filters: IssuedInvoiceFilters) => [...getListIssuedInvoicesQueryKey(companyId), 'pages', filters] as const,
   one: (companyId: string, invoiceId: string) => getGetIssuedInvoiceQueryKey(companyId, invoiceId),
-  sums: (companyId: string, draft: InvoiceDraft | null) => [...getListIssuedInvoicesQueryKey(companyId), 'preview', draft] as const,
+  sums: (companyId: string, draft: InvoicePreviewDraft | null) => [...getListIssuedInvoicesQueryKey(companyId), 'preview', draft] as const,
 };
 
 function pagesOptions(companyId: string, filters: IssuedInvoiceFilters) {
@@ -96,7 +98,7 @@ export function useDownloadIssuedInvoicePdf(companyId: string, invoiceId: string
 
 // The sums of a draft as the server works them out (the browser multiplies nothing), with its warnings;
 // nothing is written. While another draft is asked for, the sums of the last one stay. `draft` null asks nothing.
-export function useInvoiceSums(companyId: string, draft: InvoiceDraft | null) {
+export function useInvoiceSums(companyId: string, draft: InvoicePreviewDraft | null) {
   return useQuery({
     queryKey: issuedInvoiceKeys.sums(companyId, draft),
     queryFn: draft === null ? skipToken : ({ signal }) => previewIssuedInvoice(companyId, draft, { signal }),
@@ -107,7 +109,7 @@ export function useInvoiceSums(companyId: string, draft: InvoiceDraft | null) {
 }
 
 /** The sums of this very draft, from the cache when they are fresh. */
-export function readInvoiceSums(companyId: string, draft: InvoiceDraft): Promise<InvoiceSums> {
+export function readInvoiceSums(companyId: string, draft: InvoicePreviewDraft): Promise<InvoiceSums> {
   return queryClient.fetchQuery({
     queryKey: issuedInvoiceKeys.sums(companyId, draft),
     queryFn: ({ signal }) => previewIssuedInvoice(companyId, draft, { signal }),
@@ -115,10 +117,8 @@ export function readInvoiceSums(companyId: string, draft: InvoiceDraft): Promise
   });
 }
 
-// After a draft is saved or an invoice issued: the invoice itself is in the cache at once, the lists are read again,
-// and so is the next number of the sequence.
+// After a draft is saved or an invoice issued: the invoice itself is in the cache at once and the lists are read again.
 export function keepIssuedInvoice(cache: QueryClient, companyId: string, invoice: IssuedInvoice): void {
   cache.setQueryData(issuedInvoiceKeys.one(companyId, invoice.id), invoice);
   void cache.invalidateQueries({ queryKey: issuedInvoiceKeys.lists(companyId) });
-  if (invoice.status !== 'draft') void cache.invalidateQueries({ queryKey: sequenceKeys.list(companyId) });
 }

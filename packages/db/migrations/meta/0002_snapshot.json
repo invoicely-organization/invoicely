@@ -1,5 +1,5 @@
 {
-  "id": "a7999c4d-f4db-4247-8f2a-9cc16284cdb1",
+  "id": "368c53e0-a36e-4258-b690-ddb2be15ce15",
   "prevId": "8e73b147-f044-404e-84be-2a81d12f3441",
   "version": "7",
   "dialect": "postgresql",
@@ -1493,7 +1493,7 @@
           "name": "nap_doc_type_code",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         }
       },
       "indexes": {},
@@ -1714,122 +1714,6 @@
       },
       "isRLSEnabled": false
     },
-    "app.document_vat_totals": {
-      "name": "document_vat_totals",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vat_treatment_id": {
-          "name": "vat_treatment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rate_bp": {
-          "name": "rate_bp",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "net_cents": {
-          "name": "net_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "vat_cents": {
-          "name": "vat_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "net_eur_cents": {
-          "name": "net_eur_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "vat_eur_cents": {
-          "name": "vat_eur_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "document_vat_totals_document_fk": {
-          "name": "document_vat_totals_document_fk",
-          "tableFrom": "document_vat_totals",
-          "tableTo": "documents",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "company_id",
-            "document_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "document_vat_totals_company_id_document_id_vat_treatment_id_key": {
-          "name": "document_vat_totals_company_id_document_id_vat_treatment_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "document_id",
-            "vat_treatment_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "document_vat_totals_rate_bp_check": {
-          "name": "document_vat_totals_rate_bp_check",
-          "value": "\"rate_bp\" between 0 and 10000"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "app.documents": {
       "name": "documents",
       "schema": "app",
@@ -1893,12 +1777,6 @@
         },
         "number": {
           "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_number": {
-          "name": "requested_number",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2113,6 +1991,50 @@
         }
       },
       "indexes": {
+        "documents_invoice_number_key": {
+          "name": "documents_invoice_number_key",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"source\" = 'issued' and \"kind\" <> 'proforma'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documents_proforma_number_key": {
+          "name": "documents_proforma_number_key",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"source\" = 'issued' and \"kind\" = 'proforma'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "documents_company_id_vat_period_idx": {
           "name": "documents_company_id_vat_period_idx",
           "columns": [
@@ -2257,7 +2179,7 @@
         },
         "documents_kind_check": {
           "name": "documents_kind_check",
-          "value": "\"kind\" in ('invoice', 'debit_note', 'credit_note', 'protocol_117', 'sales_report', 'customs_declaration', 'other', 'receipt')"
+          "value": "\"kind\" in ('invoice', 'debit_note', 'credit_note', 'proforma', 'protocol_117', 'sales_report', 'customs_declaration', 'other', 'receipt')"
         },
         "documents_status_check": {
           "name": "documents_status_check",
@@ -2279,10 +2201,6 @@
           "name": "documents_doc_type_code_check",
           "value": "\"doc_type_code\" ~ '^[0-9]{2}$'"
         },
-        "documents_requested_number_check": {
-          "name": "documents_requested_number_check",
-          "value": "\"requested_number\" ~ '^[0-9]{10}$'"
-        },
         "documents_currency_check": {
           "name": "documents_currency_check",
           "value": "\"currency\" ~ '^[A-Z]{3}$'"
@@ -2301,7 +2219,11 @@
         },
         "documents_draft_check": {
           "name": "documents_draft_check",
-          "value": "\"status\" <> 'draft' or (\"number\" is null and \"issued_at\" is null)"
+          "value": "\"status\" <> 'draft' or \"issued_at\" is null"
+        },
+        "documents_issued_number_check": {
+          "name": "documents_issued_number_check",
+          "value": "\"source\" <> 'issued' or (\"number\" is not null and \"number\" ~ '^[0-9]{10}$')"
         }
       },
       "isRLSEnabled": false
@@ -2572,25 +2494,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "en16931_category": {
-          "name": "en16931_category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "exemption_reason_code": {
-          "name": "exemption_reason_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "counterparty_types": {
-          "name": "counterparty_types",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         }
       },
       "indexes": {},
@@ -2614,18 +2517,6 @@
         "vat_treatments_vies_kind_check": {
           "name": "vat_treatments_vies_kind_check",
           "value": "\"vies_kind\" in ('goods', 'services')"
-        },
-        "vat_treatments_en16931_category_check": {
-          "name": "vat_treatments_en16931_category_check",
-          "value": "\"en16931_category\" in ('S', 'Z', 'E', 'AE', 'K', 'G', 'O')"
-        },
-        "vat_treatments_exemption_reason_code_check": {
-          "name": "vat_treatments_exemption_reason_code_check",
-          "value": "\"exemption_reason_code\" ~ '^VATEX-[A-Z]{2}-[A-Z0-9/-]+$'"
-        },
-        "vat_treatments_counterparty_types_check": {
-          "name": "vat_treatments_counterparty_types_check",
-          "value": "\"counterparty_types\" <@ array['bg_company', 'eu_company', 'non_eu_company', 'person']"
         }
       },
       "isRLSEnabled": false
@@ -2784,20 +2675,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
         "company_id": {
           "name": "company_id",
           "type": "uuid",
@@ -2810,25 +2687,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "last_number": {
-          "name": "last_number",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "width": {
           "name": "width",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "default": 10
-        },
-        "start_number_set_at": {
-          "name": "start_number_set_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -2856,11 +2720,7 @@
       "checkConstraints": {
         "number_sequences_kind_check": {
           "name": "number_sequences_kind_check",
-          "value": "\"kind\" in ('invoice', 'protocol_117', 'sales_report')"
-        },
-        "number_sequences_last_number_check": {
-          "name": "number_sequences_last_number_check",
-          "value": "\"last_number\" between 0 and 9999999999"
+          "value": "\"kind\" in ('invoice', 'proforma')"
         },
         "number_sequences_width_check": {
           "name": "number_sequences_width_check",

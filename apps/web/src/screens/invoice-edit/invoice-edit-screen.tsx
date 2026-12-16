@@ -16,8 +16,8 @@ interface InvoiceEditScreenProps {
   readonly invoiceId: string;
 }
 
-// A draft of an invoice at /c/$companyId/sales/invoices/$invoiceId/edit: the form of „Нова фактура“ with
-// what was saved, the badge „чернова“ and no number. An invoice already issued is not changed: its address here
+// A draft of an invoice at /c/$companyId/sales/invoices/$invoiceId/edit: the form with what was saved, the badge
+// „чернова“ and its number in „Фактура №“. An invoice already issued is not changed: its address here
 // leads to the invoice itself.
 export function InvoiceEditScreen({ companyId, invoiceId }: InvoiceEditScreenProps) {
   const invoice = useIssuedInvoice(companyId, invoiceId);
@@ -41,7 +41,6 @@ export function InvoiceEditScreen({ companyId, invoiceId }: InvoiceEditScreenPro
             initial={valuesOfInvoice(invoice.data, products.data, lineTreatmentOf(data.treatments, null)?.id ?? '')}
             bankAccounts={data.bankAccounts}
             treatments={data.treatments}
-            numbering={data.numbering}
           />
         </CardContent>
       </Card>

@@ -40,6 +40,8 @@ const KINDS = [
   ['sales_report', 'Отчет за продажбите', 'outgoing', '81'],
   ['customs_declaration', 'Митническа декларация', 'incoming', '07'],
   ['other', 'Друг документ', 'incoming', '09'],
+  // Not a tax document: in no VAT journal, so with no code.
+  ['proforma', 'Проформа', 'outgoing', null],
 ] as const;
 
 // The kinds of counterparty a treatment is for.
@@ -80,10 +82,10 @@ const BY_THE_LAW = ['sale_reduced_9', 'sale_not_registered', 'self_supply_servic
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-describe('document_kinds has the seven agreed rows', () => {
+describe('document_kinds has the eight agreed rows', () => {
   const rows = referenceRows('document_kinds');
 
-  test('the seven kinds with their title, direction and code by ППЗДДС', () => {
+  test('the eight kinds with their title, direction and code by ППЗДДС', () => {
     expect(rows.map((r) => [r['code'], r['title'], r['direction'], r['nap_doc_type_code']])).toEqual(KINDS.map((k) => [...k]));
   });
 

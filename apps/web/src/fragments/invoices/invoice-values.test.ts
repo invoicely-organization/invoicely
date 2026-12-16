@@ -3,67 +3,46 @@
 import { describe, expect, test } from 'vitest';
 import type { VatTreatment } from '../../services/vat-treatments';
 import {
+  draftOf,
   emptyLine,
   groundsOf,
-  initialNumber,
   lineTreatmentOf,
   linesForCounterparty,
-  numberStateOf,
-  numberToIssue,
-  numberingOf,
+  newDraftOf,
+  newInvoiceValues,
   productKindOfLine,
+  showsFirstNumberHint,
   totalsRowsOf,
   treatmentsFor,
-  type InvoiceNumbering,
   type TotalsRow,
 } from './invoice-values';
 
 describe('„Фактура №“', () => {
-  // What „Фактура №“ says for what is written in it, by the sequence of the invoices of the company.
-  // Фирма А ЕООД has no invoice (the suggestion 0000000001), then its last invoice is 0000000032.
-  const FIRST: InvoiceNumbering = { started: false, lastNumber: null, nextNumber: null, suggested: '0000000001' };
-  const AFTER_32: InvoiceNumbering = { started: true, lastNumber: '0000000032', nextNumber: '0000000033', suggested: null };
-
-  test('Before the first invoice the field is empty, shows the suggestion, and „Издай“ takes it', () => {
-    expect(initialNumber(FIRST)).toBe('');
-    expect(numberStateOf(FIRST, '')).toEqual({ kind: 'first', suggested: '0000000001' });
-    expect(numberToIssue(FIRST, '')).toBe('0000000001');
+  // A draft has its number from the start (ADR-0001): „Нова фактура“ makes the draft at once, with no number written,
+  // and the api gives it the next one; the form then sends the number as it is written in it.
+  test('„Нова фактура“ makes a draft of today with no number, no counterparty and no lines', () => {
+    expect(newDraftOf('2026-12-16', 'account-1')).toEqual({
+      counterpartyId: null,
+      number: null,
+      issueDate: '2026-12-16',
+      taxEventDate: '2026-12-16',
+      dueDate: null,
+      currency: 'EUR',
+      bankAccountId: 'account-1',
+      note: null,
+      lines: [],
+    });
   });
 
-  test('32 on the first invoice will be 0000000032, with no warning', () => {
-    expect(numberStateOf(FIRST, '32')).toEqual({ kind: 'ok', number: '0000000032' });
-    expect(numberToIssue(FIRST, '32')).toBe('0000000032');
+  test('the form sends the number as it is written, without the spaces around it', () => {
+    const values = { ...newInvoiceValues('2026-12-16', null, '0000000031', 'treatment-20'), number: ' 0000004311 ' };
+    expect(draftOf(values).number).toBe('0000004311');
   });
 
-  test('After 0000000032 the field of a new invoice holds 0000000033, and it may be changed', () => {
-    expect(initialNumber(AFTER_32)).toBe('0000000033');
-    expect(numberStateOf(AFTER_32, '0000000033')).toMatchObject({ kind: 'ok', number: '0000000033' });
-    expect(numberStateOf(AFTER_32, '')).toEqual({ kind: 'ok', number: '0000000033' });
-    expect(numberToIssue(AFTER_32, '')).toBe('0000000033');
-  });
-
-  test('30, 32 and 0000000032 after 0000000032 are refused with „Номерът трябва да е след последния издаден 0000000032“', () => {
-    for (const typed of ['30', '32', '0000000032']) {
-      expect(numberStateOf(AFTER_32, typed)).toEqual({ kind: 'refused', message: 'Номерът трябва да е след последния издаден 0000000032' });
-    }
-  });
-
-  test('40 after 0000000032 leaves out 0000000033 to 0000000039, and „Върни“ gives 0000000033; 33 has no warning', () => {
-    expect(numberStateOf(AFTER_32, '40')).toEqual({ kind: 'skip', number: '0000000040', from: '0000000033', to: '0000000039', next: '0000000033' });
-    expect(numberToIssue(AFTER_32, '40')).toBe('0000000040');
-    expect(numberStateOf(AFTER_32, '33').kind).toBe('ok');
-  });
-
-  test('A number that is not 1 to 10 digits above 0 is left to the rule of the contract', () => {
-    for (const typed of ['0', 'abc', '12345678901']) expect(numberStateOf(AFTER_32, typed)).toEqual({ kind: 'invalid' });
-  });
-
-  test('The sequence as the api gives it: not started, or started with its next number', () => {
-    const base = { kind: 'invoice' as const, lastIssueDate: null, version: 1 };
-    expect(numberingOf({ ...base, startNumberSetAt: null, lastNumber: null, nextNumber: null, suggestedStartNumber: '0000000001' })).toEqual(FIRST);
-    expect(
-      numberingOf({ ...base, startNumberSetAt: '2026-11-30T08:00:00Z', lastNumber: '0000000032', nextNumber: '0000000033', suggestedStartNumber: null }),
-    ).toEqual(AFTER_32);
+  test('the first draft of an empty sequence says the company may go on from another program, until its number is changed', () => {
+    expect(showsFirstNumberHint({ number: '0000000001', startsSequence: true }, '0000000001')).toBe(true);
+    expect(showsFirstNumberHint({ number: '0000000001', startsSequence: true }, '0000004311')).toBe(false);
+    expect(showsFirstNumberHint({ number: '0000000031', startsSequence: false }, '0000000031')).toBe(false);
   });
 });
 

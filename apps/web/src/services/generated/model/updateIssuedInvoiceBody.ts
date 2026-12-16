@@ -19,7 +19,8 @@ export type UpdateIssuedInvoiceBody = {
   note: string | null;
   /** @maxItems 200 */
   lines: UpdateIssuedInvoiceBodyLinesItem[];
-  requestedNumber?: string | null;
+  /** @nullable */
+  number?: string | null;
   /**
      * @minimum 1
      * @maximum 9007199254740991

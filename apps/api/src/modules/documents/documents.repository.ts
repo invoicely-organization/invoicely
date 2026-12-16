@@ -133,7 +133,7 @@ export interface DocumentKindVersion {
   readonly code: DocumentKind;
   readonly title: string;
   readonly direction: DocumentKindDirection;
-  readonly napDocTypeCode: string;
+  readonly napDocTypeCode: string | null;
 }
 
 // The version of the kind in force on `date` ('YYYY-MM-DD').
