@@ -182,6 +182,8 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
         : { rate: MOCK_RATE, rateDate: fields.taxEventDate, netCents: inEuro(netCents), vatCents: inEuro(vatCents), grossCents: inEuro(netCents) + inEuro(vatCents) },
     vatBreakdown: first === undefined ? [] : [{ vatTreatmentId: first.vatTreatmentId, title: '20%', vatRateBp: RATE_BP, legalBasis: null, netCents, vatCents }],
     warnings: days > LATE_AFTER_DAYS ? [{ code: 'LATE_INVOICE', message: lateInvoiceMessage(days) }] : [],
+    // The mock knows one kind of counterparty and one treatment: no VAT moves.
+    vatChanges: [],
     problems,
     vatPeriod: null,
     issuedAt: null,
@@ -359,7 +361,8 @@ export const salesDocumentsHandlers = [
       status: 'issued',
       state: 'unpaid',
       startsSequence: false,
-      vatPeriod: current.issueDate.slice(0, 7),
+      // A proforma is not a tax document: it has no month of the VAT.
+      vatPeriod: current.kind === 'proforma' ? null : current.issueDate.slice(0, 7),
       issuedAt: new Date().toISOString(),
       issuedBy: ISSUED_BY,
       version: current.version + 1,

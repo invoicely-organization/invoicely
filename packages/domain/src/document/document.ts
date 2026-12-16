@@ -249,10 +249,22 @@ export interface NewDraft {
   readonly draft: DraftFields;
   readonly sums: DocumentSums;
 }
+/** A written line whose VAT the change of the counterparty moved: its place from 0, the treatment typed and the one it carries now. */
+export interface VatChange {
+  readonly line: number;
+  readonly from: DocumentTreatment;
+  readonly to: DocumentTreatment;
+}
 export interface DraftChanged {
   readonly ok: true;
   readonly draft: DraftFields;
   readonly sums: DocumentSums;
+  /**
+   * The written lines that carry another VAT than the one sent, because the one sent is not for the new counterparty:
+   * the person is told, since the sums of the document changed with them. A line with nothing written follows the
+   * counterparty and is not here. Empty for a change that leaves the counterparty as it was.
+   */
+  readonly vatChanges: readonly VatChange[];
   /**
    * The number sent is a gap of the sequence and the person has not said yet that they take it: the draft keeps the
    * number it had, the rest of the change is made.
@@ -273,8 +285,12 @@ export interface Issued<C, I> {
   readonly counterpartySnapshot: C;
   readonly issuerSnapshot: I;
   readonly sums: DocumentSums;
-  readonly vatPeriod: string;
-  readonly accountingPeriod: string;
+  /**
+   * The month of the VAT and the month of the accounting. Null for a proforma: it is not a tax document (not one of
+   * ЗДДС чл. 112), so it is in no sales journal, and it records no supply, so nothing of it is posted.
+   */
+  readonly vatPeriod: string | null;
+  readonly accountingPeriod: string | null;
   /** The lines typed with no product and not declined, one for each name. */
   readonly products: readonly ProductToSave[];
   readonly warnings: readonly IssueWarning[];
@@ -402,15 +418,24 @@ function change<C extends SnapshotCounterparty>(snapshot: DocumentSnapshot<C>, a
     fields.push({ path: 'currency', code: 'NOTE_CURRENCY_FIXED', message: 'Известието е във валутата на фактурата си' });
   }
 
-  // The lines follow a counterparty that changed: an untouched line and a line whose VAT is not for the new one start again.
+  // The lines follow a counterparty that changed: an untouched line and a line whose VAT is not for the new one start
+  // again. Of a written line that is said (`vatChanges`): its VAT is never another one without a word.
   let lines = next.lines;
+  const vatChanges: VatChange[] = [];
   if (next.counterpartyId !== before.counterpartyId) {
     const followed = lineTreatmentsFor(
       lines.map((line) => ({ vatTreatmentId: line.vatTreatmentId, untouched: isUntouched(line) })),
       snapshot.treatments,
       counterparty?.type ?? null,
     );
-    lines = lines.map((line, index) => ({ ...line, vatTreatmentId: followed[index] ?? line.vatTreatmentId }));
+    const byId = new Map(snapshot.treatments.map((treatment) => [treatment.id, treatment]));
+    lines = lines.map((line, index) => {
+      const vatTreatmentId = followed[index] ?? line.vatTreatmentId;
+      const from = byId.get(line.vatTreatmentId);
+      const to = byId.get(vatTreatmentId);
+      if (vatTreatmentId !== line.vatTreatmentId && !isUntouched(line) && from !== undefined && to !== undefined) vatChanges.push({ line: index, from, to });
+      return { ...line, vatTreatmentId };
+    });
   }
 
   const allowed = new Set(snapshot.treatments.map((treatment) => treatment.id));
@@ -429,7 +454,7 @@ function change<C extends SnapshotCounterparty>(snapshot: DocumentSnapshot<C>, a
     basedOnDocumentId: before.basedOnDocumentId,
     replacesDocumentId: before.replacesDocumentId,
   };
-  return { ok: true, draft, sums: sumsOf(lines, snapshot.treatments, draft.currency, snapshot.rate), warnings };
+  return { ok: true, draft, sums: sumsOf(lines, snapshot.treatments, draft.currency, snapshot.rate), vatChanges, warnings };
 }
 
 function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Problem[] {
@@ -551,8 +576,8 @@ function issue<C extends SnapshotCounterparty, I extends IssuerInvoiceData>(snap
     counterpartySnapshot: counterparty,
     issuerSnapshot: snapshot.issuer,
     sums: sumsOf(document.lines, snapshot.treatments, document.currency, snapshot.rate),
-    vatPeriod: invoiceVatPeriod(document.issueDate, document.taxEventDate),
-    accountingPeriod: invoiceAccountingPeriod(document.taxEventDate),
+    vatPeriod: document.kind === 'proforma' ? null : invoiceVatPeriod(document.issueDate, document.taxEventDate),
+    accountingPeriod: document.kind === 'proforma' ? null : invoiceAccountingPeriod(document.taxEventDate),
     products: productsOf(document.lines, snapshot.treatments),
     warnings: warningsOf(document),
   };

@@ -49,6 +49,7 @@ const DRAFT = {
   euro: null,
   vatBreakdown: [],
   warnings: [],
+  vatChanges: [],
   problems: [{ field: 'counterparty', text: 'Избери контрагент.' }],
   vatPeriod: null,
   issuedAt: null,

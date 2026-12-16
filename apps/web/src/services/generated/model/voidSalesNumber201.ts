@@ -23,6 +23,7 @@ import type { VoidSalesNumber201State } from './voidSalesNumber201State.ts';
 import type { VoidSalesNumber201Status } from './voidSalesNumber201Status.ts';
 import type { VoidSalesNumber201Totals } from './voidSalesNumber201Totals.ts';
 import type { VoidSalesNumber201VatBreakdownItem } from './voidSalesNumber201VatBreakdownItem.ts';
+import type { VoidSalesNumber201VatChangesItem } from './voidSalesNumber201VatChangesItem.ts';
 import type { VoidSalesNumber201VoidedBy } from './voidSalesNumber201VoidedBy.ts';
 import type { VoidSalesNumber201WarningsItem } from './voidSalesNumber201WarningsItem.ts';
 
@@ -70,6 +71,7 @@ export type VoidSalesNumber201 = {
   euro: VoidSalesNumber201Euro;
   vatBreakdown: VoidSalesNumber201VatBreakdownItem[];
   warnings: VoidSalesNumber201WarningsItem[];
+  vatChanges: VoidSalesNumber201VatChangesItem[];
   problems: VoidSalesNumber201ProblemsItem[];
   vatPeriod: string | null;
   issuedAt: string | null;

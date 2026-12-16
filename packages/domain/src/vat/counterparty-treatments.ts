@@ -43,11 +43,16 @@ export interface TreatmentLine {
 }
 
 // The treatment of each line after the counterparty becomes one of this kind: an untouched line takes the one a line
-// starts with, and so does a line whose treatment is not for the new counterparty; every other line keeps its own.
+// starts with, and so does a written line whose treatment is not for the new counterparty; every other line keeps its
+// own. A written line with a treatment that is not among `treatments` (the document may not carry it at all) keeps it
+// too: that one is refused, not moved.
 export function lineTreatmentsFor(lines: readonly TreatmentLine[], treatments: readonly CounterpartyTreatment[], type: CounterpartyType | null): string[] {
+  const known = new Set(treatments.map((treatment) => treatment.id));
   const offered = new Set(treatmentsFor(treatments, type).map((treatment) => treatment.id));
   const start = defaultTreatment(treatments, type)?.id;
-  return lines.map((line) => (start !== undefined && (line.untouched || !offered.has(line.vatTreatmentId)) ? start : line.vatTreatmentId));
+  return lines.map((line) =>
+    start !== undefined && (line.untouched || (known.has(line.vatTreatmentId) && !offered.has(line.vatTreatmentId))) ? start : line.vatTreatmentId,
+  );
 }
 
 // What the VAT of a line has against the counterparty: the treatment asks for a VAT number the counterparty does not

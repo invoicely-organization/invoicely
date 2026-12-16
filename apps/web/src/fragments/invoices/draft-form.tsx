@@ -107,6 +107,22 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
         </Alert>
       )}
       <DraftCounterparty companyId={companyId} counterpartyId={values.counterpartyId} party={saved.counterpartyId === values.counterpartyId ? saved.counterparty : null} onChoose={draft.setCounterparty} fixed={isNote} />
+      {/* The VAT of written lines moved with the counterparty, and the sums with it: it stays until the person has seen it. */}
+      {draft.vatNotices.length > 0 && (
+        <Alert variant="warning">
+          <TriangleAlertIcon aria-hidden="true" />
+          <AlertDescription>
+            {draft.vatNotices.map((notice) => (
+              <p key={notice.key} className="wrap-break-word">
+                {notice.text}
+              </p>
+            ))}
+            <Button type="button" size="sm" variant="outline" className="mt-2" onClick={draft.seeVatNotices}>
+              {t('invoices.vatMoved.seen')}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       {isNote && (
         <FormField name="reason" label={t('invoices.field.reason')} error={saved.problems.find((problem) => problem.field === 'reason')?.text}>
           <Input type="text" autoComplete="off" maxLength={DOCUMENT_REASON_MAX_LENGTH} value={values.reason} onChange={(event) => draft.change({ reason: event.target.value })} />
@@ -122,6 +138,7 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
             line={line}
             treatments={withCarried(offered, all, line.vatTreatmentId)}
             netCents={saved.lines[index]?.netCents}
+            vatMoved={draft.vatNotices.find((notice) => notice.key === line.key)?.mark}
             currency={saved.currency}
             onChange={(next) => draft.changeLine(index, next)}
             onRemove={() => draft.removeLine(index)}
@@ -198,6 +215,8 @@ interface LineProps {
   readonly treatments: readonly VatTreatment[];
   /** The value of the line as the api worked it out at the last change. */
   readonly netCents: number | undefined;
+  /** The api moved the VAT of the line after a new counterparty and the person has not seen it yet: „Сменено от „…““. */
+  readonly vatMoved: string | undefined;
   /** The currency of the document as the api keeps it: the one the value is in. */
   readonly currency: string;
   readonly onChange: (line: DraftLineValues) => void;
@@ -206,7 +225,7 @@ interface LineProps {
 
 // A line: what is sold (a product of the company fills the name and the unit; a text typed becomes a product at
 // „Издай“ unless the box is cleared), the quantity, the unit and the price, the VAT and the value.
-function Line({ companyId, index, line, treatments, netCents, currency, onChange, onRemove }: LineProps) {
+function Line({ companyId, index, line, treatments, netCents, vatMoved, currency, onChange, onRemove }: LineProps) {
   const n = index + 1;
   const path = (field: string): string => `lines.${String(index)}.${field}`;
   return (
@@ -253,6 +272,12 @@ function Line({ companyId, index, line, treatments, netCents, currency, onChange
           {netCents === undefined ? t('invoices.noValue') : formatMoney(netCents, currency)}
         </p>
       </div>
+      {vatMoved !== undefined && (
+        <p className="flex items-start gap-1.5 text-sm text-warning">
+          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 wrap-break-word">{vatMoved}</span>
+        </p>
+      )}
       {line.productId === null && (
         <Checkbox
           className="text-sm"

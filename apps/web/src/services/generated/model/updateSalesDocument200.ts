@@ -23,6 +23,7 @@ import type { UpdateSalesDocument200State } from './updateSalesDocument200State.
 import type { UpdateSalesDocument200Status } from './updateSalesDocument200Status.ts';
 import type { UpdateSalesDocument200Totals } from './updateSalesDocument200Totals.ts';
 import type { UpdateSalesDocument200VatBreakdownItem } from './updateSalesDocument200VatBreakdownItem.ts';
+import type { UpdateSalesDocument200VatChangesItem } from './updateSalesDocument200VatChangesItem.ts';
 import type { UpdateSalesDocument200VoidedBy } from './updateSalesDocument200VoidedBy.ts';
 import type { UpdateSalesDocument200WarningsItem } from './updateSalesDocument200WarningsItem.ts';
 
@@ -70,6 +71,7 @@ export type UpdateSalesDocument200 = {
   euro: UpdateSalesDocument200Euro;
   vatBreakdown: UpdateSalesDocument200VatBreakdownItem[];
   warnings: UpdateSalesDocument200WarningsItem[];
+  vatChanges: UpdateSalesDocument200VatChangesItem[];
   problems: UpdateSalesDocument200ProblemsItem[];
   vatPeriod: string | null;
   issuedAt: string | null;

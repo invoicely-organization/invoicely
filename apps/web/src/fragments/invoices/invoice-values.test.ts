@@ -18,6 +18,8 @@ import {
   totalsRowsOf,
   treatmentsFor,
   valuesOf,
+  vatNoticesAfter,
+  vatNoticesShown,
   withCarried,
   type TotalsRow,
 } from './invoice-values';
@@ -171,6 +173,53 @@ describe('the VAT of the lines by the client', () => {
     const offered = treatmentsFor(TREATMENTS, 'bg_company');
     expect(titles(withCarried(offered, TREATMENTS, 'sale_icd_goods'))).toEqual(['20%', '9%', '0%: вътреобщностна доставка на стоки']);
     expect(withCarried(offered, TREATMENTS, 'sale_standard_20')).toEqual(offered);
+  });
+});
+
+describe('the VAT of a written line the api moved after a new counterparty', () => {
+  const RENT = '0193d0a1-0001-7a00-8000-000000000002';
+  // The flat let to Иван Георгиев on the second line, sent with „Алфа Софт“ as the new counterparty: the api answers
+  // that the line is at 20% now.
+  const sent = { ...valuesOf(DRAFT), lines: [{ ...emptyLine(TREATMENT), key: 'a', description: 'Консултация' }, { ...emptyLine(RENT), key: 'b', description: 'Наем на жилище' }] };
+  const answer = { vatChanges: [{ line: 1, from: { vatTreatmentId: RENT, title: 'Освободена: наем на жилище на физическо лице' }, to: { vatTreatmentId: TREATMENT, title: '20%' } }] };
+  const after = sent.lines.map((line) => ({ ...line, vatTreatmentId: TREATMENT }));
+
+  test('is said by the place of the line, from what to what and why', () => {
+    expect(vatNoticesShown(vatNoticesAfter([], sent, answer), after)).toEqual([
+      {
+        key: 'b',
+        text: 'ДДС на ред 2 е сменено от „Освободена: наем на жилище на физическо лице“ на „20%“, защото предишното не е за този контрагент.',
+        mark: 'Сменено от „Освободена: наем на жилище на физическо лице“',
+      },
+    ]);
+  });
+
+  test('an answer that moved nothing says nothing, and takes nothing of what was said before away', () => {
+    expect(vatNoticesAfter([], sent, { vatChanges: [] })).toEqual([]);
+    const said = vatNoticesAfter([], sent, answer);
+    expect(vatNoticesAfter(said, { ...sent, lines: after }, { vatChanges: [] })).toBe(said);
+  });
+
+  test('follows its line: after the line above it is removed it is line 1; after its own line is removed it is over', () => {
+    const said = vatNoticesAfter([], sent, answer);
+    expect(vatNoticesShown(said, after.slice(1)).map((notice) => notice.text)).toEqual([
+      'ДДС на ред 1 е сменено от „Освободена: наем на жилище на физическо лице“ на „20%“, защото предишното не е за този контрагент.',
+    ]);
+    expect(vatNoticesShown(said, after.slice(0, 1))).toEqual([]);
+  });
+
+  test('is over when the person chooses another VAT for the line', () => {
+    const said = vatNoticesAfter([], sent, answer);
+    expect(vatNoticesShown(said, after.map((line) => (line.key === 'b' ? { ...line, vatTreatmentId: '0193d0a1-0001-7a00-8000-000000000003' } : line)))).toEqual([]);
+  });
+
+  test('moved again by another counterparty before it was seen, it is said once: from what the person typed to what it is now', () => {
+    const said = vatNoticesAfter([], sent, answer);
+    const EU = '0193d0a1-0001-7a00-8000-000000000004';
+    const again = vatNoticesAfter(said, { ...sent, lines: after }, { vatChanges: [{ line: 1, from: { vatTreatmentId: TREATMENT, title: '20%' }, to: { vatTreatmentId: EU, title: 'Услуга за фирма от ЕС' } }] });
+    expect(vatNoticesShown(again, after.map((line) => (line.key === 'b' ? { ...line, vatTreatmentId: EU } : line))).map((notice) => notice.text)).toEqual([
+      'ДДС на ред 2 е сменено от „Освободена: наем на жилище на физическо лице“ на „Услуга за фирма от ЕС“, защото предишното не е за този контрагент.',
+    ]);
   });
 });
 
