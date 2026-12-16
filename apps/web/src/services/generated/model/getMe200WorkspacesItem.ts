@@ -11,7 +11,6 @@ export type GetMe200WorkspacesItem = {
   id: string;
   name: string;
   own: boolean;
-  creatorName: string;
   allCompanies: boolean;
   /**
      * @minimum -9007199254740991

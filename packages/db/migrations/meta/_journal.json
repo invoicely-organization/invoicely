@@ -12,22 +12,8 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1797377323237,
+      "when": 1797380413846,
       "tag": "0001_access_without_roles",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1797378391906,
-      "tag": "0002_invitation_companies",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1797379440600,
-      "tag": "0003_member_companies",
       "breakpoints": true
     }
   ]

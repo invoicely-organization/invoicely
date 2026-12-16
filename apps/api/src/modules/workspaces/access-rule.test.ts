@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'vitest';
-import { decide, type InvitationToAccept, NO_CHANGES, type Snapshot, viewOf } from './access-rule.js';
+import {
+  closedInvitation,
+  decide,
+  type InvitationToAccept,
+  memberView,
+  NO_CHANGES,
+  peopleOf,
+  registrationName,
+  type Snapshot,
+  viewOf,
+} from './access-rule.js';
 
 // The people of the prototype (branch prototype/vhod-firmi-i-dostap): Йоан with two companies of his own, Мария with
 // her accounting office (Елена her colleague, Петър her client who sees only his company).
@@ -19,6 +29,7 @@ function yoansWorkspace(actor: { userId: string; email: string }, hasOwnWorkspac
     members: [{ ...yoan, scope: 'all' }],
     companyIds: ['c-futurex', 'c-dimi'],
     invitations: [],
+    updatedBy: { userId: 'yoan', fullName: 'Йоан Димитров' },
     now: NOW,
   };
 }
@@ -37,6 +48,8 @@ function mariasWorkspace(actor: { userId: string; email: string }, hasOwnWorkspa
     invitations: [
       { id: 'inv-georgi', email: georgi.email, scope: ['c-alenmak'], createdBy: 'maria', expiresAt: INVITATION_EXPIRES },
     ],
+    // Мария renamed it to „Счетоводна кантора Петрова“.
+    updatedBy: { userId: 'maria', fullName: 'Мария Петрова' },
     now: NOW,
   };
 }
@@ -143,6 +156,22 @@ describe('the access rule: invitations', () => {
     });
   });
 
+  test('the card of a link refuses a cancelled, used or expired invitation with the text of its acceptance', () => {
+    expect(closedInvitation(invitationOfYoan(), NOW)).toBeNull();
+    expect(closedInvitation(invitationOfYoan({ cancelledAt: NOW, acceptedAt: NOW, expiresAt: NOW }), NOW)).toEqual({
+      code: 'INVITATION_UNAVAILABLE',
+      message: 'Поканата е отменена',
+    });
+    expect(closedInvitation(invitationOfYoan({ acceptedAt: NOW, expiresAt: NOW }), NOW)).toEqual({
+      code: 'INVITATION_UNAVAILABLE',
+      message: 'Поканата вече е използвана',
+    });
+    expect(closedInvitation(invitationOfYoan({ expiresAt: NOW }), NOW)).toEqual({
+      code: 'INVITATION_UNAVAILABLE',
+      message: 'Поканата е изтекла. Поискай нова.',
+    });
+  });
+
   test('a member who opens an invitation to his own workspace is refused', () => {
     expect(decide(mariasWorkspace(elena), { kind: 'accept', invitation: invitationOfYoan({ email: elena.email }) })).toEqual({
       ok: false,
@@ -161,7 +190,7 @@ describe('the access rule: invitations', () => {
 });
 
 describe('the access rule: members', () => {
-  test('a removed member loses every access in the workspace, and his pending invitations are cancelled', () => {
+  test('a removed member loses every access in the workspace; the invitations he made stay', () => {
     expect(decide(mariasWorkspace(elena), { kind: 'removeMember', userId: 'maria' })).toEqual({
       ok: true,
       changes: {
@@ -173,7 +202,6 @@ describe('the access rule: members', () => {
           { userId: 'maria', companyId: 'c-stroy' },
           { userId: 'maria', companyId: 'c-alenmak' },
         ],
-        cancelInvitations: ['inv-georgi'],
       },
     });
     expect(decide(mariasWorkspace(maria), { kind: 'removeMember', userId: 'petar' })).toEqual({
@@ -286,6 +314,26 @@ describe('the access rule: the companies of a member', () => {
       changes: { updateMembers: [{ userId: 'maria', allCompanies: false }] },
     });
   });
+  test('the member after a change of his companies: as the manager sees him, or himself once he left all companies', () => {
+    expect(memberView(withScope(mariasWorkspace(maria), 'petar', 'all'), 'petar')).toEqual({
+      ...petar,
+      scope: 'all',
+      isSelf: false,
+      canRemove: true,
+      canRemoveAllCompanies: true,
+    });
+    // Мария left „всички фирми“ herself: she may change nothing more in the workspace.
+    expect(memberView(withScope(mariasWorkspace(maria), 'maria', ['c-roza']), 'maria')).toEqual({
+      ...maria,
+      scope: ['c-roza'],
+      isSelf: true,
+      canRemove: false,
+      canRemoveAllCompanies: false,
+    });
+    // Петър sees no other member.
+    expect(memberView(mariasWorkspace(petar), 'elena')).toBeUndefined();
+  });
+
   test('a member with chosen companies changes nobody\'s companies, not even his own', () => {
     const notManager = {
       ok: false,
@@ -371,7 +419,13 @@ describe('the access rule: what a user sees of the workspace', () => {
         { ...petar, scope: ['c-stroy'], isSelf: false, canRemove: true, canRemoveAllCompanies: true },
       ],
       invitations: [{ id: 'inv-georgi', email: georgi.email, scope: ['c-alenmak'], expiresAt: INVITATION_EXPIRES }],
+      updatedBy: { userId: 'maria', fullName: 'Мария Петрова' },
     });
+  });
+
+  test('who changed the workspace last is seen only by a member with all companies', () => {
+    expect(viewOf(mariasWorkspace(elena))).toMatchObject({ updatedBy: { userId: 'maria', fullName: 'Мария Петрова' } });
+    expect(viewOf(mariasWorkspace(petar))).not.toHaveProperty('updatedBy');
   });
 
   test('the box „Всички фирми“ of the last member with all companies is locked', () => {
@@ -387,10 +441,26 @@ describe('the access rule: what a user sees of the workspace', () => {
   });
 
   test('a member with chosen companies is refused the members, the invitations and the accesses', () => {
-    expect(decide(mariasWorkspace(petar), { kind: 'readPeople' })).toEqual({
+    expect(peopleOf(mariasWorkspace(petar))).toEqual({
       ok: false,
       refusal: { code: 'FORBIDDEN', message: 'Само член с „всички фирми“ управлява пространството.' },
     });
-    expect(decide(mariasWorkspace(elena), { kind: 'readPeople' })).toEqual({ ok: true, changes: NO_CHANGES });
+    expect(peopleOf(mariasWorkspace(elena))).toEqual({ ok: true, view: viewOf(mariasWorkspace(elena)) });
+  });
+});
+
+describe('the access rule: a new user', () => {
+  test('a new user gets the name of his registration, trimmed, also as the name of his own workspace', () => {
+    expect(registrationName('  Ива Николова ')).toEqual({ ok: true, name: 'Ива Николова' });
+    expect(registrationName('Я'.repeat(250))).toEqual({ ok: true, name: 'Я'.repeat(200) });
+  });
+
+  test('without a name the user is not created: his email is never his name', () => {
+    const refusal = {
+      ok: false,
+      refusal: { code: 'FULL_NAME_MISSING', message: 'Профилът ти няма име. Регистрирай се отново с името си.' },
+    };
+    expect(registrationName(null)).toEqual(refusal);
+    expect(registrationName('   ')).toEqual(refusal);
   });
 });

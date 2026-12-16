@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@invoicely/shared';
+import { type ErrorCode, WORKSPACE_NAME_MAX } from '@invoicely/shared';
 
 // The access rule of a workspace (ADR-0002, ADR-0005): every decision on who may do what in a workspace, and what it
 // changes. A pure function, without the database and without Nest: WorkspacesService loads the snapshot in the
@@ -6,6 +6,20 @@ import type { ErrorCode } from '@invoicely/shared';
 
 // „all“: every company of the workspace, also the future ones, and managing the workspace. Otherwise the chosen ones.
 export type Scope = 'all' | readonly string[];
+
+// The scope as the contract and the database have it: `allCompanies`, else the chosen `companyIds` (empty with all).
+export interface ScopeFields {
+  readonly allCompanies: boolean;
+  readonly companyIds: readonly string[];
+}
+
+export function scopeOf({ allCompanies, companyIds }: ScopeFields): Scope {
+  return allCompanies ? 'all' : companyIds;
+}
+
+export function scopeFields(scope: Scope): { allCompanies: boolean; companyIds: string[] } {
+  return scope === 'all' ? { allCompanies: true, companyIds: [] } : { allCompanies: false, companyIds: [...scope] };
+}
 
 export interface SnapshotMember {
   readonly userId: string;
@@ -33,6 +47,9 @@ export interface Snapshot {
   readonly members: readonly SnapshotMember[];
   readonly companyIds: readonly string[];
   readonly invitations: readonly SnapshotInvitation[];
+  // Who changed the workspace last (renamed it), or created it; null for one who does not see the workspace yet (the
+  // invitee before he accepts).
+  readonly updatedBy: PersonWithAccess | null;
   readonly now: Date;
 }
 
@@ -55,9 +72,7 @@ export type AccessAction =
   // The companies of a member, his own too: „all“, or the chosen ones (none: a member without companies).
   | { readonly kind: 'changeCompanies'; readonly userId: string; readonly scope: Scope }
   | { readonly kind: 'createCompany'; readonly companyId: string }
-  | { readonly kind: 'rename' }
-  // Reading the members, the invitations and the accesses of the workspace.
-  | { readonly kind: 'readPeople' };
+  | { readonly kind: 'rename' };
 
 export interface CompanyAccess {
   readonly userId: string;
@@ -116,6 +131,7 @@ export const ACCESS_TEXTS = {
   notYourself: 'Не можеш да премахнеш себе си от пространството.',
   noCompanyChosen: 'Избери поне една фирма.',
   noSuchCompany: 'Няма такава фирма в пространството.',
+  noName: 'Профилът ти няма име. Регистрирай се отново с името си.',
 } as const;
 
 function refuse(code: ErrorCode, message: string): Decision {
@@ -131,10 +147,10 @@ function memberOf(snapshot: Snapshot, userId: string): SnapshotMember | undefine
 }
 
 // A member with all companies manages the workspace: invites, cancels, removes, creates companies, renames (ADR-0002).
-function notManaging(snapshot: Snapshot): Decision | null {
+function notManaging(snapshot: Snapshot): Refusal | null {
   const actor = memberOf(snapshot, snapshot.actor.userId);
-  if (actor === undefined) return refuse('FORBIDDEN', ACCESS_TEXTS.notMember);
-  return actor.scope === 'all' ? null : refuse('FORBIDDEN', ACCESS_TEXTS.notManager);
+  if (actor === undefined) return { code: 'FORBIDDEN', message: ACCESS_TEXTS.notMember };
+  return actor.scope === 'all' ? null : { code: 'FORBIDDEN', message: ACCESS_TEXTS.notManager };
 }
 
 // Whether the workspace keeps at least one member with all companies without this one.
@@ -157,10 +173,24 @@ function outside(snapshot: Snapshot, companyIds: readonly string[]): boolean {
   return !companyIds.every((id) => snapshot.companyIds.includes(id));
 }
 
+// Why an invitation can no longer be accepted (cancelled, used, expired), or null while it is open: for its acceptance
+// and for the card of its link.
+export function closedInvitation(
+  invitation: Pick<InvitationToAccept, 'expiresAt' | 'acceptedAt' | 'cancelledAt'>,
+  now: Date,
+): Refusal | null {
+  if (invitation.cancelledAt !== null) return { code: 'INVITATION_UNAVAILABLE', message: ACCESS_TEXTS.cancelled };
+  if (invitation.acceptedAt !== null) return { code: 'INVITATION_UNAVAILABLE', message: ACCESS_TEXTS.used };
+  if (now.getTime() >= invitation.expiresAt.getTime()) {
+    return { code: 'INVITATION_UNAVAILABLE', message: ACCESS_TEXTS.expired };
+  }
+  return null;
+}
+
 export function decide(snapshot: Snapshot, action: AccessAction): Decision {
   if (action.kind !== 'accept') {
     const refusal = notManaging(snapshot);
-    if (refusal !== null) return refusal;
+    if (refusal !== null) return { ok: false, refusal };
   }
   switch (action.kind) {
     case 'invite':
@@ -176,11 +206,8 @@ export function decide(snapshot: Snapshot, action: AccessAction): Decision {
       const { invitation } = action;
       const userId = snapshot.actor.userId;
       if (!sameEmail(invitation.email, snapshot.actor.email)) return refuse('FORBIDDEN', ACCESS_TEXTS.otherEmail);
-      if (invitation.cancelledAt !== null) return refuse('INVITATION_UNAVAILABLE', ACCESS_TEXTS.cancelled);
-      if (invitation.acceptedAt !== null) return refuse('INVITATION_UNAVAILABLE', ACCESS_TEXTS.used);
-      if (snapshot.now.getTime() >= invitation.expiresAt.getTime()) {
-        return refuse('INVITATION_UNAVAILABLE', ACCESS_TEXTS.expired);
-      }
+      const closed = closedInvitation(invitation, snapshot.now);
+      if (closed !== null) return { ok: false, refusal: closed };
       if (memberOf(snapshot, userId) !== undefined) return refuse('ALREADY_MEMBER', ACCESS_TEXTS.youAreMember);
       return changes({
         addMembers: [{ userId, allCompanies: invitation.scope === 'all' }],
@@ -203,8 +230,6 @@ export function decide(snapshot: Snapshot, action: AccessAction): Decision {
       return changes({
         removeMembers: [target.userId],
         revoke: companiesOf(snapshot, target.scope).map((companyId) => ({ userId: target.userId, companyId })),
-        // A removed member leaves no open link of his own behind.
-        cancelInvitations: snapshot.invitations.filter((i) => i.createdBy === target.userId).map((i) => i.id),
       });
     }
     case 'changeCompanies': {
@@ -239,9 +264,18 @@ export function decide(snapshot: Snapshot, action: AccessAction): Decision {
           .map((m) => ({ userId: m.userId, companyId: action.companyId, grantedBy: snapshot.actor.userId })),
       });
     case 'rename':
-    case 'readPeople':
       return changes({});
   }
+}
+
+// The name of a new user, from his registration (user_metadata.full_name): his name and the name of his own workspace.
+// Without one he is not created; his email is never his name, because others see the name.
+export function registrationName(
+  fullName: string | null,
+): { readonly ok: true; readonly name: string } | { readonly ok: false; readonly refusal: Refusal } {
+  const name = fullName?.trim() ?? '';
+  if (name === '') return { ok: false, refusal: { code: 'FULL_NAME_MISSING', message: ACCESS_TEXTS.noName } };
+  return { ok: true, name: name.slice(0, WORKSPACE_NAME_MAX) };
 }
 
 // What a user sees of the workspace. The api answers only this, never rows of the database. ---------------------
@@ -267,43 +301,74 @@ export interface ViewMember extends SnapshotMember {
 
 export type ViewInvitation = Omit<SnapshotInvitation, 'createdBy'>;
 
-// A member with all companies sees every company, member and pending invitation. Another one sees only his companies
-// and the people with an access to them: not the other members, the invitations, the other companies or their number.
-export type WorkspaceViewOfUser =
-  | {
-      readonly manages: true;
-      readonly companies: readonly CompanyPeople[];
-      readonly members: readonly ViewMember[];
-      readonly invitations: readonly ViewInvitation[];
-    }
-  | { readonly manages: false; readonly companies: readonly CompanyPeople[] };
+// A member with all companies sees every company, member and pending invitation, and who changed the workspace last.
+// Another one sees only his companies and the people with an access to them: not the other members, the invitations,
+// the other companies or their number, nor who changed the workspace.
+export interface ManagerView {
+  readonly manages: true;
+  readonly companies: readonly CompanyPeople[];
+  readonly members: readonly ViewMember[];
+  readonly invitations: readonly ViewInvitation[];
+  readonly updatedBy: PersonWithAccess | null;
+}
+
+export type WorkspaceViewOfUser = ManagerView | { readonly manages: false; readonly companies: readonly CompanyPeople[] };
 
 function reaches(scope: Scope, companyId: string): boolean {
   return scope === 'all' || scope.includes(companyId);
 }
 
-export function viewOf(snapshot: Snapshot): WorkspaceViewOfUser {
-  const actor = memberOf(snapshot, snapshot.actor.userId);
-  if (actor === undefined) return { manages: false, companies: [] };
-  const companyIds = actor.scope === 'all' ? snapshot.companyIds : actor.scope;
-  const companies = companyIds.map((companyId) => ({
+function viewMember(snapshot: Snapshot, m: SnapshotMember): ViewMember {
+  return {
+    ...m,
+    isSelf: m.userId === snapshot.actor.userId,
+    canRemove: decide(snapshot, { kind: 'removeMember', userId: m.userId }).ok,
+    canRemoveAllCompanies: decide(snapshot, { kind: 'changeCompanies', userId: m.userId, scope: [] }).ok,
+  };
+}
+
+// The companies the user sees, each with the people who have an access to it.
+function companiesSeen(snapshot: Snapshot, companyIds: readonly string[]): CompanyPeople[] {
+  return companyIds.map((companyId) => ({
     companyId,
     people: snapshot.members
       .filter((m) => reaches(m.scope, companyId))
       .map((m) => ({ userId: m.userId, fullName: m.fullName })),
   }));
-  if (actor.scope !== 'all') return { manages: false, companies };
+}
+
+function managerView(snapshot: Snapshot): ManagerView {
   return {
     manages: true,
-    companies,
-    members: snapshot.members.map((m) => ({
-      ...m,
-      isSelf: m.userId === actor.userId,
-      canRemove: decide(snapshot, { kind: 'removeMember', userId: m.userId }).ok,
-      canRemoveAllCompanies: decide(snapshot, { kind: 'changeCompanies', userId: m.userId, scope: [] }).ok,
-    })),
+    companies: companiesSeen(snapshot, snapshot.companyIds),
+    members: snapshot.members.map((m) => viewMember(snapshot, m)),
     invitations: snapshot.invitations
       .filter((i) => snapshot.now.getTime() < i.expiresAt.getTime())
       .map((i) => ({ id: i.id, email: i.email, scope: i.scope, expiresAt: i.expiresAt })),
+    updatedBy: snapshot.updatedBy,
   };
+}
+
+export function viewOf(snapshot: Snapshot): WorkspaceViewOfUser {
+  const actor = memberOf(snapshot, snapshot.actor.userId);
+  if (actor === undefined) return { manages: false, companies: [] };
+  if (actor.scope !== 'all') return { manages: false, companies: companiesSeen(snapshot, actor.scope) };
+  return managerView(snapshot);
+}
+
+// The members, the pending invitations and the accesses of the workspace: only for a member with all companies.
+export function peopleOf(
+  snapshot: Snapshot,
+): { readonly ok: true; readonly view: ManagerView } | { readonly ok: false; readonly refusal: Refusal } {
+  const refusal = notManaging(snapshot);
+  return refusal === null ? { ok: true, view: managerView(snapshot) } : { ok: false, refusal };
+}
+
+// A member as the user sees him, with what the rule lets the user do to him: for a member with all companies any
+// member, for another one only himself (after he left all companies himself, he may change nothing more).
+export function memberView(snapshot: Snapshot, userId: string): ViewMember | undefined {
+  const target = memberOf(snapshot, userId);
+  if (target === undefined) return undefined;
+  if (userId !== snapshot.actor.userId && memberOf(snapshot, snapshot.actor.userId)?.scope !== 'all') return undefined;
+  return viewMember(snapshot, target);
 }
