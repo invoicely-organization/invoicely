@@ -3,7 +3,7 @@ import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
 import { queryClient } from '../../services/query-client';
 import { changeSalesDocument, salesDocumentKeys, type SalesDocument } from '../../services/sales-documents';
-import { changeOf, emptyLine, paddedNumber, valuesOf, type DraftLineValues, type DraftValues } from './invoice-values';
+import { changeOf, emptyLine, valuesOf, type DraftLineValues, type DraftValues } from './invoice-values';
 
 // A draft in the panel keeps itself: there is no „Запази“. What is typed is held here and sent to the api a moment
 // after the last key (one request at a time, each with the version of the answer before it); a new counterparty and a
@@ -59,7 +59,7 @@ export interface Draft {
   /** A new counterparty is kept at once: the api moves the VAT of the lines after it. */
   readonly setCounterparty: (counterpartyId: string) => void;
   readonly setNumber: (text: string) => void;
-  /** The field of the number is left: a number typed short becomes its ten digits and is kept at once. */
+  /** The field of the number is left: the number is kept at once, as it is typed. */
   readonly commitNumber: () => void;
   /** The person saw the warning and takes the number that fills a gap: it is kept at once. */
   readonly takeGap: () => void;
@@ -142,6 +142,8 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
       setFailed(null);
       const asked = sent.number.trim();
       const fillsGap = answer.warnings.find((warning) => warning.code === 'NUMBER_FILLS_GAP');
+      // The number went with this change and was not refused: what the api said of it before is over.
+      if (asked !== s.refusedNumber) setNumberError(null);
       if (asked === answer.number) {
         s.refusedNumber = null;
         s.gapNumber = null;
@@ -227,7 +229,12 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
     numberError,
     gap,
     changedMeanwhile,
-    change: (changes) => edit({ ...s.values, ...changes }, 'soon'),
+    change: (changes) => {
+      // A number refused for the order of the dates is asked again with the new date of issue: the answer says what
+      // holds now (taken, a gap to confirm, or refused again).
+      if (changes.issueDate !== undefined && changes.issueDate !== s.values.issueDate) s.refusedNumber = null;
+      edit({ ...s.values, ...changes }, 'soon');
+    },
     changeLine: (index, line) => edit({ ...s.values, lines: s.values.lines.map((old, i) => (i === index ? line : old)) }, 'soon'),
     addLine: (vatTreatmentId) => edit({ ...s.values, lines: [...s.values.lines, emptyLine(vatTreatmentId)] }, 'soon'),
     removeLine: (index) => edit({ ...s.values, lines: s.values.lines.filter((_line, i) => i !== index) }, 'now'),
@@ -239,7 +246,8 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
     },
     commitNumber: () => {
       // An emptied field is the number the draft has.
-      const number = paddedNumber(numberText) || s.saved.number;
+      // The number goes as it is typed: one that is not ten digits is refused by the api, never made ten here.
+      const number = numberText.trim() || s.saved.number;
       setNumberText(number);
       s.refusedNumber = null;
       s.gapNumber = null;

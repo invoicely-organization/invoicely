@@ -138,7 +138,7 @@ export function changeNumber(change: {
   const isGap = change.sequence === 'invoice' && back && Number(number) > Math.min(...taken);
   return {
     ok: true,
-    warning: isGap ? { code: 'NUMBER_FILLS_GAP', message: `Номер ${number} е пропуснат. Фактурата ще го запълни.` } : null,
+    warning: isGap ? { code: 'NUMBER_FILLS_GAP', message: `Номер ${number} е пропуснат. Документът ще го запълни.` } : null,
   };
 }
 

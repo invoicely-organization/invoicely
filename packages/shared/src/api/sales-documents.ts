@@ -70,7 +70,7 @@ export const SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE = 'Документът е 
 export const NO_SUCH_COUNTERPARTY_MESSAGE = 'Няма такъв контрагент';
 export const NO_SUCH_BANK_ACCOUNT_MESSAGE = 'Няма такава банкова сметка';
 export const NO_SUCH_PRODUCT_MESSAGE = 'Няма такъв активен продукт';
-export const VAT_TREATMENT_NOT_ALLOWED_MESSAGE = 'Това ДДС третиране не е за фактура на тази дата';
+export const VAT_TREATMENT_NOT_ALLOWED_MESSAGE = 'Това ДДС третиране не е за документ на тази дата';
 
 /** "2026-11-30" as a message and a printed document show it: "30.11.2026". */
 export function bgDate(date: string): string {
@@ -78,9 +78,9 @@ export function bgDate(date: string): string {
   return `${day}.${month}.${year}`;
 }
 
-// 409 ALREADY_ISSUED: "Фактурата вече е издадена с № 0000000152".
+// 409 ALREADY_ISSUED: "Документът вече е издаден с № 0000000152".
 export function alreadyIssuedMessage(number: string): string {
-  return `Фактурата вече е издадена с № ${number}`;
+  return `Документът вече е издаден с № ${number}`;
 }
 
 // 422 NOT_READY_TO_ISSUE: „Издай“ of a draft with something remaining; `details.problems` says what.
@@ -107,14 +107,14 @@ function wordsOf(fields: readonly InvoicePartyField[]): string {
   return fields.map((field) => INVOICE_PARTY_FIELD_WORDS[field]).join(', ');
 }
 
-// What remains before „Издай“: "На контрагента липсват данни за фактура: улица, град".
+// What remains before „Издай“: "На контрагента липсват данни за документа: улица, град".
 export function counterpartyDataMissingMessage(fields: readonly InvoicePartyField[]): string {
-  return `На контрагента липсват данни за фактура: ${wordsOf(fields)}`;
+  return `На контрагента липсват данни за документа: ${wordsOf(fields)}`;
 }
 
-// What remains before „Издай“: "На фирмата липсват данни за фактура: град, пощенски код".
+// What remains before „Издай“: "На фирмата липсват данни за документа: град, пощенски код".
 export function issuerDataMissingMessage(fields: readonly InvoicePartyField[]): string {
-  return `На фирмата липсват данни за фактура: ${wordsOf(fields)}`;
+  return `На фирмата липсват данни за документа: ${wordsOf(fields)}`;
 }
 
 /** The address of a side on one line: "ул. Тестова 5, 1000 София"; null when it has neither a street nor a city. */

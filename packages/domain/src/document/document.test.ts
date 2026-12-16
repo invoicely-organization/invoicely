@@ -241,7 +241,7 @@ describe('a change of the number', () => {
     const answer = change('0000000108', '2026-12-05');
     expect(answer.ok && answer.draft.number).toBe('0000000111');
     expect(answer.ok && answer.draft.issueDate).toBe('2026-12-05');
-    expect(answer.ok && answer.warnings).toEqual([{ code: 'NUMBER_FILLS_GAP', message: 'Номер 0000000108 е пропуснат. Фактурата ще го запълни.' }]);
+    expect(answer.ok && answer.warnings).toEqual([{ code: 'NUMBER_FILLS_GAP', message: 'Номер 0000000108 е пропуснат. Документът ще го запълни.' }]);
   });
 
   test('after the person confirms, the gap 108 is taken', () => {
@@ -300,12 +300,12 @@ describe('a change of the lines', () => {
 
   test('a VAT the document may not carry on its date is refused on the field of its line', () => {
     const answer = decide(snapshot(), { type: 'change', fields: fieldsOf(draft(), { lines: [line(), line({ vatTreatmentId: 'id-self_supply_goods' })] }), counterparty: ALFA });
-    expect(!answer.ok && answer.fields).toEqual([{ path: 'lines.1.vatTreatmentId', code: 'NOT_ALLOWED', message: 'Това ДДС третиране не е за фактура на тази дата' }]);
+    expect(!answer.ok && answer.fields).toEqual([{ path: 'lines.1.vatTreatmentId', code: 'NOT_ALLOWED', message: 'Това ДДС третиране не е за документ на тази дата' }]);
   });
 
   test('an issued document is not changed', () => {
     const answer = decide(snapshot({ document: draft({ status: 'issued', number: '0000000110' }) }), { type: 'change', fields: fieldsOf(draft()), counterparty: ALFA });
-    expect(answer).toEqual({ ok: false, code: 'ALREADY_ISSUED', message: 'Фактурата вече е издадена с № 0000000110' });
+    expect(answer).toEqual({ ok: false, code: 'ALREADY_ISSUED', message: 'Документът вече е издаден с № 0000000110' });
   });
 });
 
@@ -358,18 +358,18 @@ describe('what remains before „Издай“', () => {
 
   test('a treatment the document may not carry on its date', () => {
     const lines = [line({ vatTreatmentId: 'id-of-last-year' })];
-    expect(remaining({ document: draft({ lines }) })).toEqual([{ field: 'line-0', text: 'Ред 1: това ДДС не е за фактура на тази дата.' }]);
+    expect(remaining({ document: draft({ lines }) })).toEqual([{ field: 'line-0', text: 'Ред 1: това ДДС не е за документ на тази дата.' }]);
   });
 
   test('a counterparty without an address', () => {
     expect(remaining({ counterparty: { ...ALFA, street: null, city: ' ' } })).toEqual([
-      { field: 'counterparty', text: 'На контрагента липсват данни за фактура: улица, град.' },
+      { field: 'counterparty', text: 'На контрагента липсват данни за документа: улица, град.' },
     ]);
   });
 
   test('the company lacks data the document carries', () => {
     expect(remaining({ issuer: { ...FUTUREX, postalCode: null, vatNumber: null } })).toEqual([
-      { field: 'issuer', text: 'На фирмата липсват данни за фактура: пощенски код, ДДС номер.' },
+      { field: 'issuer', text: 'На фирмата липсват данни за документа: пощенски код, ДДС номер.' },
     ]);
   });
 
@@ -550,7 +550,7 @@ describe('„Изтрий“', () => {
   });
 
   test('an issued document and a void one are never removed', () => {
-    expect(decide(snapshot({ document: draft({ status: 'issued' }) }), { type: 'remove' })).toEqual({ ok: false, code: 'ALREADY_ISSUED', message: 'Фактурата вече е издадена с № 0000000111' });
+    expect(decide(snapshot({ document: draft({ status: 'issued' }) }), { type: 'remove' })).toEqual({ ok: false, code: 'ALREADY_ISSUED', message: 'Документът вече е издаден с № 0000000111' });
     expect(decide(snapshot({ document: draft({ status: 'void' }) }), { type: 'remove' })).toEqual({ ok: false, code: 'ALREADY_ISSUED', message: 'Документът е анулиран и не се променя' });
   });
 });

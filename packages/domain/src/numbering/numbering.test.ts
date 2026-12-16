@@ -78,7 +78,7 @@ describe('the number of a draft is changed forward, or back into a gap', () => {
   test('back into the gap 24, with a date between the dates of 23 and 25, it is taken with the warning that it fills a gap', () => {
     expect(changeNumber({ sequence: 'invoice', number: '0000000024', issueDate: '2026-11-12', others: OTHERS })).toEqual({
       ok: true,
-      warning: { code: 'NUMBER_FILLS_GAP', message: 'Номер 0000000024 е пропуснат. Фактурата ще го запълни.' },
+      warning: { code: 'NUMBER_FILLS_GAP', message: 'Номер 0000000024 е пропуснат. Документът ще го запълни.' },
     });
   });
 

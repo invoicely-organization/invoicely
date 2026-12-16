@@ -114,12 +114,6 @@ export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumbe
   };
 }
 
-/** A number typed short as its ten digits: „4311“ is „0000004311“. A text that is not digits stays; the api refuses it. */
-export function paddedNumber(text: string): string {
-  const typed = text.trim();
-  return /^\d{1,10}$/.test(typed) ? typed.padStart(10, '0') : typed;
-}
-
 /** A line takes its name and its unit from the product chosen for it („Продуктът е име и мярка“); its price stays. */
 export function lineWithProduct(line: DraftLineValues, product: { readonly id: string; readonly name: string; readonly unitCode: UnitCode }): DraftLineValues {
   return { ...line, productId: product.id, description: product.name, unitCode: product.unitCode };
@@ -210,6 +204,18 @@ const KIND_MARKS: Readonly<Record<string, TextKey>> = {
 /** The name of the kind of a sales document: „Фактура“, „Кредитно известие“, „Дебитно известие“, „Проформа“. */
 export function salesKindName(kind: string): string {
   return t(KIND_NAMES[kind] ?? 'sales.kind.other');
+}
+
+const ISSUED_TOASTS: Readonly<Record<string, TextKey>> = {
+  invoice: 'invoices.issuedToast.invoice',
+  credit_note: 'invoices.issuedToast.credit_note',
+  debit_note: 'invoices.issuedToast.debit_note',
+  proforma: 'invoices.issuedToast.proforma',
+};
+
+/** What „Издай“ says when it is done, by the kind of the document: „Кредитно известие 0000000113 е издадено“. */
+export function issuedToast(document: { readonly kind: string; readonly number: string }): string {
+  return t(ISSUED_TOASTS[document.kind] ?? 'invoices.issuedToast.other', { number: document.number });
 }
 
 /** The mark after the number of a document that is not an invoice: „КИ“, „ДИ“, „ПФ“; null for an invoice. */

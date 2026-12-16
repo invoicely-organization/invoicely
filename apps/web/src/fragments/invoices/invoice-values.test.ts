@@ -8,9 +8,9 @@ import {
   emptyLine,
   formatFxRate,
   groundsOf,
+  issuedToast,
   lineWithProduct,
   lineWithText,
-  paddedNumber,
   salesKindMark,
   salesStateBadge,
   shortNumber,
@@ -109,11 +109,15 @@ describe('a draft in the panel', () => {
     expect(change).toMatchObject({ issueDate: '2026-12-16', dueDate: null, orderReference: 'PO-4471' });
   });
 
-  test('a number typed short is the ten digits of it: „4311“ is „0000004311“; a text that is not digits stays', () => {
-    expect(paddedNumber(' 4311 ')).toBe('0000004311');
-    expect(paddedNumber('0000000112')).toBe('0000000112');
-    expect(paddedNumber('43а')).toBe('43а');
-    expect(paddedNumber('')).toBe('');
+  test('a number goes as it is typed, without the spaces around it: „123“ is not made ten digits, the api refuses it', () => {
+    expect(changeOf({ ...valuesOf(DRAFT), number: ' 123 ' }, DRAFT, null).number).toBe('123');
+  });
+
+  test('the toast of „Издай“ names the kind of the document, in its gender', () => {
+    expect(issuedToast({ kind: 'invoice', number: '0000000112' })).toBe('Фактура 0000000112 е издадена');
+    expect(issuedToast({ kind: 'credit_note', number: '0000000113' })).toBe('Кредитно известие 0000000113 е издадено');
+    expect(issuedToast({ kind: 'debit_note', number: '0000000114' })).toBe('Дебитно известие 0000000114 е издадено');
+    expect(issuedToast({ kind: 'proforma', number: '0000000022' })).toBe('Проформа 0000000022 е издадена');
   });
 });
 

@@ -482,7 +482,7 @@ function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Pro
     if (isBlank(line.description)) say('какво се продава?');
     if (line.unitPrice === null) say('липсва цена.');
     if (!/[1-9]/.test(line.quantity)) say('количеството е над нула.');
-    if (!byId.has(line.vatTreatmentId)) say('това ДДС не е за фактура на тази дата.');
+    if (!byId.has(line.vatTreatmentId)) say('това ДДС не е за документ на тази дата.');
     for (const problem of ofTreatments.filter((found) => found.line === index)) {
       say(problem.code === 'VAT_NUMBER_REQUIRED' ? `„${problem.treatment.title}“ иска ДДС номер на контрагента.` : `„${problem.treatment.title}“ не е за този вид контрагент.`);
     }

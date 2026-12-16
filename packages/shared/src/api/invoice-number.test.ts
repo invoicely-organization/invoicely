@@ -96,7 +96,7 @@ describe('the number in an answer', () => {
   });
 
   test('a number that fills a gap and is not confirmed yet comes with a warning', () => {
-    const warning = { code: 'NUMBER_FILLS_GAP', message: 'Номер 0000000024 е пропуснат. Фактурата ще го запълни.' };
+    const warning = { code: 'NUMBER_FILLS_GAP', message: 'Номер 0000000024 е пропуснат. Документът ще го запълни.' };
     expect(invoiceWarningSchema.parse(warning)).toEqual(warning);
   });
 });
