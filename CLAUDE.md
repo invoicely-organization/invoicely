@@ -75,6 +75,9 @@ pnpm monorepo, strict TypeScript, Node 22.
 
 - `pnpm install`, `pnpm dev` (web on :5173, api on :3000), `pnpm build`
 - `pnpm typecheck`, `pnpm lint` (ESLint + dependency-cruiser), `pnpm test` (Vitest)
+- The tests that issue the sample sales documents into a real database run only with `TEST_MIGRATIONS_DATABASE_URL`
+  and `TEST_DATABASE_URL` of an empty test Postgres (README "Локално пускане"); without them `pnpm test` skips them.
+  CI gives them a Postgres and fails without it.
 - `pnpm contract:build` after changing an API route or schema in `packages/shared`; `pnpm contract:check` fails when the
   generated client is stale.
 

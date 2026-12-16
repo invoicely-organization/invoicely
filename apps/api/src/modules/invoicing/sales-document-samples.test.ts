@@ -5,12 +5,15 @@
 //   the UBL file: it passes the UBL 2.1 schema and the rules of EN 16931, and its sums are the ones of the document.
 // The treatments are read from the migrations, so a rate, a category or a ground changed there is checked too. The
 // sums of every sample are written by hand, never worked out here.
-import { createHash } from 'node:crypto';
+// With a test database (the end of the file) every sample is also issued through the api, and what the database then
+// keeps, and the PDF and the UBL file the api makes of it, pass the same checks.
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { XMLParser } from 'fast-xml-parser';
 import { PDFParse } from 'pdf-parse';
+import { Client } from 'pg';
 // @ts-expect-error -- saxon-js ships no types; what is used of it is typed below
 import SaxonJS from 'saxon-js';
 import { validateXML } from 'xmllint-wasm';
@@ -18,10 +21,33 @@ import { owedEurCents } from '@invoicely/domain/register';
 import { type SheetLine, documentSheet, voidedNumberSheet, voidingProtocol } from '@invoicely/domain/sheet';
 import { ublOf } from '@invoicely/domain/ubl';
 import { invoiceEuroTotals, invoiceTotals } from '@invoicely/domain/vat';
-import type { DocumentSheet, UnitCode } from '@invoicely/shared';
-import { describe, expect, test } from 'vitest';
+import {
+  type DocumentSheet,
+  type SalesDocument,
+  type UnitCode,
+  createBankAccountSchema,
+  createCompanySchema,
+  createCounterpartySchema,
+  createSalesDocumentSchema,
+  issueSalesDocumentSchema,
+  updateSalesDocumentSchema,
+  voidSalesDocumentSchema,
+} from '@invoicely/shared';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import type { AuthUser } from '../../common/auth/index.ts';
+import { Clock } from '../../common/clock/index.ts';
+import { Database, runMigrations } from '../../common/db/index.ts';
+import { Jobs } from '../../common/jobs/index.ts';
+import { ViesClient } from '../../common/registry/index.ts';
+import { BankAccountsService, CompaniesService } from '../companies/index.ts';
+import { CounterpartiesService } from '../counterparties/index.ts';
+import { DocumentsService, IssuedDocumentsService } from '../documents/index.ts';
+import { FilesService } from '../files/index.ts';
+import { FxService } from '../fx/index.ts';
+import { WorkspacesService } from '../workspaces/index.ts';
 import { renderDocumentPdf, renderVoidingProtocolPdf } from './document-pdf.ts';
 import { type IssuedDocumentRecord, type TreatmentOfDocument, type UblRecord, type VatTotalRecord, partyOf, partySnapshotSchema, sheetDocumentOf, ublDocumentOf, vatBreakdownOf } from './invoice-snapshots.ts';
+import { SalesDocumentsService } from './sales-documents.service.ts';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The VAT treatments of a sale, as the reference table keeps them: the newest version of each code in the migrations.
@@ -55,6 +81,8 @@ const DIMI_CONSULT = { name: 'Дими Консулт ООД', eik: '131071587',
 const ALFA_SOFT = { name: 'Алфа Софт ООД', eik: '175074752', vatNumber: 'BG175074752', street: 'ул. Шипка', streetNumber: '7', postalCode: '4000', city: 'Пловдив', country: 'BG' };
 const NORDWIND = { name: 'Nordwind Logistik GmbH', eik: null, vatNumber: 'DE811907980', street: 'Hafenstraße', streetNumber: '12', postalCode: '20457', city: 'Hamburg', country: 'DE' };
 const ACME = { name: 'Acme Corp.', eik: null, vatNumber: null, street: 'Market Street', streetNumber: '500', postalCode: '94105', city: 'San Francisco', country: 'US' };
+// A person: the only kind of counterparty a home is let to without VAT (ЗДДС чл. 45, ал. 4).
+const IVAN = { name: 'Иван Георгиев', eik: null, vatNumber: null, street: 'ул. Капитан Райчо', streetNumber: '8', postalCode: '4000', city: 'Пловдив', country: 'BG' };
 
 // An issued document as the database keeps it: what its sheet and its UBL file read of it, its sums in euro and the
 // rate they were turned by (null for a document in euro, whose sums in euro are its sums).
@@ -298,10 +326,11 @@ const SAMPLES: readonly Sample[] = [
     printed: ['0%: износ на стоки извън ЕС: 600,00', 'Сума за плащане: 600,00 EUR', 'Основание за неначисляване на ДДС: чл. 28 ЗДДС'],
     ubl: [['G 0', 60000, 0]],
   }),
-  // Two exempt supplies with two grounds: a month of rent of 400,00 € and an old building of 50 000,00 €.
+  // Two exempt supplies with two grounds, to a person: a month of rent of 400,00 € and an old building of 50 000,00 €.
   sample({
     name: 'an invoice with two exempt supplies',
     number: '0000000209',
+    counterpartySnapshot: IVAN,
     lines: [
       ['Наем на жилище', 'MON', '1', '400', 'sale_exempt_housing_rent', 40000],
       ['Стара сграда', 'H87', '1', '50000', 'sale_exempt_land_buildings', 5000000],
@@ -312,7 +341,7 @@ const SAMPLES: readonly Sample[] = [
     ],
     sums: [5040000, 0, 5040000],
     owedEurCents: 5040000,
-    printed: ['Освободена: наем на жилище на физическо лице: 400,00', 'Освободена: земя и стари сгради: 50 000,00', 'Сума за плащане: 50 400,00 EUR', 'Основание за неначисляване на ДДС: чл. 45, ал. 4 ЗДДС', 'Основание за неначисляване на ДДС: чл. 45, ал. 1 и 3 ЗДДС'],
+    printed: ['Иван Георгиев', 'Освободена: наем на жилище на физическо лице: 400,00', 'Освободена: земя и стари сгради: 50 000,00', 'Сума за плащане: 50 400,00 EUR', 'Основание за неначисляване на ДДС: чл. 45, ал. 4 ЗДДС', 'Основание за неначисляване на ДДС: чл. 45, ал. 1 и 3 ЗДДС'],
     ubl: [['E 0', 5040000, 0]],
   }),
   // One line of invoice 201 given back: 0,99 € and 0,198 €, so 0,20 € of VAT. It takes 1,19 € off what is owed.
@@ -518,12 +547,20 @@ function sheetOf({ document, corrects, basedOn }: Sample): DocumentSheet {
 
 const INFO = { title: 'Примерен документ', author: 'Фючър Екс ЕООД', createdAt: new Date('2026-12-15T09:00:00Z') };
 
+// The PDF of a sample carries everything its sheet carries, and the numbers written by hand.
+async function expectPdf(bytes: Uint8Array, sheet: DocumentSheet, one: Sample): Promise<void> {
+  const text = await textOf(bytes);
+  for (const part of [...textsOf(sheet), ...one.printed]) expect(text, `the PDF has no „${part}“`).toContain(part);
+  for (const part of one.notPrinted) expect(text, `the PDF has „${part}“`).not.toContain(part);
+}
+
+// What the protocol of the voiding of the void sample carries, with the day of the voiding.
+const PROTOCOL = ['ПРОТОКОЛ ЗА АНУЛИРАНЕ', 'по чл. 116, ал. 4 от ЗДДС', 'Дата на протокола: 16.12.2026', 'Анулиран документ: Фактура № 0000000215 от 15.12.2026', 'Основание за анулирането: Сгрешен получател', 'Фючър Екс ЕООД', 'Алфа Софт ООД', 'За доставчика', 'За получателя'];
+
 describe('the PDF of each sample carries everything its sheet carries, and the numbers written by hand', () => {
   test.each(CASES)('%s', async (_name, one) => {
     const sheet = sheetOf(one);
-    const text = await textOf(await renderDocumentPdf(sheet, INFO));
-    for (const part of [...textsOf(sheet), ...one.printed]) expect(text, `the PDF has no „${part}“`).toContain(part);
-    for (const part of one.notPrinted) expect(text, `the PDF has „${part}“`).not.toContain(part);
+    await expectPdf(await renderDocumentPdf(sheet, INFO), sheet, one);
   });
 
   // The void number that fills a gap is not among the samples: it was never issued, so it has no sums and no UBL file.
@@ -551,7 +588,7 @@ describe('the PDF of each sample carries everything its sheet carries, and the n
       replacements: [],
     });
     const text = await textOf(await renderVoidingProtocolPdf(protocol, INFO));
-    for (const part of ['ПРОТОКОЛ ЗА АНУЛИРАНЕ', 'по чл. 116, ал. 4 от ЗДДС', 'Дата на протокола: 16.12.2026', 'Анулиран документ: Фактура № 0000000215 от 15.12.2026', 'Основание за анулирането: Сгрешен получател', 'Нов документ: не е издаден', 'Фючър Екс ЕООД', 'Алфа Софт ООД', 'За доставчика', 'За получателя']) {
+    for (const part of [...PROTOCOL, 'Нов документ: не е издаден']) {
       expect(text, `the protocol has no „${part}“`).toContain(part);
     }
   });
@@ -603,6 +640,33 @@ function ublOfSample({ document, corrects }: Sample): ReturnType<typeof ublOf> {
   return ublOf(ublDocumentOf(document, BY_ID, corrects));
 }
 
+// The UBL file of a sample passes UBL 2.1 and EN 16931, with the sums of the document.
+async function expectUbl(xml: string, one: Sample): Promise<void> {
+  const { document } = one;
+  expect(await brokenBy(xml)).toEqual([]);
+
+  const tree = parser.parse(xml) as Record<string, Tree>;
+  const file = tree.Invoice ?? tree.CreditNote;
+  const money = (value: number): string => `${value} ${document.currency}`;
+  expect(file.ID).toBe(document.number);
+  expect(file.DocumentCurrencyCode).toBe(document.currency);
+  // BR-CO-25 of EN 16931, which the release of the rules no longer runs: a file with a sum to pay above zero carries
+  // the term of payment (BT-9), the one its sheet prints. A credit note has it with the payment.
+  expect(file.DueDate ?? file.PaymentMeans?.PaymentDueDate).toBe(document.dueDate);
+  expect((file.InvoiceLine ?? file.CreditNoteLine).map((line: Tree) => cents(line.LineExtensionAmount))).toEqual(document.lines.map((line) => money(line.netCents)));
+  expect(cents(file.LegalMonetaryTotal.LineExtensionAmount)).toBe(money(document.netCents));
+  expect(cents(file.LegalMonetaryTotal.TaxExclusiveAmount)).toBe(money(document.netCents));
+  expect(cents(file.LegalMonetaryTotal.TaxInclusiveAmount)).toBe(money(document.grossCents));
+  expect(cents(file.LegalMonetaryTotal.PayableAmount)).toBe(money(document.grossCents));
+  expect(cents(file.TaxTotal[0].TaxAmount)).toBe(money(document.vatCents));
+  // In another currency the VAT is also in euro, the currency it is accounted in (BT-111).
+  expect(file.TaxTotal.slice(1).map((total: Tree) => cents(total.TaxAmount))).toEqual(document.currency === 'EUR' ? [] : [`${document.vatEurCents} EUR`]);
+
+  // A row for each category and rate: two treatments that share them are one row.
+  const rows = file.TaxTotal[0].TaxSubtotal.map((row: Tree) => [[row.TaxCategory.ID, row.TaxCategory.Percent].filter(Boolean).join(' '), cents(row.TaxableAmount), cents(row.TaxAmount)]);
+  expect(rows).toEqual((one.ubl as readonly UblVatRow[]).map(([category, net, vat]) => [category, money(net), money(vat)]));
+}
+
 describe('the UBL file of each sample', () => {
   test('the bundle of the schema and the rules is the one tools/en16931/build.mjs made', () => {
     expect(createHash('sha256').update(bundleBytes).digest('hex')).toBe(BUNDLE_SHA256);
@@ -618,31 +682,9 @@ describe('the UBL file of each sample', () => {
   });
 
   test.each(CASES.filter(([, one]) => typeof one.ubl !== 'string'))('%s: passes UBL 2.1 and EN 16931, with the sums of the document', async (_name, one) => {
-    const { document } = one;
     const answer = ublOfSample(one);
     if (!answer.ok) throw new Error(`no file: ${answer.code}`);
-    expect(await brokenBy(answer.xml)).toEqual([]);
-
-    const tree = parser.parse(answer.xml) as Record<string, Tree>;
-    const file = tree.Invoice ?? tree.CreditNote;
-    const money = (value: number): string => `${value} ${document.currency}`;
-    expect(file.ID).toBe(document.number);
-    expect(file.DocumentCurrencyCode).toBe(document.currency);
-    // BR-CO-25 of EN 16931, which the release of the rules no longer runs: a file with a sum to pay above zero carries
-    // the term of payment (BT-9), the one its sheet prints. A credit note has it with the payment.
-    expect(file.DueDate ?? file.PaymentMeans?.PaymentDueDate).toBe(document.dueDate);
-    expect((file.InvoiceLine ?? file.CreditNoteLine).map((line: Tree) => cents(line.LineExtensionAmount))).toEqual(document.lines.map((line) => money(line.netCents)));
-    expect(cents(file.LegalMonetaryTotal.LineExtensionAmount)).toBe(money(document.netCents));
-    expect(cents(file.LegalMonetaryTotal.TaxExclusiveAmount)).toBe(money(document.netCents));
-    expect(cents(file.LegalMonetaryTotal.TaxInclusiveAmount)).toBe(money(document.grossCents));
-    expect(cents(file.LegalMonetaryTotal.PayableAmount)).toBe(money(document.grossCents));
-    expect(cents(file.TaxTotal[0].TaxAmount)).toBe(money(document.vatCents));
-    // In another currency the VAT is also in euro, the currency it is accounted in (BT-111).
-    expect(file.TaxTotal.slice(1).map((total: Tree) => cents(total.TaxAmount))).toEqual(document.currency === 'EUR' ? [] : [`${document.vatEurCents} EUR`]);
-
-    // A row for each category and rate: two treatments that share them are one row.
-    const rows = file.TaxTotal[0].TaxSubtotal.map((row: Tree) => [[row.TaxCategory.ID, row.TaxCategory.Percent].filter(Boolean).join(' '), cents(row.TaxableAmount), cents(row.TaxAmount)]);
-    expect(rows).toEqual((one.ubl as readonly UblVatRow[]).map(([category, net, vat]) => [category, money(net), money(vat)]));
+    await expectUbl(answer.xml, one);
   });
 
   test.each(CASES.filter(([, one]) => typeof one.ubl === 'string'))('%s: has no file', (_name, one) => {
@@ -650,3 +692,441 @@ describe('the UBL file of each sample', () => {
     expect(answer.ok ? 'a file' : answer.code).toBe(one.ubl);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// „Издай“ into a real database: every sample is made as a person makes it (the draft, its fields, „Издай“), through the
+// services of the api, as the role app_api under RLS, in a Postgres with the migrations of the project. Then what the
+// database keeps is read with plain SQL, as app_owner, and is the sample written by hand above; and the PDF and the UBL
+// file the api makes of it pass the checks above. The day is 15.12.2026; on 16.12.2026 one invoice is paid, one is made
+// void and a new one is issued in its place.
+//
+// It runs with the two addresses of a test database, and CI gives them (.github/workflows/ci.yml):
+//   TEST_MIGRATIONS_DATABASE_URL: as app_owner, for the migrations and for the reading;
+//   TEST_DATABASE_URL: as app_api, for the api.
+// The rates of the ECB are written into app.fx_rates here; nothing asks the network.
+
+const OWNER_URL = process.env['TEST_MIGRATIONS_DATABASE_URL'] ?? '';
+const API_URL = process.env['TEST_DATABASE_URL'] ?? '';
+const HAS_DATABASE = OWNER_URL !== '' && API_URL !== '';
+
+test.runIf(process.env['CI'] !== undefined)('in CI the checks against the database run: its two addresses are set', () => {
+  expect(HAS_DATABASE).toBe(true);
+});
+
+class SetClock extends Clock {
+  at = new Date('2026-12-15T09:00:00Z');
+  override now(): Date {
+    return this.at;
+  }
+}
+
+const YOAN: AuthUser = { id: randomUUID(), email: `yoan-${randomUUID()}@futurex.test`, sessionId: null, fullName: 'Йоан Димитров' };
+// A person with a workspace of her own and no access to the companies of Йоан.
+const IVA: AuthUser = { id: randomUUID(), email: `iva-${randomUUID()}@nikolova.test`, sessionId: null, fullName: 'Ива Николова' };
+
+// The companies and their counterparties as the samples print them, each with what a snapshot keeps of it besides
+// what is printed: the day a company is registered for VAT from; the kind of a counterparty and the kind of its
+// identifier for SAF-T (10 a Bulgarian company, 11 a company of the EU with a VAT number, 15 a company outside the EU
+// without a registration number and a person).
+const COMPANIES = [
+  { party: FUTURE_X, vatRegisteredFrom: '2026-09-01' },
+  { party: DIMI_CONSULT, vatRegisteredFrom: null },
+] as const;
+const COUNTERPARTIES = [
+  { party: ALFA_SOFT, type: 'bg_company', idType: 10, isPerson: false },
+  { party: NORDWIND, type: 'eu_company', idType: 11, isPerson: false },
+  { party: ACME, type: 'non_eu_company', idType: 15, isPerson: false },
+  { party: IVAN, type: 'person', idType: 15, isPerson: true },
+] as const;
+
+function recordOf<T extends { readonly party: { readonly name: string } }>(records: readonly T[], snapshot: unknown): T {
+  const found = records.find((record) => record.party.name === nameOfParty(snapshot));
+  if (found === undefined) throw new Error(`No record of ${nameOfParty(snapshot)}`);
+  return found;
+}
+
+// The code of each kind in the VAT journals (ППЗДДС: 01 фактура, 02 дебитно известие, 03 кредитно известие); a
+// proforma is not a tax document and has none.
+const DOC_TYPE_CODE = { invoice: '01', debit_note: '02', credit_note: '03', proforma: null } as const;
+// Paid on 16.12.2026.
+const PAID = '0000000202';
+
+interface World {
+  readonly owner: Client;
+  readonly db: Database;
+  readonly sales: SalesDocumentsService;
+  /** The id of each company by its name, and of each counterparty by the name of its company and its own. */
+  readonly companyIds: Map<string, string>;
+  readonly counterpartyIds: Map<string, string>;
+  /** The id of each issued document by its number and the id of its company. */
+  readonly documentIds: Map<string, string>;
+}
+
+function idOf(ids: ReadonlyMap<string, string>, key: string): string {
+  const id = ids.get(key);
+  if (id === undefined) throw new Error(`Nothing was made for ${key}`);
+  return id;
+}
+
+const nameOfParty = (snapshot: unknown): string => (snapshot as { name: string }).name;
+
+// The invoice issued on 16.12.2026 in the place of the void sample: the same 10 hours at 100,00 € with 20 %.
+const REPLACED = '0000000215';
+const REPLACEMENT = sample({
+  name: 'the invoice in the place of the void one',
+  number: '0000000217',
+  issueDate: '2026-12-16',
+  taxEventDate: '2026-12-16',
+  dueDate: '2026-12-30',
+  issuedAt: new Date('2026-12-16T08:00:00Z'),
+  lines: [['Консултантски услуги', 'HUR', '10', '100', 'sale_standard_20', 100000]],
+  vatTotals: [['sale_standard_20', 100000, 20000]],
+  sums: [100000, 20000, 120000],
+  owedEurCents: 120000,
+  printed: ['ФАКТУРА', 'Номер: 0000000217', 'Дата на издаване: 16.12.2026', 'Сума за плащане: 1 200,00 EUR'],
+  notPrinted: ['АНУЛИРАН'],
+  ubl: [['S 20', 100000, 20000]],
+});
+// The documents the database holds at the end: the samples and the invoice in the place of the void one.
+const ISSUED = [...CASES, [REPLACEMENT.name, REPLACEMENT] as const];
+
+describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the database as it is written by hand', () => {
+  let world: World;
+  const companyIdOf = (one: Sample): string => idOf(world.companyIds, nameOfParty(one.document.issuerSnapshot));
+  const documentIdOf = (one: Sample): string => idOf(world.documentIds, `${companyIdOf(one)}:${one.document.number}`);
+
+  beforeAll(async () => {
+    // Nothing asks the network: the rates are in the table, and VIES is not asked by what is done here.
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('The checks against the database ask no network')));
+
+    const failures: string[] = [];
+    const migrated = await runMigrations(OWNER_URL, { log: () => undefined, warn: () => undefined, error: (message: string) => failures.push(message) });
+    expect(failures).toEqual([]);
+    expect(migrated).toBe(true);
+
+    const owner = new Client({ connectionString: OWNER_URL });
+    await owner.connect();
+    // 1,0733 USD for a euro on 15.12.2026, the day of the samples; the next day has another rate, which no sample takes.
+    await owner.query(
+      `insert into app.fx_rates (currency, rate_date, rate, source, created_at)
+       values ('USD', '2026-12-15', 1.0733, 'ecb', now()), ('USD', '2026-12-16', 1.0801, 'ecb', now())
+       on conflict do nothing`,
+    );
+
+    const clock = new SetClock();
+    const db = new Database(API_URL, 1);
+    const jobs = new Jobs({ databaseUrl: API_URL, enabled: false }, db, clock);
+    const vies = new ViesClient('http://127.0.0.1:9');
+    const workspaces = new WorkspacesService(db, clock, 'http://localhost:5173');
+    const companies = new CompaniesService(db, clock, workspaces, vies, { exist: () => Promise.resolve(false) });
+    const bankAccounts = new BankAccountsService(db, clock);
+    const counterparties = new CounterpartiesService(db, clock, vies);
+    // An api without Storage: no archive copy of the PDF is made, the PDF is drawn at each download.
+    const noStorage = { configured: false, put: () => Promise.reject(new Error('No Storage')), signedUrl: () => Promise.reject(new Error('No Storage')) };
+    const sales = new SalesDocumentsService(db, clock, jobs, new IssuedDocumentsService(clock), new DocumentsService(db, clock), new FilesService(db, clock, noStorage), new FxService(db, clock));
+
+    const [workspace] = (await workspaces.me(YOAN)).workspaces;
+    if (workspace === undefined) throw new Error('The first login made no workspace');
+    await workspaces.me(IVA);
+
+    const companyIds = new Map<string, string>();
+    const bankAccountIds = new Map<string, string>();
+    const counterpartyIds = new Map<string, string>();
+    for (const { party, vatRegisteredFrom } of COMPANIES) {
+      const { street, streetNumber: streetNo, iban, bankName, ...fields } = party;
+      const body = createCompanySchema.parse({ ...fields, street, streetNo, vatRegisteredFrom, startDate: '2026-09-01' });
+      // What the form leaves out is null, as the controller passes it.
+      const input = { ...body, vatNumber: body.vatNumber ?? null, vatRegisteredFrom: body.vatRegisteredFrom ?? null, street: body.street ?? null, streetNo: body.streetNo ?? null, city: body.city ?? null, postalCode: body.postalCode ?? null, region: null, phone: null, email: null, registeredOn: null };
+      const company = (await companies.create(YOAN, workspace.id, input, randomUUID())) as { id: string };
+      companyIds.set(party.name, company.id);
+      const account = (await bankAccounts.create(YOAN, company.id, createBankAccountSchema.parse({ iban, bankName }), randomUUID())) as { id: string };
+      bankAccountIds.set(party.name, account.id);
+      for (const counterparty of COUNTERPARTIES) {
+        const made = (await counterparties.create(YOAN, company.id, createCounterpartySchema.parse({ ...counterparty.party, type: counterparty.type }), randomUUID())) as { id: string };
+        counterpartyIds.set(`${party.name}:${counterparty.party.name}`, made.id);
+      }
+    }
+
+    const documentIds = new Map<string, string>();
+    // A document as a person makes it: the draft („Фактура“, „Проформа“, „КИ“ or „ДИ“ of an invoice, „Фактура по
+    // нея“, „Нов документ на негово място“), its fields as typed, and „Издай“.
+    const issue = async (
+      one: { readonly document: Pick<Stored, 'kind' | 'number' | 'issuerSnapshot' | 'counterpartySnapshot' | 'issueDate' | 'taxEventDate' | 'dueDate' | 'currency' | 'paymentMethod' | 'orderReference' | 'note' | 'reason' | 'lines'>; readonly corrects: Link | null; readonly basedOn: Link | null },
+      replaces: string | null = null,
+    ): Promise<string> => {
+      const { document } = one;
+      const companyName = nameOfParty(document.issuerSnapshot);
+      const companyId = idOf(companyIds, companyName);
+      const from = (number: string): string => idOf(documentIds, `${companyId}:${number}`);
+      const draft = (
+        replaces !== null
+          ? await sales.draftFrom(YOAN, companyId, from(replaces), { type: 'replacement' }, randomUUID())
+          : one.corrects !== null && (document.kind === 'credit_note' || document.kind === 'debit_note')
+            ? await sales.draftFrom(YOAN, companyId, from(one.corrects.number), { type: 'note', kind: document.kind }, randomUUID())
+            : one.basedOn !== null
+              ? await sales.draftFrom(YOAN, companyId, from(one.basedOn.number), { type: 'invoiceByProforma' }, randomUUID())
+              : await sales.create(YOAN, companyId, createSalesDocumentSchema.parse({ kind: document.kind }), randomUUID())
+      ) as SalesDocument;
+      const typed = updateSalesDocumentSchema.parse({
+        number: document.number,
+        counterpartyId: idOf(counterpartyIds, `${companyName}:${nameOfParty(document.counterpartySnapshot)}`),
+        issueDate: document.issueDate,
+        taxEventDate: document.taxEventDate,
+        dueDate: document.dueDate,
+        currency: document.currency,
+        paymentMethod: document.paymentMethod,
+        orderReference: document.orderReference,
+        bankAccountId: idOf(bankAccountIds, companyName),
+        note: document.note,
+        reason: document.reason,
+        lines: document.lines.map(({ description, unitCode, quantity, unitPrice, vatTreatmentId }) => ({ productId: null, description, unitCode, quantity, unitPrice, vatTreatmentId })),
+        version: draft.version,
+      });
+      const saved = await sales.update(YOAN, companyId, draft.id, typed);
+      expect(saved.problems, `${document.number} is not ready for „Издай“`).toEqual([]);
+      // The api moves a line to another treatment when its counterparty may not carry the one typed: no sample asks it.
+      expect(saved.lines.map((line) => line.vatTreatmentId), `the treatments of ${document.number} as typed`).toEqual(typed.lines.map((line) => line.vatTreatmentId));
+      await sales.issue(YOAN, companyId, draft.id, issueSalesDocumentSchema.parse({ version: saved.version }), randomUUID());
+      documentIds.set(`${companyId}:${document.number}`, draft.id);
+      return draft.id;
+    };
+
+    for (const one of SAMPLES) await issue(one);
+    expect(REPLACED).toBe(SAMPLES.find((one) => one.document.status === 'void')?.document.number);
+
+    // The next day: one invoice is paid; one is paid and then not; the void sample is made void, and a new invoice is
+    // issued in its place.
+    clock.at = new Date('2026-12-16T08:00:00Z');
+    const futureX = idOf(companyIds, FUTURE_X.name);
+    await sales.setPayment(YOAN, futureX, idOf(documentIds, `${futureX}:${PAID}`), { paid: true });
+    await sales.setPayment(YOAN, futureX, idOf(documentIds, `${futureX}:0000000203`), { paid: true });
+    await sales.setPayment(YOAN, futureX, idOf(documentIds, `${futureX}:0000000203`), { paid: false });
+    for (const { document } of SAMPLES.filter((one) => one.document.status === 'void')) {
+      const companyId = idOf(companyIds, nameOfParty(document.issuerSnapshot));
+      await sales.void(YOAN, companyId, idOf(documentIds, `${companyId}:${document.number}`), voidSalesDocumentSchema.parse({ reason: document.voidReason }), randomUUID());
+    }
+    await issue(REPLACEMENT, REPLACED);
+
+    world = { owner, db, sales, companyIds, counterpartyIds, documentIds };
+  }, 60_000);
+
+  afterAll(async () => {
+    vi.unstubAllGlobals();
+    await world?.db.onModuleDestroy();
+    await world?.owner.end();
+  });
+
+  test('the api works as a role that RLS holds: not a superuser, no BYPASSRLS', async () => {
+    const [role] = await world.db.withSystemTx((tx) => tx.query<{ name: string; superuser: boolean; bypassesRls: boolean }>('select rolname as name, rolsuper as superuser, rolbypassrls as "bypassesRls" from pg_roles where rolname = current_user'));
+    expect(role).toEqual({ name: 'app_api', superuser: false, bypassesRls: false });
+  });
+
+  test.each(ISSUED)('%s: the rows of the database', async (_name, one) => {
+    const { document } = one;
+    const companyId = companyIdOf(one);
+    const counterparty = recordOf(COUNTERPARTIES, document.counterpartySnapshot);
+    const counterpartyId = idOf(world.counterpartyIds, `${nameOfParty(document.issuerSnapshot)}:${counterparty.party.name}`);
+    const isVoid = document.status === 'void';
+    expect(await storedOf(world.owner, documentIdOf(one))).toEqual({
+      document: {
+        companyId,
+        direction: 'outgoing',
+        source: 'issued',
+        kind: document.kind,
+        docTypeCode: DOC_TYPE_CODE[document.kind as keyof typeof DOC_TYPE_CODE],
+        status: isVoid ? 'void' : 'ready',
+        number: document.number,
+        issueDate: document.issueDate,
+        taxEventDate: document.taxEventDate,
+        dueDate: document.dueDate,
+        // The months of the VAT and of the accounting, by the date of the tax event. A proforma keeps them too, though
+        // it is not a tax document: what „Издай“ writes today, not a decision.
+        vatPeriod: '2026-12',
+        accountingPeriod: '2026-12',
+        currency: document.currency,
+        fxRate: document.fxRate,
+        fxRateDate: document.fxRateDate,
+        fxRateSource: document.fxRate === null ? null : 'ecb',
+        netCents: document.netCents,
+        vatCents: document.vatCents,
+        grossCents: document.grossCents,
+        netEurCents: document.netEurCents,
+        vatEurCents: document.vatEurCents,
+        grossEurCents: document.grossEurCents,
+        totalsSource: 'lines',
+        paymentMethod: document.paymentMethod,
+        orderReference: document.orderReference,
+        note: document.note,
+        reason: document.reason,
+        counterpartyId,
+        // The two sides as they were at „Издай“: what the sample prints of each, and the rest a snapshot keeps.
+        counterpartySnapshot: {
+          ...counterparty.party,
+          id: counterpartyId,
+          type: counterparty.type,
+          idType: counterparty.idType,
+          isPerson: counterparty.isPerson,
+          nameLatin: null,
+          region: null,
+          registrationNumber: null,
+          lastViesCheck: null,
+        },
+        issuerSnapshot: { ...(document.issuerSnapshot as object), vatRegisteredFrom: recordOf(COMPANIES, document.issuerSnapshot).vatRegisteredFrom, issuedByName: document.issuedByName },
+        issuedAt: document.issuedAt,
+        issuedBy: YOAN.id,
+        paidOn: document.number === PAID ? '2026-12-16' : null,
+        voidReason: document.voidReason,
+        voidedAt: isVoid ? new Date('2026-12-16T08:00:00Z') : null,
+        voidedBy: isVoid ? YOAN.id : null,
+        corrects: one.corrects?.number ?? null,
+        basedOn: one.basedOn?.number ?? null,
+        replaces: one === REPLACEMENT ? REPLACED : null,
+      },
+      lines: document.lines.map((line, index) => ({
+        lineNo: index + 1,
+        description: line.description,
+        unitCode: line.unitCode,
+        quantity: Number(line.quantity),
+        unitPrice: Number(line.unitPrice),
+        vatTreatmentId: line.vatTreatmentId,
+        rateBp: line.rateBp,
+        netCents: line.netCents,
+        // In euro the value of a line is its value. A sample in another currency has one line, so the value of the
+        // line in euro is the base of its treatment in euro.
+        netEurCents: document.currency === 'EUR' ? line.netCents : document.netEurCents,
+        // The VAT of a sale is of its treatment, never of a line (ADR-0006).
+        vatCents: 0,
+        vatEurCents: 0,
+        // „Издай“ keeps a line typed with no product as a product of the company, with the name of the line.
+        product: line.description,
+      })),
+      vatTotals: byTreatment(document.vatTotals.map(({ vatTreatmentId, rateBp, netCents, vatCents, netEurCents, vatEurCents }) => ({ vatTreatmentId, rateBp, netCents, vatCents, netEurCents, vatEurCents }))),
+      // The number among the issued ones (ADR-0001): of the sequence of its kind, void with the document.
+      issuedNumber: {
+        sequence: document.kind === 'proforma' ? 'proforma' : 'invoice',
+        number: Number(document.number),
+        origin: 'platform',
+        status: isVoid ? 'void' : 'issued',
+        voidReason: document.voidReason,
+        voidedAt: isVoid ? new Date('2026-12-16T08:00:00Z') : null,
+        voidedBy: isVoid ? YOAN.id : null,
+      },
+    });
+  });
+
+  test.each(ISSUED)('%s: the sheet and the PDF the api makes of what the database keeps', async (_name, one) => {
+    const sheet = await world.sales.sheet(YOAN, companyIdOf(one), documentIdOf(one));
+    expect(sheet).toEqual(sheetOf(one));
+    const pdf = await world.sales.pdf(YOAN, companyIdOf(one), documentIdOf(one));
+    await expectPdf(Buffer.from(pdf.contentBase64, 'base64'), sheet, one);
+  });
+
+  test.each(ISSUED.filter(([, one]) => typeof one.ubl !== 'string'))('%s: the UBL file the api makes of what the database keeps', async (_name, one) => {
+    const file = await world.sales.ubl(YOAN, companyIdOf(one), documentIdOf(one));
+    await expectUbl(Buffer.from(file.contentBase64, 'base64').toString('utf8'), one);
+  });
+
+  test.each(ISSUED.filter(([, one]) => typeof one.ubl === 'string'))('%s: the api gives no UBL file', async (_name, one) => {
+    await expect(world.sales.ubl(YOAN, companyIdOf(one), documentIdOf(one))).rejects.toMatchObject({ code: one.ubl });
+  });
+
+  test('the protocol of the voiding names the invoice issued in the place of the void one', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const protocol = await world.sales.voidingProtocol(YOAN, futureX, idOf(world.documentIds, `${futureX}:${REPLACED}`));
+    const text = await textOf(Buffer.from(protocol.contentBase64, 'base64'));
+    for (const part of [...PROTOCOL, 'Нов документ: Фактура № 0000000217 от 16.12.2026']) expect(text, `the protocol has no „${part}“`).toContain(part);
+  });
+
+  test('„дължи“ of each counterparty is its unpaid documents, as the database keeps them', async () => {
+    const owedIn = async (company: string): Promise<Record<string, number>> => {
+      const { items } = await world.sales.owed(YOAN, idOf(world.companyIds, company));
+      const names = new Map([...world.counterpartyIds].map(([key, id]) => [id, key]));
+      return Object.fromEntries(items.map((item) => [names.get(item.counterpartyId), item.owedEurCents]));
+    };
+    expect(await owedIn(FUTURE_X.name)).toEqual({
+      // 201, 203, 206 in euro, 211, 213 in euro, 214 and 217, less the credit notes 210 and 212 in euro: 3,56 +
+      // 1 308,99 + 1 788,88 + 60,00 + 223,61 + 600,00 + 1 200,00 − 1,19 − 111,80. 202 is paid, 215 is void.
+      'Фючър Екс ЕООД:Алфа Софт ООД': 507205,
+      // 204 and 207.
+      'Фючър Екс ЕООД:Nordwind Logistik GmbH': 300000,
+      // 205, 208 and 216.
+      'Фючър Екс ЕООД:Acme Corp.': 390000,
+      // 209.
+      'Фючър Екс ЕООД:Иван Георгиев': 5040000,
+    });
+    expect(await owedIn(DIMI_CONSULT.name)).toEqual({ 'Дими Консулт ООД:Алфа Софт ООД': 50000 });
+  });
+
+  // ADR-0005. Йоан has an access to both companies; Ива has her own workspace and no access to either.
+  test('a document of one company is not seen from another, nor by a person without an access', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const dimi = idOf(world.companyIds, DIMI_CONSULT.name);
+    const ofFutureX = idOf(world.documentIds, `${futureX}:0000000201`);
+    expect((await world.sales.get(YOAN, futureX, ofFutureX)).number).toBe('0000000201');
+
+    // Through the api: the same answer as for a document that does not exist.
+    for (const [user, companyId] of [[YOAN, dimi], [IVA, futureX], [IVA, dimi]] as const) {
+      await expect(world.sales.get(user, companyId, ofFutureX)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(world.sales.pdf(user, companyId, ofFutureX)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(world.sales.ubl(user, companyId, ofFutureX)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+    expect((await world.sales.register(YOAN, dimi, {})).items.map((item) => (item.type === 'document' ? item.number : 'gap'))).toEqual(['0000000001']);
+
+    // Under RLS itself, with no filter of the api: the transaction of a company shows the rows of that company only,
+    // and only to a person with an access to it.
+    const seen = (user: AuthUser, companyId: string, table: string): Promise<{ companyId: string; rows: number }[]> =>
+      world.db.withCompanyTx({ userId: user.id, companyId }, (tx) => tx.query(`select company_id::text as "companyId", count(*)::int as rows from app.${table} group by 1`));
+    // „Фючър Екс“: 17 samples and the invoice of 16.12.2026, with 23 lines and 21 sums by treatment. „Дими Консулт“: one.
+    for (const [table, rowsOfFutureX] of [['documents', 18], ['document_lines', 23], ['document_vat_totals', 21], ['issued_numbers', 18]] as const) {
+      expect(await seen(YOAN, futureX, table), table).toEqual([{ companyId: futureX, rows: rowsOfFutureX }]);
+      expect(await seen(YOAN, dimi, table), table).toEqual([{ companyId: dimi, rows: 1 }]);
+      expect(await seen(IVA, futureX, table), table).toEqual([]);
+      expect(await seen(IVA, dimi, table), table).toEqual([]);
+    }
+  });
+});
+
+function byTreatment<T extends { readonly vatTreatmentId: string }>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => a.vatTreatmentId.localeCompare(b.vatTreatmentId));
+}
+
+// What the database keeps of the document `id`, read with plain SQL as app_owner, past RLS and past the queries of
+// the api: its row, its lines, the sums of its treatments and its number among the issued ones.
+async function storedOf(owner: Client, id: string): Promise<unknown> {
+  const one = async (text: string): Promise<unknown[]> => (await owner.query(text, [id])).rows;
+  const [document] = await one(
+    `select d.company_id::text as "companyId", d.direction, d.source, d.kind, d.doc_type_code as "docTypeCode", d.status, d.number,
+            d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.due_date::text as "dueDate",
+            d.vat_period as "vatPeriod", d.accounting_period as "accountingPeriod", d.currency, d.fx_rate::text as "fxRate",
+            d.fx_rate_date::text as "fxRateDate", d.fx_rate_source as "fxRateSource",
+            d.net_cents::int as "netCents", d.vat_cents::int as "vatCents", d.gross_cents::int as "grossCents",
+            d.net_eur_cents::int as "netEurCents", d.vat_eur_cents::int as "vatEurCents", d.gross_eur_cents::int as "grossEurCents",
+            d.totals_source as "totalsSource", d.payment_method as "paymentMethod", d.order_reference as "orderReference", d.note, d.reason,
+            d.counterparty_id::text as "counterpartyId", d.counterparty_snapshot as "counterpartySnapshot", d.issuer_snapshot as "issuerSnapshot",
+            d.issued_at as "issuedAt", d.issued_by::text as "issuedBy", d.paid_on::text as "paidOn",
+            d.void_reason as "voidReason", d.voided_at as "voidedAt", d.voided_by::text as "voidedBy",
+            (select o.number from app.documents o where o.id = d.corrects_document_id) as corrects,
+            (select o.number from app.documents o where o.id = d.based_on_document_id) as "basedOn",
+            (select o.number from app.documents o where o.id = d.replaces_document_id) as replaces
+       from app.documents d where d.id = $1`,
+  );
+  const lines = await one(
+    `select l.line_no as "lineNo", l.description, l.unit_code as "unitCode", l.quantity::float8 as quantity, l.unit_price::float8 as "unitPrice",
+            l.vat_treatment_id::text as "vatTreatmentId", l.rate_bp as "rateBp", l.net_cents::int as "netCents",
+            l.net_eur_cents::int as "netEurCents", l.vat_cents::int as "vatCents", l.vat_eur_cents::int as "vatEurCents",
+            (select p.name from app.products p where p.id = l.product_id) as product
+       from app.document_lines l where l.document_id = $1 order by l.line_no`,
+  );
+  const vatTotals = await one(
+    `select t.vat_treatment_id::text as "vatTreatmentId", t.rate_bp as "rateBp", t.net_cents::int as "netCents", t.vat_cents::int as "vatCents",
+            t.net_eur_cents::int as "netEurCents", t.vat_eur_cents::int as "vatEurCents"
+       from app.document_vat_totals t where t.document_id = $1 order by t.vat_treatment_id`,
+  );
+  const numbers = await one(
+    `select s.kind as sequence, n.number::int as number, n.origin, n.status, n.void_reason as "voidReason", n.voided_at as "voidedAt",
+            n.voided_by::text as "voidedBy"
+       from app.issued_numbers n join app.number_sequences s on s.id = n.sequence_id where n.document_id = $1`,
+  );
+  expect(numbers).toHaveLength(1);
+  return { document, lines, vatTotals, issuedNumber: numbers[0] };
+}
