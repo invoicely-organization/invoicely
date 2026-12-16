@@ -375,6 +375,8 @@ function first(): readonly Expense[] {
     make('e-hotel', 'hotel', 'awaiting', 'днес, 09:40'),
     make('e-cloud', 'cloud', 'awaiting', 'вчера'),
     make('e-other', 'other', 'awaiting', 'вчера'),
+    make('e-c-taxi', 'taxi', 'confirmed', '17.12.2026'),
+    make('e-c-fuel', 'fuel', 'confirmed', '16.12.2026'),
     make('e-telecom', 'telecom', 'confirmed', '14.12.2026'),
   ];
 }
