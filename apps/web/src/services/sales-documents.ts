@@ -1,7 +1,10 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { blobOfBase64, saveBlob } from '../helpers/save-file';
 import {
+  createInvoiceByProforma,
+  createReplacementDocument,
   createSalesDocument,
+  createSalesNote,
   deleteSalesDocument,
   getGetSalesDocumentQueryKey,
   getListSalesDocumentsQueryKey,
@@ -12,6 +15,7 @@ import {
   setSalesDocumentPayment,
   updateSalesDocument,
   useGetSalesDocument,
+  voidSalesDocument,
   voidSalesNumber,
 } from './generated';
 import type { UpdateSalesDocumentBody } from './generated/model';
@@ -20,8 +24,8 @@ import { refreshOwed } from './counterparties';
 import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
 
-// The sales documents of a company: the register, one document from „Фактура“ through its changes to „Издай“ or
-// „Изтрий“, „Платена“, the PDF and „Анулирай номера“, the routes under /companies/{companyId}/sales-documents through
+// The sales documents of a company: the register, one document from „Фактура“ or „Проформа“ through its changes to
+// „Издай“ or „Изтрий“, „Платена“, the PDF, „Анулирай“, the drafts made from it and „Анулирай номера“, the routes under /companies/{companyId}/sales-documents through
 // the generated client. The rows, the months, the sums and what remains before „Издай“ come ready from the api;
 // nothing is worked out here.
 export type SalesDocument = GetSalesDocument200;
@@ -36,6 +40,12 @@ export type SalesRegisterGap = Extract<SalesRegisterRow, { type: 'gap' }>;
 export type SalesRegisterMonth = ListSalesDocuments200MonthsItem;
 export type SalesKindFilter = ListSalesDocumentsKind;
 export type SalesStateFilter = ListSalesDocumentsState;
+/** Another document a document is tied to. */
+export type SalesDocumentLink = NonNullable<SalesDocument['corrects']>;
+/** What „Фактура“ and „Проформа“ make. */
+export type NewDocumentKind = 'invoice' | 'proforma';
+/** A draft made from a document: „КИ“, „ДИ“, „Фактура по нея“, „Нов документ на негово място“. */
+export type DraftFrom = 'credit_note' | 'debit_note' | 'invoice' | 'replacement';
 
 /** What the register is asked for: the text of the search, one kind and one state; '' is "any". */
 export interface SalesRegisterFilters {
@@ -80,10 +90,18 @@ export function prefetchSalesDocument(companyId: string, documentId: string): vo
   prefetch(salesDocumentKeys.one(companyId, documentId), (signal) => getSalesDocument(companyId, documentId, { signal }));
 }
 
-/** After a document is written: the document itself is in the cache at once, and the registers and what the
- * counterparties owe are read again. */
+// The documents tied to this one show its state and list it: they are read again.
+function refreshLinked(cache: QueryClient, companyId: string, document: SalesDocument): void {
+  for (const other of [document.corrects, document.basedOn, document.replaces, ...document.related]) {
+    if (other !== null) void cache.invalidateQueries({ queryKey: salesDocumentKeys.one(companyId, other.id) });
+  }
+}
+
+/** After a document is written: the document itself is in the cache at once, and the registers, the documents tied
+ * to it and what the counterparties owe are read again. */
 export function keepSalesDocument(cache: QueryClient, companyId: string, document: SalesDocument): void {
   cache.setQueryData(salesDocumentKeys.one(companyId, document.id), document);
+  refreshLinked(cache, companyId, document);
   void cache.invalidateQueries({ queryKey: salesDocumentKeys.registers(companyId) });
   refreshOwed(cache, companyId);
 }
@@ -106,11 +124,37 @@ export function useVoidNumber(companyId: string) {
   });
 }
 
-// „Фактура“: a new draft of an invoice, made at once with its number; one Idempotency-Key for a click.
-export function useNewInvoice(companyId: string) {
+// „Фактура“ and „Проформа“: a new draft, made at once with the next number of its sequence; one Idempotency-Key for
+// a click.
+export function useNewDocument(companyId: string) {
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: (key: string) => createSalesDocument(companyId, { kind: 'invoice' }, { 'Idempotency-Key': key }),
+    mutationFn: ({ kind, key }: { readonly kind: NewDocumentKind; readonly key: string }) => createSalesDocument(companyId, { kind }, { 'Idempotency-Key': key }),
+    onSuccess: (document) => keepSalesDocument(cache, companyId, document),
+  });
+}
+
+// „Анулирай“ of an issued document with its reason: what its counterparty owes is read again.
+export function useVoidDocument(companyId: string) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, reason, key }: { readonly documentId: string; readonly reason: string; readonly key: string }) =>
+      voidSalesDocument(companyId, documentId, { reason }, { 'Idempotency-Key': key }),
+    onSuccess: (document) => keepSalesDocument(cache, companyId, document),
+  });
+}
+
+// A draft made from a document: a note to an invoice, an invoice by a proforma, a new document in the place of a void
+// one. The answer is the new draft; the document it came from lists it.
+export function useDraftFrom(companyId: string) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, make, key }: { readonly documentId: string; readonly make: DraftFrom; readonly key: string }) => {
+      const headers = { 'Idempotency-Key': key };
+      if (make === 'invoice') return createInvoiceByProforma(companyId, documentId, headers);
+      if (make === 'replacement') return createReplacementDocument(companyId, documentId, headers);
+      return createSalesNote(companyId, documentId, { kind: make }, headers);
+    },
     onSuccess: (document) => keepSalesDocument(cache, companyId, document),
   });
 }
@@ -134,6 +178,8 @@ export async function issueDraft(companyId: string, documentId: string, version:
 /** „Изтрий“ of a draft: it leaves the cache and the registers are read again. Nothing owed changes. */
 export async function deleteDraft(companyId: string, documentId: string): Promise<void> {
   await deleteSalesDocument(companyId, documentId);
+  const removed = queryClient.getQueryData<SalesDocument>(salesDocumentKeys.one(companyId, documentId));
+  if (removed !== undefined) refreshLinked(queryClient, companyId, removed);
   queryClient.removeQueries({ queryKey: salesDocumentKeys.one(companyId, documentId) });
   void queryClient.invalidateQueries({ queryKey: salesDocumentKeys.registers(companyId) });
 }

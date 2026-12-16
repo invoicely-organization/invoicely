@@ -11,16 +11,20 @@ import {
   findVatTreatmentsInForce,
 } from './documents.repository.js';
 import {
+  type DocumentRelation,
   type DocumentVatTotalRow,
   type IssuedDocumentLineRow,
   type IssuedDocumentRow,
+  type LinkedDocumentRow,
   type SalesDocumentListRow,
   type SalesDocumentsFilter,
   type SalesMonthSumRow,
   type SequenceNumberRow,
   type SequenceNumbersQuery,
   type UnpaidSumRow,
+  findDocumentsPointingTo,
   findIssuedDocument,
+  findLinkedDocuments,
   findLines,
   findVatTotals,
   findSequenceNumbers,
@@ -33,7 +37,9 @@ import {
 export type {
   DocumentKindVersion,
   VatTreatmentVersion,
+  DocumentRelation,
   DocumentVatTotalRow,
+  LinkedDocumentRow,
   IssuedDocumentLineRow,
   SalesDocumentListRow,
   SalesDocumentsFilter,
@@ -96,6 +102,17 @@ export async function getIssuedDocument(tx: CompanyTx | SystemCompanyTx, id: str
   const row = await findIssuedDocument(tx, id, lock);
   if (row === null) return null;
   return { ...row, lines: await findLines(tx, id), vatTotals: await findVatTotals(tx, id) };
+}
+
+// The documents `ids` the company issues, as another document names them; an id it does not have is left out.
+export function linkedDocuments(tx: CompanyTx | SystemCompanyTx, ids: readonly string[]): Promise<LinkedDocumentRow[]> {
+  return findLinkedDocuments(tx, ids);
+}
+
+// The documents that point to the document `id` (its notes, the invoice by it, the one made in its place), the oldest
+// first, each with how it points.
+export function documentsPointingTo(tx: CompanyTx | SystemCompanyTx, id: string): Promise<(LinkedDocumentRow & { readonly relation: DocumentRelation })[]> {
+  return findDocumentsPointingTo(tx, id);
 }
 
 // One page of the register of the sales documents: from the newest date of issue down, in a day from the largest

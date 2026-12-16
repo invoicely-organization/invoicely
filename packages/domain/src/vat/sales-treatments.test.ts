@@ -28,6 +28,9 @@ describe('salesTreatmentCodes', () => {
   test('a debit note and a credit note carry what an invoice carries', () => {
     expect(salesTreatmentCodes('debit_note', true)).toEqual(FOR_INVOICE); // "фактура, известие"
     expect(salesTreatmentCodes('credit_note', true)).toEqual(FOR_INVOICE);
+    // A proforma offers what the invoice by it will carry.
+    expect(salesTreatmentCodes('proforma', true)).toEqual(FOR_INVOICE);
+    expect(salesTreatmentCodes('proforma', false)).toEqual(['sale_not_registered']);
   });
 
   test('a company without VAT registration gets for an invoice and a note only sale_not_registered', () => {

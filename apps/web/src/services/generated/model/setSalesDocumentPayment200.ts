@@ -5,6 +5,8 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { SetSalesDocumentPayment200BasedOn } from './setSalesDocumentPayment200BasedOn.ts';
+import type { SetSalesDocumentPayment200Corrects } from './setSalesDocumentPayment200Corrects.ts';
 import type { SetSalesDocumentPayment200Counterparty } from './setSalesDocumentPayment200Counterparty.ts';
 import type { SetSalesDocumentPayment200CounterpartyType } from './setSalesDocumentPayment200CounterpartyType.ts';
 import type { SetSalesDocumentPayment200IssuedBy } from './setSalesDocumentPayment200IssuedBy.ts';
@@ -13,6 +15,8 @@ import type { SetSalesDocumentPayment200Kind } from './setSalesDocumentPayment20
 import type { SetSalesDocumentPayment200LinesItem } from './setSalesDocumentPayment200LinesItem.ts';
 import type { SetSalesDocumentPayment200PaymentMethod } from './setSalesDocumentPayment200PaymentMethod.ts';
 import type { SetSalesDocumentPayment200ProblemsItem } from './setSalesDocumentPayment200ProblemsItem.ts';
+import type { SetSalesDocumentPayment200RelatedItem } from './setSalesDocumentPayment200RelatedItem.ts';
+import type { SetSalesDocumentPayment200Replaces } from './setSalesDocumentPayment200Replaces.ts';
 import type { SetSalesDocumentPayment200State } from './setSalesDocumentPayment200State.ts';
 import type { SetSalesDocumentPayment200Status } from './setSalesDocumentPayment200Status.ts';
 import type { SetSalesDocumentPayment200Totals } from './setSalesDocumentPayment200Totals.ts';
@@ -40,6 +44,13 @@ export type SetSalesDocumentPayment200 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
+  fillsGap: boolean;
+  /** @nullable */
+  reason: string | null;
+  corrects: SetSalesDocumentPayment200Corrects;
+  basedOn: SetSalesDocumentPayment200BasedOn;
+  replaces: SetSalesDocumentPayment200Replaces;
+  related: SetSalesDocumentPayment200RelatedItem[];
   currency: 'EUR';
   paymentMethod: SetSalesDocumentPayment200PaymentMethod;
   /** @nullable */

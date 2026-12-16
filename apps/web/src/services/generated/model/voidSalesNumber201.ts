@@ -5,6 +5,8 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { VoidSalesNumber201BasedOn } from './voidSalesNumber201BasedOn.ts';
+import type { VoidSalesNumber201Corrects } from './voidSalesNumber201Corrects.ts';
 import type { VoidSalesNumber201Counterparty } from './voidSalesNumber201Counterparty.ts';
 import type { VoidSalesNumber201CounterpartyType } from './voidSalesNumber201CounterpartyType.ts';
 import type { VoidSalesNumber201IssuedBy } from './voidSalesNumber201IssuedBy.ts';
@@ -13,6 +15,8 @@ import type { VoidSalesNumber201Kind } from './voidSalesNumber201Kind.ts';
 import type { VoidSalesNumber201LinesItem } from './voidSalesNumber201LinesItem.ts';
 import type { VoidSalesNumber201PaymentMethod } from './voidSalesNumber201PaymentMethod.ts';
 import type { VoidSalesNumber201ProblemsItem } from './voidSalesNumber201ProblemsItem.ts';
+import type { VoidSalesNumber201RelatedItem } from './voidSalesNumber201RelatedItem.ts';
+import type { VoidSalesNumber201Replaces } from './voidSalesNumber201Replaces.ts';
 import type { VoidSalesNumber201State } from './voidSalesNumber201State.ts';
 import type { VoidSalesNumber201Status } from './voidSalesNumber201Status.ts';
 import type { VoidSalesNumber201Totals } from './voidSalesNumber201Totals.ts';
@@ -40,6 +44,13 @@ export type VoidSalesNumber201 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
+  fillsGap: boolean;
+  /** @nullable */
+  reason: string | null;
+  corrects: VoidSalesNumber201Corrects;
+  basedOn: VoidSalesNumber201BasedOn;
+  replaces: VoidSalesNumber201Replaces;
+  related: VoidSalesNumber201RelatedItem[];
   currency: 'EUR';
   paymentMethod: VoidSalesNumber201PaymentMethod;
   /** @nullable */

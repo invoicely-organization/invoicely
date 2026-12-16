@@ -43,6 +43,13 @@
       "when": 1797387204963,
       "tag": "0005_payment_method_order_reference_and_delete_draft",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797389523863,
+      "tag": "0006_notes_proforma_and_voiding",
+      "breakpoints": true
     }
   ]
 }

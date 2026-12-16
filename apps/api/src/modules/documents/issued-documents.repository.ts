@@ -28,6 +28,13 @@ export interface IssuedDocumentRow {
   readonly paidOn: string | null;
   // Why a void document is void; null for every other one.
   readonly voidReason: string | null;
+  // Why a note is issued; null for an invoice and a proforma.
+  readonly reason: string | null;
+  // What the document points to: the invoice of a note, the proforma of an invoice made by one, the void document it
+  // was made in the place of.
+  readonly correctsDocumentId: string | null;
+  readonly basedOnDocumentId: string | null;
+  readonly replacesDocumentId: string | null;
   // How it is paid; a document made before the payment method is paid by bank.
   readonly paymentMethod: PaymentMethod;
   // The number of the order of the client.
@@ -51,7 +58,9 @@ export interface IssuedDocumentRow {
 const COLUMNS = `d.id::text as id, d.kind, d.status, d.number,
     d.counterparty_id::text as "counterpartyId",
     d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.due_date::text as "dueDate",
-    d.paid_on::text as "paidOn", d.void_reason as "voidReason",
+    d.paid_on::text as "paidOn", d.void_reason as "voidReason", d.reason,
+    d.corrects_document_id::text as "correctsDocumentId", d.based_on_document_id::text as "basedOnDocumentId",
+    d.replaces_document_id::text as "replacesDocumentId",
     coalesce(d.payment_method, 'bank_transfer') as "paymentMethod", d.order_reference as "orderReference", d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
     d.vat_cents::float8 as "vatCents", d.gross_cents::float8 as "grossCents", d.vat_period as "vatPeriod",
     d.issued_at as "issuedAt", d.issued_by::text as "issuedById",
@@ -134,6 +143,11 @@ export interface DraftFields {
   readonly orderReference: string | null;
   readonly bankAccountId: string | null;
   readonly note: string | null;
+  readonly reason: string | null;
+  // Written when the draft is made and not changed after.
+  readonly correctsDocumentId: string | null;
+  readonly basedOnDocumentId: string | null;
+  readonly replacesDocumentId: string | null;
   readonly netCents: number;
   readonly vatCents: number;
   readonly grossCents: number;
@@ -144,13 +158,15 @@ export async function insertDraft(tx: CompanyTx, draft: DraftFields & { readonly
     `insert into app.documents
        (id, created_at, created_by, updated_at, company_id, direction, kind, doc_type_code, status, source,
         totals_source, counterparty_id, issue_date, tax_event_date, due_date, bank_account_id, note, net_cents,
-        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, number, payment_method, order_reference)
+        vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, number, payment_method, order_reference,
+        reason, corrects_document_id, based_on_document_id, replaces_document_id)
      values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, '${DRAFT}', 'issued', 'lines', $7, $8, $9, $10, $11, $12, $13, $14,
-             $15, $13, $14, $15, $16, $17, $18)`,
+             $15, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
     [
       draft.id, draft.at, tx.userId, tx.companyId, draft.kind, draft.docTypeCode, draft.counterpartyId, draft.issueDate,
       draft.taxEventDate, draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents,
-      draft.number, draft.paymentMethod, draft.orderReference,
+      draft.number, draft.paymentMethod, draft.orderReference, draft.reason, draft.correctsDocumentId, draft.basedOnDocumentId,
+      draft.replacesDocumentId,
     ],
   );
 }
@@ -165,13 +181,13 @@ export async function updateDraft(
         set doc_type_code = $4, counterparty_id = $5, issue_date = $6, tax_event_date = $7, due_date = $8,
             bank_account_id = $9, note = $10, net_cents = $11, vat_cents = $12, gross_cents = $13, net_eur_cents = $11,
             vat_eur_cents = $12, gross_eur_cents = $13, updated_at = $14, version = d.version + 1,
-            number = $15, payment_method = $16, order_reference = $17
+            number = $15, payment_method = $16, order_reference = $17, reason = $18
       where ${OURS} and d.id = $2 and d.version = $3 and d.status = '${DRAFT}'
       returning d.id::text as id`,
     [
       tx.companyId, draft.id, draft.version, draft.docTypeCode, draft.counterpartyId, draft.issueDate, draft.taxEventDate,
       draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents, draft.at,
-      draft.number, draft.paymentMethod, draft.orderReference,
+      draft.number, draft.paymentMethod, draft.orderReference, draft.reason,
     ],
   );
   return rows.length === 1;
@@ -317,6 +333,55 @@ export async function setPaidOn(tx: CompanyTx, id: string, paidOn: string | null
     [tx.companyId, id, paidOn, at],
   );
   return rows.length === 1;
+}
+
+// „Анулирай“ of an issued document: void from now on, with the reason, when and by whom. False when the company has no
+// such issued document that is not void yet. Its number stays taken.
+export async function markVoid(tx: CompanyTx, id: string, reason: string, at: Date): Promise<boolean> {
+  const rows = await tx.query<{ id: string }>(
+    `update app.documents d
+        set status = 'void', void_reason = $3, voided_at = $4, voided_by = $5, updated_at = $4, version = d.version + 1
+      where ${OURS} and d.id = $2 and d.issued_at is not null and d.status <> 'void'
+      returning d.id::text as id`,
+    [tx.companyId, id, reason, at, tx.userId],
+  );
+  return rows.length === 1;
+}
+
+// A document another one is tied to, as the panel names it.
+export interface LinkedDocumentRow {
+  readonly id: string;
+  readonly kind: DocumentKind;
+  // Of the database: draft, ready, posted, exported or void.
+  readonly status: string;
+  readonly number: string;
+  readonly issueDate: string;
+  readonly dueDate: string | null;
+  readonly paidOn: string | null;
+}
+
+const LINK_COLUMNS = `d.id::text as id, d.kind, d.status, d.number, d.issue_date::text as "issueDate",
+    d.due_date::text as "dueDate", d.paid_on::text as "paidOn"`;
+
+// The documents `ids` of the company.
+export async function findLinkedDocuments(tx: ReadTx, ids: readonly string[]): Promise<LinkedDocumentRow[]> {
+  if (ids.length === 0) return [];
+  return tx.query<LinkedDocumentRow>(`select ${LINK_COLUMNS} from app.documents d where ${OURS} and d.id = any($2::uuid[])`, [tx.companyId, ids]);
+}
+
+// How a document points to another: it is a note to it, an invoice by it, or made in its place.
+export type DocumentRelation = 'corrects' | 'basedOn' | 'replaces';
+
+// The documents that point to the document `id`, the oldest first, each with how.
+export async function findDocumentsPointingTo(tx: ReadTx, id: string): Promise<(LinkedDocumentRow & { readonly relation: DocumentRelation })[]> {
+  return tx.query<LinkedDocumentRow & { readonly relation: DocumentRelation }>(
+    `select ${LINK_COLUMNS},
+            case when d.corrects_document_id = $2 then 'corrects' when d.based_on_document_id = $2 then 'basedOn' else 'replaces' end as relation
+       from app.documents d
+      where ${OURS} and (d.corrects_document_id = $2 or d.based_on_document_id = $2 or d.replaces_document_id = $2)
+      order by d.id`,
+    [tx.companyId, id],
+  );
 }
 
 // The void invoice that fills a gap of the sequence (ADR-0001): its number and its reason, no counterparty, no lines

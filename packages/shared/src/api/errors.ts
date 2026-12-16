@@ -69,6 +69,14 @@ export const ERROR_CODES = [
   'NOT_READY_TO_ISSUE',
   // „Анулирай номера“ for a number that is not a gap of the sequence of the invoices.
   'NUMBER_NOT_A_GAP',
+  // „Анулирай“ of an invoice with an issued note; a note asked to a document that is not an invoice; an invoice asked
+  // by a document that is not a proforma; a new document asked in the place of one that is not void, or of a void
+  // invoice that fills a gap.
+  'HAS_ISSUED_NOTE',
+  'NOT_AN_INVOICE',
+  'NOT_A_PROFORMA',
+  'NOT_VOID',
+  'FILLS_GAP',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -113,6 +121,11 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   FULL_NAME_MISSING: 422,
   NOT_READY_TO_ISSUE: 422,
   NUMBER_NOT_A_GAP: 422,
+  HAS_ISSUED_NOTE: 422,
+  NOT_AN_INVOICE: 422,
+  NOT_A_PROFORMA: 422,
+  NOT_VOID: 422,
+  FILLS_GAP: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,

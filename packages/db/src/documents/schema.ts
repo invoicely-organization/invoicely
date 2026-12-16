@@ -135,6 +135,10 @@ export const documents = app.table(
     pdfFileId: uuid('pdf_file_id'),
     correctsDocumentId: uuid('corrects_document_id'),
     basedOnDocumentId: uuid('based_on_document_id'),
+    // The void document this one was made in the place of (ЗДДС чл. 116, ал. 1).
+    replacesDocumentId: uuid('replaces_document_id'),
+    // Why a note the company issues is issued; printed on it.
+    reason: text('reason'),
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     issuedBy: uuid('issued_by'),
     fieldSources: jsonb('field_sources').notNull().default({}),
@@ -157,6 +161,7 @@ export const documents = app.table(
     unique('documents_company_id_id_key').on(t.companyId, t.id),
     foreignKey({ name: 'documents_corrects_document_fk', columns: [t.companyId, t.correctsDocumentId], foreignColumns: [t.companyId, t.id] }),
     foreignKey({ name: 'documents_based_on_document_fk', columns: [t.companyId, t.basedOnDocumentId], foreignColumns: [t.companyId, t.id] }),
+    foreignKey({ name: 'documents_replaces_document_fk', columns: [t.companyId, t.replacesDocumentId], foreignColumns: [t.companyId, t.id] }),
     check('documents_direction_check', oneOf(t.direction, DOCUMENT_DIRECTIONS)),
     check('documents_kind_check', oneOf(t.kind, DOCUMENT_KINDS)),
     check('documents_status_check', oneOf(t.status, DOCUMENT_STATUSES)),

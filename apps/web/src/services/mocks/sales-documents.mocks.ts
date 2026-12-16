@@ -12,6 +12,7 @@ import {
   type UpdateSalesDocument,
   alreadyIssuedMessage,
   createSalesDocumentSchema,
+  createSalesNoteSchema,
   fieldErrorsOf,
   issueSalesDocumentSchema,
   lateInvoiceMessage,
@@ -20,13 +21,14 @@ import {
   salesDocumentsQuerySchema,
   updateSalesDocumentSchema,
   voidNumberSchema,
+  voidSalesDocumentSchema,
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
 import { errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
 
-// The mocks of the sales documents: the register, a draft from „Фактура“ through its changes to „Издай“ or „Изтрий“,
-// „Платена“, the PDF and „Анулирай номера“. The documents are kept in memory per company; a company the mock has not
+// The mocks of the sales documents: the register, a draft from „Фактура“ or „Проформа“ through its changes to „Издай“
+// or „Изтрий“, „Платена“, the PDF, „Анулирай“, the drafts made from a document and „Анулирай номера“. The documents are kept in memory per company; a company the mock has not
 // seen has none. The register is the documents by date and number, the newest first, with the months and the sums of
 // the issued ones. A new draft takes the largest number plus one; a number of another document and one that is not ten
 // digits are refused. The two sides and the rate are made up: every line is at 20%, the counterparty is „Клиент Едно
@@ -36,6 +38,7 @@ import { errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
 const RATE_BP = 2000;
 const LATE_AFTER_DAYS = 5;
 const DUE_DAYS = 14;
+const PROFORMA_DUE_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FIRST_NUMBER = '0000000001';
 // The treatment a new line starts with: the 20% of vat-treatments.mocks.ts.
@@ -91,16 +94,44 @@ function problemsOf(fields: Fields): SalesDocumentProblem[] {
   return problems;
 }
 
-function draftOf(id: string, version: number, fields: Fields, number: string, startsSequence: boolean): SalesDocument {
+// What a draft is and what it points to; a change keeps them.
+type Made = Pick<SalesDocument, 'kind' | 'corrects' | 'basedOn' | 'replaces'>;
+const INVOICE: Made = { kind: 'invoice', corrects: null, basedOn: null, replaces: null };
+const isNote = (kind: SalesDocument['kind']): boolean => kind === 'credit_note' || kind === 'debit_note';
+const sameSequence = (a: SalesDocument['kind'], b: SalesDocument['kind']): boolean => (a === 'proforma') === (b === 'proforma');
+
+function linkOf(document: SalesDocument): NonNullable<SalesDocument['corrects']> {
+  return { id: document.id, kind: document.kind, number: document.number, issueDate: document.issueDate, state: document.state };
+}
+
+// The next number of the sequence of this kind: the largest plus one, the first one in an empty sequence.
+function nextNumber(documents: Map<string, SalesDocument>, kind: SalesDocument['kind']): string {
+  const numbers = [...documents.values()].filter((document) => sameSequence(document.kind, kind)).map((document) => Number(document.number));
+  return numbers.length === 0 ? FIRST_NUMBER : String(Math.max(...numbers) + 1).padStart(10, '0');
+}
+
+const daysFromToday = (days: number): string => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
+
+// A document as it is read: with the documents that point to it now.
+function withRelated(documents: Map<string, SalesDocument>, document: SalesDocument): SalesDocument {
+  const related = [...documents.values()].flatMap((other) =>
+    (['corrects', 'basedOn', 'replaces'] as const).flatMap((relation) => (other[relation]?.id === document.id ? [{ ...linkOf(other), relation }] : [])),
+  );
+  return { ...document, related };
+}
+
+function draftOf(id: string, version: number, fields: Fields, number: string, startsSequence: boolean, made: Made = INVOICE): SalesDocument {
   const lines = fields.lines.map((line) => ({ ...line, vatRateBp: RATE_BP, netCents: netCentsOf(line.quantity, line.unitPrice) }));
   const netCents = lines.reduce((sum, line) => sum + line.netCents, 0);
   // The VAT once, from the sum of the lines (ADR-0006); the mock knows one treatment, 20%.
   const vatCents = Number((BigInt(netCents) * BigInt(RATE_BP) + 5_000n) / 10_000n);
   const first = lines[0];
   const days = Math.round((Date.parse(fields.issueDate) - Date.parse(fields.taxEventDate)) / DAY_MS);
+  const problems = problemsOf(fields);
+  if (isNote(made.kind) && (fields.reason ?? '').trim() === '') problems.push({ field: 'reason', text: 'Напиши основанието за известието.' });
   return {
     id,
-    kind: 'invoice',
+    ...made,
     status: 'draft',
     state: 'draft',
     number,
@@ -114,6 +145,9 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
     dueDate: fields.dueDate,
     paidOn: null,
     voidReason: null,
+    fillsGap: false,
+    reason: isNote(made.kind) ? fields.reason : null,
+    related: [],
     currency: INVOICE_CURRENCY,
     paymentMethod: fields.paymentMethod,
     orderReference: fields.orderReference,
@@ -123,7 +157,7 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
     totals: { netCents, vatCents, grossCents: netCents + vatCents },
     vatBreakdown: first === undefined ? [] : [{ vatTreatmentId: first.vatTreatmentId, title: '20%', vatRateBp: RATE_BP, legalBasis: null, netCents, vatCents }],
     warnings: days > LATE_AFTER_DAYS ? [{ code: 'LATE_INVOICE', message: lateInvoiceMessage(days) }] : [],
-    problems: problemsOf(fields),
+    problems,
     vatPeriod: null,
     issuedAt: null,
     issuedBy: null,
@@ -154,15 +188,17 @@ export const salesDocumentsHandlers = [
     const { q, kind, state } = query.data;
     const text = (q ?? '').toLocaleLowerCase('bg');
     const all = [...documentsOf(String(params['companyId'])).values()];
-    // Every document of the mock is an invoice.
-    const found = (kind === undefined || kind === 'invoice' ? all : [])
+    const ofKind = (document: SalesDocument): boolean => kind === undefined || (kind === 'notes' ? isNote(document.kind) : document.kind === kind);
+    const found = all
+      .filter(ofKind)
       .filter((document) => state === undefined || (state === 'unpaid' ? document.state === 'unpaid' || document.state === 'overdue' : document.state === state))
       .filter((document) => `${document.number} ${document.counterparty?.name ?? ''}`.toLocaleLowerCase('bg').includes(text))
       .sort((a, b) => b.issueDate.localeCompare(a.issueDate) || b.number.localeCompare(a.number));
     const months = new Map<string, number>();
     for (const document of found) {
       const month = document.issueDate.slice(0, 7);
-      months.set(month, (months.get(month) ?? 0) + (document.status === 'issued' ? document.totals.grossCents : 0));
+      const sign = document.kind === 'credit_note' ? -1 : 1;
+      months.set(month, (months.get(month) ?? 0) + (document.status === 'issued' && document.kind !== 'proforma' ? sign * document.totals.grossCents : 0));
     }
     const register: SalesRegister = {
       items: found.map((document) => ({
@@ -174,7 +210,7 @@ export const salesDocumentsHandlers = [
         counterpartyName: document.counterparty?.name ?? null,
         state: document.state,
         currency: document.currency,
-        grossCents: document.totals.grossCents,
+        grossCents: document.kind === 'credit_note' ? -document.totals.grossCents : document.totals.grossCents,
       })),
       nextCursor: null,
       months: [...months].map(([month, issuedEurCents]) => ({ month, issuedEurCents })),
@@ -183,7 +219,8 @@ export const salesDocumentsHandlers = [
     return HttpResponse.json(register);
   }),
 
-  // „Фактура“: a draft at once, with the next number, today's date, the payment in 14 days and one empty line.
+  // „Фактура“ and „Проформа“: a draft at once, with the next number of its sequence, today's date, the payment in 14
+  // days (a proforma in 7) and one empty line.
   http.post(LIST, async ({ params, request }) => {
     const refused = withoutKey(request);
     if (refused !== null) return refused;
@@ -191,21 +228,22 @@ export const salesDocumentsHandlers = [
     const input = createSalesDocumentSchema.safeParse(body);
     if (!input.success) return wrong(createSalesDocumentSchema, input.error, body);
     const documents = documentsOf(String(params['companyId']));
-    const numbers = [...documents.values()].map((document) => Number(document.number));
-    const number = numbers.length === 0 ? FIRST_NUMBER : String(Math.max(...numbers) + 1).padStart(10, '0');
+    const { kind } = input.data;
+    const number = nextNumber(documents, kind);
     const fields: Fields = {
       counterpartyId: null,
       issueDate: today(),
       taxEventDate: today(),
-      dueDate: new Date(Date.now() + DUE_DAYS * DAY_MS).toISOString().slice(0, 10),
+      dueDate: daysFromToday(kind === 'proforma' ? PROFORMA_DUE_DAYS : DUE_DAYS),
       currency: INVOICE_CURRENCY,
       paymentMethod: 'bank_transfer',
       orderReference: null,
       bankAccountId: null,
       note: null,
+      reason: null,
       lines: [{ productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: STANDARD_RATE_ID, saveAsProduct: true }],
     };
-    const draft = draftOf(crypto.randomUUID(), 1, fields, number, documents.size === 0);
+    const draft = draftOf(crypto.randomUUID(), 1, fields, number, number === FIRST_NUMBER, { ...INVOICE, kind });
     documents.set(draft.id, draft);
     return HttpResponse.json(draft, { status: 201 });
   }),
@@ -221,8 +259,8 @@ export const salesDocumentsHandlers = [
     if ([...documents.values()].some((document) => document.number === input.data.number)) {
       return errorAnswer(422, 'NUMBER_NOT_A_GAP', 'Този номер не е пропуск в поредицата');
     }
-    const fields: Fields = { counterpartyId: null, issueDate: today(), taxEventDate: today(), dueDate: null, currency: INVOICE_CURRENCY, paymentMethod: 'bank_transfer', orderReference: null, bankAccountId: null, note: null, lines: [] };
-    const voided: SalesDocument = { ...draftOf(crypto.randomUUID(), 1, fields, input.data.number, false), status: 'void', state: 'voided', voidReason: 'Анулиран номер, запълва пропуск', problems: [] };
+    const fields: Fields = { counterpartyId: null, issueDate: today(), taxEventDate: today(), dueDate: null, currency: INVOICE_CURRENCY, paymentMethod: 'bank_transfer', orderReference: null, bankAccountId: null, note: null, lines: [], reason: null };
+    const voided: SalesDocument = { ...draftOf(crypto.randomUUID(), 1, fields, input.data.number, false), status: 'void', state: 'voided', voidReason: 'Анулиран номер, запълва пропуск', fillsGap: true, problems: [] };
     documents.set(voided.id, voided);
     return HttpResponse.json(voided, { status: 201 });
   }),
@@ -230,8 +268,9 @@ export const salesDocumentsHandlers = [
   http.get(ONE, ({ params }) => {
     const path = salesDocumentParamsSchema.safeParse(params);
     if (!path.success) return wrongParams(path.error);
-    const document = documentsOf(path.data.companyId).get(path.data.documentId);
-    return document === undefined ? notFound() : HttpResponse.json(document);
+    const documents = documentsOf(path.data.companyId);
+    const document = documents.get(path.data.documentId);
+    return document === undefined ? notFound() : HttpResponse.json(withRelated(documents, document));
   }),
 
   http.patch(ONE, async ({ params, request }) => {
@@ -248,10 +287,11 @@ export const salesDocumentsHandlers = [
     const fields: Fields = input.data;
     const number = input.data.number ?? current.number;
     if (!/^(?=\d*[1-9])\d{10}$/.test(number)) return validationFailed([{ path: 'number', code: 'NUMBER_INVALID', message: 'Номерът е десет цифри' }]);
-    if ([...documents.values()].some((other) => other.id !== current.id && other.number === number)) {
+    if ([...documents.values()].some((other) => other.id !== current.id && sameSequence(other.kind, current.kind) && other.number === number)) {
       return validationFailed([{ path: 'number', code: 'NUMBER_TAKEN', message: `Номер ${number} вече е на друг документ` }]);
     }
-    const changed = draftOf(current.id, current.version + 1, fields, number, documents.size === 1 && number === FIRST_NUMBER);
+    const alone = ![...documents.values()].some((other) => other.id !== current.id && sameSequence(other.kind, current.kind));
+    const changed = draftOf(current.id, current.version + 1, fields, number, alone && number === FIRST_NUMBER, current);
     documents.set(changed.id, changed);
     return HttpResponse.json(changed);
   }),
@@ -311,6 +351,74 @@ export const salesDocumentsHandlers = [
     documents.set(changed.id, changed);
     return HttpResponse.json(changed);
   }),
+
+  // „Анулирай“: only an issued document, with a reason; an invoice with an issued note waits for the note.
+  http.post(`${ONE}/void`, async ({ params, request }) => {
+    const refused = withoutKey(request);
+    if (refused !== null) return refused;
+    const path = salesDocumentParamsSchema.safeParse(params);
+    if (!path.success) return wrongParams(path.error);
+    const body = await jsonBody(request);
+    const input = voidSalesDocumentSchema.safeParse(body);
+    if (!input.success) return wrong(voidSalesDocumentSchema, input.error, body);
+    const documents = documentsOf(path.data.companyId);
+    const current = documents.get(path.data.documentId);
+    if (current === undefined) return notFound();
+    if (current.status === 'draft') return errorAnswer(409, 'NOT_ISSUED', 'Чернова не се анулира: изтрий я');
+    if (current.status === 'void') return errorAnswer(422, 'DOCUMENT_VOID', 'Документът вече е анулиран');
+    const note = [...documents.values()].find((other) => other.corrects?.id === current.id && other.status === 'issued');
+    if (note !== undefined) return errorAnswer(422, 'HAS_ISSUED_NOTE', `Към фактурата има издадено известие № ${note.number}. Анулирай първо него.`);
+    const voided: SalesDocument = { ...current, status: 'void', state: 'voided', voidReason: input.data.reason, version: current.version + 1 };
+    documents.set(voided.id, voided);
+    return HttpResponse.json(withRelated(documents, voided));
+  }),
+
+  // „КИ“, „ДИ“, „Фактура по нея“ and „Нов документ на негово място“: a draft made from the document, tied to it.
+  ...(['notes', 'invoice', 'replacement'] as const).map((route) =>
+    http.post(`${ONE}/${route}`, async ({ params, request }) => {
+      const refused = withoutKey(request);
+      if (refused !== null) return refused;
+      const path = salesDocumentParamsSchema.safeParse(params);
+      if (!path.success) return wrongParams(path.error);
+      const documents = documentsOf(path.data.companyId);
+      const source = documents.get(path.data.documentId);
+      if (source === undefined) return notFound();
+      let made: Made;
+      if (route === 'notes') {
+        const body = await jsonBody(request);
+        const input = createSalesNoteSchema.safeParse(body);
+        if (!input.success) return wrong(createSalesNoteSchema, input.error, body);
+        if (source.kind !== 'invoice') return errorAnswer(422, 'NOT_AN_INVOICE', 'Известие се прави само към издадена фактура');
+        if (source.status !== 'issued') return errorAnswer(source.status === 'draft' ? 409 : 422, source.status === 'draft' ? 'NOT_ISSUED' : 'DOCUMENT_VOID', 'Известие се прави само към издадена фактура');
+        made = { ...INVOICE, kind: input.data.kind, corrects: linkOf(source) };
+      } else if (route === 'invoice') {
+        if (source.kind !== 'proforma') return errorAnswer(422, 'NOT_A_PROFORMA', 'Фактура се прави само по издадена проформа');
+        if (source.status !== 'issued') return errorAnswer(source.status === 'draft' ? 409 : 422, source.status === 'draft' ? 'NOT_ISSUED' : 'DOCUMENT_VOID', 'Фактура се прави само по издадена проформа');
+        made = { ...INVOICE, basedOn: linkOf(source) };
+      } else {
+        if (source.status !== 'void') return errorAnswer(422, 'NOT_VOID', 'Нов документ се прави само на мястото на анулиран');
+        if (source.fillsGap) return errorAnswer(422, 'FILLS_GAP', 'Този документ запълва пропуск в номерацията: на негово място няма нов');
+        made = { kind: source.kind, corrects: source.corrects, basedOn: source.basedOn, replaces: linkOf(source) };
+      }
+      const copied = route === 'notes' && made.kind === 'debit_note' ? [{ productId: null, description: '', unitCode: 'H87' as const, quantity: '1', unitPrice: null, vatTreatmentId: STANDARD_RATE_ID, saveAsProduct: true }] : source.lines;
+      const fields: Fields = {
+        counterpartyId: source.counterpartyId,
+        issueDate: today(),
+        taxEventDate: today(),
+        dueDate: daysFromToday(made.kind === 'proforma' ? PROFORMA_DUE_DAYS : DUE_DAYS),
+        currency: INVOICE_CURRENCY,
+        paymentMethod: source.paymentMethod,
+        orderReference: route === 'replacement' ? source.orderReference : null,
+        bankAccountId: source.bankAccountId,
+        note: route === 'replacement' ? source.note : null,
+        reason: route === 'replacement' ? source.reason : null,
+        lines: copied.map(({ productId, description, unitCode, quantity, unitPrice, vatTreatmentId, saveAsProduct }) => ({ productId, description, unitCode, quantity, unitPrice, vatTreatmentId, saveAsProduct })),
+      };
+      const draft = draftOf(crypto.randomUUID(), 1, fields, nextNumber(documents, made.kind), false, made);
+      documents.set(draft.id, draft);
+      return HttpResponse.json(draft, { status: 201 });
+    }),
+  ),
 
   http.get(`${ONE}/pdf`, ({ params }) => {
     const path = salesDocumentParamsSchema.safeParse(params);

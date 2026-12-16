@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Plus, Trash2, TriangleAlertIcon } from 'lucide-react';
-import { INVOICE_CURRENCY, ORDER_REFERENCE_MAX_LENGTH, PAYMENT_METHODS } from '@invoicely/shared';
+import { DOCUMENT_REASON_MAX_LENGTH, INVOICE_CURRENCY, ORDER_REFERENCE_MAX_LENGTH, PAYMENT_METHODS } from '@invoicely/shared';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { Checkbox } from '../../components/checkbox';
@@ -46,7 +46,8 @@ export function DraftForm({ companyId, document, onClose }: DraftFormProps) {
   // One Idempotency-Key for „Издай“ of one version of the draft: a second click issues nothing twice.
   const issueKeys = useRef(new Map<number, string>());
   // The VAT of a line is chosen among the treatments of the day of the tax event, for the kind of the counterparty.
-  const treatments = useVatTreatments(companyId, 'invoice', saved.taxEventDate);
+  const treatments = useVatTreatments(companyId, saved.kind, saved.taxEventDate);
+  const isNote = saved.kind === 'credit_note' || saved.kind === 'debit_note';
   const all = treatments.data?.items ?? [];
   const offered = treatmentsFor(all, saved.counterpartyType);
   const startsWith = offered.find((treatment) => saved.counterpartyType !== null && treatment.startsFor.includes(saved.counterpartyType)) ?? offered[0];
@@ -104,7 +105,12 @@ export function DraftForm({ companyId, document, onClose }: DraftFormProps) {
           <AlertDescription>{t('invoices.changedMeanwhile')}</AlertDescription>
         </Alert>
       )}
-      <DraftCounterparty companyId={companyId} counterpartyId={values.counterpartyId} party={saved.counterpartyId === values.counterpartyId ? saved.counterparty : null} onChoose={draft.setCounterparty} />
+      <DraftCounterparty companyId={companyId} counterpartyId={values.counterpartyId} party={saved.counterpartyId === values.counterpartyId ? saved.counterparty : null} onChoose={draft.setCounterparty} fixed={isNote} />
+      {isNote && (
+        <FormField name="reason" label={t('invoices.field.reason')} error={saved.problems.find((problem) => problem.field === 'reason')?.text}>
+          <Input type="text" autoComplete="off" maxLength={DOCUMENT_REASON_MAX_LENGTH} value={values.reason} onChange={(event) => draft.change({ reason: event.target.value })} />
+        </FormField>
+      )}
 
       <div className="flex flex-col gap-4">
         {values.lines.map((line, index) => (
