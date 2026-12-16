@@ -60,7 +60,8 @@ export function InvoiceScreen({ companyId, invoiceId }: InvoiceScreenProps) {
         description={company.data?.name}
       />
       <div className="grid gap-stack wide:grid-cols-3 wide:items-start">
-        <Card className="wide:col-span-2">
+        {/* min-w-0: a wide table of lines scrolls inside the document, it does not widen the page of a phone. */}
+        <Card className="min-w-0 wide:col-span-2">
           <CardContent>
             <InvoiceDocument invoice={issued} />
           </CardContent>
