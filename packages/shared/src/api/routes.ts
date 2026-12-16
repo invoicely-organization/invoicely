@@ -8,6 +8,7 @@ import {
   updateCounterparty,
 } from './counterparties.ts';
 import { getJob } from './jobs.ts';
+import { listOwed } from './owed.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
 import {
   createIssuedInvoice,
@@ -76,6 +77,8 @@ export const routes: readonly ApiRoute[] = [
   updateCounterparty,
   checkCounterpartyVies,
   lookupEik,
+  // „Дължи“: what each counterparty owes on its sales documents.
+  listOwed,
   // The sales documents: the register, „Анулирай номера“, one document and its payment. The void number before
   // {documentId}, so a router that matches in order does not read "void-number" as an id.
   listSalesDocuments,

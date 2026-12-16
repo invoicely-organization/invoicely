@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { voidNumber } from '@invoicely/domain/numbering';
-import { issuedEurCents, paymentOf, registerRows, showsGaps } from '@invoicely/domain/register';
+import { issuedEurCents, owedEurCents, paymentOf, registerRows, showsGaps } from '@invoicely/domain/register';
 import {
   type DocumentKind,
   type IssuedInvoice,
+  type Owed,
   SALES_DOCUMENTS_PAGE_SIZE,
   SALES_DOCUMENT_NOT_FOUND_MESSAGE,
   type SalesDocumentKindFilter,
@@ -89,6 +90,21 @@ export class SalesDocumentsService {
         })),
         documentCount: await documentsQueries.salesDocumentCount(tx),
       };
+    });
+  }
+
+  // GET /companies/{companyId}/owed: „дължи“ of every counterparty with a sum other than zero, by the rule of the
+  // register over its unpaid documents.
+  async owed(user: AuthUser, companyId: string): Promise<Owed> {
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const sums = await documentsQueries.unpaidSumsByCounterparty(tx);
+      const items = [...new Set(sums.map((sum) => sum.counterpartyId))].map((counterpartyId) => ({
+        counterpartyId,
+        owedEurCents: owedEurCents(
+          sums.filter((sum) => sum.counterpartyId === counterpartyId).map((sum) => ({ ...sum, status: statusOf(sum.status), paidOn: null })),
+        ),
+      }));
+      return { items: items.filter((item) => item.owedEurCents !== 0) };
     });
   }
 
