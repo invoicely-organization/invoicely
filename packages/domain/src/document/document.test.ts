@@ -77,8 +77,10 @@ const line = (changes: Partial<DraftLine> = {}): DraftLine => ({
 const BLANK: DraftLine = { productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: S20.id, saveAsProduct: true };
 
 const draft = (changes: Partial<SnapshotDocument> = {}): SnapshotDocument => ({
+  id: 'draft',
   kind: 'invoice',
   status: 'draft',
+  fillsGap: false,
   number: '0000000111',
   counterpartyId: ALFA.id,
   issueDate: TODAY,
@@ -89,6 +91,10 @@ const draft = (changes: Partial<SnapshotDocument> = {}): SnapshotDocument => ({
   orderReference: null,
   bankAccountId: null,
   note: null,
+  reason: null,
+  correctsDocumentId: null,
+  basedOnDocumentId: null,
+  replacesDocumentId: null,
   lines: [line()],
   ...changes,
 });
@@ -101,6 +107,8 @@ const snapshot = (changes: Partial<Snapshot> = {}): Snapshot => ({
   treatments: REGISTERED,
   sequence: SEQUENCE,
   rate: null,
+  corrected: null,
+  notes: [],
   today: TODAY,
   ...changes,
 });
@@ -123,6 +131,10 @@ describe('a new draft', () => {
         orderReference: null,
         bankAccountId: 'account',
         note: null,
+        reason: null,
+        correctsDocumentId: null,
+        basedOnDocumentId: null,
+        replacesDocumentId: null,
         lines: [BLANK],
       },
       sums: {
@@ -156,9 +168,24 @@ describe('a new draft', () => {
 
 // The draft of the snapshot as a change sends it, with some fields typed anew.
 const fieldsOf = (document: SnapshotDocument, changes: Partial<Omit<SnapshotDocument, 'number'>> & { readonly number?: string | null } = {}) => {
-  const { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, lines } = { ...document, ...changes };
-  return { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, lines };
+  const { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, lines } = { ...document, ...changes };
+  return { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, lines };
 };
+
+describe('a new proforma', () => {
+  // The proformas of „Фючър Екс“: 20 of 1.11.2026 and 21 of 11.12.2026.
+  const PROFORMAS: readonly TakenNumber[] = [issued(20, '2026-11-01'), issued(21, '2026-12-11')];
+
+  test('has the next number of the sequence of the proformas and is paid in 7 days', () => {
+    const answer = decide(snapshot({ document: null, counterparty: null, sequence: PROFORMAS }), { type: 'newDraft', kind: 'proforma', bankAccountId: null });
+    expect(answer.draft).toMatchObject({ kind: 'proforma', number: '0000000022', issueDate: '2026-12-16', dueDate: '2026-12-23' });
+  });
+
+  test('is the first number in an empty sequence of proformas, whatever the invoices', () => {
+    const answer = decide(snapshot({ document: null, counterparty: null, sequence: [] }), { type: 'newDraft', kind: 'proforma', bankAccountId: null });
+    expect(answer.draft.number).toBe('0000000001');
+  });
+});
 
 describe('a change of the counterparty', () => {
   test('to a company of the EU moves the untouched lines to the service for a company of the EU, not to 20%', () => {
@@ -492,5 +519,247 @@ describe('„Изтрий“', () => {
   test('an issued document and a void one are never removed', () => {
     expect(decide(snapshot({ document: draft({ status: 'issued' }) }), { type: 'remove' })).toEqual({ ok: false, code: 'ALREADY_ISSUED', message: 'Фактурата вече е издадена с № 0000000111' });
     expect(decide(snapshot({ document: draft({ status: 'void' }) }), { type: 'remove' })).toEqual({ ok: false, code: 'ALREADY_ISSUED', message: 'Документът е анулиран и не се променя' });
+  });
+});
+
+// Invoice 0000000101 of 3.11.2026 to „Алфа Софт“ for the support of November, paid in cash, as it is after „Издай“.
+const SUPPORT = line({ productId: 'support', description: 'Абонаментна поддръжка, ноември', unitCode: 'MON', quantity: '1', unitPrice: '450' });
+const INVOICE_101 = draft({ id: 'invoice-101', status: 'issued', number: '0000000101', issueDate: '2026-11-03', taxEventDate: '2026-11-03', dueDate: '2026-11-17', paymentMethod: 'cash', bankAccountId: 'account', orderReference: 'PO-1', note: 'Благодарим!', lines: [SUPPORT] });
+
+describe('„КИ“ and „ДИ“: a note to an invoice', () => {
+  test('a credit note is a draft with the next number of the sequence of the invoices, of today, to the invoice, with its counterparty, its payment and its lines', () => {
+    expect(decide(snapshot({ document: INVOICE_101 }), { type: 'note', kind: 'credit_note' })).toEqual({
+      ok: true,
+      draft: {
+        kind: 'credit_note',
+        number: '0000000111',
+        counterpartyId: ALFA.id,
+        issueDate: '2026-12-16',
+        taxEventDate: '2026-12-16',
+        dueDate: '2026-12-30',
+        currency: 'EUR',
+        paymentMethod: 'cash',
+        orderReference: null,
+        bankAccountId: 'account',
+        note: null,
+        reason: null,
+        correctsDocumentId: 'invoice-101',
+        basedOnDocumentId: null,
+        replacesDocumentId: null,
+        lines: [SUPPORT],
+      },
+      sums: { lines: [{ ...SUPPORT, rateBp: 2000, netCents: 45000 }], byTreatment: [{ vatTreatmentId: S20.id, rateBp: 2000, netCents: 45000, vatCents: 9000 }], netCents: 45000, vatCents: 9000, grossCents: 54000, rate: null, euro: expect.objectContaining({ netEurCents: 45000, vatEurCents: 9000, grossEurCents: 54000 }) },
+    });
+  });
+
+  test('a debit note has one empty line, with the VAT of the first line of the invoice', () => {
+    const toNordwind = { ...INVOICE_101, counterpartyId: NORDWIND.id, lines: [line({ vatTreatmentId: ICD.id })] };
+    const answer = decide(snapshot({ document: toNordwind, counterparty: NORDWIND }), { type: 'note', kind: 'debit_note' });
+    expect(answer).toMatchObject({ ok: true, draft: { kind: 'debit_note', correctsDocumentId: 'invoice-101', counterpartyId: NORDWIND.id, lines: [{ ...BLANK, vatTreatmentId: ICD.id }] }, sums: { grossCents: 0 } });
+  });
+
+  test('is made only to an issued invoice: not to a draft, a void invoice, a proforma or another note', () => {
+    const note = (document: SnapshotDocument) => decide(snapshot({ document }), { type: 'note', kind: 'credit_note' });
+    expect(note({ ...INVOICE_101, status: 'draft' })).toEqual({ ok: false, code: 'NOT_ISSUED', message: 'Известие се прави само към издадена фактура' });
+    expect(note({ ...INVOICE_101, status: 'void' })).toEqual({ ok: false, code: 'DOCUMENT_VOID', message: 'Известие се прави само към издадена фактура' });
+    expect(note({ ...INVOICE_101, kind: 'proforma' })).toMatchObject({ ok: false, code: 'NOT_AN_INVOICE' });
+    expect(note({ ...INVOICE_101, kind: 'credit_note' })).toMatchObject({ ok: false, code: 'NOT_AN_INVOICE' });
+    expect(decide(snapshot({ document: null }), { type: 'note', kind: 'debit_note' })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+  });
+});
+
+// The credit note 0000000111 to invoice 101, as a draft.
+const CREDIT_111 = draft({ id: 'credit-111', kind: 'credit_note', correctsDocumentId: 'invoice-101', reason: 'Отстъпка за прекъсване на услугата', lines: [line({ unitPrice: '50', quantity: '1' })] });
+const TO_101 = { kind: 'invoice', status: 'issued', number: '0000000101' } as const;
+
+describe('a draft of a note', () => {
+  test('is not issued without its reason', () => {
+    const noReason = snapshot({ document: { ...CREDIT_111, reason: '  ' }, corrected: TO_101 });
+    expect(decide(noReason, { type: 'remaining' })).toMatchObject({ ok: true, problems: [{ field: 'reason', text: 'Напиши основанието за известието.' }] });
+    expect(decide(noReason, { type: 'issue' })).toMatchObject({ ok: false, code: 'NOT_READY_TO_ISSUE', problems: [{ field: 'reason' }] });
+  });
+
+  test('with its reason is issued', () => {
+    const ready = snapshot({ document: CREDIT_111, corrected: TO_101 });
+    expect(decide(ready, { type: 'remaining' })).toMatchObject({ ok: true, problems: [] });
+    expect(decide(ready, { type: 'issue' })).toMatchObject({ ok: true, sums: { netCents: 5000, vatCents: 1000, grossCents: 6000 } });
+  });
+
+  test('is not issued to an invoice that was made void meanwhile', () => {
+    const answer = decide(snapshot({ document: CREDIT_111, corrected: { ...TO_101, status: 'void' } }), { type: 'remaining' });
+    expect(answer).toMatchObject({ ok: true, problems: [{ field: 'corrected', text: 'Фактура № 0000000101 е анулирана: към нея не се издава известие.' }] });
+  });
+
+  test('keeps the counterparty of its invoice: another one is refused on its field', () => {
+    const answer = decide(snapshot({ document: CREDIT_111, corrected: TO_101 }), { type: 'change', fields: fieldsOf(CREDIT_111, { counterpartyId: NORDWIND.id }), counterparty: NORDWIND });
+    expect(answer).toMatchObject({ ok: false, code: 'VALIDATION_FAILED', fields: [{ path: 'counterpartyId', code: 'NOTE_COUNTERPARTY_FIXED', message: 'Контрагентът на известието е този на фактурата му' }] });
+  });
+
+  test('a change keeps its reason and the invoice it is to', () => {
+    const answer = decide(snapshot({ document: CREDIT_111, corrected: TO_101 }), { type: 'change', fields: fieldsOf(CREDIT_111, { reason: 'Върната стока' }), counterparty: ALFA });
+    expect(answer).toMatchObject({ ok: true, draft: { kind: 'credit_note', reason: 'Върната стока', correctsDocumentId: 'invoice-101' } });
+  });
+
+  test('an invoice has no reason: one sent with a change is not kept', () => {
+    const answer = decide(snapshot(), { type: 'change', fields: fieldsOf(draft(), { reason: 'Нещо' }), counterparty: ALFA });
+    expect(answer).toMatchObject({ ok: true, draft: { reason: null } });
+  });
+});
+
+// Proforma 0000000020 of 1.11.2026 to „Алфа Софт“ for the support of November, issued.
+const PROFORMA_20 = draft({ id: 'proforma-20', kind: 'proforma', status: 'issued', number: '0000000020', issueDate: '2026-11-01', taxEventDate: '2026-11-01', dueDate: '2026-11-08', note: 'Авансово плащане 50 %.', lines: [SUPPORT] });
+
+describe('a proforma', () => {
+  test('issued long after its date carries no warning of a late invoice: it is not a tax document', () => {
+    const old = snapshot({ document: { ...PROFORMA_20, status: 'draft', issueDate: TODAY, dueDate: null }, sequence: [] });
+    expect(decide(old, { type: 'remaining' })).toMatchObject({ ok: true, problems: [], warnings: [] });
+  });
+});
+
+describe('„Фактура по нея“: an invoice by a proforma', () => {
+  test('is a draft of an invoice with the next number of the invoices, of today, tied to the proforma, with its counterparty and its lines', () => {
+    expect(decide(snapshot({ document: PROFORMA_20 }), { type: 'invoiceByProforma' })).toMatchObject({
+      ok: true,
+      draft: {
+        kind: 'invoice',
+        number: '0000000111',
+        counterpartyId: ALFA.id,
+        issueDate: '2026-12-16',
+        taxEventDate: '2026-12-16',
+        dueDate: '2026-12-30',
+        note: null,
+        reason: null,
+        correctsDocumentId: null,
+        basedOnDocumentId: 'proforma-20',
+        replacesDocumentId: null,
+        lines: [SUPPORT],
+      },
+      sums: { netCents: 45000, vatCents: 9000, grossCents: 54000 },
+    });
+  });
+
+  test('is made only by an issued proforma', () => {
+    const by = (document: SnapshotDocument) => decide(snapshot({ document }), { type: 'invoiceByProforma' });
+    expect(by({ ...PROFORMA_20, status: 'draft' })).toEqual({ ok: false, code: 'NOT_ISSUED', message: 'Фактура се прави само по издадена проформа' });
+    expect(by({ ...PROFORMA_20, status: 'void' })).toMatchObject({ ok: false, code: 'DOCUMENT_VOID' });
+    expect(by(INVOICE_101)).toMatchObject({ ok: false, code: 'NOT_A_PROFORMA' });
+  });
+});
+
+describe('„Анулирай“', () => {
+  test('an issued document is made void with its reason, without the spaces around it', () => {
+    expect(decide(snapshot({ document: INVOICE_101 }), { type: 'void', reason: '  Грешен контрагент ' })).toEqual({ ok: true, voidReason: 'Грешен контрагент' });
+  });
+
+  test('is refused without a reason', () => {
+    expect(decide(snapshot({ document: INVOICE_101 }), { type: 'void', reason: '   ' })).toEqual({
+      ok: false,
+      code: 'VALIDATION_FAILED',
+      message: 'Има грешки във формата',
+      fields: [{ path: 'reason', code: 'REQUIRED', message: 'Напиши причината за анулирането' }],
+    });
+  });
+
+  test('a draft is not made void, and a void document is not made void again', () => {
+    expect(decide(snapshot(), { type: 'void', reason: 'Грешка' })).toEqual({ ok: false, code: 'NOT_ISSUED', message: 'Чернова не се анулира: изтрий я' });
+    expect(decide(snapshot({ document: { ...INVOICE_101, status: 'void' } }), { type: 'void', reason: 'Грешка' })).toEqual({ ok: false, code: 'DOCUMENT_VOID', message: 'Документът вече е анулиран' });
+  });
+
+  test('an invoice with an issued note is not made void before the note, and says which note', () => {
+    const withNote = snapshot({ document: INVOICE_101, notes: [{ kind: 'credit_note', status: 'issued', number: '0000000111' }] });
+    expect(decide(withNote, { type: 'void', reason: 'Грешка' })).toEqual({
+      ok: false,
+      code: 'HAS_ISSUED_NOTE',
+      message: 'Към фактурата има издадено кредитно известие № 0000000111. Анулирай първо него.',
+    });
+  });
+
+  test('after its note is made void, and with a note that is still a draft, the invoice is made void', () => {
+    const notes = [
+      { kind: 'credit_note', status: 'void', number: '0000000111' },
+      { kind: 'debit_note', status: 'draft', number: '0000000112' },
+    ] as const;
+    expect(decide(snapshot({ document: INVOICE_101, notes }), { type: 'void', reason: 'Грешка' })).toEqual({ ok: true, voidReason: 'Грешка' });
+  });
+
+  test('an issued note and an issued proforma are made void', () => {
+    expect(decide(snapshot({ document: { ...CREDIT_111, status: 'issued' }, corrected: TO_101 }), { type: 'void', reason: 'Грешна сума' })).toMatchObject({ ok: true });
+    expect(decide(snapshot({ document: PROFORMA_20 }), { type: 'void', reason: 'Отказана' })).toMatchObject({ ok: true });
+  });
+});
+
+describe('„Нов документ на негово място“', () => {
+  // Invoice 0000000106 to „Алфа Софт“, made void for a wrong counterparty.
+  const VOID_106 = { ...INVOICE_101, id: 'invoice-106', status: 'void', number: '0000000106', basedOnDocumentId: 'proforma-20' } as const;
+
+  test('is a draft of the same kind with the next number, of today, with the same content, tied to the void one', () => {
+    expect(decide(snapshot({ document: VOID_106 }), { type: 'replacement' })).toMatchObject({
+      ok: true,
+      draft: {
+        kind: 'invoice',
+        number: '0000000111',
+        counterpartyId: ALFA.id,
+        issueDate: '2026-12-16',
+        taxEventDate: '2026-12-16',
+        dueDate: '2026-12-30',
+        paymentMethod: 'cash',
+        orderReference: 'PO-1',
+        bankAccountId: 'account',
+        note: 'Благодарим!',
+        basedOnDocumentId: 'proforma-20',
+        replacesDocumentId: 'invoice-106',
+        lines: [SUPPORT],
+      },
+      sums: { grossCents: 54000 },
+    });
+  });
+
+  test('in the place of a void note is a note to the same invoice, with its reason', () => {
+    const answer = decide(snapshot({ document: { ...CREDIT_111, status: 'void' }, corrected: TO_101 }), { type: 'replacement' });
+    expect(answer).toMatchObject({ ok: true, draft: { kind: 'credit_note', reason: 'Отстъпка за прекъсване на услугата', correctsDocumentId: 'invoice-101', replacesDocumentId: 'credit-111' } });
+  });
+
+  test('is made only in the place of a void document', () => {
+    expect(decide(snapshot({ document: INVOICE_101 }), { type: 'replacement' })).toEqual({ ok: false, code: 'NOT_VOID', message: 'Нов документ се прави само на мястото на анулиран' });
+    expect(decide(snapshot(), { type: 'replacement' })).toMatchObject({ ok: false, code: 'NOT_VOID' });
+  });
+
+  test('not in the place of a void document that fills a gap: nothing was ever issued with its number', () => {
+    const filler = draft({ status: 'void', number: '0000000108', counterpartyId: null, lines: [], fillsGap: true });
+    expect(decide(snapshot({ document: filler, counterparty: null }), { type: 'replacement' })).toEqual({ ok: false, code: 'FILLS_GAP', message: 'Този документ запълва пропуск в номерацията: на негово място няма нов' });
+  });
+});
+
+describe('a document made from one in another currency', () => {
+  // Invoice 104 to Acme Corp. in dollars, of 18.11.2026. A note to it made on 16.12.2026 has its own tax event, so its
+  // sums in euro are by the rate for that day (1.0733 on 15.12.2026, the last one published), not by the 1.0968 of the
+  // invoice. By hand: 2 800 / 1.0733 = 2 608,7767, 2 608,78 €.
+  const USD_15_12: DocumentRate = { rate: '1.0733', date: '2026-12-15', source: 'ecb' };
+  const work = line({ description: 'Integration work', quantity: '40', unitPrice: '70', vatTreatmentId: NON_EU_SERVICES.id });
+  const INVOICE_104 = draft({ id: 'invoice-104', status: 'issued', number: '0000000104', counterpartyId: ACME.id, currency: 'USD', issueDate: '2026-11-18', taxEventDate: '2026-11-18', lines: [work] });
+  const from = (document: SnapshotDocument) => snapshot({ document, counterparty: ACME, rate: USD_15_12 });
+
+  test('a credit note to an invoice in dollars is in dollars, with its sums in euro by the rate of its own date', () => {
+    const answer = decide(from(INVOICE_104), { type: 'note', kind: 'credit_note' });
+    expect(answer).toMatchObject({
+      ok: true,
+      draft: { kind: 'credit_note', currency: 'USD', taxEventDate: '2026-12-16' },
+      sums: { grossCents: 280_000, rate: USD_15_12, euro: { netEurCents: 260_878, vatEurCents: 0, grossEurCents: 260_878 } },
+    });
+  });
+
+  test('a note keeps the currency of its invoice: another one is refused on its field', () => {
+    const note = draft({ ...INVOICE_104, id: 'note', kind: 'credit_note', status: 'draft', number: '0000000111', issueDate: TODAY, taxEventDate: TODAY, reason: 'Отстъпка', correctsDocumentId: 'invoice-104' });
+    const corrected = { id: 'invoice-104', kind: 'invoice', status: 'issued', number: '0000000104' } as const;
+    const answer = decide(snapshot({ document: note, counterparty: ACME, corrected, rate: USD_15_12 }), { type: 'change', fields: fieldsOf(note, { currency: 'EUR' }), counterparty: ACME });
+    expect(answer).toMatchObject({ ok: false, code: 'VALIDATION_FAILED', fields: [{ path: 'currency', code: 'NOTE_CURRENCY_FIXED', message: 'Известието е във валутата на фактурата си' }] });
+    const same = decide(snapshot({ document: note, counterparty: ACME, corrected, rate: USD_15_12 }), { type: 'change', fields: fieldsOf(note, { reason: 'Върната стока' }), counterparty: ACME });
+    expect(same).toMatchObject({ ok: true, draft: { currency: 'USD' } });
+  });
+
+  test('an invoice by a proforma in dollars and a new document in the place of a void one in dollars are in dollars', () => {
+    const proforma = draft({ ...INVOICE_104, id: 'proforma', kind: 'proforma', number: '0000000022' });
+    expect(decide(from(proforma), { type: 'invoiceByProforma' })).toMatchObject({ ok: true, draft: { kind: 'invoice', currency: 'USD' } });
+    expect(decide(from({ ...INVOICE_104, status: 'void' }), { type: 'replacement' })).toMatchObject({ ok: true, draft: { kind: 'invoice', currency: 'USD' } });
   });
 });

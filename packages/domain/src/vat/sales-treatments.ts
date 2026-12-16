@@ -22,7 +22,8 @@ export type SalesTreatmentCode = (typeof SALES_TREATMENT_CODES)[number];
 // чл. 113, ал. 9 on the invoice.
 const NOT_REGISTERED: SalesTreatmentCode = 'sale_not_registered';
 
-// An invoice and its notes (ЗДДС чл. 113, чл. 115) carry every supply to a client.
+// An invoice and its notes (ЗДДС чл. 113, чл. 115) carry every supply to a client; a proforma offers what the invoice
+// by it will carry.
 const INVOICE_AND_NOTES: readonly SalesTreatmentCode[] = [
   'sale_standard_20',
   'sale_reduced_9',
@@ -41,12 +42,13 @@ const BY_DOCUMENT_KIND: Readonly<Partial<Record<DocumentKind, readonly SalesTrea
   invoice: INVOICE_AND_NOTES,
   debit_note: INVOICE_AND_NOTES,
   credit_note: INVOICE_AND_NOTES,
+  proforma: INVOICE_AND_NOTES,
   sales_report: ['sale_standard_20', 'sale_reduced_9', 'sale_exempt_housing_rent'],
   protocol_117: ['self_supply_goods', 'self_supply_services'],
 };
 
 // The treatments a document of this kind may carry, for a company that is or is not registered for VAT on the date of
-// the document. Without a registration an invoice and a note carry only `sale_not_registered`; a protocol and a report
+// the document. Without a registration an invoice, a note and a proforma carry only `sale_not_registered`; a protocol and a report
 // are documents of a registered company, so they carry nothing.
 export function salesTreatmentCodes(documentKind: DocumentKind, vatRegistered: boolean): readonly SalesTreatmentCode[] {
   const registered = BY_DOCUMENT_KIND[documentKind] ?? [];

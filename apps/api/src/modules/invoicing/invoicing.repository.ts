@@ -33,6 +33,16 @@ export async function insertIssuedNumber(
   );
 }
 
+// The number of an issued document that is made void now: it stays in its sequence as void, with the reason, who and
+// when (ADR-0001).
+export async function voidIssuedNumber(tx: CompanyTx, voided: { documentId: string; reason: string; at: Date }): Promise<void> {
+  await tx.query(
+    `update app.issued_numbers set status = 'void', void_reason = $3, voided_by = $4, voided_at = $5
+      where company_id = $1 and document_id = $2 and status = 'issued'`,
+    [tx.companyId, voided.documentId, voided.reason, tx.userId, voided.at],
+  );
+}
+
 // A number made void without ever being issued, with the void invoice that fills its gap (ADR-0001): the reason, who
 // and when. The row of the sequence is made when the company has issued nothing yet.
 export async function insertVoidedNumber(

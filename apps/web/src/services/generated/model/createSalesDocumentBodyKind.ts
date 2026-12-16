@@ -11,4 +11,5 @@ export type CreateSalesDocumentBodyKind = typeof CreateSalesDocumentBodyKind[key
 
 export const CreateSalesDocumentBodyKind = {
   invoice: 'invoice',
+  proforma: 'proforma',
 } as const;

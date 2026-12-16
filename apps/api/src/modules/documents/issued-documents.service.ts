@@ -60,6 +60,12 @@ export class IssuedDocumentsService {
     return repository.setPaidOn(tx, id, paidOn, this.clock.now());
   }
 
+  // „Анулирай“: the issued document is void from now on, with its reason; false when the company has no such issued
+  // document that is not void yet.
+  async markVoid(tx: CompanyTx, id: string, reason: string): Promise<boolean> {
+    return repository.markVoid(tx, id, reason, this.clock.now());
+  }
+
   // The void invoice that fills a gap of the sequence, as the rule of the numbering gives it; its id.
   async createVoidedNumber(tx: CompanyTx, document: VoidedNumber): Promise<string> {
     const at = this.clock.now();

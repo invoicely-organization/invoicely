@@ -36,6 +36,8 @@ export interface DraftValues {
   readonly currency: Currency;
   readonly paymentMethod: PaymentMethod;
   readonly orderReference: string;
+  /** Of a note: why it is issued. */
+  readonly reason: string;
   readonly lines: readonly DraftLineValues[];
 }
 
@@ -61,6 +63,7 @@ export function valuesOf(document: SalesDocument): DraftValues {
     currency: document.currency,
     paymentMethod: document.paymentMethod,
     orderReference: document.orderReference ?? '',
+    reason: document.reason ?? '',
     lines: document.lines.map((line) => ({
       key: nextKey(),
       productId: line.productId,
@@ -83,6 +86,7 @@ export function valuesOf(document: SalesDocument): DraftValues {
 export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumber: string | null): SalesDocumentChange {
   const number = values.number.trim();
   const order = values.orderReference.trim();
+  const reason = values.reason.trim();
   return {
     counterpartyId: values.counterpartyId,
     number: number === saved.number || number === refusedNumber ? null : number,
@@ -94,6 +98,7 @@ export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumbe
     orderReference: order === '' ? null : order,
     bankAccountId: saved.bankAccountId,
     note: saved.note,
+    reason: reason === '' ? null : reason,
     lines: values.lines.map((line) => ({
       productId: line.productId,
       description: line.description,

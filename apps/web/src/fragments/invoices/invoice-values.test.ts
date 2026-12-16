@@ -35,6 +35,7 @@ const DRAFT = {
   orderReference: null,
   bankAccountId: 'account-1',
   note: null,
+  reason: null,
   lines: [{ productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: TREATMENT, saveAsProduct: true, vatRateBp: 2000, netCents: 0 }],
   version: 1,
 } as unknown as SalesDocument;
@@ -59,6 +60,7 @@ describe('a draft in the panel', () => {
       orderReference: null,
       bankAccountId: 'account-1',
       note: null,
+      reason: null,
       lines: [{ productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: TREATMENT, saveAsProduct: true }],
       version: 1,
     });
@@ -75,6 +77,14 @@ describe('a draft in the panel', () => {
     expect(formatFxRate('173.920000')).toBe('173,92');
     expect(formatFxRate('25.000000')).toBe('25');
     expect(formatFxRate('1439.890000')).toBe('1439,89');
+  });
+
+  test('the reason of a note is sent as it is typed, without the spaces around it; an empty one as none', () => {
+    const note = { ...DRAFT, kind: 'credit_note', reason: 'Отстъпка' } as SalesDocument;
+    expect(valuesOf(note).reason).toBe('Отстъпка');
+    expect(valuesOf(DRAFT).reason).toBe('');
+    expect(changeOf({ ...valuesOf(note), reason: ' Върната стока ' }, note, null).reason).toBe('Върната стока');
+    expect(changeOf({ ...valuesOf(note), reason: '  ' }, note, null).reason).toBeNull();
   });
 
   test('another number is sent as it is written, unless the api has just refused that very number', () => {

@@ -7,6 +7,7 @@ import {
   alreadyIssuedMessage,
   counterpartyDataMissingMessage,
   createSalesDocumentSchema,
+  createSalesNoteSchema,
   issuerDataMissingMessage,
   lateInvoiceMessage,
   notReadyToIssueDetailsSchema,
@@ -18,6 +19,7 @@ import {
   salesRegisterSchema,
   updateSalesDocumentSchema,
   voidNumberSchema,
+  voidSalesDocumentSchema,
 } from './sales-documents.ts';
 
 const ID = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c51';
@@ -109,6 +111,12 @@ describe('a document in an answer', () => {
     dueDate: null,
     paidOn: null,
     voidReason: 'Анулиран номер, запълва пропуск',
+    fillsGap: true,
+    reason: null,
+    corrects: null,
+    basedOn: null,
+    replaces: null,
+    related: [],
     currency: 'EUR',
     paymentMethod: 'bank_transfer',
     orderReference: null,
@@ -173,6 +181,79 @@ describe('a document in an answer', () => {
   });
 });
 
+describe('what a document is tied to', () => {
+  const DOCUMENT = {
+    id: ID,
+    kind: 'credit_note',
+    status: 'issued',
+    state: 'unpaid',
+    number: '0000000111',
+    startsSequence: false,
+    counterpartyId: null,
+    counterparty: null,
+    counterpartyType: null,
+    issuer: { name: 'Фючър Екс ЕООД', eik: '206123451', vatNumber: 'BG206123451', address: null, country: 'BG', iban: null, bankName: null },
+    issueDate: '2026-12-10',
+    taxEventDate: '2026-12-10',
+    dueDate: null,
+    paidOn: null,
+    voidReason: null,
+    fillsGap: false,
+    reason: 'Отстъпка за прекъсване на услугата',
+    corrects: { id: ID, kind: 'invoice', number: '0000000101', issueDate: '2026-11-03', state: 'paid' },
+    basedOn: null,
+    replaces: null,
+    related: [],
+    currency: 'EUR',
+    paymentMethod: 'bank_transfer',
+    orderReference: null,
+    bankAccountId: null,
+    note: null,
+    lines: [],
+    totals: { netCents: 5000, vatCents: 1000, grossCents: 6000 },
+    euro: null,
+    vatBreakdown: [],
+    warnings: [],
+    problems: [],
+    vatPeriod: '2026-12',
+    issuedAt: null,
+    issuedBy: null,
+    version: 2,
+  };
+
+  test('a note says its reason and the invoice it is to, with its number and its date', () => {
+    expect(salesDocumentSchema.safeParse(DOCUMENT).success).toBe(true);
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, corrects: { id: ID, kind: 'invoice', number: '101', issueDate: '2026-11-03', state: 'paid' } }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, corrects: undefined }).success).toBe(false);
+  });
+
+  test('an invoice lists its notes, a proforma the invoice by it, a void document the one in its place, each with how it is tied', () => {
+    const note = { id: ID, kind: 'credit_note', number: '0000000111', issueDate: '2026-12-10', state: 'unpaid' };
+    for (const relation of ['corrects', 'basedOn', 'replaces']) {
+      expect(salesDocumentSchema.safeParse({ ...DOCUMENT, related: [{ ...note, relation }] }).success, relation).toBe(true);
+    }
+    expect(salesDocumentSchema.safeParse({ ...DOCUMENT, related: [note] }).success).toBe(false);
+  });
+});
+
+describe('„Анулирай“, „КИ“ and „ДИ“', () => {
+  test('„Анулирай“ asks for a reason: not none, not spaces, up to 500 characters', () => {
+    expect(voidSalesDocumentSchema.parse({ reason: ' Грешен контрагент ' })).toEqual({ reason: 'Грешен контрагент' });
+    expect(voidSalesDocumentSchema.safeParse({}).success).toBe(false);
+    expect(voidSalesDocumentSchema.safeParse({ reason: '   ' }).success).toBe(false);
+    expect(voidSalesDocumentSchema.safeParse({ reason: 'а'.repeat(501) }).success).toBe(false);
+    const refused = voidSalesDocumentSchema.safeParse({ reason: '' });
+    expect(refused.success ? [] : refused.error.issues.map((issue) => issue.message)).toEqual(['Напиши причината за анулирането']);
+  });
+
+  test('a note to an invoice is a credit note or a debit note', () => {
+    expect(createSalesNoteSchema.safeParse({ kind: 'credit_note' }).success).toBe(true);
+    expect(createSalesNoteSchema.safeParse({ kind: 'debit_note' }).success).toBe(true);
+    expect(createSalesNoteSchema.safeParse({ kind: 'invoice' }).success).toBe(false);
+    expect(createSalesNoteSchema.safeParse({}).success).toBe(false);
+  });
+});
+
 const COUNTERPARTY = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c52';
 const TREATMENT = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c53';
 const LINE = { productId: null, description: 'Консултантски услуги', unitCode: 'HUR', quantity: '10', unitPrice: '100', vatTreatmentId: TREATMENT };
@@ -197,9 +278,10 @@ function messagesOf(input: unknown): Record<string, string> {
 }
 
 describe('a new draft', () => {
-  test('says only its kind, and only an invoice for now', () => {
+  test('says only its kind: an invoice or a proforma; a note is made from its invoice', () => {
     expect(createSalesDocumentSchema.safeParse({ kind: 'invoice' }).success).toBe(true);
-    expect(createSalesDocumentSchema.safeParse({ kind: 'proforma' }).success).toBe(false);
+    expect(createSalesDocumentSchema.safeParse({ kind: 'proforma' }).success).toBe(true);
+    expect(createSalesDocumentSchema.safeParse({ kind: 'credit_note' }).success).toBe(false);
     expect(createSalesDocumentSchema.safeParse({}).success).toBe(false);
     expect(createSalesDocumentSchema.safeParse({ kind: 'invoice', issueDate: '2026-11-30' }).success).toBe(false);
   });
@@ -240,6 +322,12 @@ describe('a draft is saved as it is', () => {
   test('the number of the order of the client is up to 100 characters', () => {
     expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, orderReference: 'PO-4471' }).success).toBe(true);
     expect(messagesOf({ ...DRAFT, orderReference: '1'.repeat(101) })).toEqual({ orderReference: 'Номерът на поръчката е до 100 знака' });
+  });
+
+  test('the reason of a note is up to 500 characters; a draft that sends none has none', () => {
+    expect(updateSalesDocumentSchema.parse(DRAFT).reason).toBeNull();
+    expect(updateSalesDocumentSchema.parse({ ...DRAFT, reason: 'Върната стока' }).reason).toBe('Върната стока');
+    expect(messagesOf({ ...DRAFT, reason: 'а'.repeat(501) })).toEqual({ reason: 'Основанието е до 500 знака' });
   });
 
   test('a quantity or a price as a number, with a comma, with 5 decimals or under 0 is refused', () => {
@@ -302,6 +390,10 @@ describe('the routes of the sales documents are in the registry', () => {
       'POST /companies/{companyId}/sales-documents/{documentId}/issue',
       'PUT /companies/{companyId}/sales-documents/{documentId}/payment',
       'GET /companies/{companyId}/sales-documents/{documentId}/pdf',
+      'POST /companies/{companyId}/sales-documents/{documentId}/void',
+      'POST /companies/{companyId}/sales-documents/{documentId}/notes',
+      'POST /companies/{companyId}/sales-documents/{documentId}/invoice',
+      'POST /companies/{companyId}/sales-documents/{documentId}/replacement',
     ]);
   });
 
@@ -311,10 +403,21 @@ describe('the routes of the sales documents are in the registry', () => {
 
   test('a new draft, the void number and „Издай“ ask for Idempotency-Key; a change goes by its version and a payment said twice is the same payment', () => {
     const keyed = routes.filter((r) => r.path.includes('/sales-documents') && r.idempotencyKey).map((r) => r.name);
-    expect(keyed).toEqual(['createSalesDocument', 'voidSalesNumber', 'issueSalesDocument']);
+    expect(keyed).toEqual(['createSalesDocument', 'voidSalesNumber', 'issueSalesDocument', 'voidSalesDocument', 'createSalesNote', 'createInvoiceByProforma', 'createReplacementDocument']);
   });
 
   test('a VAT number of the EU is looked up in VIES outside any company, as an ЕИК is', () => {
     expect(routes.some((r) => r.method === 'GET' && r.path === '/registry/vat/{vatNumber}')).toBe(true);
+  });
+});
+
+describe('the refusals of „Анулирай“ and of the drafts made from another document', () => {
+  test('each has its code: an invoice with an issued note, a note not to an invoice, an invoice not by a proforma, a new document not in the place of a void one or in the place of one that fills a gap', () => {
+    for (const code of ['HAS_ISSUED_NOTE', 'NOT_AN_INVOICE', 'NOT_A_PROFORMA', 'NOT_VOID', 'FILLS_GAP']) expect(ERROR_CODES, code).toContain(code);
+    const errorsOf = (name: string) => routes.find((r) => r.name === name)?.errors ?? [];
+    expect(errorsOf('voidSalesDocument')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID', 'HAS_ISSUED_NOTE']));
+    expect(errorsOf('createSalesNote')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_AN_INVOICE']));
+    expect(errorsOf('createInvoiceByProforma')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_A_PROFORMA']));
+    expect(errorsOf('createReplacementDocument')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_VOID', 'FILLS_GAP']));
   });
 });

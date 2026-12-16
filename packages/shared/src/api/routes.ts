@@ -14,7 +14,10 @@ import { getFileDownloadUrl, listVatTreatments } from './reference.ts';
 import { lookupEik, lookupVatNumber } from './registry.ts';
 import type { ApiRoute } from './route.ts';
 import {
+  createInvoiceByProforma,
+  createReplacementDocument,
   createSalesDocument,
+  createSalesNote,
   deleteSalesDocument,
   getSalesDocument,
   getSalesDocumentPdf,
@@ -22,6 +25,7 @@ import {
   listSalesDocuments,
   setSalesDocumentPayment,
   updateSalesDocument,
+  voidSalesDocument,
   voidSalesNumber,
 } from './sales-documents.ts';
 import {
@@ -96,4 +100,10 @@ export const routes: readonly ApiRoute[] = [
   issueSalesDocument,
   setSalesDocumentPayment,
   getSalesDocumentPdf,
+  // „Анулирай“, and the drafts made from another document: a note to an invoice, an invoice by a proforma, a new
+  // document in the place of a void one.
+  voidSalesDocument,
+  createSalesNote,
+  createInvoiceByProforma,
+  createReplacementDocument,
 ];

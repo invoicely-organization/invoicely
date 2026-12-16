@@ -1,5 +1,5 @@
 {
-  "id": "40788031-65bc-4a1f-b8d1-380c2f3b1cc7",
+  "id": "56ab085b-1124-4317-a69e-825afac3a6b5",
   "prevId": "71067b91-a364-4715-87a6-d239ace3027a",
   "version": "7",
   "dialect": "postgresql",
@@ -614,72 +614,6 @@
         "files_size_check": {
           "name": "files_size_check",
           "value": "\"size\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.fx_rates": {
-      "name": "fx_rates",
-      "schema": "app",
-      "columns": {
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rate_date": {
-          "name": "rate_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rate": {
-          "name": "rate",
-          "type": "numeric(18, 6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "fx_rates_pkey": {
-          "name": "fx_rates_pkey",
-          "columns": [
-            "source",
-            "currency",
-            "rate_date"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "fx_rates_currency_check": {
-          "name": "fx_rates_currency_check",
-          "value": "\"currency\" ~ '^[A-Z]{3}$'"
-        },
-        "fx_rates_rate_check": {
-          "name": "fx_rates_rate_check",
-          "value": "\"rate\" > 0"
-        },
-        "fx_rates_source_check": {
-          "name": "fx_rates_source_check",
-          "value": "\"source\" in ('ecb', 'bnb', 'fixed', 'manual')"
         }
       },
       "isRLSEnabled": false
@@ -2147,6 +2081,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "replaces_document_id": {
+          "name": "replaces_document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "issued_at": {
           "name": "issued_at",
           "type": "timestamp with time zone",
@@ -2376,6 +2322,22 @@
           "columnsFrom": [
             "company_id",
             "based_on_document_id"
+          ],
+          "columnsTo": [
+            "company_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_replaces_document_fk": {
+          "name": "documents_replaces_document_fk",
+          "tableFrom": "documents",
+          "tableTo": "documents",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "company_id",
+            "replaces_document_id"
           ],
           "columnsTo": [
             "company_id",

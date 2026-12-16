@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   type CreateSalesDocument,
+  type CreateSalesNote,
   type IssueSalesDocument,
   type SalesDocument,
   type Owed,
@@ -10,14 +11,17 @@ import {
   type SalesRegister,
   type UpdateSalesDocument,
   type VoidNumber,
+  type VoidSalesDocument,
   companyParamsSchema,
   createSalesDocumentSchema,
+  createSalesNoteSchema,
   issueSalesDocumentSchema,
   salesDocumentParamsSchema,
   salesDocumentPaymentSchema,
   salesDocumentsQuerySchema,
   updateSalesDocumentSchema,
   voidNumberSchema,
+  voidSalesDocumentSchema,
 } from '@invoicely/shared';
 import type { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
@@ -120,6 +124,52 @@ export class SalesDocumentsController {
   ): Promise<unknown> {
     const key = requireIdempotencyKey(idempotencyKey);
     return this.documents.issue(user, params.companyId, params.documentId, body, key);
+  }
+
+  @Post(`${ONE}/void`)
+  @HttpCode(200)
+  void(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams,
+    @Body(new ZodValidationPipe(voidSalesDocumentSchema)) body: VoidSalesDocument,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ): Promise<unknown> {
+    const key = requireIdempotencyKey(idempotencyKey);
+    return this.documents.void(user, params.companyId, params.documentId, body, key);
+  }
+
+  // „КИ“ and „ДИ“ of an issued invoice.
+  @Post(`${ONE}/notes`)
+  note(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams,
+    @Body(new ZodValidationPipe(createSalesNoteSchema)) body: CreateSalesNote,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ): Promise<unknown> {
+    const key = requireIdempotencyKey(idempotencyKey);
+    return this.documents.draftFrom(user, params.companyId, params.documentId, { type: 'note', kind: body.kind }, key);
+  }
+
+  // „Фактура по нея“ of an issued proforma.
+  @Post(`${ONE}/invoice`)
+  invoiceByProforma(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ): Promise<unknown> {
+    const key = requireIdempotencyKey(idempotencyKey);
+    return this.documents.draftFrom(user, params.companyId, params.documentId, { type: 'invoiceByProforma' }, key);
+  }
+
+  // „Нов документ на негово място“ of a void document.
+  @Post(`${ONE}/replacement`)
+  replacement(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(salesDocumentParamsSchema)) params: DocumentParams,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ): Promise<unknown> {
+    const key = requireIdempotencyKey(idempotencyKey);
+    return this.documents.draftFrom(user, params.companyId, params.documentId, { type: 'replacement' }, key);
   }
 
   @Get(`${ONE}/pdf`)

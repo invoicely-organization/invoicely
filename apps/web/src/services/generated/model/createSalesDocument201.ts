@@ -5,6 +5,8 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { CreateSalesDocument201BasedOn } from './createSalesDocument201BasedOn.ts';
+import type { CreateSalesDocument201Corrects } from './createSalesDocument201Corrects.ts';
 import type { CreateSalesDocument201Counterparty } from './createSalesDocument201Counterparty.ts';
 import type { CreateSalesDocument201CounterpartyType } from './createSalesDocument201CounterpartyType.ts';
 import type { CreateSalesDocument201Currency } from './createSalesDocument201Currency.ts';
@@ -15,6 +17,8 @@ import type { CreateSalesDocument201Kind } from './createSalesDocument201Kind.ts
 import type { CreateSalesDocument201LinesItem } from './createSalesDocument201LinesItem.ts';
 import type { CreateSalesDocument201PaymentMethod } from './createSalesDocument201PaymentMethod.ts';
 import type { CreateSalesDocument201ProblemsItem } from './createSalesDocument201ProblemsItem.ts';
+import type { CreateSalesDocument201RelatedItem } from './createSalesDocument201RelatedItem.ts';
+import type { CreateSalesDocument201Replaces } from './createSalesDocument201Replaces.ts';
 import type { CreateSalesDocument201State } from './createSalesDocument201State.ts';
 import type { CreateSalesDocument201Status } from './createSalesDocument201Status.ts';
 import type { CreateSalesDocument201Totals } from './createSalesDocument201Totals.ts';
@@ -42,6 +46,13 @@ export type CreateSalesDocument201 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
+  fillsGap: boolean;
+  /** @nullable */
+  reason: string | null;
+  corrects: CreateSalesDocument201Corrects;
+  basedOn: CreateSalesDocument201BasedOn;
+  replaces: CreateSalesDocument201Replaces;
+  related: CreateSalesDocument201RelatedItem[];
   currency: CreateSalesDocument201Currency;
   paymentMethod: CreateSalesDocument201PaymentMethod;
   /** @nullable */
