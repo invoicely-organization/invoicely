@@ -63,6 +63,14 @@ export interface IssuedDocumentLineRow {
   readonly vatTreatmentId: string;
   readonly rateBp: number | null;
   readonly netCents: number;
+}
+
+// The base and the VAT of a document for one VAT treatment (`document_vat_totals`): the VAT is of the treatment, not of
+// a line (ADR-0006).
+export interface DocumentVatTotalRow {
+  readonly vatTreatmentId: string;
+  readonly rateBp: number | null;
+  readonly netCents: number;
   readonly vatCents: number;
 }
 
@@ -80,11 +88,24 @@ export async function findLines(tx: ReadTx, documentId: string): Promise<IssuedD
   return tx.query<IssuedDocumentLineRow>(
     `select l.product_id::text as "productId", coalesce(l.description, '') as description, l.unit_code as "unitCode",
             trim_scale(l.quantity)::text as quantity, trim_scale(l.unit_price)::text as "unitPrice",
-            l.vat_treatment_id::text as "vatTreatmentId", l.rate_bp as "rateBp", l.net_cents::float8 as "netCents",
-            l.vat_cents::float8 as "vatCents"
+            l.vat_treatment_id::text as "vatTreatmentId", l.rate_bp as "rateBp", l.net_cents::float8 as "netCents"
        from app.document_lines l
       where l.company_id = $1 and l.document_id = $2
       order by l.line_no`,
+    [tx.companyId, documentId],
+  );
+}
+
+// The sums of the document by VAT treatment, in the order the treatments first appear on its lines.
+export async function findVatTotals(tx: ReadTx, documentId: string): Promise<DocumentVatTotalRow[]> {
+  return tx.query<DocumentVatTotalRow>(
+    `select t.vat_treatment_id::text as "vatTreatmentId", t.rate_bp as "rateBp", t.net_cents::float8 as "netCents",
+            t.vat_cents::float8 as "vatCents"
+       from app.document_vat_totals t
+      where t.company_id = $1 and t.document_id = $2
+      order by (select min(l.line_no) from app.document_lines l
+                 where l.company_id = t.company_id and l.document_id = t.document_id
+                   and l.vat_treatment_id = t.vat_treatment_id)`,
     [tx.companyId, documentId],
   );
 }
@@ -155,12 +176,12 @@ export async function replaceLines(
   await tx.query(
     `insert into app.document_lines
        (id, created_at, created_by, company_id, document_id, line_no, description, product_id, unit_code, quantity,
-        unit_price, vat_treatment_id, rate_bp, net_cents, vat_cents, net_eur_cents, vat_eur_cents)
+        unit_price, vat_treatment_id, rate_bp, net_cents, net_eur_cents)
      select l.id, $3, $4, $1, $2, l.line_no, l.description, l.product_id, l.unit_code, l.quantity, l.unit_price,
-            l.vat_treatment_id, l.rate_bp, l.net_cents, l.vat_cents, l.net_cents, l.vat_cents
+            l.vat_treatment_id, l.rate_bp, l.net_cents, l.net_cents
        from jsonb_to_recordset($5::jsonb) as l(
               id uuid, line_no integer, description text, product_id uuid, unit_code text, quantity numeric(18,4),
-              unit_price numeric(18,4), vat_treatment_id uuid, rate_bp integer, net_cents bigint, vat_cents bigint)`,
+              unit_price numeric(18,4), vat_treatment_id uuid, rate_bp integer, net_cents bigint)`,
     [
       tx.companyId,
       documentId,
@@ -178,7 +199,40 @@ export async function replaceLines(
           vat_treatment_id: line.vatTreatmentId,
           rate_bp: line.rateBp,
           net_cents: line.netCents,
-          vat_cents: line.vatCents,
+        })),
+      ),
+    ],
+  );
+}
+
+// The sums by VAT treatment of a draft are written whole, as its lines. Every document is in euro today, so the sums in
+// euro are the same.
+export async function replaceVatTotals(
+  tx: CompanyTx,
+  documentId: string,
+  totals: readonly (DocumentVatTotalRow & { readonly id: string })[],
+  at: Date,
+): Promise<void> {
+  await tx.query('delete from app.document_vat_totals where company_id = $1 and document_id = $2', [tx.companyId, documentId]);
+  if (totals.length === 0) return;
+  await tx.query(
+    `insert into app.document_vat_totals
+       (id, created_at, created_by, company_id, document_id, vat_treatment_id, rate_bp, net_cents, vat_cents,
+        net_eur_cents, vat_eur_cents)
+     select t.id, $3, $4, $1, $2, t.vat_treatment_id, t.rate_bp, t.net_cents, t.vat_cents, t.net_cents, t.vat_cents
+       from jsonb_to_recordset($5::jsonb) as t(id uuid, vat_treatment_id uuid, rate_bp integer, net_cents bigint, vat_cents bigint)`,
+    [
+      tx.companyId,
+      documentId,
+      at,
+      tx.userId,
+      JSON.stringify(
+        totals.map((total) => ({
+          id: total.id,
+          vat_treatment_id: total.vatTreatmentId,
+          rate_bp: total.rateBp,
+          net_cents: total.netCents,
+          vat_cents: total.vatCents,
         })),
       ),
     ],

@@ -75,13 +75,10 @@ function netCentsOf(quantity: string, unitPrice: string): number {
 }
 
 function sumsOf(input: SaveIssuedInvoice): InvoicePreview {
-  const lines = input.lines.map((line) => {
-    const netCents = netCentsOf(line.quantity, line.unitPrice);
-    const vatCents = Number((BigInt(netCents) * BigInt(RATE_BP) + 5_000n) / 10_000n);
-    return { netCents, vatCents, grossCents: netCents + vatCents };
-  });
+  const lines = input.lines.map((line) => ({ netCents: netCentsOf(line.quantity, line.unitPrice) }));
   const netCents = lines.reduce((sum, line) => sum + line.netCents, 0);
-  const vatCents = lines.reduce((sum, line) => sum + line.vatCents, 0);
+  // The VAT once, from the sum of the lines (ADR-0006); the mock knows one treatment, 20%.
+  const vatCents = Number((BigInt(netCents) * BigInt(RATE_BP) + 5_000n) / 10_000n);
   const first = input.lines[0];
   const days = Math.round((Date.parse(input.issueDate) - Date.parse(input.taxEventDate)) / DAY_MS);
   return {
@@ -117,8 +114,6 @@ function draftOf(id: string, version: number, input: SaveIssuedInvoice): IssuedI
       ...line,
       vatRateBp: RATE_BP,
       netCents: sums.lines[index]?.netCents ?? 0,
-      vatCents: sums.lines[index]?.vatCents ?? 0,
-      grossCents: sums.lines[index]?.grossCents ?? 0,
     })),
     totals: { netCents: sums.netCents, vatCents: sums.vatCents, grossCents: sums.grossCents },
     vatBreakdown: sums.vatBreakdown,

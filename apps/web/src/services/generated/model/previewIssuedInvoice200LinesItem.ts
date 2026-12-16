@@ -12,14 +12,4 @@ export type PreviewIssuedInvoice200LinesItem = {
      * @maximum 9007199254740991
      */
   netCents: number;
-  /**
-     * @minimum -9007199254740991
-     * @maximum 9007199254740991
-     */
-  vatCents: number;
-  /**
-     * @minimum -9007199254740991
-     * @maximum 9007199254740991
-     */
-  grossCents: number;
 };

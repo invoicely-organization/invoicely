@@ -1,8 +1,22 @@
-// The money tests of an invoice (invoice-values.ts): „Фактура №“, the VAT of the lines by the client, the rows of the VAT
-// under „Общо“, and the kind of product a typed line becomes.
+// The money tests of an invoice (invoice-values.ts): „Фактура №“, the VAT of the lines by the client, the rows of the sums
+// under the lines, and the kind of product a typed line becomes.
 import { describe, expect, test } from 'vitest';
 import type { VatTreatment } from '../../services/vat-treatments';
-import { initialNumber, lineTreatmentOf, numberStateOf, numberToIssue, numberingOf, partyKindOf, productKindOfLine, vatRowLabel, type InvoiceNumbering } from './invoice-values';
+import {
+  emptyLine,
+  groundsOf,
+  initialNumber,
+  lineTreatmentOf,
+  linesForCounterparty,
+  numberStateOf,
+  numberToIssue,
+  numberingOf,
+  productKindOfLine,
+  totalsRowsOf,
+  treatmentsFor,
+  type InvoiceNumbering,
+  type TotalsRow,
+} from './invoice-values';
 
 describe('„Фактура №“', () => {
   // What „Фактура №“ says for what is written in it, by the sequence of the invoices of the company.
@@ -54,61 +68,119 @@ describe('„Фактура №“', () => {
 });
 
 describe('the VAT of the lines by the client', () => {
-  // A client outside the EU starts the lines with „Без ДДС: услуга за клиент извън ЕС“ in place of 20%, a
-  // company of the EU with a VAT number with „Без ДДС: услуга за фирма от ЕС“; anyone else with the first one, 20%.
-  function treatment(code: string, title: string): VatTreatment {
-    return { id: code, code, title, vatRateBp: null, legalBasis: null, requiresVatNumber: false, viesKind: null };
+  // The treatments as the api gives them to a company registered for VAT (the table of the spec „Фактура за продажба“):
+  // for which kinds of counterparty each is (`counterpartyTypes`) and whose new line starts with it (`startsFor`).
+  const ALL = ['bg_company', 'eu_company', 'non_eu_company', 'person'] as const;
+  function treatment(code: string, title: string, counterpartyTypes: VatTreatment['counterpartyTypes'], startsFor: VatTreatment['startsFor'] = []): VatTreatment {
+    return { id: code, code, title, vatRateBp: null, legalBasis: null, requiresVatNumber: false, viesKind: null, vatCategory: null, exemptionReasonCode: null, counterpartyTypes, startsFor };
   }
 
   const TREATMENTS: readonly VatTreatment[] = [
-    treatment('sale_standard_20', '20%'),
-    treatment('sale_export_goods', '0%: износ на стоки извън ЕС'),
-    treatment('sale_eu_services', 'Без ДДС: услуга за фирма от ЕС'),
-    treatment('sale_non_eu_services', 'Без ДДС: услуга за клиент извън ЕС'),
+    treatment('sale_standard_20', '20%', [...ALL], ['bg_company', 'person']),
+    treatment('sale_reduced_9', '9%', [...ALL]),
+    treatment('sale_icd_goods', '0%: вътреобщностна доставка на стоки', ['eu_company']),
+    treatment('sale_export_goods', '0%: износ на стоки извън ЕС', ['non_eu_company']),
+    treatment('sale_eu_services', 'Без ДДС: услуга за фирма от ЕС', ['eu_company'], ['eu_company']),
+    treatment('sale_non_eu_services', 'Без ДДС: услуга за клиент извън ЕС', ['non_eu_company'], ['non_eu_company']),
   ];
+  const titles = (treatments: readonly VatTreatment[]): string[] => treatments.map((t) => t.title);
 
-  test('A company outside the EU starts the lines with „Без ДДС: услуга за клиент извън ЕС“', () => {
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('non_eu_company', null))?.title).toBe('Без ДДС: услуга за клиент извън ЕС');
+  test('The choice of the VAT shows only the treatments for the kind of the counterparty', () => {
+    expect(titles(treatmentsFor(TREATMENTS, 'bg_company'))).toEqual(['20%', '9%']);
+    expect(titles(treatmentsFor(TREATMENTS, 'eu_company'))).toEqual(['20%', '9%', '0%: вътреобщностна доставка на стоки', 'Без ДДС: услуга за фирма от ЕС']);
+    expect(titles(treatmentsFor(TREATMENTS, 'non_eu_company'))).toEqual(['20%', '9%', '0%: износ на стоки извън ЕС', 'Без ДДС: услуга за клиент извън ЕС']);
+    expect(titles(treatmentsFor(TREATMENTS, 'person'))).toEqual(['20%', '9%']);
   });
 
-  test('A company of the EU with a VAT number starts them with „Без ДДС: услуга за фирма от ЕС“; without one with 20%', () => {
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('eu_company', 'DE999000138'))?.title).toBe('Без ДДС: услуга за фирма от ЕС');
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('eu_company', null))?.title).toBe('20%');
+  test('Before a counterparty is chosen the choice is the one of a company of Bulgaria', () => {
+    expect(treatmentsFor(TREATMENTS, null)).toEqual(treatmentsFor(TREATMENTS, 'bg_company'));
+    expect(lineTreatmentOf(TREATMENTS, null)?.title).toBe('20%');
   });
 
-  test('A Bulgarian company and a person start them with the first treatment of the date, 20%', () => {
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('bg_company', 'BG999000113'))?.title).toBe('20%');
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('person', null))?.title).toBe('20%');
+  test('A company outside the EU starts the lines with „Без ДДС: услуга за клиент извън ЕС“, one of the EU with „Без ДДС: услуга за фирма от ЕС“', () => {
+    expect(lineTreatmentOf(TREATMENTS, 'non_eu_company')?.title).toBe('Без ДДС: услуга за клиент извън ЕС');
+    expect(lineTreatmentOf(TREATMENTS, 'eu_company')?.title).toBe('Без ДДС: услуга за фирма от ЕС');
   });
 
-  test('A date without the treatment of the client falls back to the first one', () => {
-    expect(lineTreatmentOf(TREATMENTS.slice(0, 1), 'non_eu')?.title).toBe('20%');
+  test('A Bulgarian company and a person start them with 20%', () => {
+    expect(lineTreatmentOf(TREATMENTS, 'bg_company')?.title).toBe('20%');
+    expect(lineTreatmentOf(TREATMENTS, 'person')?.title).toBe('20%');
+  });
+
+  test('Nordwind Logistik GmbH chosen: the untouched line takes the reverse charge, the line written at 20% stays', () => {
+    const written = { ...emptyLine('sale_standard_20'), description: 'Обучение в София', unitPrice: '100' };
+    const lines = linesForCounterparty([written, emptyLine('sale_standard_20')], TREATMENTS, 'eu_company', true);
+    expect(lines.map((line) => line.vatTreatmentId)).toEqual(['sale_standard_20', 'sale_eu_services']);
+  });
+
+  test('Acme Corp. in place of Nordwind: the intra-community supply is not for it and becomes the service outside the EU', () => {
+    const goods = { ...emptyLine('sale_icd_goods'), description: 'Стока', unitPrice: '50' };
+    const lines = linesForCounterparty([goods], TREATMENTS, 'non_eu_company', true);
+    expect(lines.map((line) => line.vatTreatmentId)).toEqual(['sale_non_eu_services']);
+  });
+
+  test('A draft as it opens keeps what its lines carry: only an untouched line follows the counterparty', () => {
+    const goods = { ...emptyLine('sale_icd_goods'), description: 'Стока', unitPrice: '50' };
+    const lines = linesForCounterparty([goods, emptyLine('sale_standard_20')], TREATMENTS, 'non_eu_company', false);
+    expect(lines.map((line) => line.vatTreatmentId)).toEqual(['sale_icd_goods', 'sale_non_eu_services']);
   });
 });
 
-describe('the rows of the VAT under „Общо“', () => {
-  // The rows of the VAT under „Общо“. A supply without VAT is named by its ground, as the task writes it:
-  // „Без ДДС, чл. 21, ал. 2 ЗДДС“ in place of „ДДС 20%“. The titles and grounds are those of the reference table
-  // vat_treatments (packages/db/reference/vat_treatments.json).
-  const row = (title: string, vatRateBp: number | null, legalBasis: string | null) => ({
-    vatTreatmentId: '019a0000-0000-7000-8000-000000000020',
+describe('the rows under the lines: the base of each treatment, the VAT of each rate, the whole VAT and the grounds', () => {
+  // The titles and grounds are those of the reference table vat_treatments (packages/db/reference/vat_treatments.json).
+  const row = (id: string, title: string, vatRateBp: number | null, legalBasis: string | null, netCents: number, vatCents: number) => ({
+    vatTreatmentId: id,
     title,
     vatRateBp,
     legalBasis,
-    netCents: 100_000,
-    vatCents: 0,
+    netCents,
+    vatCents,
+  });
+  const labels = (rows: readonly TotalsRow[]): [string, number][] => rows.map((r) => [r.label, r.cents]);
+
+  test('Three lines of 3 × 0,33 € at 20%: „Основа 20%“ 2,97 €, „ДДС 20%“ 0,59 €, „Общо ДДС“ 0,59 €', () => {
+    const sums = { vatCents: 59, vatBreakdown: [row('a', '20%', 2000, null, 297, 59)] };
+    expect(labels(totalsRowsOf(sums))).toEqual([
+      ['Основа 20%', 297],
+      ['ДДС 20%', 59],
+      ['Общо ДДС', 59],
+    ]);
+    expect(groundsOf(sums.vatBreakdown)).toEqual([]);
   });
 
-  test('A service to a client outside the EU is „Без ДДС, чл. 21, ал. 2 ЗДДС“', () => {
-    expect(vatRowLabel(row('Без ДДС: услуга за клиент извън ЕС', null, 'чл. 21, ал. 2 ЗДДС'))).toBe('Без ДДС, чл. 21, ал. 2 ЗДДС');
+  test('A document with two treatments shows the base of each; the one without VAT is named by its treatment and has no row of VAT', () => {
+    const sums = {
+      vatCents: 2000,
+      vatBreakdown: [
+        row('a', 'Без ДДС: услуга за фирма от ЕС', null, 'чл. 21, ал. 2 ЗДДС, обратно начисляване', 100_000, 0),
+        row('b', '20%', 2000, null, 10_000, 2000),
+      ],
+    };
+    expect(labels(totalsRowsOf(sums))).toEqual([
+      ['Без ДДС: услуга за фирма от ЕС', 100_000],
+      ['Основа 20%', 10_000],
+      ['ДДС 20%', 2000],
+      ['Общо ДДС', 2000],
+    ]);
+    expect(groundsOf(sums.vatBreakdown)).toEqual(['чл. 21, ал. 2 ЗДДС, обратно начисляване']);
   });
 
-  test('The rate of 20% stays „ДДС 20%“', () => {
-    expect(vatRowLabel(row('20%', 2000, null))).toBe('ДДС 20%');
-  });
-
-  test('a supply at 0% keeps its rate in the name: „ДДС 0%: износ на стоки извън ЕС“', () => {
-    expect(vatRowLabel(row('0%: износ на стоки извън ЕС', 0, 'чл. 28 ЗДДС'))).toBe('ДДС 0%: износ на стоки извън ЕС');
+  test('A supply at 0% has its base under its title and no row of VAT; a ground two treatments share is said once', () => {
+    const sums = {
+      vatCents: 0,
+      vatBreakdown: [
+        row('a', '0%: износ на стоки извън ЕС', 0, 'чл. 28 ЗДДС', 5000, 0),
+        row('b', 'Без ДДС: услуга за клиент извън ЕС', null, 'чл. 21, ал. 2 ЗДДС', 7000, 0),
+        row('c', 'Друго без ДДС', null, 'чл. 21, ал. 2 ЗДДС', 100, 0),
+      ],
+    };
+    expect(labels(totalsRowsOf(sums))).toEqual([
+      ['0%: износ на стоки извън ЕС', 5000],
+      ['Без ДДС: услуга за клиент извън ЕС', 7000],
+      ['Друго без ДДС', 100],
+      ['Общо ДДС', 0],
+    ]);
+    expect(groundsOf(sums.vatBreakdown)).toEqual(['чл. 28 ЗДДС', 'чл. 21, ал. 2 ЗДДС']);
   });
 });
 

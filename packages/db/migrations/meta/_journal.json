@@ -15,6 +15,13 @@
       "when": 1797380413846,
       "tag": "0001_access_without_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797383499371,
+      "tag": "0002_vat_per_treatment",
+      "breakpoints": true
     }
   ]
 }

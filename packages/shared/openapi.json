@@ -3877,16 +3877,6 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
-                          },
-                          "vatCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "grossCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -3897,9 +3887,7 @@
                           "unitPrice",
                           "vatTreatmentId",
                           "vatRateBp",
-                          "netCents",
-                          "vatCents",
-                          "grossCents"
+                          "netCents"
                         ],
                         "additionalProperties": false
                       }
@@ -4629,16 +4617,6 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
-                          },
-                          "vatCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "grossCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -4649,9 +4627,7 @@
                           "unitPrice",
                           "vatTreatmentId",
                           "vatRateBp",
-                          "netCents",
-                          "vatCents",
-                          "grossCents"
+                          "netCents"
                         ],
                         "additionalProperties": false
                       }
@@ -5218,16 +5194,6 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
-                          },
-                          "vatCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "grossCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -5238,9 +5204,7 @@
                           "unitPrice",
                           "vatTreatmentId",
                           "vatRateBp",
-                          "netCents",
-                          "vatCents",
-                          "grossCents"
+                          "netCents"
                         ],
                         "additionalProperties": false
                       }
@@ -5996,16 +5960,6 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
-                          },
-                          "vatCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "grossCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -6016,9 +5970,7 @@
                           "unitPrice",
                           "vatTreatmentId",
                           "vatRateBp",
-                          "netCents",
-                          "vatCents",
-                          "grossCents"
+                          "netCents"
                         ],
                         "additionalProperties": false
                       }
@@ -6518,22 +6470,10 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
-                          },
-                          "vatCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "grossCents": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
-                          "netCents",
-                          "vatCents",
-                          "grossCents"
+                          "netCents"
                         ],
                         "additionalProperties": false
                       }
@@ -8668,6 +8608,60 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "vatCategory": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "S",
+                                  "Z",
+                                  "E",
+                                  "AE",
+                                  "K",
+                                  "G",
+                                  "O"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "exemptionReasonCode": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^VATEX-[A-Z]{2}-[A-Z0-9/-]+$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "counterpartyTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "bg_company",
+                                "eu_company",
+                                "non_eu_company",
+                                "person"
+                              ]
+                            }
+                          },
+                          "startsFor": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "bg_company",
+                                "eu_company",
+                                "non_eu_company",
+                                "person"
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -8677,7 +8671,11 @@
                           "vatRateBp",
                           "legalBasis",
                           "requiresVatNumber",
-                          "viesKind"
+                          "viesKind",
+                          "vatCategory",
+                          "exemptionReasonCode",
+                          "counterpartyTypes",
+                          "startsFor"
                         ],
                         "additionalProperties": false
                       }

@@ -12,7 +12,6 @@ import { useVatTreatments, type VatTreatment } from '../../services/vat-treatmen
 import { isNoAccess } from '../company/company-no-access';
 import {
   inDetails,
-  isUntouched,
   numberingOf,
   productKindOfLine,
   type InvoiceLineValues,
@@ -106,11 +105,8 @@ export interface InvoiceForm {
   readonly removeLine: (index: number) => void;
   /** The lines in place of all of them (the untouched ones left out); the errors of the lines go. */
   readonly setLines: (lines: readonly InvoiceLineValues[]) => void;
-  /**
-   * Every line with the treatment `from`, and every untouched line, takes `to`: the VAT follows the client.
-   * `from` is null the first time the client is known.
-   */
-  readonly replaceTreatment: (from: string | null, to: string) => void;
+  /** The lines as `change` makes them of the ones the form has now (the VAT that follows the client); the errors of the VAT go. */
+  readonly changeLines: (change: (lines: readonly InvoiceLineValues[]) => readonly InvoiceLineValues[]) => void;
   /** Each error under its field and the focus on the first wrong one; the details open when it is there. */
   readonly showErrors: (fields: readonly FieldError[]) => void;
   readonly clearErrors: () => void;
@@ -166,11 +162,10 @@ export function useInvoiceForm(initial: InvoiceValues): InvoiceForm {
       setValues((prev) => ({ ...prev, lines }));
       setErrors((prev) => without(prev, (path) => path.startsWith(`${LINES_PATH}.`)));
     },
-    replaceTreatment: (from, to) =>
-      setValues((prev) => ({
-        ...prev,
-        lines: prev.lines.map((line) => (line.vatTreatmentId === from || isUntouched(line) ? { ...line, vatTreatmentId: to } : line)),
-      })),
+    changeLines: (change) => {
+      setValues((prev) => ({ ...prev, lines: change(prev.lines) }));
+      setErrors((prev) => without(prev, (path) => path.startsWith(`${LINES_PATH}.`) && path.endsWith(`.${LINE_PATH.vatTreatmentId}`)));
+    },
     showErrors: (fields) => {
       setErrors(Object.fromEntries(fields.map((field) => [field.path, field.message])));
       if (fields.some((field) => inDetails(field.path))) setDetailsOpen(true);

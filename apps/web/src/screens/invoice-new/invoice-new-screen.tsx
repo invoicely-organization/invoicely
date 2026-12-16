@@ -31,7 +31,7 @@ export function InvoiceNewScreen({ companyId }: InvoiceNewScreenProps) {
         <CardContent>
           <InvoiceForm
             companyId={companyId}
-            initial={newInvoiceValues(today, account?.id ?? null, initialNumber(data.numbering), lineTreatmentOf(data.treatments, 'domestic')?.id ?? '')}
+            initial={newInvoiceValues(today, account?.id ?? null, initialNumber(data.numbering), lineTreatmentOf(data.treatments, null)?.id ?? '')}
             bankAccounts={data.bankAccounts}
             treatments={data.treatments}
             numbering={data.numbering}

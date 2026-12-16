@@ -15,7 +15,7 @@ import { useDebounced } from '../../helpers/use-debounced';
 import { t } from '../../i18n/t';
 import type { BankAccount } from '../../services/bank-accounts';
 import type { EikFound } from '../../services/companies';
-import { useCounterparty } from '../../services/counterparties';
+import { useCounterparty, type CounterpartyType } from '../../services/counterparties';
 import { createIssuedInvoice, issueInvoice, updateIssuedInvoice } from '../../services/generated';
 import { keepIssuedInvoice, readInvoiceSums, useInvoiceSums, type InvoiceDraft, type IssuedInvoice } from '../../services/issued-invoices';
 import { refreshProducts } from '../../services/products';
@@ -33,15 +33,15 @@ import {
   issueCheckOf,
   issueErrors,
   lineTreatmentOf,
+  linesForCounterparty,
   numberStateOf,
   numberToIssue,
-  partyKindOf,
+  treatmentsFor,
   previewDraftOf,
   withoutUntouched,
   type InvoiceLineValues,
   type InvoiceNumbering,
   type InvoiceValues,
-  type PartyKind,
 } from './invoice-values';
 import { headPath, linesWithProducts, useInvoiceForm } from './use-invoice-form';
 
@@ -111,19 +111,28 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   // The VAT of the lines follows the client: the block while it is open, else the chosen counterparty once read.
   const chosen = useCounterparty(companyId, values.counterparty?.id ?? null);
   const blockValues = newCounterparty.values;
-  let partyKind: PartyKind | null = 'domestic';
-  if (addingCounterparty) partyKind = partyKindOf(blockValues.type, blockValues.vatNumber);
-  else if (values.counterparty !== null) partyKind = chosen.data === undefined ? null : partyKindOf(chosen.data.type, chosen.data.vatNumber);
-  const lineTreatment = lineTreatmentOf(treatments, partyKind ?? 'domestic')?.id ?? '';
-  const shownTreatment = useRef<string | null>(null);
+  // The kind of the client: null before one is chosen, undefined while the chosen one is read.
+  let clientType: CounterpartyType | null | undefined = null;
+  if (addingCounterparty) clientType = blockValues.type;
+  else if (values.counterparty !== null) clientType = chosen.data?.type;
+  // While the chosen client is read the lines stay those of the last one known.
+  const knownType = useRef<CounterpartyType | null>(null);
+  if (clientType !== undefined) knownType.current = clientType;
+  const lineType = clientType === undefined ? knownType.current : clientType;
+  const offered = useMemo(() => treatmentsFor(treatments, lineType), [treatments, lineType]);
+  const lineTreatment = lineTreatmentOf(treatments, lineType)?.id ?? '';
+  const followed = useRef<string | null>(null);
 
   useEffect(() => {
-    // The client as opened is not a change: only another client moves the lines from its treatment to the new one. An
-    // untouched line always takes the treatment of the client, from the first time it is known.
-    if (partyKind === null || shownTreatment.current === lineTreatment) return;
-    form.replaceTreatment(shownTreatment.current, lineTreatment);
-    shownTreatment.current = lineTreatment;
-  }, [form, partyKind, lineTreatment]);
+    // An untouched line takes the treatment of the client from the first time it is known. A client of another kind
+    // chosen after that also moves every line whose treatment is not for it; the client a draft opens with moves none.
+    if (clientType === undefined) return;
+    const key = `${clientType ?? ''}|${lineTreatment}`;
+    if (followed.current === key) return;
+    const changed = followed.current !== null;
+    form.changeLines((lines) => linesForCounterparty(lines, treatments, clientType, changed));
+    followed.current = key;
+  }, [form, clientType, lineTreatment, treatments]);
 
   const previewDraft = useMemo(() => {
     const preview = previewDraftOf(draft);
@@ -137,7 +146,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
   }, [notice]);
 
   function nonEuNote(): string | undefined {
-    if (partyKind !== 'non_eu') return undefined;
+    if (lineType !== 'non_eu_company') return undefined;
     const services = treatments.find((treatment) => treatment.id === lineTreatment);
     const goods = treatments.find((treatment) => treatment.code === EXPORT_GOODS_TREATMENT);
     return services === undefined || goods === undefined ? undefined : t('invoices.nonEuNote', { services: services.title, goods: goods.title });
@@ -374,7 +383,7 @@ export function InvoiceForm({ companyId, initial, invoice, bankAccounts, treatme
           <InvoiceDetails form={form} bankAccounts={bankAccounts} />
         </div>
       </div>
-      <InvoiceLines companyId={companyId} form={form} treatments={treatments} lineTreatment={lineTreatment} note={nonEuNote()} sums={sums.data} />
+      <InvoiceLines companyId={companyId} form={form} treatments={offered} allTreatments={treatments} lineTreatment={lineTreatment} note={nonEuNote()} sums={sums.data} />
       {sums.data?.warnings.map((warning) => (
         <Alert key={warning.code} variant="warning">
           <TriangleAlertIcon aria-hidden="true" />
