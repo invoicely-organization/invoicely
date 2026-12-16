@@ -36,6 +36,7 @@ import type { ApiRoute } from './route.ts';
 export const SALES_DOCUMENT_NOT_FOUND_MESSAGE = 'Няма такъв документ';
 export const INVOICE_CURRENCY = 'EUR';
 export const INVOICE_NOTE_MAX_LENGTH = 500;
+export const DOCUMENT_REASON_MAX_LENGTH = 500;
 export const ORDER_REFERENCE_MAX_LENGTH = 100;
 export const INVOICE_LINE_DESCRIPTION_MAX_LENGTH = 300;
 export const MAX_DOCUMENT_LINES = 200;
@@ -50,6 +51,9 @@ export const DUE_BEFORE_ISSUE_MESSAGE = 'Срокът за плащане не �
 export const INVOICE_NOTE_TOO_LONG_MESSAGE = `Бележката е до ${INVOICE_NOTE_MAX_LENGTH} знака`;
 export const ORDER_REFERENCE_TOO_LONG_MESSAGE = `Номерът на поръчката е до ${ORDER_REFERENCE_MAX_LENGTH} знака`;
 export const INVOICE_DESCRIPTION_TOO_LONG_MESSAGE = `Описанието е до ${INVOICE_LINE_DESCRIPTION_MAX_LENGTH} знака`;
+export const NOTE_REASON_TOO_LONG_MESSAGE = `Основанието е до ${DOCUMENT_REASON_MAX_LENGTH} знака`;
+export const VOID_REASON_REQUIRED_MESSAGE = 'Напиши причината за анулирането';
+export const VOID_REASON_TOO_LONG_MESSAGE = `Причината е до ${DOCUMENT_REASON_MAX_LENGTH} знака`;
 export const NOT_ISSUED_MESSAGE = 'Документът не е издаден';
 export const SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE = 'Документът е променен от друг. Виж текущите данни и опитай пак.';
 // The field errors of a record the draft points to: one the company does not have, or one it may not use.
@@ -140,10 +144,11 @@ export const salesDocumentLineInputSchema = z.object({
 });
 export type SalesDocumentLineInput = z.infer<typeof salesDocumentLineInputSchema>;
 
-// The kinds a new draft is made of. The proforma and the notes come with their tickets.
-export const NEW_SALES_DOCUMENT_KINDS = ['invoice'] as const;
+// The kinds a new draft is made of with nothing before it. A note is made from its invoice (`createSalesNote`).
+export const NEW_SALES_DOCUMENT_KINDS = ['invoice', 'proforma'] as const;
+export const SALES_NOTE_KINDS = ['credit_note', 'debit_note'] as const;
 
-// The body of POST /sales-documents: „Фактура“ makes the draft at once; what it starts with (its number, today's date,
+// The body of POST /sales-documents: „Фактура“ and „Проформа“ make the draft at once; what it starts with (its number, today's date,
 // the due date, one empty line) is the rule of packages/domain (document).
 export const createSalesDocumentSchema = z.strictObject({ kind: z.enum(NEW_SALES_DOCUMENT_KINDS) });
 export type CreateSalesDocument = z.infer<typeof createSalesDocumentSchema>;
@@ -162,6 +167,8 @@ export const updateSalesDocumentSchema = z.object({
   orderReference: z.string().max(ORDER_REFERENCE_MAX_LENGTH, ORDER_REFERENCE_TOO_LONG_MESSAGE).nullable(),
   bankAccountId: uuidSchema.nullable(),
   note: z.string().max(INVOICE_NOTE_MAX_LENGTH, INVOICE_NOTE_TOO_LONG_MESSAGE).nullable(),
+  // Of a note: why it is issued; a note is not issued without it. An invoice and a proforma keep none.
+  reason: z.string().max(DOCUMENT_REASON_MAX_LENGTH, NOTE_REASON_TOO_LONG_MESSAGE).nullable().default(null),
   lines: z.array(salesDocumentLineInputSchema).max(MAX_DOCUMENT_LINES),
   // The number of the draft (ADR-0001). Null or left out keeps it. Whether another number may be taken is the rule of
   // packages/domain (numbering): one that is not ten digits, is of another document or is out of the order of the
@@ -174,6 +181,17 @@ export type UpdateSalesDocument = z.infer<typeof updateSalesDocumentSchema>;
 // The body of POST /sales-documents/{documentId}/issue: the version of the draft the user saw.
 export const issueSalesDocumentSchema = z.object({ version: versionSchema });
 export type IssueSalesDocument = z.infer<typeof issueSalesDocumentSchema>;
+
+// The body of POST /sales-documents/{documentId}/void: „Анулирай“ asks why. The number stays taken for good and the
+// document stays in the register.
+export const voidSalesDocumentSchema = z.object({
+  reason: z.string({ error: VOID_REASON_REQUIRED_MESSAGE }).trim().min(1, VOID_REASON_REQUIRED_MESSAGE).max(DOCUMENT_REASON_MAX_LENGTH, VOID_REASON_TOO_LONG_MESSAGE),
+});
+export type VoidSalesDocument = z.infer<typeof voidSalesDocumentSchema>;
+
+// The body of POST /sales-documents/{documentId}/notes: „КИ“ or „ДИ“ of an issued invoice.
+export const createSalesNoteSchema = z.strictObject({ kind: z.enum(SALES_NOTE_KINDS) });
+export type CreateSalesNote = z.infer<typeof createSalesNoteSchema>;
 
 // The sums of the document, of a line and of a VAT treatment, in euro cents (the api makes them, never the web). A line
 // has its value without VAT only: the VAT is worked out once for each treatment, from the sum of the values of its
@@ -226,6 +244,20 @@ export const salesDocumentLineSchema = salesDocumentLineInputSchema.extend({
 });
 export type SalesDocumentLine = z.infer<typeof salesDocumentLineSchema>;
 
+// Another sales document a document is tied to, as the panel names and opens it.
+export const salesDocumentLinkSchema = z.object({
+  id: uuidSchema,
+  kind: z.enum(DOCUMENT_KINDS),
+  number: sequenceNumberSchema,
+  issueDate: localDateSchema,
+  state: z.enum(SALES_DOCUMENT_STATES),
+});
+export type SalesDocumentLink = z.infer<typeof salesDocumentLinkSchema>;
+
+// How a document of „Свързани“ is tied to the one read: it is a note to it, an invoice by it (a proforma), or the
+// document made in its place (a void one).
+export const SALES_DOCUMENT_RELATIONS = ['corrects', 'basedOn', 'replaces'] as const;
+
 // A sales document in an answer.
 export const salesDocumentSchema = z.object({
   id: uuidSchema,
@@ -249,6 +281,18 @@ export const salesDocumentSchema = z.object({
   paidOn: localDateSchema.nullable(),
   // Why a void document is void; null for every other one.
   voidReason: z.string().nullable(),
+  // A void invoice that fills a gap of the sequence: nothing was issued with its number, so no document is made in its
+  // place.
+  fillsGap: z.boolean(),
+  // Of a note: why it is issued. Null for an invoice and a proforma.
+  reason: z.string().nullable(),
+  // What the document points to: the invoice of a note, the proforma of an invoice made by one, the void document it
+  // was made in the place of.
+  corrects: salesDocumentLinkSchema.nullable(),
+  basedOn: salesDocumentLinkSchema.nullable(),
+  replaces: salesDocumentLinkSchema.nullable(),
+  // „Свързани“: the documents that point to this one, the oldest first.
+  related: z.array(salesDocumentLinkSchema.extend({ relation: z.enum(SALES_DOCUMENT_RELATIONS) })),
   currency: z.literal(INVOICE_CURRENCY),
   paymentMethod: z.enum(PAYMENT_METHODS),
   orderReference: z.string().nullable(),
@@ -460,4 +504,61 @@ export const getSalesDocumentPdf = {
   params: salesDocumentParamsSchema,
   response: salesDocumentPdfSchema,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'NOT_ISSUED'],
+} as const satisfies ApiRoute;
+
+// „Анулирай“: only an issued document, with a reason; an invoice with an issued note waits for the note. The reason,
+// who and when are kept on the document and on its number.
+export const voidSalesDocument = {
+  name: 'voidSalesDocument',
+  method: 'POST',
+  path: `${DOCUMENTS}/{documentId}/void`,
+  module: 'invoicing',
+  access: 'write',
+  idempotencyKey: true,
+  params: salesDocumentParamsSchema,
+  body: voidSalesDocumentSchema,
+  response: salesDocumentSchema,
+  status: 200,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_ISSUED', 'DOCUMENT_VOID', 'HAS_ISSUED_NOTE'],
+} as const satisfies ApiRoute;
+
+// „КИ“ and „ДИ“: a draft of a note to an issued invoice, in the sequence of the invoices.
+export const createSalesNote = {
+  name: 'createSalesNote',
+  method: 'POST',
+  path: `${DOCUMENTS}/{documentId}/notes`,
+  module: 'invoicing',
+  access: 'write',
+  idempotencyKey: true,
+  params: salesDocumentParamsSchema,
+  body: createSalesNoteSchema,
+  response: salesDocumentSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_AN_INVOICE'],
+} as const satisfies ApiRoute;
+
+// „Фактура по нея“: a draft of an invoice by an issued proforma.
+export const createInvoiceByProforma = {
+  name: 'createInvoiceByProforma',
+  method: 'POST',
+  path: `${DOCUMENTS}/{documentId}/invoice`,
+  module: 'invoicing',
+  access: 'write',
+  idempotencyKey: true,
+  params: salesDocumentParamsSchema,
+  response: salesDocumentSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_A_PROFORMA'],
+} as const satisfies ApiRoute;
+
+// „Нов документ на негово място“: a draft with what a void document says, tied to it. Not for a void invoice that
+// fills a gap.
+export const createReplacementDocument = {
+  name: 'createReplacementDocument',
+  method: 'POST',
+  path: `${DOCUMENTS}/{documentId}/replacement`,
+  module: 'invoicing',
+  access: 'write',
+  idempotencyKey: true,
+  params: salesDocumentParamsSchema,
+  response: salesDocumentSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_VOID', 'FILLS_GAP'],
 } as const satisfies ApiRoute;
