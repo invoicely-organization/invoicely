@@ -121,10 +121,11 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
     );
   }
   const adding = (kind: NewDocumentKind): boolean => newDocument.isPending && newDocument.variables.kind === kind;
-  const invoiceButton = (
+  // „Фактура“ above the register; „Нова фактура“ where there are no documents yet.
+  const invoiceButton = (label: string) => (
     <Button type="button" disabled={newDocument.isPending} aria-busy={adding('invoice')} onClick={() => add('invoice')}>
       <Plus aria-hidden="true" />
-      {t('sales.newInvoice')}
+      {label}
     </Button>
   );
   const newButtons = (
@@ -133,7 +134,7 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
         <Plus aria-hidden="true" />
         {t('sales.newProforma')}
       </Button>
-      {invoiceButton}
+      {invoiceButton(t('sales.newInvoice'))}
     </>
   );
 
@@ -163,7 +164,7 @@ export function SalesScreen({ companyId, filters, onFilters, documentId, onOpen 
       <PageState
         kind="empty"
         title={t('sales.empty')}
-        action={invoiceButton}
+        action={invoiceButton(t('sales.emptyNewInvoice'))}
       />
     );
   } else {

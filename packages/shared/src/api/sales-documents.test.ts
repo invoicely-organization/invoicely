@@ -349,8 +349,8 @@ describe('a draft is saved as it is', () => {
 });
 
 describe('the texts of the errors and the warning', () => {
-  test('„Фактурата вече е издадена с № 0000000152“', () => {
-    expect(alreadyIssuedMessage('0000000152')).toBe('Фактурата вече е издадена с № 0000000152');
+  test('„Документът вече е издаден с № 0000000152“', () => {
+    expect(alreadyIssuedMessage('0000000152')).toBe('Документът вече е издаден с № 0000000152');
   });
 
   test('the late invoice', () => {
@@ -358,8 +358,8 @@ describe('the texts of the errors and the warning', () => {
   });
 
   test('the missing data of the counterparty and of the company', () => {
-    expect(counterpartyDataMissingMessage(['street', 'city'])).toBe('На контрагента липсват данни за фактура: улица, град');
-    expect(issuerDataMissingMessage(['city', 'postalCode'])).toBe('На фирмата липсват данни за фактура: град, пощенски код');
+    expect(counterpartyDataMissingMessage(['street', 'city'])).toBe('На контрагента липсват данни за документа: улица, град');
+    expect(issuerDataMissingMessage(['city', 'postalCode'])).toBe('На фирмата липсват данни за документа: град, пощенски код');
   });
 });
 

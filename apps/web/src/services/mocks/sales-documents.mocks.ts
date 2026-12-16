@@ -321,7 +321,7 @@ export const salesDocumentsHandlers = [
     if (gap && !fillGap) number = current.number;
     const changed = draftOf(current.id, current.version + 1, fields, number, others.length === 0 && number === FIRST_NUMBER, current);
     const answer: SalesDocument =
-      gap && !fillGap ? { ...changed, warnings: [...changed.warnings, { code: 'NUMBER_FILLS_GAP', message: `Номер ${asked} е пропуснат. Фактурата ще го запълни.` }] } : changed;
+      gap && !fillGap ? { ...changed, warnings: [...changed.warnings, { code: 'NUMBER_FILLS_GAP', message: `Номер ${asked} е пропуснат. Документът ще го запълни.` }] } : changed;
     documents.set(changed.id, changed);
     return HttpResponse.json(answer);
   }),

@@ -24,7 +24,7 @@ import { ProductPicker } from '../products/product-picker';
 import { UnitSelect } from '../products/unit-select';
 import { DraftCounterparty } from './draft-counterparty';
 import { Totals, VatTreatmentSelect } from './invoice-fields';
-import { lineWithProduct, lineWithText, treatmentsFor, withCarried, type DraftLineValues } from './invoice-values';
+import { issuedToast, lineWithProduct, lineWithText, treatmentsFor, withCarried, type DraftLineValues } from './invoice-values';
 import { useDraft, type Draft } from './use-draft';
 
 interface DraftFormProps {
@@ -65,7 +65,7 @@ export function DraftForm({ companyId, document, onClose }: DraftFormProps) {
       draft.stop();
       // The lines typed by hand are products now.
       void refreshProducts(queryClient, companyId);
-      toast.success(t('invoices.issuedToast', { number: issued.number }));
+      toast.success(issuedToast(issued));
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t('invoices.issueFailed'));
       // The draft is not what the panel thought: changed by a colleague (the answer carries theirs), or issued
