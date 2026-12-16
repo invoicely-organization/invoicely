@@ -219,6 +219,96 @@ describe('the access rule: members', () => {
   });
 });
 
+// The workspace after a change of the companies of a member: his scope as the rule left it.
+function withScope(snapshot: Snapshot, userId: string, scope: 'all' | string[]): Snapshot {
+  return { ...snapshot, members: snapshot.members.map((m) => (m.userId === userId ? { ...m, scope } : m)) };
+}
+
+describe('the access rule: the companies of a member', () => {
+  test('Мария takes „всички фирми“ away from Елена: Елена is left without companies; Мария checks two and Елена has exactly two active accesses', () => {
+    expect(decide(mariasWorkspace(maria), { kind: 'changeCompanies', userId: 'elena', scope: [] })).toEqual({
+      ok: true,
+      changes: {
+        ...NO_CHANGES,
+        updateMembers: [{ userId: 'elena', allCompanies: false }],
+        revoke: [
+          { userId: 'elena', companyId: 'c-roza' },
+          { userId: 'elena', companyId: 'c-kargo' },
+          { userId: 'elena', companyId: 'c-stroy' },
+          { userId: 'elena', companyId: 'c-alenmak' },
+        ],
+      },
+    });
+    const withoutCompanies = withScope(mariasWorkspace(maria), 'elena', []);
+    expect(decide(withoutCompanies, { kind: 'changeCompanies', userId: 'elena', scope: ['c-roza'] })).toEqual({
+      ok: true,
+      changes: { ...NO_CHANGES, grant: [{ userId: 'elena', companyId: 'c-roza', grantedBy: 'maria' }] },
+    });
+    const withRoza = withScope(mariasWorkspace(maria), 'elena', ['c-roza']);
+    expect(decide(withRoza, { kind: 'changeCompanies', userId: 'elena', scope: ['c-roza', 'c-kargo'] })).toEqual({
+      ok: true,
+      changes: { ...NO_CHANGES, grant: [{ userId: 'elena', companyId: 'c-kargo', grantedBy: 'maria' }] },
+    });
+  });
+  test('„Всички фирми“ gives an access to every company, and the next new company gives one to it too', () => {
+    expect(decide(mariasWorkspace(maria), { kind: 'changeCompanies', userId: 'petar', scope: 'all' })).toEqual({
+      ok: true,
+      changes: {
+        ...NO_CHANGES,
+        updateMembers: [{ userId: 'petar', allCompanies: true }],
+        grant: [
+          { userId: 'petar', companyId: 'c-roza', grantedBy: 'maria' },
+          { userId: 'petar', companyId: 'c-kargo', grantedBy: 'maria' },
+          { userId: 'petar', companyId: 'c-alenmak', grantedBy: 'maria' },
+        ],
+      },
+    });
+    const petarWithAll = withScope(mariasWorkspace(maria), 'petar', 'all');
+    expect(decide(petarWithAll, { kind: 'createCompany', companyId: 'c-medika' })).toMatchObject({
+      ok: true,
+      changes: { grant: expect.arrayContaining([{ userId: 'petar', companyId: 'c-medika', grantedBy: 'maria' }]) },
+    });
+  });
+  test('the last member with all companies keeps them, also when he unchecks himself', () => {
+    const last = {
+      ok: false,
+      refusal: {
+        code: 'LAST_ALL_COMPANIES_MEMBER',
+        message: 'В пространството трябва да остане поне един член с „всички фирми“.',
+      },
+    };
+    expect(decide(yoansWorkspace(yoan), { kind: 'changeCompanies', userId: 'yoan', scope: ['c-futurex'] })).toEqual(last);
+    const elenaWithout = withScope(mariasWorkspace(maria), 'elena', []);
+    expect(decide(elenaWithout, { kind: 'changeCompanies', userId: 'maria', scope: [] })).toEqual(last);
+    // While Елена still has all companies, Мария may leave them herself.
+    expect(decide(mariasWorkspace(maria), { kind: 'changeCompanies', userId: 'maria', scope: ['c-roza'] })).toMatchObject({
+      ok: true,
+      changes: { updateMembers: [{ userId: 'maria', allCompanies: false }] },
+    });
+  });
+  test('a member with chosen companies changes nobody\'s companies, not even his own', () => {
+    const notManager = {
+      ok: false,
+      refusal: { code: 'FORBIDDEN', message: 'Само член с „всички фирми“ управлява пространството.' },
+    };
+    expect(decide(mariasWorkspace(petar), { kind: 'changeCompanies', userId: 'petar', scope: 'all' })).toEqual(notManager);
+    expect(decide(mariasWorkspace(petar), { kind: 'changeCompanies', userId: 'elena', scope: ['c-stroy'] })).toEqual(notManager);
+  });
+
+  test('a company of another workspace in the list is refused, as one that does not exist; so is one who is not a member', () => {
+    for (const companyId of ['c-futurex', 'c-none']) {
+      expect(decide(mariasWorkspace(maria), { kind: 'changeCompanies', userId: 'petar', scope: ['c-stroy', companyId] })).toEqual({
+        ok: false,
+        refusal: { code: 'VALIDATION_FAILED', message: 'Няма такава фирма в пространството.' },
+      });
+    }
+    expect(decide(mariasWorkspace(maria), { kind: 'changeCompanies', userId: 'yoan', scope: ['c-stroy'] })).toEqual({
+      ok: false,
+      refusal: { code: 'NOT_FOUND', message: 'Няма такъв член в пространството' },
+    });
+  });
+});
+
 describe('the access rule: companies and pending invitations', () => {
   test('a new company gives an access exactly to the members with all companies', () => {
     expect(decide(mariasWorkspace(elena), { kind: 'createCompany', companyId: 'c-medika' })).toEqual({
@@ -276,11 +366,18 @@ describe('the access rule: what a user sees of the workspace', () => {
         { companyId: 'c-alenmak', people: mariaAndElena },
       ],
       members: [
-        { ...maria, scope: 'all', isSelf: true, canRemove: false },
-        { ...elena, scope: 'all', isSelf: false, canRemove: true },
-        { ...petar, scope: ['c-stroy'], isSelf: false, canRemove: true },
+        { ...maria, scope: 'all', isSelf: true, canRemove: false, canRemoveAllCompanies: true },
+        { ...elena, scope: 'all', isSelf: false, canRemove: true, canRemoveAllCompanies: true },
+        { ...petar, scope: ['c-stroy'], isSelf: false, canRemove: true, canRemoveAllCompanies: true },
       ],
       invitations: [{ id: 'inv-georgi', email: georgi.email, scope: ['c-alenmak'], expiresAt: INVITATION_EXPIRES }],
+    });
+  });
+
+  test('the box „Всички фирми“ of the last member with all companies is locked', () => {
+    expect(viewOf(yoansWorkspace(yoan))).toMatchObject({
+      manages: true,
+      members: [{ userId: 'yoan', canRemoveAllCompanies: false }],
     });
   });
 

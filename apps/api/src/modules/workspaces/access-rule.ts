@@ -52,6 +52,8 @@ export type AccessAction =
   | { readonly kind: 'accept'; readonly invitation: InvitationToAccept }
   | { readonly kind: 'cancelInvitation'; readonly invitationId: string }
   | { readonly kind: 'removeMember'; readonly userId: string }
+  // The companies of a member, his own too: „all“, or the chosen ones (none: a member without companies).
+  | { readonly kind: 'changeCompanies'; readonly userId: string; readonly scope: Scope }
   | { readonly kind: 'createCompany'; readonly companyId: string }
   | { readonly kind: 'rename' }
   // Reading the members, the invitations and the accesses of the workspace.
@@ -65,6 +67,9 @@ export interface CompanyAccess {
 
 export interface AccessChanges {
   readonly addMembers: readonly { readonly userId: string; readonly allCompanies: boolean }[];
+  // Members whose „all companies“ changes; written after the grants and the revokes, because RLS lets only a member with
+  // all companies write those.
+  readonly updateMembers: readonly { readonly userId: string; readonly allCompanies: boolean }[];
   readonly removeMembers: readonly string[];
   readonly grant: readonly CompanyAccess[];
   // The active accesses to take away (revoked_at).
@@ -78,6 +83,7 @@ export interface AccessChanges {
 
 export const NO_CHANGES: AccessChanges = {
   addMembers: [],
+  updateMembers: [],
   removeMembers: [],
   grant: [],
   revoke: [],
@@ -145,6 +151,12 @@ function companiesOf(snapshot: Snapshot, scope: Scope): string[] {
   return scope === 'all' ? [...snapshot.companyIds] : snapshot.companyIds.filter((id) => scope.includes(id));
 }
 
+// Whether a chosen company is not of the workspace: one of another workspace gets the same answer as one that does
+// not exist.
+function outside(snapshot: Snapshot, companyIds: readonly string[]): boolean {
+  return !companyIds.every((id) => snapshot.companyIds.includes(id));
+}
+
 export function decide(snapshot: Snapshot, action: AccessAction): Decision {
   if (action.kind !== 'accept') {
     const refusal = notManaging(snapshot);
@@ -157,10 +169,7 @@ export function decide(snapshot: Snapshot, action: AccessAction): Decision {
       }
       if (action.scope !== 'all') {
         if (action.scope.length === 0) return refuse('VALIDATION_FAILED', ACCESS_TEXTS.noCompanyChosen);
-        // A company of another workspace gets the same answer as one that does not exist.
-        if (!action.scope.every((id) => snapshot.companyIds.includes(id))) {
-          return refuse('VALIDATION_FAILED', ACCESS_TEXTS.noSuchCompany);
-        }
+        if (outside(snapshot, action.scope)) return refuse('VALIDATION_FAILED', ACCESS_TEXTS.noSuchCompany);
       }
       return changes({ createInvitation: { email: action.email, scope: action.scope } });
     case 'accept': {
@@ -198,6 +207,26 @@ export function decide(snapshot: Snapshot, action: AccessAction): Decision {
         cancelInvitations: snapshot.invitations.filter((i) => i.createdBy === target.userId).map((i) => i.id),
       });
     }
+    case 'changeCompanies': {
+      const target = memberOf(snapshot, action.userId);
+      if (target === undefined) return refuse('NOT_FOUND', ACCESS_TEXTS.memberNotFound);
+      if (action.scope !== 'all' && outside(snapshot, action.scope)) {
+        return refuse('VALIDATION_FAILED', ACCESS_TEXTS.noSuchCompany);
+      }
+      if (target.scope === 'all' && action.scope !== 'all' && !othersManage(snapshot, target.userId)) {
+        return refuse('LAST_ALL_COMPANIES_MEMBER', ACCESS_TEXTS.lastAllCompanies);
+      }
+      const before = companiesOf(snapshot, target.scope);
+      const after = companiesOf(snapshot, action.scope);
+      const allCompanies = action.scope === 'all';
+      return changes({
+        updateMembers: allCompanies === (target.scope === 'all') ? [] : [{ userId: target.userId, allCompanies }],
+        grant: after
+          .filter((id) => !before.includes(id))
+          .map((companyId) => ({ userId: target.userId, companyId, grantedBy: snapshot.actor.userId })),
+        revoke: before.filter((id) => !after.includes(id)).map((companyId) => ({ userId: target.userId, companyId })),
+      });
+    }
     case 'cancelInvitation':
       if (!snapshot.invitations.some((i) => i.id === action.invitationId)) {
         return refuse('NOT_FOUND', ACCESS_TEXTS.invitationNotPending);
@@ -232,6 +261,8 @@ export interface ViewMember extends SnapshotMember {
   readonly isSelf: boolean;
   // The rule lets the user remove him; the screen only hides the button.
   readonly canRemove: boolean;
+  // The rule lets the user take „all companies“ away from him: not from the last member with all companies.
+  readonly canRemoveAllCompanies: boolean;
 }
 
 export type ViewInvitation = Omit<SnapshotInvitation, 'createdBy'>;
@@ -269,6 +300,7 @@ export function viewOf(snapshot: Snapshot): WorkspaceViewOfUser {
       ...m,
       isSelf: m.userId === actor.userId,
       canRemove: decide(snapshot, { kind: 'removeMember', userId: m.userId }).ok,
+      canRemoveAllCompanies: decide(snapshot, { kind: 'changeCompanies', userId: m.userId, scope: [] }).ok,
     })),
     invitations: snapshot.invitations
       .filter((i) => snapshot.now.getTime() < i.expiresAt.getTime())

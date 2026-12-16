@@ -16,4 +16,5 @@ export type ListMembers200ItemsItem = {
   companyIds: string[];
   isSelf: boolean;
   canRemove: boolean;
+  canRemoveAllCompanies: boolean;
 };
