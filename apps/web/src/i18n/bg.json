@@ -578,6 +578,7 @@
   "unsavedChanges.discard": "Откажи промените",
   "unsavedChanges.question": "Имаш незаписани промени. Да ги откажа ли?",
   "unsavedChanges.stay": "Остани",
+  "workspace.managersOnly": "Само член с „всички фирми“ управлява пространството.",
   "workspaceHome.allLine": {
     "one": "{n} фирма · виждаш всички",
     "other": "{n} фирми · виждаш всички"
