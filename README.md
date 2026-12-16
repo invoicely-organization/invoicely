@@ -112,7 +112,7 @@ pnpm --filter @invoicely/api samples:generate
 
 Staging е в Render и се описва от `render.yaml` (Render Blueprint):
 
-- web: https://invoicely-web.onrender.com (static site през CDN на Render);
+- web: https://invoicely-staging-web.onrender.com (static site през CDN на Render; „staging“ в адреса показва, че е тестова среда);
 - api: https://invoicely-api-maco.onrender.com (web service от `Dockerfile`, Франкфурт, план `free`), `GET /health`.
 
 Всяко сливане в `main` деплойва двете услуги само. Web взима адреса на api от `VITE_API_URL`, а api приема заявки

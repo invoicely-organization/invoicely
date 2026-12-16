@@ -78,7 +78,7 @@ CI runs typecheck, lint, contract:check and test on every PR.
 ## Staging
 
 Agents operate staging themselves, as README "Staging" describes: the database through the Supabase MCP tools (project
-`invoicely-staging`), the services through the Render MCP tools (`invoicely-api`, `invoicely-web`), and the test data
+`invoicely-staging`), the services through the Render MCP tools (`invoicely-api`, `invoicely-staging-web`), and the test data
 with `pnpm seed:staging`. Staging data is test data.
 
 ## Agent skills
