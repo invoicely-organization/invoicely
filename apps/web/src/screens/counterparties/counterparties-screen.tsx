@@ -1,24 +1,61 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
+import { Badge } from '../../components/badge';
 import { Button } from '../../components/button';
 import { DataTable, type DataTableColumn } from '../../components/data-table';
 import { PageHeader } from '../../components/page-header';
 import { PageState } from '../../components/page-state';
 import { SearchField } from '../../components/search-field';
+import { cn } from '../../components/utils';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
-import { countryName } from '../../helpers/countries';
+import { formatMoney } from '../../helpers/money';
 import { t } from '../../i18n/t';
 import { useCompany } from '../../services/companies';
 import { companyLine } from '../../fragments/company/company-line';
-import { useCounterpartyPages, type Counterparty } from '../../services/counterparties';
+import { useCounterpartyPages, useOwed, type Counterparty } from '../../services/counterparties';
 
-const COLUMNS: readonly DataTableColumn<Counterparty>[] = [
-  { id: 'name', header: t('counterparties.column.name'), cell: (c) => <span className="font-semibold">{c.name}</span> },
-  { id: 'number', header: t('counterparties.column.number'), cell: (c) => <span className="font-mono tabular-nums">{c.vatNumber ?? c.eik ?? ''}</span> },
-  { id: 'city', header: t('counterparties.column.city'), cell: (c) => c.city ?? '' },
-  { id: 'country', header: t('counterparties.column.country'), cell: (c) => countryName(c.country) },
-];
+// The kind of the counterparty and where it was checked: today only VIES keeps a check, of the current VAT number.
+function Checks({ counterparty, className }: { readonly counterparty: Counterparty; readonly className?: string }) {
+  return (
+    <span className={cn('flex flex-wrap items-center gap-1.5', className)}>
+      <Badge variant="outline">{t(`counterparties.typeName.${counterparty.type}`)}</Badge>
+      {counterparty.lastViesCheck?.valid === true && <Badge variant="secondary">{t('counterparties.checkedInVies')}</Badge>}
+    </span>
+  );
+}
+
+// The columns: the name with the number and the city under it, the kind with the check, and „дължи“ in euro (nothing
+// for a counterparty that owes nothing). On a phone the kind and the check stand under the name.
+function columnsOf(owed: ReadonlyMap<string, number> | undefined): readonly DataTableColumn<Counterparty>[] {
+  return [
+    {
+      id: 'name',
+      header: t('counterparties.column.name'),
+      className: 'whitespace-normal',
+      cell: (c) => {
+        const line = [c.vatNumber ?? c.eik ?? c.registrationNumber, c.city].filter((part) => part !== null && part !== '').join(' · ');
+        return (
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="font-semibold wrap-break-word">{c.name}</span>
+            {line !== '' && <span className="text-sm text-muted-foreground wrap-break-word">{line}</span>}
+            <Checks counterparty={c} className="sm:hidden" />
+          </span>
+        );
+      },
+    },
+    { id: 'checks', header: t('counterparties.column.checks'), className: 'max-sm:hidden', cell: (c) => <Checks counterparty={c} /> },
+    {
+      id: 'owed',
+      header: t('counterparties.column.owed'),
+      numeric: true,
+      cell: (c) => {
+        const cents = owed?.get(c.id) ?? 0;
+        return cents === 0 ? '' : <span className="font-semibold">{formatMoney(cents, 'EUR')}</span>;
+      },
+    },
+  ];
+}
 
 interface CounterpartiesScreenProps {
   readonly companyId: string;
@@ -28,13 +65,15 @@ interface CounterpartiesScreenProps {
 }
 
 // The list „Контрагенти“ of a company (the sketch of the list) at /c/$companyId/counterparties:
-// the counterparties by name, the search by name, ЕИК or VAT number done by the server, and „Добави контрагент“, the
-// one main action. A row opens the card. The usual states of a screen; 403 is only "Нямаш достъп до тази фирма".
+// the counterparties by name, each with its kind, where it was checked and what it owes, the search by name, ЕИК or VAT
+// number done by the server, and „Добави контрагент“, the one main action. A row opens the card. The usual states of a screen; 403 is only "Нямаш достъп до тази фирма".
 export function CounterpartiesScreen({ companyId, q, onSearch }: CounterpartiesScreenProps) {
   const navigate = useNavigate();
   const company = useCompany(companyId);
   const list = useCounterpartyPages(companyId, q);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
+  const owed = useOwed(companyId);
+  const columns = useMemo(() => columnsOf(owed), [owed]);
 
   const nextPage = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
@@ -75,7 +114,7 @@ export function CounterpartiesScreen({ companyId, q, onSearch }: CounterpartiesS
       ) : (
         <DataTable
           label={t('counterparties.title')}
-          columns={COLUMNS}
+          columns={columns}
           rows={rows}
           rowId={(c) => c.id}
           empty={{ title: t('counterparties.empty'), action: null }}

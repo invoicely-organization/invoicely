@@ -9,6 +9,7 @@ import {
   voidSalesNumber,
 } from './generated';
 import type { GetSalesDocument200, ListSalesDocuments200ItemsItem, ListSalesDocuments200MonthsItem, ListSalesDocumentsKind, ListSalesDocumentsState } from './generated/model';
+import { refreshOwed } from './counterparties';
 import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
 
@@ -67,10 +68,12 @@ export function prefetchSalesDocument(companyId: string, documentId: string): vo
   prefetch(salesDocumentKeys.one(companyId, documentId), (signal) => getSalesDocument(companyId, documentId, { signal }));
 }
 
-/** After a document is written: the document itself is in the cache at once and the registers are read again. */
+/** After a document is written: the document itself is in the cache at once, and the registers and what the
+ * counterparties owe are read again. */
 export function keepSalesDocument(cache: QueryClient, companyId: string, document: SalesDocument): void {
   cache.setQueryData(salesDocumentKeys.one(companyId, document.id), document);
   void cache.invalidateQueries({ queryKey: salesDocumentKeys.registers(companyId) });
+  refreshOwed(cache, companyId);
 }
 
 // „Платена“ and „Неплатена“ of an issued document, from its row or from its panel: the day is today, of the api.
