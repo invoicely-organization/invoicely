@@ -3,20 +3,23 @@
 // audit trigger and the triggers that keep an issued document are in the SQL migration, so this schema does not import
 // the tables of another module.
 import {
+  COUNTERPARTY_TYPES,
   DOCUMENT_DIRECTIONS,
   DOCUMENT_KINDS,
   DOCUMENT_SOURCES,
   DOCUMENT_STATUSES,
   FX_RATE_SOURCES,
+  PAYMENT_METHODS,
   PRODUCT_CODE_MAX_LENGTH,
   PRODUCT_KINDS,
   PRODUCT_NAME_MAX_LENGTH,
   SERVICE_CN8_CODE,
   UNITS,
+  VAT_CATEGORIES,
   VIES_KINDS,
 } from '@invoicely/shared';
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { app, editableRowColumns, oneOf, referenceColumns, rowColumns } from '../app-schema.js';
 
 // A product: the goods or the service a line of an issued document points to, with the code and the unit SAF-T asks
@@ -70,7 +73,8 @@ export const documentKinds = app.table(
     ...referenceColumns(),
     title: text('title').notNull(),
     direction: text('direction', { enum: DOCUMENT_KIND_DIRECTIONS }).notNull(),
-    napDocTypeCode: text('nap_doc_type_code').notNull(),
+    // Null for a kind that is in no VAT journal (a proforma).
+    napDocTypeCode: text('nap_doc_type_code'),
   },
   (t) => [
     check('document_kinds_direction_check', oneOf(t.direction, DOCUMENT_KIND_DIRECTIONS)),
@@ -88,9 +92,9 @@ function cents(name: string) {
   return bigint(name, { mode: 'number' }).notNull().default(0);
 }
 
-// A document: an incoming or an outgoing document. The outgoing invoices are written as a draft (`status` draft, no
-// number), then the issued one (`status` ready with `number`, `issued_at`, `issued_by` and the snapshots of the two
-// sides). After „Издай“ a trigger of the migration keeps the number, the dates, the snapshots, the totals and the PDF
+// A document: an incoming or an outgoing document. The outgoing invoices are written as a draft (`status` draft, with
+// its `number`, which is changed freely), then the issued one (`status` ready with `issued_at`, `issued_by` and the
+// snapshots of the two sides). After „Издай“ a trigger of the migration keeps the number, the dates, the snapshots, the totals and the PDF
 // (after the issue the number is not touched, ADR-0001). The sums are in the currency of the document and in euro;
 // today every document is in euro, so the two are equal.
 export const documents = app.table(
@@ -103,8 +107,6 @@ export const documents = app.table(
     // The code of the column „Вид на документа“ of the VAT journals, copied from the kind at the save.
     docTypeCode: text('doc_type_code'),
     number: text('number'),
-    // The number written in a draft, 10 digits; „Издай“ takes it when it is after the last one.
-    requestedNumber: text('requested_number'),
     issueDate: date('issue_date', { mode: 'string' }),
     taxEventDate: date('tax_event_date', { mode: 'string' }),
     dueDate: date('due_date', { mode: 'string' }),
@@ -133,36 +135,66 @@ export const documents = app.table(
     pdfFileId: uuid('pdf_file_id'),
     correctsDocumentId: uuid('corrects_document_id'),
     basedOnDocumentId: uuid('based_on_document_id'),
+    // The void document this one was made in the place of (ЗДДС чл. 116, ал. 1).
+    replacesDocumentId: uuid('replaces_document_id'),
+    // Why a note the company issues is issued; printed on it.
+    reason: text('reason'),
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     issuedBy: uuid('issued_by'),
     fieldSources: jsonb('field_sources').notNull().default({}),
     // The text printed on an issued document, and the bank account it is paid to.
     note: text('note'),
     bankAccountId: uuid('bank_account_id'),
+    // The day a person marked the issued document paid; none for an unpaid one. What is settled in money
+    // (`settled_doc_cents`) is of the sector of the payments.
+    paidOn: date('paid_on', { mode: 'string' }),
+    // Why, when and by whom a document the company issues was made void.
+    voidReason: text('void_reason'),
+    voidedAt: timestamp('voided_at', { withTimezone: true }),
+    voidedBy: uuid('voided_by'),
+    // How a document the company issues is paid, and the number of the order of the client; both are printed on it.
+    paymentMethod: text('payment_method'),
+    orderReference: text('order_reference'),
   },
   (t) => [
     // The key the lines, the issued numbers and other documents point to (ADR-0005).
     unique('documents_company_id_id_key').on(t.companyId, t.id),
     foreignKey({ name: 'documents_corrects_document_fk', columns: [t.companyId, t.correctsDocumentId], foreignColumns: [t.companyId, t.id] }),
     foreignKey({ name: 'documents_based_on_document_fk', columns: [t.companyId, t.basedOnDocumentId], foreignColumns: [t.companyId, t.id] }),
+    foreignKey({ name: 'documents_replaces_document_fk', columns: [t.companyId, t.replacesDocumentId], foreignColumns: [t.companyId, t.id] }),
     check('documents_direction_check', oneOf(t.direction, DOCUMENT_DIRECTIONS)),
     check('documents_kind_check', oneOf(t.kind, DOCUMENT_KINDS)),
     check('documents_status_check', oneOf(t.status, DOCUMENT_STATUSES)),
     check('documents_source_check', oneOf(t.source, DOCUMENT_SOURCES)),
     check('documents_totals_source_check', oneOf(t.totalsSource, TOTALS_SOURCES)),
     check('documents_fx_rate_source_check', oneOf(t.fxRateSource, FX_RATE_SOURCES)),
+    check('documents_payment_method_check', oneOf(t.paymentMethod, PAYMENT_METHODS)),
     check('documents_doc_type_code_check', sql`${sql.identifier(t.docTypeCode.name)} ~ '^[0-9]{2}$'`),
-    check('documents_requested_number_check', sql`${sql.identifier(t.requestedNumber.name)} ~ '^[0-9]{10}$'`),
     check('documents_currency_check', sql`${sql.identifier(t.currency.name)} ~ '^[A-Z]{3}$'`),
     check('documents_vat_period_check', sql`${sql.identifier(t.vatPeriod.name)} ~ ${sql.raw(PERIOD)}`),
     check('documents_accounting_period_check', sql`${sql.identifier(t.accountingPeriod.name)} ~ ${sql.raw(PERIOD)}`),
-    // An issued document has its number, its dates, who issued it and the two snapshots; a draft has no
-    // number.
+    // An issued document has its number, its dates, who issued it and the two snapshots.
     check(
       'documents_issued_check',
       sql`(${sql.identifier(t.issuedAt.name)} is null and ${sql.identifier(t.issuedBy.name)} is null) or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.issueDate.name)} is not null and ${sql.identifier(t.taxEventDate.name)} is not null and ${sql.identifier(t.issuedBy.name)} is not null and ${sql.identifier(t.counterpartySnapshot.name)} is not null and ${sql.identifier(t.issuerSnapshot.name)} is not null)`,
     ),
-    check('documents_draft_check', sql`${sql.identifier(t.status.name)} <> 'draft' or (${sql.identifier(t.number.name)} is null and ${sql.identifier(t.issuedAt.name)} is null)`),
+    check('documents_draft_check', sql`${sql.identifier(t.status.name)} <> 'draft' or ${sql.identifier(t.issuedAt.name)} is null`),
+    // Only an issued document is paid.
+    check('documents_paid_on_check', sql`${sql.identifier(t.paidOn.name)} is null or ${sql.identifier(t.issuedAt.name)} is not null`),
+    // A void document the company issues has its reason, when and by whom; no other document has them.
+    check(
+      'documents_void_check',
+      sql`(${sql.identifier(t.source.name)} = 'issued' and ${sql.identifier(t.status.name)} = 'void') = (${sql.identifier(t.voidReason.name)} is not null and ${sql.identifier(t.voidedAt.name)} is not null and ${sql.identifier(t.voidedBy.name)} is not null)`,
+    ),
+    // A document the company issues has its number of 10 digits from its draft on (ADR-0001), once in its sequence,
+    // the drafts too: the invoices and the notes are one sequence, the proformas another.
+    check('documents_issued_number_check', sql`${sql.identifier(t.source.name)} <> 'issued' or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.number.name)} ~ '^[0-9]{10}$')`),
+    uniqueIndex('documents_invoice_number_key')
+      .on(t.companyId, t.number)
+      .where(sql`${sql.identifier(t.source.name)} = 'issued' and ${sql.identifier(t.kind.name)} <> 'proforma'`),
+    uniqueIndex('documents_proforma_number_key')
+      .on(t.companyId, t.number)
+      .where(sql`${sql.identifier(t.source.name)} = 'issued' and ${sql.identifier(t.kind.name)} = 'proforma'`),
     index('documents_company_id_vat_period_idx').on(t.companyId, t.vatPeriod),
     index('documents_company_id_accounting_period_idx').on(t.companyId, t.accountingPeriod),
     index('documents_company_id_status_idx').on(t.companyId, t.status),
@@ -171,7 +203,8 @@ export const documents = app.table(
 );
 
 // A line of a document: the VAT treatment is on the line only; the sum of the line in cents leads, the quantity and the
-// price of a unit are numeric(18,4). `category_id`, `posting_rule_id` and `vehicle_id` get their foreign keys when the
+// price of a unit are numeric(18,4). A line of a sale has no VAT of its own (`vat_cents` stays 0): the VAT of a sale is
+// worked out once for each treatment and kept in `document_vat_totals` (ADR-0006). `category_id`, `posting_rule_id` and `vehicle_id` get their foreign keys when the
 // tables they point to come.
 export const documentLines = app.table(
   'document_lines',
@@ -195,6 +228,8 @@ export const documentLines = app.table(
     postingRuleId: uuid('posting_rule_id'),
     vehicleId: uuid('vehicle_id'),
     fieldSources: jsonb('field_sources').notNull().default({}),
+    // „Запази като продукт при издаване“: a line of a draft typed with no product becomes a product at „Издай“.
+    saveAsProduct: boolean('save_as_product').notNull().default(true),
   },
   (t) => [
     unique('document_lines_company_id_document_id_line_no_key').on(t.companyId, t.documentId, t.lineNo),
@@ -206,6 +241,31 @@ export const documentLines = app.table(
   ],
 );
 
+// The base and the VAT of a document for one VAT treatment (ADR-0006): the VAT is worked out once for each treatment,
+// from the sum of the values of its lines, and kept here, not on the lines. In the currency of the document and in
+// euro; the totals of the document are the sums of these rows. The rows of a draft are written again at every save; a
+// trigger of the migration keeps those of an issued document.
+export const documentVatTotals = app.table(
+  'document_vat_totals',
+  {
+    ...rowColumns(),
+    companyId: uuid('company_id').notNull(),
+    documentId: uuid('document_id').notNull(),
+    vatTreatmentId: uuid('vat_treatment_id').notNull(),
+    // The rate of the treatment in basis points; empty for a supply without a rate on the document.
+    rateBp: integer('rate_bp'),
+    netCents: cents('net_cents'),
+    vatCents: cents('vat_cents'),
+    netEurCents: cents('net_eur_cents'),
+    vatEurCents: cents('vat_eur_cents'),
+  },
+  (t) => [
+    unique('document_vat_totals_company_id_document_id_vat_treatment_id_key').on(t.companyId, t.documentId, t.vatTreatmentId),
+    foreignKey({ name: 'document_vat_totals_document_fk', columns: [t.companyId, t.documentId], foreignColumns: [documents.companyId, documents.id] }),
+    check('document_vat_totals_rate_bp_check', sql`${sql.identifier(t.rateBp.name)} between 0 and 10000`),
+  ],
+);
+
 // The right to a tax credit a treatment gives; `none` for every sale.
 export const VAT_CREDITS = ['full', 'none', 'partial'] as const;
 export type VatCredit = (typeof VAT_CREDITS)[number];
@@ -214,6 +274,10 @@ export type VatCredit = (typeof VAT_CREDITS)[number];
 // VAT return. `rate_bp` is in basis points, empty when the document carries no rate (without VAT or exempt) and 0 for a
 // zero rate. `cells` holds the cell of the base (`base`) and of the tax (`vat`) of the return (ППЗДДС, Приложение 13);
 // an empty object: the line writes nothing in the VAT return. `saft_tax_code` stays empty until the export of SAF-T.
+// `en16931_category` is the VAT category of the treatment in an e-invoice (EN 16931, BT-151: the codes of UNCL5305) and
+// `exemption_reason_code` the code of the reason it carries no VAT (BT-121: the code list VATEX); the text of the reason
+// is `legal_basis`. `counterparty_types` are the kinds of counterparty a line may carry the treatment for; empty for a
+// treatment no line of a document to a counterparty carries (the supplies to oneself).
 export const vatTreatments = app.table(
   'vat_treatments',
   {
@@ -227,11 +291,20 @@ export const vatTreatments = app.table(
     requiresVatNumber: boolean('requires_vat_number').notNull(),
     viesKind: text('vies_kind', { enum: VIES_KINDS }),
     saftTaxCode: text('saft_tax_code'),
+    en16931Category: text('en16931_category', { enum: VAT_CATEGORIES }),
+    exemptionReasonCode: text('exemption_reason_code'),
+    counterpartyTypes: text('counterparty_types', { enum: COUNTERPARTY_TYPES }).array().notNull().default(sql`'{}'::text[]`),
   },
   (t) => [
     check('vat_treatments_rate_bp_check', sql`${sql.identifier(t.rateBp.name)} between 0 and 10000`),
     check('vat_treatments_credit_check', oneOf(t.credit, VAT_CREDITS)),
     check('vat_treatments_cells_check', sql`jsonb_typeof(${sql.identifier(t.cells.name)}) = 'object'`),
     check('vat_treatments_vies_kind_check', oneOf(t.viesKind, VIES_KINDS)),
+    check('vat_treatments_en16931_category_check', oneOf(t.en16931Category, VAT_CATEGORIES)),
+    check('vat_treatments_exemption_reason_code_check', sql`${sql.identifier(t.exemptionReasonCode.name)} ~ '^VATEX-[A-Z]{2}-[A-Z0-9/-]+$'`),
+    check(
+      'vat_treatments_counterparty_types_check',
+      sql`${sql.identifier(t.counterpartyTypes.name)} <@ array[${sql.join(COUNTERPARTY_TYPES.map((v) => sql.raw(`'${v}'`)), sql.raw(', '))}]`,
+    ),
   ],
 );

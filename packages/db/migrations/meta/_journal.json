@@ -15,6 +15,55 @@
       "when": 1797380413846,
       "tag": "0001_access_without_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797383603382,
+      "tag": "0002_numbering_without_start_number",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797384561649,
+      "tag": "0003_vat_per_treatment",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797385477368,
+      "tag": "0004_paid_on_and_void_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797387204963,
+      "tag": "0005_payment_method_order_reference_and_delete_draft",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797389523863,
+      "tag": "0006_notes_proforma_and_voiding",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797390367848,
+      "tag": "0007_fx_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797391046422,
+      "tag": "0008_pdf_again_at_voiding",
+      "breakpoints": true
     }
   ]
 }

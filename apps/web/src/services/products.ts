@@ -79,14 +79,16 @@ export async function refreshProducts(cache: QueryClient, companyId: string): Pr
 }
 
 // The products with these ids, by id (the lines of a saved draft name their products by id): one request each, kept
-// in the cache. A failed one fails the whole read.
+// in the cache. A failed one fails the whole read. Each product is a query of its own with its own signal: this read
+// is cancelled when its screen is unmounted (React StrictMode does that once at the start in development), and a
+// request cancelled with it would stay in the cache as the answer of the product and fail the next read.
 export function useProductsById(companyId: string, productIds: readonly string[]) {
   const ids = [...new Set(productIds)].sort();
   return useQuery({
     queryKey: [...getListProductsQueryKey(companyId), 'by-id', ids] as const,
-    queryFn: async ({ signal }): Promise<ReadonlyMap<string, Product>> => {
+    queryFn: async (): Promise<ReadonlyMap<string, Product>> => {
       const products = await Promise.all(
-        ids.map((id) => queryClient.fetchQuery({ queryKey: productKeys.one(companyId, id), queryFn: () => getProduct(companyId, id, { signal }) })),
+        ids.map((id) => queryClient.fetchQuery({ queryKey: productKeys.one(companyId, id), queryFn: ({ signal }) => getProduct(companyId, id, { signal }) })),
       );
       return new Map(products.map((product) => [product.id, product]));
     },

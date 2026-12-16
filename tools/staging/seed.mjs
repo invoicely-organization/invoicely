@@ -1,5 +1,6 @@
-// The seed of staging: the world of the prototype of „Вход, фирми и достъп“ (spec INV-246), so every scenario of the
-// sector can be tried. Run after a deploy with `pnpm seed:staging`; running it again changes nothing.
+// The seed of staging: the world of the prototypes of „Вход, фирми и достъп“ (spec INV-246) and of „Фактура за
+// продажба“ (spec INV-252), so every scenario of the two sectors can be tried. Run after a deploy with
+// `pnpm seed:staging`; running it again changes nothing.
 //
 //   Йоан: his workspace with „Фючър Екс ЕООД“ and „Дими Консулт ООД“; Мария is in it with all companies.
 //   Мария: her workspace „Счетоводна кантора Петрова“ with six companies; Елена is in it with all companies and Петър
@@ -7,6 +8,12 @@
 //   Елена, Петър, Георги: each also has his own workspace, empty.
 //   Георги: a pending invitation from Мария for „Ален Мак АД“.
 //   Ива: a confirmed account and nothing else; her first login makes her own empty workspace (the first company).
+//   „Фючър Екс ЕООД“: registered for VAT, with a bank account, counterparties, products and the sales documents of the
+//     prototype (invoice-store.ts) that the product can make today: the proformas 0000000020 and 0000000021, the
+//     invoices 0000000101 (by the proforma 0000000020) to 0000000110 without 0000000108, which is a gap, some paid,
+//     some unpaid, some overdue, 0000000106 void, the credit note 0000000111 to 0000000101, and a draft. „Дими Консулт
+//     ООД“ stays empty. 0000000104 and the draft are in dollars. What differs from the prototype, until the product can
+//     do it: a paid document is paid on the day of the seed, because „Платена“ is always today.
 //
 // It goes through the product, as the people would: a login to Supabase Auth, GET /api/v1/me (the first one creates the
 // user and his own workspace), the companies, the invitations, and each invitation accepted with the login of the
@@ -56,6 +63,80 @@ const MARIAS_COMPANIES = [
   company('Ален Мак АД', '121987650', 'София'),
   company('Медика Плюс ООД', '204111224', 'Русе'),
 ];
+// „Фючър Екс“ as an invoice needs it (ЗДДС чл. 114): its address and its VAT registration.
+const FUTUREX = 'Фючър Екс ЕООД';
+const FUTUREX_DATA = { vatNumber: 'BG206123451', vatRegisteredFrom: '2026-09-01', street: 'ул. Шипка', streetNo: '12', city: 'София', postalCode: '1504' };
+const FUTUREX_ACCOUNT = { iban: 'BG80BNBG96611020345678', bankName: 'Банка ДСК', currency: 'EUR' };
+// Its counterparties: one of each kind, with made-up identifiers (the ЕИК with a valid check digit).
+const COUNTERPARTIES = {
+  alfa: { type: 'bg_company', name: 'Алфа Софт ООД', eik: '201234563', vatNumber: 'BG201234563', street: 'бул. Витоша', streetNumber: '45', city: 'София', postalCode: '1000' },
+  pekarna: { type: 'bg_company', name: 'Пекарна Славейков ЕТ', eik: '040567898', street: 'пл. Славейков', streetNumber: '3', city: 'София', postalCode: '1000' },
+  nordwind: { type: 'eu_company', name: 'Nordwind Logistik GmbH', country: 'DE', vatNumber: 'DE811234567', street: 'Speicherstadt', streetNumber: '7', city: 'Hamburg', postalCode: '20457' },
+  acme: { type: 'non_eu_company', name: 'Acme Corp.', country: 'US', street: '500 Congress Ave', city: 'Austin, TX', postalCode: '78701' },
+  ivan: { type: 'person', name: 'Иван Георгиев', street: 'ул. Капитан Райчо', streetNumber: '8', city: 'Пловдив', postalCode: '4000' },
+};
+const PRODUCTS = {
+  dev: { code: 'DEV', name: 'Разработка на софтуер', kind: 'service', unitCode: 'HUR' },
+  support: { code: 'SUPPORT', name: 'Абонаментна поддръжка', kind: 'service', unitCode: 'MON' },
+  hosting: { code: 'HOSTING', name: 'Хостинг', kind: 'service', unitCode: 'MON' },
+  licence: { code: 'LICENCE', name: 'Лиценз Invoicely Pro', kind: 'service', unitCode: 'H87' },
+  old: { code: 'OLD', name: 'Консултация (стара цена)', kind: 'service', unitCode: 'HUR', isActive: false },
+};
+// The VAT treatments of the lines, by the code of the reference list.
+const VAT = { s20: 'sale_standard_20', reverse: 'sale_eu_services', outside: 'sale_non_eu_services', icd: 'sale_icd_goods' };
+const line = (description, unitCode, quantity, unitPrice, vat = 's20', product = null) => ({ description, unitCode, quantity, unitPrice, vat, product });
+// The sales documents: the proformas, then the invoices and the notes in the order of their numbers: an issued number
+// has the date of its neighbours around it (ADR-0001), so they are issued in this order, and a document comes after
+// the one it is made from. `kind` is an invoice when not said. `due` in days after the date of issue; null for none.
+// `payment` is how it is paid (by bank when not said), `order` the number of the order of the client, `currency` the
+// currency of the document (the euro when not said): the seed writes no rate of exchange, the api loads the rates of the
+// ECB itself (the job fx.rates at the first login of the day, and a document in another currency waits for that load),
+// so the invoice in dollars takes the real rate the ECB published for its date. `by` is the
+// number of the proforma an invoice is made by („Фактура по нея“), `of` the number of the invoice of a note with its
+// `reason`, `voided` the reason an issued document is made void with.
+const DOCUMENTS = [
+  { kind: 'proforma', number: 20, to: 'alfa', date: '2026-11-01', due: null, paid: true, lines: [line('Абонаментна поддръжка, ноември', 'MON', '1', '450', 's20', 'support')] },
+  {
+    kind: 'proforma',
+    number: 21,
+    to: 'pekarna',
+    date: '2026-12-11',
+    due: 7,
+    note: 'Авансово плащане 50 %.',
+    lines: [line('Нов модул за доставки', 'H87', '1', '2400'), line('Обучение на персонала', 'HUR', '4', '40', 's20', 'dev')],
+  },
+  { number: 101, to: 'alfa', date: '2026-11-03', paid: true, by: 20, lines: [line('Абонаментна поддръжка, ноември', 'MON', '1', '450', 's20', 'support')] },
+  { number: 102, to: 'pekarna', date: '2026-11-05', paid: true, lines: [line('Сайт и онлайн поръчки', 'H87', '1', '1200'), line('Хостинг', 'MON', '12', '15', 's20', 'hosting')] },
+  { number: 103, to: 'nordwind', date: '2026-11-12', paid: true, lines: [line('Software development', 'HUR', '64', '55', 'reverse', 'dev')] },
+  { number: 104, to: 'acme', date: '2026-11-18', paid: true, order: 'PO-4471', currency: 'USD', lines: [line('Integration work, November', 'HUR', '40', '70', 'outside', 'dev')] },
+  // Three lines of 3 × 0,33 € at 20 %: a base of 2,97 € and a VAT of 0,59 € (ADR-0006). Overdue since 09.12.2026.
+  {
+    number: 105,
+    to: 'alfa',
+    date: '2026-11-25',
+    lines: [
+      line('Лиценз Invoicely Pro', 'H87', '3', '0.33', 's20', 'licence'),
+      line('Лиценз Invoicely Pro, допълнителен', 'H87', '3', '0.33', 's20', 'licence'),
+      line('Лиценз Invoicely Pro, тестов', 'H87', '3', '0.33', 's20', 'licence'),
+    ],
+  },
+  { number: 106, to: 'pekarna', date: '2026-11-27', voided: 'Грешен контрагент', lines: [line('Поправка на сайта', 'HUR', '3', '40', 's20', 'dev')] },
+  // Overdue since 08.12.2026.
+  { number: 107, to: 'alfa', date: '2026-12-01', due: 7, lines: [line('Абонаментна поддръжка, декември', 'MON', '1', '450', 's20', 'support'), line('Разработка на софтуер', 'HUR', '12', '45', 's20', 'dev')] },
+  // 0000000108 is a gap: the number was skipped in the old software.
+  { number: 109, to: 'nordwind', date: '2026-12-04', lines: [line('Server hardware (resale)', 'H87', '2', '1890', 'icd')] },
+  { number: 110, to: 'ivan', date: '2026-12-09', due: null, paid: true, payment: 'cash', lines: [line('Ремонт на лаптоп', 'H87', '1', '85')] },
+  {
+    kind: 'credit_note',
+    number: 111,
+    to: 'alfa',
+    date: '2026-12-10',
+    of: 101,
+    reason: 'Отстъпка за прекъсване на услугата',
+    lines: [line('Абонаментна поддръжка, ноември (отстъпка)', 'MON', '1', '50', 's20', 'support')],
+  },
+];
+const DRAFT = { to: 'acme', currency: 'USD', lines: [line('Integration work, December', 'HUR', '24', '70', 'outside', 'dev')] };
 const STAGING_API_DEFAULT = 'https://invoicely-api-maco.onrender.com';
 const WAKE_MS = 3 * 60_000;
 
@@ -154,6 +235,7 @@ function api(apiUrl, token) {
   return {
     get: (path) => call('GET', path),
     patch: (path, body) => call('PATCH', path, body),
+    put: (path, body) => call('PUT', path, body),
     delete: (path) => call('DELETE', path),
     post: (path, body, key = randomUUID()) => call('POST', path, body, { 'Idempotency-Key': key }),
   };
@@ -228,6 +310,156 @@ async function invite(manager, wsId, person, companyIds) {
   return created.link;
 }
 
+const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const sofiaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(new Date());
+const numberOf = (n) => String(n).padStart(10, '0');
+
+// The records of a list of the company that the seed needs, by its own keys: one already there (the same `field`)
+// stays as it is, a missing one is added.
+async function ensureRecords(person, path, wanted, field) {
+  const have = new Map();
+  for (let cursor; ; ) {
+    const page = await person.api.get(cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path);
+    for (const item of page.items) have.set(item[field], item.id);
+    cursor = page.nextCursor;
+    if (!cursor) break;
+  }
+  const ids = {};
+  for (const [key, record] of Object.entries(wanted)) {
+    ids[key] = have.get(record[field]) ?? (await person.api.post(path, record)).id;
+  }
+  return ids;
+}
+
+// The sales documents of „Фючър Екс“, through the product as a person would make them: the data of the company, a bank
+// account, the counterparties, the products, then each document as a draft with its number („Фактура“, „Проформа“,
+// „Фактура по нея“ of its proforma, „КИ“ of its invoice), „Издай“, „Платена“ and „Анулирай“. A run after a failed one
+// goes on from where it stopped: what is there is read from the register first.
+async function ensureSales(person, companyId) {
+  const base = `/companies/${companyId}`;
+  const company = await person.api.get(base);
+  if (!company.vatNumber) await person.api.patch(base, { ...FUTUREX_DATA, version: company.version });
+
+  const accounts = await person.api.get(`${base}/bank-accounts`);
+  const bankAccountId =
+    accounts.items.find((a) => a.iban === FUTUREX_ACCOUNT.iban)?.id ?? (await person.api.post(`${base}/bank-accounts`, FUTUREX_ACCOUNT)).id;
+  const counterparties = await ensureRecords(person, `${base}/counterparties`, COUNTERPARTIES, 'name');
+  const products = await ensureRecords(person, `${base}/products`, PRODUCTS, 'code');
+
+  const today = sofiaToday();
+  const treatmentsOn = new Map();
+  async function treatmentId(code, date) {
+    if (!treatmentsOn.has(date)) {
+      const { items } = await person.api.get(`${base}/vat-treatments?documentKind=invoice&date=${date}`);
+      treatmentsOn.set(date, new Map(items.map((t) => [t.code, t.id])));
+    }
+    const id = treatmentsOn.get(date).get(VAT[code]);
+    if (!id) throw new Error(`no VAT treatment ${VAT[code]} on ${date}`);
+    return id;
+  }
+  async function bodyOf(invoice, date, number) {
+    const lines = [];
+    for (const l of invoice.lines) {
+      lines.push({
+        productId: l.product === null ? null : products[l.product],
+        description: l.description,
+        unitCode: l.unitCode,
+        quantity: l.quantity,
+        unitPrice: l.unitPrice,
+        vatTreatmentId: await treatmentId(l.vat, date),
+        // A line typed by hand becomes a product at „Издай“, as the box of the panel has it.
+        saveAsProduct: true,
+      });
+    }
+    const due = invoice.due === undefined ? 14 : invoice.due;
+    return {
+      counterpartyId: counterparties[invoice.to],
+      issueDate: date,
+      taxEventDate: date,
+      dueDate: due === null ? null : addDays(date, due),
+      currency: invoice.currency ?? 'EUR',
+      paymentMethod: invoice.payment ?? 'bank_transfer',
+      orderReference: invoice.order ?? null,
+      bankAccountId,
+      note: invoice.note ?? null,
+      reason: invoice.reason ?? null,
+      lines,
+      number,
+      // A number that fills a gap is taken at once: the seed is the person who saw the warning.
+      fillGap: true,
+    };
+  }
+  // The proformas and the invoices have each their own numbers (ADR-0001): a document of the register by its sequence
+  // and its number.
+  const keyOf = (kind, number) => `${kind === 'proforma' ? 'proforma' : 'invoice'} ${number}`;
+  // A draft as the panel makes it: „Фактура“ or „Проформа“ gives it the next number and today's date, „Фактура по нея“
+  // and „КИ“ make it from the document it is tied to; then it is filled in. A draft that cannot be filled in is
+  // deleted, so a failed run leaves no empty draft holding a number.
+  async function draftOf(invoice, date, number) {
+    const kind = invoice.kind ?? 'invoice';
+    const from = (sourceKind, sourceNumber) => {
+      const source = rows.get(keyOf(sourceKind, numberOf(sourceNumber)));
+      if (!source) throw new Error(`the seed has no ${sourceKind} ${sourceNumber} to make ${kind} ${number} from`);
+      return `${base}/sales-documents/${source.id}`;
+    };
+    let draft;
+    if (invoice.by !== undefined) draft = await person.api.post(`${from('proforma', invoice.by)}/invoice`);
+    else if (invoice.of !== undefined) draft = await person.api.post(`${from('invoice', invoice.of)}/notes`, { kind });
+    else draft = await person.api.post(`${base}/sales-documents`, { kind });
+    try {
+      const filled = await person.api.patch(`${base}/sales-documents/${draft.id}`, { ...(await bodyOf(invoice, date, number)), version: draft.version });
+      // A document in another currency has its sums in euro once the api has the rate of the ECB for its date.
+      if (filled.currency !== 'EUR' && filled.euro === null) {
+        throw new Error(`няма курс на ЕЦБ за ${filled.currency} към ${date}: ${filled.problems.map((p) => p.text).join(' ')}`);
+      }
+      return filled;
+    } catch (error) {
+      await person.api.delete(`${base}/sales-documents/${draft.id}`);
+      throw error;
+    }
+  }
+
+  // The register as it is now, by number: a document of an earlier run is not made again.
+  const rows = new Map();
+  for (let cursor; ; ) {
+    const page = await person.api.get(cursor ? `${base}/sales-documents?cursor=${encodeURIComponent(cursor)}` : `${base}/sales-documents`);
+    for (const row of page.items) if (row.type === 'document') rows.set(keyOf(row.kind, row.number), row);
+    cursor = page.nextCursor;
+    if (!cursor) break;
+  }
+  let made = 0;
+  for (const invoice of DOCUMENTS) {
+    const kind = invoice.kind ?? 'invoice';
+    const number = numberOf(invoice.number);
+    const key = keyOf(kind, number);
+    let row = rows.get(key);
+    // The draft of an earlier run took the next number, which a document of the seed carries now: it gives it back, and
+    // a new draft is made at the end.
+    if (row && row.state === 'draft' && row.kind !== kind) {
+      await person.api.delete(`${base}/sales-documents/${row.id}`);
+      rows.delete(key);
+      row = undefined;
+    }
+    if (!row) {
+      row = await draftOf(invoice, invoice.date, number);
+      made += 1;
+    }
+    if (row.state === 'draft') {
+      const { version } = await person.api.get(`${base}/sales-documents/${row.id}`);
+      row = await person.api.post(`${base}/sales-documents/${row.id}/issue`, { version });
+    }
+    if (invoice.paid && row.state !== 'paid') row = await person.api.put(`${base}/sales-documents/${row.id}/payment`, { paid: true });
+    if (invoice.voided !== undefined && row.state !== 'voided') row = await person.api.post(`${base}/sales-documents/${row.id}/void`, { reason: invoice.voided });
+    rows.set(key, row);
+  }
+  // The draft takes the next number of the sequence; one draft of an earlier run is enough.
+  if (![...rows.values()].some((row) => row.state === 'draft')) {
+    await draftOf(DRAFT, today, null);
+    made += 1;
+  }
+  say(made === 0 ? `Документите на „${FUTUREX}“ са на мястото си.` : `„${FUTUREX}“: нови документи за продажба: ${made}.`);
+}
+
 async function main() {
   const file = readAccountFile();
   const get = (name) => process.env[name]?.trim() || file[name];
@@ -258,7 +490,7 @@ async function main() {
   for (const p of [elena, petar, georgi]) await ownWorkspace(p);
 
   await rename(maria, mariasWs, MARIAS_WORKSPACE);
-  await ensureCompanies(yoan, yoansWs.id, YOANS_COMPANIES);
+  const yoans = await ensureCompanies(yoan, yoansWs.id, YOANS_COMPANIES);
   const marias = await ensureCompanies(maria, mariasWs.id, MARIAS_COMPANIES);
 
   await ensureMember(yoan, yoansWs.id, maria, 'all');
@@ -276,6 +508,7 @@ async function main() {
     const link = await invite(maria, mariasWs.id, georgi, alenMak);
     say(`Поканата за ${georgi.fullName} до „Ален Мак АД“ чака: ${link}`);
   }
+  await ensureSales(yoan, yoans.get(FUTUREX));
   say('Светът на прототипа е на мястото си.');
   return 0;
 }

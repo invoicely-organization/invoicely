@@ -1,0 +1,22 @@
+// numbering: the numbers of the documents a company issues (ADR-0001). Pure: no database and no network.
+export {
+  FIRST_NUMBER,
+  SEQUENCE_DOCUMENT_KINDS,
+  VOIDED_NUMBER_REASON,
+  changeNumber,
+  fillsGap,
+  gapsOf,
+  issueDateRefusal,
+  nextNumber,
+  numberOf,
+  sequenceOf,
+  startsSequence,
+  voidNumber,
+  type NumberChange,
+  type NumberGap,
+  type NumberRefusal,
+  type NumberVoiding,
+  type NumberWarning,
+  type SequenceNumber,
+  type VoidedNumberDocument,
+} from './numbering.ts';

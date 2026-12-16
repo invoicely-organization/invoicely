@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  COUNTERPARTY_TYPES,
   type NewProduct,
   type NextProductCode,
   PRODUCTS_PAGE_SIZE,
@@ -10,10 +11,10 @@ import {
   productCodeExistsMessage,
   searchTermsOf,
 } from '@invoicely/shared';
-import { isVatRegisteredOn } from '@invoicely/domain/vat';
+import { defaultTreatment, isVatRegisteredOn } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
-import { Database, uuidV7 } from '../../common/db/index.js';
+import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
@@ -64,6 +65,28 @@ export class DocumentsService {
     private readonly db: Database,
     private readonly clock: Clock,
   ) {}
+
+  // The products „Издай“ keeps of the lines typed with no product (ProductToSave of packages/domain), in the transaction
+  // of the document: the product the company has with that name, else a new one with the next code, its name, its unit
+  // and its kind („Продуктът е име и мярка“: no price). The id of each, in the order of `products`.
+  async keepByName(tx: CompanyTx, products: readonly Pick<NewProduct, 'name' | 'unitCode' | 'kind'>[]): Promise<string[]> {
+    if (products.length === 0) return [];
+    await repository.lockProducts(tx);
+    const at = this.clock.now();
+    const ids: string[] = [];
+    for (const product of products) {
+      const kept = await repository.findProductByName(tx, product.name);
+      if (kept !== null) {
+        ids.push(kept.id);
+        continue;
+      }
+      const id = uuidV7(at.getTime());
+      const parsed = createProductSchema.parse({ ...product, code: await repository.nextProductCode(tx) });
+      await repository.insertProduct(tx, { id, at, product: parsed });
+      ids.push(id);
+    }
+    return ids;
+  }
 
   // GET /companies/{companyId}/products: by code, 100 a page; `q` by `searchTermsOf` in the code and the name,
   // as `productMatches`; `active=true` gives only the active ones.
@@ -140,7 +163,8 @@ export class DocumentsService {
   }
 
   // GET /companies/{companyId}/vat-treatments: the treatments a document of this kind may carry on this date
-  // for this company, by whether it is registered for VAT that day; the guard checked the access.
+  // for this company, by whether it is registered for VAT that day; the guard checked the access. `startsFor` is the
+  // rule of packages/domain for what a new line starts with, so the web asks no rule of its own.
   async listVatTreatments(user: AuthUser, companyId: string, query: Pick<SalesTreatmentsFilter, 'documentKind' | 'date'>): Promise<{ items: VatTreatment[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const registration = await companiesQueries.vatRegistration(tx);
@@ -155,6 +179,10 @@ export class DocumentsService {
           legalBasis: v.legalBasis,
           requiresVatNumber: v.requiresVatNumber,
           viesKind: v.viesKind,
+          vatCategory: v.vatCategory,
+          exemptionReasonCode: v.exemptionReasonCode,
+          counterpartyTypes: [...v.counterpartyTypes],
+          startsFor: COUNTERPARTY_TYPES.filter((type) => defaultTreatment(versions, type)?.id === v.id),
         })),
         nextCursor: null,
       };

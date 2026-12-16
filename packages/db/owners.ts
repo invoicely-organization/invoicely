@@ -6,9 +6,10 @@ export const owners = {
   workspaces: ['users', 'workspaces', 'workspace_members', 'invitations', 'company_access'],
   audit: ['audit_log'],
   files: ['files'],
+  fx: ['fx_rates'],
   companies: ['companies', 'bank_accounts'],
   counterparties: ['counterparties', 'counterparty_ibans', 'vies_checks'],
-  documents: ['documents', 'document_lines', 'document_kinds', 'vat_treatments', 'products'],
+  documents: ['documents', 'document_lines', 'document_vat_totals', 'document_kinds', 'vat_treatments', 'products'],
   invoicing: ['number_sequences', 'issued_numbers'],
   // Infrastructure (apps/api/src/common)
   'common/jobs': ['operations'],

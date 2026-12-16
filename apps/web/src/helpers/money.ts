@@ -36,11 +36,14 @@ function unitPriceParts(price: string): { readonly whole: string; readonly decim
   return { whole: match[1] ?? '', decimals: (match[2] ?? '').padEnd(MIN_PRICE_DECIMALS, '0') };
 }
 
-/** The price of one unit, in euro: "100" is "100,00 €", "0.1234" "0,1234 €". At least two places, never rounded. */
-export function formatUnitPrice(price: string): string {
+/**
+ * The price of one unit, in euro unless another currency is given: "100" is "100,00 €", "0.1234" "0,1234 €", "70" in
+ * USD "70,00 USD". At least two places, never rounded.
+ */
+export function formatUnitPrice(price: string, currency: string = EURO): string {
   const parts = unitPriceParts(price);
   if (parts === null) throw new RangeError(`not a price of a unit: ${price}`);
-  return `${groupThousands(parts.whole)},${parts.decimals}${NO_BREAK_SPACE}${EURO_SIGN}`;
+  return `${groupThousands(parts.whole)},${parts.decimals}${NO_BREAK_SPACE}${currency === EURO ? EURO_SIGN : currency}`;
 }
 
 /** The price of one unit as its field shows it, a decimal text with the cents: "200" is "200.00", "0.125" stays. */

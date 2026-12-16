@@ -27,12 +27,6 @@ export const ERROR_CODES = [
   'DOCUMENT_VOID',
   'AI_LIMIT_REACHED',
   'AI_OFF',
-  // The start number of a sequence is set once, above every known number, and before the first issue.
-  'START_NUMBER_ALREADY_SET',
-  'START_NUMBER_TOO_LOW',
-  'START_NUMBER_REQUIRED',
-  // The number written in an invoice is not after the last issued one.
-  'NUMBER_NOT_AFTER_LAST',
   // The upload of a document. The first five are field codes, in `details.fields` of VALIDATION_FAILED; the
   // file is not in Storage yet; the file already has a document (with `details.documentId`).
   'UNSUPPORTED_FILE_TYPE',
@@ -68,14 +62,24 @@ export const ERROR_CODES = [
   'INVITATION_UNAVAILABLE',
   'CANNOT_LEAVE',
   'LAST_ALL_COMPANIES_MEMBER',
-  // The sales invoices. The invoice is issued already and is not changed or issued again; the
-  // document is not issued, so it has no PDF; the date of issue is before the one of the last number of the sequence;
-  // the counterparty or the company lacks data an invoice carries (with `details.missingFields`).
+  // The sales documents. The document is issued already and is not changed, deleted or issued again; the document is
+  // not issued, so it has no PDF; something remains before the draft can be issued (with `details.problems`).
   'ALREADY_ISSUED',
   'NOT_ISSUED',
-  'INVOICE_DATE_OUT_OF_ORDER',
-  'COUNTERPARTY_DATA_MISSING',
-  'ISSUER_DATA_MISSING',
+  'NOT_READY_TO_ISSUE',
+  // „Анулирай номера“ for a number that is not a gap of the sequence of the invoices.
+  'NUMBER_NOT_A_GAP',
+  // „Анулирай“ of an invoice with an issued note; a note asked to a document that is not an invoice; an invoice asked
+  // by a document that is not a proforma; a new document asked in the place of one that is not void, or of a void
+  // invoice that fills a gap.
+  'HAS_ISSUED_NOTE',
+  'NOT_AN_INVOICE',
+  'NOT_A_PROFORMA',
+  'NOT_VOID',
+  'FILLS_GAP',
+  'ALREADY_REPLACED',
+  // The document has no UBL file: a proforma, or a document EN 16931 cannot hold (the message says why).
+  'NO_UBL',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -99,7 +103,6 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   VERSION_CONFLICT: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
   EXTRACTION_IN_PROGRESS: 409,
-  START_NUMBER_ALREADY_SET: 409,
   FILE_ALREADY_HAS_DOCUMENT: 409,
   PRODUCT_CODE_EXISTS: 409,
   BANK_ACCOUNT_EXISTS: 409,
@@ -114,17 +117,20 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   DOCUMENT_VOID: 422,
   AI_LIMIT_REACHED: 422,
   AI_OFF: 422,
-  START_NUMBER_TOO_LOW: 422,
-  START_NUMBER_REQUIRED: 422,
-  NUMBER_NOT_AFTER_LAST: 422,
   FILE_NOT_UPLOADED: 422,
   START_DATE_LOCKED: 422,
   BANK_ACCOUNT_FIELD_LOCKED: 422,
   VAT_NUMBER_MISSING: 422,
   FULL_NAME_MISSING: 422,
-  INVOICE_DATE_OUT_OF_ORDER: 422,
-  COUNTERPARTY_DATA_MISSING: 422,
-  ISSUER_DATA_MISSING: 422,
+  NOT_READY_TO_ISSUE: 422,
+  NUMBER_NOT_A_GAP: 422,
+  HAS_ISSUED_NOTE: 422,
+  NOT_AN_INVOICE: 422,
+  NOT_A_PROFORMA: 422,
+  NOT_VOID: 422,
+  FILLS_GAP: 422,
+  ALREADY_REPLACED: 422,
+  NO_UBL: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,
   DATABASE_UNAVAILABLE: 503,

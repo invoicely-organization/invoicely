@@ -11,19 +11,45 @@ import {
   findVatTreatmentsInForce,
 } from './documents.repository.js';
 import {
+  type DocumentRelation,
+  type DocumentVatTotalRow,
   type IssuedDocumentLineRow,
-  type IssuedDocumentListRow,
   type IssuedDocumentRow,
-  type IssuedDocumentsFilter,
-  type IssuedDocumentsTotals,
-  findIssueDate,
+  type LinkedDocumentRow,
+  type SalesDocumentListRow,
+  type SalesDocumentsFilter,
+  type SalesDocumentsPosition,
+  type SalesMonthSumRow,
+  type SequenceNumberRow,
+  type SequenceNumbersQuery,
+  type UnpaidSumRow,
+  findDocumentsPointingTo,
   findIssuedDocument,
+  findLinkedDocuments,
   findLines,
-  listIssuedDocuments as listIssuedDocumentRows,
-  totalsOfIssuedDocuments,
+  findVatTotals,
+  findSequenceNumbers,
+  countSalesDocuments,
+  listSalesDocuments as listSalesDocumentRows,
+  sumSalesDocumentsByMonth,
+  sumUnpaidByCounterparty,
 } from './issued-documents.repository.js';
 
-export type { DocumentKindVersion, VatTreatmentVersion, IssuedDocumentLineRow, IssuedDocumentListRow, IssuedDocumentsFilter, IssuedDocumentsTotals };
+export type {
+  DocumentKindVersion,
+  VatTreatmentVersion,
+  DocumentRelation,
+  DocumentVatTotalRow,
+  LinkedDocumentRow,
+  IssuedDocumentLineRow,
+  SalesDocumentListRow,
+  SalesDocumentsFilter,
+  SalesDocumentsPosition,
+  SalesMonthSumRow,
+  SequenceNumberRow,
+  SequenceNumbersQuery,
+  UnpaidSumRow,
+};
 
 // The read-only queries of module documents for other modules (ADR-0004): ready objects, not rows of its tables. The
 // company is the one of the transaction; a product of another company is not there (RLS and the condition).
@@ -68,6 +94,8 @@ export function listSalesTreatments(tx: CompanyTx | SystemCompanyTx, filter: Sal
 // then ready with `issuedAt`).
 export interface IssuedDocument extends IssuedDocumentRow {
   readonly lines: readonly IssuedDocumentLineRow[];
+  // The base and the VAT of each VAT treatment, in the order the treatments first appear on the lines.
+  readonly vatTotals: readonly DocumentVatTotalRow[];
 }
 
 // The document `id` the company issues; null when the company has none. With `lock` its row is held until the end of
@@ -75,25 +103,46 @@ export interface IssuedDocument extends IssuedDocumentRow {
 export async function getIssuedDocument(tx: CompanyTx | SystemCompanyTx, id: string, lock = false): Promise<IssuedDocument | null> {
   const row = await findIssuedDocument(tx, id, lock);
   if (row === null) return null;
-  return { ...row, lines: await findLines(tx, id) };
+  return { ...row, lines: await findLines(tx, id), vatTotals: await findVatTotals(tx, id) };
 }
 
-// One page of the documents the company issues (the drafts first, then by number, the largest first), after the
-// document `afterId`.
-export function listIssuedDocuments(
+// The documents `ids` the company issues, as another document names them; an id it does not have is left out.
+export function linkedDocuments(tx: CompanyTx | SystemCompanyTx, ids: readonly string[]): Promise<LinkedDocumentRow[]> {
+  return findLinkedDocuments(tx, ids);
+}
+
+// The documents that point to the document `id` (its notes, the invoice by it, the one made in its place), the oldest
+// first, each with how it points.
+export function documentsPointingTo(tx: CompanyTx | SystemCompanyTx, id: string): Promise<(LinkedDocumentRow & { readonly relation: DocumentRelation })[]> {
+  return findDocumentsPointingTo(tx, id);
+}
+
+// One page of the register of the sales documents: from the newest date of issue down, in a day from the largest
+// number down, after the place `after`.
+export function listSalesDocuments(
   tx: CompanyTx,
-  filter: IssuedDocumentsFilter,
-  page: { readonly afterId: string | null; readonly limit: number },
-): Promise<IssuedDocumentListRow[]> {
-  return listIssuedDocumentRows(tx, filter, page);
+  filter: SalesDocumentsFilter,
+  page: { readonly after: SalesDocumentsPosition | null; readonly limit: number },
+): Promise<SalesDocumentListRow[]> {
+  return listSalesDocumentRows(tx, filter, page);
 }
 
-// The sums of the issued documents of the filter, without the drafts and the void ones.
-export function issuedDocumentsTotals(tx: CompanyTx, filter: IssuedDocumentsFilter): Promise<IssuedDocumentsTotals> {
-  return totalsOfIssuedDocuments(tx, filter);
+// The sums in euro of the documents of the whole filter in `months`, by month, kind and status.
+export function salesMonthSums(tx: CompanyTx, filter: SalesDocumentsFilter, months: readonly string[]): Promise<SalesMonthSumRow[]> {
+  return sumSalesDocumentsByMonth(tx, filter, months);
 }
 
-// The date of issue of the document `id` ('YYYY-MM-DD'); null when the company has no such document or it has no date.
-export function getIssueDate(tx: CompanyTx, id: string): Promise<string | null> {
-  return findIssueDate(tx, id);
+// The sums in euro of the unpaid documents the company issued, by counterparty, kind and status.
+export function unpaidSumsByCounterparty(tx: CompanyTx): Promise<UnpaidSumRow[]> {
+  return sumUnpaidByCounterparty(tx);
+}
+
+// How many documents the company issues, whatever their status.
+export function salesDocumentCount(tx: CompanyTx): Promise<number> {
+  return countSalesDocuments(tx);
+}
+
+// The numbers of a sequence a rule of the numbering looks at (ADR-0001): see findSequenceNumbers.
+export function sequenceNumbers(tx: CompanyTx, query: SequenceNumbersQuery): Promise<SequenceNumberRow[]> {
+  return findSequenceNumbers(tx, query);
 }

@@ -11,6 +11,7 @@ import { CompaniesModule } from './modules/companies/index.js';
 import { CounterpartiesModule } from './modules/counterparties/index.js';
 import { DocumentsModule } from './modules/documents/index.js';
 import { FilesModule } from './modules/files/index.js';
+import { FxModule } from './modules/fx/index.js';
 import { InvoicingModule } from './modules/invoicing/index.js';
 import { WorkspacesModule } from './modules/workspaces/index.js';
 
@@ -52,6 +53,7 @@ export class AppModule {
         WorkspacesModule,
         AuditModule,
         FilesModule.forRoot(config.files ?? { driver: 'supabase', supabaseUrl: null, secretKey: null }),
+        FxModule,
         CompaniesModule,
         CounterpartiesModule,
         DocumentsModule,

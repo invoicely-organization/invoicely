@@ -1,149 +1,76 @@
 import type { SequenceKind } from '@invoicely/shared';
 import type { CompanyTx } from '../../common/db/index.js';
 
-// The queries of module invoicing on its tables number_sequences and issued_numbers,
-// private to the module. RLS shows the rows of the company of the transaction only, and only to a user with an access
-// to it; every query also names the company. A number is a whole number in the database and text with
-// leading zeros outside it, made here by the width of its sequence.
+// The queries of module invoicing on its tables number_sequences and issued_numbers, private to the module. RLS shows
+// the rows of the company of the transaction only, and only to a user with an access to it; every query also names the
+// company. A sequence has no counter (ADR-0001): the number of a document is on the document from its draft on, and
+// here is kept every number that was issued.
 
-// A sequence as stored, with the numbers its answer needs.
-export interface SequenceRow {
-  readonly id: string;
-  readonly kind: SequenceKind;
-  readonly version: number;
-  readonly startNumberSetAt: Date | null;
-  // The number after the counter: what the next document gets once the start number is set.
-  readonly afterCounter: string;
-  // The largest number of the sequence in issued_numbers; null when it knows none.
-  readonly largestKnown: string | null;
-  // The document of the largest number; null when it knows none or the number has no document here.
-  readonly largestKnownDocumentId: string | null;
-  // The number after the largest known one; the first number when it knows none.
-  readonly afterLargestKnown: string;
-}
-
-const SELECT = `select s.id::text as id, s.kind, s.version, s.start_number_set_at as "startNumberSetAt",
-    lpad((s.last_number + 1)::text, s.width, '0') as "afterCounter",
-    lpad(m.number::text, s.width, '0') as "largestKnown", m.document_id::text as "largestKnownDocumentId",
-    lpad((coalesce(m.number, 0) + 1)::text, s.width, '0') as "afterLargestKnown"
-  from app.number_sequences s
-  left join lateral (
-    select i.number, i.document_id from app.issued_numbers i
-     where i.company_id = s.company_id and i.sequence_id = s.id
-     order by i.number desc limit 1
-  ) m on true`;
-
-// The setting of the start number of one sequence waits here for the one before it, until the end of its transaction:
-// of two at the same time the second sees the number the first one set. The sequence may have no row yet,
-// so there is no row to lock.
+// Every taking and changing of a number of one sequence waits here for the one before it, until the end of its
+// transaction: of two new drafts at once the second reads the number of the first, and no number comes in between
+// while the order of the dates is checked. The sequence may have no row yet, so there is no row to lock.
 export async function lockSequence(tx: CompanyTx, kind: SequenceKind): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtextextended('app.number_sequence:' || $1 || ':' || $2, 0))", [tx.companyId, kind]);
 }
 
-export async function listSequences(tx: CompanyTx): Promise<SequenceRow[]> {
-  return tx.query<SequenceRow>(`${SELECT} where s.company_id = $1`, [tx.companyId]);
-}
-
-export async function findSequence(tx: CompanyTx, kind: SequenceKind): Promise<SequenceRow | null> {
-  const rows = await tx.query<SequenceRow>(`${SELECT} where s.company_id = $1 and s.kind = $2`, [tx.companyId, kind]);
-  return rows[0] ?? null;
-}
-
-// The row of a sequence that had none, with its start number set: the counter is the start number minus one, so the
-// first document gets the start number. A sequence with no row is version 1, and this is its first change.
-export async function insertStartedSequence(
-  tx: CompanyTx,
-  sequence: { id: string; kind: SequenceKind; startNumber: number; at: Date },
-): Promise<void> {
+// The row of a sequence, made by the first number written in it; `id` is the id the row gets then.
+async function ensureSequence(tx: CompanyTx, sequence: { id: string; kind: SequenceKind; at: Date }): Promise<void> {
   await tx.query(
-    `insert into app.number_sequences
-       (id, created_at, created_by, updated_at, version, company_id, kind, last_number, start_number_set_at)
-     values ($1, $2, $3, $2, 2, $4, $5, $6::bigint - 1, $2)`,
-    [sequence.id, sequence.at, tx.userId, tx.companyId, sequence.kind, sequence.startNumber],
+    `insert into app.number_sequences (id, created_at, created_by, company_id, kind)
+     values ($1, $2, $3, $4, $5)
+     on conflict (company_id, kind) do nothing`,
+    [sequence.id, sequence.at, tx.userId, tx.companyId, sequence.kind],
   );
 }
 
-// Sets the start number of a sequence that has a row and no start number yet (it knows numbers from elsewhere); false
-// when the row is not at `version` or already has one.
-export async function startSequence(
-  tx: CompanyTx,
-  sequence: { id: string; version: number; startNumber: number; at: Date },
-): Promise<boolean> {
-  const rows = await tx.query<{ id: string }>(
-    `update app.number_sequences
-        set last_number = $4::bigint - 1, start_number_set_at = $5, updated_at = $5, version = version + 1
-      where company_id = $1 and id = $2 and version = $3 and start_number_set_at is null
-      returning id::text as id`,
-    [tx.companyId, sequence.id, sequence.version, sequence.startNumber, sequence.at],
-  );
-  return rows.length === 1;
+// A write of a number that wrote no row is a broken sequence, never a quiet success: the transaction fails.
+function written(rows: readonly unknown[], what: string): void {
+  if (rows.length !== 1) throw new Error(`issued_numbers: ${what} wrote ${String(rows.length)} rows, not one`);
 }
 
-// Takes the next number of the sequence: the UPDATE locks the row until the end of the transaction, so
-// two takes at once get different numbers, and a transaction that fails gives its number back. Not SELECT MAX + 1
-// (two takes at once would get the same number) and not a SEQUENCE of Postgres (it does not give a number back).
-// Null when the sequence has no start number.
-export async function takeNextNumber(tx: CompanyTx, kind: SequenceKind, at: Date): Promise<string | null> {
-  const rows = await tx.query<{ number: string }>(
-    `update app.number_sequences
-        set last_number = last_number + 1, updated_at = $3, version = version + 1
-      where company_id = $1 and kind = $2 and start_number_set_at is not null
-      returning lpad(last_number::text, width, '0') as number`,
-    [tx.companyId, kind, at],
-  );
-  return rows[0]?.number ?? null;
-}
-
-// Takes the number `number` written in a document: only
-// forward, so the counter becomes `number` when it is below it. A number after a gap is taken; the missing numbers
-// may be of another program. Under the lock of the row, as takeNextNumber: of two documents with the same number at
-// once the second finds the counter at it. Null when the counter is at `number` or above, or the sequence has no start
-// number.
-export async function takeNumberAfterLast(tx: CompanyTx, kind: SequenceKind, number: string, at: Date): Promise<string | null> {
-  const rows = await tx.query<{ number: string }>(
-    `update app.number_sequences
-        set last_number = $3::bigint, updated_at = $4, version = version + 1
-      where company_id = $1 and kind = $2 and start_number_set_at is not null and last_number < $3::bigint
-      returning lpad(last_number::text, width, '0') as number`,
-    [tx.companyId, kind, number, at],
-  );
-  return rows[0]?.number ?? null;
-}
-
-// The number a document of the platform took, with its document: a row that is never deleted.
+// The number of a document issued now, with its document: a row that is never deleted. The first one makes the row of
+// its sequence; `sequenceId` is the id that row gets then.
 export async function insertIssuedNumber(
   tx: CompanyTx,
-  issued: { id: string; kind: SequenceKind; number: string; documentId: string; at: Date },
+  issued: { id: string; sequenceId: string; kind: SequenceKind; number: string; documentId: string; at: Date },
 ): Promise<void> {
-  await tx.query(
+  await ensureSequence(tx, { id: issued.sequenceId, kind: issued.kind, at: issued.at });
+  const rows = await tx.query(
     `insert into app.issued_numbers (id, created_at, created_by, company_id, sequence_id, number, document_id, origin)
      select $1, $2, $3, s.company_id, s.id, $6::bigint, $7, 'platform'
-       from app.number_sequences s where s.company_id = $4 and s.kind = $5`,
+       from app.number_sequences s where s.company_id = $4 and s.kind = $5
+     returning id`,
     [issued.id, issued.at, tx.userId, tx.companyId, issued.kind, issued.number, issued.documentId],
   );
+  written(rows, `the number ${issued.number} of an issued document`);
 }
 
-// The largest number of the sequence in issued_numbers and its document; null when the sequence knows no number.
-export async function findLargestIssued(
-  tx: CompanyTx,
-  kind: SequenceKind,
-): Promise<{ number: string; documentId: string | null } | null> {
-  const rows = await tx.query<{ number: string; documentId: string | null }>(
-    `select lpad(i.number::text, s.width, '0') as number, i.document_id::text as "documentId"
-       from app.issued_numbers i
-       join app.number_sequences s on s.company_id = i.company_id and s.id = i.sequence_id
-      where s.company_id = $1 and s.kind = $2
-      order by i.number desc limit 1`,
-    [tx.companyId, kind],
+// The number of an issued document that is made void now: it stays in its sequence as void, with the reason, who and
+// when (ADR-0001).
+export async function voidIssuedNumber(tx: CompanyTx, voided: { documentId: string; reason: string; at: Date }): Promise<void> {
+  const rows = await tx.query(
+    `update app.issued_numbers set status = 'void', void_reason = $3, voided_by = $4, voided_at = $5
+      where company_id = $1 and document_id = $2 and status = 'issued'
+      returning id`,
+    [tx.companyId, voided.documentId, voided.reason, tx.userId, voided.at],
   );
-  return rows[0] ?? null;
+  written(rows, `the voiding of the number of the document ${voided.documentId}`);
 }
 
-// The event of the audit for a start number: the sequence and the number as the user gave
-// it. The row change of the trigger holds the counter, which is the start number minus one.
-export async function recordStartNumberSet(
+// A number made void without ever being issued, with the void invoice that fills its gap (ADR-0001): the reason, who
+// and when. The row of the sequence is made when the company has issued nothing yet.
+export async function insertVoidedNumber(
   tx: CompanyTx,
-  event: { sequenceId: string; kind: SequenceKind; startNumber: string },
+  voided: { id: string; sequenceId: string; kind: SequenceKind; number: string; documentId: string; reason: string; at: Date },
 ): Promise<void> {
-  await tx.query("select app.audit_event('number_sequence.start_number_set', $1::jsonb)", [JSON.stringify(event)]);
+  await ensureSequence(tx, { id: voided.sequenceId, kind: voided.kind, at: voided.at });
+  const rows = await tx.query(
+    `insert into app.issued_numbers
+       (id, created_at, created_by, company_id, sequence_id, number, document_id, origin, status, void_reason, voided_by, voided_at)
+     select $1, $2, $3, s.company_id, s.id, $6::bigint, $7, 'platform', 'void', $8, $3, $2
+       from app.number_sequences s where s.company_id = $4 and s.kind = $5
+     returning id`,
+    [voided.id, voided.at, tx.userId, tx.companyId, voided.kind, voided.number, voided.documentId, voided.reason],
+  );
+  written(rows, `the void number ${voided.number}`);
 }

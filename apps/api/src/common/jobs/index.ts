@@ -3,7 +3,7 @@
 // table operations (the long operations) with its route GET /companies/{companyId}/jobs/{jobId}.
 // `Jobs.enqueueDocumentPdf` is the only place that sends invoicing.pdf. The start of the jobs sends nothing:
 // `DailyWork` starts the work of the day of the server at the first GET /me of the day (`Jobs.sendDaily`:
-// jobs.cleanup, audit.partitions). Infrastructure: it never imports a module; a module registers the handlers of its
+// jobs.cleanup, audit.partitions, fx.rates). Infrastructure: it never imports a module; a module registers the handlers of its
 // queues with `Jobs.register`.
 export { JobsModule } from './jobs.module.js';
 export { DailyWork } from './daily-work.js';

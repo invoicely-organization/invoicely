@@ -1,307 +1,230 @@
-import {
-  INVOICE_CURRENCY,
-  type FieldError,
-  type UnitCode,
-  fieldErrorsOf,
-  issuableInvoiceSchema,
-  refusedNumberMessage,
-  saveIssuedInvoiceSchema,
-  sequenceNumberOf,
-  skippedNumbers,
-  startNumberSchema,
-} from '@invoicely/shared';
+import type { Currency, UnitCode } from '@invoicely/shared';
 import type { StatusTone } from '../../components/status-badge';
 import { unitPriceWithCents } from '../../helpers/money';
-import { t } from '../../i18n/t';
+import { t, type TextKey } from '../../i18n/t';
 import type { CounterpartyType } from '../../services/counterparties';
-import type { InvoiceDraft, InvoiceSums, IssuedInvoice, IssuedInvoiceRow } from '../../services/issued-invoices';
-import type { Product, ProductKind } from '../../services/products';
-import type { NumberSequence } from '../../services/sequences';
+import type { PaymentMethod, SalesDocument, SalesDocumentChange, SalesDocumentState } from '../../services/sales-documents';
 import type { VatTreatment } from '../../services/vat-treatments';
-import type { PickedCounterparty } from '../counterparties/counterparty-picker';
 
-// The rules of an invoice, with no screen in them (the money tests are in invoice-values.test.ts): the values of the
-// form „Нова фактура“ and what is made of them, the body of a draft by the contract and the errors the form
-// shows before it asks the server; the numbers of „Фактура №“; the VAT a line starts with for the client; the kind of
-// product a typed line becomes; the names of the rows of the VAT and of the status of an invoice.
+// What the panel of a sales document makes of a document, with no screen in it (the tests are in
+// invoice-values.test.ts): a draft as its form holds it and as a change sends it, the VAT the choice of a line shows,
+// the rows of the sums under the lines and the badge of a state. Every rule is the api's (packages/domain): what
+// remains before „Издай“, the VAT a line takes after a new counterparty, the sums, the products.
 
-/** A line of the form. `key` names it on the screen; the server never sees it. */
-export interface InvoiceLineValues {
+/** A line of the form of a draft. `key` names it on the screen; the server never sees it. */
+export interface DraftLineValues {
   readonly key: string;
-  readonly product: Product | null;
+  readonly productId: string | null;
   readonly description: string;
   readonly unitCode: UnitCode;
   // Decimals as text with a point, as the api takes them; null while the field is empty.
   readonly quantity: string | null;
   readonly unitPrice: string | null;
   readonly vatTreatmentId: string;
+  /** „Запази като продукт при издаване“. */
+  readonly saveAsProduct: boolean;
 }
 
-export interface InvoiceValues {
-  readonly counterparty: PickedCounterparty | null;
-  /** „Фактура №“ as written; empty: the next number, or the suggestion for the first invoice. */
-  readonly requestedNumber: string;
+/** A draft as its form holds it. */
+export interface DraftValues {
+  readonly counterpartyId: string | null;
+  /** The number as written: ten digits (ADR-0001). */
+  readonly number: string;
   readonly issueDate: string | null;
   readonly taxEventDate: string | null;
   readonly dueDate: string | null;
-  readonly bankAccountId: string | null;
-  readonly note: string;
-  readonly lines: readonly InvoiceLineValues[];
+  readonly currency: Currency;
+  readonly paymentMethod: PaymentMethod;
+  readonly orderReference: string;
+  /** Of a note: why it is issued. */
+  readonly reason: string;
+  readonly lines: readonly DraftLineValues[];
 }
-
-const DEFAULT_UNIT: UnitCode = 'H87';
-const DEFAULT_QUANTITY = '1';
 
 let lastKey = 0;
 function nextKey(): string {
   lastKey += 1;
-  return `line-${lastKey}`;
+  return `line-${String(lastKey)}`;
 }
 
-export function emptyLine(vatTreatmentId: string): InvoiceLineValues {
-  return { key: nextKey(), product: null, description: '', unitCode: DEFAULT_UNIT, quantity: DEFAULT_QUANTITY, unitPrice: null, vatTreatmentId };
+/** A line as „Ред“ adds it: nothing written, one piece, with the VAT a line starts with. */
+export function emptyLine(vatTreatmentId: string): DraftLineValues {
+  return { key: nextKey(), productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId, saveAsProduct: true };
 }
 
-/** A line as it was added, not touched since: no text, product or price, quantity 1, „бр.“. */
-export function isUntouched(line: InvoiceLineValues): boolean {
-  return line.product === null && line.description.trim() === '' && line.unitPrice === null && line.quantity === DEFAULT_QUANTITY && line.unitCode === DEFAULT_UNIT;
-}
-
-/** The lines of the form without the untouched ones; all of them when none has anything in it. */
-export function withoutUntouched(lines: readonly InvoiceLineValues[]): readonly InvoiceLineValues[] {
-  const touched = lines.filter((line) => !isUntouched(line));
-  return touched.length > 0 ? touched : lines;
-}
-
-/** A line takes its text, unit and price from the product chosen for it; they stay changeable. */
-export function lineWithProduct(line: InvoiceLineValues, product: Product): InvoiceLineValues {
-  return { ...line, product, description: product.name, unitCode: product.unitCode, unitPrice: product.defaultUnitPrice === null ? line.unitPrice : unitPriceWithCents(product.defaultUnitPrice) };
-}
-
-/** The text of a line typed: it stays the product chosen only while it is that product's name. */
-export function lineWithText(line: InvoiceLineValues, description: string): InvoiceLineValues {
-  return { ...line, description, product: line.product !== null && line.product.name === description ? line.product : null };
-}
-
-/** „Нова фактура“ as it opens: today's dates and one empty line with `lineTreatment`. */
-export function newInvoiceValues(today: string, bankAccountId: string | null, requestedNumber: string, lineTreatment: string): InvoiceValues {
-  return { counterparty: null, requestedNumber, issueDate: today, taxEventDate: today, dueDate: null, bankAccountId, note: '', lines: [emptyLine(lineTreatment)] };
-}
-
-/**
- * A saved draft as the values of the form; `products` are the products of its lines, by id. A draft without lines opens
- * with one empty line with `lineTreatment`.
- */
-export function valuesOfInvoice(invoice: IssuedInvoice, products: ReadonlyMap<string, Product>, lineTreatment: string): InvoiceValues {
-  const { counterparty, counterpartyId } = invoice;
+/** A draft of the api as the values of its form. */
+export function valuesOf(document: SalesDocument): DraftValues {
   return {
-    counterparty:
-      counterparty === null || counterpartyId === null
-        ? null
-        : { id: counterpartyId, name: counterparty.name, identifier: counterparty.vatNumber ?? counterparty.eik },
-    requestedNumber: invoice.requestedNumber ?? '',
-    issueDate: invoice.issueDate,
-    taxEventDate: invoice.taxEventDate,
-    dueDate: invoice.dueDate,
-    bankAccountId: invoice.bankAccountId,
-    note: invoice.note ?? '',
-    lines:
-      invoice.lines.length === 0
-        ? [emptyLine(lineTreatment)]
-        : invoice.lines.map((line) => ({
-            key: nextKey(),
-            product: line.productId === null ? null : (products.get(line.productId) ?? null),
-            description: line.description,
-            unitCode: line.unitCode,
-            quantity: line.quantity,
-            unitPrice: unitPriceWithCents(line.unitPrice),
-            vatTreatmentId: line.vatTreatmentId,
-          })),
-  };
-}
-
-function lineBodyOf(line: InvoiceLineValues): InvoiceDraft['lines'][number] {
-  return {
-    productId: line.product?.id ?? null,
-    description: line.description,
-    unitCode: line.unitCode,
-    quantity: line.quantity ?? '',
-    unitPrice: line.unitPrice ?? '',
-    vatTreatmentId: line.vatTreatmentId,
+    counterpartyId: document.counterpartyId,
+    number: document.number,
+    issueDate: document.issueDate,
+    taxEventDate: document.taxEventDate,
+    dueDate: document.dueDate,
+    currency: document.currency,
+    paymentMethod: document.paymentMethod,
+    orderReference: document.orderReference ?? '',
+    reason: document.reason ?? '',
+    lines: document.lines.map((line) => ({
+      key: nextKey(),
+      productId: line.productId,
+      description: line.description,
+      unitCode: line.unitCode,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice === null ? null : unitPriceWithCents(line.unitPrice),
+      vatTreatmentId: line.vatTreatmentId,
+      saveAsProduct: line.saveAsProduct,
+    })),
   };
 }
 
 /**
- * The values as the body of a draft. A field left empty goes as it is: the schema of the contract names it. An
- * untouched line is left out.
+ * The values as a change of the draft `saved`, at its version. The number is sent only when another one is written,
+ * and not the one the api has just refused (`refusedNumber`), so the rest of the draft is still saved; `gapNumber` is
+ * the number the person has confirmed to take though it fills a gap of the sequence. An emptied date
+ * of issue or of the tax event stays the saved one; an empty quantity goes as 0 and an empty price as none, and
+ * „Остава“ names them. What the form does not show (the bank account, the note) goes as it is saved.
  */
-export function draftOf(values: InvoiceValues): InvoiceDraft {
+export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumber: string | null, gapNumber: string | null = null): SalesDocumentChange {
+  const number = values.number.trim();
+  const order = values.orderReference.trim();
+  const reason = values.reason.trim();
   return {
-    counterpartyId: values.counterparty?.id ?? null,
-    requestedNumber: values.requestedNumber.trim() === '' ? null : values.requestedNumber.trim(),
-    issueDate: values.issueDate ?? '',
-    taxEventDate: values.taxEventDate ?? '',
+    counterpartyId: values.counterpartyId,
+    number: number === saved.number || number === refusedNumber ? null : number,
+    fillGap: number === gapNumber,
+    issueDate: values.issueDate ?? saved.issueDate,
+    taxEventDate: values.taxEventDate ?? saved.taxEventDate,
     dueDate: values.dueDate,
-    currency: INVOICE_CURRENCY,
-    bankAccountId: values.bankAccountId,
-    note: values.note.trim() === '' ? null : values.note,
-    lines: values.lines.filter((line) => !isUntouched(line)).map(lineBodyOf),
+    currency: values.currency,
+    paymentMethod: values.paymentMethod,
+    orderReference: order === '' ? null : order,
+    bankAccountId: saved.bankAccountId,
+    note: saved.note,
+    reason: reason === '' ? null : reason,
+    lines: values.lines.map((line) => ({
+      productId: line.productId,
+      description: line.description,
+      unitCode: line.unitCode,
+      quantity: line.quantity ?? '0',
+      unitPrice: line.unitPrice,
+      vatTreatmentId: line.vatTreatmentId,
+      saveAsProduct: line.saveAsProduct,
+    })),
+    version: saved.version,
   };
 }
 
-/** What „Издай“ checks: the draft, and a lone untouched line in it, so the check says what it lacks under it. */
-export function issueCheckOf(values: InvoiceValues): InvoiceDraft {
-  const draft = draftOf(values);
-  const lone = values.lines[0];
-  return draft.lines.length === 0 && lone !== undefined ? { ...draft, lines: [lineBodyOf(lone)] } : draft;
+/** A line takes its name and its unit from the product chosen for it („Продуктът е име и мярка“); its price stays. */
+export function lineWithProduct(line: DraftLineValues, product: { readonly id: string; readonly name: string; readonly unitCode: UnitCode }): DraftLineValues {
+  return { ...line, productId: product.id, description: product.name, unitCode: product.unitCode };
 }
 
-/** What stops a draft from being saved: the errors of the contract for it, by field. */
-export function draftErrors(draft: InvoiceDraft): readonly FieldError[] {
-  const parsed = saveIssuedInvoiceSchema.safeParse(draft);
-  return parsed.success ? [] : fieldErrorsOf(saveIssuedInvoiceSchema, parsed.error.issues, draft);
+/** The text of a line typed: it is no longer the product chosen before, and becomes a product at „Издай“ again. */
+export function lineWithText(line: DraftLineValues, description: string): DraftLineValues {
+  return { ...line, description, productId: null, saveAsProduct: line.productId === null ? line.saveAsProduct : true };
 }
 
-/** What stops „Издай“: no counterparty, no line, a line without a description or with a quantity of 0. */
-export function issueErrors(draft: InvoiceDraft): readonly FieldError[] {
-  const parsed = issuableInvoiceSchema.safeParse(draft);
-  return parsed.success ? [] : fieldErrorsOf(issuableInvoiceSchema, parsed.error.issues, draft);
+// The VAT of the lines by the client. The rules are of the api (packages/domain): it says for which kinds of
+// counterparty a treatment is (`counterpartyTypes`) and moves the lines after a new counterparty; here they are read.
+
+// Before a counterparty is chosen the lines are those of a sale to a company of Bulgaria.
+const NO_COUNTERPARTY: CounterpartyType = 'bg_company';
+
+/** The treatments the choice of the VAT of a line shows for this kind of counterparty. */
+export function treatmentsFor(treatments: readonly VatTreatment[], type: CounterpartyType | null): readonly VatTreatment[] {
+  return treatments.filter((treatment) => treatment.counterpartyTypes.includes(type ?? NO_COUNTERPARTY));
 }
 
-/** The fields the collapsed details hide: an error of one of them opens the details. */
-export function inDetails(path: string): boolean {
-  return ['issueDate', 'taxEventDate', 'dueDate', 'bankAccountId', 'note', 'currency'].includes(path);
+/** The choice of the VAT of a line: what is offered, and after it the treatment the line carries when it is not offered. */
+export function withCarried(offered: readonly VatTreatment[], all: readonly VatTreatment[], carriedId: string): readonly VatTreatment[] {
+  if (offered.some((treatment) => treatment.id === carriedId)) return offered;
+  const carried = all.find((treatment) => treatment.id === carriedId);
+  return carried === undefined ? offered : [...offered, carried];
 }
 
-/** The draft the sums are asked for while the form is typed: an empty quantity or price counts as 0. */
-export function previewDraftOf(draft: InvoiceDraft): InvoiceDraft {
-  return { ...draft, lines: draft.lines.map((line) => ({ ...line, quantity: line.quantity === '' ? '0' : line.quantity, unitPrice: line.unitPrice === '' ? '0' : line.unitPrice })) };
+/** The sums of a document the rows under its lines are made of. */
+export interface SalesSums {
+  readonly vatCents: number;
+  readonly vatBreakdown: SalesDocument['vatBreakdown'];
 }
 
-// „Фактура №“.
-
-/** The sequence of the invoices as „Фактура №“ needs it. */
-export interface InvoiceNumbering {
-  /** The sequence has its start: the first invoice or „Номерация“ set it. */
-  readonly started: boolean;
-  readonly lastNumber: string | null;
-  /** The next number of a started sequence; null before the start. */
-  readonly nextNumber: string | null;
-  /** What the server proposes for the first invoice (at least 0000000001); null once started. */
-  readonly suggested: string | null;
+/** A row of the sums under the lines: its name and its sum in cents. */
+export interface TotalsRow {
+  readonly key: string;
+  readonly label: string;
+  readonly cents: number;
 }
 
-/** What „Фактура №“ says under itself for what is written in it. */
-export type NumberState =
-  /** Empty before the first invoice: the suggestion is the placeholder. */
-  | { readonly kind: 'first'; readonly suggested: string }
-  /** Not a number of 1 to 10 digits above 0: the contract says it at „Издай“. */
-  | { readonly kind: 'invalid' }
-  /** Issued already or before the last. */
-  | { readonly kind: 'refused'; readonly message: string }
-  /** A jump forward: the numbers left out and the next one in order. */
-  | { readonly kind: 'skip'; readonly number: string; readonly from: string; readonly to: string; readonly next: string }
-  /** The number the invoice will take. */
-  | { readonly kind: 'ok'; readonly number: string };
-
-export function numberingOf(sequence: NumberSequence | undefined): InvoiceNumbering {
-  return {
-    started: sequence !== undefined && sequence.startNumberSetAt !== null,
-    lastNumber: sequence?.lastNumber ?? null,
-    nextNumber: sequence?.nextNumber ?? null,
-    suggested: sequence?.suggestedStartNumber ?? null,
-  };
+/**
+ * The rows of the sums under the lines (ADR-0006): the base of each VAT treatment, „Основа 20%“ for a plain rate and
+ * the title of the treatment for a supply with a ground; under it the VAT of a rate above 0, „ДДС 20%“; and the whole
+ * VAT last. The VAT is of the treatment, never of a line.
+ */
+export function totalsRowsOf(sums: SalesSums): readonly TotalsRow[] {
+  const rows: TotalsRow[] = [];
+  for (const row of sums.vatBreakdown) {
+    const plainRate = row.vatRateBp !== null && row.legalBasis === null;
+    rows.push({ key: `${row.vatTreatmentId}-base`, label: plainRate ? t('invoices.totals.base', { rate: row.title }) : row.title, cents: row.netCents });
+    if (row.vatRateBp !== null && row.vatRateBp > 0) rows.push({ key: `${row.vatTreatmentId}-vat`, label: t('invoices.totals.vat', { rate: row.title }), cents: row.vatCents });
+  }
+  rows.push({ key: 'vat-total', label: t('invoices.totals.vatTotal'), cents: sums.vatCents });
+  return rows;
 }
 
-/** „Фактура №“ of a new invoice: the next number once the sequence is started, else empty. */
-export function initialNumber(numbering: InvoiceNumbering): string {
-  return numbering.started ? (numbering.nextNumber ?? '') : '';
+/** A rate of exchange as a screen shows it: "1.096800" is "1,0968". */
+export function formatFxRate(rate: string): string {
+  // The zeros after the last digit of the fraction go; a rate always comes with its six decimals.
+  return rate.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ',');
 }
 
-// The first number the sequence can give now: the next one, or before the start the suggestion.
-function firstFree(numbering: InvoiceNumbering): string {
-  return (numbering.started ? numbering.nextNumber : numbering.suggested) ?? sequenceNumberOf('1');
+/** The grounds the document carries no VAT by, each once, in the order of its treatments. */
+export function groundsOf(vatBreakdown: SalesDocument['vatBreakdown']): readonly string[] {
+  return [...new Set(vatBreakdown.flatMap((row) => (row.legalBasis === null ? [] : [row.legalBasis])))];
 }
 
-export function numberStateOf(numbering: InvoiceNumbering, typed: string): NumberState {
-  // Emptied in a started sequence, the field is the next number.
-  const text = typed.trim() === '' && numbering.started ? (numbering.nextNumber ?? '') : typed.trim();
-  if (text === '') return { kind: 'first', suggested: firstFree(numbering) };
-  if (!startNumberSchema.safeParse(text).success) return { kind: 'invalid' };
-  const refusal = refusedNumberMessage(numbering.lastNumber, firstFree(numbering), text);
-  if (refusal !== null) return { kind: 'refused', message: refusal };
-  const number = sequenceNumberOf(text);
-  // Before the start there is nothing to leave out: the first invoice sets where the numbers begin.
-  const skipped = numbering.started ? skippedNumbers(numbering.nextNumber, text) : null;
-  if (skipped !== null && numbering.nextNumber !== null) return { kind: 'skip', number, ...skipped, next: numbering.nextNumber };
-  return { kind: 'ok', number };
+const TONE: Readonly<Record<SalesDocumentState, StatusTone>> = { draft: 'neutral', unpaid: 'warning', overdue: 'error', paid: 'success', voided: 'error' };
+
+/** The badge of a sales document by its state: „Чернова“ grey, „Неплатена“ yellow, „Просрочена“ and „Анулирана“ red, „Платена“ green. */
+export function salesStateBadge(state: SalesDocumentState): { readonly tone: StatusTone; readonly label: string } {
+  return { tone: TONE[state], label: t(`sales.state.${state}`) };
 }
 
-/** The number „Издай“ asks about: the one written, else the next, else the suggestion. */
-export function numberToIssue(numbering: InvoiceNumbering, typed: string): string {
-  const text = typed.trim();
-  return startNumberSchema.safeParse(text).success ? sequenceNumberOf(text) : firstFree(numbering);
-}
-
-// The VAT of the lines by the client.
-
-/** Who the invoice is for, as far as the VAT of its lines goes. */
-export type PartyKind = 'domestic' | 'eu_vat' | 'non_eu';
-
-// The treatment a line starts with for a client of the EU with a VAT number and for one outside the EU (ЗДДС чл. 21,
-// ал. 2: the place of a service to a business is where the client is). The codes are of the reference table
-// `vat_treatments`.
-const PARTY_TREATMENT: Readonly<Record<Exclude<PartyKind, 'domestic'>, string>> = {
-  eu_vat: 'sale_eu_services',
-  non_eu: 'sale_non_eu_services',
+const KIND_NAMES: Readonly<Record<string, TextKey>> = {
+  invoice: 'sales.kind.invoice',
+  credit_note: 'sales.kind.credit_note',
+  debit_note: 'sales.kind.debit_note',
+  proforma: 'sales.kind.proforma',
 };
-/** The treatment the note under the lines offers for goods sold outside the EU. */
-export const EXPORT_GOODS_TREATMENT = 'sale_export_goods';
+const KIND_MARKS: Readonly<Record<string, TextKey>> = {
+  credit_note: 'sales.kindMark.credit_note',
+  debit_note: 'sales.kindMark.debit_note',
+  proforma: 'sales.kindMark.proforma',
+};
 
-export function partyKindOf(type: CounterpartyType, vatNumber: string | null): PartyKind {
-  if (type === 'non_eu_company') return 'non_eu';
-  if (type === 'eu_company' && vatNumber !== null && vatNumber.trim() !== '') return 'eu_vat';
-  return 'domestic';
+/** The name of the kind of a sales document: „Фактура“, „Кредитно известие“, „Дебитно известие“, „Проформа“. */
+export function salesKindName(kind: string): string {
+  return t(KIND_NAMES[kind] ?? 'sales.kind.other');
 }
 
-/** The treatment a line of an invoice for this client starts with: the first one of the date, unless the client asks for another. */
-export function lineTreatmentOf(treatments: readonly VatTreatment[], kind: PartyKind): VatTreatment | undefined {
-  const fallback = treatments[0];
-  if (kind === 'domestic') return fallback;
-  return treatments.find((treatment) => treatment.code === PARTY_TREATMENT[kind]) ?? fallback;
+const ISSUED_TOASTS: Readonly<Record<string, TextKey>> = {
+  invoice: 'invoices.issuedToast.invoice',
+  credit_note: 'invoices.issuedToast.credit_note',
+  debit_note: 'invoices.issuedToast.debit_note',
+  proforma: 'invoices.issuedToast.proforma',
+};
+
+/** What „Издай“ says when it is done, by the kind of the document: „Кредитно известие 0000000113 е издадено“. */
+export function issuedToast(document: { readonly kind: string; readonly number: string }): string {
+  return t(ISSUED_TOASTS[document.kind] ?? 'invoices.issuedToast.other', { number: document.number });
 }
 
-// The product a line typed with no product becomes at „Издай“.
-
-// The units of time: a line sold by the hour, day, month or year is a service.
-const SERVICE_UNITS: readonly UnitCode[] = ['HUR', 'DAY', 'MON', 'ANN'];
-// The treatments that say what is sold: the export of goods, and the services to a business abroad.
-const GOODS_TREATMENTS: readonly string[] = [EXPORT_GOODS_TREATMENT];
-const SERVICE_TREATMENTS: readonly string[] = ['sale_eu_services', 'sale_non_eu_services'];
-
-/**
- * Whether a line typed with no product is goods or a service (a product must be one): its VAT says it when it
- * is the export of goods or a service abroad; else a unit of time is a service and any other unit goods. The kind can
- * be changed in „Продукти и услуги“.
- */
-export function productKindOfLine(line: Pick<InvoiceLineValues, 'unitCode'>, treatment: Pick<VatTreatment, 'code'> | undefined): ProductKind {
-  if (treatment !== undefined && GOODS_TREATMENTS.includes(treatment.code)) return 'goods';
-  if (treatment !== undefined && SERVICE_TREATMENTS.includes(treatment.code)) return 'service';
-  return SERVICE_UNITS.includes(line.unitCode) ? 'service' : 'goods';
+/** The mark after the number of a document that is not an invoice: „КИ“, „ДИ“, „ПФ“; null for an invoice. */
+export function salesKindMark(kind: string): string | null {
+  const key = KIND_MARKS[kind];
+  return key === undefined ? null : t(key);
 }
 
-/**
- * The name of a row of the VAT by rate: „ДДС 20%“; a supply without VAT by its ground, „Без ДДС, чл. 21, ал. 2 ЗДДС“,
- * or by its treatment when it has none.
- */
-export function vatRowLabel(row: InvoiceSums['vatBreakdown'][number]): string {
-  if (row.vatRateBp !== null) return t('invoices.totals.vat', { rate: row.title });
-  return row.legalBasis === null ? row.title : t('invoices.totals.noVat', { basis: row.legalBasis });
-}
-
-const TONE: Readonly<Record<IssuedInvoiceRow['status'], StatusTone>> = { draft: 'neutral', issued: 'success', void: 'error' };
-
-/** The badge of an invoice by its status: „чернова“ grey, „издадена“ green, „анулирана“ red. */
-export function invoiceStatusBadge(status: IssuedInvoiceRow['status']): { readonly tone: StatusTone; readonly label: string } {
-  return { tone: TONE[status], label: t(`invoices.status.${status}`) };
+/** "0000000108" as "108": the number in a row of the register. */
+export function shortNumber(number: string): string {
+  return number.replace(/^0+(?=\d)/, '');
 }

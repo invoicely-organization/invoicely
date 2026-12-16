@@ -96,5 +96,19 @@
     "title": "Друг документ",
     "direction": "incoming",
     "nap_doc_type_code": "09"
+  },
+  {
+    "id": "019b5c10-0000-7000-8000-000000000008",
+    "code": "proforma",
+    "version": 1,
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "supersedes_id": null,
+    "superseded_by_id": null,
+    "source": "ADR-0001: проформата не е данъчен документ и не влиза в дневниците по ДДС",
+    "approved_by": null,
+    "title": "Проформа",
+    "direction": "outgoing",
+    "nap_doc_type_code": null
   }
 ]

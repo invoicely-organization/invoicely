@@ -1,5 +1,5 @@
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { getCounterparty, getGetCounterpartyQueryKey, getListCounterpartiesQueryKey, listCounterparties, useGetCounterparty } from './generated';
+import { keepPreviousData, useInfiniteQuery, type QueryClient } from '@tanstack/react-query';
+import { getCounterparty, getGetCounterpartyQueryKey, getListCounterpartiesQueryKey, getListOwedQueryKey, listCounterparties, listOwed, useGetCounterparty, useListOwed } from './generated';
 import type { GetCounterparty200, UpdateCounterpartyBody } from './generated/model';
 import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
@@ -41,8 +41,20 @@ export async function searchCounterparties(companyId: string, q: string, signal?
   return page.items;
 }
 
+// „Дължи“: what each counterparty owes on its unpaid sales documents, in euro cents, by the id of the counterparty;
+// one that owes nothing is not in it. The sums come ready from the api. A failed load leaves the list without them.
+export function useOwed(companyId: string): ReadonlyMap<string, number> | undefined {
+  return useListOwed(companyId, { query: { select: (owed) => new Map(owed.items.map((item) => [item.counterpartyId, item.owedEurCents])) } }).data;
+}
+
+/** After a sales document is issued, paid or voided: what its counterparty owes is read again. */
+export function refreshOwed(cache: QueryClient, companyId: string): void {
+  void cache.invalidateQueries({ queryKey: getListOwedQueryKey(companyId) });
+}
+
 export function prefetchCounterparties(companyId: string, q: string): void {
   void queryClient.prefetchInfiniteQuery(pagesOptions(companyId, q));
+  prefetch(getListOwedQueryKey(companyId), (signal) => listOwed(companyId, { signal }));
 }
 
 export function prefetchCounterparty(companyId: string, counterpartyId: string): void {

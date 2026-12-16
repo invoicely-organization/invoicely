@@ -1,16 +1,11 @@
-// The number written in an invoice (ADR-0001). The texts are copied by hand, so a change of a text in the code fails
-// here.
+// The number of a document in the contract (ADR-0001): a draft has it from the start, the two sequences, and nothing
+// of the start number and of „Номерация“ is left. Which number a draft may take is the rule of packages/domain
+// (numbering); here are only the shapes.
 import { describe, expect, test } from 'vitest';
-import { ERROR_CODES, ERROR_STATUS, fieldErrorsOf } from './errors.ts';
-import { issueInvoice, saveIssuedInvoiceSchema, updateIssuedInvoiceSchema } from './issued-invoices.ts';
-import {
-  numberAtLeastMessage,
-  numberNotAfterLastMessage,
-  numberSequenceSchema,
-  refusedNumberMessage,
-  sequenceNumberOf,
-  skippedNumbers,
-} from './sequences.ts';
+import { DOCUMENT_KINDS, SEQUENCE_KINDS } from '../enums.ts';
+import { ERROR_CODES } from './errors.ts';
+import { routes } from './routes.ts';
+import { createSalesDocumentSchema, invoiceWarningSchema, issueSalesDocument, salesDocumentSchema, updateSalesDocumentSchema } from './sales-documents.ts';
 
 const INVOICE = {
   counterpartyId: null,
@@ -18,97 +13,110 @@ const INVOICE = {
   taxEventDate: '2026-11-30',
   dueDate: null,
   currency: 'EUR',
+  paymentMethod: 'bank_transfer',
+  orderReference: null,
   bankAccountId: null,
   note: null,
   lines: [],
 };
 
-function requestedNumberError(input: unknown): string | undefined {
-  const parsed = saveIssuedInvoiceSchema.safeParse(input);
-  if (parsed.success) return undefined;
-  return fieldErrorsOf(saveIssuedInvoiceSchema, parsed.error.issues, input).find((f) => f.path === 'requestedNumber')?.message;
-}
+const ID = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f1a';
 
-describe('a draft keeps the number written in „Фактура №“', () => {
-  test('32, 0000000032 and an empty field pass; a draft without the field has none', () => {
-    expect(saveIssuedInvoiceSchema.parse({ ...INVOICE, requestedNumber: '32' }).requestedNumber).toBe('32');
-    expect(saveIssuedInvoiceSchema.parse({ ...INVOICE, requestedNumber: '0000000032' }).requestedNumber).toBe('0000000032');
-    expect(saveIssuedInvoiceSchema.parse({ ...INVOICE, requestedNumber: null }).requestedNumber).toBeNull();
-    expect(saveIssuedInvoiceSchema.parse(INVOICE).requestedNumber).toBeNull();
-    expect(updateIssuedInvoiceSchema.parse({ ...INVOICE, version: 1 }).requestedNumber).toBeNull();
+// A draft with no counterparty and no lines, as the api answers it.
+const DRAFT = {
+  ...INVOICE,
+  id: ID,
+  kind: 'invoice',
+  status: 'draft',
+  state: 'draft',
+  paidOn: null,
+  voidReason: null,
+  fillsGap: false,
+  reason: null,
+  corrects: null,
+  basedOn: null,
+  replaces: null,
+  related: [],
+  replaceable: false,
+  number: '0000000001',
+  startsSequence: true,
+  counterparty: null,
+  counterpartyType: null,
+  issuer: { name: 'Фючър Екс ЕООД', eik: null, vatNumber: null, address: null, country: null, iban: null, bankName: null },
+  totals: { netCents: 0, vatCents: 0, grossCents: 0 },
+  euro: null,
+  vatBreakdown: [],
+  warnings: [],
+  problems: [{ field: 'counterparty', text: 'Избери контрагент.' }],
+  vatPeriod: null,
+  issuedAt: null,
+  issuedBy: null,
+  version: 1,
+};
+
+describe('the number in the body of a draft', () => {
+  test('a new draft sends no number: it takes the next one of its sequence', () => {
+    expect(createSalesDocumentSchema.safeParse({ kind: 'invoice' }).success).toBe(true);
+    expect(createSalesDocumentSchema.safeParse({ kind: 'invoice', number: '0000004311' }).success).toBe(false);
   });
 
-  test('0, 11 digits, letters and a number (not text) are refused with „Номерът е от 1 до 10 цифри и е по-голям от 0“', () => {
-    for (const wrong of ['0', '0000000000', '12345678901', '3a', '', 32]) {
-      expect(requestedNumberError({ ...INVOICE, requestedNumber: wrong })).toBe('Номерът е от 1 до 10 цифри и е по-голям от 0');
-    }
+  test('a change without a number keeps it; one with a number sends the number written in the draft', () => {
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, version: 1 }).number).toBeNull();
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, number: null, version: 1 }).number).toBeNull();
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, number: '0000004311', version: 1 }).number).toBe('0000004311');
   });
 
-  test('the number 32 is 0000000032', () => {
-    expect(sequenceNumberOf('32')).toBe('0000000032');
-    expect(sequenceNumberOf('0000000032')).toBe('0000000032');
-  });
-});
-
-describe('a number not after the last one', () => {
-  test('„Номерът трябва да е след последния издаден 0000000032“', () => {
-    expect(numberNotAfterLastMessage('0000000032')).toBe('Номерът трябва да е след последния издаден 0000000032');
-    expect(numberAtLeastMessage('0000000150')).toBe('Номерът трябва да е поне 0000000150');
+  test('a text that is not ten digits passes the schema: the rule of the number refuses it with its own text', () => {
+    expect(updateSalesDocumentSchema.safeParse({ ...INVOICE, number: '4311', version: 1 }).success).toBe(true);
   });
 
-  test('after the last 0000000032, 30, 32 and 0000000032 are refused, 33 and 40 are taken', () => {
-    const after32 = 'Номерът трябва да е след последния издаден 0000000032';
-    expect(refusedNumberMessage('0000000032', '0000000033', '30')).toBe(after32);
-    expect(refusedNumberMessage('0000000032', '0000000033', '32')).toBe(after32);
-    expect(refusedNumberMessage('0000000032', '0000000033', '0000000032')).toBe(after32);
-    expect(refusedNumberMessage('0000000032', '0000000033', '33')).toBeNull();
-    expect(refusedNumberMessage('0000000032', '0000000033', '40')).toBeNull();
+  test('a number that fills a gap is taken only when the change says the person confirmed it; not said, it is not confirmed', () => {
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, number: '0000000024', version: 1 }).fillGap).toBe(false);
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, number: '0000000024', fillGap: true, version: 1 }).fillGap).toBe(true);
   });
 
-  test('with the start number 150 above every issued number, 100 is refused with „Номерът трябва да е поне 0000000150“', () => {
-    expect(refusedNumberMessage(null, '0000000150', '100')).toBe('Номерът трябва да е поне 0000000150');
-    expect(refusedNumberMessage('0000000032', '0000000150', '100')).toBe('Номерът трябва да е поне 0000000150');
-    expect(refusedNumberMessage(null, '0000000150', '150')).toBeNull();
+  test('a number that is not text is refused', () => {
+    expect(updateSalesDocumentSchema.safeParse({ ...INVOICE, number: 4311, version: 1 }).success).toBe(false);
   });
 
-  test('„Издай“ answers 422 NUMBER_NOT_AFTER_LAST and no more START_NUMBER_REQUIRED', () => {
-    expect(ERROR_CODES).toContain('NUMBER_NOT_AFTER_LAST');
-    expect(ERROR_STATUS.NUMBER_NOT_AFTER_LAST).toBe(422);
-    expect(issueInvoice.errors).toContain('NUMBER_NOT_AFTER_LAST');
-    expect(issueInvoice.errors).not.toContain('START_NUMBER_REQUIRED');
-  });
-});
-
-describe('the numbers a jump skips', () => {
-  test('40 after the next 0000000033 skips 0000000033 to 0000000039', () => {
-    expect(skippedNumbers('0000000033', '40')).toEqual({ from: '0000000033', to: '0000000039' });
-  });
-
-  test('34 after the next 0000000033 skips only 0000000033', () => {
-    expect(skippedNumbers('0000000033', '34')).toEqual({ from: '0000000033', to: '0000000033' });
-  });
-
-  test('the next number itself, one before it, a wrong one or no next number skip nothing', () => {
-    expect(skippedNumbers('0000000033', '33')).toBeNull();
-    expect(skippedNumbers('0000000033', '0000000033')).toBeNull();
-    expect(skippedNumbers('0000000033', '30')).toBeNull();
-    expect(skippedNumbers('0000000033', '3a')).toBeNull();
-    expect(skippedNumbers(null, '40')).toBeNull(); // the first invoice starts the sequence
+  test('the draft no longer carries a requested number', () => {
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, requestedNumber: '32', version: 1 })).not.toHaveProperty('requestedNumber');
   });
 });
 
-describe('the sequence in „Номерация“', () => {
-  test('the last number comes with its date of issue', () => {
-    const sequence = {
-      kind: 'invoice',
-      startNumberSetAt: '2026-11-30T08:00:00.000Z',
-      lastNumber: '0000000032',
-      lastIssueDate: '2026-11-30',
-      nextNumber: '0000000033',
-      suggestedStartNumber: null,
-      version: 2,
-    };
-    expect(numberSequenceSchema.parse(sequence)).toEqual(sequence);
-    expect(numberSequenceSchema.safeParse({ ...sequence, lastIssueDate: undefined }).success).toBe(false);
+describe('the number in an answer', () => {
+  test('a draft has its ten digits and says whether it starts its sequence', () => {
+    expect(salesDocumentSchema.parse(DRAFT)).toMatchObject({ number: '0000000001', startsSequence: true });
+  });
+
+  test('a draft without a number, or with one that is not ten digits, is not an answer', () => {
+    expect(salesDocumentSchema.safeParse({ ...DRAFT, number: null }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...DRAFT, number: '1' }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...DRAFT, startsSequence: undefined }).success).toBe(false);
+  });
+
+  test('a number that fills a gap and is not confirmed yet comes with a warning', () => {
+    const warning = { code: 'NUMBER_FILLS_GAP', message: 'Номер 0000000024 е пропуснат. Документът ще го запълни.' };
+    expect(invoiceWarningSchema.parse(warning)).toEqual(warning);
+  });
+});
+
+describe('two sequences and no start number', () => {
+  test('the sequences are the invoices with the notes, and the proformas', () => {
+    expect(SEQUENCE_KINDS).toEqual(['invoice', 'proforma']);
+  });
+
+  test('a proforma is a kind of document', () => {
+    expect(DOCUMENT_KINDS).toContain('proforma');
+  });
+
+  test('no route of the sequences is left in the registry', () => {
+    expect(routes.filter((route) => route.path.includes('/sequences')).map((route) => `${route.method} ${route.path}`)).toEqual([]);
+  });
+
+  test('no error of the start number and of a number only forward is left', () => {
+    const gone = ['START_NUMBER_ALREADY_SET', 'START_NUMBER_TOO_LOW', 'START_NUMBER_REQUIRED', 'NUMBER_NOT_AFTER_LAST'];
+    expect(ERROR_CODES.filter((code) => gone.includes(code))).toEqual([]);
+    expect(issueSalesDocument.errors.filter((code) => gone.includes(code))).toEqual([]);
   });
 });

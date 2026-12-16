@@ -1,11 +1,13 @@
 // The enums of documents, sequences, rates and units. The statuses are CHECKs in the database; the kinds of documents
 // are also rows of the reference table `document_kinds`.
 
-// The kind of a document. `sales_report` is the report under чл. 119 ЗДДС (code 81 in the sales journal).
+// The kind of a document. `sales_report` is the report under чл. 119 ЗДДС (code 81 in the sales journal). A proforma
+// is not a tax document: it is never in a VAT journal.
 export const DOCUMENT_KINDS = [
   'invoice',
   'debit_note',
   'credit_note',
+  'proforma',
   'protocol_117',
   'sales_report',
   'customs_declaration',
@@ -40,8 +42,25 @@ export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 export const ISSUED_DOCUMENT_STATUSES = ['draft', 'issued', 'void'] as const;
 export type IssuedDocumentStatus = (typeof ISSUED_DOCUMENT_STATUSES)[number];
 
-// The kind of a number sequence: invoices and notes share `invoice` (ADR-0001).
-export const SEQUENCE_KINDS = ['invoice', 'protocol_117', 'sales_report'] as const;
+// What a row of the register of the sales documents says about its document: its status, and for an issued one
+// whether it is paid; „Просрочена“ is an issued unpaid document with a due date in the past.
+export const SALES_DOCUMENT_STATES = ['draft', 'unpaid', 'overdue', 'paid', 'voided'] as const;
+export type SalesDocumentState = (typeof SALES_DOCUMENT_STATES)[number];
+
+// The two filters of the register, one choice of each: by kind („Фактури“, „Известия“: the credit and the debit notes,
+// „Проформи“) and by state („Неплатени“: issued and not paid, the overdue ones too, „Чернови“, „Анулирани“).
+export const SALES_DOCUMENT_KIND_FILTERS = ['invoice', 'notes', 'proforma'] as const;
+export type SalesDocumentKindFilter = (typeof SALES_DOCUMENT_KIND_FILTERS)[number];
+export const SALES_DOCUMENT_STATE_FILTERS = ['unpaid', 'draft', 'voided'] as const;
+export type SalesDocumentStateFilter = (typeof SALES_DOCUMENT_STATE_FILTERS)[number];
+
+// How a sales document is paid: by bank transfer, in cash or with a card. It is printed on the document and goes into
+// the e-invoice.
+export const PAYMENT_METHODS = ['bank_transfer', 'cash', 'card'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+// The kind of a number sequence: invoices and notes share `invoice`, the proformas have their own (ADR-0001).
+export const SEQUENCE_KINDS = ['invoice', 'proforma'] as const;
 export type SequenceKind = (typeof SEQUENCE_KINDS)[number];
 
 // The source of an exchange rate.
@@ -82,6 +101,9 @@ export const CURRENCIES = [
   'THB',
 ] as const;
 export type Currency = (typeof CURRENCIES)[number];
+
+// The currency every sum is also kept in (ADR-0006): a document in it needs no rate.
+export const EURO = 'EUR' satisfies Currency;
 
 // The units of a line (`unit_code`): codes of UN/ECE Recommendation 20, with the name and the short name
 // shown on the screen and on the document.

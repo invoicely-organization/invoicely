@@ -13,7 +13,7 @@ interface ProductPickerProps {
   /** What the line sells, as typed or taken from a product. */
   readonly text: string;
   readonly onTextChange: (text: string) => void;
-  /** A suggestion chosen: the line takes its name, unit and price. */
+  /** A suggestion chosen: the line takes its name and its unit. */
   readonly onPick: (product: Product) => void;
   /** The name of the field in that form (the `path` of an error from the api). */
   readonly name?: string;
@@ -41,7 +41,7 @@ const NEW_PRODUCT: ComboboxAddRow = {
   onSelect: () => undefined,
 };
 
-// What a line of „Нова фактура“ sells: free text. A click in it
+// What a line of a draft sells: free text. A click in it
 // drops the list at once: „+ Нов продукт или услуга“ first, the active products of the company under it;
 // what is typed searches them by name or code, in Latin too (the server searches; a stopped one is not offered). A
 // suggestion chosen fills the line; nothing chosen, the line keeps the text and becomes a product when the invoice is

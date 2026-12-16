@@ -103,3 +103,7 @@ export const amountTotalsSchema = z.object({
 
 // A long operation accepted (202): { "jobId": "..." }.
 export const jobAcceptedSchema = z.object({ jobId: uuidSchema });
+
+// A number of a document the company issues: exactly 10 digits with leading zeros ("0000000151"; ADR-0001). It is text
+// everywhere in the API, so its leading zeros are never lost.
+export const sequenceNumberSchema = z.string().regex(/^\d{10}$/);

@@ -1,29 +1,40 @@
 // The rules of an issued invoice that need no database. The expected numbers come from a worked example (1 200,00 €,
 // 240,00 €, 1 440,00 €) and from the law (ЗДДС чл. 113, ал. 4: five days from the tax event), written by hand.
 import { describe, expect, test } from 'vitest';
-import { invoiceAccountingPeriod, invoiceTotals, invoiceVatPeriod, lateInvoiceDays, missingIssuerInvoiceData, missingRecipientInvoiceData } from './index.ts';
+import { invoiceAccountingPeriod, invoiceEuroTotals, invoiceTotals, invoiceVatPeriod, lateInvoiceDays, missingIssuerInvoiceData, missingRecipientInvoiceData } from './index.ts';
 
 const STANDARD = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c51';
 const REDUCED = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c52';
+const EU_SERVICES = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c53';
 
-describe('the sums of an invoice are the sums of its lines', () => {
+describe('the VAT of an invoice is worked out once for each treatment (ADR-0006)', () => {
+  test('three lines of 3 × 0,33 € at 20% give a base of 2,97 € and 0,59 € of VAT, not 0,60 €', () => {
+    // By hand: 3 × 0,33 = 0,99 a line; 3 × 0,99 = 2,97; 20% of 2,97 is 0,594, so 0,59. A line alone is 0,198, so 0,20,
+    // and three of them would be 0,60.
+    const line = { quantity: '3', unitPrice: '0.33', vatTreatmentId: STANDARD, rateBp: 2000 };
+    const totals = invoiceTotals([line, line, line]);
+    expect(totals.lines).toEqual([{ netCents: 99 }, { netCents: 99 }, { netCents: 99 }]);
+    expect(totals.byTreatment).toEqual([{ vatTreatmentId: STANDARD, rateBp: 2000, netCents: 297, vatCents: 59 }]);
+    expect(totals.netCents).toBe(297);
+    expect(totals.vatCents).toBe(59);
+    expect(totals.grossCents).toBe(356);
+  });
+
   test('„Консултантски услуги“ 10 × 100 and „Лаптоп“ 1 × 200 at 20% give 1 200,00 €, 240,00 € and 1 440,00 €', () => {
     const totals = invoiceTotals([
       { quantity: '10', unitPrice: '100', vatTreatmentId: STANDARD, rateBp: 2000 },
       { quantity: '1', unitPrice: '200', vatTreatmentId: STANDARD, rateBp: 2000 },
     ]);
-    expect(totals.lines).toEqual([
-      { netCents: 100000, vatCents: 20000, grossCents: 120000 },
-      { netCents: 20000, vatCents: 4000, grossCents: 24000 },
-    ]);
+    expect(totals.lines).toEqual([{ netCents: 100000 }, { netCents: 20000 }]);
     expect(totals.netCents).toBe(120000);
     expect(totals.vatCents).toBe(24000);
     expect(totals.grossCents).toBe(144000);
     expect(totals.byTreatment).toEqual([{ vatTreatmentId: STANDARD, rateBp: 2000, netCents: 120000, vatCents: 24000 }]);
   });
 
-  test('the VAT is rounded on each line, and the rows by treatment come in the order the treatments first appear', () => {
-    // 0,02 € at 20% is 0 on each of the three lines; summed first it would be 0,06 € and 0,01 € of VAT.
+  test('a document with two treatments has a base and a VAT for each, in the order the treatments first appear', () => {
+    // By hand: 9% of 100,50 is 9,045, so 9,05. Three lines of 0,02 € at 20% are 0,06 €, and 20% of it is 0,012, so
+    // 0,01; rounded on each line it would be 0.
     const totals = invoiceTotals([
       { quantity: '1', unitPrice: '100.50', vatTreatmentId: REDUCED, rateBp: 900 },
       { quantity: '1', unitPrice: '0.02', vatTreatmentId: STANDARD, rateBp: 2000 },
@@ -32,15 +43,72 @@ describe('the sums of an invoice are the sums of its lines', () => {
     ]);
     expect(totals.byTreatment).toEqual([
       { vatTreatmentId: REDUCED, rateBp: 900, netCents: 10050, vatCents: 905 },
-      { vatTreatmentId: STANDARD, rateBp: 2000, netCents: 6, vatCents: 0 },
+      { vatTreatmentId: STANDARD, rateBp: 2000, netCents: 6, vatCents: 1 },
     ]);
     expect(totals.netCents).toBe(10056);
-    expect(totals.vatCents).toBe(905);
-    expect(totals.grossCents).toBe(10961);
+    expect(totals.vatCents).toBe(906);
+    expect(totals.grossCents).toBe(10962);
+  });
+
+  test('a treatment without a rate has a base and no VAT: 1 000,00 € to a company of the EU and 100,00 € at 20%', () => {
+    const totals = invoiceTotals([
+      { quantity: '1', unitPrice: '1000', vatTreatmentId: EU_SERVICES, rateBp: null },
+      { quantity: '1', unitPrice: '100', vatTreatmentId: STANDARD, rateBp: 2000 },
+    ]);
+    expect(totals.byTreatment).toEqual([
+      { vatTreatmentId: EU_SERVICES, rateBp: null, netCents: 100000, vatCents: 0 },
+      { vatTreatmentId: STANDARD, rateBp: 2000, netCents: 10000, vatCents: 2000 },
+    ]);
+    expect([totals.netCents, totals.vatCents, totals.grossCents]).toEqual([110000, 2000, 112000]);
   });
 
   test('an invoice without lines is zero', () => {
     expect(invoiceTotals([])).toEqual({ lines: [], netCents: 0, vatCents: 0, grossCents: 0, byTreatment: [] });
+  });
+});
+
+describe('the sums in euro of an invoice in another currency: each treatment by itself, the total their sum (ADR-0006)', () => {
+  // The rate of the ECB for the dollar on 15.12.2026: 1.0733 USD for a euro.
+  const USD = '1.0733';
+
+  test('50,00 USD at 20%: the base is 46,59 € and the VAT 9,32 €, so the total is 55,91 €, not the 55,90 € of 60,00 USD', () => {
+    // By hand: 50 / 1.0733 = 46,5853, so 46,59; 10 / 1.0733 = 9,3171, so 9,32; 46,59 + 9,32 = 55,91. The total turned
+    // by itself would be 60 / 1.0733 = 55,9024, so 55,90: the journals add the base and the VAT and would not agree.
+    const totals = invoiceTotals([{ quantity: '1', unitPrice: '50', vatTreatmentId: STANDARD, rateBp: 2000 }]);
+    expect(invoiceEuroTotals(totals, USD)).toEqual({
+      lines: [{ netEurCents: 4659 }],
+      byTreatment: [{ vatTreatmentId: STANDARD, netEurCents: 4659, vatEurCents: 932 }],
+      netEurCents: 4659,
+      vatEurCents: 932,
+      grossEurCents: 5591,
+    });
+  });
+
+  test('two treatments: 40 hours × 70 USD without VAT and 50,00 USD at 20% are 2 608,78 € and 46,59 € + 9,32 €', () => {
+    // By hand: 2 800 / 1.0733 = 2 608,7767, so 2 608,78; the bases 2 608,78 + 46,59 = 2 655,37; with the VAT 2 664,69.
+    const totals = invoiceTotals([
+      { quantity: '40', unitPrice: '70', vatTreatmentId: EU_SERVICES, rateBp: null },
+      { quantity: '1', unitPrice: '50', vatTreatmentId: STANDARD, rateBp: 2000 },
+    ]);
+    expect(invoiceEuroTotals(totals, USD)).toEqual({
+      lines: [{ netEurCents: 260_878 }, { netEurCents: 4659 }],
+      byTreatment: [
+        { vatTreatmentId: EU_SERVICES, netEurCents: 260_878, vatEurCents: 0 },
+        { vatTreatmentId: STANDARD, netEurCents: 4659, vatEurCents: 932 },
+      ],
+      netEurCents: 265_537,
+      vatEurCents: 932,
+      grossEurCents: 266_469,
+    });
+  });
+
+  test('the base of a treatment is turned once, not line by line: three lines of 0,50 USD are 1,40 €, not three times 0,47 €', () => {
+    // By hand: 1,50 / 1.0733 = 1,3976, so 1,40; a line alone is 0,4659, so 0,47, and three of them would be 1,41.
+    const line = { quantity: '1', unitPrice: '0.5', vatTreatmentId: EU_SERVICES, rateBp: null };
+    const euro = invoiceEuroTotals(invoiceTotals([line, line, line]), USD);
+    expect(euro.lines).toEqual([{ netEurCents: 47 }, { netEurCents: 47 }, { netEurCents: 47 }]);
+    expect(euro.byTreatment).toEqual([{ vatTreatmentId: EU_SERVICES, netEurCents: 140, vatEurCents: 0 }]);
+    expect(euro.grossEurCents).toBe(140);
   });
 });
 

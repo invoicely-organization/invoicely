@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
-import { Plus, Settings, Users } from 'lucide-react';
+import { Link, useLocation } from '@tanstack/react-router';
+import { ChevronDown, Plus, Settings, Users } from 'lucide-react';
 import { FirmDot } from '../../components/firm-dot';
 import { Logo } from '../../components/logo';
 import { PageState } from '../../components/page-state';
@@ -10,7 +10,7 @@ import { Skeleton } from '../../components/skeleton';
 import { cn } from '../../components/utils';
 import { LogoutButton } from '../auth/logout-button';
 import { useCompanies } from '../../services/companies';
-import { COMPANY_SECTIONS } from './company-sections';
+import { COMPANY_SECTION_GROUPS, groupOfPath, showsSections } from './company-sections';
 import { showsCompanySearch, sidebarCompanies } from './sidebar-companies';
 import { useMe, type WorkspaceEntry } from '../../services/workspaces';
 import { AvatarInitial } from '../../components/avatar';
@@ -27,7 +27,7 @@ interface CompanyListProps {
 }
 
 // „Фирми“ with „+“ (only for a user who manages the workspace), the search over them when they are more than 6, and
-// the companies by the Bulgarian alphabet. The open company unfolds its sections under its name.
+// the companies by the Bulgarian alphabet. The open company unfolds the groups of its sections under its name.
 function CompanyList({ workspace, companyId }: CompanyListProps) {
   const list = useCompanies(workspace.id, '');
   const [q, setQ] = useState('');
@@ -84,23 +84,48 @@ function CompanyList({ workspace, companyId }: CompanyListProps) {
   );
 }
 
-// The sections of the open company (company-sections.ts), a flat list under its name; the one of the address is marked.
+// The sections of the open company (company-sections.ts) in their groups, under its name. The group of the open
+// section is always unfolded; another one folds and unfolds with a click on its name. The section of the address is
+// marked.
 function CompanySections({ companyId, companyName }: { readonly companyId: string; readonly companyName: string }) {
+  const currentGroup = useLocation({ select: (location) => groupOfPath(location.pathname) });
+  const [unfolded, setUnfolded] = useState<readonly string[]>([]);
   return (
     <ul aria-label={t('companySections.label', { name: companyName })} className="ml-4 flex flex-col gap-0.5 border-l pl-2">
-      {COMPANY_SECTIONS.map((section) => (
-        <li key={section.id} className="flex flex-col">
-          <Link
-            to={section.to}
-            params={{ companyId }}
-            activeOptions={{ exact: section.exact }}
-            className={cn(ROW, 'py-1.5 text-muted-foreground')}
-            activeProps={{ className: 'bg-primary-soft font-semibold text-primary-text' }}
-          >
-            {t(section.label)}
-          </Link>
-        </li>
-      ))}
+      {COMPANY_SECTION_GROUPS.map((group) => {
+        const open = showsSections(group.id, currentGroup, unfolded);
+        return (
+          <li key={group.id} className="flex flex-col gap-0.5">
+            <button
+              type="button"
+              aria-expanded={open}
+              // The group of the open section stays unfolded: its click only forgets an earlier one.
+              onClick={() => setUnfolded(open ? unfolded.filter((id) => id !== group.id) : [...unfolded, group.id])}
+              className={cn(ROW, 'justify-between py-1.5 font-semibold')}
+            >
+              <span className="truncate">{t(group.label)}</span>
+              <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+            </button>
+            {open && (
+              <ul aria-label={t(group.label)} className="ml-2 flex flex-col gap-0.5">
+                {group.sections.map((section) => (
+                  <li key={section.id} className="flex flex-col">
+                    <Link
+                      to={section.to}
+                      params={{ companyId }}
+                      activeOptions={{ exact: section.exact }}
+                      className={cn(ROW, 'py-1.5 text-muted-foreground')}
+                      activeProps={{ className: 'bg-primary-soft font-semibold text-primary-text' }}
+                    >
+                      <span className="truncate">{t(section.label)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

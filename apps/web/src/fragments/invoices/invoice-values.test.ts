@@ -1,140 +1,255 @@
-// The money tests of an invoice (invoice-values.ts): „Фактура №“, the VAT of the lines by the client, the rows of the VAT
-// under „Общо“, and the kind of product a typed line becomes.
+// The tests of invoice-values.ts: a draft as the panel holds it and as a change sends it, the VAT the choice of a line
+// shows, the rows of the sums under the lines and a row of the register.
 import { describe, expect, test } from 'vitest';
 import type { VatTreatment } from '../../services/vat-treatments';
-import { initialNumber, lineTreatmentOf, numberStateOf, numberToIssue, numberingOf, partyKindOf, productKindOfLine, vatRowLabel, type InvoiceNumbering } from './invoice-values';
+import type { SalesDocument } from '../../services/sales-documents';
+import {
+  changeOf,
+  emptyLine,
+  formatFxRate,
+  groundsOf,
+  issuedToast,
+  lineWithProduct,
+  lineWithText,
+  salesKindMark,
+  salesStateBadge,
+  shortNumber,
+  totalsRowsOf,
+  treatmentsFor,
+  valuesOf,
+  withCarried,
+  type TotalsRow,
+} from './invoice-values';
 
-describe('„Фактура №“', () => {
-  // What „Фактура №“ says for what is written in it, by the sequence of the invoices of the company.
-  // Фирма А ЕООД has no invoice (the suggestion 0000000001), then its last invoice is 0000000032.
-  const FIRST: InvoiceNumbering = { started: false, lastNumber: null, nextNumber: null, suggested: '0000000001' };
-  const AFTER_32: InvoiceNumbering = { started: true, lastNumber: '0000000032', nextNumber: '0000000033', suggested: null };
+const TREATMENT = '0193d0a1-0001-7a00-8000-000000000001';
+// The draft „Фактура“ makes: its number, today, the payment in 14 days, one empty line.
+const DRAFT = {
+  id: '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c51',
+  number: '0000000111',
+  counterpartyId: null,
+  issueDate: '2026-12-16',
+  taxEventDate: '2026-12-16',
+  dueDate: '2026-12-30',
+  currency: 'EUR',
+  paymentMethod: 'bank_transfer',
+  orderReference: null,
+  bankAccountId: 'account-1',
+  note: null,
+  reason: null,
+  lines: [{ productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: TREATMENT, saveAsProduct: true, vatRateBp: 2000, netCents: 0 }],
+  version: 1,
+} as unknown as SalesDocument;
 
-  test('Before the first invoice the field is empty, shows the suggestion, and „Издай“ takes it', () => {
-    expect(initialNumber(FIRST)).toBe('');
-    expect(numberStateOf(FIRST, '')).toEqual({ kind: 'first', suggested: '0000000001' });
-    expect(numberToIssue(FIRST, '')).toBe('0000000001');
+describe('a draft in the panel', () => {
+  test('opens with what the api keeps; a price is shown with its cents', () => {
+    const priced = { ...DRAFT, lines: [{ ...DRAFT.lines[0], description: 'Консултация', unitPrice: '100' }] } as SalesDocument;
+    const values = valuesOf(priced);
+    expect(values).toMatchObject({ number: '0000000111', counterpartyId: null, dueDate: '2026-12-30', paymentMethod: 'bank_transfer', orderReference: '' });
+    expect(values.lines).toMatchObject([{ description: 'Консултация', quantity: '1', unitPrice: '100.00', saveAsProduct: true }]);
   });
 
-  test('32 on the first invoice will be 0000000032, with no warning', () => {
-    expect(numberStateOf(FIRST, '32')).toEqual({ kind: 'ok', number: '0000000032' });
-    expect(numberToIssue(FIRST, '32')).toBe('0000000032');
+  test('a change sends the whole draft at the version it was read; the number it has is not sent again', () => {
+    expect(changeOf(valuesOf(DRAFT), DRAFT, null)).toEqual({
+      counterpartyId: null,
+      number: null,
+      fillGap: false,
+      issueDate: '2026-12-16',
+      taxEventDate: '2026-12-16',
+      dueDate: '2026-12-30',
+      currency: 'EUR',
+      paymentMethod: 'bank_transfer',
+      orderReference: null,
+      bankAccountId: 'account-1',
+      note: null,
+      reason: null,
+      lines: [{ productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: TREATMENT, saveAsProduct: true }],
+      version: 1,
+    });
   });
 
-  test('After 0000000032 the field of a new invoice holds 0000000033, and it may be changed', () => {
-    expect(initialNumber(AFTER_32)).toBe('0000000033');
-    expect(numberStateOf(AFTER_32, '0000000033')).toMatchObject({ kind: 'ok', number: '0000000033' });
-    expect(numberStateOf(AFTER_32, '')).toEqual({ kind: 'ok', number: '0000000033' });
-    expect(numberToIssue(AFTER_32, '')).toBe('0000000033');
+  test('the currency chosen is sent: a draft changed to dollars sends USD, and one kept in dollars opens in them', () => {
+    expect(changeOf({ ...valuesOf(DRAFT), currency: 'USD' }, DRAFT, null).currency).toBe('USD');
+    expect(valuesOf({ ...DRAFT, currency: 'USD' }).currency).toBe('USD');
   });
 
-  test('30, 32 and 0000000032 after 0000000032 are refused with „Номерът трябва да е след последния издаден 0000000032“', () => {
-    for (const typed of ['30', '32', '0000000032']) {
-      expect(numberStateOf(AFTER_32, typed)).toEqual({ kind: 'refused', message: 'Номерът трябва да е след последния издаден 0000000032' });
-    }
+  test('a rate of the ECB is shown as published, with a comma: „1.096800“ is „1,0968“', () => {
+    expect(formatFxRate('1.096800')).toBe('1,0968');
+    expect(formatFxRate('0.836850')).toBe('0,83685');
+    expect(formatFxRate('173.920000')).toBe('173,92');
+    expect(formatFxRate('25.000000')).toBe('25');
+    expect(formatFxRate('1439.890000')).toBe('1439,89');
   });
 
-  test('40 after 0000000032 leaves out 0000000033 to 0000000039, and „Върни“ gives 0000000033; 33 has no warning', () => {
-    expect(numberStateOf(AFTER_32, '40')).toEqual({ kind: 'skip', number: '0000000040', from: '0000000033', to: '0000000039', next: '0000000033' });
-    expect(numberToIssue(AFTER_32, '40')).toBe('0000000040');
-    expect(numberStateOf(AFTER_32, '33').kind).toBe('ok');
+  test('the reason of a note is sent as it is typed, without the spaces around it; an empty one as none', () => {
+    const note = { ...DRAFT, kind: 'credit_note', reason: 'Отстъпка' } as SalesDocument;
+    expect(valuesOf(note).reason).toBe('Отстъпка');
+    expect(valuesOf(DRAFT).reason).toBe('');
+    expect(changeOf({ ...valuesOf(note), reason: ' Върната стока ' }, note, null).reason).toBe('Върната стока');
+    expect(changeOf({ ...valuesOf(note), reason: '  ' }, note, null).reason).toBeNull();
   });
 
-  test('A number that is not 1 to 10 digits above 0 is left to the rule of the contract', () => {
-    for (const typed of ['0', 'abc', '12345678901']) expect(numberStateOf(AFTER_32, typed)).toEqual({ kind: 'invalid' });
+  test('another number is sent as it is written, unless the api has just refused that very number', () => {
+    const values = { ...valuesOf(DRAFT), number: '0000004311' };
+    expect(changeOf(values, DRAFT, null).number).toBe('0000004311');
+    expect(changeOf(values, DRAFT, '0000004311').number).toBeNull();
   });
 
-  test('The sequence as the api gives it: not started, or started with its next number', () => {
-    const base = { kind: 'invoice' as const, lastIssueDate: null, version: 1 };
-    expect(numberingOf({ ...base, startNumberSetAt: null, lastNumber: null, nextNumber: null, suggestedStartNumber: '0000000001' })).toEqual(FIRST);
-    expect(
-      numberingOf({ ...base, startNumberSetAt: '2026-11-30T08:00:00Z', lastNumber: '0000000032', nextNumber: '0000000033', suggestedStartNumber: null }),
-    ).toEqual(AFTER_32);
+  test('a number that fills a gap is sent as confirmed only after the person takes that very number', () => {
+    const values = { ...valuesOf(DRAFT), number: '0000000108' };
+    expect(changeOf(values, DRAFT, null)).toMatchObject({ number: '0000000108', fillGap: false });
+    expect(changeOf(values, DRAFT, null, '0000000108')).toMatchObject({ number: '0000000108', fillGap: true });
+    expect(changeOf(values, DRAFT, null, '0000000107')).toMatchObject({ number: '0000000108', fillGap: false });
+  });
+
+  test('an empty quantity is sent as 0 and an empty price as none, so „Остава“ names them; an emptied date stays the saved one', () => {
+    const start = valuesOf(DRAFT);
+    const values = { ...start, issueDate: null, dueDate: null, orderReference: ' PO-4471 ', lines: start.lines.map((line) => ({ ...line, quantity: null })) };
+    const change = changeOf(values, DRAFT, null);
+    expect(change.lines[0]).toMatchObject({ quantity: '0', unitPrice: null });
+    expect(change).toMatchObject({ issueDate: '2026-12-16', dueDate: null, orderReference: 'PO-4471' });
+  });
+
+  test('a number goes as it is typed, without the spaces around it: „123“ is not made ten digits, the api refuses it', () => {
+    expect(changeOf({ ...valuesOf(DRAFT), number: ' 123 ' }, DRAFT, null).number).toBe('123');
+  });
+
+  test('the toast of „Издай“ names the kind of the document, in its gender', () => {
+    expect(issuedToast({ kind: 'invoice', number: '0000000112' })).toBe('Фактура 0000000112 е издадена');
+    expect(issuedToast({ kind: 'credit_note', number: '0000000113' })).toBe('Кредитно известие 0000000113 е издадено');
+    expect(issuedToast({ kind: 'debit_note', number: '0000000114' })).toBe('Дебитно известие 0000000114 е издадено');
+    expect(issuedToast({ kind: 'proforma', number: '0000000022' })).toBe('Проформа 0000000022 е издадена');
+  });
+});
+
+describe('a product in a line', () => {
+  const line = emptyLine(TREATMENT);
+  const hosting = { id: 'product-1', name: 'Хостинг', unitCode: 'MON', defaultUnitPrice: '40' } as const;
+
+  test('a chosen product fills the name and the unit, not the price', () => {
+    expect(lineWithProduct({ ...line, unitPrice: '12.50' }, hosting)).toMatchObject({ productId: 'product-1', description: 'Хостинг', unitCode: 'MON', unitPrice: '12.50' });
+    expect(lineWithProduct(line, hosting).unitPrice).toBeNull();
+  });
+
+  test('a text typed over it is a line by hand again, kept as a product at „Издай“ unless the box is cleared', () => {
+    const typed = lineWithText({ ...lineWithProduct(line, hosting), saveAsProduct: false }, 'Хостинг и поддръжка');
+    expect(typed).toMatchObject({ productId: null, description: 'Хостинг и поддръжка', saveAsProduct: true });
+    expect(lineWithText({ ...line, saveAsProduct: false }, 'Настройка')).toMatchObject({ productId: null, saveAsProduct: false });
   });
 });
 
 describe('the VAT of the lines by the client', () => {
-  // A client outside the EU starts the lines with „Без ДДС: услуга за клиент извън ЕС“ in place of 20%, a
-  // company of the EU with a VAT number with „Без ДДС: услуга за фирма от ЕС“; anyone else with the first one, 20%.
-  function treatment(code: string, title: string): VatTreatment {
-    return { id: code, code, title, vatRateBp: null, legalBasis: null, requiresVatNumber: false, viesKind: null };
+  // The treatments as the api gives them to a company registered for VAT (the table of the spec „Фактура за продажба“):
+  // for which kinds of counterparty each is (`counterpartyTypes`) and whose new line starts with it (`startsFor`).
+  const ALL = ['bg_company', 'eu_company', 'non_eu_company', 'person'] as const;
+  function treatment(code: string, title: string, counterpartyTypes: VatTreatment['counterpartyTypes'], startsFor: VatTreatment['startsFor'] = []): VatTreatment {
+    return { id: code, code, title, vatRateBp: null, legalBasis: null, requiresVatNumber: false, viesKind: null, vatCategory: null, exemptionReasonCode: null, counterpartyTypes, startsFor };
   }
 
   const TREATMENTS: readonly VatTreatment[] = [
-    treatment('sale_standard_20', '20%'),
-    treatment('sale_export_goods', '0%: износ на стоки извън ЕС'),
-    treatment('sale_eu_services', 'Без ДДС: услуга за фирма от ЕС'),
-    treatment('sale_non_eu_services', 'Без ДДС: услуга за клиент извън ЕС'),
+    treatment('sale_standard_20', '20%', [...ALL], ['bg_company', 'person']),
+    treatment('sale_reduced_9', '9%', [...ALL]),
+    treatment('sale_icd_goods', '0%: вътреобщностна доставка на стоки', ['eu_company']),
+    treatment('sale_export_goods', '0%: износ на стоки извън ЕС', ['non_eu_company']),
+    treatment('sale_eu_services', 'Без ДДС: услуга за фирма от ЕС', ['eu_company'], ['eu_company']),
+    treatment('sale_non_eu_services', 'Без ДДС: услуга за клиент извън ЕС', ['non_eu_company'], ['non_eu_company']),
   ];
+  const titles = (treatments: readonly VatTreatment[]): string[] => treatments.map((t) => t.title);
 
-  test('A company outside the EU starts the lines with „Без ДДС: услуга за клиент извън ЕС“', () => {
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('non_eu_company', null))?.title).toBe('Без ДДС: услуга за клиент извън ЕС');
+  test('The choice of the VAT shows only the treatments for the kind of the counterparty', () => {
+    expect(titles(treatmentsFor(TREATMENTS, 'bg_company'))).toEqual(['20%', '9%']);
+    expect(titles(treatmentsFor(TREATMENTS, 'eu_company'))).toEqual(['20%', '9%', '0%: вътреобщностна доставка на стоки', 'Без ДДС: услуга за фирма от ЕС']);
+    expect(titles(treatmentsFor(TREATMENTS, 'non_eu_company'))).toEqual(['20%', '9%', '0%: износ на стоки извън ЕС', 'Без ДДС: услуга за клиент извън ЕС']);
+    expect(titles(treatmentsFor(TREATMENTS, 'person'))).toEqual(['20%', '9%']);
   });
 
-  test('A company of the EU with a VAT number starts them with „Без ДДС: услуга за фирма от ЕС“; without one with 20%', () => {
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('eu_company', 'DE999000138'))?.title).toBe('Без ДДС: услуга за фирма от ЕС');
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('eu_company', null))?.title).toBe('20%');
+  test('Before a counterparty is chosen the choice is the one of a company of Bulgaria', () => {
+    expect(treatmentsFor(TREATMENTS, null)).toEqual(treatmentsFor(TREATMENTS, 'bg_company'));
   });
 
-  test('A Bulgarian company and a person start them with the first treatment of the date, 20%', () => {
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('bg_company', 'BG999000113'))?.title).toBe('20%');
-    expect(lineTreatmentOf(TREATMENTS, partyKindOf('person', null))?.title).toBe('20%');
-  });
-
-  test('A date without the treatment of the client falls back to the first one', () => {
-    expect(lineTreatmentOf(TREATMENTS.slice(0, 1), 'non_eu')?.title).toBe('20%');
+  test('The VAT a line already carries stays in its choice when it is not offered for the counterparty, after the offered ones', () => {
+    const offered = treatmentsFor(TREATMENTS, 'bg_company');
+    expect(titles(withCarried(offered, TREATMENTS, 'sale_icd_goods'))).toEqual(['20%', '9%', '0%: вътреобщностна доставка на стоки']);
+    expect(withCarried(offered, TREATMENTS, 'sale_standard_20')).toEqual(offered);
   });
 });
 
-describe('the rows of the VAT under „Общо“', () => {
-  // The rows of the VAT under „Общо“. A supply without VAT is named by its ground, as the task writes it:
-  // „Без ДДС, чл. 21, ал. 2 ЗДДС“ in place of „ДДС 20%“. The titles and grounds are those of the reference table
-  // vat_treatments (packages/db/reference/vat_treatments.json).
-  const row = (title: string, vatRateBp: number | null, legalBasis: string | null) => ({
-    vatTreatmentId: '019a0000-0000-7000-8000-000000000020',
+describe('the rows under the lines: the base of each treatment, the VAT of each rate, the whole VAT and the grounds', () => {
+  // The titles and grounds are those of the reference table vat_treatments (packages/db/reference/vat_treatments.json).
+  const row = (id: string, title: string, vatRateBp: number | null, legalBasis: string | null, netCents: number, vatCents: number) => ({
+    vatTreatmentId: id,
     title,
     vatRateBp,
     legalBasis,
-    netCents: 100_000,
-    vatCents: 0,
+    netCents,
+    vatCents,
+  });
+  const labels = (rows: readonly TotalsRow[]): [string, number][] => rows.map((r) => [r.label, r.cents]);
+
+  test('Three lines of 3 × 0,33 € at 20%: „Основа 20%“ 2,97 €, „ДДС 20%“ 0,59 €, „Общо ДДС“ 0,59 €', () => {
+    const sums = { vatCents: 59, vatBreakdown: [row('a', '20%', 2000, null, 297, 59)] };
+    expect(labels(totalsRowsOf(sums))).toEqual([
+      ['Основа 20%', 297],
+      ['ДДС 20%', 59],
+      ['Общо ДДС', 59],
+    ]);
+    expect(groundsOf(sums.vatBreakdown)).toEqual([]);
   });
 
-  test('A service to a client outside the EU is „Без ДДС, чл. 21, ал. 2 ЗДДС“', () => {
-    expect(vatRowLabel(row('Без ДДС: услуга за клиент извън ЕС', null, 'чл. 21, ал. 2 ЗДДС'))).toBe('Без ДДС, чл. 21, ал. 2 ЗДДС');
+  test('A document with two treatments shows the base of each; the one without VAT is named by its treatment and has no row of VAT', () => {
+    const sums = {
+      vatCents: 2000,
+      vatBreakdown: [
+        row('a', 'Без ДДС: услуга за фирма от ЕС', null, 'чл. 21, ал. 2 ЗДДС, обратно начисляване', 100_000, 0),
+        row('b', '20%', 2000, null, 10_000, 2000),
+      ],
+    };
+    expect(labels(totalsRowsOf(sums))).toEqual([
+      ['Без ДДС: услуга за фирма от ЕС', 100_000],
+      ['Основа 20%', 10_000],
+      ['ДДС 20%', 2000],
+      ['Общо ДДС', 2000],
+    ]);
+    expect(groundsOf(sums.vatBreakdown)).toEqual(['чл. 21, ал. 2 ЗДДС, обратно начисляване']);
   });
 
-  test('The rate of 20% stays „ДДС 20%“', () => {
-    expect(vatRowLabel(row('20%', 2000, null))).toBe('ДДС 20%');
-  });
-
-  test('a supply at 0% keeps its rate in the name: „ДДС 0%: износ на стоки извън ЕС“', () => {
-    expect(vatRowLabel(row('0%: износ на стоки извън ЕС', 0, 'чл. 28 ЗДДС'))).toBe('ДДС 0%: износ на стоки извън ЕС');
+  test('A supply at 0% has its base under its title and no row of VAT; a ground two treatments share is said once', () => {
+    const sums = {
+      vatCents: 0,
+      vatBreakdown: [
+        row('a', '0%: износ на стоки извън ЕС', 0, 'чл. 28 ЗДДС', 5000, 0),
+        row('b', 'Без ДДС: услуга за клиент извън ЕС', null, 'чл. 21, ал. 2 ЗДДС', 7000, 0),
+        row('c', 'Друго без ДДС', null, 'чл. 21, ал. 2 ЗДДС', 100, 0),
+      ],
+    };
+    expect(labels(totalsRowsOf(sums))).toEqual([
+      ['0%: износ на стоки извън ЕС', 5000],
+      ['Без ДДС: услуга за клиент извън ЕС', 7000],
+      ['Друго без ДДС', 100],
+      ['Общо ДДС', 0],
+    ]);
+    expect(groundsOf(sums.vatBreakdown)).toEqual(['чл. 28 ЗДДС', 'чл. 21, ал. 2 ЗДДС']);
   });
 });
 
 // A line typed with no product becomes a product of „Продукти и услуги“ when the invoice is issued. A
 // product is goods or a service (the contract of products); the task leaves which one to the line, so: its VAT says it
 // when it names it (the export of goods, a service abroad), else a unit of time is a service and any other unit goods.
-describe('The kind of the product a typed line becomes', () => {
-  test('„Разработка на софтуер“ by the hour is a service', () => {
-    expect(productKindOfLine({ unitCode: 'HUR' }, { code: 'sale_standard_20' })).toBe('service');
+describe('A row of the register', () => {
+  test('the number stands without its leading zeros', () => {
+    expect(shortNumber('0000000108')).toBe('108');
+    expect(shortNumber('1000000000')).toBe('1000000000');
   });
 
-  test('By the day, the month or the year it is a service too', () => {
-    for (const unitCode of ['DAY', 'MON', 'ANN'] as const) expect(productKindOfLine({ unitCode }, { code: 'sale_standard_20' }), unitCode).toBe('service');
+  test('a document that is not an invoice carries the mark of its kind', () => {
+    expect(salesKindMark('invoice')).toBeNull();
+    expect(salesKindMark('credit_note')).toBe('КИ');
+    expect(salesKindMark('debit_note')).toBe('ДИ');
+    expect(salesKindMark('proforma')).toBe('ПФ');
   });
 
-  test('By the piece or the kilo at 20% it is goods', () => {
-    expect(productKindOfLine({ unitCode: 'H87' }, { code: 'sale_standard_20' })).toBe('goods');
-    expect(productKindOfLine({ unitCode: 'KGM' }, undefined)).toBe('goods');
-  });
-
-  test('„0%: износ на стоки извън ЕС“ is goods, whatever the unit', () => {
-    expect(productKindOfLine({ unitCode: 'HUR' }, { code: 'sale_export_goods' })).toBe('goods');
-  });
-
-  test('A service to a business in or out of the EU is a service, whatever the unit', () => {
-    expect(productKindOfLine({ unitCode: 'H87' }, { code: 'sale_eu_services' })).toBe('service');
-    expect(productKindOfLine({ unitCode: 'H87' }, { code: 'sale_non_eu_services' })).toBe('service');
+  test('„Просрочена“ is red, „Неплатена“ yellow, „Платена“ green', () => {
+    expect(salesStateBadge('overdue')).toEqual({ tone: 'error', label: 'Просрочена' });
+    expect(salesStateBadge('unpaid')).toEqual({ tone: 'warning', label: 'Неплатена' });
+    expect(salesStateBadge('paid')).toEqual({ tone: 'success', label: 'Платена' });
   });
 });

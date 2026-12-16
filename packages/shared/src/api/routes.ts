@@ -8,20 +8,28 @@ import {
   updateCounterparty,
 } from './counterparties.ts';
 import { getJob } from './jobs.ts';
+import { listOwed } from './owed.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
-import {
-  createIssuedInvoice,
-  getIssuedInvoice,
-  getIssuedInvoicePdf,
-  issueInvoice,
-  listIssuedInvoices,
-  previewIssuedInvoice,
-  updateIssuedInvoice,
-} from './issued-invoices.ts';
 import { getFileDownloadUrl, listVatTreatments } from './reference.ts';
-import { lookupEik } from './registry.ts';
+import { lookupEik, lookupVatNumber } from './registry.ts';
 import type { ApiRoute } from './route.ts';
-import { listSequences, setSequenceStartNumber } from './sequences.ts';
+import {
+  createInvoiceByProforma,
+  createReplacementDocument,
+  createSalesDocument,
+  createSalesNote,
+  deleteSalesDocument,
+  getSalesDocument,
+  getSalesDocumentPdf,
+  getSalesDocumentUbl,
+  issueSalesDocument,
+  listSalesDocuments,
+  setSalesDocumentPayment,
+  updateSalesDocument,
+  voidSalesDocument,
+  voidSalesNumber,
+} from './sales-documents.ts';
+import { getSalesDocumentSheet, getVoidingProtocolPdf } from './sales-document-sheet.ts';
 import {
   acceptInvitation,
   cancelInvitation,
@@ -57,9 +65,6 @@ export const routes: readonly ApiRoute[] = [
   // The read-only reference routes of a company: the VAT rates and the download link of a file.
   listVatTreatments,
   getFileDownloadUrl,
-  // The number sequences and their start number.
-  listSequences,
-  setSequenceStartNumber,
   // The status of a long operation.
   getJob,
   // The products of a company. next-code before {productId}, so a router that matches in order does not read
@@ -74,20 +79,37 @@ export const routes: readonly ApiRoute[] = [
   createBankAccount,
   updateBankAccount,
   removeBankAccount,
-  // The counterparties of a company, the check of a VAT number in VIES and the lookup of an ЕИК (outside the company).
+  // The counterparties of a company, the check of a VAT number in VIES and the lookups of an ЕИК and of a VAT number of
+  // the EU (outside the company).
   listCounterparties,
   createCounterparty,
   getCounterparty,
   updateCounterparty,
   checkCounterpartyVies,
   lookupEik,
-  // The sales invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF. The preview before
-  // {invoiceId}, so a router that matches in order does not read "preview" as an id.
-  listIssuedInvoices,
-  createIssuedInvoice,
-  previewIssuedInvoice,
-  getIssuedInvoice,
-  updateIssuedInvoice,
-  issueInvoice,
-  getIssuedInvoicePdf,
+  lookupVatNumber,
+  // „Дължи“: what each counterparty owes on its sales documents.
+  listOwed,
+  // The sales documents: the register, a new draft, „Анулирай номера“, one document, its change, „Изтрий“, „Издай“,
+  // its payment and its PDF. The void number before {documentId}, so a router that matches in order does not read
+  // "void-number" as an id.
+  listSalesDocuments,
+  createSalesDocument,
+  voidSalesNumber,
+  getSalesDocument,
+  updateSalesDocument,
+  deleteSalesDocument,
+  issueSalesDocument,
+  setSalesDocumentPayment,
+  getSalesDocumentPdf,
+  // „Покажи документа“ and the protocol of the voiding of a void document.
+  getSalesDocumentSheet,
+  getVoidingProtocolPdf,
+  getSalesDocumentUbl,
+  // „Анулирай“, and the drafts made from another document: a note to an invoice, an invoice by a proforma, a new
+  // document in the place of a void one.
+  voidSalesDocument,
+  createSalesNote,
+  createInvoiceByProforma,
+  createReplacementDocument,
 ];

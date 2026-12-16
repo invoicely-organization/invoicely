@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   COUNTERPARTY_MESSAGES,
   EIK_FORMAT,
-  REQUIRED_FIELD_MESSAGE,
   counterpartyExistsDetailsSchema,
   counterpartyVersionConflictDetailsSchema,
   isValidEik,
@@ -14,7 +13,7 @@ import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
 import { addressPartsOf, findEik, viesCompanyOf, type AddressParts, type EikFound } from '../../services/companies';
 import { counterpartyKeys, type Counterparty, type CounterpartyType } from '../../services/counterparties';
-import { checkCounterpartyVies, createCounterparty, getCounterparty, updateCounterparty } from '../../services/generated';
+import { createCounterparty, updateCounterparty } from '../../services/generated';
 import { useIntent } from '../../services/use-intent';
 import {
   changesOf,
@@ -32,11 +31,6 @@ import {
 const ADDRESS_FIELDS: readonly (keyof AddressParts)[] = ['street', 'streetNumber', 'city', 'postalCode'];
 // What a new counterparty shows while its details are collapsed: the ЕИК and the address.
 const SHOWN_COLLAPSED: readonly string[] = ['eik', ...ADDRESS_FIELDS];
-// What the block of an invoice shows in place of the line of VIES once „Промени“ opens it.
-const ID_FIELDS: readonly string[] = ['name', 'eik', 'vatNumber', 'country', 'registrationNumber'];
-// The address an invoice is printed with: the contract keeps it optional, an invoice needs it.
-const INVOICE_ADDRESS: readonly ('street' | 'city')[] = ['street', 'city'];
-const DIGITS = /^\d+$/;
 
 /** What VIES gave for the ЕИК in the field: the name, the VAT number and the address it filled. */
 export interface FromVies {
@@ -59,8 +53,6 @@ export interface CounterpartyFormState {
   readonly formError: string | null;
   /** The collapsed part of the form is shown. */
   readonly detailsOpen: boolean;
-  /** The block of an invoice opened from an empty „Контрагент“ asks for the type and the ЕИК alone. */
-  readonly eikAlone: boolean;
   /** The counterparty as the server keeps it, on its card; null for a new one. */
   readonly saved: Counterparty | null;
   /** The ЕИК is asked from VIES now. */
@@ -84,19 +76,11 @@ export interface CounterpartyFormState {
   /** The ЕИК typed: a new counterparty asks VIES for it as soon as it is whole. */
   readonly changeEik: (eik: string) => void;
   readonly chooseType: (type: CounterpartyType) => void;
-  /** A new one from what was typed in „Контрагент“ of an invoice: digits are the ЕИК, anything else the name. */
-  readonly start: (typed: string) => void;
-  /** A new one from the company VIES gave in the list of „Контрагент“, filled, without asking VIES again. */
-  readonly startFromVies: (found: EikFound) => void;
-  /** Empty again, nothing kept („Откажи“ of the block of an invoice). */
-  readonly clear: () => void;
   /** What stops the counterparty from being written, under its fields; true when nothing does. */
   readonly check: () => boolean;
   /** Writes a new one (POST, one Idempotency-Key per intent) or the changes of the card (PATCH with the version that was
    * opened); null when nothing was written: refused (said in the form) or nothing changed. */
   readonly save: () => Promise<Counterparty | null>;
-  /** The counterparty that already exists (409 COUNTERPARTY_EXISTS), read; null when it cannot be read (said in the form). */
-  readonly existing: () => Promise<Counterparty | null>;
   /** The counterparty as the server answered it (the check in VIES of the card), kept here and in the cache. */
   readonly keepSaved: (next: Counterparty) => void;
 }
@@ -104,23 +88,19 @@ export interface CounterpartyFormState {
 interface CounterpartyFormOptions {
   /** The card: the counterparty to change. Without it the form is of a new one. */
   readonly counterparty?: Counterparty | undefined;
-  /** In „Нова фактура“: the address the invoice is printed with is required too. */
-  readonly forInvoice?: boolean;
 }
 
-// The one state of the form of a counterparty, for „Нов контрагент“, its card and
-// the block „Нов контрагент“ of „Нова фактура“: the values, the errors under the fields, the lookup of a new ЕИК in VIES
+// The one state of the form of a counterparty, for „Нов контрагент“ and its card: the values, the errors under the fields, the lookup of a new ЕИК in VIES
 // (no button: a whole ЕИК with the right check digit is asked at once, GET /registry/eik/{eik}, at most 5 s) with the
 // name, the VAT number and the address it fills, and the write: POST for a new one, PATCH of only the changed fields for
 // the card, where a change of a colleague meanwhile keeps what I typed on top of the new version.
-export function useCounterpartyForm(companyId: string, { counterparty, forInvoice = false }: CounterpartyFormOptions = {}): CounterpartyFormState {
+export function useCounterpartyForm(companyId: string, { counterparty }: CounterpartyFormOptions = {}): CounterpartyFormState {
   const queryClient = useQueryClient();
   const [saved, setSaved] = useState<Counterparty | null>(counterparty ?? null);
   const [values, setValues] = useState<CounterpartyValues>(counterparty === undefined ? emptyValues('bg_company') : valuesOf(counterparty));
   const [errors, setErrors] = useState<CounterpartyFormState['errors']>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [onlyEik, setOnlyEik] = useState(false);
   const [focusOn, setFocusOn] = useState<string | null>(null);
   const [found, setFound] = useState<EikFound | null>(null);
   const [checking, setChecking] = useState(false);
@@ -161,11 +141,11 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     clearErrors();
   }
 
-  // An error of a field the collapsed form hides opens the details: on the card the Latin name, in the block of an invoice
-  // the fields the line of VIES stands for, on the page everything but the ЕИК and the address.
+  // An error of a field the collapsed form hides opens the details: on the card the Latin name, on the page
+  // everything but the ЕИК and the address.
   function inDetails(field: string): boolean {
     if (saved !== null) return field === 'nameLatin';
-    return forInvoice ? ID_FIELDS.includes(field) : !SHOWN_COLLAPSED.includes(field);
+    return !SHOWN_COLLAPSED.includes(field);
   }
 
   // Each error under its field and the focus on the first wrong one; an error of no field over „Запиши“.
@@ -202,22 +182,17 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
   }
 
   // What VIES answered for the ЕИК: its name, VAT number and address go into the fields (each may be changed after);
-  // without data in VIES everything is typed by hand, the name first. On the page the details
-  // open for it; the block of an invoice shows its fields with the type still collapsed.
+  // without data in VIES everything is typed by hand, the name first, and the details open for it.
   function accept(answer: EikFound): void {
     askedEik.current = answer.eik;
     setChecking(false);
     setFound(answer);
     const known = viesCompanyOf(answer);
-    if (forInvoice) {
-      setOnlyEik(false);
-      setDetailsOpen(false);
-    }
     if (known === null) {
-      if (!forInvoice) setDetailsOpen(true);
-      // After the fields are drawn; on the page a field still being typed in keeps the focus.
+      setDetailsOpen(true);
+      // After the fields are drawn; a field still being typed in keeps the focus.
       requestAnimationFrame(() => {
-        if (forInvoice || document.activeElement === null || document.activeElement === document.body) document.getElementById(fieldId('name'))?.focus();
+        if (document.activeElement === null || document.activeElement === document.body) document.getElementById(fieldId('name'))?.focus();
       });
       return;
     }
@@ -247,39 +222,8 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     setExistingId(null);
   }
 
-  function start(typed: string): void {
-    const text = typed.trim();
-    const digits = DIGITS.test(text);
-    reset({ ...emptyValues('bg_company'), ...(digits ? { eik: text } : { name: text }) });
-    // Typed as a name, the type is asked first; an ЕИК is a Bulgarian company until „Промени“. From an empty
-    // field the type and the ЕИК alone.
-    setDetailsOpen(!digits);
-    setOnlyEik(text === '');
-    setExistingId(null);
-    lookup(digits ? text : '');
-  }
-
-  function startFromVies(answer: EikFound): void {
-    reset({ ...emptyValues('bg_company'), eik: answer.eik });
-    setDetailsOpen(false);
-    setOnlyEik(false);
-    setExistingId(null);
-    accept(answer);
-  }
-
-  function clear(): void {
-    lookup('');
-    reset(emptyValues('bg_company'));
-    setDetailsOpen(false);
-    setOnlyEik(false);
-    setExistingId(null);
-  }
-
   function check(): boolean {
-    const missing: FieldError[] = forInvoice
-      ? INVOICE_ADDRESS.filter((field) => values[field].trim() === '').map((field) => ({ path: field, code: 'REQUIRED', message: REQUIRED_FIELD_MESSAGE }))
-      : [];
-    const wrong = [...fieldErrorsOfValues(values), ...missing];
+    const wrong = fieldErrorsOfValues(values);
     if (wrong.length > 0) showErrors(wrong);
     return wrong.length === 0;
   }
@@ -295,11 +239,6 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
       intent.complete();
       queryClient.setQueryData(counterpartyKeys.one(companyId, created.id), created);
       void queryClient.invalidateQueries({ queryKey: counterpartyKeys.lists(companyId) });
-      // The VAT number of a company of the EU written with an invoice is checked in VIES once it is written;
-      // the answer is kept as evidence on its card. A VIES that does not answer stops nothing here.
-      if (forInvoice && created.type === 'eu_company' && created.vatNumber !== null) {
-        void checkCounterpartyVies(companyId, created.id, { 'Idempotency-Key': crypto.randomUUID() }).catch(() => undefined);
-      }
       return created;
     } catch (error) {
       const exists = error instanceof ApiError && error.code === 'COUNTERPARTY_EXISTS' ? counterpartyExistsDetailsSchema.safeParse(error.details) : null;
@@ -352,22 +291,11 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     }
   }
 
-  async function existing(): Promise<Counterparty | null> {
-    if (existingId === null) return null;
-    try {
-      return await getCounterparty(companyId, existingId);
-    } catch (error) {
-      setFormError(error instanceof ApiError ? error.message : t('form.actionFailed'));
-      return null;
-    }
-  }
-
   return {
     values,
     errors,
     formError,
     detailsOpen,
-    eikAlone: onlyEik && values.type === 'bg_company',
     saved,
     checking,
     vies: lookedUp?.vies ?? null,
@@ -383,12 +311,8 @@ export function useCounterpartyForm(companyId: string, { counterparty, forInvoic
     setRelated: (related) => setValues((prev) => ({ ...prev, related })),
     changeEik,
     chooseType,
-    start,
-    startFromVies,
-    clear,
     check,
     save,
-    existing,
     keepSaved,
   };
 }

@@ -45,6 +45,23 @@ export function vatCentsOf(netCents: number, rateBp: number | null): number {
   return cents(divideRounded(BigInt(netCents) * BigInt(rateBp), BASIS_POINTS));
 }
 
+// A rate of exchange as the ECB publishes it: units of the currency for one euro, a decimal with a point and up to 6
+// digits after it ("1.0733", numeric(18,6) in the database).
+const RATE = /^(\d{1,12})(?:\.(\d{1,6}))?$/;
+const RATE_SCALE = 1_000_000n;
+
+// A sum in cents of another currency in euro cents, to the cent: the sum divided by the rate. 2 800,00 USD at 1.0733
+// USD for a euro are 2 608,7767… €, so 260878. A rate that is not such a decimal, or is zero, is a mistake of the
+// caller.
+export function eurCentsOf(amountCents: number, rate: string): number {
+  const match = RATE.exec(rate);
+  const [, whole = '0', fraction = ''] = match ?? [];
+  const millionths = BigInt(whole) * RATE_SCALE + BigInt(fraction.padEnd(6, '0'));
+  if (match === null || millionths === 0n) throw new Error(`Not a rate of exchange: "${rate}"`);
+  if (!Number.isSafeInteger(amountCents)) throw new Error(`Not a whole number of cents: ${amountCents}`);
+  return cents(divideRounded(BigInt(amountCents) * RATE_SCALE, millionths));
+}
+
 // The sum of whole cents.
 export function sumCents(values: readonly number[]): number {
   let total = 0n;
@@ -55,13 +72,19 @@ export function sumCents(values: readonly number[]): number {
   return cents(total);
 }
 
+// A sum in cents as a decimal with a point and two digits after it, as a file carries it: 297 is "2.97", -905 is
+// "-9.05".
+export function decimalCents(value: number): string {
+  if (!Number.isSafeInteger(value)) throw new Error(`Not a whole number of cents: ${value}`);
+  const digits = String(Math.abs(value)).padStart(3, '0');
+  return `${value < 0 ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
 // A sum in cents as a document prints it: 144000 is "1 440,00", -905 is "-9,05". The sign of the currency is the
 // caller's.
 export function formatCents(value: number): string {
-  if (!Number.isSafeInteger(value)) throw new Error(`Not a whole number of cents: ${value}`);
-  const digits = String(Math.abs(value)).padStart(3, '0');
-  const euros = digits.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ' ');
-  return `${value < 0 ? '-' : ''}${euros},${digits.slice(-2)}`;
+  const [units = '', fraction = ''] = decimalCents(value).split('.');
+  return `${units.replace(/\B(?=(\d{3})+$)/g, ' ')},${fraction}`;
 }
 
 // A rate in basis points as a document and a screen print it: 2000 is "20%", 950 is "9,5%".
