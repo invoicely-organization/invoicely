@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type DocumentSnapshot, type Refusal, type SnapshotDocument, decide } from '@invoicely/domain/document';
 import { startsSequence, voidNumber } from '@invoicely/domain/numbering';
-import { issuedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
+import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
 import { isVatRegisteredOn } from '@invoicely/domain/vat';
 import {
   COUNTERPARTY_TYPES,
@@ -17,6 +17,7 @@ import {
   NO_SUCH_COUNTERPARTY_MESSAGE,
   NO_SUCH_PRODUCT_MESSAGE,
   NOT_ISSUED_MESSAGE,
+  type Owed,
   SALES_DOCUMENTS_PAGE_SIZE,
   SALES_DOCUMENT_NOT_FOUND_MESSAGE,
   SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE,
@@ -206,6 +207,21 @@ export class SalesDocumentsService {
         return this.view(tx, await this.found(tx, id));
       }),
     );
+  }
+
+  // GET /companies/{companyId}/owed: „дължи“ of every counterparty with a sum other than zero, by the rule of the
+  // register over its unpaid documents.
+  async owed(user: AuthUser, companyId: string): Promise<Owed> {
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const sums = await documentsQueries.unpaidSumsByCounterparty(tx);
+      const items = [...new Set(sums.map((sum) => sum.counterpartyId))].map((counterpartyId) => ({
+        counterpartyId,
+        owedEurCents: owedEurCents(
+          sums.filter((sum) => sum.counterpartyId === counterpartyId).map((sum) => ({ ...sum, status: statusOf(sum.status), paidOn: null })),
+        ),
+      }));
+      return { items: items.filter((item) => item.owedEurCents !== 0) };
+    });
   }
 
   // GET /companies/{companyId}/sales-documents/{documentId}.

@@ -3,6 +3,7 @@ import {
   type CreateSalesDocument,
   type IssueSalesDocument,
   type SalesDocument,
+  type Owed,
   type SalesDocumentPayment,
   type SalesDocumentPdf,
   type SalesDocumentsQuery,
@@ -57,6 +58,12 @@ export class SalesDocumentsController {
   ): Promise<unknown> {
     const key = requireIdempotencyKey(idempotencyKey);
     return this.documents.create(user, params.companyId, body, key);
+  }
+
+  // „Дължи“ of the counterparties of the company (packages/shared/src/api/owed.ts).
+  @Get('companies/:companyId/owed')
+  owed(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(companyParamsSchema)) params: CompanyParams): Promise<Owed> {
+    return this.documents.owed(user, params.companyId);
   }
 
   // Before the routes of one document: Nest matches in the order of the methods, and "void-number" is not an id.

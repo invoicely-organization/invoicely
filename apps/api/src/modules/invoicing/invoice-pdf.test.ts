@@ -4,7 +4,7 @@ import { PDFParse } from 'pdf-parse';
 import { invoiceTotals } from '@invoicely/domain/vat';
 import { describe, expect, test } from 'vitest';
 import { type InvoicePdfData, renderInvoicePdf } from './invoice-pdf.ts';
-import { type IssuedInvoiceRecord, invoicePdfDataOf } from './invoice-snapshots.ts';
+import { type IssuedDocumentRecord, invoicePdfDataOf } from './invoice-snapshots.ts';
 
 const TREATMENT = '0193a000-0000-7000-8000-000000000001';
 const OTHER_TREATMENT = '0193a000-0000-7000-8000-000000000002';
@@ -176,7 +176,7 @@ describe('the PDF of an issued invoice', () => {
 // „Свали PDF“ makes the file at the click from the issued invoice: invoice 0000000034 of Фирма А ЕООД to
 // Клиент Едно ООД, 1 консултация за 100,00 EUR + 20% ДДС = 120,00 EUR. The snapshot of the counterparty holds more than
 // the invoice prints, as the one of module counterparties does.
-const ISSUED: IssuedInvoiceRecord = {
+const ISSUED: IssuedDocumentRecord = {
   number: '0000000034',
   issueDate: '2026-12-09',
   taxEventDate: '2026-12-09',

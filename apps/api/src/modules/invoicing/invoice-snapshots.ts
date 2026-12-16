@@ -40,7 +40,7 @@ export function issuerOf(snapshot: IssuerSnapshot): InvoiceIssuer {
 }
 
 // What of an issued document its PDF prints.
-export interface IssuedInvoiceRecord {
+export interface IssuedDocumentRecord {
   readonly number: string;
   readonly issueDate: string;
   readonly taxEventDate: string;
@@ -60,7 +60,7 @@ export interface IssuedInvoiceRecord {
 
 // The data of the PDF of an issued invoice: its two sides as the snapshots kept them at „Издай“, never as
 // the company or the counterparty are now, so every download of the invoice prints the same; the VAT rows come ready.
-export function invoicePdfDataOf(document: IssuedInvoiceRecord, vatBreakdown: readonly InvoiceVatRow[]): InvoicePdfData {
+export function invoicePdfDataOf(document: IssuedDocumentRecord, vatBreakdown: readonly InvoiceVatRow[]): InvoicePdfData {
   return {
     number: document.number,
     issueDate: document.issueDate,

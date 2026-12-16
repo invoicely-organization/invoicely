@@ -34,6 +34,7 @@ import type {
   IssueSalesDocument200,
   IssueSalesDocumentBody,
   IssueSalesDocumentHeaders,
+  ListOwed200,
   ListSalesDocuments200,
   ListSalesDocumentsParams,
   SetSalesDocumentPayment200,
@@ -88,6 +89,96 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListOwedUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/owed`
+}
+
+export const listOwed = async (companyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ListOwed200> => {
+
+  return apiFetch<ListOwed200>(getListOwedUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOwedQueryKey = (companyId: string,) =>
+    buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}/owed` });
+
+
+export const useListOwedQueryOptions = <TData = Awaited<ReturnType<typeof listOwed>>, TError = ErrorType<ApiError>>(companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwed>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}/owed`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOwed>>> = ({ signal }) => listOwed(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOwed>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOwedQueryResult = NonNullable<Awaited<ReturnType<typeof listOwed>>>
+export type ListOwedQueryError = ErrorType<ApiError>
+
+
+export function useListOwed<TData = Awaited<ReturnType<typeof listOwed>>, TError = ErrorType<ApiError>>(
+ companyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwed>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOwed>>,
+          TError,
+          Awaited<ReturnType<typeof listOwed>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOwed<TData = Awaited<ReturnType<typeof listOwed>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwed>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOwed>>,
+          TError,
+          Awaited<ReturnType<typeof listOwed>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOwed<TData = Awaited<ReturnType<typeof listOwed>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwed>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOwed<TData = Awaited<ReturnType<typeof listOwed>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwed>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useListOwedQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getListSalesDocumentsUrl = (companyId: string,
     params?: ListSalesDocumentsParams,) => {

@@ -14,6 +14,7 @@ export * from './products.ts';
 export * from './reference.ts';
 export * from './registry.ts';
 export * from './route.ts';
+export * from './owed.ts';
 export * from './sales-documents.ts';
 export * from './team.ts';
 export * from './transliteration.ts';

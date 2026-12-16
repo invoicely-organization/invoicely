@@ -49,6 +49,25 @@ export function issuedEurCents(sums: readonly IssuedSum[]): number {
   );
 }
 
+/** What the debt of a counterparty reads of one of its documents. */
+export interface OwedDocument {
+  readonly kind: DocumentKind;
+  readonly status: IssuedDocumentStatus;
+  /** The day the document was marked paid; null for an unpaid one. */
+  readonly paidOn: LocalDate | null;
+  /** The sum of the document in euro, never negative. */
+  readonly grossEurCents: number;
+}
+
+/**
+ * „Дължи“: what a counterparty owes on its documents, in euro: the issued unpaid invoices and debit notes less the
+ * issued unpaid credit notes. The proformas, the drafts, the void and the paid documents are not in it. Below zero
+ * the company owes the counterparty.
+ */
+export function owedEurCents(documents: readonly OwedDocument[]): number {
+  return issuedEurCents(documents.filter((document) => document.paidOn === null));
+}
+
 /** A document of the register, read from the newest date down and in a day from the largest number down. */
 export interface RegisterDocument extends RowStateInput {
   readonly number: string;
