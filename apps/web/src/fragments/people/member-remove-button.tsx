@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { Member } from '../../services/team';
-import { teamKeys } from '../../services/team';
+import type { Member } from '../../services/people';
+import { peopleKeys } from '../../services/people';
 import { ApiError } from '../../helpers/api-error';
 import { removeMember } from '../../services/generated';
 import { ConfirmDialog } from '../../components/confirm-dialog';
@@ -30,8 +30,8 @@ export function MemberRemoveButton({ workspaceId, member }: MemberRemoveButtonPr
       throw e;
     }
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: teamKeys.members(workspaceId) }),
-      queryClient.invalidateQueries({ queryKey: teamKeys.invitations(workspaceId) }),
+      queryClient.invalidateQueries({ queryKey: peopleKeys.members(workspaceId) }),
+      queryClient.invalidateQueries({ queryKey: peopleKeys.invitations(workspaceId) }),
     ]);
   }
 

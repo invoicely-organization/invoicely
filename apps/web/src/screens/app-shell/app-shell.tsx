@@ -4,7 +4,7 @@ import { Menu } from 'lucide-react';
 import { FirmDot } from '../../components/firm-dot';
 import { Sheet, SheetContent, SheetTitle } from '../../components/sheet';
 import { Sidebar } from '../../fragments/sidebar/sidebar';
-import { useWorkspaces } from '../../fragments/sidebar/use-workspaces';
+import { useWorkspaces } from '../../services/workspaces';
 import { useCompany } from '../../services/companies';
 import { useKeepApiAwake } from '../../services/keep-api-awake';
 import { t } from '../../i18n/t';

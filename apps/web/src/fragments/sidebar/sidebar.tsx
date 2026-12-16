@@ -10,10 +10,10 @@ import { Skeleton } from '../../components/skeleton';
 import { cn } from '../../components/utils';
 import { LogoutButton } from '../auth/logout-button';
 import { useCompanies } from '../../services/companies';
-import { useMe } from '../../services/workspaces';
 import { COMPANY_SECTIONS } from './company-sections';
 import { showsCompanySearch, sidebarCompanies } from './sidebar-companies';
-import type { WorkspaceEntry } from './use-workspaces';
+import { useMe, type WorkspaceEntry } from '../../services/workspaces';
+import { AvatarInitial } from '../../components/avatar';
 import { WorkspaceSwitch } from './workspace-switch';
 import { t } from '../../i18n/t';
 
@@ -111,12 +111,7 @@ function UserRow() {
   const name = me.data?.fullName.trim() ?? '';
   return (
     <div className="mt-2 flex items-center gap-2.5 pl-2.5">
-      <span
-        aria-hidden="true"
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft font-display font-bold text-primary-text"
-      >
-        {name.charAt(0)}
-      </span>
+      <AvatarInitial name={name} className="size-8" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-semibold">{name}</span>
         <span className="truncate text-xs text-muted-foreground">{me.data?.email}</span>

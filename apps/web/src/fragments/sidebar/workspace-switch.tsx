@@ -7,16 +7,16 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '../../components/dropdown-menu';
+import { AvatarInitial } from '../../components/avatar';
 import { Skeleton } from '../../components/skeleton';
 import { cn } from '../../components/utils';
-import type { WorkspaceEntry } from './use-workspaces';
+import type { WorkspaceEntry } from '../../services/workspaces';
 import { t } from '../../i18n/t';
 
-// The name of a workspace over its line: „Твоето пространство · 3 фирми“ or „Поканен си · 1 фирма“ (the count once
-// its list has come).
+// The name of a workspace over its line: „Твоето пространство · 3 фирми“ or „Поканен си · 1 фирма“.
 function WorkspaceText({ entry, className }: { readonly entry: WorkspaceEntry; readonly className?: string }) {
   const kind = entry.own ? t('sidebar.own') : t('sidebar.invited');
-  const line = entry.companies === undefined ? kind : t('sidebar.workspaceLine', { kind, count: t('sidebar.companyCount', { n: entry.companies }) });
+  const line = t('sidebar.workspaceLine', { kind, count: t('sidebar.companyCount', { n: entry.companies }) });
   return (
     <span className={cn('flex min-w-0 flex-col', className)}>
       <span className="truncate font-semibold">{entry.name}</span>
@@ -44,12 +44,7 @@ export function WorkspaceSwitch({ workspace, workspaces }: WorkspaceSwitchProps)
           type="button"
           className="flex w-full items-center gap-2 rounded-xl bg-secondary px-3 py-2.5 text-left outline-none hover:bg-chip focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span
-            aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-inverse font-display font-bold text-inverse-foreground"
-          >
-            {workspace.name.charAt(0)}
-          </span>
+          <AvatarInitial name={workspace.name} className="size-8 rounded-lg" fallbackClassName="rounded-lg bg-inverse text-inverse-foreground" />
           <WorkspaceText entry={workspace} className="flex-1" />
           <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </button>

@@ -5,7 +5,7 @@ import { MOCK_USER, MOCK_WORKSPACE_ID } from './workspaces.mocks';
 // The mocks of a company: the list of the workspace, the creation, the
 // card and its change. The
 // api answers these routes already, so they are not in enabled.ts. The data are those of the scenarios: Фирма А ЕООД
-// (a made-up ЕИК with a right check digit) of "Кантора А", from 01.09.2026.
+// (a made-up ЕИК with a right check digit) in the workspace of Мария Тестова, from 01.09.2026.
 function company(id: string, workspaceId: string): Company {
   return {
     id,

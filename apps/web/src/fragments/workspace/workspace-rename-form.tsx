@@ -15,15 +15,17 @@ import { Input } from '../../components/input';
 import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
-// "Име на кантората" is required and up to 200 characters (the api checks the same).
+// The name of the workspace is required and up to 200 characters (the api checks the same).
 const nameSchema = z
   .string()
   .trim()
   .min(1, { error: t('workspaceRename.required') })
   .max(200, { error: t('workspaceRename.max200') });
 
-// The workspace in details.current of a 409 VERSION_CONFLICT.
-function currentOf(conflict: VersionConflict): Workspace | null {
+// The workspace in details.current of a 409 VERSION_CONFLICT, with who changed it (a conflict always says it).
+type CurrentWorkspace = Workspace & Required<Pick<Workspace, 'updatedBy'>>;
+
+function currentOf(conflict: VersionConflict): CurrentWorkspace | null {
   const { id, name } = conflict.current;
   if (typeof id !== 'string' || typeof name !== 'string') return null;
   return { id, name, version: conflict.version, updatedAt: conflict.updatedAt, updatedBy: conflict.updatedBy };
@@ -42,7 +44,7 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
   const [version, setVersion] = useState(workspace.version);
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<Workspace | null>(null);
+  const [conflict, setConflict] = useState<CurrentWorkspace | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
 
@@ -68,7 +70,7 @@ export function WorkspaceRenameForm({ workspace }: WorkspaceRenameFormProps) {
       setName(saved.name);
       setVersion(saved.version);
       show(saved);
-      // The toast „Записано“ at the bottom; the user stays on „Кантора“.
+      // The toast „Записано“ at the bottom; the user stays on „Пространството“.
       toast(t('workspaceRename.saved'));
     } catch (error) {
       const theirs = versionConflictOf(error);

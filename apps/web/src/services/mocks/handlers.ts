@@ -7,7 +7,7 @@ import { issuedInvoicesHandlers } from './issued-invoices.mocks';
 import { productsHandlers } from './products';
 import { registryHandlers } from './registry.mocks';
 import { sequencesHandlers } from './sequences.mocks';
-import { teamHandlers } from './team.mocks';
+import { peopleHandlers } from './people.mocks';
 import { vatTreatmentsHandlers } from './vat-treatments.mocks';
 import { workspacesHandlers } from './workspaces.mocks';
 
@@ -24,7 +24,7 @@ export const handlersByResource: Readonly<Record<string, readonly HttpHandler[]>
   counterparties: counterpartiesHandlers,
   registry: registryHandlers,
   workspaces: workspacesHandlers,
-  team: teamHandlers,
+  people: peopleHandlers,
   companies: companiesHandlers,
   'issued-invoices': issuedInvoicesHandlers,
 };
