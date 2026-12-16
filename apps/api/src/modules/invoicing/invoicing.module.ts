@@ -4,10 +4,12 @@ import { WorkspacesModule } from '../workspaces/index.js';
 import { InvoicingJobs } from './invoicing.jobs.js';
 import { IssuedInvoicesController } from './issued-invoices.controller.js';
 import { IssuedInvoicesService } from './issued-invoices.service.js';
+import { SalesDocumentsController } from './sales-documents.controller.js';
+import { SalesDocumentsService } from './sales-documents.service.js';
 
 @Module({
   imports: [WorkspacesModule, DocumentsModule],
-  controllers: [IssuedInvoicesController],
-  providers: [IssuedInvoicesService, InvoicingJobs],
+  controllers: [SalesDocumentsController, IssuedInvoicesController],
+  providers: [IssuedInvoicesService, SalesDocumentsService, InvoicingJobs],
 })
 export class InvoicingModule {}

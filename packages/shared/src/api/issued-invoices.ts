@@ -1,13 +1,10 @@
 import { z } from 'zod';
-import { ISSUED_DOCUMENT_STATUSES, UNITS, type UnitCode } from '../enums.ts';
+import { DOCUMENT_KINDS, ISSUED_DOCUMENT_STATUSES, SALES_DOCUMENT_STATES, UNITS, type UnitCode } from '../enums.ts';
 import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import {
   REQUIRED_FIELD_MESSAGE,
-  amountTotalsSchema,
   centsSchema,
   companyParamsSchema,
-  listQuerySchema,
-  listWithTotalsOf,
   localDateSchema,
   momentSchema,
   periodSchema,
@@ -26,7 +23,6 @@ import type { ApiRoute } from './route.ts';
 export const INVOICE_CURRENCY = 'EUR';
 export const INVOICE_NOTE_MAX_LENGTH = 500;
 export const INVOICE_LINE_DESCRIPTION_MAX_LENGTH = 300;
-export const ISSUED_INVOICES_PAGE_SIZE = 100;
 export const MAX_DOCUMENT_LINES = 200;
 
 // The texts of the errors and of the warning.
@@ -270,10 +266,13 @@ export const issuedInvoiceLineSchema = issuedInvoiceLineInputSchema.extend({
 });
 export type IssuedInvoiceLine = z.infer<typeof issuedInvoiceLineSchema>;
 
-// An invoice in an answer.
+// A sales document in an answer: of the routes of the draft here and of the sales documents (sales-documents.ts).
 export const issuedInvoiceSchema = z.object({
   id: uuidSchema,
+  kind: z.enum(DOCUMENT_KINDS),
   status: z.enum(ISSUED_DOCUMENT_STATUSES),
+  // What the register says about it on the day of the answer: the status, and for an issued one the payment.
+  state: z.enum(SALES_DOCUMENT_STATES),
   number: sequenceNumberSchema,
   // The draft is the first document of an empty sequence, still at the first number: a company that issued in another
   // program changes it to its next number. False for every other document.
@@ -284,6 +283,10 @@ export const issuedInvoiceSchema = z.object({
   issueDate: localDateSchema,
   taxEventDate: localDateSchema,
   dueDate: localDateSchema.nullable(),
+  // The day the document was marked paid; null for an unpaid one.
+  paidOn: localDateSchema.nullable(),
+  // Why a void document is void; null for every other one.
+  voidReason: z.string().nullable(),
   currency: z.literal(INVOICE_CURRENCY),
   bankAccountId: uuidSchema.nullable(),
   note: z.string().nullable(),
@@ -299,31 +302,6 @@ export const issuedInvoiceSchema = z.object({
 });
 export type IssuedInvoice = z.infer<typeof issuedInvoiceSchema>;
 
-// A row of the list „Продажби“.
-export const issuedInvoiceListItemSchema = z.object({
-  id: uuidSchema,
-  status: z.enum(ISSUED_DOCUMENT_STATUSES),
-  number: sequenceNumberSchema,
-  issueDate: localDateSchema,
-  counterpartyName: z.string().nullable(),
-  counterpartyVatNumber: z.string().nullable(),
-  netCents: centsSchema,
-  vatCents: centsSchema,
-  grossCents: centsSchema,
-});
-export type IssuedInvoiceListItem = z.infer<typeof issuedInvoiceListItemSchema>;
-
-// The query of the list: by status, by a text in the number or in the name of the counterparty, by the date of issue
-// from and to. Pages of 100: the drafts first, the newest first, then the issued ones by number, the largest first.
-// `totals` are the sums of the issued invoices of the whole filter („Общо“).
-export const issuedInvoicesQuerySchema = listQuerySchema.extend({
-  status: z.enum(ISSUED_DOCUMENT_STATUSES).optional(),
-  q: z.string().trim().max(200).optional(),
-  from: localDateSchema.optional(),
-  to: localDateSchema.optional(),
-});
-export type IssuedInvoicesQuery = z.infer<typeof issuedInvoicesQuerySchema>;
-
 export const issuedInvoiceParamsSchema = companyParamsSchema.extend({ invoiceId: uuidSchema });
 
 // The PDF of an issued invoice, made at the click from the snapshots of the invoice: the name of the
@@ -335,19 +313,6 @@ export const issuedInvoicePdfSchema = z.object({
 export type IssuedInvoicePdf = z.infer<typeof issuedInvoicePdfSchema>;
 
 const INVOICES = '/companies/{companyId}/issued-invoices';
-
-export const listIssuedInvoices = {
-  name: 'listIssuedInvoices',
-  method: 'GET',
-  path: INVOICES,
-  module: 'invoicing',
-  access: 'read',
-  idempotencyKey: false,
-  params: companyParamsSchema,
-  query: issuedInvoicesQuerySchema,
-  response: listWithTotalsOf(issuedInvoiceListItemSchema, amountTotalsSchema),
-  errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
-} as const satisfies ApiRoute;
 
 export const createIssuedInvoice = {
   name: 'createIssuedInvoice',
@@ -375,18 +340,6 @@ export const previewIssuedInvoice = {
   response: invoicePreviewSchema,
   status: 200,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
-} as const satisfies ApiRoute;
-
-export const getIssuedInvoice = {
-  name: 'getIssuedInvoice',
-  method: 'GET',
-  path: `${INVOICES}/{invoiceId}`,
-  module: 'invoicing',
-  access: 'read',
-  idempotencyKey: false,
-  params: issuedInvoiceParamsSchema,
-  response: issuedInvoiceSchema,
-  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND'],
 } as const satisfies ApiRoute;
 
 export const updateIssuedInvoice = {

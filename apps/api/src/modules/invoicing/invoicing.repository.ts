@@ -32,3 +32,24 @@ export async function insertIssuedNumber(
     [issued.id, issued.at, tx.userId, tx.companyId, issued.kind, issued.number, issued.documentId],
   );
 }
+
+// A number made void without ever being issued, with the void invoice that fills its gap (ADR-0001): the reason, who
+// and when. The row of the sequence is made when the company has issued nothing yet.
+export async function insertVoidedNumber(
+  tx: CompanyTx,
+  voided: { id: string; sequenceId: string; kind: SequenceKind; number: string; documentId: string; reason: string; at: Date },
+): Promise<void> {
+  await tx.query(
+    `insert into app.number_sequences (id, created_at, created_by, company_id, kind)
+     values ($1, $2, $3, $4, $5)
+     on conflict (company_id, kind) do nothing`,
+    [voided.sequenceId, voided.at, tx.userId, tx.companyId, voided.kind],
+  );
+  await tx.query(
+    `insert into app.issued_numbers
+       (id, created_at, created_by, company_id, sequence_id, number, document_id, origin, status, void_reason, voided_by, voided_at)
+     select $1, $2, $3, s.company_id, s.id, $6::bigint, $7, 'platform', 'void', $8, $3, $2
+       from app.number_sequences s where s.company_id = $4 and s.kind = $5`,
+    [voided.id, voided.at, tx.userId, tx.companyId, voided.kind, voided.number, voided.documentId, voided.reason],
+  );
+}

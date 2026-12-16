@@ -13,6 +13,8 @@ export interface IssuedDraft extends Omit<repository.DraftFields, 'docTypeCode'>
 
 export type IssuedMark = Omit<repository.IssuedFields, 'at'>;
 
+export type VoidedNumber = Omit<repository.VoidedNumberFields, 'id' | 'at' | 'docTypeCode'>;
+
 // The documents a company issues: the only writer of `documents`, `document_lines` and `document_vat_totals`
 // (ADR-0004). Module invoicing decides what is written (the checks, the sums, the number); every method works in the
 // transaction of its caller, so a draft, its lines, its number and its job are one change.
@@ -45,6 +47,21 @@ export class IssuedDocumentsService {
   // `version` any more.
   async markIssued(tx: CompanyTx, issued: IssuedMark): Promise<boolean> {
     return repository.markIssued(tx, { ...issued, at: this.clock.now() });
+  }
+
+  // „Платена“ and „Неплатена“: the day an issued document was paid, or none; false when the company has no such
+  // issued document.
+  async setPayment(tx: CompanyTx, id: string, paidOn: string | null): Promise<boolean> {
+    return repository.setPaidOn(tx, id, paidOn, this.clock.now());
+  }
+
+  // The void invoice that fills a gap of the sequence, as the rule of the numbering gives it; its id.
+  async createVoidedNumber(tx: CompanyTx, document: VoidedNumber): Promise<string> {
+    const at = this.clock.now();
+    const id = uuidV7(at.getTime());
+    const docTypeCode = (await findDocumentKind(tx, document.kind, document.issueDate))?.napDocTypeCode ?? null;
+    await repository.insertVoidedNumber(tx, { ...document, id, at, docTypeCode });
+    return id;
   }
 
   // The PDF of an issued document, written by its job; false when the document has one already.

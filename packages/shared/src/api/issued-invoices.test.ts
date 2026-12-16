@@ -123,13 +123,11 @@ describe('the answer for the PDF', () => {
 });
 
 describe('the routes of the issued invoices are in the registry', () => {
-  test('the seven routes, the preview before the route of one invoice', () => {
+  test('the five routes of the draft, the preview before the route of one invoice', () => {
     const own = routes.filter((r) => r.path.startsWith('/companies/{companyId}/issued-invoices')).map((r) => `${r.method} ${r.path}`);
     expect(own).toEqual([
-      'GET /companies/{companyId}/issued-invoices',
       'POST /companies/{companyId}/issued-invoices',
       'POST /companies/{companyId}/issued-invoices/preview',
-      'GET /companies/{companyId}/issued-invoices/{invoiceId}',
       'PATCH /companies/{companyId}/issued-invoices/{invoiceId}',
       'POST /companies/{companyId}/issued-invoices/{invoiceId}/issue',
       'GET /companies/{companyId}/issued-invoices/{invoiceId}/pdf',

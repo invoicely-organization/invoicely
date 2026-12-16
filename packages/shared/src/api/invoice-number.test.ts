@@ -7,7 +7,6 @@ import { ERROR_CODES } from './errors.ts';
 import {
   invoiceWarningSchema,
   issueInvoice,
-  issuedInvoiceListItemSchema,
   issuedInvoiceSchema,
   saveIssuedInvoiceSchema,
   updateIssuedInvoiceSchema,
@@ -31,7 +30,11 @@ const ID = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f1a';
 const DRAFT = {
   ...INVOICE,
   id: ID,
+  kind: 'invoice',
   status: 'draft',
+  state: 'draft',
+  paidOn: null,
+  voidReason: null,
   number: '0000000001',
   startsSequence: true,
   counterparty: null,
@@ -74,12 +77,6 @@ describe('the number in an answer', () => {
     expect(issuedInvoiceSchema.safeParse({ ...DRAFT, number: null }).success).toBe(false);
     expect(issuedInvoiceSchema.safeParse({ ...DRAFT, number: '1' }).success).toBe(false);
     expect(issuedInvoiceSchema.safeParse({ ...DRAFT, startsSequence: undefined }).success).toBe(false);
-  });
-
-  test('a row of the list has its number, a draft too', () => {
-    const row = { id: ID, status: 'draft', number: '0000000031', issueDate: '2026-11-30', counterpartyName: null, counterpartyVatNumber: null, netCents: 0, vatCents: 0, grossCents: 0 };
-    expect(issuedInvoiceListItemSchema.safeParse(row).success).toBe(true);
-    expect(issuedInvoiceListItemSchema.safeParse({ ...row, number: null }).success).toBe(false);
   });
 
   test('a number that fills a gap comes with a warning', () => {
