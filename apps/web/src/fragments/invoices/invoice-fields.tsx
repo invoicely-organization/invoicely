@@ -340,7 +340,7 @@ function InvoiceLine({ companyId, index, line, treatments, errors, netCents, onC
         <UnitSelect
           value={line.unitCode}
           onChange={(unitCode) => onChange({ unitCode })}
-          className="md:px-2 md:[&_svg]:hidden"
+          compact
         />
       </FormField>
       <div className="md:col-span-2">

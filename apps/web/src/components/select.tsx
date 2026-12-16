@@ -19,20 +19,26 @@ function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) 
 // по ДДС“) with „…“ in a narrow field, instead of the field widening the page.
 const CUT_VALUE = '*:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate';
 
-function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+interface SelectTriggerProps extends React.ComponentProps<typeof SelectPrimitive.Trigger> {
+  /** For a column too narrow for the arrow (the unit in a line of the invoice): from md up, no arrow, less padding. */
+  readonly compact?: boolean | undefined;
+}
+
+function SelectTrigger({ className, children, compact = false, ...props }: SelectTriggerProps) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
         CUT_VALUE,
         'flex h-10 w-full min-w-0 items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-background px-3.5 py-2 text-lg outline-none hover:border-foreground focus-visible:border-foreground focus-visible:ring-2 focus-visible:ring-ring md:text-base disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:hover:border-destructive aria-invalid:focus-visible:border-destructive data-[placeholder]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+        compact && 'md:px-2',
         className,
       )}
       {...props}
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+        <ChevronDownIcon className={cn('size-4 text-muted-foreground', compact && 'md:hidden')} aria-hidden="true" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
