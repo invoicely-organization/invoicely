@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Download, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Button } from '../../components/button';
 import { formatDecimalText } from '../../components/decimal-text';
 import { IconButton } from '../../components/icon-button';
@@ -14,7 +14,6 @@ import { unitShortName } from '../../helpers/units';
 import { t } from '../../i18n/t';
 import { DOCUMENT_REASON_MAX_LENGTH } from '@invoicely/shared';
 import {
-  useDownloadPdf,
   useDraftFrom,
   useSalesDocument,
   useSetPayment,
@@ -23,6 +22,8 @@ import {
   type SalesDocument,
   type SalesDocumentLink,
 } from '../../services/sales-documents';
+import { DocumentDownloads } from './document-downloads';
+import { ShowDocument } from './document-sheet';
 import { DraftForm } from './draft-form';
 import { Totals } from './invoice-fields';
 import { salesKindName, salesStateBadge } from './invoice-values';
@@ -38,8 +39,8 @@ interface SalesDocumentPanelProps {
 
 // The panel of a sales document beside the register (on a narrow screen in its place). A draft is changed right here
 // (draft-form.tsx) and keeps itself; an issued or a void document shows what it is, its state, the two dates, how it
-// is paid, the counterparty as it was at the issuing, the lines and the sums, with „Платена“ or „Неплатена“ and the
-// PDF, and nothing of it is changed. From an issued one: „КИ“ and „ДИ“ (an invoice), „Фактура по нея“ (a proforma)
+// is paid, the counterparty as it was at the issuing, the lines and the sums, with „Платена“ or „Неплатена“, the
+// downloads and „Покажи документа“ (its sheet, as the counterparty gets it), and nothing of it is changed. From an issued one: „КИ“ and „ДИ“ (an invoice), „Фактура по нея“ (a proforma)
 // and „Анулирай“ with its reason; from a void one „Нов документ на негово място“. Above, what the document is tied
 // to; under the sums „Свързани“: the documents tied to it, each opened from there. A document of another company and one that does not exist are the same answer
 // of the api.
@@ -184,7 +185,7 @@ function Summary({ companyId, document, onOpen }: { readonly companyId: string; 
           <Button size="sm" variant={paid ? 'secondary' : 'default'} disabled={payment.isPending} aria-busy={payment.isPending} onClick={() => setPaid(!paid)}>
             {t(paid ? 'sales.markUnpaid' : 'sales.markPaid')}
           </Button>
-          <PdfButton companyId={companyId} documentId={document.id} />
+          <DocumentDownloads companyId={companyId} document={document} />
           {document.kind === 'invoice' && (
             <>
               <Button size="sm" variant="outline" aria-label={t('sales.action.creditNoteLabel')} disabled={making} onClick={() => make('credit_note')}>
@@ -208,6 +209,7 @@ function Summary({ companyId, document, onOpen }: { readonly companyId: string; 
       {issued && voiding && <VoidForm companyId={companyId} document={document} onDone={() => setVoiding(false)} />}
       {document.status === 'void' && !document.fillsGap && (
         <div className="flex flex-wrap gap-2">
+          <DocumentDownloads companyId={companyId} document={document} />
           <Button size="sm" variant="outline" disabled={making} aria-busy={making} onClick={() => make('replacement')}>
             {t('sales.action.replacement')}
           </Button>
@@ -257,6 +259,7 @@ function Summary({ companyId, document, onOpen }: { readonly companyId: string; 
       {document.voidReason !== null && <p className="text-sm text-muted-foreground wrap-break-word">{t('sales.panel.voidReason', { reason: document.voidReason })}</p>}
       {document.note !== null && <p className="text-sm whitespace-pre-line wrap-break-word">{document.note}</p>}
       {document.related.length > 0 && <Related documents={document.related} onOpen={onOpen} />}
+      {!document.fillsGap && <ShowDocument companyId={companyId} document={document} title={titleOf(document)} />}
     </>
   );
 }
@@ -326,24 +329,5 @@ function VoidForm({ companyId, document, onDone }: { readonly companyId: string;
         </Button>
       </div>
     </div>
-  );
-}
-
-// „Свали PDF“ of an issued document: a click makes the file and saves it; when it fails, a line under the buttons
-// says so and the button stays for another try.
-function PdfButton({ companyId, documentId }: { readonly companyId: string; readonly documentId: string }) {
-  const download = useDownloadPdf(companyId, documentId);
-  return (
-    <>
-      <Button type="button" size="sm" variant="outline" disabled={download.isPending} aria-busy={download.isPending} onClick={() => download.mutate()}>
-        <Download aria-hidden="true" />
-        {t('invoices.downloadPdf')}
-      </Button>
-      {download.isError && (
-        <p role="alert" className="w-full text-sm text-destructive">
-          {t('invoices.pdfFailed')}
-        </p>
-      )}
-    </>
   );
 }

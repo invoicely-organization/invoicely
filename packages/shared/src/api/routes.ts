@@ -28,6 +28,7 @@ import {
   voidSalesDocument,
   voidSalesNumber,
 } from './sales-documents.ts';
+import { getSalesDocumentSheet, getVoidingProtocolPdf } from './sales-document-sheet.ts';
 import {
   acceptInvitation,
   cancelInvitation,
@@ -100,6 +101,9 @@ export const routes: readonly ApiRoute[] = [
   issueSalesDocument,
   setSalesDocumentPayment,
   getSalesDocumentPdf,
+  // „Покажи документа“ and the protocol of the voiding of a void document.
+  getSalesDocumentSheet,
+  getVoidingProtocolPdf,
   // „Анулирай“, and the drafts made from another document: a note to an invoice, an invoice by a proforma, a new
   // document in the place of a void one.
   voidSalesDocument,

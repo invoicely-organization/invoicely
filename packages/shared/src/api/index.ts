@@ -16,6 +16,7 @@ export * from './registry.ts';
 export * from './route.ts';
 export * from './owed.ts';
 export * from './sales-documents.ts';
+export * from './sales-document-sheet.ts';
 export * from './team.ts';
 export * from './transliteration.ts';
 export * from './workspaces.ts';

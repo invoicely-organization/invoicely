@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type DocumentAction, type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, decide } from '@invoicely/domain/document';
 import { startsSequence, voidNumber } from '@invoicely/domain/numbering';
+import { type SheetLink, documentSheet, protocolRefusal, voidingProtocol } from '@invoicely/domain/sheet';
 import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
 import { isVatRegisteredOn } from '@invoicely/domain/vat';
 import {
@@ -9,6 +10,7 @@ import {
   type CreateSalesDocument,
   type Currency,
   type DocumentKind,
+  type DocumentSheet,
   ERROR_STATUS,
   EURO,
   type FieldError,
@@ -36,6 +38,7 @@ import {
   VALIDATION_FAILED_MESSAGE,
   type VoidNumber,
   type VoidSalesDocument,
+  type VoidingProtocolPdf,
   counterpartyTypeOf,
 } from '@invoicely/shared';
 import { z } from 'zod';
@@ -51,8 +54,8 @@ import { counterpartiesQueries } from '../counterparties/index.js';
 import { DocumentsService, type IssuedDocument, type IssuedDraft, IssuedDocumentsService, documentsQueries } from '../documents/index.js';
 import { FilesService } from '../files/index.js';
 import { FxService } from '../fx/index.js';
-import { type InvoicePdfData, renderInvoicePdf } from './invoice-pdf.js';
-import { type IssuerSnapshot, invoicePdfDataOf, issuerOf, issuerSnapshotSchema, partyOf, partySnapshotSchema } from './invoice-snapshots.js';
+import { type PdfFileInfo, renderDocumentPdf, renderVoidingProtocolPdf } from './document-pdf.js';
+import { type IssuerSnapshot, issuerOf, issuerSnapshotSchema, partyOf, partySnapshotSchema, sheetDocumentOf } from './invoice-snapshots.js';
 import * as repository from './invoicing.repository.js';
 
 // The two sequences (ADR-0001): the invoices with their notes, the only one with gaps, and the proformas.
@@ -74,9 +77,26 @@ const KINDS_OF: Readonly<Record<SalesDocumentKindFilter, readonly DocumentKind[]
 
 const PDF_MIME = 'application/pdf';
 
-// The name of the PDF of an invoice: „faktura-0000000034.pdf“.
-function pdfFileName(number: string): string {
-  return `faktura-${number}.pdf`;
+// The name of the PDF of a document: „faktura-0000000034.pdf“, „kreditno-izvestie-0000000111.pdf“.
+const PDF_NAME_OF: Partial<Record<DocumentKind, string>> = {
+  invoice: 'faktura',
+  credit_note: 'kreditno-izvestie',
+  debit_note: 'debitno-izvestie',
+  proforma: 'proforma',
+};
+function pdfFileName(document: { readonly kind: DocumentKind; readonly number: string }): string {
+  return `${PDF_NAME_OF[document.kind] ?? 'dokument'}-${document.number}.pdf`;
+}
+
+function notIssued(): AppError {
+  return new AppError({ code: 'NOT_ISSUED', status: 409, message: NOT_ISSUED_MESSAGE });
+}
+
+// What a PDF is drawn from: the sheet of the document and what the file says about itself.
+interface Printed {
+  readonly sheet: DocumentSheet;
+  readonly info: PdfFileInfo;
+  readonly fileName: string;
 }
 
 // The same refusal for a document the company does not have and for one of another company: RLS shows neither.
@@ -164,7 +184,7 @@ function euroOf(
 }
 
 // The sales documents of a company: the register, and one document from „Фактура“ or „Проформа“ through its changes to
-// „Издай“ or „Изтрий“, its payment, its PDF, „Анулирай“, the drafts made from it and „Анулирай номера“. Every decision is a rule of packages/domain (document,
+// „Издай“ or „Изтрий“, its payment, its sheet and its PDF, „Анулирай“ and the protocol of it, the drafts made from it and „Анулирай номера“. Every decision is a rule of packages/domain (document,
 // register, numbering): here the snapshot the rule looks at is read, the rule is asked and its answer is written,
 // through IssuedDocumentsService and DocumentsService (ADR-0004). The rate of a document in another currency is the
 // one module fx gives for its currency and the date of its tax event, whatever its kind. The audit trail of every change is written by the
@@ -388,6 +408,8 @@ export class SalesDocumentsService {
         if (!answer.ok) throw refused(answer);
         if (!(await this.documents.markVoid(tx, id, answer.voidReason))) throw notFound();
         await repository.voidIssuedNumber(tx, { documentId: id, reason: answer.voidReason, at });
+        // The archive copy of the PDF is made again: it now says that the document is void.
+        if (this.files.canStore) await this.jobs.enqueueDocumentPdf(tx, id);
         return this.view(tx, await this.found(tx, id));
       }),
     );
@@ -451,22 +473,52 @@ export class SalesDocumentsService {
     );
   }
 
-  // GET /companies/{companyId}/sales-documents/{documentId}/pdf: the PDF made now from the snapshots of the issued
-  // document, so two downloads carry the same data. It is drawn after the transaction: no row is held while the file
-  // is drawn.
+  // GET /companies/{companyId}/sales-documents/{documentId}/sheet: „Покажи документа“, the sheet of an issued or a
+  // void document as the rule of packages/domain (sheet) gives it. The PDF is drawn from the same one.
+  async sheet(user: AuthUser, companyId: string, id: string): Promise<DocumentSheet> {
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => (await this.printed(tx, await this.found(tx, id))).sheet);
+  }
+
+  // GET /companies/{companyId}/sales-documents/{documentId}/pdf: the PDF made now from the sheet of the document, so
+  // two downloads carry the same data. It is drawn after the transaction: no row is held while the file is drawn.
   async pdf(user: AuthUser, companyId: string, id: string): Promise<SalesDocumentPdf> {
-    const data = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+    const printed = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => this.printed(tx, await this.found(tx, id)));
+    const bytes = await renderDocumentPdf(printed.sheet, printed.info);
+    return { fileName: printed.fileName, contentBase64: Buffer.from(bytes).toString('base64') };
+  }
+
+  // GET /companies/{companyId}/sales-documents/{documentId}/voiding-protocol: the protocol of the voiding of a void
+  // document (ЗДДС чл. 116, ал. 4) as a PDF, with the documents issued in its place; whether there is one is the rule
+  // of packages/domain (sheet). Its date is the day of „Анулирай“ in Sofia.
+  async voidingProtocol(user: AuthUser, companyId: string, id: string): Promise<VoidingProtocolPdf> {
+    const { protocol, info } = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const document = await this.found(tx, id);
-      if (document.issuedAt === null) throw new AppError({ code: 'NOT_ISSUED', status: 409, message: NOT_ISSUED_MESSAGE });
-      return this.pdfDataOf(tx, document);
+      const refusal = protocolRefusal({ status: statusOf(document.status), fillsGap: document.issuedAt === null });
+      if (refusal !== null) throw new AppError({ code: refusal.code, status: ERROR_STATUS[refusal.code], message: refusal.message });
+      const { voidedAt, voidReason } = document;
+      if (voidedAt === null || voidReason === null) throw new Error('a void document without the moment and the reason of its voiding');
+      const issuer = issuerOf(issuerSnapshotSchema.parse(document.issuerSnapshot));
+      const replacements = (await documentsQueries.documentsPointingTo(tx, id)).filter((other) => other.relation === 'replaces' && statusOf(other.status) === 'issued');
+      const made = voidingProtocol({
+        kind: document.kind,
+        number: document.number,
+        issueDate: document.issueDate,
+        voidReason,
+        voidedOn: sofiaDate(voidedAt),
+        issuer,
+        recipient: partyOf(partySnapshotSchema.parse(document.counterpartySnapshot)),
+        replacements: replacements.map((other) => ({ kind: other.kind, number: other.number, issueDate: other.issueDate })),
+      });
+      return { protocol: made, info: { title: `${made.title} ${document.number}`, author: issuer.name, createdAt: voidedAt } };
     });
-    const bytes = await renderInvoicePdf(data);
-    return { fileName: pdfFileName(data.number), contentBase64: Buffer.from(bytes).toString('base64') };
+    const bytes = await renderVoidingProtocolPdf(protocol, info);
+    return { fileName: `protokol-za-anulirane-${info.title.slice(-10)}.pdf`, contentBase64: Buffer.from(bytes).toString('base64') };
   }
 
   // The job invoicing.pdf: the archive copy of the PDF of an issued document in Storage (the copy is an archive, the
   // numbering is checked by issued_numbers). A second run for the same document finds the file and does nothing; an
-  // api without Storage keeps nothing and does not fail the job.
+  // api without Storage keeps nothing and does not fail the job. „Анулирай“ lets the copy go and sends the job again,
+  // so the copy kept is the one that says the document is void.
   async makePdf({ companyId, documentId }: DocumentPdfData): Promise<void> {
     if (!this.files.canStore) return;
     await this.db.withSystemCompanyTx(companyId, async (tx) => {
@@ -475,20 +527,39 @@ export class SalesDocumentsService {
         throw new Error('invoicing.pdf: the company has no such issued document');
       }
       if (document.pdfFileId !== null) return;
-      const data = await this.pdfDataOf(tx, document);
-      const bytes = await renderInvoicePdf(data);
-      const stored = await this.files.storeForJob(tx, { bytes, mime: PDF_MIME, originalName: pdfFileName(data.number) }, document.issuedById);
+      const printed = await this.printed(tx, document);
+      const bytes = await renderDocumentPdf(printed.sheet, printed.info);
+      const stored = await this.files.storeForJob(tx, { bytes, mime: PDF_MIME, originalName: printed.fileName }, document.issuedById);
       await this.documents.setPdfFile(tx, documentId, stored.id);
     });
   }
 
-  // What the PDF shows: the snapshots of the two sides, the lines and the sums as they were at „Издай“.
-  private async pdfDataOf(tx: CompanyTx | SystemCompanyTx, document: IssuedDocument): Promise<InvoicePdfData> {
+  // What is printed of an issued or a void document: its sheet, made from the snapshots of the two sides, the lines and
+  // the sums as they were at „Издай“, and the documents it names. A draft and a void number that fills a gap have
+  // none: 409 NOT_ISSUED. The file is dated at „Издай“, of a void document at „Анулирай“.
+  private async printed(tx: CompanyTx | SystemCompanyTx, document: IssuedDocument): Promise<Printed> {
     const { issuedAt } = document;
-    if (issuedAt === null) throw new Error('the PDF of a document that is not issued');
+    if (issuedAt === null) throw notIssued();
     const lines = document.lines.map((line) => ({ ...line, unitPrice: line.unitPrice ?? '0' }));
     const euro = euroOf(document.currency, document.fxRate === null || document.fxRateDate === null ? null : { rate: document.fxRate, date: document.fxRateDate }, document);
-    return invoicePdfDataOf({ ...document, lines, issuedAt, euro }, await this.vatBreakdown(tx, document.vatTotals));
+    const named = await documentsQueries.linkedDocuments(
+      tx,
+      [document.correctsDocumentId, document.basedOnDocumentId].filter((id) => id !== null),
+    );
+    const linkTo = (id: string | null): SheetLink | null => {
+      const other = named.find((one) => one.id === id);
+      return other === undefined ? null : { number: other.number, issueDate: other.issueDate };
+    };
+    const data = sheetDocumentOf({ ...document, lines, euro }, await this.vatBreakdown(tx, document.vatTotals), {
+      corrects: linkTo(document.correctsDocumentId),
+      basedOn: linkTo(document.basedOnDocumentId),
+    });
+    const sheet = documentSheet(data);
+    return {
+      sheet,
+      info: { title: `${sheet.title} ${document.number}`, author: data.issuer.name, createdAt: document.voidedAt ?? issuedAt },
+      fileName: pdfFileName(document),
+    };
   }
 
   private async found(tx: CompanyTx, id: string, lock = false): Promise<IssuedDocument> {

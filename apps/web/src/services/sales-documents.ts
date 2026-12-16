@@ -7,19 +7,22 @@ import {
   createSalesNote,
   deleteSalesDocument,
   getGetSalesDocumentQueryKey,
+  getGetSalesDocumentSheetQueryKey,
   getListSalesDocumentsQueryKey,
   getSalesDocument,
   getSalesDocumentPdf,
+  getVoidingProtocolPdf,
   issueSalesDocument,
   listSalesDocuments,
   setSalesDocumentPayment,
   updateSalesDocument,
   useGetSalesDocument,
+  useGetSalesDocumentSheet,
   voidSalesDocument,
   voidSalesNumber,
 } from './generated';
 import type { UpdateSalesDocumentBody } from './generated/model';
-import type { GetSalesDocument200, ListSalesDocuments200ItemsItem, ListSalesDocuments200MonthsItem, ListSalesDocumentsKind, ListSalesDocumentsState } from './generated/model';
+import type { GetSalesDocument200, GetSalesDocumentSheet200, ListSalesDocuments200ItemsItem, ListSalesDocuments200MonthsItem, ListSalesDocumentsKind, ListSalesDocumentsState } from './generated/model';
 import { refreshOwed } from './counterparties';
 import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
@@ -29,6 +32,8 @@ import { prefetch, queryClient } from './query-client';
 // the generated client. The rows, the months, the sums and what remains before „Издай“ come ready from the api;
 // nothing is worked out here.
 export type SalesDocument = GetSalesDocument200;
+/** The sheet of an issued or a void document: every text that is printed on it, ready. */
+export type DocumentSheet = GetSalesDocumentSheet200;
 export type SalesDocumentLine = SalesDocument['lines'][number];
 export type PaymentMethod = SalesDocument['paymentMethod'];
 /** A draft as a change sends it: the whole draft with the version it was read at. */
@@ -101,6 +106,8 @@ function refreshLinked(cache: QueryClient, companyId: string, document: SalesDoc
  * to it and what the counterparties owe are read again. */
 export function keepSalesDocument(cache: QueryClient, companyId: string, document: SalesDocument): void {
   cache.setQueryData(salesDocumentKeys.one(companyId, document.id), document);
+  // Its sheet is read again: „Анулирай“ changes what it says.
+  void cache.invalidateQueries({ queryKey: getGetSalesDocumentSheetQueryKey(companyId, document.id) });
   refreshLinked(cache, companyId, document);
   void cache.invalidateQueries({ queryKey: salesDocumentKeys.registers(companyId) });
   refreshOwed(cache, companyId);
@@ -189,6 +196,21 @@ export function useDownloadPdf(companyId: string, documentId: string) {
   return useMutation({
     mutationFn: async () => {
       const pdf = await getSalesDocumentPdf(companyId, documentId);
+      saveBlob(blobOfBase64(pdf.contentBase64, 'application/pdf'), pdf.fileName);
+    },
+  });
+}
+
+// „Покажи документа“: the sheet of an issued or a void document, read when it is opened.
+export function useDocumentSheet(companyId: string, documentId: string, open: boolean) {
+  return useGetSalesDocumentSheet(companyId, documentId, { query: { enabled: open, retry: false } });
+}
+
+// „Протокол за анулиране“ of a void document: the server makes the PDF at the click and the browser saves it.
+export function useDownloadProtocol(companyId: string, documentId: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const pdf = await getVoidingProtocolPdf(companyId, documentId);
       saveBlob(blobOfBase64(pdf.contentBase64, 'application/pdf'), pdf.fileName);
     },
   });

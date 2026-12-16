@@ -1,4 +1,5 @@
 import {
+  type DocumentSheet,
   type FieldError,
   EURO,
   NOT_ISSUED_MESSAGE,
@@ -10,7 +11,9 @@ import {
   type SalesDocumentProblem,
   type SalesRegister,
   type UpdateSalesDocument,
+  type VoidingProtocolPdf,
   alreadyIssuedMessage,
+  bgDate,
   createSalesDocumentSchema,
   createSalesNoteSchema,
   fieldErrorsOf,
@@ -47,6 +50,9 @@ const ISSUED_BY = { id: '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c01', name: 'Мари�
 const COUNTERPARTY = { name: 'Клиент Едно ООД', eik: '999000113', vatNumber: 'BG999000113', address: 'ул. Тестова 5, 1000 София', country: 'BG' };
 const ISSUER = { name: 'Фирма А ЕООД', eik: '203456783', vatNumber: 'BG203456783', address: 'ул. Примерна 1, 1000 София', country: 'BG', iban: 'BG21STSA93000012345678', bankName: 'Банка ДСК' };
 // A PDF of one empty page stands for the file the api draws.
+// The name of the file and the title of the sheet of each kind, as the api gives them.
+const PDF_NAME_OF: Readonly<Record<string, string>> = { invoice: 'faktura', credit_note: 'kreditno-izvestie', debit_note: 'debitno-izvestie', proforma: 'proforma' };
+const SHEET_TITLE_OF: Readonly<Record<string, string>> = { invoice: 'ФАКТУРА', credit_note: 'КРЕДИТНО ИЗВЕСТИЕ', debit_note: 'ДЕБИТНО ИЗВЕСТИЕ', proforma: 'ПРОФОРМА ФАКТУРА' };
 const MOCK_PDF_BASE64 = btoa(
   [
     '%PDF-1.4',
@@ -438,7 +444,58 @@ export const salesDocumentsHandlers = [
     if (document === undefined) return notFound();
     if (document.status === 'draft') return errorAnswer(409, 'NOT_ISSUED', NOT_ISSUED_MESSAGE);
     // The file at once, as the api makes it at the click: a PDF of one empty page stands for it.
-    const pdf: SalesDocumentPdf = { fileName: `faktura-${document.number}.pdf`, contentBase64: MOCK_PDF_BASE64 };
+    const pdf: SalesDocumentPdf = { fileName: `${PDF_NAME_OF[document.kind] ?? 'faktura'}-${document.number}.pdf`, contentBase64: MOCK_PDF_BASE64 };
+    return HttpResponse.json(pdf);
+  }),
+
+  // „Покажи документа“: the sheet is the rule of the api (packages/domain: sheet); here a short one stands for it.
+  http.get(`${ONE}/sheet`, ({ params }) => {
+    const path = salesDocumentParamsSchema.safeParse(params);
+    if (!path.success) return wrongParams(path.error);
+    const document = documentsOf(path.data.companyId).get(path.data.documentId);
+    if (document === undefined) return notFound();
+    if (document.status === 'draft' || document.fillsGap) return errorAnswer(409, 'NOT_ISSUED', NOT_ISSUED_MESSAGE);
+    const cents = (value: number): string => (value / 100).toFixed(2).replace('.', ',');
+    const side = (label: string, party: { readonly name: string; readonly address: string | null } | null) => ({
+      label,
+      name: party?.name ?? '',
+      details: party === null || party.address === null ? [] : [`Адрес: ${party.address}`],
+    });
+    const sheet: DocumentSheet = {
+      title: SHEET_TITLE_OF[document.kind] ?? 'ФАКТУРА',
+      copy: document.kind === 'proforma' ? null : 'ОРИГИНАЛ',
+      stamp: document.status === 'void' ? 'АНУЛИРАНА' : null,
+      voidReason: document.voidReason === null ? null : `Причина за анулиране: ${document.voidReason}`,
+      link: document.corrects === null ? null : `Към фактура № ${document.corrects.number} от ${bgDate(document.corrects.issueDate)}`,
+      facts: [
+        { label: 'Номер', value: document.number },
+        { label: 'Дата на издаване', value: bgDate(document.issueDate) },
+      ],
+      supplier: side('Доставчик', document.issuer),
+      recipient: side('Получател', document.counterparty),
+      columns: ['№', 'Описание', 'Мярка', 'Количество', 'Ед. цена', 'ДДС', 'Стойност'].map((title, index) => ({ title, align: index < 2 ? 'left' : 'right' })),
+      rows: document.lines.map((line, index) => [String(index + 1), line.description, line.unitCode, line.quantity, line.unitPrice ?? '', '20%', cents(line.netCents)]),
+      sums: [
+        { label: 'Общо ДДС', value: cents(document.totals.vatCents), strong: false },
+        { label: 'Сума за плащане', value: `${cents(document.totals.grossCents)} ${document.currency}`, strong: true },
+      ],
+      grounds: [],
+      remarks: [],
+      reason: document.reason === null ? null : `Основание: ${document.reason}`,
+      note: document.note,
+      issuedBy: null,
+    };
+    return HttpResponse.json(sheet);
+  }),
+
+  http.get(`${ONE}/voiding-protocol`, ({ params }) => {
+    const path = salesDocumentParamsSchema.safeParse(params);
+    if (!path.success) return wrongParams(path.error);
+    const document = documentsOf(path.data.companyId).get(path.data.documentId);
+    if (document === undefined) return notFound();
+    if (document.status !== 'void') return errorAnswer(422, 'NOT_VOID', 'Протокол за анулиране има само анулиран документ');
+    if (document.fillsGap) return errorAnswer(422, 'FILLS_GAP', 'Този документ запълва пропуск в номерацията: с номера му нищо не е издавано и протокол няма');
+    const pdf: VoidingProtocolPdf = { fileName: `protokol-za-anulirane-${document.number}.pdf`, contentBase64: MOCK_PDF_BASE64 };
     return HttpResponse.json(pdf);
   }),
 ];

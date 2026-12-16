@@ -34,9 +34,11 @@ declare module 'pdfkit' {
     lineWidth(width: number): this;
     text(text: string, x: number, y: number, options?: TextOptions): this;
     heightOfString(text: string, options?: TextOptions): number;
+    widthOfString(text: string, options?: TextOptions): number;
     addPage(): this;
     moveTo(x: number, y: number): this;
     lineTo(x: number, y: number): this;
+    rect(x: number, y: number, width: number, height: number): this;
     stroke(): this;
     on(event: 'data', listener: (chunk: Buffer) => void): this;
     on(event: 'end', listener: () => void): this;

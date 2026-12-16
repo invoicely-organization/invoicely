@@ -10,7 +10,8 @@
     "./numbering": "./src/numbering/index.ts",
     "./register": "./src/register/index.ts",
     "./document": "./src/document/index.ts",
-    "./fx": "./src/fx/index.ts"
+    "./fx": "./src/fx/index.ts",
+    "./sheet": "./src/sheet/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"
