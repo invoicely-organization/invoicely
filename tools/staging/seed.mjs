@@ -12,8 +12,8 @@
 //     prototype (invoice-store.ts) that the product can make today: the proformas 0000000020 and 0000000021, the
 //     invoices 0000000101 (by the proforma 0000000020) to 0000000110 without 0000000108, which is a gap, some paid,
 //     some unpaid, some overdue, 0000000106 void, the credit note 0000000111 to 0000000101, and a draft. „Дими Консулт
-//     ООД“ stays empty. What differs from the prototype, until the product can do it: 0000000104 and the draft are in
-//     euro, not in dollars; a paid document is paid on the day of the seed, because „Платена“ is always today.
+//     ООД“ stays empty. 0000000104 and the draft are in dollars. What differs from the prototype, until the product can
+//     do it: a paid document is paid on the day of the seed, because „Платена“ is always today.
 //
 // It goes through the product, as the people would: a login to Supabase Auth, GET /api/v1/me (the first one creates the
 // user and his own workspace), the companies, the invitations, and each invitation accepted with the login of the
@@ -385,6 +385,8 @@ async function ensureSales(person, companyId) {
       reason: invoice.reason ?? null,
       lines,
       number,
+      // A number that fills a gap is taken at once: the seed is the person who saw the warning.
+      fillGap: true,
     };
   }
   // The proformas and the invoices have each their own numbers (ADR-0001): a document of the register by its sequence

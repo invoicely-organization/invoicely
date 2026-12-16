@@ -5483,6 +5483,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -5898,6 +5901,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",
@@ -6511,6 +6515,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -6926,6 +6933,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",
@@ -7514,6 +7522,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -7929,6 +7940,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",
@@ -8244,6 +8256,10 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "fillGap": {
+                    "default": false,
+                    "type": "boolean"
                   },
                   "version": {
                     "type": "integer",
@@ -8890,6 +8906,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -9305,6 +9324,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",
@@ -9925,6 +9945,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -10340,6 +10363,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",
@@ -10980,6 +11004,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -11395,6 +11422,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",
@@ -12028,6 +12056,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -12443,6 +12474,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",
@@ -13222,6 +13254,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -13637,6 +13672,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",
@@ -13709,7 +13745,7 @@
             }
           },
           "422": {
-            "description": "NOT_VOID, FILLS_GAP",
+            "description": "NOT_VOID, FILLS_GAP, ALREADY_REPLACED",
             "content": {
               "application/json": {
                 "schema": {
@@ -14733,6 +14769,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -15148,6 +15187,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",
@@ -15918,6 +15958,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "replaceable": {
+                      "type": "boolean"
+                    },
                     "currency": {
                       "type": "string",
                       "enum": [
@@ -16333,6 +16376,7 @@
                     "basedOn",
                     "replaces",
                     "related",
+                    "replaceable",
                     "currency",
                     "paymentMethod",
                     "orderReference",

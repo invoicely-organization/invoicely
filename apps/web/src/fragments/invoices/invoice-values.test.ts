@@ -52,6 +52,7 @@ describe('a draft in the panel', () => {
     expect(changeOf(valuesOf(DRAFT), DRAFT, null)).toEqual({
       counterpartyId: null,
       number: null,
+      fillGap: false,
       issueDate: '2026-12-16',
       taxEventDate: '2026-12-16',
       dueDate: '2026-12-30',
@@ -91,6 +92,13 @@ describe('a draft in the panel', () => {
     const values = { ...valuesOf(DRAFT), number: '0000004311' };
     expect(changeOf(values, DRAFT, null).number).toBe('0000004311');
     expect(changeOf(values, DRAFT, '0000004311').number).toBeNull();
+  });
+
+  test('a number that fills a gap is sent as confirmed only after the person takes that very number', () => {
+    const values = { ...valuesOf(DRAFT), number: '0000000108' };
+    expect(changeOf(values, DRAFT, null)).toMatchObject({ number: '0000000108', fillGap: false });
+    expect(changeOf(values, DRAFT, null, '0000000108')).toMatchObject({ number: '0000000108', fillGap: true });
+    expect(changeOf(values, DRAFT, null, '0000000107')).toMatchObject({ number: '0000000108', fillGap: false });
   });
 
   test('an empty quantity is sent as 0 and an empty price as none, so „Остава“ names them; an emptied date stays the saved one', () => {

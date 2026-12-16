@@ -49,7 +49,7 @@ const INVOICE: UblDocument = {
   netCents: 297,
   vatCents: 59,
   grossCents: 356,
-  vatEurCents: null,
+  vatEurCents: 59,
 };
 
 // 2 400,00 € of services for a company of the EU: no VAT, the recipient charges it.

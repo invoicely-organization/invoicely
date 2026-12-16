@@ -21,7 +21,7 @@ import {
   issuerDataMissingMessage,
   lateInvoiceMessage,
 } from '@invoicely/shared';
-import { type NumberWarning, changeNumber, issueDateRefusal, nextNumber } from '../numbering/index.ts';
+import { type NumberWarning, type SequenceNumber, changeNumber, issueDateRefusal, nextNumber, sequenceOf } from '../numbering/index.ts';
 import {
   type CounterpartyTreatment,
   type EuroTotals,
@@ -107,12 +107,11 @@ export interface DocumentTreatment extends CounterpartyTreatment {
   readonly rateBp: number | null;
 }
 
-/** Another document of the sequence of the document: its number, its date and whether it is issued (a draft is not). */
-export interface TakenNumber {
-  readonly number: string;
-  readonly issueDate: string | null;
-  readonly issued: boolean;
-}
+/**
+ * Another document of the sequence of the document: its number, its date and whether it was issued (a draft and a
+ * void number that fills a gap were not).
+ */
+export type TakenNumber = SequenceNumber;
 
 /** What of a counterparty the rule reads; the snapshot of an issued document keeps the whole record it was given. */
 export interface SnapshotCounterparty extends RecipientInvoiceData {
@@ -150,6 +149,8 @@ export interface DocumentSnapshot<C extends SnapshotCounterparty = SnapshotCount
   readonly corrected: LinkedDocument | null;
   /** The notes to the document, the drafts too. */
   readonly notes: readonly LinkedDocument[];
+  /** The documents made in the place of the document („Нов документ на негово място“), the drafts and the void ones too. */
+  readonly replacements: readonly LinkedDocument[];
   readonly today: string;
 }
 
@@ -161,8 +162,11 @@ export interface DraftChange extends Omit<DraftFields, 'kind' | 'number' | 'corr
 export type DocumentAction<C extends SnapshotCounterparty = SnapshotCounterparty> =
   /** „Фактура“: a new draft of this kind, paid to this bank account of the company. */
   | { readonly type: 'newDraft'; readonly kind: DocumentKind; readonly bankAccountId: string | null }
-  /** The draft as it is typed now, with the counterparty it names as it is now; the snapshot holds the one before. */
-  | { readonly type: 'change'; readonly fields: DraftChange; readonly counterparty: C | null }
+  /**
+   * The draft as it is typed now, with the counterparty it names as it is now; the snapshot holds the one before.
+   * `fillGap` says the person saw that the number sent is a gap of the sequence and takes it.
+   */
+  | { readonly type: 'change'; readonly fields: DraftChange; readonly counterparty: C | null; readonly fillGap?: boolean }
   /** „Остава: …“. */
   | { readonly type: 'remaining' }
   | { readonly type: 'issue' }
@@ -193,7 +197,8 @@ export type RefusalCode = 'NOT_FOUND' | 'ALREADY_ISSUED' | 'VALIDATION_FAILED' |
   | 'NOT_A_PROFORMA'
   | 'HAS_ISSUED_NOTE'
   | 'NOT_VOID'
-  | 'FILLS_GAP';
+  | 'FILLS_GAP'
+  | 'ALREADY_REPLACED';
 export interface Refusal {
   readonly ok: false;
   readonly code: RefusalCode;
@@ -248,7 +253,10 @@ export interface DraftChanged {
   readonly ok: true;
   readonly draft: DraftFields;
   readonly sums: DocumentSums;
-  /** The new number fills a gap of the sequence. */
+  /**
+   * The number sent is a gap of the sequence and the person has not said yet that they take it: the draft keeps the
+   * number it had, the rest of the change is made.
+   */
   readonly warnings: readonly NumberWarning[];
 }
 export interface Remaining {
@@ -373,12 +381,16 @@ function change<C extends SnapshotCounterparty>(snapshot: DocumentSnapshot<C>, a
   const fields: FieldError[] = [];
   const warnings: NumberWarning[] = [];
 
-  // The number: another one is taken only when the rule of the numbering lets it (ADR-0001).
-  const number = next.number ?? before.number;
+  // The number: another one is taken only when the rule of the numbering lets it (ADR-0001). A gap is a warning the
+  // person sees before the number is taken: until they say so the draft keeps its number.
+  let number = next.number ?? before.number;
   if (number !== before.number) {
-    const answer = changeNumber({ sequence: before.kind === 'proforma' ? 'proforma' : 'invoice', number, issueDate: next.issueDate, others: snapshot.sequence });
+    const answer = changeNumber({ sequence: sequenceOf(before.kind), number, issueDate: next.issueDate, others: snapshot.sequence });
     if (!answer.ok) fields.push({ path: 'number', code: answer.code, message: answer.message });
-    else if (answer.warning !== null) warnings.push(answer.warning);
+    else if (answer.warning !== null && action.fillGap !== true) {
+      warnings.push(answer.warning);
+      number = before.number;
+    }
   }
 
   // A note is to the counterparty of its invoice.
@@ -436,8 +448,9 @@ function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Pro
   if (document.issueDate > snapshot.today) problems.push({ field: 'issueDate', text: 'Датата на издаване не може да е в бъдещето.' });
   if (document.taxEventDate > document.issueDate) problems.push({ field: 'taxEventDate', text: TAX_EVENT_AFTER_ISSUE_MESSAGE });
   if (document.dueDate !== null && document.dueDate < document.issueDate) problems.push({ field: 'dueDate', text: `${DUE_BEFORE_ISSUE_MESSAGE}.` });
-  // The numbers of a sequence follow the dates: the date is between the dates of the issued numbers next to this one.
-  const outOfOrder = issueDateRefusal({ number: document.number, issueDate: document.issueDate, others: snapshot.sequence.filter((other) => other.issued) });
+  // The numbers of a sequence follow the dates: the date is between the dates of the issued numbers next to this one
+  // (a draft and a void number that fills a gap are not in that order).
+  const outOfOrder = issueDateRefusal({ number: document.number, issueDate: document.issueDate, others: snapshot.sequence });
   if (outOfOrder !== null) problems.push({ field: 'issueDate', text: outOfOrder.message });
 
   // The sums in euro are by the rate of the ECB for the date of the tax event: without it there are none to keep.
@@ -623,13 +636,29 @@ function makeVoid(snapshot: DocumentSnapshot, action: Extract<DocumentAction, { 
   return { ok: true, voidReason };
 }
 
+/**
+ * Why „Нов документ на негово място“ is not for this document, or null when it is: only a void document, not one that
+ * fills a gap (nothing was ever issued with its number), and only while no document made in its place stands, a draft
+ * or an issued one: the protocol of the voiding names one new document. After that one is deleted or made void
+ * itself, another may be made.
+ */
+export function replacementRefusal(document: Pick<SnapshotDocument, 'status' | 'fillsGap'>, replacements: readonly LinkedDocument[]): Refusal | null {
+  if (document.status !== 'void') return refusal('NOT_VOID', 'Нов документ се прави само на мястото на анулиран');
+  if (document.fillsGap) return refusal('FILLS_GAP', 'Този документ запълва пропуск в номерацията: на негово място няма нов');
+  const standing = replacements.find((other) => other.status !== 'void');
+  if (standing !== undefined) {
+    return refusal('ALREADY_REPLACED', `На мястото на този документ вече ${standing.status === 'draft' ? 'има чернова' : 'е издаден'} № ${standing.number}`);
+  }
+  return null;
+}
+
 // The wrong document is made void and a new one is issued (ЗДДС чл. 116, ал. 1): the new one starts with what the void
 // one says and points to it. A void invoice that fills a gap says nothing.
 function replacement(snapshot: DocumentSnapshot): NewDraft | Refusal {
   const voided = snapshot.document;
   if (voided === null) return refusal('NOT_FOUND', NO_SUCH_DOCUMENT);
-  if (voided.status !== 'void') return refusal('NOT_VOID', 'Нов документ се прави само на мястото на анулиран');
-  if (voided.fillsGap) return refusal('FILLS_GAP', 'Този документ запълва пропуск в номерацията: на негово място няма нов');
+  const refused = replacementRefusal(voided, snapshot.replacements);
+  if (refused !== null) return refused;
   return draftFrom(snapshot, voided, {
     kind: voided.kind,
     orderReference: voided.orderReference,

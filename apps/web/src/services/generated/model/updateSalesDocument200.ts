@@ -53,6 +53,7 @@ export type UpdateSalesDocument200 = {
   basedOn: UpdateSalesDocument200BasedOn;
   replaces: UpdateSalesDocument200Replaces;
   related: UpdateSalesDocument200RelatedItem[];
+  replaceable: boolean;
   currency: UpdateSalesDocument200Currency;
   paymentMethod: UpdateSalesDocument200PaymentMethod;
   /** @nullable */

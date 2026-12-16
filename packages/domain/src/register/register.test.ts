@@ -158,13 +158,17 @@ describe('the gaps are shown only in the whole sequence of the invoices', () => 
 
 describe('„Платена“ and „Неплатена“', () => {
   test('an issued document is marked paid with today and unpaid with no day', () => {
-    expect(paymentOf({ status: 'issued' }, true, TODAY)).toEqual({ ok: true, paidOn: TODAY });
-    expect(paymentOf({ status: 'issued' }, false, TODAY)).toEqual({ ok: true, paidOn: null });
+    expect(paymentOf({ status: 'issued', paidOn: null }, true, TODAY)).toEqual({ ok: true, paidOn: TODAY });
+    expect(paymentOf({ status: 'issued', paidOn: '2026-12-10' }, false, TODAY)).toEqual({ ok: true, paidOn: null });
+  });
+
+  test('a document already paid keeps the day it was paid when it is marked paid again', () => {
+    expect(paymentOf({ status: 'issued', paidOn: '2026-12-10' }, true, TODAY)).toEqual({ ok: true, paidOn: '2026-12-10' });
   });
 
   test('a draft and a void document are not paid', () => {
-    expect(paymentOf({ status: 'draft' }, true, TODAY)).toEqual({ ok: false, code: 'NOT_ISSUED', message: 'Документът не е издаден' });
-    expect(paymentOf({ status: 'void' }, true, TODAY)).toEqual({ ok: false, code: 'DOCUMENT_VOID', message: 'Документът е анулиран' });
+    expect(paymentOf({ status: 'draft', paidOn: null }, true, TODAY)).toEqual({ ok: false, code: 'NOT_ISSUED', message: 'Документът не е издаден' });
+    expect(paymentOf({ status: 'void', paidOn: null }, true, TODAY)).toEqual({ ok: false, code: 'DOCUMENT_VOID', message: 'Документът е анулиран' });
   });
 });
 

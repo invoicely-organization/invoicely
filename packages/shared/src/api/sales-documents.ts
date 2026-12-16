@@ -183,8 +183,11 @@ export const updateSalesDocumentSchema = z.object({
   lines: z.array(salesDocumentLineInputSchema).max(MAX_DOCUMENT_LINES),
   // The number of the draft (ADR-0001). Null or left out keeps it. Whether another number may be taken is the rule of
   // packages/domain (numbering): one that is not ten digits, is of another document or is out of the order of the
-  // dates is refused on this field; one that fills a gap is taken, with a warning in the answer.
+  // dates is refused on this field. One that fills a gap is not taken at once: the answer keeps the number the draft
+  // had and carries the warning NUMBER_FILLS_GAP, and the same change sent again with `fillGap` takes it.
   number: z.string().nullable().default(null),
+  // The person saw the warning that `number` fills a gap of the sequence and takes the number.
+  fillGap: z.boolean().default(false),
   version: versionSchema,
 });
 export type UpdateSalesDocument = z.infer<typeof updateSalesDocumentSchema>;
@@ -227,8 +230,8 @@ export type InvoiceVatRow = z.infer<typeof invoiceVatRowSchema>;
 export const salesDocumentEuroSchema = totalsSchema.extend({ rate: fxRateSchema, rateDate: localDateSchema });
 export type SalesDocumentEuro = z.infer<typeof salesDocumentEuroSchema>;
 
-// What the user is told and may still go on: the invoice is issued late; the number just written in the draft fills a
-// gap of the sequence (only in the answer of the change that wrote it).
+// What the user is told and may still go on: the invoice is issued late; the number just sent for the draft fills a
+// gap of the sequence and waits to be confirmed (only in the answer of the change that sent it without `fillGap`).
 export const INVOICE_WARNING_CODES = ['LATE_INVOICE', 'NUMBER_FILLS_GAP'] as const;
 export const invoiceWarningSchema = z.object({ code: z.enum(INVOICE_WARNING_CODES), message: z.string().min(1) });
 export type InvoiceWarning = z.infer<typeof invoiceWarningSchema>;
@@ -313,6 +316,9 @@ export const salesDocumentSchema = z.object({
   replaces: salesDocumentLinkSchema.nullable(),
   // „Свързани“: the documents that point to this one, the oldest first.
   related: z.array(salesDocumentLinkSchema.extend({ relation: z.enum(SALES_DOCUMENT_RELATIONS) })),
+  // „Нов документ на негово място“ is offered: a void document that fills no gap and has no document made in its
+  // place that stands (a draft or an issued one; it is among `related`).
+  replaceable: z.boolean(),
   currency: z.enum(CURRENCIES),
   paymentMethod: z.enum(PAYMENT_METHODS),
   orderReference: z.string().nullable(),
@@ -595,7 +601,7 @@ export const createInvoiceByProforma = {
 } as const satisfies ApiRoute;
 
 // „Нов документ на негово място“: a draft with what a void document says, tied to it. Not for a void invoice that
-// fills a gap.
+// fills a gap, and not while a document made in its place stands, a draft or an issued one (ALREADY_REPLACED).
 export const createReplacementDocument = {
   name: 'createReplacementDocument',
   method: 'POST',
@@ -605,5 +611,5 @@ export const createReplacementDocument = {
   idempotencyKey: true,
   params: salesDocumentParamsSchema,
   response: salesDocumentSchema,
-  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_VOID', 'FILLS_GAP'],
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_VOID', 'FILLS_GAP', 'ALREADY_REPLACED'],
 } as const satisfies ApiRoute;

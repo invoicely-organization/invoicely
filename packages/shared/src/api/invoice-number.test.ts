@@ -37,6 +37,7 @@ const DRAFT = {
   basedOn: null,
   replaces: null,
   related: [],
+  replaceable: false,
   number: '0000000001',
   startsSequence: true,
   counterparty: null,
@@ -69,6 +70,11 @@ describe('the number in the body of a draft', () => {
     expect(updateSalesDocumentSchema.safeParse({ ...INVOICE, number: '4311', version: 1 }).success).toBe(true);
   });
 
+  test('a number that fills a gap is taken only when the change says the person confirmed it; not said, it is not confirmed', () => {
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, number: '0000000024', version: 1 }).fillGap).toBe(false);
+    expect(updateSalesDocumentSchema.parse({ ...INVOICE, number: '0000000024', fillGap: true, version: 1 }).fillGap).toBe(true);
+  });
+
   test('a number that is not text is refused', () => {
     expect(updateSalesDocumentSchema.safeParse({ ...INVOICE, number: 4311, version: 1 }).success).toBe(false);
   });
@@ -89,7 +95,7 @@ describe('the number in an answer', () => {
     expect(salesDocumentSchema.safeParse({ ...DRAFT, startsSequence: undefined }).success).toBe(false);
   });
 
-  test('a number that fills a gap comes with a warning', () => {
+  test('a number that fills a gap and is not confirmed yet comes with a warning', () => {
     const warning = { code: 'NUMBER_FILLS_GAP', message: 'Номер 0000000024 е пропуснат. Фактурата ще го запълни.' };
     expect(invoiceWarningSchema.parse(warning)).toEqual(warning);
   });

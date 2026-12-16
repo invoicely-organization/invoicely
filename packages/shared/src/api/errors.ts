@@ -77,6 +77,7 @@ export const ERROR_CODES = [
   'NOT_A_PROFORMA',
   'NOT_VOID',
   'FILLS_GAP',
+  'ALREADY_REPLACED',
   // The document has no UBL file: a proforma, or a document EN 16931 cannot hold (the message says why).
   'NO_UBL',
 ] as const;
@@ -128,6 +129,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   NOT_A_PROFORMA: 422,
   NOT_VOID: 422,
   FILLS_GAP: 422,
+  ALREADY_REPLACED: 422,
   NO_UBL: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,

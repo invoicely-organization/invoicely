@@ -53,6 +53,7 @@ export type CreateInvoiceByProforma201 = {
   basedOn: CreateInvoiceByProforma201BasedOn;
   replaces: CreateInvoiceByProforma201Replaces;
   related: CreateInvoiceByProforma201RelatedItem[];
+  replaceable: boolean;
   currency: CreateInvoiceByProforma201Currency;
   paymentMethod: CreateInvoiceByProforma201PaymentMethod;
   /** @nullable */

@@ -53,6 +53,7 @@ export type SetSalesDocumentPayment200 = {
   basedOn: SetSalesDocumentPayment200BasedOn;
   replaces: SetSalesDocumentPayment200Replaces;
   related: SetSalesDocumentPayment200RelatedItem[];
+  replaceable: boolean;
   currency: SetSalesDocumentPayment200Currency;
   paymentMethod: SetSalesDocumentPayment200PaymentMethod;
   /** @nullable */

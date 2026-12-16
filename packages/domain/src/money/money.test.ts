@@ -1,7 +1,7 @@
 // The sums of an invoice. The value of a line is the quantity times the price of a unit, rounded to the cent with the
 // half away from zero; the VAT of a line is its value times the rate. The numbers are worked out by hand here, never with the functions under test.
 import { describe, expect, test } from 'vitest';
-import { eurCentsOf, formatCents, formatRateBp, lineNetCents, sumCents, vatCentsOf } from './index.ts';
+import { decimalCents, eurCentsOf, formatCents, formatRateBp, lineNetCents, sumCents, vatCentsOf } from './index.ts';
 
 describe('the value of a line is quantity times unit price, to the cent', () => {
   test('10 × 100 is 1 000,00 € and 1 × 200 is 200,00 € (the lines of the criterion)', () => {
@@ -130,5 +130,11 @@ describe('eurCentsOf: a sum in another currency in euro, by a rate of units of t
     expect(() => eurCentsOf(100, '0')).toThrow();
     expect(() => eurCentsOf(100, '-1.07')).toThrow();
     expect(() => eurCentsOf(100, '1,07')).toThrow();
+  });
+});
+
+describe('decimalCents: a sum as a file carries it', () => {
+  test('two digits after the point, no spaces: 2,97 € is "2.97", 1 440,00 € is "1440.00", 5 cents "0.05", minus 9,05 € "-9.05"', () => {
+    expect([297, 144000, 5, -905].map(decimalCents)).toEqual(['2.97', '1440.00', '0.05', '-9.05']);
   });
 });

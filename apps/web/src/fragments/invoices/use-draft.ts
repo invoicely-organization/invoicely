@@ -7,7 +7,8 @@ import { changeOf, emptyLine, paddedNumber, valuesOf, type DraftLineValues, type
 
 // A draft in the panel keeps itself: there is no „Запази“. What is typed is held here and sent to the api a moment
 // after the last key (one request at a time, each with the version of the answer before it); a new counterparty and a
-// new number are sent at once. The answer is the draft as the api keeps it, with its sums, the VAT of its lines and
+// new number are sent at once; a number that fills a gap of the sequence is taken only after the person sees the
+// warning of the api and confirms (`gap`). The answer is the draft as the api keeps it, with its sums, the VAT of its lines and
 // what remains before „Издай“: the panel shows those, nothing of them is worked out here. Closing the panel sends
 // what is not sent yet, and a panel opened again waits for that request (`pendingSaveOf`).
 
@@ -43,6 +44,11 @@ export interface Draft {
   readonly failed: string | null;
   /** Why the api refused the number written, e.g. „Номер 0000000112 вече е на друг документ“. */
   readonly numberError: string | null;
+  /**
+   * The number written is a gap of the sequence: the api has not taken it and says so (`message`). It waits for
+   * `takeGap` or `keepNumber`.
+   */
+  readonly gap: { readonly number: string; readonly message: string } | null;
   /** A colleague changed the draft meanwhile: the panel shows theirs. */
   readonly changedMeanwhile: boolean;
   readonly change: (changes: DraftChanges) => void;
@@ -55,6 +61,10 @@ export interface Draft {
   readonly setNumber: (text: string) => void;
   /** The field of the number is left: a number typed short becomes its ten digits and is kept at once. */
   readonly commitNumber: () => void;
+  /** The person saw the warning and takes the number that fills a gap: it is kept at once. */
+  readonly takeGap: () => void;
+  /** The person leaves the gap: the field shows the number the draft has again. */
+  readonly keepNumber: () => void;
   /** Sends what is not sent yet; the draft as the api keeps it after that, or null when it could not be kept. */
   readonly flush: () => Promise<SalesDocument | null>;
   /** The draft as a colleague left it, from the answer of a refused request: the panel shows theirs. */
@@ -70,6 +80,8 @@ interface Saver {
   timer: ReturnType<typeof setTimeout> | null;
   inFlight: Promise<boolean> | null;
   refusedNumber: string | null;
+  /** The number the person confirmed to take though it fills a gap. */
+  gapNumber: string | null;
   stopped: boolean;
 }
 
@@ -91,11 +103,12 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
   const [unsaved, setUnsaved] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [numberError, setNumberError] = useState<string | null>(null);
+  const [gap, setGap] = useState<Draft['gap']>(null);
   const [changedMeanwhile, setChangedMeanwhile] = useState(false);
   // The number as it is typed; it joins the values when its field is left.
   const [numberText, setNumberText] = useState(document.number);
   // What the requests read and write: it lives as long as the panel and is never rendered.
-  const [s] = useState<Saver>(() => ({ values, saved: document, dirty: false, timer: null, inFlight: null, refusedNumber: null, stopped: false }));
+  const [s] = useState<Saver>(() => ({ values, saved: document, dirty: false, timer: null, inFlight: null, refusedNumber: null, gapNumber: null, stopped: false }));
 
   function show(next: DraftValues): void {
     s.values = next;
@@ -107,9 +120,11 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
     s.saved = current;
     s.dirty = false;
     s.refusedNumber = null;
+    s.gapNumber = null;
     queryClient.setQueryData(salesDocumentKeys.one(companyId, current.id), current);
     setSaved(current);
     setNumberError(null);
+    setGap(null);
     if (current.status === 'draft') {
       show(valuesOf(current));
       setNumberText(current.number);
@@ -121,13 +136,20 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
     const sent = s.values;
     s.dirty = false;
     try {
-      const answer = await changeSalesDocument(companyId, s.saved.id, changeOf(sent, s.saved, s.refusedNumber));
+      const answer = await changeSalesDocument(companyId, s.saved.id, changeOf(sent, s.saved, s.refusedNumber, s.gapNumber));
       s.saved = answer;
       setSaved(answer);
       setFailed(null);
-      if (sent.number.trim() === answer.number) {
+      const asked = sent.number.trim();
+      const fillsGap = answer.warnings.find((warning) => warning.code === 'NUMBER_FILLS_GAP');
+      if (asked === answer.number) {
         s.refusedNumber = null;
+        s.gapNumber = null;
         setNumberError(null);
+        setGap(null);
+      } else if (fillsGap !== undefined && s.values.number.trim() === asked) {
+        // The number is a gap: the draft keeps the one it had until the person takes the gap.
+        setGap({ number: asked, message: fillsGap.message });
       }
       show(withServerVat(s.values, sent, answer));
       return true;
@@ -203,6 +225,7 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
     unsaved,
     failed,
     numberError,
+    gap,
     changedMeanwhile,
     change: (changes) => edit({ ...s.values, ...changes }, 'soon'),
     changeLine: (index, line) => edit({ ...s.values, lines: s.values.lines.map((old, i) => (i === index ? line : old)) }, 'soon'),
@@ -211,6 +234,7 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
     setCounterparty: (counterpartyId) => edit({ ...s.values, counterpartyId }, 'now'),
     setNumber: (text) => {
       setNumberError(null);
+      setGap(null);
       setNumberText(text);
     },
     commitNumber: () => {
@@ -218,7 +242,19 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
       const number = paddedNumber(numberText) || s.saved.number;
       setNumberText(number);
       s.refusedNumber = null;
+      s.gapNumber = null;
       if (number !== s.values.number || number !== s.saved.number) edit({ ...s.values, number }, 'now');
+    },
+    takeGap: () => {
+      if (gap === null) return;
+      s.gapNumber = gap.number;
+      edit({ ...s.values, number: gap.number }, 'now');
+    },
+    keepNumber: () => {
+      setGap(null);
+      setNumberText(s.saved.number);
+      // Nothing to send: the draft never took the other number.
+      show({ ...s.values, number: s.saved.number });
     },
     adopt,
     flush: () => save().then((kept) => (kept ? s.saved : null)),

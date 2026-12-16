@@ -4,7 +4,7 @@
 // person). The treatments are the rows of the table of the spec; the sums are worked out by hand.
 import type { CounterpartyType } from '@invoicely/shared';
 import { describe, expect, test } from 'vitest';
-import { decide, type DocumentRate, type DocumentSnapshot, type DocumentTreatment, type DraftLine, type SnapshotDocument, type TakenNumber } from './index.ts';
+import { decide, replacementRefusal, type DocumentRate, type DocumentSnapshot, type DocumentTreatment, type DraftLine, type SnapshotDocument, type TakenNumber } from './index.ts';
 
 const TODAY = '2026-12-16';
 
@@ -109,6 +109,7 @@ const snapshot = (changes: Partial<Snapshot> = {}): Snapshot => ({
   rate: null,
   corrected: null,
   notes: [],
+  replacements: [],
   today: TODAY,
   ...changes,
 });
@@ -211,8 +212,13 @@ describe('a change of the counterparty', () => {
 });
 
 describe('a change of the number', () => {
-  const change = (number: string | null, issueDate = TODAY) =>
-    decide(snapshot(), { type: 'change', fields: fieldsOf(draft(), { number, issueDate }), counterparty: ALFA });
+  const change = (number: string | null, issueDate = TODAY, more: { fillGap?: boolean; sequence?: readonly TakenNumber[] } = {}) =>
+    decide(snapshot(more.sequence === undefined ? {} : { sequence: more.sequence }), {
+      type: 'change',
+      fields: fieldsOf(draft(), { number, issueDate }),
+      counterparty: ALFA,
+      fillGap: more.fillGap ?? false,
+    });
 
   test('no number sent keeps the number of the draft', () => {
     const answer = change(null);
@@ -226,10 +232,31 @@ describe('a change of the number', () => {
     expect(answer.ok && answer.warnings).toEqual([]);
   });
 
-  test('back into the gap 108 with a date between 107 and 109 is taken with a warning', () => {
+  test('forward is free whatever the dates: 115 of 1.12.2026 is taken though the issued 110 is of 15.12.2026; „Остава“ speaks of the date', () => {
+    const answer = change('0000000115', '2026-12-01');
+    expect(answer.ok && answer.draft.number).toBe('0000000115');
+  });
+
+  test('back into the gap 108 with a date between 107 and 109 the person is warned first: the draft keeps its number and the answer says 108 is a gap', () => {
     const answer = change('0000000108', '2026-12-05');
-    expect(answer.ok && answer.draft.number).toBe('0000000108');
+    expect(answer.ok && answer.draft.number).toBe('0000000111');
+    expect(answer.ok && answer.draft.issueDate).toBe('2026-12-05');
     expect(answer.ok && answer.warnings).toEqual([{ code: 'NUMBER_FILLS_GAP', message: 'Номер 0000000108 е пропуснат. Фактурата ще го запълни.' }]);
+  });
+
+  test('after the person confirms, the gap 108 is taken', () => {
+    const answer = change('0000000108', '2026-12-05', { fillGap: true });
+    expect(answer.ok && answer.draft.number).toBe('0000000108');
+    expect(answer.ok && answer.warnings).toEqual([]);
+  });
+
+  test('a confirmation changes nothing for a number that is refused', () => {
+    expect(change('0000000108', TODAY, { fillGap: true })).toMatchObject({ ok: false, fields: [{ path: 'number', code: 'NUMBER_DATE_OUT_OF_ORDER' }] });
+  });
+
+  test('the date of a draft next to the gap does not count: with 109 still a draft of 1.12.2026, 108 of 12.12.2026 is between the issued 107 and 110', () => {
+    const sequence = SEQUENCE.map((other) => (other.number === '0000000109' ? { ...other, issueDate: '2026-12-01', issued: false } : other));
+    expect(change('0000000108', '2026-12-12', { fillGap: true, sequence })).toMatchObject({ ok: true, draft: { number: '0000000108' } });
   });
 
   test('back into the gap 108 with today as its date is refused on the field of the number', () => {
@@ -359,6 +386,12 @@ describe('what remains before „Издай“', () => {
     expect(remaining({ document: early })).toEqual([{ field: 'issueDate', text: 'Номер 0000000110 е от 15.12.2026. Датата на издаване не може да е преди нея.' }]);
     const afterDraft = draft({ number: '0000000112', issueDate: '2026-12-15', taxEventDate: '2026-12-15' });
     expect(remaining({ document: afterDraft, sequence: [...SEQUENCE, { number: '0000000111', issueDate: TODAY, issued: false }] })).toEqual([]);
+  });
+
+  test('after „Анулирай номера“ on 108 today, the draft 109 of 5.12.2026 beside it has nothing remaining: a void number that fills a gap is not in the order of the dates', () => {
+    const sequence = [...SEQUENCE.filter((other) => other.number !== '0000000109'), { number: '0000000108', issueDate: TODAY, issued: false }];
+    const beside = draft({ number: '0000000109', issueDate: '2026-12-05', taxEventDate: '2026-12-05' });
+    expect(remaining({ document: beside, sequence })).toEqual([]);
   });
 
   test('a draft more than 5 days after its tax event carries the warning of a late invoice, and nothing remains because of it', () => {
@@ -722,6 +755,33 @@ describe('„Нов документ на негово място“', () => {
   test('is made only in the place of a void document', () => {
     expect(decide(snapshot({ document: INVOICE_101 }), { type: 'replacement' })).toEqual({ ok: false, code: 'NOT_VOID', message: 'Нов документ се прави само на мястото на анулиран' });
     expect(decide(snapshot(), { type: 'replacement' })).toMatchObject({ ok: false, code: 'NOT_VOID' });
+  });
+
+  test('not a second time: a draft made in its place already is named, and so is an issued one', () => {
+    const drafted = [{ kind: 'invoice', status: 'draft', number: '0000000112' }] as const;
+    expect(decide(snapshot({ document: VOID_106, replacements: drafted }), { type: 'replacement' })).toEqual({
+      ok: false,
+      code: 'ALREADY_REPLACED',
+      message: 'На мястото на този документ вече има чернова № 0000000112',
+    });
+    const issuedOne = [{ kind: 'invoice', status: 'issued', number: '0000000112' }] as const;
+    expect(decide(snapshot({ document: VOID_106, replacements: issuedOne }), { type: 'replacement' })).toMatchObject({
+      ok: false,
+      code: 'ALREADY_REPLACED',
+      message: 'На мястото на този документ вече е издаден № 0000000112',
+    });
+  });
+
+  test('again after the one made in its place was itself made void', () => {
+    const voided = [{ kind: 'invoice', status: 'void', number: '0000000112' }] as const;
+    expect(decide(snapshot({ document: VOID_106, replacements: voided }), { type: 'replacement' })).toMatchObject({ ok: true, draft: { replacesDocumentId: 'invoice-106' } });
+  });
+
+  test('whether „Нов документ на негово място“ is offered is the same rule', () => {
+    expect(replacementRefusal({ status: 'void', fillsGap: false }, [])).toBeNull();
+    expect(replacementRefusal({ status: 'void', fillsGap: false }, [{ kind: 'invoice', status: 'draft', number: '0000000112' }])?.code).toBe('ALREADY_REPLACED');
+    expect(replacementRefusal({ status: 'void', fillsGap: true }, [])?.code).toBe('FILLS_GAP');
+    expect(replacementRefusal({ status: 'issued', fillsGap: false }, [])?.code).toBe('NOT_VOID');
   });
 
   test('not in the place of a void document that fills a gap: nothing was ever issued with its number', () => {

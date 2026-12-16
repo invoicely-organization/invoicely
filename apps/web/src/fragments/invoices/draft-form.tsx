@@ -146,12 +146,15 @@ export function DraftForm({ companyId, document, onClose }: DraftFormProps) {
         {detailsOpen && <Details draft={draft} />}
       </div>
 
-      {saved.warnings.map((warning) => (
-        <Alert key={warning.code} variant="warning">
-          <TriangleAlertIcon aria-hidden="true" />
-          <AlertDescription>{warning.message}</AlertDescription>
-        </Alert>
-      ))}
+      {/* The warning of a gap is beside the number, where the person takes the gap or leaves it. */}
+      {saved.warnings
+        .filter((warning) => warning.code !== 'NUMBER_FILLS_GAP')
+        .map((warning) => (
+          <Alert key={warning.code} variant="warning">
+            <TriangleAlertIcon aria-hidden="true" />
+            <AlertDescription>{warning.message}</AlertDescription>
+          </Alert>
+        ))}
 
       <Totals document={saved} />
 
@@ -299,6 +302,22 @@ function Details({ draft }: { readonly draft: Draft }) {
             onBlur={draft.commitNumber}
           />
         </FormField>
+        {draft.gap !== null && (
+          <Alert variant="warning" className="@sm:col-span-2">
+            <TriangleAlertIcon aria-hidden="true" />
+            <AlertDescription>
+              <p className="wrap-break-word">{draft.gap.message}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button type="button" size="sm" onClick={draft.takeGap}>
+                  {t('invoices.number.takeGap')}
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={draft.keepNumber}>
+                  {t('invoices.number.keep', { number: saved.number })}
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        )}
         {saved.startsSequence && <p className="text-sm text-muted-foreground @sm:col-span-2">{t('invoices.number.first')}</p>}
         <div className="@sm:col-span-2">
           <FormField name="orderReference" label={t('invoices.field.orderReference')}>

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type DocumentAction, type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, decide } from '@invoicely/domain/document';
-import { startsSequence, voidNumber } from '@invoicely/domain/numbering';
+import { type DocumentAction, type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, decide, replacementRefusal } from '@invoicely/domain/document';
+import { SEQUENCE_DOCUMENT_KINDS, fillsGap, sequenceOf, startsSequence, voidNumber } from '@invoicely/domain/numbering';
 import { type SheetLink, documentSheet, protocolRefusal, voidingProtocol } from '@invoicely/domain/sheet';
 import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
 import { type UblParty, ublOf } from '@invoicely/domain/ubl';
@@ -35,7 +35,6 @@ import {
   type SalesDocumentUbl,
   type SalesDocumentsQuery,
   type SalesRegister,
-  type SequenceKind,
   type UpdateSalesDocument,
   VALIDATION_FAILED_MESSAGE,
   type VoidNumber,
@@ -50,7 +49,6 @@ import { type CompanyTx, Database, type SystemCompanyTx, uuidV7 } from '../../co
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { type DocumentPdfData, Jobs } from '../../common/jobs/index.js';
-import { afterIdOfCursor } from '../../common/validation/index.js';
 import { companiesQueries } from '../companies/index.js';
 import { counterpartiesQueries } from '../counterparties/index.js';
 import { DocumentsService, type IssuedDocument, type IssuedDraft, IssuedDocumentsService, documentsQueries } from '../documents/index.js';
@@ -59,16 +57,10 @@ import { FxService } from '../fx/index.js';
 import { type PdfFileInfo, renderDocumentPdf, renderVoidingProtocolPdf } from './document-pdf.js';
 import { type IssuerSnapshot, issuerOf, issuerSnapshotSchema, partyOf, partySnapshotSchema, sheetDocumentOf } from './invoice-snapshots.js';
 import * as repository from './invoicing.repository.js';
+import { cursorOf, positionOfCursor } from './register-cursor.js';
 
-// The two sequences (ADR-0001): the invoices with their notes, the only one with gaps, and the proformas.
-const SEQUENCE: SequenceKind = 'invoice';
-const SEQUENCE_DOCUMENT_KINDS: Readonly<Record<SequenceKind, readonly DocumentKind[]>> = {
-  invoice: ['invoice', 'debit_note', 'credit_note'],
-  proforma: ['proforma'],
-};
-function sequenceOf(kind: DocumentKind): SequenceKind {
-  return kind === 'proforma' ? 'proforma' : 'invoice';
-}
+// The sequence with gaps (ADR-0001): the one of the invoices and their notes, which „Анулирай номера“ works on.
+const SEQUENCE = sequenceOf('invoice');
 
 // The kinds of documents of each filter by kind of the register.
 const KINDS_OF: Readonly<Record<SalesDocumentKindFilter, readonly DocumentKind[]>> = {
@@ -101,6 +93,11 @@ interface Printed {
   readonly fileName: string;
 }
 
+// The name of the PDF of the protocol of the voiding of a document: „protokol-za-anulirane-0000000106.pdf“.
+function protocolFileName(number: string): string {
+  return `protokol-za-anulirane-${number}.pdf`;
+}
+
 // The name of the UBL file of a document: „ubl-0000000034.xml“.
 function ublFileName(number: string): string {
   return `ubl-${number}.xml`;
@@ -125,6 +122,12 @@ function refused(refusal: Refusal): AppError {
   return new AppError({ code: refusal.code, status: ERROR_STATUS[refusal.code], message: refusal.message, ...(details === undefined ? {} : { details }) });
 }
 
+// The name of a user as a document prints it: the full name, else the email.
+function nameOf(user: AuthUser): string {
+  const name = user.fullName?.trim() ?? '';
+  return name === '' ? user.email : name;
+}
+
 // The actions of the rule that make a draft from another document: „КИ“ and „ДИ“, „Фактура по нея“, „Нов документ на
 // негово място“.
 type DraftFromAction = Extract<DocumentAction, { type: 'note' | 'invoiceByProforma' | 'replacement' }>;
@@ -141,13 +144,26 @@ type Issuer = IssuerSnapshot & { readonly vatRegisteredFrom: string | null };
 type Snapshot = DocumentSnapshot<Party, Issuer>;
 
 // The kind of the counterparty of an issued document, from its snapshot; null for a snapshot that does not say.
-const partyKindSchema = z.object({ type: z.enum(COUNTERPARTY_TYPES).optional(), isPerson: z.boolean().optional(), country: z.string().nullable().optional() });
-function partyKindOf(snapshot: unknown): CounterpartyType | null {
-  const parsed = partyKindSchema.safeParse(snapshot);
+const counterpartyTypeSchema = z.object({ type: z.enum(COUNTERPARTY_TYPES).optional(), isPerson: z.boolean().optional(), country: z.string().nullable().optional() });
+function counterpartyTypeOfSnapshot(snapshot: unknown): CounterpartyType | null {
+  const parsed = counterpartyTypeSchema.safeParse(snapshot);
   if (!parsed.success) return null;
   const { type, isPerson, country } = parsed.data;
   if (type !== undefined) return type;
   return isPerson === undefined || country === undefined || country === null ? null : counterpartyTypeOf({ isPerson, country });
+}
+
+// Whether the document is a void number that fills a gap, by the rule of the numbering.
+function fillsGapOf(document: IssuedDocument): boolean {
+  return fillsGap({ status: statusOf(document.status), issuedAt: document.issuedAt });
+}
+
+// The name of the user who issued the document, as it was at „Издай“ (in the snapshot of the issuer); of a document
+// issued before the snapshot kept it, as the reader sees the user now.
+const issuedBySchema = z.object({ issuedByName: z.string().min(1) });
+function issuedByNameOf(document: IssuedDocument): string | null {
+  const kept = issuedBySchema.safeParse(document.issuerSnapshot);
+  return kept.success ? kept.data.issuedByName : document.issuedByName;
 }
 
 function documentOf(document: IssuedDocument): SnapshotDocument {
@@ -155,8 +171,7 @@ function documentOf(document: IssuedDocument): SnapshotDocument {
     id: document.id,
     kind: document.kind,
     status: statusOf(document.status),
-    // A void invoice that was never issued is the one „Анулирай номера“ made.
-    fillsGap: document.status === 'void' && document.issuedAt === null,
+    fillsGap: fillsGapOf(document),
     reason: document.reason,
     correctsDocumentId: document.correctsDocumentId,
     basedOnDocumentId: document.basedOnDocumentId,
@@ -206,7 +221,7 @@ export class SalesDocumentsService {
     private readonly db: Database,
     private readonly clock: Clock,
     private readonly jobs: Jobs,
-    private readonly documents: IssuedDocumentsService,
+    private readonly issuedDocuments: IssuedDocumentsService,
     private readonly products: DocumentsService,
     private readonly files: FilesService,
     private readonly rates: FxService,
@@ -215,15 +230,16 @@ export class SalesDocumentsService {
   // GET /companies/{companyId}/sales-documents: a page of the register with its gaps in their place, and the sum of
   // what was issued in each of its months, of the whole filter.
   async register(user: AuthUser, companyId: string, query: SalesDocumentsQuery): Promise<SalesRegister> {
-    const afterId = afterIdOfCursor(query.cursor);
+    const after = positionOfCursor(query.cursor);
     const q = (query.q ?? '').toLocaleLowerCase('bg');
     const kind = query.kind ?? null;
     const state = query.state ?? null;
     const filter: documentsQueries.SalesDocumentsFilter = { kinds: kind === null ? null : KINDS_OF[kind], state, q };
     const today = sofiaDate(this.clock.now());
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
-      const read = await documentsQueries.listSalesDocuments(tx, filter, { afterId, limit: SALES_DOCUMENTS_PAGE_SIZE + 1 });
+      const read = await documentsQueries.listSalesDocuments(tx, filter, { after, limit: SALES_DOCUMENTS_PAGE_SIZE + 1 });
       const page = read.slice(0, SALES_DOCUMENTS_PAGE_SIZE).map((row) => ({ ...row, status: statusOf(row.status) }));
+      const last = page.at(-1);
       const rows = registerRows(page, { today, gaps: showsGaps({ q, kind, state }) });
       const months = [...new Set(rows.map((row) => row.month))];
       const sums = await documentsQueries.salesMonthSums(tx, filter, months);
@@ -243,7 +259,7 @@ export class SalesDocumentsService {
                 grossCents: row.grossCents,
               },
         ),
-        nextCursor: read.length > SALES_DOCUMENTS_PAGE_SIZE ? (page.at(-1)?.id ?? null) : null,
+        nextCursor: read.length > SALES_DOCUMENTS_PAGE_SIZE && last !== undefined ? cursorOf(last) : null,
         months: months.map((month) => ({
           month,
           issuedEurCents: issuedEurCents(sums.filter((sum) => sum.month === month).map((sum) => ({ ...sum, status: statusOf(sum.status) }))),
@@ -265,7 +281,7 @@ export class SalesDocumentsService {
         const today = sofiaDate(at);
         const snapshot = await this.snapshot(tx, null, { kind: input.kind, taxEventDate: today, currency: EURO, bankAccountId: account?.id ?? null, around: null });
         const { draft, sums } = decide(snapshot, { type: 'newDraft', kind: input.kind, bankAccountId: account?.id ?? null });
-        const id = await this.documents.createDraft(tx, { ...draft, ...this.stored(sums) });
+        const id = await this.issuedDocuments.createDraft(tx, { ...draft, ...this.stored(sums) });
         return this.view(tx, await this.found(tx, id));
       }),
     );
@@ -288,12 +304,15 @@ export class SalesDocumentsService {
 
   // GET /companies/{companyId}/sales-documents/{documentId}.
   async get(user: AuthUser, companyId: string, id: string): Promise<SalesDocument> {
+    await this.refreshRates(user, companyId, id);
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => this.view(tx, await this.found(tx, id)));
   }
 
   // PATCH /companies/{companyId}/sales-documents/{documentId} with the version the user saw: the whole draft again, as
   // the rule answers it (the VAT of its lines after a new counterparty, its number, its sums).
   async update(user: AuthUser, companyId: string, id: string, input: UpdateSalesDocument): Promise<SalesDocument> {
+    // The rate the change is turned into euro by is loaded before the transaction, which holds the lock of the sequence.
+    await this.rates.refresh(input.currency, input.taxEventDate);
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const before = await this.found(tx, id, false);
       await repository.lockSequence(tx, sequenceOf(before.kind));
@@ -322,9 +341,9 @@ export class SalesDocumentsService {
         bankAccountId: input.bankAccountId,
         around: input.number ?? locked.number,
       });
-      const answer = decide(snapshot, { type: 'change', fields, counterparty });
+      const answer = decide(snapshot, { type: 'change', fields, counterparty, fillGap: input.fillGap });
       if (!answer.ok) throw refused(answer);
-      if (!(await this.documents.changeDraft(tx, id, input.version, { ...answer.draft, ...this.stored(answer.sums) }))) throw notFound();
+      if (!(await this.issuedDocuments.changeDraft(tx, id, input.version, { ...answer.draft, ...this.stored(answer.sums) }))) throw notFound();
       return this.view(tx, await this.found(tx, id), answer.warnings);
     });
   }
@@ -336,7 +355,7 @@ export class SalesDocumentsService {
       const document = await this.found(tx, id, true);
       const answer = decide(await this.snapshot(tx, document), { type: 'remove' });
       if (!answer.ok) throw refused(answer);
-      if (!(await this.documents.deleteDraft(tx, id))) throw notFound();
+      if (!(await this.issuedDocuments.deleteDraft(tx, id))) throw notFound();
     });
   }
 
@@ -347,6 +366,7 @@ export class SalesDocumentsService {
   async issue(user: AuthUser, companyId: string, id: string, input: IssueSalesDocument, key: string): Promise<unknown> {
     const at = this.clock.now();
     const action = `POST /companies/${companyId}/sales-documents/${id}/issue`;
+    await this.refreshRates(user, companyId, id);
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
       withIdempotency(tx, { key, action, body: input, companyId, at }, 200, async () => {
         const kind = (await this.found(tx, id)).kind;
@@ -365,7 +385,7 @@ export class SalesDocumentsService {
         if (answer.sums.euro === null) throw new Error('issue: a document without its sums in euro');
         const lines = answer.sums.lines.map((line, index) => ({ ...line, productId: line.productId ?? productOf.get(index) ?? null }));
         const draft: IssuedDraft = { ...documentOf(before), ...this.stored({ ...answer.sums, lines }) };
-        if (!(await this.documents.changeDraft(tx, id, before.version, draft))) throw notFound();
+        if (!(await this.issuedDocuments.changeDraft(tx, id, before.version, draft))) throw notFound();
         await repository.insertIssuedNumber(tx, {
           id: uuidV7(at.getTime()),
           sequenceId: uuidV7(at.getTime()),
@@ -374,13 +394,15 @@ export class SalesDocumentsService {
           documentId: id,
           at,
         });
-        const issued = await this.documents.markIssued(tx, {
+        const issued = await this.issuedDocuments.markIssued(tx, {
           id,
           version: before.version + 1,
           vatPeriod: answer.vatPeriod,
           accountingPeriod: answer.accountingPeriod,
           counterpartySnapshot: answer.counterpartySnapshot,
-          issuerSnapshot: answer.issuerSnapshot,
+          // With the name of who issues it, as it is now: the sheet prints it from here, so every PDF of the document
+          // says the same, whoever reads it and whenever.
+          issuerSnapshot: { ...answer.issuerSnapshot, issuedByName: nameOf(user) },
         });
         if (!issued) throw notFound();
         // The archive copy of the PDF, only where Storage is set up; nobody waits for it.
@@ -396,18 +418,17 @@ export class SalesDocumentsService {
     const today = sofiaDate(this.clock.now());
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const document = await this.found(tx, id, true);
-      const change = paymentOf({ status: statusOf(document.status) }, input.paid, today);
-      if (!change.ok) throw new AppError({ code: change.code, status: change.code === 'NOT_ISSUED' ? 409 : 422, message: change.message });
-      // A document already paid keeps the day it was paid.
-      const paidOn = change.paidOn !== null && document.paidOn !== null ? document.paidOn : change.paidOn;
-      if (paidOn !== document.paidOn && !(await this.documents.setPayment(tx, id, paidOn))) throw notFound();
+      const change = paymentOf({ status: statusOf(document.status), paidOn: document.paidOn }, input.paid, today);
+      if (!change.ok) throw new AppError({ code: change.code, status: ERROR_STATUS[change.code], message: change.message });
+      if (change.paidOn !== document.paidOn && !(await this.issuedDocuments.setPayment(tx, id, change.paidOn))) throw notFound();
       return this.view(tx, await this.found(tx, id));
     });
   }
 
   // POST /companies/{companyId}/sales-documents/{documentId}/void with Idempotency-Key: „Анулирай“ of an issued
   // document, as the rule lets it. Under the lock of its sequence, as „Издай“ is: a note to the invoice is not issued
-  // in between. The reason, who and when are kept on the document and on its number among the issued ones.
+  // in between. The reason, who and when are kept on the document and on its number among the issued ones: one
+  // moment for both, the one of the request.
   async void(user: AuthUser, companyId: string, id: string, input: VoidSalesDocument, key: string): Promise<unknown> {
     const at = this.clock.now();
     const action = `POST /companies/${companyId}/sales-documents/${id}/void`;
@@ -417,7 +438,7 @@ export class SalesDocumentsService {
         const document = await this.found(tx, id, true);
         const answer = decide(await this.snapshot(tx, document), { type: 'void', reason: input.reason });
         if (!answer.ok) throw refused(answer);
-        if (!(await this.documents.markVoid(tx, id, answer.voidReason))) throw notFound();
+        if (!(await this.issuedDocuments.markVoid(tx, id, answer.voidReason, at))) throw notFound();
         await repository.voidIssuedNumber(tx, { documentId: id, reason: answer.voidReason, at });
         // The archive copy of the PDF is made again: it now says that the document is void.
         if (this.files.canStore) await this.jobs.enqueueDocumentPdf(tx, id);
@@ -432,6 +453,8 @@ export class SalesDocumentsService {
   async draftFrom(user: AuthUser, companyId: string, id: string, action: DraftFromAction, key: string): Promise<unknown> {
     const at = this.clock.now();
     const route = { note: 'notes', invoiceByProforma: 'invoice', replacement: 'replacement' }[action.type];
+    // The new draft is of today, in the currency of the document it is made from.
+    await this.refreshRates(user, companyId, id, sofiaDate(at));
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
       withIdempotency(tx, { key, action: `POST /companies/${companyId}/sales-documents/${id}/${route}`, body: action, companyId, at }, 201, async () => {
         const kind = action.type === 'note' ? action.kind : action.type === 'invoiceByProforma' ? 'invoice' : (await this.found(tx, id)).kind;
@@ -440,7 +463,7 @@ export class SalesDocumentsService {
         const snapshot = await this.snapshot(tx, source, { kind, taxEventDate: sofiaDate(at), currency: source.currency, bankAccountId: source.bankAccountId, around: null, newDraft: true });
         const answer = decide(snapshot, action);
         if (!answer.ok) throw refused(answer);
-        const draftId = await this.documents.createDraft(tx, { ...answer.draft, ...this.stored(answer.sums) });
+        const draftId = await this.issuedDocuments.createDraft(tx, { ...answer.draft, ...this.stored(answer.sums) });
         return this.view(tx, await this.found(tx, draftId));
       }),
     );
@@ -462,14 +485,13 @@ export class SalesDocumentsService {
           around: input.number,
         });
         const voiding = voidNumber({ number: input.number, taken: taken.map((other) => other.number), today: sofiaDate(at) });
-        if (!voiding.ok) throw new AppError({ code: voiding.code, status: 422, message: voiding.message });
+        if (!voiding.ok) throw new AppError({ code: voiding.code, status: ERROR_STATUS[voiding.code], message: voiding.message });
         const { document } = voiding;
-        const id = await this.documents.createVoidedNumber(tx, {
-          kind: document.kind,
-          number: document.number,
-          issueDate: document.issueDate,
-          voidReason: document.voidReason,
-        });
+        const id = await this.issuedDocuments.createVoidedNumber(
+          tx,
+          { kind: document.kind, number: document.number, issueDate: document.issueDate, voidReason: document.voidReason },
+          at,
+        );
         await repository.insertVoidedNumber(tx, {
           id: uuidV7(at.getTime()),
           sequenceId: uuidV7(at.getTime()),
@@ -502,9 +524,9 @@ export class SalesDocumentsService {
   // document (ЗДДС чл. 116, ал. 4) as a PDF, with the documents issued in its place; whether there is one is the rule
   // of packages/domain (sheet). Its date is the day of „Анулирай“ in Sofia.
   async voidingProtocol(user: AuthUser, companyId: string, id: string): Promise<VoidingProtocolPdf> {
-    const { protocol, info } = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+    const { protocol, info, fileName } = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const document = await this.found(tx, id);
-      const refusal = protocolRefusal({ status: statusOf(document.status), fillsGap: document.issuedAt === null });
+      const refusal = protocolRefusal({ status: statusOf(document.status), fillsGap: fillsGapOf(document) });
       if (refusal !== null) throw new AppError({ code: refusal.code, status: ERROR_STATUS[refusal.code], message: refusal.message });
       const { voidedAt, voidReason } = document;
       if (voidedAt === null || voidReason === null) throw new Error('a void document without the moment and the reason of its voiding');
@@ -520,10 +542,14 @@ export class SalesDocumentsService {
         recipient: partyOf(partySnapshotSchema.parse(document.counterpartySnapshot)),
         replacements: replacements.map((other) => ({ kind: other.kind, number: other.number, issueDate: other.issueDate })),
       });
-      return { protocol: made, info: { title: `${made.title} ${document.number}`, author: issuer.name, createdAt: voidedAt } };
+      return {
+        protocol: made,
+        info: { title: `${made.title} ${document.number}`, author: issuer.name, createdAt: voidedAt },
+        fileName: protocolFileName(document.number),
+      };
     });
     const bytes = await renderVoidingProtocolPdf(protocol, info);
-    return { fileName: `protokol-za-anulirane-${info.title.slice(-10)}.pdf`, contentBase64: Buffer.from(bytes).toString('base64') };
+    return { fileName, contentBase64: Buffer.from(bytes).toString('base64') };
   }
 
   // GET /companies/{companyId}/sales-documents/{documentId}/ubl: the UBL file (UBL 2.1 by EN 16931) made now from what
@@ -534,9 +560,7 @@ export class SalesDocumentsService {
       const document = await this.found(tx, id);
       const issued = document.issuedAt !== null;
       const issuer = issued ? issuerSnapshotSchema.parse(document.issuerSnapshot) : null;
-      const treatmentIds = [...new Set([...document.lines, ...document.vatTotals].map((row) => row.vatTreatmentId))];
-      const treatments = new Map<string, documentsQueries.VatTreatmentVersion | null>();
-      for (const treatmentId of treatmentIds) treatments.set(treatmentId, await documentsQueries.getVatTreatment(tx, treatmentId));
+      const treatments = await this.treatmentsOf(tx, [...document.lines, ...document.vatTotals]);
       const vatOf = (treatmentId: string, rateBp: number | null) => {
         const treatment = treatments.get(treatmentId) ?? null;
         return { category: treatment?.vatCategory ?? null, rateBp, legalBasis: treatment?.legalBasis ?? null, exemptionReasonCode: treatment?.exemptionReasonCode ?? null };
@@ -570,7 +594,7 @@ export class SalesDocumentsService {
         netCents: document.netCents,
         vatCents: document.vatCents,
         grossCents: document.grossCents,
-        vatEurCents: document.currency === EURO ? null : document.vatEurCents,
+        vatEurCents: document.vatEurCents,
       });
       if (!answer.ok) throw new AppError({ code: answer.code, status: ERROR_STATUS[answer.code], message: answer.message });
       return { fileName: ublFileName(document.number), contentBase64: Buffer.from(answer.xml, 'utf8').toString('base64') };
@@ -592,7 +616,7 @@ export class SalesDocumentsService {
       const printed = await this.printed(tx, document);
       const bytes = await renderDocumentPdf(printed.sheet, printed.info);
       const stored = await this.files.storeForJob(tx, { bytes, mime: PDF_MIME, originalName: printed.fileName }, document.issuedById);
-      await this.documents.setPdfFile(tx, documentId, stored.id);
+      await this.issuedDocuments.setPdfFile(tx, documentId, stored.id);
     });
   }
 
@@ -612,7 +636,7 @@ export class SalesDocumentsService {
       const other = named.find((one) => one.id === id);
       return other === undefined ? null : { number: other.number, issueDate: other.issueDate };
     };
-    const data = sheetDocumentOf({ ...document, lines, euro }, await this.vatBreakdown(tx, document.vatTotals), {
+    const data = sheetDocumentOf({ ...document, issuedByName: issuedByNameOf(document), lines, euro }, await this.vatBreakdown(tx, document.vatTotals), {
       corrects: linkTo(document.correctsDocumentId),
       basedOn: linkTo(document.basedOnDocumentId),
     });
@@ -622,6 +646,17 @@ export class SalesDocumentsService {
       info: { title: `${sheet.title} ${document.number}`, author: data.issuer.name, createdAt: document.voidedAt ?? issuedAt },
       fileName: pdfFileName(document),
     };
+  }
+
+  // Before the transaction of a request that shows or keeps the sums in euro of the document `id`: module fx loads
+  // what the ECB has published when its table does not reach the date, outside the transaction, so nothing waits for
+  // the ECB while a row or the lock of a sequence is held. For the date of the tax event of a draft, or for `date`
+  // (the day of a draft made from the document). An issued document keeps its rate and asks for none.
+  private async refreshRates(user: AuthUser, companyId: string, id: string, date?: string): Promise<void> {
+    const document = await this.db.withCompanyTx({ userId: user.id, companyId }, (tx) => documentsQueries.getIssuedDocument(tx, id));
+    if (document === null) return;
+    if (date !== undefined) await this.rates.refresh(document.currency, date);
+    else if (document.issuedAt === null) await this.rates.refresh(document.currency, document.taxEventDate);
   }
 
   private async found(tx: CompanyTx, id: string, lock = false): Promise<IssuedDocument> {
@@ -735,6 +770,7 @@ export class SalesDocumentsService {
       rate: await this.rates.rateOn(tx, currency, taxEventDate),
       corrected: corrected[0] === undefined ? null : linked(corrected[0]),
       notes: pointing.filter((other) => other.relation === 'corrects').map(linked),
+      replacements: pointing.filter((other) => other.relation === 'replaces').map(linked),
       today: sofiaDate(this.clock.now()),
     };
   }
@@ -768,19 +804,28 @@ export class SalesDocumentsService {
 
   // The base and the VAT of each VAT treatment with its title and its ground, in the order the treatments first appear.
   private async vatBreakdown(tx: CompanyTx | SystemCompanyTx, vatTotals: readonly documentsQueries.DocumentVatTotalRow[]): Promise<InvoiceVatRow[]> {
-    const rows: InvoiceVatRow[] = [];
-    for (const sums of vatTotals) {
-      const treatment = await documentsQueries.getVatTreatment(tx, sums.vatTreatmentId);
-      rows.push({
+    const treatments = await this.treatmentsOf(tx, vatTotals);
+    return vatTotals.map((sums) => {
+      const treatment = treatments.get(sums.vatTreatmentId) ?? null;
+      return {
         vatTreatmentId: sums.vatTreatmentId,
         title: treatment?.title ?? '',
         vatRateBp: sums.rateBp,
         legalBasis: treatment?.legalBasis ?? null,
         netCents: sums.netCents,
         vatCents: sums.vatCents,
-      });
-    }
-    return rows;
+      };
+    });
+  }
+
+  // The VAT treatments the rows carry, each in the version the document was made with; null for one that is not there.
+  private async treatmentsOf(
+    tx: CompanyTx | SystemCompanyTx,
+    rows: readonly { readonly vatTreatmentId: string }[],
+  ): Promise<Map<string, documentsQueries.VatTreatmentVersion | null>> {
+    const treatments = new Map<string, documentsQueries.VatTreatmentVersion | null>();
+    for (const id of new Set(rows.map((row) => row.vatTreatmentId))) treatments.set(id, await documentsQueries.getVatTreatment(tx, id));
+    return treatments;
   }
 
   // The document of an answer. The two sides of a draft, and of a void number that was never issued, are as they are
@@ -816,6 +861,7 @@ export class SalesDocumentsService {
       return other === undefined ? null : linkOf(other);
     };
     const related = await documentsQueries.documentsPointingTo(tx, document.id);
+    const issuedByName = issuedByNameOf(document);
     return {
       id: document.id,
       kind: document.kind,
@@ -830,19 +876,24 @@ export class SalesDocumentsService {
         ),
       counterpartyId: document.counterpartyId,
       counterparty: counterparty === null ? null : partyOf(counterparty),
-      counterpartyType: issued ? partyKindOf(document.counterpartySnapshot) : (snapshot?.counterparty?.type ?? null),
+      counterpartyType: issued ? counterpartyTypeOfSnapshot(document.counterpartySnapshot) : (snapshot?.counterparty?.type ?? null),
       issuer: issuerOf(issuer),
       issueDate: document.issueDate,
       taxEventDate: document.taxEventDate,
       dueDate: document.dueDate,
       paidOn: document.paidOn,
       voidReason: document.voidReason,
-      fillsGap: status === 'void' && !issued,
+      fillsGap: fillsGapOf(document),
       reason: document.reason,
       corrects: pointed(document.correctsDocumentId),
       basedOn: pointed(document.basedOnDocumentId),
       replaces: pointed(document.replacesDocumentId),
       related: related.map((other) => ({ ...linkOf(other), relation: other.relation })),
+      replaceable:
+        replacementRefusal(
+          { status, fillsGap: fillsGapOf(document) },
+          related.filter((other) => other.relation === 'replaces').map((other) => ({ kind: other.kind, status: statusOf(other.status), number: other.number })),
+        ) === null,
       currency: document.currency,
       paymentMethod: document.paymentMethod,
       orderReference: document.orderReference,
@@ -866,7 +917,7 @@ export class SalesDocumentsService {
       problems: remaining?.ok === true ? [...remaining.problems] : [],
       vatPeriod: document.vatPeriod,
       issuedAt: document.issuedAt?.toISOString() ?? null,
-      issuedBy: document.issuedById === null || document.issuedByName === null ? null : { id: document.issuedById, name: document.issuedByName },
+      issuedBy: document.issuedById === null || issuedByName === null ? null : { id: document.issuedById, name: issuedByName },
       version: document.version,
     };
   }

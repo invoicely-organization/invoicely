@@ -119,6 +119,7 @@ describe('a document in an answer', () => {
     basedOn: null,
     replaces: null,
     related: [],
+    replaceable: false,
     currency: 'EUR',
     paymentMethod: 'bank_transfer',
     orderReference: null,
@@ -206,6 +207,7 @@ describe('what a document is tied to', () => {
     basedOn: null,
     replaces: null,
     related: [],
+    replaceable: false,
     currency: 'EUR',
     paymentMethod: 'bank_transfer',
     orderReference: null,
@@ -449,6 +451,7 @@ describe('the refusals of „Анулирай“ and of the drafts made from ano
     expect(errorsOf('voidSalesDocument')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID', 'HAS_ISSUED_NOTE']));
     expect(errorsOf('createSalesNote')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_AN_INVOICE']));
     expect(errorsOf('createInvoiceByProforma')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_A_PROFORMA']));
-    expect(errorsOf('createReplacementDocument')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_VOID', 'FILLS_GAP']));
+    expect(errorsOf('createReplacementDocument')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_VOID', 'FILLS_GAP', 'ALREADY_REPLACED']));
+    expect(ERROR_STATUS.ALREADY_REPLACED).toBe(422);
   });
 });
