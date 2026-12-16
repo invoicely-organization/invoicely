@@ -1,10 +1,9 @@
-// The PDF of a sales document carries what its sheet carries, and the protocol of a voiding what the law asks of it.
-// Each file is drawn from fixed data through the sheet of packages/domain and read back with pdf-parse, as the samples
-// are (apps/api/scripts/samples/samples.test.ts).
+// The PDF of an issued invoice, page by page, and of the protocol of a voiding, what the law asks of it. Each file is
+// drawn from fixed data through the sheet of packages/domain and read back with pdf-parse. That the PDF of every kind
+// and every VAT treatment carries what its sheet carries is checked with the samples (sales-document-samples.test.ts).
 import { PDFParse } from 'pdf-parse';
 import { invoiceTotals } from '@invoicely/domain/vat';
 import { type SheetDocument, documentSheet, voidingProtocol } from '@invoicely/domain/sheet';
-import type { DocumentSheet } from '@invoicely/shared';
 import { describe, expect, test } from 'vitest';
 import { renderDocumentPdf, renderVoidingProtocolPdf } from './document-pdf.ts';
 import { type IssuedDocumentRecord, sheetDocumentOf } from './invoice-snapshots.ts';
@@ -61,21 +60,6 @@ const IN_DOLLARS: SheetDocument = {
   euro: { rate: '1.096800', rateDate: '2026-11-18', netCents: 255288, vatCents: 0, grossCents: 255288 },
 };
 
-// One hour less of invoice 150: 100,00 € and 20,00 € of VAT.
-const CREDIT_NOTE: SheetDocument = {
-  ...INVOICE,
-  kind: 'credit_note',
-  number: '0000000151',
-  issueDate: '2026-12-02',
-  taxEventDate: '2026-12-02',
-  orderReference: null,
-  lines: [{ description: 'Консултантски услуги', unitCode: 'HUR', quantity: '1', unitPrice: '100', rateBp: 2000, netCents: 10000 }],
-  vatBreakdown: [{ vatTreatmentId: TREATMENT, title: '20%', vatRateBp: 2000, legalBasis: null, netCents: 10000, vatCents: 2000 }],
-  totals: { netCents: 10000, vatCents: 2000, grossCents: 12000 },
-  reason: 'Отчетен един час повече',
-  corrects: { number: '0000000150', issueDate: '2026-11-30' },
-};
-
 async function read(bytes: Uint8Array): Promise<{ text: string; pages: number; created: string }> {
   const parser = new PDFParse({ data: new Uint8Array(bytes) });
   try {
@@ -92,105 +76,9 @@ async function read(bytes: Uint8Array): Promise<{ text: string; pages: number; c
 }
 
 
-// Every text of the sheet, as the PDF must carry it: a fact and a sum as „name: value“, a row of the table cell by cell.
-function textsOf(sheet: DocumentSheet): string[] {
-  return [
-    sheet.title,
-    sheet.copy,
-    sheet.stamp,
-    sheet.voidReason,
-    sheet.link,
-    ...sheet.facts.map((fact) => `${fact.label}: ${fact.value}`),
-    ...[sheet.supplier, sheet.recipient].flatMap((side) => [side.label, side.name, ...side.details]),
-    ...sheet.columns.map((column) => column.title),
-    ...sheet.rows.flat(),
-    ...sheet.sums.map((sum) => `${sum.label}: ${sum.value}`),
-    ...sheet.grounds,
-    ...sheet.remarks,
-    sheet.reason,
-    sheet.note,
-    sheet.issuedBy,
-  ].filter((text): text is string => text !== null && text !== '');
+async function pdfOf(document: SheetDocument): Promise<{ text: string; pages: number }> {
+  return read(await renderDocumentPdf(documentSheet(document), INFO));
 }
-
-async function pdfOf(document: SheetDocument): Promise<{ text: string; pages: number; sheet: DocumentSheet }> {
-  const sheet = documentSheet(document);
-  return { ...(await read(await renderDocumentPdf(sheet, INFO))), sheet };
-}
-
-describe('the PDF carries everything its sheet carries', () => {
-  test.each([
-    ['an invoice', INVOICE],
-    ['an invoice in dollars', IN_DOLLARS],
-    ['a credit note', CREDIT_NOTE],
-    ['a debit note', { ...CREDIT_NOTE, kind: 'debit_note', reason: 'Допълнителен час' }],
-    ['a proforma', { ...INVOICE, kind: 'proforma', number: '0000000020' }],
-    ['an invoice by a proforma', { ...INVOICE, basedOn: { number: '0000000020', issueDate: '2026-11-02' } }],
-    ['a void invoice', { ...INVOICE, voidReason: 'Сгрешен получател' }],
-  ] as const)('%s', async (_name, document) => {
-    const { text, sheet } = await pdfOf(document);
-    for (const part of textsOf(sheet)) expect(text, `the PDF has no „${part}“`).toContain(part);
-  });
-});
-
-describe('the PDF of each kind', () => {
-  test('a credit note has its title, the invoice it is to, why it is issued and its sums', async () => {
-    const { text } = await pdfOf(CREDIT_NOTE);
-    for (const part of ['КРЕДИТНО ИЗВЕСТИЕ', 'ОРИГИНАЛ', 'Номер: 0000000151', 'Към фактура № 0000000150 от 30.11.2026', 'Основание: Отчетен един час повече', 'Данъчна основа 20%: 100,00', 'ДДС 20%: 20,00', 'Сума за плащане: 120,00 EUR', 'Начин на плащане: По банка', 'BG21STSA93000012345678']) {
-      expect(text, `the PDF has no „${part}“`).toContain(part);
-    }
-    expect(text).not.toContain('ФАКТУРА');
-  });
-
-  test('a debit note has its title, the invoice it is to and why it is issued', async () => {
-    const { text } = await pdfOf({ ...CREDIT_NOTE, kind: 'debit_note', reason: 'Допълнителен час' });
-    for (const part of ['ДЕБИТНО ИЗВЕСТИЕ', 'Към фактура № 0000000150 от 30.11.2026', 'Основание: Допълнителен час', 'Сума за плащане: 120,00 EUR']) {
-      expect(text, `the PDF has no „${part}“`).toContain(part);
-    }
-  });
-
-  test('a proforma has its title, no „ОРИГИНАЛ“ and no tax event', async () => {
-    const { text } = await pdfOf({ ...INVOICE, kind: 'proforma', number: '0000000020' });
-    for (const part of ['ПРОФОРМА ФАКТУРА', 'Номер: 0000000020', 'Дата на издаване: 30.11.2026', 'Срок за плащане: 14.12.2026', 'Сума за плащане: 1 440,00 EUR']) {
-      expect(text, `the PDF has no „${part}“`).toContain(part);
-    }
-    expect(text).not.toContain('ОРИГИНАЛ');
-    expect(text).not.toContain('данъчното събитие');
-  });
-
-  test('an invoice made by a proforma names it', async () => {
-    expect((await pdfOf({ ...INVOICE, basedOn: { number: '0000000020', issueDate: '2026-11-02' } })).text).toContain('По проформа № 0000000020 от 02.11.2026');
-  });
-
-  test('a note in dollars prints its sums in dollars and the base and the VAT in euro with the rate and its day', async () => {
-    // A credit note of 10 hours of „Integration work“: 700,00 USD; at 1.1012 USD for a euro on 02.12.2026 that is 635,67 €.
-    const { text } = await pdfOf({
-      ...CREDIT_NOTE,
-      lines: [{ description: 'Integration work', unitCode: 'HUR', quantity: '10', unitPrice: '70', rateBp: null, netCents: 70000 }],
-      vatBreakdown: [{ vatTreatmentId: OTHER_TREATMENT, title: 'Услуга извън ЕС', vatRateBp: null, legalBasis: 'чл. 21, ал. 2 ЗДДС', netCents: 70000, vatCents: 0 }],
-      totals: { netCents: 70000, vatCents: 0, grossCents: 70000 },
-      currency: 'USD',
-      euro: { rate: '1.101200', rateDate: '2026-12-02', netCents: 63567, vatCents: 0, grossCents: 63567 },
-    });
-    for (const part of ['КРЕДИТНО ИЗВЕСТИЕ', 'Сума за плащане: 700,00 USD', 'Сумите са в USD.', 'Данъчна основа в евро: 635,67 EUR', 'ДДС в евро: 0,00 EUR', 'Курс на ЕЦБ за 02.12.2026: 1 EUR = 1,1012 USD']) {
-      expect(text, `the PDF has no „${part}“`).toContain(part);
-    }
-  });
-});
-
-describe('the PDF of a void document', () => {
-  test('it carries „АНУЛИРАНА“ and the reason, and still everything of the invoice', async () => {
-    const { text, pages } = await pdfOf({ ...INVOICE, voidReason: 'Сгрешен получател' });
-    for (const part of ['АНУЛИРАНА', 'Причина за анулиране: Сгрешен получател', 'ФАКТУРА', 'Номер: 0000000150', 'Сума за плащане: 1 440,00 EUR']) {
-      expect(text, `the PDF has no „${part}“`).toContain(part);
-    }
-    expect(pages).toBe(1);
-  });
-
-  test('a document that is not void carries no „АНУЛИРАН“', async () => {
-    expect((await pdfOf(INVOICE)).text).not.toContain('АНУЛИРАН');
-  });
-});
 
 describe('the PDF of the protocol of a voiding', () => {
   const VOIDED = { kind: 'invoice', number: '0000000150', issueDate: '2026-11-30', voidReason: 'Сгрешен получател', voidedOn: '2026-12-01', issuer: SUPPLIER, recipient: CLIENT } as const;

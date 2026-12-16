@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SheetDocument, SheetLine, SheetLink } from '@invoicely/domain/sheet';
+import type { UblDocument, UblParty } from '@invoicely/domain/ubl';
 import {
   type Currency,
   type DocumentKind,
@@ -8,6 +9,8 @@ import {
   type InvoiceVatRow,
   type PaymentMethod,
   type SalesDocumentEuro,
+  type UnitCode,
+  type VatCategory,
   invoiceAddressOf,
 } from '@invoicely/shared';
 
@@ -101,5 +104,117 @@ export function sheetDocumentOf(
     issuedByName: document.issuedByName,
     corrects: links.corrects,
     basedOn: links.basedOn,
+  };
+}
+
+// What a document reads of a VAT treatment, in the version it was made with: what is printed of it and what the UBL
+// file says of it.
+export interface TreatmentOfDocument {
+  readonly title: string;
+  readonly legalBasis: string | null;
+  readonly vatCategory: VatCategory | null;
+  readonly exemptionReasonCode: string | null;
+}
+// The treatments of a document by their ids; null for one that is not there.
+export type TreatmentsOfDocument = ReadonlyMap<string, TreatmentOfDocument | null>;
+
+// The base and the VAT a document keeps for one of its VAT treatments.
+export interface VatTotalRecord {
+  readonly vatTreatmentId: string;
+  readonly rateBp: number | null;
+  readonly netCents: number;
+  readonly vatCents: number;
+}
+
+// The base and the VAT of each VAT treatment with its title and its ground, in the order the treatments first appear.
+export function vatBreakdownOf(vatTotals: readonly VatTotalRecord[], treatments: TreatmentsOfDocument): InvoiceVatRow[] {
+  return vatTotals.map((sums) => {
+    const treatment = treatments.get(sums.vatTreatmentId) ?? null;
+    return {
+      vatTreatmentId: sums.vatTreatmentId,
+      title: treatment?.title ?? '',
+      vatRateBp: sums.rateBp,
+      legalBasis: treatment?.legalBasis ?? null,
+      netCents: sums.netCents,
+      vatCents: sums.vatCents,
+    };
+  });
+}
+
+// What of a document its UBL file reads, as the database keeps it.
+export interface UblRecord {
+  readonly kind: DocumentKind;
+  readonly status: UblDocument['status'];
+  // The moment of „Издай“; null for a document that was never issued, which keeps no snapshots.
+  readonly issuedAt: Date | null;
+  readonly number: string;
+  readonly issueDate: string;
+  readonly taxEventDate: string;
+  readonly dueDate: string | null;
+  readonly currency: Currency;
+  readonly note: string | null;
+  readonly reason: string | null;
+  readonly orderReference: string | null;
+  readonly paymentMethod: PaymentMethod;
+  readonly issuerSnapshot: unknown;
+  readonly counterpartySnapshot: unknown;
+  readonly lines: readonly {
+    readonly description: string;
+    readonly unitCode: UnitCode;
+    readonly quantity: string;
+    readonly unitPrice: string | null;
+    readonly netCents: number;
+    readonly vatTreatmentId: string;
+    readonly rateBp: number | null;
+  }[];
+  readonly vatTotals: readonly VatTotalRecord[];
+  readonly netCents: number;
+  readonly vatCents: number;
+  readonly grossCents: number;
+  readonly vatEurCents: number;
+}
+
+// The sides of a document that was never issued, which keeps no snapshots: the rule of the UBL file refuses it before
+// it reads them.
+const NO_PARTY: UblParty = { name: '', eik: null, vatNumber: null, street: null, streetNumber: null, postalCode: null, city: null, country: null };
+
+// What the UBL file of a document is made of: the snapshots of its two sides, its lines, the sums of each of its VAT
+// treatments with the category of each, and the invoice a note is to.
+export function ublDocumentOf(document: UblRecord, treatments: TreatmentsOfDocument, corrects: SheetLink | null): UblDocument {
+  const issued = document.issuedAt !== null;
+  const issuer = issued ? issuerSnapshotSchema.parse(document.issuerSnapshot) : null;
+  const vatOf = (treatmentId: string, rateBp: number | null): UblDocument['vatTotals'][number]['vat'] => {
+    const treatment = treatments.get(treatmentId) ?? null;
+    return { category: treatment?.vatCategory ?? null, rateBp, legalBasis: treatment?.legalBasis ?? null, exemptionReasonCode: treatment?.exemptionReasonCode ?? null };
+  };
+  return {
+    kind: document.kind,
+    status: document.status,
+    number: document.number,
+    issueDate: document.issueDate,
+    taxEventDate: document.taxEventDate,
+    dueDate: document.dueDate,
+    currency: document.currency,
+    note: document.note,
+    reason: document.reason,
+    orderReference: document.orderReference,
+    corrects: corrects === null ? null : { number: corrects.number, issueDate: corrects.issueDate },
+    seller: issuer ?? NO_PARTY,
+    buyer: issued ? partySnapshotSchema.parse(document.counterpartySnapshot) : NO_PARTY,
+    paymentMethod: document.paymentMethod,
+    iban: issuer?.iban ?? null,
+    lines: document.lines.map((line) => ({
+      description: line.description,
+      unitCode: line.unitCode,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice ?? '0',
+      netCents: line.netCents,
+      vat: vatOf(line.vatTreatmentId, line.rateBp),
+    })),
+    vatTotals: document.vatTotals.map((row) => ({ vat: vatOf(row.vatTreatmentId, row.rateBp), netCents: row.netCents, vatCents: row.vatCents })),
+    netCents: document.netCents,
+    vatCents: document.vatCents,
+    grossCents: document.grossCents,
+    vatEurCents: document.vatEurCents,
   };
 }

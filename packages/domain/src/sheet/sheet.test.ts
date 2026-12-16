@@ -181,13 +181,16 @@ describe('the four kinds', () => {
     corrects: { number: '0000000101', issueDate: '2026-11-05' },
   };
 
-  test('a credit note is „КРЕДИТНО ИЗВЕСТИЕ“ to its invoice, with why it is issued, its sums without a minus and no term of payment', () => {
+  // The term of payment is on a credit note too: its UBL file carries it (BT-9; rule BR-CO-25 of EN 16931 asks for it
+  // while the sum to pay is above zero), and the sheet and the file say the same.
+  test('a credit note is „КРЕДИТНО ИЗВЕСТИЕ“ to its invoice, with why it is issued, its sums without a minus and its term of payment', () => {
     const sheet = documentSheet(CREDIT_NOTE);
     expect(sheet.title).toBe('КРЕДИТНО ИЗВЕСТИЕ');
     expect(sheet.copy).toBe('ОРИГИНАЛ');
     expect(sheet.link).toBe('Към фактура № 0000000101 от 05.11.2026');
     expect(sheet.reason).toBe('Основание: Отчетен един час повече');
-    expect(sheet.facts.map((fact) => fact.label)).toEqual(['Номер', 'Дата на издаване', 'Дата на данъчното събитие', 'Начин на плащане']);
+    expect(sheet.facts.map((fact) => fact.label)).toEqual(['Номер', 'Дата на издаване', 'Дата на данъчното събитие', 'Срок за плащане', 'Начин на плащане']);
+    expect(sheet.facts).toContainEqual({ label: 'Срок за плащане', value: '19.11.2026' });
     expect(sheet.sums.at(-1)).toEqual({ label: 'Сума за плащане', value: '120,00 EUR', strong: true });
   });
 

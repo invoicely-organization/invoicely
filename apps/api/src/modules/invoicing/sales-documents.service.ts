@@ -3,7 +3,7 @@ import { type DocumentAction, type DocumentSnapshot, type DocumentSums, type Ref
 import { SEQUENCE_DOCUMENT_KINDS, fillsGap, sequenceOf, startsSequence, voidNumber } from '@invoicely/domain/numbering';
 import { type SheetLink, documentSheet, protocolRefusal, voidingProtocol } from '@invoicely/domain/sheet';
 import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
-import { type UblParty, ublOf } from '@invoicely/domain/ubl';
+import { ublOf } from '@invoicely/domain/ubl';
 import { isVatRegisteredOn } from '@invoicely/domain/vat';
 import {
   COUNTERPARTY_TYPES,
@@ -55,7 +55,7 @@ import { DocumentsService, type IssuedDocument, type IssuedDraft, IssuedDocument
 import { FilesService } from '../files/index.js';
 import { FxService } from '../fx/index.js';
 import { type PdfFileInfo, renderDocumentPdf, renderVoidingProtocolPdf } from './document-pdf.js';
-import { type IssuerSnapshot, issuerOf, issuerSnapshotSchema, partyOf, partySnapshotSchema, sheetDocumentOf } from './invoice-snapshots.js';
+import { type IssuerSnapshot, issuerOf, issuerSnapshotSchema, partyOf, partySnapshotSchema, sheetDocumentOf, ublDocumentOf, vatBreakdownOf } from './invoice-snapshots.js';
 import * as repository from './invoicing.repository.js';
 import { cursorOf, positionOfCursor } from './register-cursor.js';
 
@@ -102,10 +102,6 @@ function protocolFileName(number: string): string {
 function ublFileName(number: string): string {
   return `ubl-${number}.xml`;
 }
-
-// The sides of a document that was never issued, which keeps no snapshots: the rule of the UBL file refuses it before
-// it reads them.
-const NO_PARTY: UblParty = { name: '', eik: null, vatNumber: null, street: null, streetNumber: null, postalCode: null, city: null, country: null };
 
 // The same refusal for a document the company does not have and for one of another company: RLS shows neither.
 function notFound(): AppError {
@@ -558,44 +554,9 @@ export class SalesDocumentsService {
   async ubl(user: AuthUser, companyId: string, id: string): Promise<SalesDocumentUbl> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const document = await this.found(tx, id);
-      const issued = document.issuedAt !== null;
-      const issuer = issued ? issuerSnapshotSchema.parse(document.issuerSnapshot) : null;
       const treatments = await this.treatmentsOf(tx, [...document.lines, ...document.vatTotals]);
-      const vatOf = (treatmentId: string, rateBp: number | null) => {
-        const treatment = treatments.get(treatmentId) ?? null;
-        return { category: treatment?.vatCategory ?? null, rateBp, legalBasis: treatment?.legalBasis ?? null, exemptionReasonCode: treatment?.exemptionReasonCode ?? null };
-      };
       const [corrected] = document.correctsDocumentId === null ? [] : await documentsQueries.linkedDocuments(tx, [document.correctsDocumentId]);
-      const answer = ublOf({
-        kind: document.kind,
-        status: statusOf(document.status),
-        number: document.number,
-        issueDate: document.issueDate,
-        taxEventDate: document.taxEventDate,
-        dueDate: document.dueDate,
-        currency: document.currency,
-        note: document.note,
-        reason: document.reason,
-        orderReference: document.orderReference,
-        corrects: corrected === undefined ? null : { number: corrected.number, issueDate: corrected.issueDate },
-        seller: issuer ?? NO_PARTY,
-        buyer: issued ? partySnapshotSchema.parse(document.counterpartySnapshot) : NO_PARTY,
-        paymentMethod: document.paymentMethod,
-        iban: issuer?.iban ?? null,
-        lines: document.lines.map((line) => ({
-          description: line.description,
-          unitCode: line.unitCode,
-          quantity: line.quantity,
-          unitPrice: line.unitPrice ?? '0',
-          netCents: line.netCents,
-          vat: vatOf(line.vatTreatmentId, line.rateBp),
-        })),
-        vatTotals: document.vatTotals.map((row) => ({ vat: vatOf(row.vatTreatmentId, row.rateBp), netCents: row.netCents, vatCents: row.vatCents })),
-        netCents: document.netCents,
-        vatCents: document.vatCents,
-        grossCents: document.grossCents,
-        vatEurCents: document.vatEurCents,
-      });
+      const answer = ublOf(ublDocumentOf({ ...document, status: statusOf(document.status) }, treatments, corrected ?? null));
       if (!answer.ok) throw new AppError({ code: answer.code, status: ERROR_STATUS[answer.code], message: answer.message });
       return { fileName: ublFileName(document.number), contentBase64: Buffer.from(answer.xml, 'utf8').toString('base64') };
     });
@@ -804,18 +765,7 @@ export class SalesDocumentsService {
 
   // The base and the VAT of each VAT treatment with its title and its ground, in the order the treatments first appear.
   private async vatBreakdown(tx: CompanyTx | SystemCompanyTx, vatTotals: readonly documentsQueries.DocumentVatTotalRow[]): Promise<InvoiceVatRow[]> {
-    const treatments = await this.treatmentsOf(tx, vatTotals);
-    return vatTotals.map((sums) => {
-      const treatment = treatments.get(sums.vatTreatmentId) ?? null;
-      return {
-        vatTreatmentId: sums.vatTreatmentId,
-        title: treatment?.title ?? '',
-        vatRateBp: sums.rateBp,
-        legalBasis: treatment?.legalBasis ?? null,
-        netCents: sums.netCents,
-        vatCents: sums.vatCents,
-      };
-    });
+    return vatBreakdownOf(vatTotals, await this.treatmentsOf(tx, vatTotals));
   }
 
   // The VAT treatments the rows carry, each in the version the document was made with; null for one that is not there.
