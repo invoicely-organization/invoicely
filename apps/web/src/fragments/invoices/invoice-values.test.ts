@@ -11,6 +11,9 @@ import {
   newDraftOf,
   newInvoiceValues,
   productKindOfLine,
+  salesKindMark,
+  salesStateBadge,
+  shortNumber,
   showsFirstNumberHint,
   totalsRowsOf,
   treatmentsFor,
@@ -187,5 +190,25 @@ describe('The kind of the product a typed line becomes', () => {
   test('A service to a business in or out of the EU is a service, whatever the unit', () => {
     expect(productKindOfLine({ unitCode: 'H87' }, { code: 'sale_eu_services' })).toBe('service');
     expect(productKindOfLine({ unitCode: 'H87' }, { code: 'sale_non_eu_services' })).toBe('service');
+  });
+});
+
+describe('A row of the register', () => {
+  test('the number stands without its leading zeros', () => {
+    expect(shortNumber('0000000108')).toBe('108');
+    expect(shortNumber('1000000000')).toBe('1000000000');
+  });
+
+  test('a document that is not an invoice carries the mark of its kind', () => {
+    expect(salesKindMark('invoice')).toBeNull();
+    expect(salesKindMark('credit_note')).toBe('КИ');
+    expect(salesKindMark('debit_note')).toBe('ДИ');
+    expect(salesKindMark('proforma')).toBe('ПФ');
+  });
+
+  test('„Просрочена“ is red, „Неплатена“ yellow, „Платена“ green', () => {
+    expect(salesStateBadge('overdue')).toEqual({ tone: 'error', label: 'Просрочена' });
+    expect(salesStateBadge('unpaid')).toEqual({ tone: 'warning', label: 'Неплатена' });
+    expect(salesStateBadge('paid')).toEqual({ tone: 'success', label: 'Платена' });
   });
 });

@@ -5,10 +5,10 @@ import { PageState } from '../../components/page-state';
 import { StatusBadge } from '../../components/status-badge';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
 import { InvoiceForm } from '../../fragments/invoices/invoice-form';
-import { invoiceStatusBadge, lineTreatmentOf, valuesOfInvoice } from '../../fragments/invoices/invoice-values';
+import { lineTreatmentOf, salesStateBadge, valuesOfInvoice } from '../../fragments/invoices/invoice-values';
 import { useInvoiceFormData } from '../../fragments/invoices/use-invoice-form';
 import { t } from '../../i18n/t';
-import { useIssuedInvoice } from '../../services/issued-invoices';
+import { useSalesDocument } from '../../services/sales-documents';
 import { useProductsById } from '../../services/products';
 
 interface InvoiceEditScreenProps {
@@ -17,17 +17,17 @@ interface InvoiceEditScreenProps {
 }
 
 // A draft of an invoice at /c/$companyId/sales/invoices/$invoiceId/edit: the form with what was saved, the badge
-// „чернова“ and its number in „Фактура №“. An invoice already issued is not changed: its address here
-// leads to the invoice itself.
+// „Чернова“ and its number in „Фактура №“. An invoice already issued is not changed: its address here
+// leads to the register with the invoice open in its panel.
 export function InvoiceEditScreen({ companyId, invoiceId }: InvoiceEditScreenProps) {
-  const invoice = useIssuedInvoice(companyId, invoiceId);
+  const invoice = useSalesDocument(companyId, invoiceId);
   const data = useInvoiceFormData(companyId, invoice.data?.issueDate);
   const productIds = invoice.data?.lines.flatMap((line) => (line.productId === null ? [] : [line.productId])) ?? [];
   const products = useProductsById(companyId, productIds);
 
   if (data.state === 'no-access' || isNoAccess(invoice.error) || isNoAccess(products.error)) return <CompanyNoAccess />;
   if (invoice.data !== undefined && invoice.data.status !== 'draft') {
-    return <Navigate to="/c/$companyId/sales/invoices/$invoiceId" params={{ companyId, invoiceId }} replace />;
+    return <Navigate to="/c/$companyId/sales" params={{ companyId }} search={{ doc: invoiceId }} replace />;
   }
 
   let body;
@@ -72,7 +72,7 @@ export function InvoiceEditScreen({ companyId, invoiceId }: InvoiceEditScreenPro
         title={
           <span className="inline-flex flex-wrap items-center gap-3">
             {t('invoices.draftTitle')}
-            <StatusBadge {...invoiceStatusBadge('draft')} />
+            <StatusBadge {...salesStateBadge('draft')} />
           </span>
         }
         description={data.companyName}

@@ -5,7 +5,6 @@ import {
   INVOICE_VERSION_CONFLICT_MESSAGE,
   type InvoicePreview,
   type IssuedInvoice,
-  type IssuedInvoiceListItem,
   type IssuedInvoicePdf,
   NOT_ISSUED_MESSAGE,
   type SaveIssuedInvoice,
@@ -14,7 +13,6 @@ import {
   issuableInvoiceSchema,
   issueInvoiceSchema,
   issuedInvoiceParamsSchema,
-  issuedInvoicesQuerySchema,
   lateInvoiceMessage,
   previewIssuedInvoiceSchema,
   saveIssuedInvoiceSchema,
@@ -24,7 +22,8 @@ import { http, HttpResponse } from 'msw';
 import type { z } from 'zod';
 import { errorAnswer, jsonBody, validationFailed, withoutKey } from './common';
 
-// The mocks of the issued invoices: the list, a draft, the preview of the sums, „Издай“ and the PDF. The
+// The mocks of the issued invoices: a draft, the preview of the sums, „Издай“ and the PDF (the register and the
+// reading of a document are sales-documents.mocks.ts, over the same invoices). The
 // invoices are kept in memory per company; a company the mock has not seen has none. A draft has its number from the
 // start: the one written in it, else the largest number of the company plus one; a number of another invoice and one
 // that is not ten digits are refused, and „Издай“ keeps the number. The order of the dates and the gaps are the api's
@@ -49,13 +48,13 @@ const COUNTERPARTY = { name: 'Клиент Едно ООД', eik: '999000113', v
 const ISSUER = { name: 'Фирма А ЕООД', eik: '203456783', vatNumber: 'BG203456783', address: 'ул. Примерна 1, 1000 София', country: 'BG' };
 const BANK = { iban: 'BG21STSA93000012345678', bankName: 'Банка ДСК' };
 
-interface CompanyInvoices {
+export interface CompanyInvoices {
   readonly invoices: Map<string, IssuedInvoice>;
 }
 
 const companies = new Map<string, CompanyInvoices>();
 
-function invoicesOf(companyId: string): CompanyInvoices {
+export function invoicesOf(companyId: string): CompanyInvoices {
   const found = companies.get(companyId);
   if (found !== undefined) return found;
   const created: CompanyInvoices = { invoices: new Map() };
@@ -113,7 +112,9 @@ function draftOf(id: string, version: number, input: SaveIssuedInvoice, number: 
   const sums = sumsOf(input);
   return {
     id,
+    kind: 'invoice',
     status: 'draft',
+    state: 'draft',
     number,
     startsSequence,
     counterpartyId: input.counterpartyId,
@@ -122,6 +123,8 @@ function draftOf(id: string, version: number, input: SaveIssuedInvoice, number: 
     issueDate: input.issueDate,
     taxEventDate: input.taxEventDate,
     dueDate: input.dueDate,
+    paidOn: null,
+    voidReason: null,
     currency: INVOICE_CURRENCY,
     bankAccountId: input.bankAccountId,
     note: input.note,
@@ -137,18 +140,6 @@ function draftOf(id: string, version: number, input: SaveIssuedInvoice, number: 
     issuedAt: null,
     issuedBy: null,
     version,
-  };
-}
-
-function listItemOf(invoice: IssuedInvoice): IssuedInvoiceListItem {
-  return {
-    id: invoice.id,
-    status: invoice.status,
-    number: invoice.number,
-    issueDate: invoice.issueDate,
-    counterpartyName: invoice.counterparty?.name ?? null,
-    counterpartyVatNumber: invoice.counterparty?.vatNumber ?? null,
-    ...invoice.totals,
   };
 }
 
@@ -169,29 +160,6 @@ const LIST = '*/api/v1/companies/:companyId/issued-invoices';
 const ONE = `${LIST}/:invoiceId`;
 
 export const issuedInvoicesHandlers = [
-  http.get(LIST, ({ params, request }) => {
-    const query = issuedInvoicesQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-    if (!query.success) return wrongParams(query.error);
-    const { status, q, from, to } = query.data;
-    const text = (q ?? '').toLocaleLowerCase('bg');
-    const items = [...invoicesOf(String(params['companyId'])).invoices.values()]
-      .filter((invoice) => status === undefined || invoice.status === status)
-      .filter((invoice) => from === undefined || invoice.issueDate >= from)
-      .filter((invoice) => to === undefined || invoice.issueDate <= to)
-      .filter((invoice) => `${invoice.number} ${invoice.counterparty?.name ?? ''}`.toLocaleLowerCase('bg').includes(text))
-      // The drafts first, then the issued ones, each by number, the largest first.
-      .sort((a, b) => Number(a.status !== 'draft') - Number(b.status !== 'draft') || b.number.localeCompare(a.number))
-      .map(listItemOf);
-    const issued = items.filter((item) => item.status === 'issued');
-    const totals = {
-      count: issued.length,
-      netCents: issued.reduce((sum, item) => sum + item.netCents, 0),
-      vatCents: issued.reduce((sum, item) => sum + item.vatCents, 0),
-      grossCents: issued.reduce((sum, item) => sum + item.grossCents, 0),
-    };
-    return HttpResponse.json({ items, nextCursor: null, totals });
-  }),
-
   http.post(LIST, async ({ params, request }) => {
     const refused = withoutKey(request);
     if (refused !== null) return refused;
@@ -212,13 +180,6 @@ export const issuedInvoicesHandlers = [
     const input = previewIssuedInvoiceSchema.safeParse(body);
     if (!input.success) return wrong(previewIssuedInvoiceSchema, input.error, body);
     return HttpResponse.json(sumsOf(input.data));
-  }),
-
-  http.get(ONE, ({ params }) => {
-    const path = issuedInvoiceParamsSchema.safeParse(params);
-    if (!path.success) return wrongParams(path.error);
-    const invoice = invoicesOf(path.data.companyId).invoices.get(path.data.invoiceId);
-    return invoice === undefined ? notFound() : HttpResponse.json(invoice);
   }),
 
   http.patch(ONE, async ({ params, request }) => {
@@ -263,6 +224,7 @@ export const issuedInvoicesHandlers = [
     const issued: IssuedInvoice = {
       ...current,
       status: 'issued',
+      state: 'unpaid',
       startsSequence: false,
       vatPeriod: current.issueDate.slice(0, 7),
       issuedAt: new Date().toISOString(),

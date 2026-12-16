@@ -293,7 +293,7 @@ const numberOf = (n) => String(n).padStart(10, '0');
 async function ensureRecords(person, path, wanted, field) {
   const have = new Map();
   for (let cursor; ; ) {
-    const page = await person.api.get(`${path}?${new URLSearchParams(cursor ? { cursor } : {})}`);
+    const page = await person.api.get(cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path);
     for (const item of page.items) have.set(item[field], item.id);
     cursor = page.nextCursor;
     if (!cursor) break;
@@ -357,8 +357,13 @@ async function ensureSales(person, companyId) {
   }
 
   // The register as it is now, by number: a document of an earlier run is not made again.
-  const { items } = await person.api.get(`${base}/sales-documents`);
-  const rows = new Map(items.filter((row) => row.type === 'document').map((row) => [row.number, row]));
+  const rows = new Map();
+  for (let cursor; ; ) {
+    const page = await person.api.get(cursor ? `${base}/sales-documents?cursor=${encodeURIComponent(cursor)}` : `${base}/sales-documents`);
+    for (const row of page.items) if (row.type === 'document') rows.set(row.number, row);
+    cursor = page.nextCursor;
+    if (!cursor) break;
+  }
   let made = 0;
   for (const invoice of INVOICES) {
     const number = numberOf(invoice.number);
@@ -378,7 +383,7 @@ async function ensureSales(person, companyId) {
     await person.api.post(`${base}/issued-invoices`, await bodyOf(DRAFT, today, null));
     made += 1;
   }
-  say(made === 0 ? `Документите на „${FUTUREX}“ са на мястото си.` : `„${FUTUREX}“ получи ${made} документа за продажба.`);
+  say(made === 0 ? `Документите на „${FUTUREX}“ са на мястото си.` : `„${FUTUREX}“: нови документи за продажба: ${made}.`);
 }
 
 async function main() {
