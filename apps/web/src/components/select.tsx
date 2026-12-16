@@ -11,16 +11,20 @@ function SelectGroup(props: React.ComponentProps<typeof SelectPrimitive.Group>) 
   return <SelectPrimitive.Group data-slot="select-group" {...props} />;
 }
 
-// A long choice („Без ДДС: фирмата не е регистрирана по ДДС“) is cut with „…“ in a narrow field, not widening it.
-function SelectValue({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
-  return <SelectPrimitive.Value data-slot="select-value" className={cn('min-w-0 truncate', className)} {...props} />;
+function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) {
+  return <SelectPrimitive.Value data-slot="select-value" {...props} />;
 }
+
+// Radix drops the className of Select.Value, so the trigger cuts a long choice („Без ДДС: фирмата не е регистрирана
+// по ДДС“) with „…“ in a narrow field, instead of the field widening the page.
+const CUT_VALUE = '*:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate';
 
 function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
+        CUT_VALUE,
         'flex h-10 w-full min-w-0 items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-background px-3.5 py-2 text-lg outline-none hover:border-foreground focus-visible:border-foreground focus-visible:ring-2 focus-visible:ring-ring md:text-base disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:hover:border-destructive aria-invalid:focus-visible:border-destructive data-[placeholder]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
         className,
       )}
