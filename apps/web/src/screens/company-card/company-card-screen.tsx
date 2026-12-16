@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import type { Company } from '../../services/companies';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
 import { useCompanies, useCompany } from '../../services/companies';
-import { useWorkspaces } from '../../fragments/sidebar/use-workspaces';
+import { useWorkspaces } from '../../services/workspaces';
 import { CompanyEditForm } from '../../fragments/company-edit/company-edit-form';
 import { PageState } from '../../components/page-state';
 import { formatDate } from '../../helpers/date';

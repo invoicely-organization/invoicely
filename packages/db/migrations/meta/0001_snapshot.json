@@ -1,5 +1,5 @@
 {
-  "id": "ad258654-e44b-4728-a3c9-3ee9b2fe4fca",
+  "id": "8e73b147-f044-404e-84be-2a81d12f3441",
   "prevId": "0c27ac6f-c85b-419f-9365-086f537b486a",
   "version": "7",
   "dialect": "postgresql",
@@ -188,6 +188,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "company_ids": {
+          "name": "company_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
         "token_hash": {
           "name": "token_hash",
           "type": "text",
@@ -283,7 +290,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "invitations_scope_check": {
+          "name": "invitations_scope_check",
+          "value": "(\"all_companies\" and cardinality(\"company_ids\") = 0)\n        or (not \"all_companies\" and cardinality(\"company_ids\") > 0)"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.users": {

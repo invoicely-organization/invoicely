@@ -4,6 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlertIcon } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { companyKeys } from '../../services/companies';
+import { workspaceKeys } from '../../services/workspaces';
 import type { StartDateIssues } from '../company/company-start';
 import { startDateIssues } from '../company/company-start';
 import { ApiError } from '../../helpers/api-error';
@@ -142,6 +143,8 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       intent.complete();
       queryClient.setQueryData(companyKeys.company(created.id), created);
       void queryClient.invalidateQueries({ queryKey: companyKeys.listAll(workspaceId) });
+      // The count of the companies of the workspace in the switcher comes from GET /me.
+      void queryClient.invalidateQueries({ queryKey: workspaceKeys.me });
       toast(t('companyCreate.added', { name: created.name }));
       await navigate({ to: '/c/$companyId', params: { companyId: created.id } });
     } catch (error) {

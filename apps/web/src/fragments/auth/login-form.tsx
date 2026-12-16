@@ -6,6 +6,7 @@ import { signIn } from '../../helpers/auth/auth';
 import { FormField } from '../../components/form-field';
 import { Button } from '../../components/button';
 import { Input } from '../../components/input';
+import { EmailField } from './email-field';
 import { loginSchema } from './login-schema';
 import { t } from '../../i18n/t';
 
@@ -27,7 +28,7 @@ interface LoginFormProps {
   readonly fixedEmail?: string | undefined;
 }
 
-// The login form: "Имейл", "Парола" and "Вход". No role choice: there are no roles (ADR-0002). The fields are
+// The login form: "Имейл", "Парола" and "Вход". The fields are
 // FormField (the label, the field and its error tied to it), as in every form; "Вход" is the one orange button, of the
 // full width. With `fixedEmail` (the link of an invitation) the email is that one and the button is „Влез и приеми“.
 export function LoginForm({ onLoggedIn, askMe = true, fixedEmail }: LoginFormProps) {
@@ -63,14 +64,7 @@ export function LoginForm({ onLoggedIn, askMe = true, fixedEmail }: LoginFormPro
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-      <FormField
-        name="email"
-        label={t('login.email')}
-        hint={fixedEmail === undefined ? undefined : t('login.fixedEmail')}
-        error={errors.email?.message}
-      >
-        <Input type="email" autoComplete="username" readOnly={fixedEmail !== undefined} {...register('email')} />
-      </FormField>
+      <EmailField label={t('login.email')} error={errors.email?.message} registration={register('email')} fixedEmail={fixedEmail} />
       <FormField name="password" label={t('login.password')} error={errors.password?.message}>
         <Input type="password" autoComplete="current-password" {...register('password')} />
       </FormField>

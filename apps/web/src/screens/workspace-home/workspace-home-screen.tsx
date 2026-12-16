@@ -2,7 +2,7 @@ import { Navigate } from '@tanstack/react-router';
 import { Card, CardContent } from '../../components/card';
 import { PageHeader } from '../../components/page-header';
 import { PageState } from '../../components/page-state';
-import { useWorkspaces } from '../../fragments/sidebar/use-workspaces';
+import { useWorkspaces } from '../../services/workspaces';
 import { useCompanies } from '../../services/companies';
 import { CompanyTable } from './company-table';
 import { FirstCompany } from './first-company';

@@ -8999,6 +8999,16 @@
               }
             }
           },
+          "422": {
+            "description": "FULL_NAME_MISSING",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "INTERNAL_ERROR",
             "content": {
@@ -9075,9 +9085,6 @@
                           "own": {
                             "type": "boolean"
                           },
-                          "creatorName": {
-                            "type": "string"
-                          },
                           "allCompanies": {
                             "type": "boolean"
                           },
@@ -9091,7 +9098,6 @@
                           "id",
                           "name",
                           "own",
-                          "creatorName",
                           "allCompanies",
                           "companyCount"
                         ],
@@ -9112,6 +9118,16 @@
           },
           "401": {
             "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FULL_NAME_MISSING",
             "content": {
               "application/json": {
                 "schema": {
@@ -9367,8 +9383,7 @@
                     "id",
                     "name",
                     "version",
-                    "updatedAt",
-                    "updatedBy"
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -9504,8 +9519,7 @@
                     "id",
                     "name",
                     "version",
-                    "updatedAt",
-                    "updatedBy"
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }

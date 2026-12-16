@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createInvitationSchema } from '@invoicely/shared';
 import type { CompanyListItem } from '../../services/companies';
-import { teamKeys } from '../../services/team';
+import { peopleKeys } from '../../services/people';
 import { ApiError } from '../../helpers/api-error';
 import { useIntent } from '../../services/use-intent';
 import { createInvitation } from '../../services/generated';
@@ -18,7 +18,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { toast } from '../../components/toast';
 import { t } from '../../i18n/t';
 
-type Scope = 'all' | 'some';
+// The choice of the segmented control: „Всички фирми“ or „Избрани фирми“.
+type AccessChoice = 'all' | 'some';
 
 interface InviteSheetProps {
   readonly workspaceId: string;
@@ -41,7 +42,7 @@ interface Errors {
 export function InviteSheet({ workspaceId, companies, open, onOpenChange }: InviteSheetProps) {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState('');
-  const [scope, setScope] = useState<Scope>('all');
+  const [scope, setScope] = useState<AccessChoice>('all');
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [errors, setErrors] = useState<Errors>({});
   const [created, setCreated] = useState<CreateInvitation201 | null>(null);
@@ -74,7 +75,7 @@ export function InviteSheet({ workspaceId, companies, open, onOpenChange }: Invi
       const answer = await createInvitation(workspaceId, parsed.data, { 'Idempotency-Key': intent.key });
       setCreated(answer);
       intent.complete();
-      void queryClient.invalidateQueries({ queryKey: teamKeys.invitations(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: peopleKeys.invitations(workspaceId) });
     } catch (failure) {
       // A message of the api is Bulgarian and shown as it is, under its field („… вече е член“, „Избери поне една
       // фирма.“); anything else (a network failure) gets ours.
@@ -83,7 +84,7 @@ export function InviteSheet({ workspaceId, companies, open, onOpenChange }: Invi
         const companyIds = field('companyIds');
         setErrors({ email: field('email') ?? (companyIds === undefined ? failure.message : undefined), companyIds });
       } else {
-        setErrors({ email: t('teamInvite.notInvited') });
+        setErrors({ email: t('peopleInvite.notInvited') });
       }
     } finally {
       inFlight.current = false;
@@ -94,9 +95,9 @@ export function InviteSheet({ workspaceId, companies, open, onOpenChange }: Invi
   async function copy(link: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(link);
-      toast.success(t('teamInvite.copied'));
+      toast.success(t('peopleInvite.copied'));
     } catch {
-      toast.error(t('teamInvite.notCopied'));
+      toast.error(t('peopleInvite.notCopied'));
     }
   }
 
@@ -115,30 +116,30 @@ export function InviteSheet({ workspaceId, companies, open, onOpenChange }: Invi
     >
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>{t('teamInvite.title')}</SheetTitle>
-          <SheetDescription>{t('teamInvite.lead')}</SheetDescription>
+          <SheetTitle>{t('peopleInvite.title')}</SheetTitle>
+          <SheetDescription>{t('peopleInvite.lead')}</SheetDescription>
         </SheetHeader>
         {created !== null ? (
           <div role="status" className="flex flex-col gap-3">
-            <p className="font-semibold wrap-break-word">{t('teamInvite.linkFor', { email: created.email })}</p>
-            <Input readOnly value={created.link} aria-label={t('teamInvite.link')} onFocus={(e) => e.target.select()} />
-            <p className="text-sm text-muted-foreground">{t('teamInvite.sendYourself')}</p>
+            <p className="font-semibold wrap-break-word">{t('peopleInvite.linkFor', { email: created.email })}</p>
+            <Input readOnly value={created.link} aria-label={t('peopleInvite.link')} onFocus={(e) => e.target.select()} />
+            <p className="text-sm text-muted-foreground">{t('peopleInvite.sendYourself')}</p>
             <div className="flex flex-wrap items-center gap-3">
               <Button type="button" onClick={() => void copy(created.link)}>
-                {t('teamInvite.copyLink')}
+                {t('peopleInvite.copyLink')}
               </Button>
               <span className="text-sm text-muted-foreground">
-                {t('teamInvite.validUntil', { date: formatDateSofia(created.expiresAt) })}
+                {t('peopleInvite.validUntil', { date: formatDateSofia(created.expiresAt) })}
               </span>
             </div>
           </div>
         ) : (
           <form className="flex flex-col gap-4" noValidate onSubmit={(e) => void submit(e)}>
-            <FormField name="invite-email" label={t('teamInvite.email')} error={errors.email}>
+            <FormField name="invite-email" label={t('peopleInvite.email')} error={errors.email}>
               <Input
                 type="email"
                 autoComplete="off"
-                placeholder={t('teamInvite.emailPlaceholder')}
+                placeholder={t('peopleInvite.emailPlaceholder')}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -148,28 +149,28 @@ export function InviteSheet({ workspaceId, companies, open, onOpenChange }: Invi
             </FormField>
             <div className="flex flex-col gap-2">
               <span aria-hidden="true" className="text-sm font-semibold text-muted-foreground">
-                {t('teamInvite.access')}
+                {t('peopleInvite.access')}
               </span>
               <Segmented
                 wide
-                label={t('teamInvite.access')}
+                label={t('peopleInvite.access')}
                 value={scope}
                 onValueChange={(next) => {
                   setScope(next);
                   setErrors((now) => ({ ...now, companyIds: undefined }));
                 }}
                 options={[
-                  { value: 'all', label: t('teamInvite.allCompanies') },
-                  { value: 'some', label: t('teamInvite.someCompanies') },
+                  { value: 'all', label: t('peopleInvite.allCompanies') },
+                  { value: 'some', label: t('peopleInvite.someCompanies') },
                 ]}
               />
               <p className="text-sm text-muted-foreground">
-                {scope === 'all' ? t('teamInvite.allExplanation') : t('teamInvite.someExplanation')}
+                {scope === 'all' ? t('peopleInvite.allExplanation') : t('peopleInvite.someExplanation')}
               </p>
             </div>
             {scope === 'some' && (
               <fieldset className="flex flex-col gap-1" aria-describedby={errors.companyIds === undefined ? undefined : 'invite-companies-error'}>
-                <legend className="sr-only">{t('teamInvite.companies')}</legend>
+                <legend className="sr-only">{t('peopleInvite.companies')}</legend>
                 <div className="flex flex-col rounded-xl bg-secondary px-3 py-1">
                   {companies.map((c) => (
                     <Checkbox
@@ -185,7 +186,7 @@ export function InviteSheet({ workspaceId, companies, open, onOpenChange }: Invi
               </fieldset>
             )}
             <Button type="submit" aria-disabled={pending} aria-busy={pending}>
-              {t('teamInvite.invite')}
+              {t('peopleInvite.invite')}
             </Button>
           </form>
         )}

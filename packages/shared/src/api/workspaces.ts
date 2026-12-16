@@ -15,9 +15,8 @@ export const meSchema = z.object({
     z.object({
       id: uuidSchema,
       name: z.string(),
-      // He created it: „Твоето пространство“; else the name of who did, for „на Йоан Димитров“. It gives no right.
+      // He created it: „Твоето пространство“, else „Поканен си“. It gives no right.
       own: z.boolean(),
-      creatorName: z.string(),
       // A member with all companies sees every company of the workspace and manages it; else only his chosen ones.
       allCompanies: z.boolean(),
       // The companies of the workspace he has an access to.
@@ -32,7 +31,8 @@ export const workspaceSchema = z.object({
   name: z.string(),
   version: z.int(),
   updatedAt: momentSchema,
-  updatedBy: updatedBySchema,
+  // Who changed it last: only for a member with all companies.
+  updatedBy: updatedBySchema.optional(),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 
@@ -58,7 +58,7 @@ export const getMe = {
   access: 'read',
   idempotencyKey: false,
   response: meSchema,
-  errors: [],
+  errors: ['FULL_NAME_MISSING'],
 } as const satisfies ApiRoute;
 
 export const getWorkspace = {

@@ -2,18 +2,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import { CircleAlertIcon } from 'lucide-react';
-import { InvitationAccept } from '../../fragments/team/invitation-accept';
+import { InvitationAccept } from '../../fragments/people/invitation-accept';
 import { LoginForm } from '../../fragments/auth/login-form';
 import { RegistrationForm } from '../../fragments/auth/registration-form';
+import { GuestFrame } from '../../fragments/auth/guest-frame';
 import { hasSession, signOut } from '../../helpers/auth/auth';
 import { ApiError } from '../../helpers/api-error';
-import { useInvitationCard, type InvitationCard } from '../../services/team';
+import { useInvitationCard, type InvitationCard } from '../../services/people';
 import { PageState } from '../../components/page-state';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Badge } from '../../components/badge';
 import { Button } from '../../components/button';
 import { CardDescription, CardTitle } from '../../components/card';
-import { GuestFrame } from '../guest-layout/guest-layout';
 import { t } from '../../i18n/t';
 
 interface InvitationScreenProps {

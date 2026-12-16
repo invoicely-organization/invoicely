@@ -221,5 +221,6 @@ export const acceptInvitation = {
     'IDEMPOTENCY_KEY_REQUIRED',
     'INVITATION_UNAVAILABLE',
     'ALREADY_MEMBER',
+    'FULL_NAME_MISSING',
   ],
 } as const satisfies ApiRoute;

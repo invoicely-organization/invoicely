@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { CompanyListItem } from '../../services/companies';
+import { AvatarInitial } from '../../components/avatar';
 import { Button } from '../../components/button';
 import { Card } from '../../components/card';
 import { FirmDot } from '../../components/firm-dot';
@@ -18,13 +19,7 @@ function People({ names }: { readonly names: readonly string[] }) {
     <span className="flex -space-x-1.5" title={names.join(', ')}>
       <span className="sr-only">{names.join(', ')}</span>
       {names.map((name, index) => (
-        <span
-          key={`${index}-${name}`}
-          aria-hidden="true"
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary-text ring-2 ring-card"
-        >
-          {name.charAt(0)}
-        </span>
+        <AvatarInitial key={`${index}-${name}`} name={name} className="size-7 ring-2 ring-card" fallbackClassName="text-xs" />
       ))}
     </span>
   );

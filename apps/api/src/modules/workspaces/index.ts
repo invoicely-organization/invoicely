@@ -5,15 +5,3 @@ export { WorkspacesService } from './workspaces.service.js';
 export { CompanyAccessGuard } from './company-access.guard.js';
 export { noCompanyAccess, noWorkspaceAccess } from './access-errors.js';
 export * as workspacesQueries from './workspaces.queries.js';
-export type { MeResponse } from './workspaces.controller.js';
-export type {
-  AcceptedInvitation,
-  CompanyPeopleView,
-  CreatedInvitation,
-  InvitationCard,
-  InvitationView,
-  Me,
-  MemberView,
-  NewCompanyAccess,
-  WorkspaceView,
-} from './workspaces.service.js';

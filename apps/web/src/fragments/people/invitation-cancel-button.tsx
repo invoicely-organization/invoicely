@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { PendingInvitation } from '../../services/team';
-import { teamKeys } from '../../services/team';
+import type { PendingInvitation } from '../../services/people';
+import { peopleKeys } from '../../services/people';
 import { ApiError } from '../../helpers/api-error';
 import { cancelInvitation } from '../../services/generated';
 import { Button } from '../../components/button';
@@ -29,7 +29,7 @@ export function InvitationCancelButton({ workspaceId, invitation }: InvitationCa
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : t('invitationCancel.notCancelled'));
     } finally {
-      await queryClient.invalidateQueries({ queryKey: teamKeys.invitations(workspaceId) });
+      await queryClient.invalidateQueries({ queryKey: peopleKeys.invitations(workspaceId) });
       inFlight.current = false;
       setPending(false);
     }

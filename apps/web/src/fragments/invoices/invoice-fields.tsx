@@ -248,8 +248,9 @@ interface InvoiceLinesProps {
 }
 
 // The columns of a line from 768 px (md) up, of 12, as the sketches draw them: the product or service 4, the quantity
-// and the unit 1 each, the price and the VAT 2 each, the value and „Махни“ 1 each.
-const ROW = 'grid gap-3 md:grid-cols-12 md:items-start';
+// and the unit 1 each, the price and the VAT 2 each, the value and „Махни“ 1 each. Below it one column of the width of
+// the screen; no field may widen it (min-w-0), so a long VAT choice is cut, not scrolled sideways.
+const ROW = 'grid grid-cols-1 gap-3 md:grid-cols-12 md:items-start *:min-w-0';
 const LINES_ERROR_ID = `${fieldId(LINES_PATH)}-error`;
 
 // The lines of „Нова фактура“ (the approved sketches 3, 3а): on each row what is sold,

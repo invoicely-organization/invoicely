@@ -13,9 +13,11 @@ import type { GetInvitationCard200, ListInvitations200ItemsItem, ListMembers200I
 export type Member = ListMembers200ItemsItem;
 export type PendingInvitation = ListInvitations200ItemsItem;
 export type InvitationCard = GetInvitationCard200;
+// The companies of a member or of an invitation as the api sends and takes them: all, or those of `companyIds`.
+export type MemberCompanies = Pick<Member, 'allCompanies' | 'companyIds'>;
 
 // The keys of a workspace start with ["workspace", workspaceId].
-export const teamKeys = {
+export const peopleKeys = {
   members: (workspaceId: string) => getListMembersQueryKey(workspaceId),
   invitations: (workspaceId: string) => getListInvitationsQueryKey(workspaceId),
 };

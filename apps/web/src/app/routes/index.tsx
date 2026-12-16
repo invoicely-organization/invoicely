@@ -1,10 +1,10 @@
 import { createRoute, Navigate } from '@tanstack/react-router';
 import { PageState } from '../../components/page-state';
-import { useWorkspaces } from '../../fragments/sidebar/use-workspaces';
+import { useWorkspaces } from '../../services/workspaces';
 import { t } from '../../i18n/t';
 import { appRoute } from './app';
 
-// "/": the start screen of the workspace the login opens (fragments/sidebar/start-workspace.ts), once it is known.
+// "/": the start screen of the workspace the login opens (services/start-workspace.ts).
 export const indexRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',

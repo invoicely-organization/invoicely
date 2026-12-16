@@ -12,22 +12,19 @@ import {
   type RenameWorkspaceInput,
   renameWorkspaceSchema,
   workspaceParamsSchema,
-} from '@invoicely/shared';
-import { ZodValidationPipe } from '../../common/validation/index.js';
-import {
   type AcceptedInvitation,
   type CreatedInvitation,
+  type Invitation,
   type InvitationCard,
-  type InvitationView,
   type Me,
-  type MemberView,
-  type WorkspaceView,
-  WorkspacesService,
-} from './workspaces.service.js';
+  type Member,
+  type Workspace,
+} from '@invoicely/shared';
+import { ZodValidationPipe } from '../../common/validation/index.js';
+import { WorkspacesService } from './workspaces.service.js';
 
 // The input of every route is checked by its schema of the registry of packages/shared (workspaces.ts, team.ts),
 // and the answer has the form of its response schema.
-export type MeResponse = Me;
 
 // Thin handlers: check the input, call WorkspacesService, return its answer.
 @Controller()
@@ -41,7 +38,7 @@ export class WorkspacesController {
   // workspace. The first one of the day also starts the work of the day of the server; the answer does not wait
   // for it.
   @Get('me')
-  async me(@CurrentUser() user: AuthUser): Promise<MeResponse> {
+  async me(@CurrentUser() user: AuthUser): Promise<Me> {
     const me = await this.workspaces.me(user);
     this.daily.start();
     return me;
@@ -52,7 +49,7 @@ export class WorkspacesController {
   get(
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
-  ): Promise<WorkspaceView> {
+  ): Promise<Workspace> {
     return this.workspaces.get(user, params.workspaceId);
   }
 
@@ -62,7 +59,7 @@ export class WorkspacesController {
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
     @Body(new ZodValidationPipe(renameWorkspaceSchema)) body: RenameWorkspaceInput,
-  ): Promise<WorkspaceView> {
+  ): Promise<Workspace> {
     return this.workspaces.rename(user, params.workspaceId, body);
   }
 
@@ -71,7 +68,7 @@ export class WorkspacesController {
   members(
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
-  ): Promise<{ items: MemberView[] }> {
+  ): Promise<{ items: Member[] }> {
     return this.workspaces.members(user, params.workspaceId);
   }
 
@@ -81,7 +78,7 @@ export class WorkspacesController {
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(memberParamsSchema)) params: z.infer<typeof memberParamsSchema>,
     @Body(new ZodValidationPipe(changeMemberCompaniesSchema)) body: z.output<typeof changeMemberCompaniesSchema>,
-  ): Promise<MemberView> {
+  ): Promise<Member> {
     return this.workspaces.changeMemberCompanies(user, params.workspaceId, params.userId, body);
   }
 
@@ -100,7 +97,7 @@ export class WorkspacesController {
   invitations(
     @CurrentUser() user: AuthUser,
     @Param(new ZodValidationPipe(workspaceParamsSchema)) params: z.infer<typeof workspaceParamsSchema>,
-  ): Promise<{ items: InvitationView[] }> {
+  ): Promise<{ items: Invitation[] }> {
     return this.workspaces.invitations(user, params.workspaceId);
   }
 

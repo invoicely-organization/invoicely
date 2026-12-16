@@ -5,6 +5,7 @@ import { signUp } from '../../helpers/auth/auth';
 import { FormField } from '../../components/form-field';
 import { Button } from '../../components/button';
 import { Input } from '../../components/input';
+import { EmailField } from './email-field';
 import { registrationSchema } from './registration-schema';
 import { t } from '../../i18n/t';
 
@@ -57,14 +58,7 @@ export function RegistrationForm({
       <FormField name="name" label={t('registration.name')} error={errors.name?.message}>
         <Input type="text" autoComplete="name" {...register('name')} />
       </FormField>
-      <FormField
-        name="email"
-        label={t('registration.email')}
-        hint={fixedEmail === undefined ? undefined : t('login.fixedEmail')}
-        error={errors.email?.message}
-      >
-        <Input type="email" autoComplete="username" readOnly={fixedEmail !== undefined} {...register('email')} />
-      </FormField>
+      <EmailField label={t('registration.email')} error={errors.email?.message} registration={register('email')} fixedEmail={fixedEmail} />
       <FormField name="password" label={t('registration.password')} error={errors.password?.message}>
         <Input type="password" autoComplete="new-password" {...register('password')} />
       </FormField>

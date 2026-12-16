@@ -1,4 +1,4 @@
-import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getCompany, getGetCompanyQueryKey, listCompanies, lookupEik, useGetCompany } from './generated';
 import { prefetch, READ_ONCE } from './query-client';
 import type { GetCompany200, ListCompanies200ItemsItem, LookupEik200 } from './generated/model';
@@ -33,8 +33,8 @@ export function useCompany(companyId: string | undefined) {
   return useGetCompany(companyId ?? '', { query: { enabled: companyId !== undefined, retry: false, staleTime: READ_ONCE } });
 }
 
-// An answer younger than 10 s is not asked again when another part mounts it (the sidebar, the start screen and the
-// table of the workspace read the same list: one request).
+// An answer younger than 10 s is not asked again when another part mounts it (the sidebar and the table of the
+// workspace read the same list: one request).
 const LIST_FRESH_MS = 10_000;
 
 // Every company of the workspace the user has an access to that matches `q` (trimmed; empty is no search), by name, in
@@ -54,12 +54,6 @@ export function useCompanies(workspaceId: string | undefined, q: string, { enabl
     enabled: workspaceId !== undefined && enabled,
     placeholderData: keepPreviousData,
   });
-}
-
-// The companies of each workspace, without a search, in the order of the ids: the same requests (and cache) as
-// useCompanies with an empty `q`, so the sidebar and the start screen read each list once.
-export function useWorkspacesCompanies(workspaceIds: readonly string[]) {
-  return useQueries({ queries: workspaceIds.map((workspaceId) => companiesQuery(workspaceId, '')) });
 }
 
 export function prefetchCompany(companyId: string): void {
