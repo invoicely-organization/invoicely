@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { COMPANY_SECTION_GROUPS, groupOfPath, showsSections } from './company-sections';
 
 describe('the groups of the sections of a company', () => {
-  it('are „Продажби“ and „Фирмата“ today, each with its sections in their order', () => {
+  it('are „Продажби“, „Разходи“ of the prototype and „Фирмата“ today, each with its sections in their order', () => {
     expect(COMPANY_SECTION_GROUPS.map((group) => [group.id, group.sections.map((section) => section.id)])).toEqual([
       ['sales', ['sales', 'counterparties', 'products']],
+      ['expenses', ['expenses']],
       ['company', ['data', 'bank-accounts']],
     ]);
   });

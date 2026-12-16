@@ -15,6 +15,12 @@ export const COMPANY_SECTION_GROUPS = [
       { id: 'products', label: 'companySections.products', to: '/c/$companyId/products', exact: false },
     ],
   },
+  // PROTOTYPE, throwaway: the section of the expense prototype.
+  {
+    id: 'expenses',
+    label: 'companySections.group.expenses',
+    sections: [{ id: 'expenses', label: 'companySections.expenses', to: '/c/$companyId/expenses', exact: false }],
+  },
   {
     id: 'company',
     label: 'companySections.group.company',

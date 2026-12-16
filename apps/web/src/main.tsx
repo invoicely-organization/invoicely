@@ -18,6 +18,12 @@ async function start(): Promise<void> {
     await startMocks();
   }
 
+  // PROTOTYPE, throwaway (`pnpm prototype:razhod`): every resource answers from MSW, so the real frame runs without the api.
+  if (import.meta.env.MODE === 'prototype') {
+    const { startMocks } = await import('./services/mocks/browser');
+    await startMocks(true);
+  }
+
   createRoot(container).render(
     <StrictMode>
       <App />
