@@ -23,6 +23,7 @@ import type { VoidSalesDocument200State } from './voidSalesDocument200State.ts';
 import type { VoidSalesDocument200Status } from './voidSalesDocument200Status.ts';
 import type { VoidSalesDocument200Totals } from './voidSalesDocument200Totals.ts';
 import type { VoidSalesDocument200VatBreakdownItem } from './voidSalesDocument200VatBreakdownItem.ts';
+import type { VoidSalesDocument200VoidedBy } from './voidSalesDocument200VoidedBy.ts';
 import type { VoidSalesDocument200WarningsItem } from './voidSalesDocument200WarningsItem.ts';
 
 export type VoidSalesDocument200 = {
@@ -46,6 +47,8 @@ export type VoidSalesDocument200 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
+  voidedOn: string | null;
+  voidedBy: VoidSalesDocument200VoidedBy;
   fillsGap: boolean;
   /** @nullable */
   reason: string | null;

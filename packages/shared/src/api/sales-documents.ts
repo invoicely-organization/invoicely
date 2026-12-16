@@ -304,6 +304,9 @@ export const salesDocumentSchema = z.object({
   paidOn: localDateSchema.nullable(),
   // Why a void document is void; null for every other one.
   voidReason: z.string().nullable(),
+  // The day in Sofia and the user of „Анулирай“ or „Анулирай номера“; null for a document that is not void.
+  voidedOn: localDateSchema.nullable(),
+  voidedBy: userRefSchema.nullable(),
   // A void invoice that fills a gap of the sequence: nothing was issued with its number, so no document is made in its
   // place.
   fillsGap: z.boolean(),

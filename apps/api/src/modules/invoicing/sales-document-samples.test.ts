@@ -15,7 +15,7 @@ import { PDFParse } from 'pdf-parse';
 import SaxonJS from 'saxon-js';
 import { validateXML } from 'xmllint-wasm';
 import { owedEurCents } from '@invoicely/domain/register';
-import { type SheetLine, documentSheet, voidingProtocol } from '@invoicely/domain/sheet';
+import { type SheetLine, documentSheet, voidedNumberSheet, voidingProtocol } from '@invoicely/domain/sheet';
 import { ublOf } from '@invoicely/domain/ubl';
 import { invoiceEuroTotals, invoiceTotals } from '@invoicely/domain/vat';
 import type { DocumentSheet, UnitCode } from '@invoicely/shared';
@@ -436,6 +436,18 @@ const SAMPLES: readonly Sample[] = [
     printed: ['Без ДДС: услуга за клиент извън ЕС: 1 500,00', 'Данъчна основа 20%: 250,00', 'ДДС 20%: 50,00', 'Сума за плащане: 1 800,00 EUR'],
     ubl: 'NO_UBL',
   }),
+  // 2 pieces at 1 250,50 €: 2 501,00 € and 500,20 € of VAT. The price of a unit is printed like the other amounts.
+  sample({
+    name: 'an invoice with a price of a unit above a thousand',
+    number: '0000000217',
+    lines: [['Сървър', 'H87', '2', '1250.5', 'sale_standard_20', 250100]],
+    vatTotals: [['sale_standard_20', 250100, 50020]],
+    sums: [250100, 50020, 300120],
+    owedEurCents: 300120,
+    printed: ['1 250,50', 'Данъчна основа 20%: 2 501,00', 'ДДС 20%: 500,20', 'Сума за плащане: 3 001,20 EUR'],
+    notPrinted: ['1250,50'],
+    ubl: [['S 20', 250100, 50020]],
+  }),
 ];
 
 const CASES = SAMPLES.map((one) => [one.name, one] as const);
@@ -488,7 +500,7 @@ function textsOf(sheet: DocumentSheet): string[] {
     sheet.voidReason,
     sheet.link,
     ...sheet.facts.map((fact) => `${fact.label}: ${fact.value}`),
-    ...[sheet.supplier, sheet.recipient].flatMap((side) => [side.label, side.name, ...side.details]),
+    ...[sheet.supplier, sheet.recipient].flatMap((side) => (side === null ? [] : [side.label, side.name, ...side.details])),
     ...sheet.columns.map((column) => column.title),
     ...sheet.rows.flat(),
     ...sheet.sums.map((sum) => `${sum.label}: ${sum.value}`),
@@ -512,6 +524,17 @@ describe('the PDF of each sample carries everything its sheet carries, and the n
     const text = await textOf(await renderDocumentPdf(sheet, INFO));
     for (const part of [...textsOf(sheet), ...one.printed]) expect(text, `the PDF has no „${part}“`).toContain(part);
     for (const part of one.notPrinted) expect(text, `the PDF has „${part}“`).not.toContain(part);
+  });
+
+  // The void number that fills a gap is not among the samples: it was never issued, so it has no sums and no UBL file.
+  test('a void number that fills a gap: the company, the number, the day, the stamp and the reason, and nothing of an issued invoice', async () => {
+    const sheet = voidedNumberSheet({ kind: 'invoice', number: '0000000108', voidedOn: '2026-12-17', voidReason: 'Анулиран номер, запълва пропуск', issuer: partyOf(partySnapshotSchema.parse(FUTURE_X)) });
+    const text = await textOf(await renderDocumentPdf(sheet, INFO));
+    const printed = ['ФАКТУРА', 'АНУЛИРАНА', 'Номер: 0000000108', 'Дата на анулиране: 17.12.2026', 'Причина за анулиране: Анулиран номер, запълва пропуск', 'Издател', 'Фючър Екс ЕООД', 'ЕИК: 206450255', 'ДДС №: BG206450255'];
+    for (const part of [...textsOf(sheet), ...printed]) expect(text, `the PDF has no „${part}“`).toContain(part);
+    for (const part of ['ОРИГИНАЛ', 'Получател', 'Доставчик', 'Описание', 'Стойност', 'Общо ДДС', 'Сума за плащане', '0,00', 'EUR', 'Дата на издаване', 'данъчното събитие', 'Начин на плащане', '999999999']) {
+      expect(text, `the PDF has „${part}“`).not.toContain(part);
+    }
   });
 
   test('the protocol of the voiding of the void invoice carries the invoice, the reason and the two sides', async () => {

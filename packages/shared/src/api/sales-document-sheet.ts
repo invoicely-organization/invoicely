@@ -4,8 +4,9 @@ import type { ApiRoute } from './route.ts';
 
 // The sheet of an issued sales document: everything that is printed on it, as ready texts in Bulgarian, made by one
 // rule of packages/domain (sheet). The sheet on the screen („Покажи документа“) and the PDF are both drawn from it and
-// from nothing else, so the two never differ. A draft and a void number that fills a gap have no sheet: nothing was
-// issued.
+// from nothing else, so the two never differ. A draft has no sheet: nothing was issued. A void number that fills a gap
+// has one, the document the company keeps for it: its issuer, its number, the day it was made void, the stamp and
+// the reason, and nothing else, since nothing was issued with the number.
 
 // A text with its name, printed „name: value“: a fact of the heading, a sum.
 const sheetFactSchema = z.object({ label: z.string().min(1), value: z.string() });
@@ -28,7 +29,9 @@ export const documentSheetSchema = z.object({
   // The number, the dates (a proforma has no tax event), how it is paid and until when, the order of the client.
   facts: z.array(sheetFactSchema),
   supplier: sheetPartySchema,
-  recipient: sheetPartySchema,
+  // Null on a void number that fills a gap: it was issued to nobody. Such a sheet has no table (no columns), no sums
+  // and no remarks either.
+  recipient: sheetPartySchema.nullable(),
   // The table of the lines: the heads of its columns and a row of as many texts for each line.
   columns: z.array(z.object({ title: z.string(), align: z.enum(['left', 'right']) })),
   rows: z.array(z.array(z.string())),
@@ -70,7 +73,7 @@ export type VoidingProtocolPdf = z.infer<typeof voidingProtocolPdfSchema>;
 
 const ONE = '/companies/{companyId}/sales-documents/{documentId}';
 
-// „Покажи документа“: the sheet of an issued or a void document.
+// „Покажи документа“: the sheet of an issued or a void document, the void number that fills a gap too.
 export const getSalesDocumentSheet = {
   name: 'getSalesDocumentSheet',
   method: 'GET',

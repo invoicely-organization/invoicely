@@ -9,12 +9,13 @@ import { useDownloadPdf, useDownloadProtocol, useDownloadUbl, type SalesDocument
 // „Протокол за анулиране“ (ЗДДС чл. 116, ал. 4; whether it is needed is for the person to say). A click makes the
 // file and saves it; when it fails, a line under the buttons says so and the button stays for another try. A document
 // the standard of the e-invoice cannot hold has no UBL file: the line says why, in the words of the api. A void number
-// that fills a gap has no files: nothing was issued. A new kind of file is one more button here.
+// that fills a gap has only its PDF: nothing was issued, so there is no protocol. A new kind of file is one more
+// button here.
 export function DocumentDownloads({ companyId, document }: { readonly companyId: string; readonly document: SalesDocument }) {
   const pdf = useDownloadPdf(companyId, document.id);
   const ubl = useDownloadUbl(companyId, document.id);
   const protocol = useDownloadProtocol(companyId, document.id);
-  if (document.status === 'draft' || document.fillsGap) return null;
+  if (document.status === 'draft') return null;
   return (
     <>
       <Button type="button" size="sm" variant="outline" disabled={pdf.isPending} aria-busy={pdf.isPending} onClick={() => pdf.mutate()}>
@@ -27,7 +28,7 @@ export function DocumentDownloads({ companyId, document }: { readonly companyId:
           {t('invoices.downloadUbl')}
         </Button>
       )}
-      {document.status === 'void' && (
+      {document.status === 'void' && !document.fillsGap && (
         <Button type="button" size="sm" variant="outline" disabled={protocol.isPending} aria-busy={protocol.isPending} onClick={() => protocol.mutate()}>
           <Download aria-hidden="true" />
           {t('sales.protocol.download')}

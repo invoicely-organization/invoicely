@@ -29,8 +29,11 @@ export interface IssuedDocumentRow {
   readonly paidOn: string | null;
   // Why a void document is void; null for every other one.
   readonly voidReason: string | null;
-  // The moment of „Анулирай“; null for a document that is not void.
+  // The moment and the user of „Анулирай“ or „Анулирай номера“, the user as named now; null for a document that is
+  // not void.
   readonly voidedAt: Date | null;
+  readonly voidedById: string | null;
+  readonly voidedByName: string | null;
   // Why a note is issued; null for an invoice and a proforma.
   readonly reason: string | null;
   // What the document points to: the invoice of a note, the proforma of an invoice made by one, the void document it
@@ -71,7 +74,8 @@ export interface IssuedDocumentRow {
 const COLUMNS = `d.id::text as id, d.kind, d.status, d.number,
     d.counterparty_id::text as "counterpartyId",
     d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.due_date::text as "dueDate",
-    d.paid_on::text as "paidOn", d.void_reason as "voidReason", d.voided_at as "voidedAt", d.reason,
+    d.paid_on::text as "paidOn", d.void_reason as "voidReason", d.voided_at as "voidedAt", d.voided_by::text as "voidedById",
+    (select coalesce(nullif(u.full_name, ''), u.email) from app.users u where u.id = d.voided_by) as "voidedByName", d.reason,
     d.corrects_document_id::text as "correctsDocumentId", d.based_on_document_id::text as "basedOnDocumentId",
     d.replaces_document_id::text as "replacesDocumentId",
     coalesce(d.payment_method, 'bank_transfer') as "paymentMethod", d.order_reference as "orderReference", d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
@@ -422,7 +426,7 @@ export async function findDocumentsPointingTo(tx: ReadTx, id: string): Promise<(
 }
 
 // The void invoice that fills a gap of the sequence (ADR-0001): its number and its reason, no counterparty, no lines
-// and no sums. It was never issued, so it has no snapshots and no PDF.
+// and no sums. It was never issued, so it has no snapshots and no archive copy of a PDF.
 export interface VoidedNumberFields {
   readonly id: string;
   readonly kind: DocumentKind;

@@ -23,6 +23,7 @@ import type { CreateReplacementDocument201State } from './createReplacementDocum
 import type { CreateReplacementDocument201Status } from './createReplacementDocument201Status.ts';
 import type { CreateReplacementDocument201Totals } from './createReplacementDocument201Totals.ts';
 import type { CreateReplacementDocument201VatBreakdownItem } from './createReplacementDocument201VatBreakdownItem.ts';
+import type { CreateReplacementDocument201VoidedBy } from './createReplacementDocument201VoidedBy.ts';
 import type { CreateReplacementDocument201WarningsItem } from './createReplacementDocument201WarningsItem.ts';
 
 export type CreateReplacementDocument201 = {
@@ -46,6 +47,8 @@ export type CreateReplacementDocument201 = {
   paidOn: string | null;
   /** @nullable */
   voidReason: string | null;
+  voidedOn: string | null;
+  voidedBy: CreateReplacementDocument201VoidedBy;
   fillsGap: boolean;
   /** @nullable */
   reason: string | null;

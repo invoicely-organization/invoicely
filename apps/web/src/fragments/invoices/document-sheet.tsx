@@ -18,7 +18,8 @@ interface ShowDocumentProps {
 // „Покажи документа“ of an issued or a void document: a wide panel from the right (up to 80rem; on a phone the whole
 // screen) with the downloads and, under them, the document as a sheet A4, as the counterparty gets it. The sheet is
 // the answer of the api (the rule of packages/domain the PDF is drawn from too): every text on it comes ready, and
-// nothing is worked out or worded here.
+// nothing is worked out or worded here. A void number that fills a gap went to nobody: its sheet is the document the
+// company keeps for it.
 export function ShowDocument({ companyId, document, title }: ShowDocumentProps) {
   const [open, setOpen] = useState(false);
   const sheet = useDocumentSheet(companyId, document.id, open);
@@ -39,6 +40,7 @@ export function ShowDocument({ companyId, document, title }: ShowDocumentProps) 
           <SheetHeader>
             <SheetTitle>{title}</SheetTitle>
             {document.counterparty !== null && <SheetDescription>{t('sales.sheet.description', { name: document.counterparty.name })}</SheetDescription>}
+            {document.fillsGap && <SheetDescription>{t('sales.sheet.keptDescription')}</SheetDescription>}
           </SheetHeader>
           <div className="flex flex-wrap gap-2">
             <DocumentDownloads companyId={companyId} document={document} />
@@ -50,7 +52,7 @@ export function ShowDocument({ companyId, document, title }: ShowDocumentProps) 
   );
 }
 
-function Party({ side }: { readonly side: DocumentSheet['supplier'] }) {
+function Party({ side }: { readonly side: NonNullable<DocumentSheet['recipient']> }) {
   return (
     <div className="min-w-0 text-sm">
       <p className="text-xs text-muted-foreground">{side.label}</p>
@@ -64,19 +66,20 @@ function Party({ side }: { readonly side: DocumentSheet['supplier'] }) {
   );
 }
 
-// The sheet A4, in the order of the PDF: the heading, the two sides, the lines, the sums and what stands under them.
-// On a narrow screen only the table of the lines moves sideways.
+// The sheet A4, in the order of the PDF: the heading, on a void document the stamp across the sheet, the two sides,
+// the lines, the sums and what stands under them. On a narrow screen only the table of the lines moves sideways. A
+// sheet without a recipient and without a table (a void number that fills a gap) shows neither.
 function Paper({ sheet }: { readonly sheet: DocumentSheet }) {
   return (
     <article className="mx-auto flex w-full max-w-5xl flex-col gap-6 rounded-2xl bg-white p-5 text-foreground shadow-sm ring-1 ring-border md:aspect-a4 md:gap-8 md:p-16">
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <h3 className="font-display text-2xl font-bold tracking-tight wrap-break-word">{sheet.title}</h3>
-          <div className="flex flex-col items-end gap-1">
-            {sheet.copy !== null && <p className="text-sm">{sheet.copy}</p>}
-            {sheet.stamp !== null && <p className="rounded-md border-2 border-destructive px-2 py-0.5 font-bold text-destructive">{sheet.stamp}</p>}
-          </div>
+          {sheet.copy !== null && <p className="text-sm">{sheet.copy}</p>}
         </div>
+        {sheet.stamp !== null && (
+          <p className="rounded-xl border-4 border-destructive px-2 py-2 text-center font-display text-3xl font-extrabold tracking-widest text-destructive sm:py-3 sm:text-5xl">{sheet.stamp}</p>
+        )}
         <div className="text-sm">
           {sheet.link !== null && <p className="wrap-break-word">{sheet.link}</p>}
           {sheet.facts.map((fact) => (
@@ -89,8 +92,17 @@ function Paper({ sheet }: { readonly sheet: DocumentSheet }) {
       </header>
       <div className="grid gap-4 sm:grid-cols-2">
         <Party side={sheet.supplier} />
-        <Party side={sheet.recipient} />
+        {sheet.recipient !== null && <Party side={sheet.recipient} />}
       </div>
+      {sheet.columns.length > 0 && <Lines sheet={sheet} />}
+    </article>
+  );
+}
+
+// The table of the lines, the sums and what stands under them.
+function Lines({ sheet }: { readonly sheet: DocumentSheet }) {
+  return (
+    <>
       <div role="region" aria-label={t('sales.sheet.lines')} tabIndex={0} className="-mx-5 overflow-x-auto px-5 outline-none focus-visible:ring-2 focus-visible:ring-ring md:mx-0 md:px-0">
         <table className="w-full min-w-paper-lines text-sm">
           <thead className="text-xs text-muted-foreground">
@@ -141,6 +153,6 @@ function Paper({ sheet }: { readonly sheet: DocumentSheet }) {
         {sheet.note !== null && <p className="whitespace-pre-line wrap-break-word">{sheet.note}</p>}
         {sheet.issuedBy !== null && <p className="wrap-break-word">{sheet.issuedBy}</p>}
       </div>
-    </article>
+    </>
   );
 }

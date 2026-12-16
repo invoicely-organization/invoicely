@@ -31,6 +31,8 @@ const DRAFT = {
   state: 'draft',
   paidOn: null,
   voidReason: null,
+  voidedOn: null,
+  voidedBy: null,
   fillsGap: false,
   reason: null,
   corrects: null,

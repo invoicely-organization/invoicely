@@ -158,7 +158,8 @@ export function issueDateRefusal(document: {
 
 /**
  * Whether a document is the void invoice „Анулирай номера“ made to fill a gap: void without ever being issued. It
- * has the number only: no sheet, no PDF, no protocol, no document in its place, and no place in the order of the dates.
+ * has the number only: its sheet and its PDF say that it is void and why, and it has no UBL file, no protocol, no
+ * document in its place, and no place in the order of the dates.
  */
 export function fillsGap(document: { readonly status: IssuedDocumentStatus; readonly issuedAt: Date | null }): boolean {
   return document.status === 'void' && document.issuedAt === null;

@@ -47,7 +47,9 @@ interface SalesDocumentPanelProps {
 // view, of every document: what it is, its state, the dates, how it is paid, the counterparty, the lines and the sums,
 // as far as a draft has them; nothing is changed in it. Of an issued one also „Платена“ or „Неплатена“, the downloads,
 // „Покажи документа“ (its sheet, as the counterparty gets it), „КИ“ and „ДИ“ (an invoice), „Фактура по нея“ (a
-// proforma) and „Анулирай“ with its reason; of a void one „Нов документ на негово място“. Above, what the document is
+// proforma) and „Анулирай“ with its reason; of a void one when and by whom it was made void and „Нов документ на
+// негово място“. A void number that fills a gap is a document too: its issuer, a sentence that says what it is, its
+// PDF and its sheet; it has no protocol, no „Редактирай“ and no document in its place. Above, what the document is
 // tied to; under the sums „Свързани“: the documents tied to it, each opened from there. „Редактирай“ beside
 // „Затвори“ (`editOf`): a draft opens in its form; an issued document is made void, with its reason, and the new draft
 // made in its place opens in its form; a void one gets its new document. With `editing` this is the form of a draft
@@ -137,7 +139,7 @@ function Frame({ document, onClose, onOpen, actions, children }: FrameProps) {
         <div className="min-w-0">
           {document !== undefined && (
             <>
-              <p className="flex items-center gap-2 text-xs font-semibold tracking-label text-muted-foreground uppercase">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold tracking-label text-muted-foreground uppercase">
                 {salesKindName(document.kind)}
                 {document.status === 'draft' && <StatusBadge {...salesStateBadge(document.state)} />}
               </p>
@@ -283,7 +285,7 @@ function Summary({ companyId, document, onClose, onOpen, onEdit }: SummaryProps)
       {asking !== null && (
         <VoidForm key={asking} document={document} replace={asking === 'replace'} pending={voidDocument.isPending} onSubmit={(reason) => void makeVoid(reason)} onCancel={() => setAsking(null)} />
       )}
-      {document.status === 'void' && !document.fillsGap && (
+      {document.status === 'void' && (
         <div className="flex flex-wrap gap-2">
           <DocumentDownloads companyId={companyId} document={document} />
           {/* Not while a document made in its place stands: that one is under „Свързани“. */}
@@ -304,20 +306,10 @@ function Summary({ companyId, document, onClose, onOpen, onEdit }: SummaryProps)
             .join(t('sales.panel.separator'))}
         </p>
       )}
-      {counterparty !== null && (
-        <div className="rounded-xl bg-secondary p-3 text-sm">
-          <p className="font-semibold wrap-break-word">{counterparty.name}</p>
-          <p className="text-muted-foreground wrap-break-word">
-            {[
-              counterparty.eik === null ? null : t('invoices.party.eik', { eik: counterparty.eik }),
-              counterparty.vatNumber === null ? null : t('invoices.party.vat', { vatNumber: counterparty.vatNumber }),
-              counterparty.address,
-            ]
-              .filter((part) => part !== null)
-              .join(t('sales.panel.separator'))}
-          </p>
-        </div>
-      )}
+      {counterparty !== null && <Side side={counterparty} />}
+      {/* A void number that fills a gap has no counterparty: it names the company whose number it is. */}
+      {document.fillsGap && <Side label={t('sales.panel.issuer')} side={document.issuer} />}
+      {document.fillsGap && <p className="text-sm wrap-break-word">{t('sales.panel.fillsGap')}</p>}
       {document.lines.length > 0 && (
         <ul aria-label={t('sales.panel.lines')} className="flex flex-col divide-y text-sm">
           {document.lines.map((line, index) => (
@@ -335,11 +327,34 @@ function Summary({ companyId, document, onClose, onOpen, onEdit }: SummaryProps)
       )}
       {document.lines.length > 0 && <Totals document={document} />}
       {document.reason !== null && <p className="text-sm text-muted-foreground wrap-break-word">{t('sales.panel.reason', { reason: document.reason })}</p>}
+      {document.voidedOn !== null && (
+        <p className="text-sm text-muted-foreground wrap-break-word">
+          {document.voidedBy === null
+            ? t('sales.panel.voided', { date: formatDate(document.voidedOn) })
+            : t('sales.panel.voidedBy', { date: formatDate(document.voidedOn), name: document.voidedBy.name })}
+        </p>
+      )}
       {document.voidReason !== null && <p className="text-sm text-muted-foreground wrap-break-word">{t('sales.panel.voidReason', { reason: document.voidReason })}</p>}
       {document.note !== null && <p className="text-sm whitespace-pre-line wrap-break-word">{document.note}</p>}
       {document.related.length > 0 && <Related documents={document.related} onOpen={onOpen} />}
-      {!draft && !document.fillsGap && <ShowDocument companyId={companyId} document={document} title={titleOf(document)} />}
+      {!draft && <ShowDocument companyId={companyId} document={document} title={titleOf(document)} />}
     </Frame>
+  );
+}
+
+// A side of the document: its name and, in one line, its ЕИК, VAT number and address; `label` above it when the side
+// is not the counterparty.
+function Side({ label, side }: { readonly label?: string; readonly side: NonNullable<SalesDocument['counterparty']> }) {
+  return (
+    <div className="rounded-xl bg-secondary p-3 text-sm">
+      {label !== undefined && <p className="text-xs text-muted-foreground">{label}</p>}
+      <p className="font-semibold wrap-break-word">{side.name}</p>
+      <p className="text-muted-foreground wrap-break-word">
+        {[side.eik === null ? null : t('invoices.party.eik', { eik: side.eik }), side.vatNumber === null ? null : t('invoices.party.vat', { vatNumber: side.vatNumber }), side.address]
+          .filter((part) => part !== null)
+          .join(t('sales.panel.separator'))}
+      </p>
+    </div>
   );
 }
 
