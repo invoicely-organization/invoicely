@@ -1,4 +1,4 @@
-import type { ExpenseFields, ExpenseLine, FieldSource, ScanNote, SupplierCheck } from '@invoicely/domain/expense';
+import type { ConfirmedSupplier, ExpenseEuro, ExpenseFields, ExpenseLine, ExpenseParty, ExpenseSum, FieldSource, ScanNote, SupplierCheck } from '@invoicely/domain/expense';
 import type { ExpenseKind, ExpenseStatus } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
@@ -78,6 +78,9 @@ export interface ExpenseRow {
   readonly fieldSources: Readonly<Record<string, FieldSource>>;
   readonly dismissed: readonly string[];
   readonly supplierCheck: SupplierCheck | null;
+  // The rate a confirmed expense in another currency keeps (numeric(18,6) as text: "1.084200") and the day it is of.
+  readonly fxRate: string | null;
+  readonly fxRateDate: string | null;
 }
 
 const EXPENSE_COLUMNS = `d.id::text as id, d.version, d.status, d.created_at as "uploadedAt", d.file_id::text as "fileId", d.kind,
@@ -86,7 +89,7 @@ const EXPENSE_COLUMNS = `d.id::text as id, d.version, d.status, d.created_at as 
     d.due_date::text as "dueDate", d.description, d.corrected_number as "correctedNumber",
     d.corrected_issue_date::text as "correctedIssueDate", d.currency, d.gross_cents::float8 as "grossCents",
     d.scan_notes as "scanNotes", d.field_sources as "fieldSources", d.dismissed_problems as dismissed,
-    d.supplier_check as "supplierCheck"`;
+    d.supplier_check as "supplierCheck", d.fx_rate::text as "fxRate", d.fx_rate_date::text as "fxRateDate"`;
 
 // What is being scanned or awaits a confirmation, from the newest upload down. The supplier is the one printed in the
 // document (the snapshot of the counterparty), not a counterparty of the company: that comes at the confirmation.
@@ -253,5 +256,94 @@ export async function finishScan(tx: SystemCompanyTx, id: string, notes: readonl
         set status = 'awaiting_confirmation', scan_notes = $3::jsonb, updated_at = $4, version = version + 1
       where company_id = $1 and id = $2 and direction = 'expense' and status = 'scanning'`,
     [tx.companyId, id, JSON.stringify(notes), at],
+  );
+}
+
+// What „Потвърди“ writes on an expense.
+export interface ExpenseConfirmation {
+  readonly supplier: ConfirmedSupplier;
+  readonly recipient: ExpenseParty;
+  readonly euro: ExpenseEuro;
+  readonly counterpartyId: string;
+}
+
+// The expense becomes „Потвърден“ when it still awaits a confirmation in the version `version`; false when it does
+// not. It keeps the snapshot of its two sides as printed (what else the snapshot of the supplier holds stays), the
+// counterparty of the company its supplier is, its sums in euro with the rate of the ECB they were made by, and that it
+// was confirmed. Each line by rate gets its sums in euro.
+export async function confirmExpense(tx: CompanyTx, id: string, version: number, confirmation: ExpenseConfirmation, at: Date): Promise<boolean> {
+  const { supplier, recipient, euro } = confirmation;
+  const printed = { name: supplier.name, eik: supplier.eik, vatNumber: supplier.vatNumber, country: supplier.country };
+  const rows = await tx.query<{ id: string }>(
+    `update app.documents
+        set status = 'confirmed', ever_confirmed = true, counterparty_id = $4,
+            counterparty_snapshot = coalesce(counterparty_snapshot, '{}'::jsonb) || $5::jsonb, issuer_snapshot = $6::jsonb,
+            fx_rate = $7::numeric, fx_rate_date = $8::date, fx_rate_source = case when $7::numeric is null then null else 'ecb' end,
+            net_eur_cents = $9, vat_eur_cents = $10, gross_eur_cents = $11, updated_at = $12, version = version + 1
+      where company_id = $1 and id = $2 and direction = 'expense' and version = $3 and status = 'awaiting_confirmation'
+      returning id::text as id`,
+    [
+      tx.companyId, id, version, confirmation.counterpartyId, JSON.stringify(printed), JSON.stringify(recipient), euro.rate, euro.rateDate,
+      euro.netEurCents, euro.vatEurCents, euro.grossEurCents, at,
+    ],
+  );
+  if (rows.length !== 1) return false;
+  await tx.query(
+    `update app.document_vat_totals t
+        set net_eur_cents = l.net_eur_cents, vat_eur_cents = l.vat_eur_cents
+       from jsonb_to_recordset($3::jsonb) as l(vat_treatment_id uuid, net_eur_cents bigint, vat_eur_cents bigint)
+      where t.company_id = $1 and t.document_id = $2 and t.vat_treatment_id = l.vat_treatment_id`,
+    [tx.companyId, id, JSON.stringify(euro.lines.map((line) => ({ vat_treatment_id: line.treatmentId, net_eur_cents: line.netEurCents, vat_eur_cents: line.vatEurCents })))],
+  );
+  return true;
+}
+
+// A confirmed expense as the table „Потвърдени“ lists it. The supplier is the one of its snapshot.
+export interface ConfirmedExpenseRow {
+  readonly id: string;
+  readonly kind: ExpenseKind;
+  readonly number: string;
+  readonly issueDate: string;
+  readonly supplierName: string;
+  readonly currency: string;
+  readonly grossCents: number;
+}
+
+// Where a page of the table starts: after the expense with this date of issue and id, the last one of the page before.
+export interface ConfirmedExpensesPosition {
+  readonly issueDate: string;
+  readonly id: string;
+}
+
+// One page of the table, after the place `after`: from the newest date of issue down, in a day from the newest upload
+// down (an id is a UUID v7, so it grows with the time).
+export async function listConfirmedExpenses(tx: CompanyTx, page: { readonly after: ConfirmedExpensesPosition | null; readonly limit: number }): Promise<ConfirmedExpenseRow[]> {
+  return tx.query<ConfirmedExpenseRow>(
+    `select d.id::text as id, d.kind, d.number, d.issue_date::text as "issueDate", coalesce(d.counterparty_snapshot ->> 'name', '') as "supplierName",
+            d.currency, d.gross_cents::float8 as "grossCents"
+       from app.documents d
+      where d.company_id = $1 and d.direction = 'expense' and d.status = 'confirmed'
+        and ($2::date is null or (d.issue_date, d.id) < ($2::date, $3::uuid))
+      order by d.issue_date desc, d.id desc
+      limit $4`,
+    [tx.companyId, page.after?.issueDate ?? null, page.after?.id ?? null, page.limit],
+  );
+}
+
+export interface ExpenseMonthSum extends ExpenseSum {
+  readonly month: string;
+}
+
+// The sums in euro of the confirmed expenses of the whole months `months` ('YYYY-MM'), not of the rows of a page: by
+// month and kind, the sums printed with a minus apart from the others, so the rule gives each its sign.
+export async function sumConfirmedByMonth(tx: CompanyTx, months: readonly string[]): Promise<ExpenseMonthSum[]> {
+  if (months.length === 0) return [];
+  return tx.query<ExpenseMonthSum>(
+    `select to_char(d.issue_date, 'YYYY-MM') as month, d.kind, d.status, sum(d.gross_eur_cents)::float8 as "grossEurCents"
+       from app.documents d
+      where d.company_id = $1 and d.direction = 'expense' and d.status = 'confirmed'
+        and to_char(d.issue_date, 'YYYY-MM') = any($2::text[])
+      group by 1, 2, 3, d.gross_eur_cents < 0`,
+    [tx.companyId, months],
   );
 }

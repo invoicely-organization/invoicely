@@ -14,9 +14,12 @@ import { MoneyInput } from '../../components/money-input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/select';
 import { cn } from '../../components/utils';
 import { EU_COUNTRIES_ABROAD, NON_EU_COUNTRIES, countryName } from '../../helpers/countries';
+import { formatDate } from '../../helpers/date';
+import { formatMoney } from '../../helpers/money';
 import { t, type TextKey } from '../../i18n/t';
 import type { Expense, ExpenseProblem, ExpenseValues } from '../../services/expenses';
 import type { VatTreatment } from '../../services/vat-treatments';
+import { formatFxRate } from '../invoices/invoice-values';
 import type { ExpenseForm as Form } from './use-expense-form';
 
 // The form of an expense in its drawer (the approved prototype, `ReviewPanel` of variant 4): one sentence of how much
@@ -183,11 +186,13 @@ interface ExpenseFormProps {
   readonly form: Form;
   readonly treatments: readonly VatTreatment[];
   readonly onOpenExpense: (expenseId: string) => void;
+  /** Of an expense that no longer awaits a confirmation: the fields are only read, and nothing flagged is shown. */
+  readonly readOnly?: boolean;
 }
 
-export function ExpenseFormFields({ form, treatments, onOpenExpense }: ExpenseFormProps) {
+export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = false }: ExpenseFormProps) {
   const { values, saved, change } = form;
-  const problems: readonly ExpenseProblem[] = saved.problems;
+  const problems: readonly ExpenseProblem[] = readOnly ? [] : saved.problems;
   const actions: ProblemActions = { onDismiss: form.dismiss, onOpenExpense };
   const general = problems.filter((p) => p.field === null);
   const listed = problems.filter((p) => p.field !== null);
@@ -213,8 +218,8 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense }: ExpenseFo
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
-      <AiLine>{problems.length === 0 ? t('expenses.drawer.nothingFlagged') : t('expenses.drawer.flagged', { counts: countsText(problems) })}</AiLine>
+    <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-5 disabled:**:disabled:opacity-100">
+      {!readOnly && <AiLine>{problems.length === 0 ? t('expenses.drawer.nothingFlagged') : t('expenses.drawer.flagged', { counts: countsText(problems) })}</AiLine>}
       {listed.length > 0 && (
         <ul className="flex flex-col gap-1 rounded-xl bg-secondary p-2" aria-label={t('expenses.drawer.flaggedList')}>
           {listed.map((problem) => (
@@ -338,13 +343,15 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense }: ExpenseFo
                 {(props) => <MoneyInput {...props} allowNegative value={line.vatCents} onChange={(vatCents) => setLine(place, { vatCents })} />}
               </Field>
               </div>
-              <IconButton
-                tone="secondary"
-                icon={Trash2}
-                label={t('expenses.drawer.removeLine', { n: place + 1 })}
-                className="shrink-0 max-sm:mt-5.5"
-                onClick={() => change({ lines: values.lines.filter((_, at) => at !== place) })}
-              />
+              {!readOnly && (
+                <IconButton
+                  tone="secondary"
+                  icon={Trash2}
+                  label={t('expenses.drawer.removeLine', { n: place + 1 })}
+                  className="shrink-0 max-sm:mt-5.5"
+                  onClick={() => change({ lines: values.lines.filter((_, at) => at !== place) })}
+                />
+              )}
               </div>
               {(['treatment', 'net', 'vat'] as const).map((part) => (
                 <FieldProblems key={part} field={`line-${place}-${part}`} problems={problems} actions={actions} />
@@ -356,7 +363,7 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense }: ExpenseFo
             .map((problem) => (
               <ProblemText key={problem.id} problem={problem} {...actions} />
             ))}
-          {values.lines.length < EXPENSE_LINES_MAX && unused[0] !== undefined && (
+          {!readOnly && values.lines.length < EXPENSE_LINES_MAX && unused[0] !== undefined && (
             <Button
               type="button"
               variant="outline"
@@ -374,8 +381,13 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense }: ExpenseFo
             {(props) => <MoneyInput {...props} allowNegative value={values.grossCents} onChange={(grossCents) => change({ grossCents })} />}
           </Field>
         </div>
+        {saved.euro !== null && (
+          <p role="status" className="text-sm text-muted-foreground sm:text-right">
+            {t('expenses.drawer.euro', { sum: formatMoney(saved.euro.grossEurCents, EURO), rate: formatFxRate(saved.euro.rate), date: formatDate(saved.euro.rateDate) })}
+          </p>
+        )}
       </Group>
-    </div>
+    </fieldset>
   );
 }
 

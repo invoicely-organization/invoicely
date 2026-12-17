@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../../components/toast';
 import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
-import { dismissProblem, expenseKeys, saveExpense, type Expense, type ExpenseValues } from '../../services/expenses';
+import { confirmExpense, dismissProblem, expenseKeys, saveExpense, type Expense, type ExpenseValues } from '../../services/expenses';
 
 // The form of an expense keeps itself: there is no „Запази“. What is typed is held here and sent to the api a moment
 // after the last key, one request at a time, each with the version of the answer before it. The answer is the expense
@@ -50,6 +50,8 @@ export interface ExpenseForm {
   readonly change: (patch: Partial<ExpenseValues>) => void;
   /** „Вярно е“ on a warning: what is typed is sent first. */
   readonly dismiss: (problemId: string) => void;
+  /** „Потвърди“: what is typed is sent first, and the expense is confirmed only as the api then keeps it. */
+  readonly confirm: (onConfirmed: () => void) => void;
 }
 
 export function useExpenseForm(companyId: string, expense: Expense, onSaved: () => void): ExpenseForm {
@@ -142,6 +144,16 @@ export function useExpenseForm(companyId: string, expense: Expense, onSaved: () 
     dismiss: (problemId) => {
       sendNow();
       run(async () => take(await dismissProblem(companyId, expense.id, version.current, problemId), false));
+    },
+    confirm: (onConfirmed) => {
+      sendNow();
+      run(async () => {
+        // What is typed did not reach the api (its refusal is said already): nothing other than what the person sees
+        // is confirmed.
+        if (JSON.stringify(latest.current) !== sent.current) return;
+        take(await confirmExpense(cache, companyId, expense.id, version.current), false);
+        onConfirmed();
+      });
     },
   };
 }

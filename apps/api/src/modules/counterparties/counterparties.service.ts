@@ -6,6 +6,7 @@ import {
   type CounterpartyChanges,
   type NewCounterparty,
   type ViesCheck,
+  HOME_COUNTRY,
   counterpartyAfterChanges,
   counterpartyIdTypeOf,
   counterpartyTypeOf,
@@ -14,13 +15,13 @@ import {
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
-import { Database, uuidV7 } from '../../common/db/index.js';
+import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { storedAnswer, withIdempotency } from '../../common/idempotency/index.js';
 import { ViesClient } from '../../common/registry/index.js';
 import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
 import { workspacesQueries } from '../workspaces/index.js';
-import { lastViesCheckOf } from './counterparties.queries.js';
+import { forSuppliers, lastViesCheckOf } from './counterparties.queries.js';
 import * as repository from './counterparties.repository.js';
 
 function view(row: repository.CounterpartyRow): Counterparty {
@@ -73,6 +74,48 @@ function fieldsOf(c: NewCounterparty): repository.CounterpartyFields {
 // New rows of the IBANs of a counterparty (ids made by the application).
 function ibanRows(ibans: readonly string[], at: Date): { id: string; iban: string }[] {
   return ibans.map((iban) => ({ id: uuidV7(at.getTime()), iban }));
+}
+
+// The supplier of a confirmed expense, as its document prints it.
+export interface ExpenseSupplier {
+  readonly name: string;
+  readonly eik: string | null;
+  readonly vatNumber: string | null;
+  readonly country: string | null;
+  readonly iban: string | null;
+}
+
+const EIK = /^\d{9}(\d{4})?$/;
+const VAT_NUMBER = /^[A-Z]{2}[A-Z0-9]{2,12}$/;
+const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
+
+// The supplier of an expense as a counterparty. A document prints what it prints, so a number is taken only where a
+// counterparty of that kind keeps it and in the form its column takes: the ЕИК of a Bulgarian company, the VAT number
+// of a company of the EU, and the number of a company outside the EU as its registration number. A supplier without a
+// country is taken for a Bulgarian one, as a new counterparty is. What does not fit stays only in the expense.
+function fieldsOfSupplier(s: ExpenseSupplier): repository.CounterpartyFields {
+  const country = s.country ?? HOME_COUNTRY;
+  const type = counterpartyTypeOf({ isPerson: false, country });
+  const eik = type === 'bg_company' && s.eik !== null && EIK.test(s.eik) ? s.eik : null;
+  const vatNumber = type !== 'non_eu_company' && s.vatNumber !== null && VAT_NUMBER.test(s.vatNumber) ? s.vatNumber : null;
+  const registrationNumber = type === 'non_eu_company' ? (s.eik ?? s.vatNumber) : null;
+  return {
+    name: s.name,
+    nameLatin: null,
+    eik,
+    vatNumber,
+    idType: counterpartyIdTypeOf({ type, vatNumber, registrationNumber }),
+    registrationNumber,
+    country,
+    street: null,
+    streetNumber: null,
+    city: null,
+    postalCode: null,
+    region: null,
+    isPerson: false,
+    relatedPartyFrom: null,
+    relatedPartyTo: null,
+  };
 }
 
 function notFound(): AppError {
@@ -137,6 +180,20 @@ export class CounterpartiesService {
         return view(row);
       }),
     );
+  }
+
+  // The supplier of an expense that is being confirmed becomes a counterparty of the company (ADR-0004: only then),
+  // inside the transaction of the confirmation; the id of the counterparty. A supplier the company has by then (two
+  // confirmations at the same time wait for each other here) is that counterparty: no second one is made.
+  async addSupplier(tx: CompanyTx, supplier: ExpenseSupplier, at: Date): Promise<string> {
+    await repository.lockCounterparties(tx);
+    const [known] = await forSuppliers(tx, [supplier]);
+    if (known !== null && known !== undefined) return known.id;
+    const id = uuidV7(at.getTime());
+    await repository.insertCounterparty(tx, { id, at, fields: fieldsOfSupplier(supplier) });
+    const iban = supplier.iban?.replace(/\s+/g, '').toUpperCase() ?? '';
+    if (IBAN.test(iban)) await repository.setIbans(tx, id, ibanRows([iban], at), at);
+    return id;
   }
 
   // PATCH /companies/{companyId}/counterparties/{counterpartyId} with the version the user saw: another

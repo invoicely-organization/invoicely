@@ -82,6 +82,8 @@ export const ERROR_CODES = [
   'NO_UBL',
   // The expense is being scanned, confirmed or rejected: only one that awaits a confirmation is changed.
   'EXPENSE_NOT_AWAITING_CONFIRMATION',
+  // The expense has an error: it is confirmed only once every error is fixed (the message names the first one).
+  'EXPENSE_HAS_ERRORS',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -117,6 +119,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   ALREADY_ISSUED: 409,
   NOT_ISSUED: 409,
   EXPENSE_NOT_AWAITING_CONFIRMATION: 409,
+  EXPENSE_HAS_ERRORS: 409,
   DOCUMENT_VOID: 422,
   AI_LIMIT_REACHED: 422,
   AI_OFF: 422,

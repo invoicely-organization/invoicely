@@ -1,22 +1,28 @@
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
+import { cursorPagesOptions } from './cursor-pages';
 import {
+  confirmExpense as postConfirmation,
   dismissExpenseProblem,
   getExpense,
   getGetExpenseQueryKey,
+  getListConfirmedExpensesQueryKey,
   getListPendingExpensesQueryKey,
   getListVatTreatmentsQueryKey,
+  listConfirmedExpenses,
   listPendingExpenses,
   listVatTreatments,
   updateExpense,
   uploadExpense,
 } from './generated';
-import type { GetExpense200, GetExpense200ProblemsItem, ListPendingExpenses200ItemsItem, UpdateExpenseBody, UploadExpense200 } from './generated/model';
+import type { GetExpense200, GetExpense200ProblemsItem, ListConfirmedExpenses200ItemsItem, ListPendingExpenses200ItemsItem, UpdateExpenseBody, UploadExpense200 } from './generated/model';
 import { REFERENCE_FRESH_MS, prefetch } from './query-client';
 
 // The expenses of a company through the generated client: what is being scanned or awaits a confirmation, and the
 // upload of a file. This file comes with the screen, not in the first load (`prefetchWith` of its route).
 export type PendingExpense = ListPendingExpenses200ItemsItem;
 export type UploadedExpense = UploadExpense200;
+/** A row of the table „Потвърдени“. */
+export type ConfirmedExpense = ListConfirmedExpenses200ItemsItem;
 
 /** An expense as its drawer shows it: the form, the pages of its file and what is flagged. */
 export type Expense = GetExpense200;
@@ -26,6 +32,7 @@ export type ExpenseValues = Omit<UpdateExpenseBody, 'version'>;
 
 export const expenseKeys = {
   pending: (companyId: string) => getListPendingExpensesQueryKey(companyId),
+  confirmed: (companyId: string) => getListConfirmedExpensesQueryKey(companyId),
   one: (companyId: string, expenseId: string) => getGetExpenseQueryKey(companyId, expenseId),
 };
 
@@ -57,6 +64,24 @@ export function uploadExpenseFile(companyId: string, file: File, key: string): P
 
 export async function refreshPendingExpenses(cache: QueryClient, companyId: string): Promise<void> {
   await cache.invalidateQueries({ queryKey: expenseKeys.pending(companyId) });
+}
+
+function confirmedOptions(companyId: string) {
+  return cursorPagesOptions(expenseKeys.confirmed(companyId), (cursor, signal) => listConfirmedExpenses(companyId, cursor === null ? {} : { cursor }, { signal }));
+}
+
+// The table „Потвърдени“ by pages of 100 expenses, from the newest date of issue down; each page carries the sums of
+// its months.
+export function useConfirmedExpenses(companyId: string) {
+  return useInfiniteQuery(confirmedOptions(companyId));
+}
+
+/** „Потвърди“, with the version read. The expense leaves „За проверка“ and is a row of the table: both are read again. */
+export async function confirmExpense(cache: QueryClient, companyId: string, expenseId: string, version: number): Promise<Expense> {
+  const confirmed = await postConfirmation(companyId, expenseId, { version });
+  void cache.invalidateQueries({ queryKey: expenseKeys.pending(companyId) });
+  void cache.invalidateQueries({ queryKey: expenseKeys.confirmed(companyId) });
+  return confirmed;
 }
 
 /** The open expense. While it is being scanned it is asked again every 2 seconds, so its form fills by itself. */

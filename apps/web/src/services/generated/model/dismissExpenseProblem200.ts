@@ -5,6 +5,7 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { DismissExpenseProblem200Euro } from './dismissExpenseProblem200Euro.ts';
 import type { DismissExpenseProblem200Kind } from './dismissExpenseProblem200Kind.ts';
 import type { DismissExpenseProblem200LinesItem } from './dismissExpenseProblem200LinesItem.ts';
 import type { DismissExpenseProblem200PagesItem } from './dismissExpenseProblem200PagesItem.ts';
@@ -46,4 +47,5 @@ export type DismissExpenseProblem200 = {
   pages: DismissExpenseProblem200PagesItem[];
   problems: DismissExpenseProblem200ProblemsItem[];
   supplierCheck: DismissExpenseProblem200SupplierCheck;
+  euro: DismissExpenseProblem200Euro;
 };

@@ -9,13 +9,14 @@ import { PageState } from '../../components/page-state';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../components/sheet';
 import { Skeleton } from '../../components/skeleton';
 import { StatusBadge } from '../../components/status-badge';
+import { toast } from '../../components/toast';
 import { cn } from '../../components/utils';
 import { ApiError } from '../../helpers/api-error';
 import { todaySofia } from '../../helpers/date';
 import { t } from '../../i18n/t';
 import { readExpense, refreshPendingExpenses, useExpense, useExpenseTreatments, type Expense } from '../../services/expenses';
 import { ExpenseFormFields, confirmBlock } from './expense-form';
-import { useExpenseForm } from './use-expense-form';
+import { useExpenseForm, valuesOf } from './use-expense-form';
 
 interface ExpenseDrawerProps {
   readonly companyId: string;
@@ -33,14 +34,14 @@ export function ExpenseDrawer({ companyId, expenseId, onClose, onOpen }: Expense
     <Sheet open={expenseId !== null} onOpenChange={(open) => !open && onClose()}>
       {expenseId !== null && (
         <SheetContent className="w-sheet-wide gap-0 overflow-hidden p-0 max-md:rounded-none" onOpenAutoFocus={(event) => event.preventDefault()}>
-          <OpenExpense key={expenseId} companyId={companyId} expenseId={expenseId} onOpen={onOpen} />
+          <OpenExpense key={expenseId} companyId={companyId} expenseId={expenseId} onOpen={onOpen} onClose={onClose} />
         </SheetContent>
       )}
     </Sheet>
   );
 }
 
-function OpenExpense({ companyId, expenseId, onOpen }: { readonly companyId: string; readonly expenseId: string; readonly onOpen: (expenseId: string) => void }) {
+function OpenExpense({ companyId, expenseId, onOpen, onClose }: { readonly companyId: string; readonly expenseId: string; readonly onOpen: (expenseId: string) => void; readonly onClose: () => void }) {
   const expense = useExpense(companyId, expenseId);
   if (expense.data === undefined) {
     return (
@@ -57,8 +58,8 @@ function OpenExpense({ companyId, expenseId, onOpen }: { readonly companyId: str
       </>
     );
   }
-  if (expense.data.status === 'awaiting_confirmation') return <Awaiting key={expense.data.status} companyId={companyId} expense={expense.data} onOpen={onOpen} />;
-  return <NotAwaiting companyId={companyId} expense={expense.data} />;
+  if (expense.data.status === 'awaiting_confirmation') return <Awaiting key={expense.data.status} companyId={companyId} expense={expense.data} onOpen={onOpen} onClose={onClose} />;
+  return <NotAwaiting companyId={companyId} expense={expense.data} onOpen={onOpen} />;
 }
 
 function Header({ expense, title }: { readonly expense: Expense; readonly title: string }) {
@@ -67,7 +68,7 @@ function Header({ expense, title }: { readonly expense: Expense; readonly title:
       <SheetTitle className="text-xl wrap-break-word">{title}</SheetTitle>
       <SheetDescription className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 wrap-break-word">{expense.fileName}</span>
-        {expense.status !== 'scanning' && <StatusBadge tone="warning" label={t(STATUS[expense.status])} />}
+        {expense.status !== 'scanning' && <StatusBadge tone={expense.status === 'confirmed' ? 'success' : 'warning'} label={t(STATUS[expense.status])} />}
       </SheetDescription>
     </SheetHeader>
   );
@@ -98,9 +99,10 @@ function Columns({ companyId, expense, children }: { readonly companyId: string;
   );
 }
 
-// An expense that awaits a confirmation: the form, kept as it is typed, and the actions. „Сканирай наново“, „Отхвърли“
-// and „Потвърди“ are in sight but not at work yet: next to „Потвърди“ stands what stops it.
-function Awaiting({ companyId, expense, onOpen }: { readonly companyId: string; readonly expense: Expense; readonly onOpen: (expenseId: string) => void }) {
+// An expense that awaits a confirmation: the form, kept as it is typed, and the actions. „Потвърди“ is stopped while an
+// error is flagged, with what stops it said next to it; the warnings do not stop it. After the confirmation the drawer
+// closes and the expense is a row of the table. „Сканирай наново“ and „Отхвърли“ are in sight but not at work yet.
+function Awaiting({ companyId, expense, onOpen, onClose }: { readonly companyId: string; readonly expense: Expense; readonly onOpen: (expenseId: string) => void; readonly onClose: () => void }) {
   const cache = useQueryClient();
   const form = useExpenseForm(companyId, expense, () => void refreshPendingExpenses(cache, companyId));
   const treatments = useExpenseTreatments(companyId, todaySofia());
@@ -121,7 +123,16 @@ function Awaiting({ companyId, expense, onOpen }: { readonly companyId: string; 
         <Button type="button" variant="outline" disabled>
           {t('expenses.drawer.reject')}
         </Button>
-        <Button type="button" disabled>
+        <Button
+          type="button"
+          disabled={block !== null || form.saving}
+          onClick={() =>
+            form.confirm(() => {
+              toast.success(t('expenses.drawer.confirmed'));
+              onClose();
+            })
+          }
+        >
           {t('expenses.drawer.confirm')}
         </Button>
       </div>
@@ -129,9 +140,13 @@ function Awaiting({ companyId, expense, onOpen }: { readonly companyId: string; 
   );
 }
 
-// While the scan runs: the page and a skeleton of the form. The drawer may be closed: the expense stays and fills.
-function NotAwaiting({ companyId, expense }: { readonly companyId: string; readonly expense: Expense }) {
+const nothing = (): void => undefined;
+
+// While the scan runs: the page and a skeleton of the form. The drawer may be closed: the expense stays and fills. A
+// confirmed expense is only read: its form as it was confirmed, with its sum in euro.
+function NotAwaiting({ companyId, expense, onOpen }: { readonly companyId: string; readonly expense: Expense; readonly onOpen: (expenseId: string) => void }) {
   const scanning = expense.status === 'scanning';
+  const treatments = useExpenseTreatments(companyId, expense.issueDate ?? todaySofia());
   return (
     <>
       <Header expense={expense} title={scanning ? t('expenses.drawer.scanningTitle') : (expense.supplierName ?? t('expenses.drawer.title'))} />
@@ -154,7 +169,12 @@ function NotAwaiting({ companyId, expense }: { readonly companyId: string; reado
             ))}
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">{t('expenses.drawer.notAwaiting')}</p>
+          <ExpenseFormFields
+            form={{ saved: expense, values: valuesOf(expense), saving: false, change: nothing, dismiss: nothing, confirm: nothing }}
+            treatments={treatments.data?.items ?? []}
+            onOpenExpense={onOpen}
+            readOnly
+          />
         )}
       </Columns>
     </>

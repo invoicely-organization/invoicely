@@ -1,5 +1,6 @@
-import { type ExpenseKind, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isValidEik, vatPrefixOf } from '@invoicely/shared';
-import { formatCents, formatRateBp, sumCents, vatCentsOf } from '../money/index.ts';
+import { EURO, type ExpenseKind, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isValidEik, vatPrefixOf } from '@invoicely/shared';
+import type { PublishedRate } from '../fx/index.ts';
+import { eurCentsOf, formatCents, formatRateBp, sumCents, vatCentsOf } from '../money/index.ts';
 
 // The one rule of an expense (GLOSSARY „Разход“, „Бележка“). Every decision about an expense is made here, from a
 // snapshot of what the decision looks at and the action asked for: the answer is a refusal (a code and a text in
@@ -128,6 +129,9 @@ export interface ExpenseSnapshot {
   readonly counterparty: { readonly id: string; readonly name: string } | null;
   // The other expenses of the company with the same supplier and number, not rejected.
   readonly duplicates: readonly { readonly id: string }[];
+  // The rate of the ECB of the currency of the expense for the date of its tax event, and without one for its date of
+  // issue (rateDateOf); the rate a confirmed expense keeps. Null: the expense is in euro, or there is no rate.
+  readonly rate: PublishedRate | null;
   // The day in Sofia.
   readonly today: string;
 }
@@ -138,9 +142,11 @@ export type ExpenseAction =
   /** The form as it is typed now; the snapshot holds the one before. */
   | { readonly type: 'change'; readonly fields: ExpenseFields }
   /** „Вярно е“ on a warning. */
-  | { readonly type: 'dismiss'; readonly problemId: string };
+  | { readonly type: 'dismiss'; readonly problemId: string }
+  /** „Потвърди“: a person says the data is what the document prints. */
+  | { readonly type: 'confirm' };
 
-export type ExpenseRefusalCode = 'EXPENSE_NOT_AWAITING_CONFIRMATION' | 'VALIDATION_FAILED' | 'NOT_FOUND';
+export type ExpenseRefusalCode = 'EXPENSE_NOT_AWAITING_CONFIRMATION' | 'EXPENSE_HAS_ERRORS' | 'VALIDATION_FAILED' | 'NOT_FOUND';
 export interface ExpenseRefusal {
   readonly ok: false;
   readonly code: ExpenseRefusalCode;
@@ -166,6 +172,40 @@ export interface ExpenseChanged {
   readonly vatCents: number | null;
   // The ЕИК, the VAT number or the country of the supplier changed: the check of the supplier runs again.
   readonly supplierChanged: boolean;
+}
+
+// The sums of an expense in euro (ADR-0006): the base and the VAT of each line by rate are turned into euro by
+// themselves, by the rate of the ECB, and the sums of the document are their sums. An expense in euro has them as they
+// are, with no rate.
+export interface ExpenseEuro {
+  readonly netEurCents: number;
+  readonly vatEurCents: number;
+  readonly grossEurCents: number;
+  readonly lines: readonly { readonly treatmentId: string; readonly netEurCents: number; readonly vatEurCents: number }[];
+  // The rate as the ECB published it (units of the currency for one euro) and the day it is of; null for the euro.
+  readonly rate: string | null;
+  readonly rateDate: string | null;
+}
+
+// The supplier as the form has it at the confirmation: the side of the document as printed, and what a new
+// counterparty is made from.
+export interface ConfirmedSupplier {
+  readonly name: string | null;
+  readonly eik: string | null;
+  readonly vatNumber: string | null;
+  readonly country: string | null;
+  readonly iban: string | null;
+}
+
+// What „Потвърди“ writes: the expense is confirmed and remembers it was, with the snapshot of its two sides as the
+// document prints them and its sums in euro. `counterpartyId`: the counterparty of the company the supplier is linked
+// to; null: a new one is made from `supplier`.
+export interface ExpenseConfirmed {
+  readonly ok: true;
+  readonly supplier: ConfirmedSupplier;
+  readonly recipient: ExpenseParty;
+  readonly euro: ExpenseEuro;
+  readonly counterpartyId: string | null;
 }
 
 export const EXPENSE_NOT_AWAITING_MESSAGE = 'Разходът не чака потвърждение и не се променя.';
@@ -205,6 +245,26 @@ export function lineSums(lines: readonly ExpenseLine[]): { readonly netCents: nu
   const nets = lines.map((line) => line.netCents);
   if (lines.length === 0 || nets.some((net) => net === null)) return { netCents: null, vatCents: null };
   return { netCents: sumCents(nets.map((net) => net ?? 0)), vatCents: sumCents(lines.map((line) => line.vatCents ?? 0)) };
+}
+
+/** The date the rate of an expense is for: the date of its tax event, and without one its date of issue. */
+export function rateDateOf(fields: Pick<ExpenseFields, 'taxEventDate' | 'issueDate'>): string | null {
+  return clean(fields.taxEventDate) ?? clean(fields.issueDate);
+}
+
+/**
+ * The sums of the expense in euro, by the rate of the snapshot. Null while a line has no base or there is no line, and
+ * for another currency without a rate: no sum is not a sum of 0,00.
+ */
+export function expenseEuro(snapshot: Pick<ExpenseSnapshot, 'fields' | 'rate'>): ExpenseEuro | null {
+  const { fields, rate } = snapshot;
+  const foreign = fields.currency !== EURO;
+  if (fields.lines.length === 0 || fields.lines.some((line) => line.netCents === null) || (foreign && rate === null)) return null;
+  const inEuro = (cents: number): number => (foreign && rate !== null ? eurCentsOf(cents, rate.rate) : cents);
+  const lines = fields.lines.map((line) => ({ treatmentId: line.treatmentId, netEurCents: inEuro(line.netCents ?? 0), vatEurCents: inEuro(line.vatCents ?? 0) }));
+  const netEurCents = sumCents(lines.map((line) => line.netEurCents));
+  const vatEurCents = sumCents(lines.map((line) => line.vatEurCents));
+  return { netEurCents, vatEurCents, grossEurCents: sumCents([netEurCents, vatEurCents]), lines, rate: foreign ? (rate?.rate ?? null) : null, rateDate: foreign ? (rate?.date ?? null) : null };
 }
 
 /** Whether the answer of VIES in the snapshot is for the supplier as the form has it now. */
@@ -257,6 +317,14 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
 
   // The recipient printed in the document against the own company: by the ЕИК, else by the VAT number. A name alone
   // is not compared: it is printed in too many ways.
+  // Another currency without a rate of the ECB for its date: its sums in euro cannot be made.
+  const rateDate = rateDateOf(fields);
+  if (fields.currency !== EURO && rateDate !== null && snapshot.rate === null) {
+    flag('no-rate', 'currency', 'error', `Няма курс на ЕЦБ за ${fields.currency} за ${bgDate(rateDate)}: сумите в евро не могат да се сметнат. Провери валутата и датата на данъчното събитие.`, {
+      fields: ['currency', 'taxEventDate', 'issueDate'],
+    });
+  }
+
   const { recipient, company } = snapshot;
   if (recipient !== null) {
     const eik = clean(recipient.eik);
@@ -444,9 +512,29 @@ function dismiss(snapshot: ExpenseSnapshot, problemId: string): ExpenseRefusal |
   };
 }
 
+// „Потвърди“: only an expense that awaits a confirmation, and only with no error; the warnings do not stop it.
+function confirm(snapshot: ExpenseSnapshot): ExpenseRefusal | ExpenseConfirmed {
+  if (snapshot.status !== 'awaiting_confirmation') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_NOT_AWAITING_MESSAGE };
+  const [error] = expenseProblems(snapshot).filter((p) => p.severity === 'error');
+  if (error !== undefined) return { ok: false, code: 'EXPENSE_HAS_ERRORS', message: `Разходът не се потвърждава, докато има грешка: ${error.text}` };
+  const euro = expenseEuro(snapshot);
+  // With no error the lines have their bases and another currency has its rate.
+  if (euro === null) throw new Error('An expense without errors has its sums in euro');
+  const { fields } = snapshot;
+  return {
+    ok: true,
+    supplier: { name: fields.supplierName, eik: fields.supplierEik, vatNumber: fields.supplierVatNumber, country: fields.supplierCountry, iban: fields.supplierIban },
+    // What the scan read of the recipient; a form typed by hand has nothing read: the company itself.
+    recipient: snapshot.recipient ?? snapshot.company,
+    euro,
+    counterpartyId: snapshot.counterparty?.id ?? null,
+  };
+}
+
 export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'problems' }>): ExpenseFlagged;
+export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'confirm' }>): ExpenseRefusal | ExpenseConfirmed;
 export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'change' | 'dismiss' }>): ExpenseRefusal | ExpenseChanged;
-export function decideExpense(snapshot: ExpenseSnapshot, action: ExpenseAction): ExpenseRefusal | ExpenseFlagged | ExpenseChanged {
+export function decideExpense(snapshot: ExpenseSnapshot, action: ExpenseAction): ExpenseRefusal | ExpenseFlagged | ExpenseChanged | ExpenseConfirmed {
   switch (action.type) {
     case 'problems':
       return { ok: true, problems: expenseProblems(snapshot) };
@@ -454,6 +542,8 @@ export function decideExpense(snapshot: ExpenseSnapshot, action: ExpenseAction):
       return change(snapshot, action.fields);
     case 'dismiss':
       return dismiss(snapshot, action.problemId);
+    case 'confirm':
+      return confirm(snapshot);
   }
 }
 

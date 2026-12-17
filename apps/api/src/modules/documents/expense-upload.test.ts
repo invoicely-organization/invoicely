@@ -17,7 +17,9 @@ import { AppError } from '../../common/errors/index.ts';
 import { Jobs } from '../../common/jobs/index.ts';
 import { ViesClient } from '../../common/registry/index.ts';
 import { CompaniesService } from '../companies/index.ts';
+import { CounterpartiesService } from '../counterparties/index.ts';
 import { FilesService } from '../files/index.ts';
+import { FxService } from '../fx/index.ts';
 import { WorkspacesService } from '../workspaces/index.ts';
 import { type ExpenseScanner, OffScanner, type ScanInput, unreadDocument } from './expense-scanner.ts';
 import { ExpensesService } from './expenses.service.ts';
@@ -144,7 +146,7 @@ describe.runIf(HAS_DATABASE)('an uploaded file becomes an expense', () => {
     await jobs.start();
     storage = new MemoryStorage();
     files = new FilesService(db, clock, storage);
-    expenses = new ExpensesService(db, clock, jobs, files, new OffScanner(), new ViesClient('http://127.0.0.1:9'));
+    expenses = new ExpensesService(db, clock, jobs, files, new OffScanner(), new ViesClient('http://127.0.0.1:9'), new CounterpartiesService(db, clock, new ViesClient('http://127.0.0.1:9')), new FxService(db, clock));
 
     const workspaces = new WorkspacesService(db, clock, 'http://localhost:5173');
     const companies = new CompaniesService(db, clock, workspaces, new ViesClient('http://127.0.0.1:9'), { exist: () => Promise.resolve(false) });
@@ -271,7 +273,7 @@ describe.runIf(HAS_DATABASE)('an uploaded file becomes an expense', () => {
 
   test('a picture is one page, and a scanner gets the images of the pages and the data of the own company', async () => {
     const scanner = new NotingScanner();
-    const withScanner = new ExpensesService(db, clock, jobs, files, scanner, new ViesClient('http://127.0.0.1:9'));
+    const withScanner = new ExpensesService(db, clock, jobs, files, scanner, new ViesClient('http://127.0.0.1:9'), new CounterpartiesService(db, clock, new ViesClient('http://127.0.0.1:9')), new FxService(db, clock));
     const uploaded = await upload(futureX, RECEIPT_PNG, 'bon.png');
     await withScanner.scan({ companyId: futureX, documentId: uploaded.expenseId }, false);
 

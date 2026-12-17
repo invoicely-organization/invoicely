@@ -12,6 +12,7 @@ import {
   Patch,
   PayloadTooLargeException,
   Post,
+  Query,
   type Type,
   UploadedFile,
   UseGuards,
@@ -19,12 +20,15 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  type ConfirmedExpenses,
   EXPENSE_FILE_MAX_BYTES,
   type Expense,
   type PendingExpenses,
   companyParamsSchema,
+  confirmExpenseSchema,
   dismissExpenseProblemSchema,
   expenseParamsSchema,
+  listQuerySchema,
   updateExpenseSchema,
 } from '@invoicely/shared';
 import type { Observable } from 'rxjs';
@@ -58,8 +62,8 @@ class ExpenseFileInterceptor extends OneFile {
   }
 }
 
-// The routes uploadExpense, listPendingExpenses, getExpense, updateExpense and dismissExpenseProblem of the registry (packages/shared/src/api/expenses.ts). Thin
-// handlers; every route needs an access to the company (the guard; else 403).
+// The routes uploadExpense, listConfirmedExpenses, listPendingExpenses, getExpense, updateExpense, dismissExpenseProblem
+// and confirmExpense of the registry (packages/shared/src/api/expenses.ts). Thin handlers; every route needs an access to the company (the guard; else 403).
 @Controller('companies/:companyId/expenses')
 @UseGuards(CompanyAccessGuard)
 export class ExpensesController {
@@ -76,6 +80,15 @@ export class ExpensesController {
   ): Promise<unknown> {
     const key = requireIdempotencyKey(idempotencyKey);
     return this.expenses.upload(user, params.companyId, file === undefined ? null : { bytes: file.buffer, originalName: file.originalname }, key);
+  }
+
+  @Get()
+  confirmed(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(companyParamsSchema)) params: z.infer<typeof companyParamsSchema>,
+    @Query(new ZodValidationPipe(listQuerySchema)) query: z.infer<typeof listQuerySchema>,
+  ): Promise<ConfirmedExpenses> {
+    return this.expenses.confirmed(user, params.companyId, query);
   }
 
   // `host` is the address the request came to: the local driver of the files signs an address of this api with it.
@@ -116,5 +129,16 @@ export class ExpensesController {
     @Headers('host') host: string,
   ): Promise<Expense> {
     return this.expenses.dismiss(user, params.companyId, params.expenseId, body, `http://${host}`);
+  }
+
+  @Post(':expenseId/confirmation')
+  @HttpCode(200)
+  confirm(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(expenseParamsSchema)) params: z.infer<typeof expenseParamsSchema>,
+    @Body(new ZodValidationPipe(confirmExpenseSchema)) body: z.infer<typeof confirmExpenseSchema>,
+    @Headers('host') host: string,
+  ): Promise<Expense> {
+    return this.expenses.confirm(user, params.companyId, params.expenseId, body, `http://${host}`);
   }
 }

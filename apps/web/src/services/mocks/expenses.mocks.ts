@@ -1,10 +1,13 @@
 import {
+  type ConfirmedExpense,
+  type ConfirmedExpenses,
   EXPENSE_NOT_FOUND_MESSAGE,
   EXPENSE_VERSION_CONFLICT_MESSAGE,
   type Expense,
   type PendingExpense,
   type PendingExpenses,
   type UploadedExpense,
+  confirmExpenseSchema,
   dismissExpenseProblemSchema,
   updateExpenseSchema,
 } from '@invoicely/shared';
@@ -12,8 +15,8 @@ import { http, HttpResponse } from 'msw';
 import { errorAnswer, jsonBody } from './common';
 
 // The mocks of the expenses: POST /companies/{companyId}/expenses, GET /companies/{companyId}/expenses/pending and the
-// drawer of one: GET and PATCH /companies/{companyId}/expenses/{expenseId} and POST .../dismissals. In
-// memory, by company. An uploaded file is „Сканира се“ for 3 seconds, then „Чака потвърждение“ with the image of its
+// drawer of one: GET and PATCH /companies/{companyId}/expenses/{expenseId}, POST .../dismissals and POST
+// .../confirmation, and the table of the confirmed ones, GET /companies/{companyId}/expenses. In memory, by company. An uploaded file is „Сканира се“ for 3 seconds, then „Чака потвърждение“ with the image of its
 // first page and nothing read, as the api without a key for the AI leaves it; a file of the same name and size is
 // already there. One expense waits from the start, read in full.
 const SCAN_MS = 3_000;
@@ -120,11 +123,21 @@ function formOf(companyId: string, id: string, now: number): Expense {
     pages: [{ pageNumber: 1, image: { url: PAGE_URL, expiresAt: new Date(now + VALID_FOR_MS).toISOString(), ...PAGE } }],
     problems: [],
     supplierCheck: read ? { tone: 'ok', text: 'Намерен във VIES: ХОТЕЛ РИЛА АД. Ще се добави като контрагент при потвърждението.', counterpartyId: null } : null,
+    euro: null,
   };
   return { ...expense, problems: expense.status === 'scanning' ? [] : flaggedOf(expense, []) };
 }
 
 const dismissedOf = new Map<string, string[]>();
+
+// The table „Потвърдени“ from the start: Cloudbase in dollars (240,00 USD at 1,0842 are 221,36 €) and a credit note of
+// 50,00 € in December, a debit note in November. What the drawer confirms comes on top.
+const CONFIRMED: readonly (ConfirmedExpense & { readonly grossEurCents: number })[] = [
+  { id: '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c11', kind: 'invoice', status: 'confirmed', number: 'INV-2026-1187', issueDate: '2026-12-05', supplierName: 'Cloudbase Inc.', currency: 'USD', grossCents: 24000, grossEurCents: 22136 },
+  { id: '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c12', kind: 'credit_note', status: 'confirmed', number: '0000771204', issueDate: '2026-12-02', supplierName: 'Вивател ЕАД', currency: 'EUR', grossCents: -5000, grossEurCents: -5000 },
+  { id: '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c13', kind: 'debit_note', status: 'confirmed', number: '0000031877', issueDate: '2026-11-28', supplierName: 'Петрол Трейд ООД', currency: 'EUR', grossCents: 1200, grossEurCents: 1200 },
+];
+const confirmedOf = new Map<string, (ConfirmedExpense & { readonly grossEurCents: number })[]>();
 
 function versionConflict(current: Expense) {
   return errorAnswer(409, 'VERSION_CONFLICT', EXPENSE_VERSION_CONFLICT_MESSAGE, { current });
@@ -145,9 +158,19 @@ export const expensesHandlers = [
     const answer: UploadedExpense = { expenseId: added.id, status: 'scanning', alreadyUploaded: false };
     return HttpResponse.json(answer);
   }),
+  http.get('*/api/v1/companies/:companyId/expenses', ({ params }) => {
+    const rows = [...(confirmedOf.get(String(params['companyId'])) ?? []), ...CONFIRMED].sort((a, b) => b.issueDate.localeCompare(a.issueDate));
+    const months = [...new Set(rows.map((row) => row.issueDate.slice(0, 7)))];
+    const answer: ConfirmedExpenses = {
+      items: rows.map((row) => ({ id: row.id, kind: row.kind, status: row.status, number: row.number, issueDate: row.issueDate, supplierName: row.supplierName, currency: row.currency, grossCents: row.grossCents })),
+      nextCursor: null,
+      months: months.map((month) => ({ month, confirmedEurCents: rows.filter((row) => row.issueDate.startsWith(month)).reduce((sum, row) => sum + row.grossEurCents, 0) })),
+    };
+    return HttpResponse.json(answer);
+  }),
   http.get('*/api/v1/companies/:companyId/expenses/pending', ({ params }) => {
     const now = Date.now();
-    const answer: PendingExpenses = { items: [...expensesOf(String(params['companyId']))].sort((a, b) => b.uploadedAt - a.uploadedAt).map((kept) => blockOf(kept, now)) };
+    const answer: PendingExpenses = { items: [...expensesOf(String(params['companyId']))].filter((kept) => forms.get(kept.id)?.status !== 'confirmed').sort((a, b) => b.uploadedAt - a.uploadedAt).map((kept) => blockOf(kept, now)) };
     return HttpResponse.json(answer);
   }),
   http.get('*/api/v1/companies/:companyId/expenses/:expenseId', ({ params }) => HttpResponse.json(formOf(String(params['companyId']), String(params['expenseId']), Date.now()))),
@@ -177,6 +200,26 @@ export const expensesHandlers = [
     const next: Expense = { ...current, version: current.version + 1 };
     const saved = { ...next, problems: flaggedOf(next, dismissedOf.get(id) ?? []) };
     forms.set(id, saved);
+    return HttpResponse.json(saved);
+  }),
+  // „Потвърди“: refused while an error is flagged; else the expense is confirmed and is a row of the table. The mock
+  // keeps expenses in euro only.
+  http.post('*/api/v1/companies/:companyId/expenses/:expenseId/confirmation', async ({ params, request }) => {
+    const companyId = String(params['companyId']);
+    const id = String(params['expenseId']);
+    const current = formOf(companyId, id, Date.now());
+    const body = confirmExpenseSchema.safeParse(await jsonBody(request));
+    if (!body.success) return HttpResponse.json(current);
+    if (body.data.version !== current.version) return versionConflict(current);
+    if (current.status !== 'awaiting_confirmation') return errorAnswer(409, 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'Разходът не чака потвърждение и не се променя.');
+    const [error] = current.problems.filter((problem) => problem.severity === 'error');
+    if (error !== undefined) return errorAnswer(409, 'EXPENSE_HAS_ERRORS', `Разходът не се потвърждава, докато има грешка: ${error.text}`);
+    const saved: Expense = { ...current, status: 'confirmed', version: current.version + 1 };
+    forms.set(id, saved);
+    const gross = saved.grossCents ?? 0;
+    const row = { id, kind: saved.kind, status: 'confirmed' as const, number: saved.number ?? '', issueDate: saved.issueDate ?? '2026-12-17', supplierName: saved.supplierName ?? '', currency: saved.currency };
+    const signed = saved.kind === 'credit_note' ? -Math.abs(gross) : gross;
+    confirmedOf.set(companyId, [...(confirmedOf.get(companyId) ?? []), { ...row, grossCents: signed, grossEurCents: signed }]);
     return HttpResponse.json(saved);
   }),
 ];
