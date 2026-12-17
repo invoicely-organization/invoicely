@@ -11,6 +11,9 @@ in Linear team INV.
 | `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
+The two category roles: `bug` is the label `bug` in INV; `enhancement` has no label yet (create it in INV the first
+time it is needed).
+
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this
 table. Add and remove them with `addLabels` / `removeLabels`, never `labels`.
 
