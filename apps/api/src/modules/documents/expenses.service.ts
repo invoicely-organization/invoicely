@@ -5,7 +5,7 @@ import {
   type ExpenseChanged,
   type ExpenseConfirmed,
   type ExpenseFields,
-  type ExpenseLine,
+  type RateLine,
   type ExpenseRefusal,
   type ExpenseSnapshot,
   type SupplierCheck,
@@ -83,7 +83,7 @@ function refused(refusal: ExpenseRefusal): AppError {
 }
 
 // The form of an expense as the rule reads it: the supplier is the one printed in the document.
-function fieldsOf(row: repository.ExpenseRow, lines: readonly ExpenseLine[]): ExpenseFields {
+function fieldsOf(row: repository.ExpenseRow, lines: readonly RateLine[]): ExpenseFields {
   return {
     kind: row.kind,
     supplierName: row.supplier?.name ?? null,
@@ -551,7 +551,7 @@ export class ExpensesService {
           id: uuidV7(at.getTime() + place),
           rateBp: read.snapshot.treatments.find((treatment) => treatment.id === line.treatmentId)?.rateBp ?? null,
         }));
-        await repository.replaceExpenseLines(tx, id, lines, at, tx.userId);
+        await repository.replaceRateLines(tx, id, lines, at, tx.userId);
       }
       return { answer };
     });
@@ -571,7 +571,7 @@ export class ExpensesService {
     const company = await companiesQueries.issuer(tx);
     if (company === null) throw new Error('documents: the company of the transaction is not there');
     const treatments = await documentsQueries.listExpenseTreatments(tx, today);
-    const lines = await repository.findExpenseLines(tx, ids);
+    const lines = await repository.findRateLines(tx, ids);
     const duplicates = await repository.findDuplicates(tx, ids);
     const counterparties = await counterpartiesQueries.forSuppliers(tx, rows.map((row) => ({ name: row.supplier?.name ?? null, eik: row.supplier?.eik ?? null, vatNumber: row.supplier?.vatNumber ?? null })));
     const snapshots: ExpenseSnapshot[] = [];
@@ -755,7 +755,7 @@ export class ExpensesService {
           id: uuidV7(at.getTime() + lineAt),
           rateBp: snapshot.treatments.find((treatment) => treatment.id === line.treatmentId)?.rateBp ?? null,
         }));
-        await repository.replaceExpenseLines(tx, id, lines, at, held.createdBy);
+        await repository.replaceRateLines(tx, id, lines, at, held.createdBy);
         ids.push(id);
       }
       return ids;
@@ -767,7 +767,7 @@ export class ExpensesService {
   private async comparingSnapshot(tx: AiCompanyTx, blank: ExpenseSnapshot, id: string): Promise<ExpenseSnapshot> {
     const row = await repository.findExpense(tx, id);
     if (row === null) throw new Error('documents.scan: the expense being compared is not there');
-    return { ...blank, everConfirmed: true, comparing: true, fields: fieldsOf(row, await repository.findExpenseLines(tx, [id])), fieldSources: row.fieldSources };
+    return { ...blank, everConfirmed: true, comparing: true, fields: fieldsOf(row, await repository.findRateLines(tx, [id])), fieldSources: row.fieldSources };
   }
 
   // A file no scan read: the scan failed, or it is not on. The rule keeps what the expense holds and adds the note.

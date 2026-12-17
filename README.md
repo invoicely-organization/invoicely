@@ -157,7 +157,7 @@ Staging е в Render и се описва от `render.yaml` (Render Blueprint):
 | `SUPABASE_SECRET_KEY` | api | Supabase, staging проектът, Project Settings → API Keys: тайният (secret) ключ; с него api подписва адресите на файловете в Storage. Никога в web |
 | `ANTHROPIC_API_KEY` | api | Claude Console, API Keys: ключът за Claude API; с него AI сканира качения разход. Никога в web и никога в лог |
 
-Сканирането на разход пита Claude с модела от `ANTHROPIC_MODEL` (в `render.yaml`; без променливата е `claude-haiku-5-5`). Без
+Сканирането на разход пита Claude с модела от `ANTHROPIC_MODEL` (в `render.yaml`; без променливата е моделът по подразбиране от `apps/api/src/common/config/config.ts`). Без
 `ANTHROPIC_API_KEY` api работи: разходът се качва и чака потвърждение празен, с бележката „Сканирането не е включено.
 Попълни разхода на ръка.“. В лога за всяко сканиране има само модела, версията на подсказката и броя токени
 (`expense.scan-usage`), никога съдържание на документ.

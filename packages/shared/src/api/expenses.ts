@@ -172,12 +172,12 @@ const textField = (max: number) => z.string().max(max, { error: tooLongMessage(m
 
 // A line by rate: one for each rate or ground printed in the document, with its base and its VAT in cents of the
 // currency of the document, as printed. Nothing is worked out from them (ADR-0003); null: not typed yet.
-export const expenseLineSchema = z.object({
+export const rateLineSchema = z.object({
   vatTreatmentId: uuidSchema,
   netCents: centsSchema.nullable(),
   vatCents: centsSchema.nullable(),
 });
-export type ExpenseLineInput = z.infer<typeof expenseLineSchema>;
+export type RateLineInput = z.infer<typeof rateLineSchema>;
 
 // The form of an expense, in its three groups. „Доставчик“: the name, the ЕИК, the VAT number, the country (ISO 3166-1
 // alpha-2) and the IBAN. „Документ“: the kind, the number as printed (a foreign one has letters and dashes), the dates,
@@ -199,7 +199,7 @@ export const expenseFieldsSchema = z.object({
   correctedNumber: textField(EXPENSE_TEXT_MAX.correctedNumber),
   correctedIssueDate: localDateSchema.nullable(),
   currency: currencySchema,
-  lines: z.array(expenseLineSchema).max(EXPENSE_LINES_MAX),
+  lines: z.array(rateLineSchema).max(EXPENSE_LINES_MAX),
   grossCents: centsSchema.nullable(),
 });
 export type ExpenseFieldsInput = z.infer<typeof expenseFieldsSchema>;

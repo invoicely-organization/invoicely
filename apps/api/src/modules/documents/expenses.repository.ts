@@ -1,4 +1,4 @@
-import type { ConfirmedSupplier, ExpenseEuro, ExpenseFields, ExpenseLine, ExpenseParty, ExpenseSum, FieldSource, ScanNote, ScannedExpense, SupplierCheck } from '@invoicely/domain/expense';
+import type { ConfirmedSupplier, ExpenseEuro, ExpenseFields, RateLine, ExpenseParty, ExpenseSum, FieldSource, ScanNote, ScannedExpense, SupplierCheck } from '@invoicely/domain/expense';
 import type { ExpenseKind, ExpenseRejectReason, ExpenseStatus } from '@invoicely/shared';
 import type { AiCompanyTx, CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
@@ -127,14 +127,14 @@ export async function findExpense(tx: CompanyTx | SystemCompanyTx | AiCompanyTx,
   return rows[0] ?? null;
 }
 
-export interface ExpenseLineRow extends ExpenseLine {
+export interface RateLineRow extends RateLine {
   readonly documentId: string;
 }
 
 // The lines by rate of the expenses `ids`, each expense's in the order they were added.
-export async function findExpenseLines(tx: CompanyTx | AiCompanyTx, ids: readonly string[]): Promise<ExpenseLineRow[]> {
+export async function findRateLines(tx: CompanyTx | AiCompanyTx, ids: readonly string[]): Promise<RateLineRow[]> {
   if (ids.length === 0) return [];
-  return tx.query<ExpenseLineRow>(
+  return tx.query<RateLineRow>(
     `select t.document_id::text as "documentId", t.vat_treatment_id::text as "treatmentId", t.net_cents::float8 as "netCents",
             t.vat_cents::float8 as "vatCents"
        from app.document_vat_totals t
@@ -209,10 +209,10 @@ export async function updateExpense(tx: CompanyTx, id: string, version: number, 
 // The lines by rate of an expense, as typed: the ones before go and these take their place, in their order. The sums in
 // euro come at the confirmation.
 // `createdBy`: the person who typed them, or, of the lines a scan read, the one who uploaded the file.
-export async function replaceExpenseLines(
+export async function replaceRateLines(
   tx: CompanyTx | AiCompanyTx,
   documentId: string,
-  lines: readonly (ExpenseLine & { readonly id: string; readonly rateBp: number | null })[],
+  lines: readonly (RateLine & { readonly id: string; readonly rateBp: number | null })[],
   at: Date,
   createdBy: string,
 ): Promise<void> {

@@ -30,10 +30,10 @@ export const EXPENSE_TEXT_FIELDS = [
   'correctedIssueDate',
 ] as const;
 export type ExpenseTextField = (typeof EXPENSE_TEXT_FIELDS)[number];
-export type ExpenseLinePart = 'treatment' | 'net' | 'vat';
-export type ExpenseFieldId = ExpenseTextField | 'kind' | 'currency' | 'gross' | 'lines' | `line-${number}-${ExpenseLinePart}`;
+export type RateLinePart = 'treatment' | 'net' | 'vat';
+export type ExpenseFieldId = ExpenseTextField | 'kind' | 'currency' | 'gross' | 'lines' | `line-${number}-${RateLinePart}`;
 
-export function lineField(place: number, part: ExpenseLinePart): ExpenseFieldId {
+export function lineField(place: number, part: RateLinePart): ExpenseFieldId {
   return `line-${place}-${part}`;
 }
 
@@ -68,7 +68,7 @@ export interface ExpenseProblem {
 
 // A line by rate: one for each rate or ground printed in the document, with its base and its VAT in cents of the
 // currency of the document, as printed (ADR-0003: never worked out from items). Null: not typed yet.
-export interface ExpenseLine {
+export interface RateLine {
   readonly treatmentId: string;
   readonly netCents: number | null;
   readonly vatCents: number | null;
@@ -78,7 +78,7 @@ export interface ExpenseLine {
 export interface ExpenseFields extends Readonly<Record<ExpenseTextField, string | null>> {
   readonly kind: ExpenseKind;
   readonly currency: string;
-  readonly lines: readonly ExpenseLine[];
+  readonly lines: readonly RateLine[];
   // The total printed in the document, in cents of its currency.
   readonly grossCents: number | null;
 }
@@ -213,9 +213,9 @@ export interface ExpenseChanged {
   readonly supplierChanged: boolean;
 }
 
-// The sums of an expense in euro (ADR-0006): the base and the VAT of each line by rate are turned into euro by
-// themselves, by the rate of the ECB, and the sums of the document are their sums. An expense in euro has them as they
-// are, with no rate.
+// The sums of an expense in euro, as those of a sale (ADR-0006: the base and the VAT of each rate are turned into euro
+// by themselves, by the rate of the ECB, and the sums of the document are their sums, so the total in euro may differ
+// by a cent from the printed total turned into euro). An expense in euro has them as they are, with no rate.
 export interface ExpenseEuro {
   readonly netEurCents: number;
   readonly vatEurCents: number;
@@ -348,7 +348,7 @@ const money = (cents: number, currency: string): string => `${formatCents(cents)
 const isBulgarian = (fields: ExpenseFields): boolean => fields.supplierCountry === HOME_COUNTRY;
 
 /** The base and the VAT of the document: the sums of its lines; null while a line has no base, or there is no line. */
-export function lineSums(lines: readonly ExpenseLine[]): { readonly netCents: number | null; readonly vatCents: number | null } {
+export function lineSums(lines: readonly RateLine[]): { readonly netCents: number | null; readonly vatCents: number | null } {
   const nets = lines.map((line) => line.netCents);
   if (lines.length === 0 || nets.some((net) => net === null)) return { netCents: null, vatCents: null };
   return { netCents: sumCents(nets.map((net) => net ?? 0)), vatCents: sumCents(lines.map((line) => line.vatCents ?? 0)) };
@@ -963,7 +963,7 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, scanned
   take('supplierCountry', supplier.country, supplierCountry, countryRead, NOT_A_COUNTRY_NOTE, choicesOf(supplier.country, compact, (option) => /^[A-Z]{2}$/.test(option)));
 
   // The lines by rate: one for each treatment. A line whose rate the scan did not name is not guessed: it is said.
-  const lines: ExpenseLine[] = [];
+  const lines: RateLine[] = [];
   const general: ScanNote[] = [];
   for (const line of document.rateLines) {
     const code = blank(line.treatment.value);

@@ -27,7 +27,7 @@ export interface PageToStore {
   readonly height: number;
 }
 
-// The files of a company: the only writer of `files` and `file_pages` (ADR-0004) and the only user of the storage.
+// The files of a company, and the only user of the storage.
 @Injectable()
 export class FilesService {
   constructor(

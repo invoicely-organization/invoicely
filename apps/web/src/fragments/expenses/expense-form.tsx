@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { CircleAlert, Plus, Trash2, TriangleAlert } from 'lucide-react';
-import { CURRENCIES, EURO, EXPENSE_KINDS, EXPENSE_LINES_MAX, type Currency } from '@invoicely/shared';
+import { EURO, EXPENSE_KINDS, EXPENSE_LINES_MAX } from '@invoicely/shared';
 import { AiLine } from '../../components/ai-line';
 import { Button } from '../../components/button';
 import { Combobox } from '../../components/combobox';
@@ -192,11 +192,6 @@ function searchCountries(query: string) {
   return Promise.resolve(ALL_COUNTRIES.filter((c) => c.name.toLocaleLowerCase('bg').includes(typed)).map((c) => ({ value: c.code, label: c.name })));
 }
 
-// The currencies a person chooses from are those of the contract (the euro and the ones with a rate of the ECB).
-function isCurrencyOfList(value: string): value is Currency {
-  return (CURRENCIES as readonly string[]).includes(value);
-}
-
 /** How many errors and warnings, as a person reads it: „2 грешки и 1 предупреждение“. */
 export function countsText(problems: readonly ExpenseProblem[]): string {
   const errors = problems.filter((p) => p.severity === 'error').length;
@@ -334,7 +329,7 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
       <Group title={t('expenses.group.sums')}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field field="currency" problems={problems} actions={actions}>
-            {(props) => <CurrencySelect {...props} value={isCurrencyOfList(values.currency) ? values.currency : EURO} onChange={(currency) => change({ currency })} />}
+            {(props) => <CurrencySelect {...props} value={values.currency} onChange={(currency) => change({ currency })} />}
           </Field>
         </div>
         <div id={domId('lines')} tabIndex={-1} className="flex flex-col gap-3 outline-none">
