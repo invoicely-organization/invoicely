@@ -10,6 +10,7 @@ import { cn } from '../../components/utils';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
 import { ExpenseBlock } from '../../fragments/expenses/expense-block';
 import { ExpenseDrawer } from '../../fragments/expenses/expense-drawer';
+import { PhoneUpload } from '../../fragments/expenses/phone-upload';
 import { uploadExpenses, type UploadOutcome } from '../../fragments/expenses/upload-expenses';
 import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
@@ -30,7 +31,8 @@ const carriesFiles = (event: DragEvent): boolean => event.dataTransfer?.types.in
 
 // The page „Разходи“ of a company at /c/$companyId/expenses (the approved prototype, variant 4): „За проверка“, a
 // block for every expense that is being scanned or awaits a confirmation, the newest upload first. A PDF, a JPG or a
-// PNG comes in with „Качи документи“ or dropped anywhere on the page; each file is its own request, so one refused
+// PNG comes in with „Качи документи“ (on a narrow screen „Снимай фактура“ and „Качи PDF или снимка“, PhoneUpload) or
+// dropped anywhere on the page; each file is its own request, so one refused
 // file (with its reason in a notice) does not stop the others. A file the company already has an expense of opens that
 // expense and adds nothing. While a file is being scanned the list is read again every 2 seconds. The usual states of
 // a screen; 403 is only "Нямаш достъп до тази фирма". A block opens its expense in the drawer; the open expense is in
@@ -43,9 +45,9 @@ export function ExpensesScreen({ companyId, expenseId, onOpen, onClose }: Expens
   const [uploading, setUploading] = useState(0);
 
   // The screen holds the newest of these in a ref, so the listeners of the page are set once.
-  const take = useRef<(files: readonly File[]) => void>(() => undefined);
+  const take = useRef<(files: readonly File[]) => Promise<readonly UploadOutcome[]>>(() => Promise.resolve([]));
   take.current = (files) => {
-    if (files.length === 0) return;
+    if (files.length === 0) return Promise.resolve([]);
     const heard = (outcome: UploadOutcome) => {
       if (outcome.kind === 'refused') {
         toast.error(t('expenses.fileRefused', { name: outcome.file.name }), { description: outcome.reason });
@@ -58,7 +60,7 @@ export function ExpensesScreen({ companyId, expenseId, onOpen, onClose }: Expens
       }
     };
     setUploading((n) => n + files.length);
-    void uploadExpenses(files, (file, key) => uploadExpenseFile(companyId, file, key), heard).finally(() => setUploading((n) => n - files.length));
+    return uploadExpenses(files, (file, key) => uploadExpenseFile(companyId, file, key), heard).finally(() => setUploading((n) => n - files.length));
   };
 
   // A file dropped anywhere on the page, the sidebar too, is an upload; without this the browser would open it.
@@ -83,7 +85,7 @@ export function ExpensesScreen({ companyId, expenseId, onOpen, onClose }: Expens
       event.preventDefault();
       depth = 0;
       setOver(false);
-      take.current(Array.from(event.dataTransfer?.files ?? []));
+      void take.current(Array.from(event.dataTransfer?.files ?? []));
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', move);
@@ -100,7 +102,7 @@ export function ExpensesScreen({ companyId, expenseId, onOpen, onClose }: Expens
   if (isNoAccess(pending.error)) return <CompanyNoAccess />;
 
   const onChoice = (event: ChangeEvent<HTMLInputElement>) => {
-    take.current(Array.from(event.target.files ?? []));
+    void take.current(Array.from(event.target.files ?? []));
     // The same file can be chosen again.
     event.target.value = '';
   };
@@ -120,10 +122,7 @@ export function ExpensesScreen({ companyId, expenseId, onOpen, onClose }: Expens
           </Button>
         }
       />
-      <Button type="button" className="md:hidden" onClick={choose}>
-        <Upload aria-hidden="true" />
-        {t('expenses.uploadOnPhone')}
-      </Button>
+      <PhoneUpload onChooseFile={choose} onFiles={(files) => take.current(files)} />
       <input ref={input} type="file" multiple accept={ACCEPT} tabIndex={-1} className="hidden" aria-label={t('expenses.upload')} onChange={onChoice} />
       {uploading > 0 && (
         <p role="status" className="text-sm text-muted-foreground">
