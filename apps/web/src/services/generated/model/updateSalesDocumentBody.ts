@@ -8,6 +8,7 @@
 import type { UpdateSalesDocumentBodyCurrency } from './updateSalesDocumentBodyCurrency.ts';
 import type { UpdateSalesDocumentBodyLinesItem } from './updateSalesDocumentBodyLinesItem.ts';
 import type { UpdateSalesDocumentBodyPaymentMethod } from './updateSalesDocumentBodyPaymentMethod.ts';
+import type { UpdateSalesDocumentBodyRateBasis } from './updateSalesDocumentBodyRateBasis.ts';
 
 export type UpdateSalesDocumentBody = {
   counterpartyId: string | null;
@@ -22,6 +23,7 @@ export type UpdateSalesDocumentBody = {
   bankAccountId: string | null;
   note: string | null;
   reason?: string | null;
+  rateBasis?: UpdateSalesDocumentBodyRateBasis;
   /** @maxItems 200 */
   lines: UpdateSalesDocumentBodyLinesItem[];
   /** @nullable */

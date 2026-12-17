@@ -23,6 +23,7 @@ import { ublOf } from '@invoicely/domain/ubl';
 import { invoiceEuroTotals, invoiceTotals } from '@invoicely/domain/vat';
 import {
   type DocumentSheet,
+  type RateBasis,
   type SalesDocument,
   type UnitCode,
   createBankAccountSchema,
@@ -101,6 +102,11 @@ type Link = { readonly number: string; readonly issueDate: string };
 interface Sample {
   readonly name: string;
   readonly document: Stored;
+  /**
+   * Which rate turned its sums into euro: a note takes the one of its invoice, unless „за датата на известието“ was
+   * chosen for it; every other document the one for the date of its tax event.
+   */
+  readonly rateBasis: RateBasis;
   readonly corrects: Link | null;
   readonly basedOn: Link | null;
   /** What the document adds to „дължи“ of its counterparty while it is unpaid, in euro cents. */
@@ -132,6 +138,8 @@ interface SampleInput extends Partial<Omit<Stored, 'lines' | 'vatTotals'>> {
   readonly euroSums?: readonly [netEurCents: number, vatEurCents: number, grossEurCents: number];
   readonly corrects?: Link;
   readonly basedOn?: Link;
+  /** Of a note: „за датата на известието“ was chosen. */
+  readonly rateBasis?: RateBasis;
   readonly owedEurCents: number;
   readonly printed: readonly string[];
   readonly notPrinted?: readonly string[];
@@ -142,7 +150,7 @@ interface SampleInput extends Partial<Omit<Stored, 'lines' | 'vatTotals'>> {
 const USD = { currency: 'USD', fxRate: '1.073300', fxRateDate: '2026-12-15' } as const;
 
 function sample(input: SampleInput): Sample {
-  const { name, lines, vatTotals, sums, euroSums, corrects, basedOn, owedEurCents: owed, printed, notPrinted, ubl, ...fields } = input;
+  const { name, lines, vatTotals, sums, euroSums, corrects, basedOn, rateBasis, owedEurCents: owed, printed, notPrinted, ubl, ...fields } = input;
   const [netCents, vatCents, grossCents] = sums;
   const [netEurCents, vatEurCents, grossEurCents] = euroSums ?? sums;
   const fxRate = fields.fxRate ?? null;
@@ -151,6 +159,7 @@ function sample(input: SampleInput): Sample {
     name,
     corrects: corrects ?? null,
     basedOn: basedOn ?? null,
+    rateBasis: rateBasis ?? (fields.kind === 'credit_note' || fields.kind === 'debit_note' ? 'invoice' : 'tax_event_date'),
     owedEurCents: owed,
     printed,
     notPrinted: notPrinted ?? [],
@@ -480,7 +489,55 @@ const SAMPLES: readonly Sample[] = [
   }),
 ];
 
-const CASES = SAMPLES.map((one) => [one.name, one] as const);
+// The notes of the next day, 16.12.2026, to invoice 206 in dollars of 15.12.2026. The ECB published 1,0801 USD for a
+// euro that day, and the invoice was issued with 1,0733.
+const NEXT_DAY = { issueDate: '2026-12-16', taxEventDate: '2026-12-16', dueDate: '2026-12-30', issuedAt: new Date('2026-12-16T08:00:00Z') } as const;
+const LATER_NOTES: readonly Sample[] = [
+  // The whole of invoice 206 given back: 1 600,00 $ with 320,00 $ of VAT. A note takes the rate of its invoice (ЗДДС
+  // чл. 115, ал. 1 and чл. 26, ал. 6), so its euro are the euro of the invoice to the cent: 1 490,73 €, 298,15 € and
+  // 1 788,88 €. By the 1,0801 of its own day they would be 1 481,34 € and 296,27 €.
+  sample({
+    name: 'a credit note for the whole of the invoice in dollars, a day later',
+    kind: 'credit_note',
+    number: '0000000220',
+    ...USD,
+    ...NEXT_DAY,
+    reason: 'Отказана поръчка',
+    corrects: INVOICE_206,
+    lines: [['Лиценз', 'H87', '1', '1600', 'sale_standard_20', 160000]],
+    vatTotals: [['sale_standard_20', 160000, 32000, 149073, 29815]],
+    sums: [160000, 32000, 192000],
+    euroSums: [149073, 29815, 178888],
+    owedEurCents: -178888,
+    printed: ['КРЕДИТНО ИЗВЕСТИЕ', 'Към фактура № 0000000206 от 15.12.2026', 'Дата на издаване: 16.12.2026', 'Сума за плащане: 1 920,00 USD', 'Данъчна основа в евро: 1 490,73 EUR', 'ДДС в евро: 298,15 EUR', 'Курс на ЕЦБ за 15.12.2026: 1 EUR = 1,0733 USD'],
+    notPrinted: ['1,0801'],
+    ubl: [['S 20', 160000, 32000]],
+  }),
+  // 100,00 $ of invoice 206 given back, with 20,00 $ of VAT, and „за датата на известието“ chosen: by the 1,0801 $ for
+  // a euro of 16.12.2026 the base is 92,5840… €, so 92,58 €, and the VAT 18,5168… €, so 18,52 €; together 111,10 €.
+  sample({
+    name: 'a credit note in dollars by the rate for its own date',
+    kind: 'credit_note',
+    number: '0000000221',
+    currency: 'USD',
+    fxRate: '1.080100',
+    fxRateDate: '2026-12-16',
+    rateBasis: 'tax_event_date',
+    ...NEXT_DAY,
+    reason: 'Отстъпка',
+    corrects: INVOICE_206,
+    lines: [['Лиценз, отстъпка', 'H87', '1', '100', 'sale_standard_20', 10000]],
+    vatTotals: [['sale_standard_20', 10000, 2000, 9258, 1852]],
+    sums: [10000, 2000, 12000],
+    euroSums: [9258, 1852, 11110],
+    owedEurCents: -11110,
+    printed: ['КРЕДИТНО ИЗВЕСТИЕ', 'Към фактура № 0000000206 от 15.12.2026', 'Сума за плащане: 120,00 USD', 'Данъчна основа в евро: 92,58 EUR', 'ДДС в евро: 18,52 EUR', 'Курс на ЕЦБ за 16.12.2026: 1 EUR = 1,0801 USD'],
+    notPrinted: ['1,0733'],
+    ubl: [['S 20', 10000, 2000]],
+  }),
+];
+
+const CASES = [...SAMPLES, ...LATER_NOTES].map((one) => [one.name, one] as const);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The sums.
@@ -856,7 +913,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     // A document as a person makes it: the draft („Фактура“, „Проформа“, „КИ“ or „ДИ“ of an invoice, „Фактура по
     // нея“, „Нов документ на негово място“), its fields as typed, and „Издай“.
     const issue = async (
-      one: { readonly document: Pick<Stored, 'kind' | 'number' | 'issuerSnapshot' | 'counterpartySnapshot' | 'issueDate' | 'taxEventDate' | 'dueDate' | 'currency' | 'paymentMethod' | 'orderReference' | 'note' | 'reason' | 'lines'>; readonly corrects: Link | null; readonly basedOn: Link | null },
+      one: { readonly document: Pick<Stored, 'kind' | 'number' | 'issuerSnapshot' | 'counterpartySnapshot' | 'issueDate' | 'taxEventDate' | 'dueDate' | 'currency' | 'paymentMethod' | 'orderReference' | 'note' | 'reason' | 'lines'>; readonly corrects: Link | null; readonly basedOn: Link | null; readonly rateBasis?: RateBasis },
       replaces: string | null = null,
     ): Promise<string> => {
       const { document } = one;
@@ -884,6 +941,8 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
         bankAccountId: idOf(bankAccountIds, companyName),
         note: document.note,
         reason: document.reason,
+        // A note keeps the rate of its invoice, which it starts with, unless the sample chose the one for its own date.
+        ...(one.rateBasis === 'tax_event_date' && one.corrects !== null ? { rateBasis: one.rateBasis } : {}),
         lines: document.lines.map(({ description, unitCode, quantity, unitPrice, vatTreatmentId }) => ({ productId: null, description, unitCode, quantity, unitPrice, vatTreatmentId })),
         version: draft.version,
       });
@@ -913,6 +972,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
       await sales.void(YOAN, companyId, idOf(documentIds, `${companyId}:${document.number}`), voidSalesDocumentSchema.parse({ reason: document.voidReason }), randomUUID());
     }
     await issue(REPLACEMENT, REPLACED);
+    for (const one of LATER_NOTES) await issue(one);
     const filled = (await sales.voidNumber(YOAN, futureX, voidNumberSchema.parse({ number: GAP }), randomUUID())) as SalesDocument;
     documentIds.set(`${futureX}:${GAP}`, filled.id);
 
@@ -956,6 +1016,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
         fxRate: document.fxRate,
         fxRateDate: document.fxRateDate,
         fxRateSource: document.fxRate === null ? null : 'ecb',
+        rateBasis: one.rateBasis,
         netCents: document.netCents,
         vatCents: document.vatCents,
         grossCents: document.grossCents,
@@ -1094,6 +1155,61 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     }
   });
 
+  // INV-268: the credit note 220 of 16.12.2026 gives back the whole of invoice 206 of 15.12.2026, in dollars. It keeps
+  // the rate of the invoice and not the 1,0801 of its own day, so in euro it is the invoice to the cent, and with
+  // „за датата на известието“ the same note would be worth 1 777,61 € (1 481,34 € and 296,27 €).
+  test('a credit note for the whole of an invoice in dollars keeps in euro exactly the sums of the invoice, and by the rate for its own date it would not', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const euroOf = async (number: string): Promise<unknown> => {
+      const [row] = (
+        await world.owner.query(
+          `select d.fx_rate::text as "fxRate", d.fx_rate_date::text as "fxRateDate", d.net_eur_cents::int as "netEurCents", d.vat_eur_cents::int as "vatEurCents",
+                  d.gross_eur_cents::int as "grossEurCents",
+                  (select json_agg(json_build_array(t.net_eur_cents::int, t.vat_eur_cents::int)) from app.document_vat_totals t where t.document_id = d.id) as "byTreatment",
+                  (select json_agg(l.net_eur_cents::int order by l.line_no) from app.document_lines l where l.document_id = d.id) as lines
+             from app.documents d where d.id = $1`,
+          [idOf(world.documentIds, `${futureX}:${number}`)],
+        )
+      ).rows;
+      return row;
+    };
+    const ofInvoice = { fxRate: '1.073300', fxRateDate: '2026-12-15', netEurCents: 149073, vatEurCents: 29815, grossEurCents: 178888, byTreatment: [[149073, 29815]], lines: [149073] };
+    expect(await euroOf('0000000206')).toEqual(ofInvoice);
+    expect(await euroOf('0000000220')).toEqual(ofInvoice);
+
+    // The form of a new note to the same invoice: it starts with the rate of the invoice and offers the one for its own
+    // date; chosen, the sums follow the 1,0801 of 16.12.2026, and chosen back they are the ones of the invoice again.
+    const draft = (await world.sales.draftFrom(YOAN, futureX, idOf(world.documentIds, `${futureX}:0000000206`), { type: 'note', kind: 'debit_note' }, randomUUID())) as SalesDocument;
+    try {
+      expect(draft).toMatchObject({ kind: 'debit_note', currency: 'USD', rateBasis: 'invoice', invoiceRate: { rate: '1.073300', rateDate: '2026-12-15' } });
+      const typed = (version: number, rateBasis?: RateBasis) =>
+        updateSalesDocumentSchema.parse({
+          counterpartyId: draft.counterpartyId,
+          issueDate: draft.issueDate,
+          taxEventDate: draft.taxEventDate,
+          dueDate: draft.dueDate,
+          currency: 'USD',
+          paymentMethod: 'bank_transfer',
+          orderReference: null,
+          bankAccountId: draft.bankAccountId,
+          note: null,
+          reason: 'Допълнителен лиценз',
+          ...(rateBasis === undefined ? {} : { rateBasis }),
+          lines: [{ productId: null, description: 'Лиценз', unitCode: 'H87', quantity: '1', unitPrice: '1600', vatTreatmentId: treatment('sale_standard_20').id }],
+          version,
+        });
+      // A change that says nothing of the rate keeps the one the draft has.
+      const kept = await world.sales.update(YOAN, futureX, draft.id, typed(draft.version));
+      expect(kept).toMatchObject({ rateBasis: 'invoice', problems: [], euro: { rate: '1.073300', rateDate: '2026-12-15', netCents: 149073, vatCents: 29815, grossCents: 178888 } });
+      const ownDate = await world.sales.update(YOAN, futureX, draft.id, typed(kept.version, 'tax_event_date'));
+      expect(ownDate).toMatchObject({ rateBasis: 'tax_event_date', invoiceRate: { rate: '1.073300', rateDate: '2026-12-15' }, euro: { rate: '1.080100', rateDate: '2026-12-16', netCents: 148134, vatCents: 29627, grossCents: 177761 } });
+      const back = await world.sales.update(YOAN, futureX, draft.id, typed(ownDate.version, 'invoice'));
+      expect(back).toMatchObject({ rateBasis: 'invoice', euro: { rate: '1.073300', rateDate: '2026-12-15', grossCents: 178888 } });
+    } finally {
+      await world.sales.remove(YOAN, futureX, draft.id);
+    }
+  });
+
   test('the protocol of the voiding names the invoice issued in the place of the void one', async () => {
     const futureX = idOf(world.companyIds, FUTURE_X.name);
     const protocol = await world.sales.voidingProtocol(YOAN, futureX, idOf(world.documentIds, `${futureX}:${REPLACED}`));
@@ -1125,6 +1241,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
         fxRate: null,
         fxRateDate: null,
         fxRateSource: null,
+        rateBasis: 'tax_event_date',
         netCents: 0,
         vatCents: 0,
         grossCents: 0,
@@ -1201,10 +1318,11 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
       return Object.fromEntries(items.map((item) => [names.get(item.counterpartyId), item.owedEurCents]));
     };
     expect(await owedIn(FUTURE_X.name)).toEqual({
-      // 201, 203, 206 in euro, 211, 213 in euro, 214, 217 and 219, less the credit notes 210 and 212 in euro: 3,56 +
-      // 1 308,99 + 1 788,88 + 60,00 + 223,61 + 600,00 + 3 001,20 + 1 200,00 − 1,19 − 111,80. 202 is paid, 215 is
-      // void, and 218 is a void number.
-      'Фючър Екс ЕООД:Алфа Софт ООД': 807325,
+      // 201, 203, 206 in euro, 211, 213 in euro, 214, 217 and 219, less the credit notes 210, 212, 220 and 221 in euro:
+      // 3,56 + 1 308,99 + 1 788,88 + 60,00 + 223,61 + 600,00 + 3 001,20 + 1 200,00 − 1,19 − 111,80 − 1 788,88 − 111,10.
+      // 202 is paid, 215 is void, and 218 is a void number. The credit note 220 for the whole of invoice 206 takes the
+      // rate of the invoice, so the two leave nothing owed.
+      'Фючър Екс ЕООД:Алфа Софт ООД': 617327,
       // 204 and 207.
       'Фючър Екс ЕООД:Nordwind Logistik GmbH': 300000,
       // 205, 208 and 216.
@@ -1234,9 +1352,10 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     // and only to a person with an access to it.
     const seen = (user: AuthUser, companyId: string, table: string): Promise<{ companyId: string; rows: number }[]> =>
       world.db.withCompanyTx({ userId: user.id, companyId }, (tx) => tx.query(`select company_id::text as "companyId", count(*)::int as rows from app.${table} group by 1`));
-    // „Фючър Екс“: 18 samples, the invoice of 16.12.2026 and the void number, with 24 lines and 22 sums by treatment.
+    // „Фючър Екс“: 18 samples, the invoice and the two notes of 16.12.2026 and the void number, with 26 lines and 24
+    // sums by treatment.
     // „Дими Консулт“: one.
-    for (const [table, rowsOfFutureX] of [['documents', 20], ['document_lines', 24], ['document_vat_totals', 22], ['issued_numbers', 20]] as const) {
+    for (const [table, rowsOfFutureX] of [['documents', 22], ['document_lines', 26], ['document_vat_totals', 24], ['issued_numbers', 22]] as const) {
       expect(await seen(YOAN, futureX, table), table).toEqual([{ companyId: futureX, rows: rowsOfFutureX }]);
       expect(await seen(YOAN, dimi, table), table).toEqual([{ companyId: dimi, rows: 1 }]);
       expect(await seen(IVA, futureX, table), table).toEqual([]);
@@ -1257,7 +1376,7 @@ async function storedOf(owner: Client, id: string): Promise<unknown> {
     `select d.company_id::text as "companyId", d.direction, d.source, d.kind, d.doc_type_code as "docTypeCode", d.status, d.number,
             d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.due_date::text as "dueDate",
             d.vat_period as "vatPeriod", d.accounting_period as "accountingPeriod", d.currency, d.fx_rate::text as "fxRate",
-            d.fx_rate_date::text as "fxRateDate", d.fx_rate_source as "fxRateSource",
+            d.fx_rate_date::text as "fxRateDate", d.fx_rate_source as "fxRateSource", d.fx_rate_basis as "rateBasis",
             d.net_cents::int as "netCents", d.vat_cents::int as "vatCents", d.gross_cents::int as "grossCents",
             d.net_eur_cents::int as "netEurCents", d.vat_eur_cents::int as "vatEurCents", d.gross_eur_cents::int as "grossEurCents",
             d.totals_source as "totalsSource", d.payment_method as "paymentMethod", d.order_reference as "orderReference", d.note, d.reason,

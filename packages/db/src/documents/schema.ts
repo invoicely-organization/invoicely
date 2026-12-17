@@ -13,6 +13,7 @@ import {
   PRODUCT_CODE_MAX_LENGTH,
   PRODUCT_KINDS,
   PRODUCT_NAME_MAX_LENGTH,
+  RATE_BASES,
   SERVICE_CN8_CODE,
   UNITS,
   VAT_CATEGORIES,
@@ -120,6 +121,9 @@ export const documents = app.table(
     fxRate: numeric('fx_rate', { precision: 18, scale: 6 }),
     fxRateDate: date('fx_rate_date', { mode: 'string' }),
     fxRateSource: text('fx_rate_source'),
+    // Which rate the sums in euro are made with: the one for the date of the tax event, or, of a note, the one of its
+    // invoice (ADR-0006).
+    fxRateBasis: text('fx_rate_basis').notNull().default('tax_event_date'),
     netCents: cents('net_cents'),
     vatCents: cents('vat_cents'),
     grossCents: cents('gross_cents'),
@@ -168,6 +172,7 @@ export const documents = app.table(
     check('documents_source_check', oneOf(t.source, DOCUMENT_SOURCES)),
     check('documents_totals_source_check', oneOf(t.totalsSource, TOTALS_SOURCES)),
     check('documents_fx_rate_source_check', oneOf(t.fxRateSource, FX_RATE_SOURCES)),
+    check('documents_fx_rate_basis_check', oneOf(t.fxRateBasis, RATE_BASES)),
     check('documents_payment_method_check', oneOf(t.paymentMethod, PAYMENT_METHODS)),
     check('documents_doc_type_code_check', sql`${sql.identifier(t.docTypeCode.name)} ~ '^[0-9]{2}$'`),
     check('documents_currency_check', sql`${sql.identifier(t.currency.name)} ~ '^[A-Z]{3}$'`),

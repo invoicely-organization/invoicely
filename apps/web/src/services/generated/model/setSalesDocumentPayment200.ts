@@ -11,12 +11,14 @@ import type { SetSalesDocumentPayment200Counterparty } from './setSalesDocumentP
 import type { SetSalesDocumentPayment200CounterpartyType } from './setSalesDocumentPayment200CounterpartyType.ts';
 import type { SetSalesDocumentPayment200Currency } from './setSalesDocumentPayment200Currency.ts';
 import type { SetSalesDocumentPayment200Euro } from './setSalesDocumentPayment200Euro.ts';
+import type { SetSalesDocumentPayment200InvoiceRate } from './setSalesDocumentPayment200InvoiceRate.ts';
 import type { SetSalesDocumentPayment200IssuedBy } from './setSalesDocumentPayment200IssuedBy.ts';
 import type { SetSalesDocumentPayment200Issuer } from './setSalesDocumentPayment200Issuer.ts';
 import type { SetSalesDocumentPayment200Kind } from './setSalesDocumentPayment200Kind.ts';
 import type { SetSalesDocumentPayment200LinesItem } from './setSalesDocumentPayment200LinesItem.ts';
 import type { SetSalesDocumentPayment200PaymentMethod } from './setSalesDocumentPayment200PaymentMethod.ts';
 import type { SetSalesDocumentPayment200ProblemsItem } from './setSalesDocumentPayment200ProblemsItem.ts';
+import type { SetSalesDocumentPayment200RateBasis } from './setSalesDocumentPayment200RateBasis.ts';
 import type { SetSalesDocumentPayment200RelatedItem } from './setSalesDocumentPayment200RelatedItem.ts';
 import type { SetSalesDocumentPayment200Replaces } from './setSalesDocumentPayment200Replaces.ts';
 import type { SetSalesDocumentPayment200State } from './setSalesDocumentPayment200State.ts';
@@ -69,6 +71,8 @@ export type SetSalesDocumentPayment200 = {
   lines: SetSalesDocumentPayment200LinesItem[];
   totals: SetSalesDocumentPayment200Totals;
   euro: SetSalesDocumentPayment200Euro;
+  rateBasis: SetSalesDocumentPayment200RateBasis;
+  invoiceRate: SetSalesDocumentPayment200InvoiceRate;
   vatBreakdown: SetSalesDocumentPayment200VatBreakdownItem[];
   warnings: SetSalesDocumentPayment200WarningsItem[];
   vatChanges: SetSalesDocumentPayment200VatChangesItem[];

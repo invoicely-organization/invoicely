@@ -5758,6 +5758,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -6007,6 +6040,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",
@@ -6888,6 +6923,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -7137,6 +7205,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",
@@ -7993,6 +8063,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -8242,6 +8345,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",
@@ -8465,6 +8570,13 @@
                       {
                         "type": "null"
                       }
+                    ]
+                  },
+                  "rateBasis": {
+                    "type": "string",
+                    "enum": [
+                      "tax_event_date",
+                      "invoice"
                     ]
                   },
                   "lines": {
@@ -9475,6 +9587,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -9724,6 +9869,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",
@@ -10612,6 +10759,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -10861,6 +11041,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",
@@ -11769,6 +11951,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -12018,6 +12233,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",
@@ -12919,6 +13136,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -13168,6 +13418,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",
@@ -14215,6 +14467,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -14464,6 +14749,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",
@@ -15835,6 +16122,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -16084,6 +16404,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",
@@ -17122,6 +17444,39 @@
                         }
                       ]
                     },
+                    "rateBasis": {
+                      "type": "string",
+                      "enum": [
+                        "tax_event_date",
+                        "invoice"
+                      ]
+                    },
+                    "invoiceRate": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rate": {
+                              "type": "string",
+                              "pattern": "^\\d+\\.\\d{6}$"
+                            },
+                            "rateDate": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "rate",
+                            "rateDate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "vatBreakdown": {
                       "type": "array",
                       "items": {
@@ -17371,6 +17726,8 @@
                     "lines",
                     "totals",
                     "euro",
+                    "rateBasis",
+                    "invoiceRate",
                     "vatBreakdown",
                     "warnings",
                     "vatChanges",

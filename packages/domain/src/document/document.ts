@@ -12,6 +12,7 @@ import {
   PRODUCT_NAME_MAX_LENGTH,
   type PaymentMethod,
   type ProductKind,
+  type RateBasis,
   TAX_EVENT_AFTER_ISSUE_MESSAGE,
   type UnitCode,
   VAT_TREATMENT_NOT_ALLOWED_MESSAGE,
@@ -77,6 +78,13 @@ export interface DraftFields {
   readonly note: string | null;
   /** Of a note: why it is issued, printed on it. Null for an invoice and a proforma. */
   readonly reason: string | null;
+  /**
+   * Which rate turns the sums into euro. A note documents a change of the base of the supply of its invoice (ЗДДС
+   * чл. 115, ал. 1), and the euro of that base are by the rate at the moment its tax became due (чл. 26, ал. 6): so a
+   * note starts with `invoice`, the rate its invoice was issued with, and the person may choose `tax_event_date`, the
+   * rate for the date of the note itself. Every other document is `tax_event_date`.
+   */
+  readonly rateBasis: RateBasis;
   /** Of a note: the invoice it is to. */
   readonly correctsDocumentId: string | null;
   /** Of an invoice made by a proforma: the proforma. */
@@ -130,7 +138,7 @@ export interface DocumentRate {
  * What a decision looks at: the document with its lines (null before it exists), its counterparty and the company as
  * they are now, the treatments the document may carry on the date of its tax event, the other documents of its
  * sequence (the smallest, the largest and the ones next to its number are enough), the rate of its currency for the date
- * of its tax event and today's day in Sofia. For a change the treatments are the ones of the date of the tax event the
+ * of its tax event, the rate of its invoice and today's day in Sofia. For a change the treatments are the ones of the date of the tax event the
  * change sends, the sequence is around the number it sends, and the rate is of the currency and the date it sends.
  */
 export interface DocumentSnapshot<C extends SnapshotCounterparty = SnapshotCounterparty, I extends IssuerInvoiceData = IssuerInvoiceData> {
@@ -141,10 +149,14 @@ export interface DocumentSnapshot<C extends SnapshotCounterparty = SnapshotCount
   readonly sequence: readonly TakenNumber[];
   /**
    * The last rate published for the currency of the document on the date of its tax event or before it (rateOn of
-   * fx): the rate depends on nothing else, so a note takes the one of its own date, not the one of its invoice. Null
-   * for a document in euro and while there is no rate (a date in the future, rates not loaded yet).
+   * fx). Null for a document in euro and while there is no rate (a date in the future, rates not loaded yet).
    */
   readonly rate: DocumentRate | null;
+  /**
+   * The rate an invoice was issued with: of the invoice the document is a note to, and, when the document is itself an
+   * issued invoice (a note is being made to it), its own. Null for an invoice in euro and for every other document.
+   */
+  readonly invoiceRate: DocumentRate | null;
   /** The invoice the document is a note to; null for every other document. */
   readonly corrected: LinkedDocument | null;
   /** The notes to the document, the drafts too. */
@@ -329,7 +341,13 @@ function isUntouched(line: DraftLine): boolean {
   return line.productId === null && isBlank(line.description) && line.unitPrice === null;
 }
 
-// The sums of the lines in `currency`, and in euro by `rate`, the rate of that currency the snapshot carries.
+// The rate the sums in euro of a document are made with: of a note that takes the rate of its invoice, that one; of
+// every other document the one for the date of its own tax event.
+function rateOf(snapshot: DocumentSnapshot, document: Pick<DraftFields, 'kind' | 'rateBasis'>): DocumentRate | null {
+  return isNote(document.kind) && document.rateBasis === 'invoice' ? snapshot.invoiceRate : snapshot.rate;
+}
+
+// The sums of the lines in `currency`, and in euro by `rate`, the rate of that currency the document takes (rateOf).
 function sumsOf(lines: readonly DraftLine[], treatments: readonly DocumentTreatment[], currency: Currency, rate: DocumentRate | null): DocumentSums {
   const rates = new Map(treatments.map((treatment) => [treatment.id, treatment.rateBp]));
   const rated = lines.map((line) => ({ ...line, rateBp: rates.get(line.vatTreatmentId) ?? null }));
@@ -372,6 +390,7 @@ function newDraft(snapshot: DocumentSnapshot, action: Extract<DocumentAction, { 
       bankAccountId: action.bankAccountId,
       note: null,
       reason: null,
+      rateBasis: 'tax_event_date',
       correctsDocumentId: null,
       basedOnDocumentId: null,
       replacesDocumentId: null,
@@ -413,7 +432,7 @@ function change<C extends SnapshotCounterparty>(snapshot: DocumentSnapshot<C>, a
   if (isNote(before.kind) && next.counterpartyId !== before.counterpartyId) {
     fields.push({ path: 'counterpartyId', code: 'NOTE_COUNTERPARTY_FIXED', message: 'Контрагентът на известието е този на фактурата му' });
   }
-  // And in the currency of its invoice; its rate is still the one for its own date of the tax event (snapshot.rate).
+  // And in the currency of its invoice; which rate it takes is its `rateBasis`.
   if (isNote(before.kind) && next.currency !== before.currency) {
     fields.push({ path: 'currency', code: 'NOTE_CURRENCY_FIXED', message: 'Известието е във валутата на фактурата си' });
   }
@@ -450,11 +469,12 @@ function change<C extends SnapshotCounterparty>(snapshot: DocumentSnapshot<C>, a
     number,
     lines,
     reason: isNote(before.kind) ? next.reason : null,
+    rateBasis: isNote(before.kind) ? next.rateBasis : 'tax_event_date',
     correctsDocumentId: before.correctsDocumentId,
     basedOnDocumentId: before.basedOnDocumentId,
     replacesDocumentId: before.replacesDocumentId,
   };
-  return { ok: true, draft, sums: sumsOf(lines, snapshot.treatments, draft.currency, snapshot.rate), vatChanges, warnings };
+  return { ok: true, draft, sums: sumsOf(lines, snapshot.treatments, draft.currency, rateOf(snapshot, draft)), vatChanges, warnings };
 }
 
 function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Problem[] {
@@ -478,17 +498,21 @@ function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Pro
   const outOfOrder = issueDateRefusal({ number: document.number, issueDate: document.issueDate, others: snapshot.sequence });
   if (outOfOrder !== null) problems.push({ field: 'issueDate', text: outOfOrder.message });
 
-  // The sums in euro are by the rate of the ECB for the date of the tax event: without it there are none to keep.
-  if (document.currency !== EURO && snapshot.rate === null) {
+  // The sums in euro are by the rate the document takes: without it there are none to keep. Of the ECB for the date of
+  // the tax event; a note with the rate of its invoice waits for none (an invoice in another currency is issued only
+  // with a rate, so there is one).
+  if (document.currency !== EURO && rateOf(snapshot, document) === null) {
     const date = bgDate(document.taxEventDate);
     problems.push({
       field: 'currency',
       text:
-        document.taxEventDate > snapshot.today
-          ? `ЕЦБ още няма курс за ${document.currency} за ${date}: данъчното събитие е в бъдещето.`
-          : `Няма курс на ЕЦБ за ${document.currency} към ${date}. Опитай пак след малко.`,
+        isNote(document.kind) && document.rateBasis === 'invoice'
+          ? 'Фактурата няма запазен курс. Избери курса за датата на известието.'
+          : document.taxEventDate > snapshot.today
+            ? `ЕЦБ още няма курс за ${document.currency} за ${date}: данъчното събитие е в бъдещето.`
+            : `Няма курс на ЕЦБ за ${document.currency} към ${date}. Опитай пак след малко.`,
     });
-    }
+  }
 
   if (isNote(document.kind)) {
     if (isBlank(document.reason)) problems.push({ field: 'reason', text: 'Напиши основанието за известието.' });
@@ -529,7 +553,7 @@ function remaining(snapshot: DocumentSnapshot): Remaining | Refusal {
     ok: true,
     problems: problemsOf(snapshot, document),
     warnings: warningsOf(document),
-    sums: sumsOf(document.lines, snapshot.treatments, document.currency, snapshot.rate),
+    sums: sumsOf(document.lines, snapshot.treatments, document.currency, rateOf(snapshot, document)),
   };
 }
 
@@ -575,7 +599,7 @@ function issue<C extends SnapshotCounterparty, I extends IssuerInvoiceData>(snap
     ok: true,
     counterpartySnapshot: counterparty,
     issuerSnapshot: snapshot.issuer,
-    sums: sumsOf(document.lines, snapshot.treatments, document.currency, snapshot.rate),
+    sums: sumsOf(document.lines, snapshot.treatments, document.currency, rateOf(snapshot, document)),
     vatPeriod: document.kind === 'proforma' ? null : invoiceVatPeriod(document.issueDate, document.taxEventDate),
     accountingPeriod: document.kind === 'proforma' ? null : invoiceAccountingPeriod(document.taxEventDate),
     products: productsOf(document.lines, snapshot.treatments),
@@ -589,8 +613,9 @@ function remove(snapshot: DocumentSnapshot): Removed | Refusal {
 }
 
 // A new draft made from the document of the snapshot: the next number of its sequence, today as its two dates, and the
-// counterparty, the currency, the payment and the bank account of the document it comes from. Its sums in euro are by
-// the rate of the snapshot: for these actions the rate for that currency today, the date of the tax event of the draft.
+// counterparty, the currency, the payment and the bank account of the document it comes from. A note takes the rate of
+// its invoice; the sums in euro of every other one are by the rate of the snapshot, for these actions the rate for that
+// currency today, the date of the tax event of the draft.
 function draftFrom(snapshot: DocumentSnapshot, source: SnapshotDocument, fields: Pick<DraftFields, 'kind' | 'lines'> & Partial<DraftFields>): NewDraft {
   const draft: DraftFields = {
     number: nextNumber(snapshot.sequence.map((other) => other.number)),
@@ -604,12 +629,13 @@ function draftFrom(snapshot: DocumentSnapshot, source: SnapshotDocument, fields:
     bankAccountId: source.bankAccountId,
     note: null,
     reason: null,
+    rateBasis: isNote(fields.kind) ? 'invoice' : 'tax_event_date',
     correctsDocumentId: null,
     basedOnDocumentId: null,
     replacesDocumentId: null,
     ...fields,
   };
-  return { ok: true, draft, sums: sumsOf(draft.lines, snapshot.treatments, draft.currency, snapshot.rate) };
+  return { ok: true, draft, sums: sumsOf(draft.lines, snapshot.treatments, draft.currency, rateOf(snapshot, draft)) };
 }
 
 const NOTE_TO_ISSUED_INVOICE = 'Известие се прави само към издадена фактура';

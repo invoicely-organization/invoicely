@@ -186,8 +186,9 @@ export function documentSheet(document: SheetDocument): DocumentSheet {
 
   // The bank account is printed on a document paid by bank.
   const byBank = document.paymentMethod === 'bank_transfer';
-  // The base and the tax of a document in another currency are also in euro, by the last rate the ECB published on
-  // the date of the tax event or before it (чл. 114, ал. 5 and чл. 26, ал. 6).
+  // The base and the tax of a document in another currency are also in euro (чл. 114, ал. 5 and чл. 26, ал. 6), by
+  // the rate the document keeps, printed with the day it is of: the last one the ECB published on the date of the tax
+  // event or before it, and for a note the one of its invoice unless the one for its own date was chosen (ADR-0006).
   const remarks = [
     ...(currency === EURO || euro === null
       ? ['Всички суми са в евро (EUR).']

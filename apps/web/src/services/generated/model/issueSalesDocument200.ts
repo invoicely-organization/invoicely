@@ -11,12 +11,14 @@ import type { IssueSalesDocument200Counterparty } from './issueSalesDocument200C
 import type { IssueSalesDocument200CounterpartyType } from './issueSalesDocument200CounterpartyType.ts';
 import type { IssueSalesDocument200Currency } from './issueSalesDocument200Currency.ts';
 import type { IssueSalesDocument200Euro } from './issueSalesDocument200Euro.ts';
+import type { IssueSalesDocument200InvoiceRate } from './issueSalesDocument200InvoiceRate.ts';
 import type { IssueSalesDocument200IssuedBy } from './issueSalesDocument200IssuedBy.ts';
 import type { IssueSalesDocument200Issuer } from './issueSalesDocument200Issuer.ts';
 import type { IssueSalesDocument200Kind } from './issueSalesDocument200Kind.ts';
 import type { IssueSalesDocument200LinesItem } from './issueSalesDocument200LinesItem.ts';
 import type { IssueSalesDocument200PaymentMethod } from './issueSalesDocument200PaymentMethod.ts';
 import type { IssueSalesDocument200ProblemsItem } from './issueSalesDocument200ProblemsItem.ts';
+import type { IssueSalesDocument200RateBasis } from './issueSalesDocument200RateBasis.ts';
 import type { IssueSalesDocument200RelatedItem } from './issueSalesDocument200RelatedItem.ts';
 import type { IssueSalesDocument200Replaces } from './issueSalesDocument200Replaces.ts';
 import type { IssueSalesDocument200State } from './issueSalesDocument200State.ts';
@@ -69,6 +71,8 @@ export type IssueSalesDocument200 = {
   lines: IssueSalesDocument200LinesItem[];
   totals: IssueSalesDocument200Totals;
   euro: IssueSalesDocument200Euro;
+  rateBasis: IssueSalesDocument200RateBasis;
+  invoiceRate: IssueSalesDocument200InvoiceRate;
   vatBreakdown: IssueSalesDocument200VatBreakdownItem[];
   warnings: IssueSalesDocument200WarningsItem[];
   vatChanges: IssueSalesDocument200VatChangesItem[];

@@ -11,12 +11,14 @@ import type { VoidSalesDocument200Counterparty } from './voidSalesDocument200Cou
 import type { VoidSalesDocument200CounterpartyType } from './voidSalesDocument200CounterpartyType.ts';
 import type { VoidSalesDocument200Currency } from './voidSalesDocument200Currency.ts';
 import type { VoidSalesDocument200Euro } from './voidSalesDocument200Euro.ts';
+import type { VoidSalesDocument200InvoiceRate } from './voidSalesDocument200InvoiceRate.ts';
 import type { VoidSalesDocument200IssuedBy } from './voidSalesDocument200IssuedBy.ts';
 import type { VoidSalesDocument200Issuer } from './voidSalesDocument200Issuer.ts';
 import type { VoidSalesDocument200Kind } from './voidSalesDocument200Kind.ts';
 import type { VoidSalesDocument200LinesItem } from './voidSalesDocument200LinesItem.ts';
 import type { VoidSalesDocument200PaymentMethod } from './voidSalesDocument200PaymentMethod.ts';
 import type { VoidSalesDocument200ProblemsItem } from './voidSalesDocument200ProblemsItem.ts';
+import type { VoidSalesDocument200RateBasis } from './voidSalesDocument200RateBasis.ts';
 import type { VoidSalesDocument200RelatedItem } from './voidSalesDocument200RelatedItem.ts';
 import type { VoidSalesDocument200Replaces } from './voidSalesDocument200Replaces.ts';
 import type { VoidSalesDocument200State } from './voidSalesDocument200State.ts';
@@ -69,6 +71,8 @@ export type VoidSalesDocument200 = {
   lines: VoidSalesDocument200LinesItem[];
   totals: VoidSalesDocument200Totals;
   euro: VoidSalesDocument200Euro;
+  rateBasis: VoidSalesDocument200RateBasis;
+  invoiceRate: VoidSalesDocument200InvoiceRate;
   vatBreakdown: VoidSalesDocument200VatBreakdownItem[];
   warnings: VoidSalesDocument200WarningsItem[];
   vatChanges: VoidSalesDocument200VatChangesItem[];
