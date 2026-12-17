@@ -1,10 +1,12 @@
 // `pnpm --filter @invoicely/api samples:generate`: writes the fourteen made-up sample documents and samples.json
-// into apps/api/fixtures/documents/samples/, or into SAMPLES_OUT_DIR (an absolute folder) when it is set. A development
+// into apps/api/fixtures/documents/samples/, or into SAMPLES_OUT_DIR (an absolute folder) when it is set, and the
+// documents of „Фючър Екс“ (futurex.ts) with their own samples.json into its folder `futurex`. A development
 // script, not part of the api process. The output is the same byte for byte on every run: fixed dates, no
 // random values. The files are never edited by hand; change data.ts and run the command again.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FUTUREX_SAMPLES } from './futurex.ts';
 import { SAMPLES, type InvoiceSample, type SampleDocument, type SampleFonts, type SamplePlaces } from './data.ts';
 import { blankPdf, invoicePdf, invoicesPdf } from './pdf.ts';
 import { invoicePhotoPng } from './photo.ts';
@@ -77,17 +79,21 @@ async function main(): Promise<void> {
   for (const font of [FONTS.regular, FONTS.bold]) {
     if (!existsSync(font)) throw new Error(`the font is missing: ${font} (DejaVu Sans, apps/api/assets/fonts)`);
   }
-  mkdirSync(outDir, { recursive: true });
+  await write(SAMPLES, outDir);
+  await write(FUTUREX_SAMPLES, join(outDir, 'futurex'));
+}
 
+async function write(docs: readonly SampleDocument[], outDir: string): Promise<void> {
+  mkdirSync(outDir, { recursive: true });
   const entries: Sample[] = [];
-  for (const doc of SAMPLES) {
+  for (const doc of docs) {
     const { bytes, places } = await render(doc);
     writeFileSync(join(outDir, doc.file), bytes);
     entries.push(manifestEntry(doc, places));
   }
   const manifest = samplesManifestSchema.parse(entries);
   writeFileSync(join(outDir, 'samples.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`samples:generate: ${SAMPLES.length} files and samples.json in ${outDir}`);
+  console.log(`samples:generate: ${docs.length} files and samples.json in ${outDir}`);
 }
 
 await main();

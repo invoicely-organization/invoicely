@@ -3,6 +3,7 @@
 // The contract these tests set:
 // - `pnpm --filter @invoicely/api samples:generate` writes the fourteen files and samples.json into
 //   apps/api/fixtures/documents/samples/; with SAMPLES_OUT_DIR=<absolute dir> it writes them there instead.
+//   The documents of „Фючър Екс“ (futurex.ts) go into its folder `futurex`, with their own samples.json.
 // - apps/api/scripts/samples/schema.ts exports `samplesManifestSchema`, the zod schema of samples.json.
 // - samples.json is an array, one entry per file:
 //   { file, readable, kind, direction, number, issueDate (YYYY-MM-DD), supplier: { name, eik, vatNumber, country },
@@ -68,8 +69,20 @@ function sha256(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
 
+// The documents of „Фючър Екс“, the company of the seed (futurex.ts), in the folder `futurex`.
+const FUTUREX_FILES = [
+  'IMG_4812.png',
+  'Hotel-Rila-2291.pdf',
+  'Cloudbase-INV-2026-1187.pdf',
+  'Cloudbase-INV-2026-1043.pdf',
+  'IMG_4830.png',
+  'Office-Market-0000910034.pdf',
+  'Vivatel-12-2026.pdf',
+  'Vivatel-11-2026.pdf',
+].map((f) => join('futurex', f));
+
 function hashes(dir: string): Record<string, string> {
-  return Object.fromEntries([...FILES, 'samples.json'].map((f) => [f, sha256(join(dir, f))]));
+  return Object.fromEntries([...FILES, 'samples.json', ...FUTUREX_FILES, join('futurex', 'samples.json')].map((f) => [f, sha256(join(dir, f))]));
 }
 
 type Party = { name: string; eik: string; vatNumber: string; country?: string };
@@ -143,6 +156,31 @@ test('files generated into a temporary folder have the sha256 of the committed o
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+// The seed confirms these as expenses of „Фючър Екс“: each names it as the recipient (but the one of the other company)
+// and its printed sums add up, by rate too. The sums are worked out by hand, from the prices of the prototype.
+test('the documents of „Фючър Екс“: the recipient, and the sums by hand', () => {
+  const docs = manifest(join(SAMPLES_DIR, 'futurex'));
+  expect(docs.map((d) => d.file)).toEqual(FUTUREX_FILES.map((f) => f.replace(/^futurex./, '')));
+  expect(docs.map((d) => [d.file, d.buyer.eik, d.currency, d.netCents, d.vatCents, d.grossCents])).toEqual([
+    ['IMG_4812.png', '206123451', 'EUR', 7200, 1440, 8640],
+    ['Hotel-Rila-2291.pdf', '206123451', 'EUR', 21500, 2320, 23820],
+    ['Cloudbase-INV-2026-1187.pdf', '206123451', 'USD', 24000, 0, 24000],
+    ['Cloudbase-INV-2026-1043.pdf', '206123451', 'USD', 24000, 0, 24000],
+    ['IMG_4830.png', '206123451', 'EUR', 5100, 1020, 6120],
+    ['Office-Market-0000910034.pdf', '205987658', 'EUR', 4000, 800, 4800],
+    ['Vivatel-12-2026.pdf', '206123451', 'EUR', 2900, 580, 3480],
+    ['Vivatel-11-2026.pdf', '206123451', 'EUR', 3150, 630, 3780],
+  ]);
+  for (const d of docs) {
+    expect(d.lines.reduce((sum, l) => sum + l.netCents, 0), d.file).toBe(d.netCents);
+    expect(d.lines.reduce((sum, l) => sum + l.vatCents, 0), d.file).toBe(d.vatCents);
+    expect(d.netCents + d.vatCents, d.file).toBe(d.grossCents);
+  }
+  // The hotel by rate: 180,00 + 16,20 at 9 %, 35,00 + 7,00 at 20 %.
+  const hotel = docs.find((d) => d.file === 'Hotel-Rila-2291.pdf');
+  expect(hotel?.lines.map((l) => [l.vatRateBp, l.netCents, l.vatCents])).toEqual([[900, 18000, 1620], [2000, 2000, 400], [2000, 1500, 300]]);
 });
 
 // The text of faktura-telekom.pdf, read with pdf-parse.

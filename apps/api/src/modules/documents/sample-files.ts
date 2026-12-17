@@ -10,6 +10,10 @@ import { z } from 'zod';
 /** Where the sample files are, from the built api and from its sources alike. */
 export const SAMPLES_DIR = join(__dirname, '../../../fixtures/documents/samples');
 
+// The documents of „Фючър Екс“, the company of the seed (tools/staging/seed.mjs), with their own samples.json: they
+// name it as the recipient. The scanner of local work knows them; the accuracy is not measured on them.
+export const FUTUREX_SAMPLES_DIR = join(SAMPLES_DIR, 'futurex');
+
 // The own company of the samples: the buyer most of them name.
 export const SAMPLE_COMPANY = { name: 'Примерна Фирма ЕООД', eik: '999000113', vatNumber: 'BG999000113' } as const;
 

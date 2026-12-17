@@ -1,5 +1,5 @@
 import { type ExpenseScanner, type ScanInput, type ScanPage, type ScanResult, type ScannedDocument, unreadDocument } from './expense-scanner.js';
-import { SAMPLES_DIR, type SampleFile, rateLinesOf, readSamples, sha256OfSample } from './sample-files.js';
+import { FUTUREX_SAMPLES_DIR, SAMPLES_DIR, type SampleFile, rateLinesOf, readSamples, sha256OfSample } from './sample-files.js';
 
 // The scanner of local work (EXPENSE_SCANNER=samples), never on by default and never on staging or in production: it
 // asks no model. For a sample file of the repo (known by the sha256 of its bytes) it answers what the file holds, as a
@@ -56,10 +56,12 @@ function documentOf(sample: SampleFile['documents'][number], pages: readonly num
 export class SamplesScanner implements ExpenseScanner {
   private known: Promise<Map<string, SampleFile>> | null = null;
 
-  constructor(private readonly dir: string = SAMPLES_DIR) {}
+  // The folders of the sample files: the fourteen samples and the documents of „Фючър Екс“, the company of the seed.
+  constructor(private readonly dirs: readonly string[] = [SAMPLES_DIR, FUTUREX_SAMPLES_DIR]) {}
 
   private samples(): Promise<Map<string, SampleFile>> {
-    this.known ??= readSamples(this.dir).then(async (samples) => new Map(await Promise.all(samples.map(async (sample) => [await sha256OfSample(this.dir, sample.file), sample] as const))));
+    const of = async (dir: string) => Promise.all((await readSamples(dir)).map(async (sample) => [await sha256OfSample(dir, sample.file), sample] as const));
+    this.known ??= Promise.all(this.dirs.map(of)).then((known) => new Map(known.flat()));
     return this.known;
   }
 
