@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../../components/toast';
 import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
-import { confirmExpense, dismissProblem, expenseKeys, saveExpense, type Expense, type ExpenseValues } from '../../services/expenses';
+import { confirmExpense, dismissProblem, expenseKeys, rescanExpense, saveExpense, type Expense, type ExpenseValues } from '../../services/expenses';
 
 // The form of an expense keeps itself: there is no „Запази“. What is typed is held here and sent to the api a moment
 // after the last key, one request at a time, each with the version of the answer before it. The answer is the expense
@@ -52,6 +52,8 @@ export interface ExpenseForm {
   readonly dismiss: (problemId: string) => void;
   /** „Потвърди“: what is typed is sent first, and the expense is confirmed only as the api then keeps it. */
   readonly confirm: (onConfirmed: () => void) => void;
+  /** „Сканирай наново“: what the scan reads takes the place of what the form holds, the typed too. */
+  readonly rescan: () => void;
 }
 
 export function useExpenseForm(companyId: string, expense: Expense, onSaved: () => void): ExpenseForm {
@@ -154,6 +156,11 @@ export function useExpenseForm(companyId: string, expense: Expense, onSaved: () 
         take(await confirmExpense(cache, companyId, expense.id, version.current), false);
         onConfirmed();
       });
+    },
+    rescan: () => {
+      // What is typed is sent first, so the scan starts from the version the api has.
+      sendNow();
+      run(async () => take(await rescanExpense(cache, companyId, expense.id, version.current), false));
     },
   };
 }

@@ -101,7 +101,8 @@ function Columns({ companyId, expense, children }: { readonly companyId: string;
 
 // An expense that awaits a confirmation: the form, kept as it is typed, and the actions. „Потвърди“ is stopped while an
 // error is flagged, with what stops it said next to it; the warnings do not stop it. After the confirmation the drawer
-// closes and the expense is a row of the table. „Сканирай наново“ and „Отхвърли“ are in sight but not at work yet.
+// closes and the expense is a row of the table. „Сканирай наново“ has the AI read the file again: the form gives way to
+// the scan and comes back filled. „Отхвърли“ is in sight but not at work yet.
 function Awaiting({ companyId, expense, onOpen, onClose }: { readonly companyId: string; readonly expense: Expense; readonly onOpen: (expenseId: string) => void; readonly onClose: () => void }) {
   const cache = useQueryClient();
   const form = useExpenseForm(companyId, expense, () => void refreshPendingExpenses(cache, companyId));
@@ -117,7 +118,7 @@ function Awaiting({ companyId, expense, onOpen, onClose }: { readonly companyId:
         <span role="status" className={cn('mr-auto min-w-0 text-sm', block === null ? 'text-muted-foreground' : 'text-destructive')}>
           {block ?? (form.saving ? t('expenses.drawer.saving') : t('expenses.drawer.saved'))}
         </span>
-        <Button type="button" variant="ghost" size="icon" aria-label={t('expenses.drawer.rescan')} title={t('expenses.drawer.rescan')} disabled>
+        <Button type="button" variant="ghost" size="icon" aria-label={t('expenses.drawer.rescan')} title={t('expenses.drawer.rescan')} disabled={form.saving} onClick={form.rescan}>
           <RotateCw aria-hidden="true" />
         </Button>
         <Button type="button" variant="outline" disabled>
@@ -170,7 +171,7 @@ function NotAwaiting({ companyId, expense, onOpen }: { readonly companyId: strin
           </>
         ) : (
           <ExpenseFormFields
-            form={{ saved: expense, values: valuesOf(expense), saving: false, change: nothing, dismiss: nothing, confirm: nothing }}
+            form={{ saved: expense, values: valuesOf(expense), saving: false, change: nothing, dismiss: nothing, confirm: nothing, rescan: nothing }}
             treatments={treatments.data?.items ?? []}
             onOpenExpense={onOpen}
             readOnly

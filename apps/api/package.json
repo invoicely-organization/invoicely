@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json && (tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch dist/main.js)",
     "start": "node dist/main.js",
+    "scan:accuracy": "tsc -p tsconfig.build.json && node dist/modules/documents/scan-accuracy.run.js",
     "samples:generate": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/samples/generate.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p scripts/samples/tsconfig.json"
   },

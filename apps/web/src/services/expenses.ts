@@ -11,6 +11,7 @@ import {
   listConfirmedExpenses,
   listPendingExpenses,
   listVatTreatments,
+  rescanExpense as postRescan,
   updateExpense,
   uploadExpense,
 } from './generated';
@@ -102,6 +103,13 @@ export function readExpense(companyId: string, expenseId: string): Promise<Expen
 /** The whole form as it is typed, with the version read; the answer is the expense as the api keeps it. */
 export function saveExpense(companyId: string, expenseId: string, version: number, values: ExpenseValues): Promise<Expense> {
   return updateExpense(companyId, expenseId, { ...values, version });
+}
+
+/** „Сканирай наново“, with the version read: the expense is being scanned again, and its block in „За проверка“ shows it. */
+export async function rescanExpense(cache: QueryClient, companyId: string, expenseId: string, version: number): Promise<Expense> {
+  const scanning = await postRescan(companyId, expenseId, { version });
+  void cache.invalidateQueries({ queryKey: expenseKeys.pending(companyId) });
+  return scanning;
 }
 
 /** „Вярно е“ on a warning. */

@@ -1,12 +1,13 @@
-// `pnpm --filter @invoicely/api samples:generate`: writes the ten made-up sample documents and samples.json
+// `pnpm --filter @invoicely/api samples:generate`: writes the fourteen made-up sample documents and samples.json
 // into apps/api/fixtures/documents/samples/, or into SAMPLES_OUT_DIR (an absolute folder) when it is set. A development
 // script, not part of the api process. The output is the same byte for byte on every run: fixed dates, no
 // random values. The files are never edited by hand; change data.ts and run the command again.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SAMPLES, type SampleDocument, type SampleFonts } from './data.ts';
-import { blankPdf, invoicePdf } from './pdf.ts';
+import { SAMPLES, type InvoiceSample, type SampleDocument, type SampleFonts } from './data.ts';
+import { blankPdf, invoicePdf, invoicesPdf } from './pdf.ts';
+import { invoicePhotoPng } from './photo.ts';
 import { receiptPng } from './receipt.ts';
 import { samplesManifestSchema, type Sample } from './schema.ts';
 
@@ -18,12 +19,9 @@ const FONT_DIR = resolve(here, '../../assets/fonts');
 const FONTS: SampleFonts = { regular: join(FONT_DIR, 'DejaVuSans.ttf'), bold: join(FONT_DIR, 'DejaVuSans-Bold.ttf') };
 const DEFAULT_OUT_DIR = resolve(here, '../../fixtures/documents/samples');
 
-function manifestEntry(doc: SampleDocument): Sample {
-  if (doc.layout === 'blank') return { file: doc.file, readable: false };
-  const v = doc.values;
+// The true values of one document, as samples.json keeps them.
+function valuesOf(v: InvoiceSample['values']) {
   return {
-    file: doc.file,
-    readable: true,
     kind: v.kind,
     direction: v.direction,
     number: v.number,
@@ -43,7 +41,14 @@ function manifestEntry(doc: SampleDocument): Sample {
     vatCents: v.vatCents,
     grossCents: v.grossCents,
     expectedFindings: [...v.expectedFindings],
+    ...(v.smudged === undefined ? {} : { smudged: [...v.smudged] }),
   };
+}
+
+function manifestEntry(doc: SampleDocument): Sample {
+  if (doc.layout === 'blank') return { file: doc.file, readable: false };
+  if (doc.layout === 'invoices-bg') return { file: doc.file, readable: true, documents: doc.documents.map((one, at) => ({ pages: [at + 1], ...valuesOf(one.values) })) };
+  return { file: doc.file, readable: true, ...valuesOf(doc.values) };
 }
 
 async function render(doc: SampleDocument): Promise<Buffer> {
@@ -53,6 +58,10 @@ async function render(doc: SampleDocument): Promise<Buffer> {
       return invoicePdf(doc, FONTS);
     case 'receipt':
       return receiptPng(doc, FONTS);
+    case 'photo':
+      return invoicePhotoPng(doc, FONTS);
+    case 'invoices-bg':
+      return invoicesPdf(doc, FONTS);
     case 'blank':
       return blankPdf();
   }

@@ -1,4 +1,4 @@
-// The ten sample documents, the one source of both the files and samples.json. The numbers, dates, sums and names are
+// The fourteen sample documents, the one source of both the files and samples.json. The numbers, dates, sums and names are
 // binding (the tests of the scanning are written on them): never change them. The EIKs are made up, with a valid check
 // digit; the addresses are „ул. „Тестова““ with a number.
 import type { ReadableSample, SampleLine, SampleParty, SampleSupplier } from './schema.ts';
@@ -33,7 +33,13 @@ export type ReceiptSample = {
 
 export type BlankSample = { layout: 'blank'; file: string };
 
-export type SampleDocument = InvoiceSample | ReceiptSample | BlankSample;
+// An invoice as a photo (a PNG), with a smudge over one digit of its number: the digit at `smudgedDigit`, from 0.
+export type PhotoSample = { layout: 'photo'; file: string; values: InvoiceSample['values']; payment: string; smudgedDigit: number };
+
+// Several invoices scanned into one PDF, a page each.
+export type ScanOfSeveralSample = { layout: 'invoices-bg'; file: string; title: string; documents: Array<Omit<InvoiceSample, 'file' | 'layout'>> };
+
+export type SampleDocument = InvoiceSample | ReceiptSample | BlankSample | PhotoSample | ScanOfSeveralSample;
 
 // The paths of the two faces of the Cyrillic font the files are drawn with.
 export type SampleFonts = { regular: string; bold: string };
@@ -99,6 +105,39 @@ const SOFTWARE: PrintedSupplier = {
   vatNumber: 'DE999000111',
   country: 'DE',
   address: 'Teststrasse 11, 10115 Berlin, Germany',
+};
+
+const HOTEL: PrintedSupplier = {
+  name: 'Хотел Тест АД',
+  eik: '999000412',
+  vatNumber: 'BG999000412',
+  country: 'BG',
+  address: 'гр. Банско, ул. „Тестова“ 12',
+};
+
+const RESTORANT: PrintedSupplier = {
+  name: 'Ресторант Тест ООД',
+  eik: '999000420',
+  vatNumber: 'BG999000420',
+  country: 'BG',
+  address: 'гр. София, ул. „Тестова“ 20',
+};
+
+const KURIER: PrintedSupplier = {
+  name: 'Куриер Тест ООД',
+  eik: '999000437',
+  vatNumber: 'BG999000437',
+  country: 'BG',
+  address: 'гр. Пловдив, ул. „Тестова“ 37',
+};
+
+// A supplier from the USA: no ЕИК and no VAT number.
+const CLOUD: PrintedSupplier = {
+  name: 'Cloud Test Inc.',
+  eik: '',
+  vatNumber: '',
+  country: 'US',
+  address: '100 Test Street, Austin, TX 78701, USA',
 };
 
 // The buyer of faktura-drug-kupuvach.pdf: the second company of the seed, not VAT registered.
@@ -322,4 +361,128 @@ export const SAMPLES: SampleDocument[] = [
     },
   },
   { layout: 'blank', file: 'nechetim.pdf' },
+  {
+    // Two rates in one invoice: the nights at 9% and the dinner at 20%, with the sums by rate printed.
+    layout: 'invoice-bg',
+    file: 'faktura-hotel.pdf',
+    copy: false,
+    payment: 'с карта',
+    values: {
+      readable: true,
+      kind: 'invoice',
+      direction: 'expense',
+      number: '0000004518',
+      issueDate: '2026-11-12',
+      supplier: HOTEL,
+      buyer: asBuyer(PRIMERNA),
+      currency: 'EUR',
+      lines: [
+        { description: 'Нощувка', unit: 'бр.', quantity: 2, unitPriceCents: 9000, netCents: 18000, vatRateBp: 900, vatCents: 1620 },
+        { description: 'Вечеря', unit: 'бр.', quantity: 1, unitPriceCents: 3500, netCents: 3500, vatRateBp: 2000, vatCents: 700 },
+      ],
+      netCents: 21500,
+      vatCents: 2320,
+      grossCents: 23820,
+      expectedFindings: [],
+    },
+  },
+  {
+    // An invoice in US dollars from a supplier outside the EU: reverse charge.
+    layout: 'invoice-en',
+    file: 'faktura-usd.pdf',
+    copy: false,
+    payment: 'Card',
+    values: {
+      readable: true,
+      kind: 'invoice',
+      direction: 'expense',
+      number: 'CT-2026-00417',
+      issueDate: '2026-11-30',
+      supplier: CLOUD,
+      buyer: { ...asBuyer(PRIMERNA), address: 'ul. Testova 1, 1000 Sofia, Bulgaria' },
+      currency: 'USD',
+      lines: [
+        { description: 'Cloud hosting, November 2026', unit: 'pc.', quantity: 1, unitPriceCents: 24000, netCents: 24000, vatRateBp: 0, vatCents: 0 },
+      ],
+      netCents: 24000,
+      vatCents: 0,
+      grossCents: 24000,
+      expectedFindings: [],
+    },
+  },
+  {
+    // A photo of an invoice with a smudge over the ninth digit of its number: 0000002318 reads as 00000023?8.
+    layout: 'photo',
+    file: 'faktura-razmazan-nomer.png',
+    payment: 'в брой',
+    smudgedDigit: 8,
+    values: {
+      readable: true,
+      kind: 'invoice',
+      direction: 'expense',
+      number: '0000002318',
+      issueDate: '2026-11-26',
+      supplier: RESTORANT,
+      buyer: asBuyer(PRIMERNA),
+      currency: 'EUR',
+      lines: [
+        { description: 'Обяд, служебна среща', unit: 'бр.', quantity: 1, unitPriceCents: 5000, netCents: 5000, vatRateBp: 2000, vatCents: 1000 },
+      ],
+      netCents: 5000,
+      vatCents: 1000,
+      grossCents: 6000,
+      expectedFindings: [],
+      smudged: ['number'],
+    },
+  },
+  {
+    // Two invoices of two suppliers scanned into one file, a page each.
+    layout: 'invoices-bg',
+    file: 'dva-dokumenta.pdf',
+    title: 'Сканирани документи',
+    documents: [
+      {
+        copy: false,
+        payment: BANK_TRANSFER,
+        values: {
+          readable: true,
+          kind: 'invoice',
+          direction: 'expense',
+          number: '0000000345',
+          issueDate: '2026-11-19',
+          supplier: OFIS,
+          buyer: asBuyer(PRIMERNA),
+          currency: 'EUR',
+          lines: [
+            { description: 'Хартия А4, кашон', unit: 'бр.', quantity: 2, unitPriceCents: 2500, netCents: 5000, vatRateBp: 2000, vatCents: 1000 },
+          ],
+          netCents: 5000,
+          vatCents: 1000,
+          grossCents: 6000,
+          expectedFindings: [],
+        },
+      },
+      {
+        copy: false,
+        payment: BANK_TRANSFER,
+        values: {
+          readable: true,
+          kind: 'invoice',
+          direction: 'expense',
+          number: '0000061207',
+          issueDate: '2026-11-23',
+          supplier: KURIER,
+          buyer: asBuyer(PRIMERNA),
+          currency: 'EUR',
+          lines: [
+            { description: 'Куриерски услуги, ноември 2026', unit: 'бр.', quantity: 1, unitPriceCents: 4000, netCents: 4000, vatRateBp: 2000, vatCents: 800 },
+          ],
+          netCents: 4000,
+          vatCents: 800,
+          grossCents: 4800,
+          expectedFindings: [],
+        },
+      },
+    ],
+  },
 ];

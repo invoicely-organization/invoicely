@@ -338,5 +338,194 @@
   {
     "file": "nechetim.pdf",
     "readable": false
+  },
+  {
+    "file": "faktura-hotel.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "0000004518",
+    "issueDate": "2026-11-12",
+    "supplier": {
+      "name": "Хотел Тест АД",
+      "eik": "999000412",
+      "vatNumber": "BG999000412",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Нощувка",
+        "quantity": 2,
+        "unitPriceCents": 9000,
+        "netCents": 18000,
+        "vatRateBp": 900,
+        "vatCents": 1620
+      },
+      {
+        "description": "Вечеря",
+        "quantity": 1,
+        "unitPriceCents": 3500,
+        "netCents": 3500,
+        "vatRateBp": 2000,
+        "vatCents": 700
+      }
+    ],
+    "netCents": 21500,
+    "vatCents": 2320,
+    "grossCents": 23820,
+    "expectedFindings": []
+  },
+  {
+    "file": "faktura-usd.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "CT-2026-00417",
+    "issueDate": "2026-11-30",
+    "supplier": {
+      "name": "Cloud Test Inc.",
+      "eik": "",
+      "vatNumber": "",
+      "country": "US"
+    },
+    "buyer": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113"
+    },
+    "currency": "USD",
+    "lines": [
+      {
+        "description": "Cloud hosting, November 2026",
+        "quantity": 1,
+        "unitPriceCents": 24000,
+        "netCents": 24000,
+        "vatRateBp": 0,
+        "vatCents": 0
+      }
+    ],
+    "netCents": 24000,
+    "vatCents": 0,
+    "grossCents": 24000,
+    "expectedFindings": []
+  },
+  {
+    "file": "faktura-razmazan-nomer.png",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "0000002318",
+    "issueDate": "2026-11-26",
+    "supplier": {
+      "name": "Ресторант Тест ООД",
+      "eik": "999000420",
+      "vatNumber": "BG999000420",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Примерна Фирма ЕООД",
+      "eik": "999000113",
+      "vatNumber": "BG999000113"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Обяд, служебна среща",
+        "quantity": 1,
+        "unitPriceCents": 5000,
+        "netCents": 5000,
+        "vatRateBp": 2000,
+        "vatCents": 1000
+      }
+    ],
+    "netCents": 5000,
+    "vatCents": 1000,
+    "grossCents": 6000,
+    "expectedFindings": [],
+    "smudged": [
+      "number"
+    ]
+  },
+  {
+    "file": "dva-dokumenta.pdf",
+    "readable": true,
+    "documents": [
+      {
+        "pages": [
+          1
+        ],
+        "kind": "invoice",
+        "direction": "expense",
+        "number": "0000000345",
+        "issueDate": "2026-11-19",
+        "supplier": {
+          "name": "Офис Тест ООД",
+          "eik": "999000234",
+          "vatNumber": "BG999000234",
+          "country": "BG"
+        },
+        "buyer": {
+          "name": "Примерна Фирма ЕООД",
+          "eik": "999000113",
+          "vatNumber": "BG999000113"
+        },
+        "currency": "EUR",
+        "lines": [
+          {
+            "description": "Хартия А4, кашон",
+            "quantity": 2,
+            "unitPriceCents": 2500,
+            "netCents": 5000,
+            "vatRateBp": 2000,
+            "vatCents": 1000
+          }
+        ],
+        "netCents": 5000,
+        "vatCents": 1000,
+        "grossCents": 6000,
+        "expectedFindings": []
+      },
+      {
+        "pages": [
+          2
+        ],
+        "kind": "invoice",
+        "direction": "expense",
+        "number": "0000061207",
+        "issueDate": "2026-11-23",
+        "supplier": {
+          "name": "Куриер Тест ООД",
+          "eik": "999000437",
+          "vatNumber": "BG999000437",
+          "country": "BG"
+        },
+        "buyer": {
+          "name": "Примерна Фирма ЕООД",
+          "eik": "999000113",
+          "vatNumber": "BG999000113"
+        },
+        "currency": "EUR",
+        "lines": [
+          {
+            "description": "Куриерски услуги, ноември 2026",
+            "quantity": 1,
+            "unitPriceCents": 4000,
+            "netCents": 4000,
+            "vatRateBp": 2000,
+            "vatCents": 800
+          }
+        ],
+        "netCents": 4000,
+        "vatCents": 800,
+        "grossCents": 4800,
+        "expectedFindings": []
+      }
+    ]
   }
 ]

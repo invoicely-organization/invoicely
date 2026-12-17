@@ -33,23 +33,35 @@ const lineSchema = z.strictObject({
   vatCents: cents,
 });
 
+// The fields of a document that are hard to read in its image on purpose (a smudge over a digit).
+export const SAMPLE_SMUDGED = ['number'] as const;
+
 // A document the AI can read. The totals are the printed ones (for an expense the printed sums lead, ADR-0006), so
 // they may differ from the sum of the lines when the sample is made to.
-const readableSampleSchema = z.strictObject({
-  file: z.string().min(1),
-  readable: z.literal(true),
+const documentFields = {
   kind: z.enum(DOCUMENT_KINDS),
   direction: z.enum(DOCUMENT_DIRECTIONS),
   number: z.string().min(1),
   issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   supplier: supplierSchema,
   buyer: buyerSchema,
-  currency: z.literal('EUR'),
+  currency: z.enum(['EUR', 'USD']),
   lines: z.array(lineSchema).min(1),
   netCents: cents,
   vatCents: cents,
   grossCents: cents,
   expectedFindings: z.array(z.enum(SAMPLE_FINDINGS)),
+  // The value given here is the true one; the scan is right to doubt it or to leave it empty with a note.
+  smudged: z.array(z.enum(SAMPLE_SMUDGED)).min(1).optional(),
+};
+
+const readableSampleSchema = z.strictObject({ file: z.string().min(1), readable: z.literal(true), ...documentFields });
+
+// A file with several documents, one after another: each with the pages of the file that are its own, from 1.
+const multiSampleSchema = z.strictObject({
+  file: z.string().min(1),
+  readable: z.literal(true),
+  documents: z.array(z.strictObject({ pages: z.array(z.number().int().min(1)).min(1), ...documentFields })).min(2),
 });
 
 // A file with nothing to read (a blank page).
@@ -58,7 +70,7 @@ const unreadableSampleSchema = z.strictObject({
   readable: z.literal(false),
 });
 
-export const sampleSchema = z.discriminatedUnion('readable', [readableSampleSchema, unreadableSampleSchema]);
+export const sampleSchema = z.union([readableSampleSchema, multiSampleSchema, unreadableSampleSchema]);
 
 export const samplesManifestSchema = z.array(sampleSchema);
 

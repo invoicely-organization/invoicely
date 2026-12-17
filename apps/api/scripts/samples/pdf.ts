@@ -1,7 +1,7 @@
 // The PDF samples, made with pdfkit and the embedded Cyrillic font. Every text is placed at a fixed position without
 // line breaks, so a document is always one page, and the footer is drawn last: it is the last text of the page.
 import PDFDocument from 'pdfkit';
-import { FOOTER, type InvoiceSample, type SampleFonts } from './data.ts';
+import { FOOTER, type InvoiceSample, type SampleFonts, type ScanOfSeveralSample } from './data.ts';
 import { formatCents, formatRateBp } from '@invoicely/domain/money';
 import { formatDate } from './format.ts';
 
@@ -122,11 +122,31 @@ function at(doc: PDFDocument, text: string, x: number, y: number, size: number, 
 }
 
 export async function invoicePdf(sample: InvoiceSample, fonts: SampleFonts): Promise<Buffer> {
-  const v = sample.values;
   const l = sample.layout === 'invoice-en' ? EN : BG;
-  const doc = newDocument(`${l.title} ${v.number}`, fonts.regular);
+  const doc = newDocument(`${l.title} ${sample.values.number}`, fonts.regular);
   doc.registerFont(REGULAR, fonts.regular).registerFont(BOLD, fonts.bold);
   const done = collect(doc);
+  drawInvoice(doc, sample, l);
+  doc.end();
+  return done;
+}
+
+// dva-dokumenta.pdf: several invoices in one file, a page each, as a scanner feeds a pile of sheets.
+export async function invoicesPdf(sample: ScanOfSeveralSample, fonts: SampleFonts): Promise<Buffer> {
+  const doc = newDocument(sample.title, fonts.regular);
+  doc.registerFont(REGULAR, fonts.regular).registerFont(BOLD, fonts.bold);
+  const done = collect(doc);
+  sample.documents.forEach((document, at) => {
+    if (at > 0) doc.addPage();
+    drawInvoice(doc, document, BG);
+  });
+  doc.end();
+  return done;
+}
+
+// One invoice on the page the document is at.
+function drawInvoice(doc: PDFDocument, sample: Pick<InvoiceSample, 'values' | 'copy' | 'payment'>, l: Labels): void {
+  const v = sample.values;
   doc.fillColor('#000000').strokeColor('#000000').lineWidth(0.7);
 
   // Heading: наименование, номер, дати (ЗДДС чл. 114, ал. 1).
@@ -191,13 +211,25 @@ export async function invoicePdf(sample: InvoiceSample, fonts: SampleFonts): Pro
   // The totals as printed (for faktura-greshen-sbor.pdf they are wrong on purpose): основа, ДДС, сума за плащане.
   const rate = formatRateBp(v.lines[0]?.vatRateBp ?? 0);
   y += 16;
+  // An invoice with several rates prints the base and the VAT of each rate: the sums of its lines of that rate.
+  const rates = [...new Set(v.lines.map((line) => line.vatRateBp))];
+  const ofRate = (rateBp: number, key: 'netCents' | 'vatCents'): number => v.lines.filter((line) => line.vatRateBp === rateBp).reduce((sum, line) => sum + line[key], 0);
   const totals: Array<[string, string]> = [
-    [l.net, formatCents(v.netCents)],
-    [`${l.vat} ${rate}:`, formatCents(v.vatCents)],
-    [l.gross, `${formatCents(v.grossCents)} EUR`],
+    ...(rates.length > 1
+      ? rates.flatMap((rateBp): Array<[string, string]> => [
+          [`${l.net.replace(':', '')} ${formatRateBp(rateBp)}:`, formatCents(ofRate(rateBp, 'netCents'))],
+          [`${l.vat} ${formatRateBp(rateBp)}:`, formatCents(ofRate(rateBp, 'vatCents'))],
+        ])
+      : ([
+          [l.net, formatCents(v.netCents)],
+          [`${l.vat} ${rate}:`, formatCents(v.vatCents)],
+        ] satisfies Array<[string, string]>)),
+    [l.gross, `${formatCents(v.grossCents)} ${v.currency}`],
   ];
   for (const [label, value] of totals) {
-    at(doc, label, 330, y, 11, 120, 'right');
+    // The labels by rate are longer: they get a wider place, ending at the same edge.
+    if (rates.length > 1) at(doc, label, 250, y, 11, 200, 'right');
+    else at(doc, label, 330, y, 11, 120, 'right');
     at(doc, value, 455, y, 11, 90, 'right');
     y += 18;
   }
@@ -205,7 +237,7 @@ export async function invoicePdf(sample: InvoiceSample, fonts: SampleFonts): Pro
   y += 16;
   at(doc, `${l.payment} ${sample.payment}`, LEFT, y, 10);
   y += 15;
-  at(doc, l.currency, LEFT, y, 10);
+  at(doc, v.currency === 'USD' ? 'All amounts in US dollars (USD).' : l.currency, LEFT, y, 10);
   if (l.note) {
     y += 15;
     at(doc, l.note, LEFT, y, 10);
@@ -213,8 +245,6 @@ export async function invoicePdf(sample: InvoiceSample, fonts: SampleFonts): Pro
 
   // At the bottom: the last text of the page.
   at(doc, FOOTER, LEFT, FOOTER_Y, 8, WIDTH, 'center');
-  doc.end();
-  return done;
 }
 
 // nechetim.pdf: one blank page, no text and no font.

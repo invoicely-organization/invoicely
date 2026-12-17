@@ -9,6 +9,7 @@ import {
   type UploadedExpense,
   confirmExpenseSchema,
   dismissExpenseProblemSchema,
+  rescanExpenseSchema,
   updateExpenseSchema,
 } from '@invoicely/shared';
 import { http, HttpResponse } from 'msw';
@@ -51,7 +52,9 @@ function expensesOf(companyId: string): Kept[] {
   return kept;
 }
 
-const scanned = (kept: Kept, now: number): boolean => now - kept.uploadedAt >= SCAN_MS;
+// When „Сканирай наново“ was pressed, by expense: it is „Сканира се“ for 3 seconds again.
+const rescans = new Map<string, number>();
+const scanned = (kept: Kept, now: number): boolean => now - Math.max(kept.uploadedAt, rescans.get(kept.id) ?? 0) >= SCAN_MS;
 
 function blockOf(kept: Kept, now: number): PendingExpense {
   const done = scanned(kept, now);
@@ -94,7 +97,13 @@ function flaggedOf(expense: Expense, dismissed: readonly string[]): Expense['pro
 // 35,00 + 7,00 at 20% are 238,20). Any id answers, so the check of the mocks reads one too.
 function formOf(companyId: string, id: string, now: number): Expense {
   const known = forms.get(id);
-  if (known !== undefined) return known;
+  if (known !== undefined) {
+    // A scan that was asked for again is over after its 3 seconds: the form is as it was (the mock reads nothing new).
+    if (known.status !== 'scanning' || now - (rescans.get(id) ?? 0) < SCAN_MS) return known;
+    const back: Expense = { ...known, status: 'awaiting_confirmation', version: known.version + 1 };
+    forms.set(id, back);
+    return back;
+  }
   const kept = expensesOf(companyId).find((one) => one.id === id);
   const read = kept === undefined || kept === HOTEL;
   const expense: Expense = {
@@ -199,6 +208,20 @@ export const expensesHandlers = [
     dismissedOf.set(id, [...(dismissedOf.get(id) ?? []), body.data.problemId]);
     const next: Expense = { ...current, version: current.version + 1 };
     const saved = { ...next, problems: flaggedOf(next, dismissedOf.get(id) ?? []) };
+    forms.set(id, saved);
+    return HttpResponse.json(saved);
+  }),
+  // „Сканирай наново“: only an expense that awaits a confirmation; it is „Сканира се“ for 3 seconds.
+  http.post('*/api/v1/companies/:companyId/expenses/:expenseId/rescan', async ({ params, request }) => {
+    const id = String(params['expenseId']);
+    const now = Date.now();
+    const current = formOf(String(params['companyId']), id, now);
+    const body = rescanExpenseSchema.safeParse(await jsonBody(request));
+    if (!body.success) return HttpResponse.json(current);
+    if (body.data.version !== current.version) return versionConflict(current);
+    if (current.status !== 'awaiting_confirmation') return errorAnswer(409, 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'Наново се сканира само разход, който чака потвърждение.');
+    rescans.set(id, now);
+    const saved: Expense = { ...current, status: 'scanning', version: current.version + 1, problems: [] };
     forms.set(id, saved);
     return HttpResponse.json(saved);
   }),
