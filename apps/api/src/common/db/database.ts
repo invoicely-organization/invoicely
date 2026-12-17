@@ -1,7 +1,7 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
 import { assertCompanyAccess, COMPANY_ACCESS_SQL, type CompanyAccessDemand, pendingCompanyAccess } from './company-access.js';
-import { CompanyTx, type CompanyTxContext, SystemCompanyTx, SystemTx, WorkspaceReadTx } from './company-tx.js';
+import { AiCompanyTx, CompanyTx, type CompanyTxContext, SystemCompanyTx, SystemTx, WorkspaceReadTx } from './company-tx.js';
 import { WorkspaceTx, type WorkspaceTxContext } from './workspace-tx.js';
 
 const PING_TIMEOUT_MS = 5000;
@@ -105,6 +105,28 @@ export class Database implements OnModuleDestroy {
     });
   }
 
+  // The one write on two companies (ADR-0005): an expense that leaves one company of the user for another of his. One
+  // transaction, so the expense is never in both and never in neither: first `leave` works as the company the expense
+  // leaves, then `arrive` as the company it goes to, with what `leave` took. At every moment RLS shows the rows of one
+  // company only, and only with an access of the user to it: `arrive` sees nothing of the first company and `leave`
+  // nothing of the second. Without an access to the second company nothing is changed and `refused()` is thrown.
+  async withCompanyMoveTx<Taken, T>(
+    context: { readonly userId: string; readonly fromCompanyId: string; readonly toCompanyId: string },
+    leave: (tx: CompanyTx) => Promise<Taken>,
+    arrive: (tx: CompanyTx, taken: Taken) => Promise<T>,
+    refused: () => Error,
+  ): Promise<T> {
+    return this.withCompanyTx({ userId: context.userId, companyId: context.fromCompanyId }, async (from) => {
+      const taken = await leave(from);
+      const [access] = await from.query<{ access: boolean }>(
+        `select set_config('app.company_id', $1, true), ${WORKSPACE_OF_COMPANY_SQL}, (${COMPANY_ACCESS_SQL}) as access`,
+        [context.toCompanyId, context.userId],
+      );
+      if (access?.access !== true) throw refused();
+      return arrive(from.as(context.toCompanyId), taken);
+    });
+  }
+
   // The read across the companies of a workspace (the one exception of ADR-0005), for the list of the companies
   // only; read only, without app.company_id.
   async withWorkspaceReadTx<T>(
@@ -130,6 +152,17 @@ export class Database implements OnModuleDestroy {
         [companyId],
       );
       return work(new SystemCompanyTx(client, companyId));
+    });
+  }
+
+  // The transaction in which the AI writes what it read of a file, on one company. No user acts: the audit writes "ai".
+  async withAiCompanyTx<T>(companyId: string, work: (tx: AiCompanyTx) => Promise<T>): Promise<T> {
+    return this.inTransaction(async (client) => {
+      await client.query(
+        "select set_config('app.user_id', '', true), set_config('app.company_id', $1, true), set_config('app.actor_kind', 'ai', true)",
+        [companyId],
+      );
+      return work(new AiCompanyTx(client, companyId));
     });
   }
 

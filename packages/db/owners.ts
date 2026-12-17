@@ -5,7 +5,7 @@
 export const owners = {
   workspaces: ['users', 'workspaces', 'workspace_members', 'invitations', 'company_access'],
   audit: ['audit_log'],
-  files: ['files'],
+  files: ['files', 'file_pages'],
   fx: ['fx_rates'],
   companies: ['companies', 'bank_accounts'],
   counterparties: ['counterparties', 'counterparty_ibans', 'vies_checks'],

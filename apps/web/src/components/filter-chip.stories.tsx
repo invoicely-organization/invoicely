@@ -26,7 +26,7 @@ const FILTERS = [
   { key: 'all', label: 'Всички', count: 24 },
   { key: 'income', label: 'Приходи', count: 10 },
   { key: 'expense', label: 'Разходи', count: 14 },
-  { key: 'review', label: 'За потвърждение', count: 24 },
+  { key: 'awaiting_confirmation', label: 'За потвърждение', count: 24 },
   { key: 'statements', label: 'Извлечения', count: 2 },
 ] as const;
 

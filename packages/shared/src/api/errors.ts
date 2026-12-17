@@ -80,6 +80,16 @@ export const ERROR_CODES = [
   'ALREADY_REPLACED',
   // The document has no UBL file: a proforma, or a document EN 16931 cannot hold (the message says why).
   'NO_UBL',
+  // The expense is being scanned, confirmed or rejected: only one that awaits a confirmation is changed.
+  'EXPENSE_NOT_AWAITING_CONFIRMATION',
+  // The expense has an error: it is confirmed only once every error is fixed (the message names the first one).
+  'EXPENSE_HAS_ERRORS',
+  // „Върни за проверка“ of an expense that is not rejected, or „Поправи“ of one that is not confirmed.
+  'EXPENSE_NOT_REOPENED',
+  // The expense was confirmed at some time: it is never deleted or moved to another company.
+  'EXPENSE_WAS_CONFIRMED',
+  // The expense is moved only into the company its document names as the recipient, with an access of the person.
+  'EXPENSE_NOT_MOVED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -114,6 +124,11 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   LAST_ALL_COMPANIES_MEMBER: 409,
   ALREADY_ISSUED: 409,
   NOT_ISSUED: 409,
+  EXPENSE_NOT_AWAITING_CONFIRMATION: 409,
+  EXPENSE_HAS_ERRORS: 409,
+  EXPENSE_NOT_REOPENED: 409,
+  EXPENSE_WAS_CONFIRMED: 409,
+  EXPENSE_NOT_MOVED: 409,
   DOCUMENT_VOID: 422,
   AI_LIMIT_REACHED: 422,
   AI_OFF: 422,

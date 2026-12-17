@@ -173,6 +173,28 @@ function answerOf(t: MockTreatment): VatTreatment {
   };
 }
 
+// The five treatments of a line by rate of an expense, the same for every kind of document. Made-up ids.
+const expenseTreatment = (n: number, code: string, title: string, vatRateBp: number | null): VatTreatment => ({
+  id: `0193d0a1-010${n}-7a00-8000-00000000010${n}`,
+  code,
+  title,
+  vatRateBp,
+  vatCategory: null,
+  exemptionReasonCode: null,
+  legalBasis: null,
+  requiresVatNumber: false,
+  viesKind: null,
+  counterpartyTypes: [],
+  startsFor: [],
+});
+const EXPENSE_TREATMENTS: readonly VatTreatment[] = [
+  expenseTreatment(1, 'expense_standard_20', '20%', 2000),
+  expenseTreatment(2, 'expense_reduced_9', '9%', 900),
+  expenseTreatment(3, 'expense_zero_0', '0%', 0),
+  expenseTreatment(4, 'expense_reverse_charge', 'Обратно начисляване', null),
+  expenseTreatment(5, 'expense_no_vat', 'Без ДДС', null),
+];
+
 export const vatTreatmentsHandlers = [
   http.get('*/api/v1/companies/:companyId/vat-treatments', ({ request }) => {
     const query = Object.fromEntries(new URL(request.url).searchParams);
@@ -181,6 +203,7 @@ export const vatTreatmentsHandlers = [
       return HttpResponse.json({ error: { code: 'VALIDATION_FAILED', message: VALIDATION_FAILED_MESSAGE } }, { status: 400 });
     }
     const { documentKind } = parsed.data;
+    if (parsed.data.direction === 'expense') return HttpResponse.json({ items: EXPENSE_TREATMENTS, nextCursor: null });
     const items = TREATMENTS.filter((t) => !t.notRegisteredOnly && t.documentKinds.includes(documentKind)).map(answerOf);
     return HttpResponse.json({ items, nextCursor: null });
   }),

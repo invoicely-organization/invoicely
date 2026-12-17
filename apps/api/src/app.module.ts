@@ -22,7 +22,8 @@ import { WorkspacesModule } from './modules/workspaces/index.js';
 // Without `viesUrl` the registry client asks the real VIES; without `webOrigin` the links of the invitations point to
 // the web of `pnpm dev`. Without `jobsEnabled` the app takes no background job; pg-boss connects only when main.ts
 // calls Jobs.start, so such a test still needs no database; without `jobsPollingSeconds` a worker asks for jobs every 2 s; without `databasePoolMin` the pool keeps
-// 1 connection open; without `files` the storage is the one of an api without the key: the files answer 503.
+// 1 connection open; without `files` the storage is the one of an api without the key: the files answer 503; without
+// `scan` no expense is scanned by the AI.
 type OptionalConfig =
   | 'commit'
   | 'viesUrl'
@@ -30,7 +31,8 @@ type OptionalConfig =
   | 'jobsEnabled'
   | 'jobsPollingSeconds'
   | 'databasePoolMin'
-  | 'files';
+  | 'files'
+  | 'scan';
 type AppModuleConfig = Omit<AppConfig, OptionalConfig> & Partial<Pick<AppConfig, OptionalConfig>>;
 
 @Module({})
@@ -43,7 +45,7 @@ export class AppModule {
         ClockModule,
         AuthModule,
         HealthModule.forRoot(config.commit ?? 'unknown'),
-        ConfigModule.forRoot(config.webOrigin ?? DEFAULT_WEB_ORIGIN),
+        ConfigModule.forRoot(config.webOrigin ?? DEFAULT_WEB_ORIGIN, config.scan ?? { scanner: 'off' }),
         RegistryModule.forRoot(config.viesUrl ?? DEFAULT_VIES_URL),
         JobsModule.forRoot({
           databaseUrl: config.databaseUrl,

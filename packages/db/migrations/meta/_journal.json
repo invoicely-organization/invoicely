@@ -85,6 +85,55 @@
       "when": 1797465755320,
       "tag": "0011_note_takes_invoice_rate",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797468440248,
+      "tag": "0012_direction_and_expense_statuses",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797469346274,
+      "tag": "0013_expense_upload",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797470659902,
+      "tag": "0014_expense_form",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797472262460,
+      "tag": "0015_expense_confirmation",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797472319774,
+      "tag": "0016_expense_scan",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797474723745,
+      "tag": "0017_expense_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797476648461,
+      "tag": "0018_ai_only_open_expenses",
+      "breakpoints": true
     }
   ]
 }

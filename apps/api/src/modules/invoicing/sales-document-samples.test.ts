@@ -884,7 +884,8 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     const bankAccounts = new BankAccountsService(db, clock);
     const counterparties = new CounterpartiesService(db, clock, vies);
     // An api without Storage: no archive copy of the PDF is made, the PDF is drawn at each download.
-    const noStorage = { configured: false, put: () => Promise.reject(new Error('No Storage')), signedUrl: () => Promise.reject(new Error('No Storage')) };
+    const refuse = () => Promise.reject(new Error('No Storage'));
+    const noStorage = { configured: false, put: refuse, signedUrl: refuse, signedUrls: refuse, get: refuse, remove: refuse };
     const sales = new SalesDocumentsService(db, clock, jobs, new IssuedDocumentsService(clock), new DocumentsService(db, clock), new FilesService(db, clock, noStorage), new FxService(db, clock));
 
     const [workspace] = (await workspaces.me(YOAN)).workspaces;
@@ -999,7 +1000,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     expect(await storedOf(world.owner, documentIdOf(one))).toEqual({
       document: {
         companyId,
-        direction: 'outgoing',
+        direction: 'sale',
         source: 'issued',
         kind: document.kind,
         docTypeCode: DOC_TYPE_CODE[document.kind as keyof typeof DOC_TYPE_CODE],
@@ -1226,7 +1227,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     expect(await storedOf(world.owner, id)).toEqual({
       document: {
         companyId: futureX,
-        direction: 'outgoing',
+        direction: 'sale',
         source: 'issued',
         kind: 'invoice',
         docTypeCode: '01',

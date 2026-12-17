@@ -72,3 +72,10 @@ services:
       # with it, so the browser gets a file only through a short-lived link (ADR-0005). Never given to the web.
       - key: SUPABASE_SECRET_KEY
         sync: false
+      # The key of the Claude API: with it an uploaded expense is scanned by the AI (apps/api/src/modules/documents/
+      # claude-scanner.ts). Without it the upload works and the expense is filled in by hand. Never given to the web.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # The model that scans an expense. Without the variable the api uses the same one.
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5

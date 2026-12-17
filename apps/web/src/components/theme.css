@@ -237,6 +237,10 @@
   /* The padding of a card (p-card) and the space between cards (gap-stack). */
   --spacing-card: 1.375rem;
   --spacing-stack: 0.875rem;
+  /* The strip at the bottom of an iPhone the home indicator stands in: a bar at the bottom of a screen that covers the
+     whole of it (the camera) keeps clear of it with `mb-safe-bottom` or `pb-safe-bottom`. 0 where there is none; it needs
+     `viewport-fit=cover` in index.html. */
+  --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* A row that scrolls sideways without showing a scrollbar (the tabs of Segmented; the prototype's .tabs). */
@@ -274,6 +278,18 @@
 @utility file-view-item {
   width: var(--file-item-width, auto);
   height: var(--file-item-height, auto);
+  max-width: none;
+}
+
+/*
+ * A place over the file: a mark of FileViewer, or the file and its mark in FileCrop. Its rectangle on the screen comes
+ * from the zoom, so it is set through a ref as these variables (applyPlace of file-viewer-marks.ts).
+ */
+@utility file-view-place {
+  left: var(--file-place-x, 0);
+  top: var(--file-place-y, 0);
+  width: var(--file-place-width, 0);
+  height: var(--file-place-height, 0);
   max-width: none;
 }
 

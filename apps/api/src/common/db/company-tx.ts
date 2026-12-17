@@ -15,6 +15,11 @@ export class CompanyTx {
     const result = await this.client.query<R>(text, [...values]);
     return result.rows;
   }
+
+  // The same transaction once Database.withCompanyMoveTx has set it to another company: only that method calls this.
+  as(companyId: string): CompanyTx {
+    return new CompanyTx(this.client, this.userId, companyId);
+  }
 }
 
 export interface CompanyTxContext {
@@ -43,6 +48,22 @@ export class WorkspaceReadTx {
 // Database.withSystemCompanyTx creates it. It has set app.company_id and app.actor_kind = 'system' and no app.user_id,
 // so RLS shows only this company (the policies of the system, the initial migration) and the audit says the system acted.
 export class SystemCompanyTx {
+  constructor(
+    private readonly client: PoolClient,
+    readonly companyId: string,
+  ) {}
+
+  async query<R extends QueryResultRow>(text: string, values: readonly unknown[] = []): Promise<R[]> {
+    const result = await this.client.query<R>(text, [...values]);
+    return result.rows;
+  }
+}
+
+// The transaction in which the AI writes what it read, on one company: only Database.withAiCompanyTx creates it. It has
+// set app.company_id and app.actor_kind = 'ai' and no app.user_id, so RLS shows it only the expenses of this company
+// (the policies of the AI, migration 0016) and the audit says the AI wrote. A row it adds is kept in the name of the user who
+// uploaded the file.
+export class AiCompanyTx {
   constructor(
     private readonly client: PoolClient,
     readonly companyId: string,

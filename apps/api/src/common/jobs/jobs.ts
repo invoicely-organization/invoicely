@@ -40,6 +40,8 @@ export interface JobTx {
 export interface TakenJob {
   readonly id: string;
   readonly data: unknown;
+  // This attempt is the last one of the settings of the queue: a handler that fails now is not called again.
+  readonly lastAttempt: boolean;
 }
 // A handler may give back the result of its operation (`result` of GET /companies/{companyId}/jobs/{jobId}).
 export type JobHandler = (job: TakenJob) => Promise<unknown>;
@@ -55,6 +57,15 @@ export type DocumentPdfData = z.infer<typeof documentPdfDataSchema>;
 // The data of an invoicing.pdf job as its handler reads it; null when it is not one (the handler then fails the job).
 export function documentPdfDataOf(data: unknown): DocumentPdfData | null {
   const parsed = documentPdfDataSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
+}
+
+const expenseScanDataSchema = z.object({ companyId: uuidSchema, documentId: uuidSchema });
+export type ExpenseScanData = z.infer<typeof expenseScanDataSchema>;
+
+// The data of a documents.scan job as its handler reads it; null when it is not one (the handler then fails the job).
+export function expenseScanDataOf(data: unknown): ExpenseScanData | null {
+  const parsed = expenseScanDataSchema.safeParse(data);
   return parsed.success ? parsed.data : null;
 }
 
@@ -150,7 +161,7 @@ export class Jobs {
             const op = operationOf(job.data);
             try {
               if (op !== null) await this.withOperation(op, (tx, at) => operations.markRunning(tx, op.operationId, at));
-              const result = await handler({ id: job.id, data: job.data });
+              const result = await handler({ id: job.id, data: job.data, lastAttempt: isLastAttempt(job.retryCount, QUEUES[queue].retryLimit) });
               if (op !== null) {
                 await this.withOperation(op, (tx, at) => operations.finish(tx, op.operationId, { status: 'succeeded', result }, at));
               }
@@ -206,6 +217,15 @@ export class Jobs {
   async enqueueDocumentPdf(tx: JobTx, documentId: string): Promise<void> {
     const data: DocumentPdfData = { companyId: tx.companyId, documentId };
     await this.started().send('invoicing.pdf', data, {
+      db: { executeSql: async (text, values) => ({ rows: await tx.query(text, values) }) },
+    });
+  }
+
+  // The scan of the expense `documentId` of the company of `tx`, sent in the transaction of its upload: an upload that
+  // is rolled back leaves no job. The job carries only the two ids.
+  async enqueueExpenseScan(tx: JobTx, documentId: string): Promise<void> {
+    const data: ExpenseScanData = { companyId: tx.companyId, documentId };
+    await this.started().send('documents.scan', data, {
       db: { executeSql: async (text, values) => ({ rows: await tx.query(text, values) }) },
     });
   }

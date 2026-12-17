@@ -1,5 +1,6 @@
-// The seed of staging: the world of the prototypes of „Вход, фирми и достъп“ (spec INV-246) and of „Фактура за
-// продажба“ (spec INV-252), so every scenario of the two sectors can be tried. Run after a deploy with
+// The seed of staging: the world of the prototypes of „Вход, фирми и достъп“ (spec INV-246), of „Фактура за
+// продажба“ (spec INV-252) and of „Разход от сканирана фактура“ (spec INV-271), so every scenario of the three sectors
+// can be tried. Run after a deploy with
 // `pnpm seed:staging`; running it again changes nothing.
 //
 //   Йоан: his workspace with „Фючър Екс ЕООД“ and „Дими Консулт ООД“; Мария is in it with all companies.
@@ -14,6 +15,9 @@
 //     some unpaid, some overdue, 0000000106 void, the credit note 0000000111 to 0000000101, and a draft. „Дими Консулт
 //     ООД“ stays empty. 0000000104 and the draft are in dollars. What differs from the prototype, until the product can
 //     do it: a paid document is paid on the day of the seed, because „Платена“ is always today.
+//   Its expenses, from the files of apps/api/fixtures/documents/samples/futurex (EXPENSES below): three that await a
+//     confirmation (one with nothing flagged, one with warnings, in dollars, one with an error), four confirmed in
+//     November and December (one in dollars, one with two rates) and one rejected.
 //
 // It goes through the product, as the people would: a login to Supabase Auth, GET /api/v1/me (the first one creates the
 // user and his own workspace), the companies, the invitations, and each invitation accepted with the login of the
@@ -32,11 +36,12 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 
-const { fetch } = globalThis;
+const { Blob, FormData, fetch } = globalThis;
 const say = (line) => process.stdout.write(`${line}\n`);
 
 // The people of the prototype (prototype-store.ts), on the reserved domain .test, so no mail reaches anyone.
@@ -137,6 +142,45 @@ const DOCUMENTS = [
   },
 ];
 const DRAFT = { to: 'acme', currency: 'USD', lines: [line('Integration work, December', 'HUR', '24', '70', 'outside', 'dev')] };
+// The expenses of „Фючър Екс“: the world of the prototype of „Разход от сканирана фактура“ (expense-store.ts). Each is a
+// file of EXPENSE_DIR that names „Фючър Екс“ as the recipient; what the file prints (the supplier, the number, the
+// date, the sums by rate) is in the samples.json next to it, and the expense takes its values from there: the form
+// always says what the picture shows. They are uploaded in this order, so the last one is the first block of
+// „За проверка“. `description` is the word or two of the description. `state` is where the seed leaves the expense:
+//   confirmed: „Потвърден“, a row of the table in the month of its date;
+//   rejected: „Отхвърлен“ with `reason`;
+//   checked: it awaits a confirmation with nothing flagged: a person said „Вярно е“ to every warning;
+//   awaiting: it awaits a confirmation with what the checks of the code flag on its values. `number: null` leaves the
+//     number empty, as a scan that could not read it: an error.
+// Nothing here depends on what the scan read: with the real model (staging), with the scanner of local work and with no
+// scanner the expenses end the same. So what only a scan gives is not seeded: the two values to choose from of a
+// smudged number, the labels „AI: …“ over the picture, and, with no scanner, the recipient of the document („Офис
+// Маркет“ names „Дими Консулт ООД“: with a scanner it is offered „Премести във …“ before it is rejected here).
+const EXPENSE_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../apps/api/fixtures/documents/samples/futurex');
+const EXPENSES = [
+  // November: 37,80 € and 240,00 USD by the rate of the ECB for 02.11.2026.
+  { file: 'Vivatel-11-2026.pdf', description: 'Телефон и интернет', state: 'confirmed' },
+  { file: 'Cloudbase-INV-2026-1043.pdf', description: 'Хостинг', state: 'confirmed' },
+  // December: 238,20 € (9 % and 20 %) and 86,40 €, so 324,60 €; the rejected 48,00 € is in no sum.
+  { file: 'Office-Market-0000910034.pdf', description: 'Канцеларски материали', state: 'rejected', reason: 'not_ours' },
+  { file: 'Hotel-Rila-2291.pdf', description: 'Хотел', state: 'confirmed' },
+  { file: 'IMG_4812.png', description: 'Ресторант', state: 'confirmed' },
+  { file: 'Vivatel-12-2026.pdf', description: 'Телефон и интернет', state: 'checked' },
+  // Reverse charge from a supplier outside the EU with no VAT number: two warnings, and the sum in euro by the rate.
+  { file: 'Cloudbase-INV-2026-1187.pdf', description: 'Хостинг', state: 'awaiting' },
+  { file: 'IMG_4830.png', description: 'Гориво', state: 'awaiting', number: null },
+];
+// The treatment of a line by rate of an expense, by the rate the document prints: without VAT from abroad is a reverse
+// charge.
+const EXPENSE_VAT = { 2000: 'expense_standard_20', 900: 'expense_reduced_9' };
+// The fields of the form of an expense (PATCH takes the whole form).
+const EXPENSE_FORM = [
+  'supplierName', 'supplierEik', 'supplierVatNumber', 'supplierCountry', 'supplierIban', 'kind', 'number', 'issueDate', 'taxEventDate', 'receivedDate', 'dueDate',
+  'description', 'correctedNumber', 'correctedIssueDate', 'currency', 'lines', 'grossCents',
+];
+// How long the scans of the uploaded files are waited for: the real model reads them one after another, and a scan that
+// fails is tried three times.
+const SCAN_WAIT_MS = 15 * 60_000;
 const STAGING_API_DEFAULT = 'https://invoicely-api-maco.onrender.com';
 const WAKE_MS = 3 * 60_000;
 
@@ -238,6 +282,13 @@ function api(apiUrl, token) {
     put: (path, body) => call('PUT', path, body),
     delete: (path) => call('DELETE', path),
     post: (path, body, key = randomUUID()) => call('POST', path, body, { 'Idempotency-Key': key }),
+    // A file in the field `file` of a multipart body, as the web sends an upload.
+    upload: async (path, name, bytes) => {
+      const body = new FormData();
+      body.append('file', new Blob([bytes]), name);
+      const res = await fetch(`${apiUrl}/api/v1${path}`, { method: 'POST', headers: { authorization: headers.authorization, 'Idempotency-Key': randomUUID() }, body });
+      return json(res, `POST ${path} (${name})`);
+    },
   };
 }
 
@@ -460,6 +511,105 @@ async function ensureSales(person, companyId) {
   say(made === 0 ? `Документите на „${FUTUREX}“ са на мястото си.` : `„${FUTUREX}“: нови документи за продажба: ${made}.`);
 }
 
+// The expenses of „Фючър Екс“ (EXPENSES), through the product as a person would make them: the file is uploaded, its
+// scan is waited for, the form is corrected to what the file prints, then „Потвърди“, „Отхвърли“ or „Вярно е“. A file
+// the company already has an expense of adds nothing (the api knows it by its bytes), so a run after a failed one goes
+// on from where it stopped, and a second run adds nothing. An expense already confirmed or rejected is left as it is; one
+// that awaits a confirmation is brought to its values of the seed again.
+async function ensureExpenses(person, companyId) {
+  const base = `/companies/${companyId}/expenses`;
+  const printed = new Map(JSON.parse(readFileSync(join(EXPENSE_DIR, 'samples.json'), 'utf8')).map((doc) => [doc.file, doc]));
+  const uploaded = [];
+  for (const wanted of EXPENSES) {
+    const answer = await person.api.upload(base, wanted.file, readFileSync(join(EXPENSE_DIR, wanted.file)));
+    uploaded.push({ wanted, id: answer.expenseId, isNew: !answer.alreadyUploaded });
+  }
+
+  const treatmentsOn = new Map();
+  async function treatmentId(code, date) {
+    if (!treatmentsOn.has(date)) {
+      const { items } = await person.api.get(`/companies/${companyId}/vat-treatments?documentKind=invoice&direction=expense&date=${date}`);
+      treatmentsOn.set(date, new Map(items.map((t) => [t.code, t.id])));
+    }
+    const id = treatmentsOn.get(date).get(code);
+    if (!id) throw new Error(`no VAT treatment ${code} on ${date}`);
+    return id;
+  }
+  // What the form holds for a file: the supplier, the number, the date and the total as printed, and a line for each
+  // rate with the sums of the lines of that rate.
+  async function formOf(wanted) {
+    const doc = printed.get(wanted.file);
+    if (!doc) throw new Error(`samples.json of the seed has no ${wanted.file}`);
+    const lines = [];
+    for (const rate of new Set(doc.lines.map((l) => l.vatRateBp))) {
+      const ofRate = doc.lines.filter((l) => l.vatRateBp === rate);
+      const code = EXPENSE_VAT[rate] ?? (rate === 0 && doc.supplier.country !== 'BG' ? 'expense_reverse_charge' : null);
+      if (!code) throw new Error(`${wanted.file}: the seed knows no treatment for the rate ${rate}`);
+      lines.push({
+        vatTreatmentId: await treatmentId(code, doc.issueDate),
+        netCents: ofRate.reduce((sum, l) => sum + l.netCents, 0),
+        vatCents: ofRate.reduce((sum, l) => sum + l.vatCents, 0),
+      });
+    }
+    return {
+      supplierName: doc.supplier.name,
+      supplierEik: doc.supplier.eik || null,
+      supplierVatNumber: doc.supplier.vatNumber || null,
+      supplierCountry: doc.supplier.country,
+      kind: doc.kind,
+      number: wanted.number === undefined ? doc.number : wanted.number,
+      issueDate: doc.issueDate,
+      taxEventDate: doc.issueDate,
+      description: wanted.description,
+      currency: doc.currency,
+      lines,
+      grossCents: doc.grossCents,
+    };
+  }
+  const errorsOf = (expense) => expense.problems.filter((p) => p.severity === 'error');
+  const stop = (wanted, expense, what) => {
+    throw new Error(`${wanted.file} ${what}: ${errorsOf(expense).map((p) => p.text).join(' ')}`);
+  };
+
+  const deadline = Date.now() + SCAN_WAIT_MS;
+  let made = 0;
+  for (const { wanted, id, isNew } of uploaded) {
+    const path = `${base}/${id}`;
+    let expense = await person.api.get(path);
+    while (expense.status === 'scanning') {
+      if (Date.now() > deadline) throw new Error(`${wanted.file} is still being scanned after ${SCAN_WAIT_MS / 60_000} minutes`);
+      await sleep(2000);
+      expense = await person.api.get(path);
+    }
+    if (isNew) made += 1;
+    // A person has confirmed or rejected it already: it stays.
+    if (expense.status !== 'awaiting_confirmation') continue;
+
+    const form = Object.fromEntries(EXPENSE_FORM.map((field) => [field, expense[field]]));
+    const typed = { ...form, ...(await formOf(wanted)) };
+    // The form is sent only when it says something else: a second run writes nothing.
+    const shown = (fields) => JSON.stringify(EXPENSE_FORM.map((field) => (field === 'lines' ? fields.lines.map((l) => [l.vatTreatmentId, l.netCents, l.vatCents]) : fields[field])));
+    if (shown(typed) !== shown(form)) expense = await person.api.patch(path, { ...typed, version: expense.version });
+
+    if (wanted.state === 'rejected') {
+      await person.api.post(`${path}/rejection`, { version: expense.version, reason: wanted.reason });
+    } else if (wanted.state === 'confirmed') {
+      // A document in another currency has its rate of the ECB once the api has loaded it; the error says so.
+      if (errorsOf(expense).length > 0) stop(wanted, expense, 'cannot be confirmed');
+      await person.api.post(`${path}/confirmation`, { version: expense.version });
+    } else if (wanted.state === 'checked') {
+      if (errorsOf(expense).length > 0) stop(wanted, expense, 'has an error the seed does not expect');
+      // „Вярно е“ to each warning: of the scan, and of the check of the supplier (a made-up ЕИК is not in VIES).
+      for (let warning; (warning = expense.problems.find((p) => p.severity === 'warning')); ) {
+        const left = expense.problems.length;
+        expense = await person.api.post(`${path}/dismissals`, { version: expense.version, problemId: warning.id });
+        if (expense.problems.length >= left) throw new Error(`${wanted.file}: „Вярно е“ did not take the warning off: ${warning.text}`);
+      }
+    }
+  }
+  say(made === 0 ? `Разходите на „${FUTUREX}“ са на мястото си.` : `„${FUTUREX}“: нови разходи: ${made}.`);
+}
+
 async function main() {
   const file = readAccountFile();
   const get = (name) => process.env[name]?.trim() || file[name];
@@ -509,6 +659,7 @@ async function main() {
     say(`Поканата за ${georgi.fullName} до „Ален Мак АД“ чака: ${link}`);
   }
   await ensureSales(yoan, yoans.get(FUTUREX));
+  await ensureExpenses(yoan, yoans.get(FUTUREX));
   say('Светът на прототипа е на мястото си.');
   return 0;
 }

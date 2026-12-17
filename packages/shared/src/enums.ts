@@ -17,20 +17,23 @@ export const DOCUMENT_KINDS = [
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
-// The direction of a document: a purchase („Покупка“) or a sale („Продажба“).
-export const DOCUMENT_DIRECTIONS = ['incoming', 'outgoing'] as const;
+// The direction of a document, as GLOSSARY.md names it: a sale („Продажба“) or an expense („Разход“).
+export const DOCUMENT_DIRECTIONS = ['sale', 'expense'] as const;
 export type DocumentDirection = (typeof DOCUMENT_DIRECTIONS)[number];
 
 // Where a document came from (`source`).
 export const DOCUMENT_SOURCES = ['upload', 'issued', 'import'] as const;
 export type DocumentSource = (typeof DOCUMENT_SOURCES)[number];
 
-// The status of a document in the database. `draft` is the draft of an issued document; an issued document is `ready` with `issued_at` set.
+// The status of a document in the database. `draft` is the draft of an issued document; an issued document is `ready`
+// with `issued_at` set. An expense has the four statuses of GLOSSARY.md: `scanning` („Сканира се“),
+// `awaiting_confirmation` („Чака потвърждение“), `confirmed` („Потвърден“) and `rejected` („Отхвърлен“).
 export const DOCUMENT_STATUSES = [
   'draft',
-  'uploaded',
-  'extracted',
-  'review',
+  'scanning',
+  'awaiting_confirmation',
+  'confirmed',
+  'rejected',
   'ready',
   'posted',
   'exported',

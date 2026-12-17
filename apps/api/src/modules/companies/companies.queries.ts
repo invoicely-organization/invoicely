@@ -13,6 +13,27 @@ export async function listInWorkspace(tx: WorkspaceReadTx, workspaceId: string):
   );
 }
 
+// The workspace of the company of the transaction; null when the company is not there.
+export async function workspaceOf(tx: CompanyTx): Promise<string | null> {
+  const rows = await tx.query<{ workspaceId: string }>('select workspace_id::text as "workspaceId" from app.companies where id = $1', [tx.companyId]);
+  return rows[0]?.workspaceId ?? null;
+}
+
+// A company as a side of a document: its name and the two numbers a document names it by.
+export interface CompanyParty {
+  readonly id: string;
+  readonly name: string;
+  readonly eik: string;
+  readonly vatNumber: string | null;
+}
+
+// The companies of the workspace the user of the transaction has an access to (RLS), as sides of a document: an expense
+// whose document names another of them as its recipient is moved there (ADR-0005: the read across the companies of a
+// workspace).
+export async function partiesInWorkspace(tx: WorkspaceReadTx, workspaceId: string): Promise<CompanyParty[]> {
+  return tx.query<CompanyParty>('select id::text as id, name, eik, vat_number as "vatNumber" from app.companies where workspace_id = $1 order by id', [workspaceId]);
+}
+
 // The company as the issuer of a document (issuer_snapshot): the data an invoice carries
 // (ЗДДС чл. 114, ал. 1, т. 4 and 5) with the number of the street. The company of the transaction; null when it is not
 // there.

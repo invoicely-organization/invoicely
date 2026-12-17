@@ -2,7 +2,8 @@ import { CURRENCIES, type Currency } from '@invoicely/shared';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 
 export interface CurrencySelectProps {
-  readonly value: Currency;
+  /** A currency of the list, or one kept outside it (a scan read „BGN“): it is shown as it is kept, first in the list. */
+  readonly value: string;
   readonly onChange: (value: Currency) => void;
   readonly onBlur?: () => void;
   readonly disabled?: boolean | undefined;
@@ -17,7 +18,8 @@ function isCurrency(value: string): value is Currency {
 }
 
 // The currency of an amount or an account: the euro first, then the currencies of the contract (CURRENCIES of
-// packages/shared: the euro and those with a rate of the ECB; no lev). A child of FormField („Валута“).
+// packages/shared: the euro and those with a rate of the ECB; no lev). A currency kept outside them is shown as it is,
+// never as another one: a person sees what is kept and chooses one of the list. A child of FormField („Валута“).
 export function CurrencySelect({ value, onChange, onBlur, disabled, ...field }: CurrencySelectProps) {
   return (
     <Select value={value} onValueChange={(next) => (isCurrency(next) ? onChange(next) : undefined)} disabled={disabled}>
@@ -25,7 +27,7 @@ export function CurrencySelect({ value, onChange, onBlur, disabled, ...field }: 
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {CURRENCIES.map((code) => (
+        {(isCurrency(value) ? CURRENCIES : [value, ...CURRENCIES]).map((code) => (
           <SelectItem key={code} value={code}>
             {code}
           </SelectItem>

@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json && (tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch dist/main.js)",
     "start": "node dist/main.js",
+    "scan:accuracy": "tsc -p tsconfig.build.json && node dist/modules/documents/scan-accuracy.run.js",
     "samples:generate": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/samples/generate.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p scripts/samples/tsconfig.json"
   },
@@ -15,12 +16,14 @@
     "@invoicely/db": "workspace:*",
     "@invoicely/domain": "workspace:*",
     "@invoicely/shared": "workspace:*",
+    "@napi-rs/canvas": "^1.2.1",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
     "@supabase/storage-js": "^2.120.0",
     "fast-xml-parser": "^5.12.1",
     "jose": "^6.2.19",
+    "pdfjs-dist": "^6.5.438",
     "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "pg-boss": "^12.40.0",
@@ -29,7 +32,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@napi-rs/canvas": "^1.2.1",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
     "pdf-parse": "^2.4.5",

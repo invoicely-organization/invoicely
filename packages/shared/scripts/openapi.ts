@@ -27,6 +27,18 @@ function toJson(value: object): JsonObject {
   return out;
 }
 
+// A file of a multipart body, as OpenAPI 3.1 says it (zod says `format: binary` with `contentEncoding`, which Orval
+// reads as a text): Orval then takes a Blob for the field.
+function multipartSchema(schema: JsonObject): JsonObject {
+  const properties = schema['properties'];
+  if (properties === null || typeof properties !== 'object' || Array.isArray(properties)) return schema;
+  const fields = Object.entries(properties).map(([name, value]): [string, Json] => {
+    const isFile = value !== null && typeof value === 'object' && !Array.isArray(value) && value['format'] === 'binary';
+    return [name, isFile ? { type: 'string', contentMediaType: 'application/octet-stream' } : value];
+  });
+  return { ...schema, properties: Object.fromEntries(fields) };
+}
+
 function objectProperties(schema: JsonObject): { name: string; schema: Json; required: boolean }[] {
   const properties = schema['properties'];
   const required = Array.isArray(schema['required']) ? schema['required'] : [];
@@ -99,7 +111,10 @@ export function buildOpenApi(routes: readonly ApiRoute[]): JsonObject {
     if (route.body) {
       operation['requestBody'] = {
         required: true,
-        content: { 'application/json': { schema: jsonSchema(route.body, 'input') } },
+        content:
+          route.bodyType === 'multipart'
+            ? { 'multipart/form-data': { schema: multipartSchema(jsonSchema(route.body, 'input')) } }
+            : { 'application/json': { schema: jsonSchema(route.body, 'input') } },
       };
     }
     paths[path] = { ...paths[path], [route.method.toLowerCase()]: operation };

@@ -25,6 +25,16 @@ export const QUEUES = {
     retryBackoff: true,
     expireInSeconds: 120,
   },
+  // The scan of an uploaded expense, sent by its upload (Jobs.enqueueExpenseScan): the images of the pages of the
+  // file, then the scanner. 3 attempts, 15 s growing pause, 5 min per attempt (a file of 20 pages and a slow model);
+  // after the last failed one the expense awaits a confirmation with the note that the scan failed.
+  'documents.scan': {
+    policy: 'standard',
+    retryLimit: 2,
+    retryDelay: 15,
+    retryBackoff: true,
+    expireInSeconds: 300,
+  },
   // Every month, and at the first login of a day: the parts of the audit log 3 months ahead. 3 attempts, 1 h pause, 5 min per attempt.
   'audit.partitions': {
     policy: 'standard',

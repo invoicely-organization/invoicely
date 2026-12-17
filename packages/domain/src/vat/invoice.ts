@@ -48,7 +48,7 @@ export interface InvoiceTotals {
   readonly grossCents: number;
 }
 
-// The sums of an outgoing document (ADR-0006). The value of each line is rounded to the cent; the VAT is worked out
+// The sums of a sales document (ADR-0006). The value of each line is rounded to the cent; the VAT is worked out
 // once for each treatment, from the sum of the values of its lines, so it is the rate of the base exactly: three lines
 // of 0,99 € at 20% are 2,97 € and 0,59 €, not three times 0,20 €. The totals are the sums of the rows by treatment.
 export function invoiceTotals(lines: readonly InvoiceLineInput[]): InvoiceTotals {

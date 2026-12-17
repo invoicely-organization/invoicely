@@ -8,6 +8,7 @@ import {
   DOCUMENT_KINDS,
   DOCUMENT_SOURCES,
   DOCUMENT_STATUSES,
+  EXPENSE_REJECT_REASONS,
   FX_RATE_SOURCES,
   PAYMENT_METHODS,
   PRODUCT_CODE_MAX_LENGTH,
@@ -61,7 +62,7 @@ export const products = app.table(
   ],
 );
 
-// Which documents a kind is for: the purchases, the sales, or both (an invoice is received and issued).
+// Which documents a kind is for: the sales, the expenses, or both (an invoice is issued and received).
 export const DOCUMENT_KIND_DIRECTIONS = [...DOCUMENT_DIRECTIONS, 'both'] as const;
 export type DocumentKindDirection = (typeof DOCUMENT_KIND_DIRECTIONS)[number];
 
@@ -83,8 +84,8 @@ export const documentKinds = app.table(
   ],
 );
 
-// Where the totals of a document come from: the sum of its lines for an outgoing document,
-// the printed ones for an incoming one.
+// Where the totals of a document come from: the sum of its lines for a sale,
+// the printed ones for an expense.
 export const TOTALS_SOURCES = ['lines', 'printed'] as const;
 
 const PERIOD = "'^[0-9]{4}-(0[1-9]|1[0-2])$'";
@@ -93,7 +94,7 @@ function cents(name: string) {
   return bigint(name, { mode: 'number' }).notNull().default(0);
 }
 
-// A document: an incoming or an outgoing document. The outgoing invoices are written as a draft (`status` draft, with
+// A document: a sale or an expense. The sales invoices are written as a draft (`status` draft, with
 // its `number`, which is changed freely), then the issued one (`status` ready with `issued_at`, `issued_by` and the
 // snapshots of the two sides). After „Издай“ a trigger of the migration keeps the number, the dates, the snapshots, the totals and the PDF
 // (after the issue the number is not touched, ADR-0001). The sums are in the currency of the document and in euro;
@@ -111,6 +112,8 @@ export const documents = app.table(
     issueDate: date('issue_date', { mode: 'string' }),
     taxEventDate: date('tax_event_date', { mode: 'string' }),
     dueDate: date('due_date', { mode: 'string' }),
+    // The day an expense was received: the day of its upload, in Sofia, until a person changes it.
+    receivedDate: date('received_date', { mode: 'string' }),
     vatPeriod: text('vat_period'),
     accountingPeriod: text('accounting_period'),
     accountingPeriodNote: text('accounting_period_note'),
@@ -124,9 +127,11 @@ export const documents = app.table(
     // Which rate the sums in euro are made with: the one for the date of the tax event, or, of a note, the one of its
     // invoice (ADR-0006).
     fxRateBasis: text('fx_rate_basis').notNull().default('tax_event_date'),
-    netCents: cents('net_cents'),
-    vatCents: cents('vat_cents'),
-    grossCents: cents('gross_cents'),
+    // The sums in the currency of the document. A document the company issues always has them; an expense has none
+    // until the scan or a person gives them: no sum is not a sum of 0,00.
+    netCents: bigint('net_cents', { mode: 'number' }).default(0),
+    vatCents: bigint('vat_cents', { mode: 'number' }).default(0),
+    grossCents: bigint('gross_cents', { mode: 'number' }).default(0),
     netEurCents: cents('net_eur_cents'),
     vatEurCents: cents('vat_eur_cents'),
     grossEurCents: cents('gross_eur_cents'),
@@ -143,9 +148,35 @@ export const documents = app.table(
     replacesDocumentId: uuid('replaces_document_id'),
     // Why a note the company issues is issued; printed on it.
     reason: text('reason'),
+    // Of an expense: what it is for, in a word or two („Ресторант“, „Гориво“); not printed in the document.
+    description: text('description'),
+    // Of an expense: the IBAN of the supplier, when the document prints one.
+    supplierIban: text('supplier_iban'),
+    // Of an expense that is a note: the number and the date of the invoice it is to, as the note prints them.
+    correctedNumber: text('corrected_number'),
+    correctedIssueDate: date('corrected_issue_date', { mode: 'string' }),
+    // Of an expense: what VIES said of its supplier, and for which ЕИК, VAT number and country it was asked.
+    supplierCheck: jsonb('supplier_check'),
+    // Of an expense: the warnings a person marked „Вярно е“, by the id of the problem.
+    dismissedProblems: jsonb('dismissed_problems').notNull().default([]),
+    // Of an expense: it was confirmed at some time. Such an expense is never deleted or moved to another company; it is
+    // corrected or rejected.
+    everConfirmed: boolean('ever_confirmed').notNull().default(false),
+    // Of a rejected expense: why, one of the four reasons, and the text of the reason `other`.
+    rejectReason: text('reject_reason'),
+    rejectReasonText: text('reject_reason_text'),
+    // Of an expense being scanned again after it was confirmed: the scan replaces none of its values, and only what it
+    // read otherwise is flagged.
+    compareScan: boolean('compare_scan').notNull().default(false),
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     issuedBy: uuid('issued_by'),
     fieldSources: jsonb('field_sources').notNull().default({}),
+    // The notes of the scan of an expense (GLOSSARY „Бележка“): what it could not read or doubts, each to a field or to
+    // the whole expense.
+    scanNotes: jsonb('scan_notes').notNull().default([]),
+    // Of an expense: the pages of its file that are its own, from 1 (a file may hold several documents); none: every
+    // page of the file.
+    pageNumbers: integer('page_numbers').array(),
     // The text printed on an issued document, and the bank account it is paid to.
     note: text('note'),
     bankAccountId: uuid('bank_account_id'),
@@ -167,6 +198,11 @@ export const documents = app.table(
     foreignKey({ name: 'documents_based_on_document_fk', columns: [t.companyId, t.basedOnDocumentId], foreignColumns: [t.companyId, t.id] }),
     foreignKey({ name: 'documents_replaces_document_fk', columns: [t.companyId, t.replacesDocumentId], foreignColumns: [t.companyId, t.id] }),
     check('documents_direction_check', oneOf(t.direction, DOCUMENT_DIRECTIONS)),
+    // A sale always has its sums; only an expense waits for them (no sum is not a sum of 0,00).
+    check(
+      'documents_sale_sums_check',
+      sql`${sql.identifier(t.direction.name)} <> 'sale' or (${sql.identifier(t.netCents.name)} is not null and ${sql.identifier(t.vatCents.name)} is not null and ${sql.identifier(t.grossCents.name)} is not null)`,
+    ),
     check('documents_kind_check', oneOf(t.kind, DOCUMENT_KINDS)),
     check('documents_status_check', oneOf(t.status, DOCUMENT_STATUSES)),
     check('documents_source_check', oneOf(t.source, DOCUMENT_SOURCES)),
@@ -183,6 +219,10 @@ export const documents = app.table(
       'documents_issued_check',
       sql`(${sql.identifier(t.issuedAt.name)} is null and ${sql.identifier(t.issuedBy.name)} is null) or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.issueDate.name)} is not null and ${sql.identifier(t.taxEventDate.name)} is not null and ${sql.identifier(t.issuedBy.name)} is not null and ${sql.identifier(t.counterpartySnapshot.name)} is not null and ${sql.identifier(t.issuerSnapshot.name)} is not null)`,
     ),
+    // A rejected expense has its reason, and no other document has one; only the reason `other` is said with a text.
+    check('documents_reject_reason_check', sql`(${sql.identifier(t.direction.name)} = 'expense' and ${sql.identifier(t.status.name)} = 'rejected') = (${sql.identifier(t.rejectReason.name)} is not null)`),
+    check('documents_reject_reason_value_check', oneOf(t.rejectReason, EXPENSE_REJECT_REASONS)),
+    check('documents_reject_reason_text_check', sql`(${sql.identifier(t.rejectReason.name)} is not distinct from 'other') = (${sql.identifier(t.rejectReasonText.name)} is not null)`),
     check('documents_draft_check', sql`${sql.identifier(t.status.name)} <> 'draft' or ${sql.identifier(t.issuedAt.name)} is null`),
     // Only an issued document is paid.
     check('documents_paid_on_check', sql`${sql.identifier(t.paidOn.name)} is null or ${sql.identifier(t.issuedAt.name)} is not null`),
@@ -264,10 +304,13 @@ export const documentVatTotals = app.table(
     vatTreatmentId: uuid('vat_treatment_id').notNull(),
     // The rate of the treatment in basis points; empty for a supply without a rate on the document.
     rateBp: integer('rate_bp'),
-    netCents: cents('net_cents'),
-    vatCents: cents('vat_cents'),
-    netEurCents: cents('net_eur_cents'),
-    vatEurCents: cents('vat_eur_cents'),
+    // A sale always has the four sums (the trigger of the migration keeps that). A line by rate of an expense has its
+    // base and its VAT once a person or the scan gives them, and the sums in euro once it is confirmed: no sum is not
+    // a sum of 0,00.
+    netCents: bigint('net_cents', { mode: 'number' }).default(0),
+    vatCents: bigint('vat_cents', { mode: 'number' }).default(0),
+    netEurCents: bigint('net_eur_cents', { mode: 'number' }).default(0),
+    vatEurCents: bigint('vat_eur_cents', { mode: 'number' }).default(0),
   },
   (t) => [
     unique('document_vat_totals_company_id_document_id_vat_treatment_id_key').on(t.companyId, t.documentId, t.vatTreatmentId),

@@ -1,14 +1,17 @@
 // The sums, numbers and data of the sample documents and samples.json, and that the generator gives the same bytes.
 //
 // The contract these tests set:
-// - `pnpm --filter @invoicely/api samples:generate` writes the ten files and samples.json into
+// - `pnpm --filter @invoicely/api samples:generate` writes the fourteen files and samples.json into
 //   apps/api/fixtures/documents/samples/; with SAMPLES_OUT_DIR=<absolute dir> it writes them there instead.
+//   The documents of „Фючър Екс“ (futurex.ts) go into its folder `futurex`, with their own samples.json.
 // - apps/api/scripts/samples/schema.ts exports `samplesManifestSchema`, the zod schema of samples.json.
 // - samples.json is an array, one entry per file:
 //   { file, readable, kind, direction, number, issueDate (YYYY-MM-DD), supplier: { name, eik, vatNumber, country },
 //     buyer: { name, eik, vatNumber }, currency, lines: [{ description, quantity, unitPriceCents, netCents, vatRateBp,
 //     vatCents }], netCents, vatCents, grossCents, expectedFindings }
 //   An identifier the document does not have is the empty string. nechetim.pdf has `readable: false`.
+//   A file with several documents (dva-dokumenta.pdf) has `documents` instead: the same fields for each, with its `pages`.
+//   `smudged` names the fields a document hides on purpose (faktura-razmazan-nomer.png).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -24,7 +27,7 @@ const apiDir = join(root, 'apps/api');
 const SAMPLES_DIR = join(apiDir, 'fixtures/documents/samples');
 const GENERATE_TIMEOUT = 180_000;
 
-// The ten files.
+// The fourteen files.
 const FILES = [
   'faktura-telekom.pdf',
   'faktura-telekom-kopie.pdf',
@@ -36,11 +39,17 @@ const FILES = [
   'kasov-bon.png',
   'izhodyashta-stara.pdf',
   'nechetim.pdf',
+  'faktura-hotel.pdf',
+  'faktura-usd.pdf',
+  'faktura-razmazan-nomer.png',
+  'dva-dokumenta.pdf',
 ] as const;
-const PDFS = FILES.filter((f) => f.endsWith('.pdf'));
+// The file with several documents: its fields are in `documents`.
+const SEVERAL = 'dva-dokumenta.pdf';
+const PDFS: string[] = FILES.filter((f) => f.endsWith('.pdf'));
 
 // The made-up EIKs, with a valid check digit.
-const ALLOWED_EIKS = ['999000113', '999000120', '999000214', '999000227', '999000234', '999000241', '999000316', '999000323'];
+const ALLOWED_EIKS = ['999000113', '999000120', '999000214', '999000227', '999000234', '999000241', '999000316', '999000323', '999000412', '999000420', '999000437'];
 
 const FOOTER = 'Примерен документ за тестове. Данните са измислени.';
 
@@ -60,8 +69,20 @@ function sha256(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
 
+// The documents of „Фючър Екс“, the company of the seed (futurex.ts), in the folder `futurex`.
+const FUTUREX_FILES = [
+  'IMG_4812.png',
+  'Hotel-Rila-2291.pdf',
+  'Cloudbase-INV-2026-1187.pdf',
+  'Cloudbase-INV-2026-1043.pdf',
+  'IMG_4830.png',
+  'Office-Market-0000910034.pdf',
+  'Vivatel-12-2026.pdf',
+  'Vivatel-11-2026.pdf',
+].map((f) => join('futurex', f));
+
 function hashes(dir: string): Record<string, string> {
-  return Object.fromEntries([...FILES, 'samples.json'].map((f) => [f, sha256(join(dir, f))]));
+  return Object.fromEntries([...FILES, 'samples.json', ...FUTUREX_FILES, join('futurex', 'samples.json')].map((f) => [f, sha256(join(dir, f))]));
 }
 
 type Party = { name: string; eik: string; vatNumber: string; country?: string };
@@ -88,6 +109,8 @@ type Sample = {
   vatCents: number;
   grossCents: number;
   expectedFindings: string[];
+  smudged?: string[];
+  documents?: Array<Sample & { pages: number[] }>;
 };
 
 function manifest(dir = SAMPLES_DIR): Sample[] {
@@ -135,7 +158,32 @@ test('files generated into a temporary folder have the sha256 of the committed o
   }
 });
 
-// The text of faktura-telekom.pdf, extracted with pdf-parse.
+// The seed confirms these as expenses of „Фючър Екс“: each names it as the recipient (but the one of the other company)
+// and its printed sums add up, by rate too. The sums are worked out by hand, from the prices of the prototype.
+test('the documents of „Фючър Екс“: the recipient, and the sums by hand', () => {
+  const docs = manifest(join(SAMPLES_DIR, 'futurex'));
+  expect(docs.map((d) => d.file)).toEqual(FUTUREX_FILES.map((f) => f.replace(/^futurex./, '')));
+  expect(docs.map((d) => [d.file, d.buyer.eik, d.currency, d.netCents, d.vatCents, d.grossCents])).toEqual([
+    ['IMG_4812.png', '206123451', 'EUR', 7200, 1440, 8640],
+    ['Hotel-Rila-2291.pdf', '206123451', 'EUR', 21500, 2320, 23820],
+    ['Cloudbase-INV-2026-1187.pdf', '206123451', 'USD', 24000, 0, 24000],
+    ['Cloudbase-INV-2026-1043.pdf', '206123451', 'USD', 24000, 0, 24000],
+    ['IMG_4830.png', '206123451', 'EUR', 5100, 1020, 6120],
+    ['Office-Market-0000910034.pdf', '205987658', 'EUR', 4000, 800, 4800],
+    ['Vivatel-12-2026.pdf', '206123451', 'EUR', 2900, 580, 3480],
+    ['Vivatel-11-2026.pdf', '206123451', 'EUR', 3150, 630, 3780],
+  ]);
+  for (const d of docs) {
+    expect(d.lines.reduce((sum, l) => sum + l.netCents, 0), d.file).toBe(d.netCents);
+    expect(d.lines.reduce((sum, l) => sum + l.vatCents, 0), d.file).toBe(d.vatCents);
+    expect(d.netCents + d.vatCents, d.file).toBe(d.grossCents);
+  }
+  // The hotel by rate: 180,00 + 16,20 at 9 %, 35,00 + 7,00 at 20 %.
+  const hotel = docs.find((d) => d.file === 'Hotel-Rila-2291.pdf');
+  expect(hotel?.lines.map((l) => [l.vatRateBp, l.netCents, l.vatCents])).toEqual([[900, 18000, 1620], [2000, 2000, 400], [2000, 1500, 300]]);
+});
+
+// The text of faktura-telekom.pdf, read with pdf-parse.
 test('the text of faktura-telekom.pdf has every value of the invoice, in readable Cyrillic', async () => {
   const { text } = await pdfText('faktura-telekom.pdf');
   // The strings the invoice shows
@@ -168,20 +216,20 @@ describe('samples.json', () => {
     expect(() => mod.samplesManifestSchema.parse(raw)).not.toThrow(); // минава през zod схема в apps/api
   });
 
-  test('samples.json has one entry for each of the ten files', () => {
+  test('samples.json has one entry for each of the fourteen files', () => {
     expect(manifest().map((s) => s.file).sort()).toEqual([...FILES].sort());
   });
 
-  test.each(FILES.filter((f) => f !== 'nechetim.pdf'))('%s has every field, totals in integer cents', (file) => {
+  test.each(FILES.filter((f) => f !== 'nechetim.pdf' && f !== SEVERAL))('%s has every field, totals in integer cents', (file) => {
     const s = sample(file);
     expect(s.readable).toBe(true);
     expect(typeof s.kind).toBe('string');
-    expect(['incoming', 'outgoing']).toContain(s.direction);
+    expect(['sale', 'expense']).toContain(s.direction);
     expect(typeof s.number).toBe('string');
     expect(s.issueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     for (const k of ['name', 'eik', 'vatNumber', 'country'] as const) expect(typeof s.supplier[k], `supplier.${k}`).toBe('string');
     for (const k of ['name', 'eik', 'vatNumber'] as const) expect(typeof s.buyer[k], `buyer.${k}`).toBe('string');
-    expect(s.currency).toBe('EUR'); // "Всички суми са в евро"
+    expect(s.currency).toBe(file === 'faktura-usd.pdf' ? 'USD' : 'EUR'); // "Всички суми са в евро", but for the one in dollars
     expect(s.lines.length).toBeGreaterThan(0);
     for (const l of s.lines) {
       expect(typeof l.description).toBe('string');
@@ -211,7 +259,7 @@ describe('samples.json', () => {
   test('faktura-telekom.pdf: the values of the invoice', () => {
     const s = sample('faktura-telekom.pdf');
     expect(s.kind).toBe('invoice');
-    expect(s.direction).toBe('incoming');
+    expect(s.direction).toBe('expense');
     expect(s.number).toBe('0000004512');
     expect(s.issueDate).toBe('2026-11-24'); // 24.11.2026
     expect(s.supplier).toEqual({ name: 'Телеком Тест ЕАД', eik: '999000214', vatNumber: 'BG999000214', country: 'BG' });
@@ -252,7 +300,7 @@ describe('samples.json', () => {
   test('kasov-bon.png: receipt of 28.11.2026, net 2327, VAT 466, total 2793', () => {
     const s = sample('kasov-bon.png');
     expect(s.kind).toBe('receipt'); // DOCUMENT_KINDS in packages/shared: „Касов бон“
-    expect(s.direction).toBe('incoming');
+    expect(s.direction).toBe('expense');
     expect(s.issueDate).toBe('2026-11-28');
     expect(s.supplier).toMatchObject({ name: 'Магазин Тест ЕООД', eik: '999000241', country: 'BG' });
     // the printed totals lead (ADR-0006); VAT is 4,66, not the 4,65 computed from the total
@@ -305,8 +353,8 @@ describe('the special files', () => {
     expect(s.expectedFindings).toEqual([]); // без очаквани находки
   });
 
-  test('izhodyashta-stara.pdf has direction outgoing', () => {
-    expect(sample('izhodyashta-stara.pdf').direction).toBe('outgoing');
+  test('izhodyashta-stara.pdf has direction sale', () => {
+    expect(sample('izhodyashta-stara.pdf').direction).toBe('sale');
   });
 
   test('nechetim.pdf has readable: false', () => {
@@ -424,7 +472,8 @@ function validEik9(eik: string): boolean {
 }
 
 test('every EIK in samples.json is 9 digits, has a valid check digit and is in the list of made-up EIKs', () => {
-  const eiks = manifest()
+  const documents = manifest().flatMap((s) => s.documents ?? [s]);
+  const eiks = documents
     .flatMap((s) => [s.supplier?.eik, s.buyer?.eik])
     .filter((e): e is string => typeof e === 'string' && e !== '');
   expect(eiks.length).toBeGreaterThanOrEqual(16); // 8 supplier EIKs (not faktura-eu.pdf), 8 buyer EIKs (not kasov-bon.png)
@@ -433,9 +482,54 @@ test('every EIK in samples.json is 9 digits, has a valid check digit and is in t
     expect(validEik9(eik), `${eik} has a wrong check digit`).toBe(true);
     expect(ALLOWED_EIKS, `${eik} is not in the list of made-up EIKs`).toContain(eik);
   }
-  for (const s of manifest()) {
+  for (const s of documents) {
     for (const p of [s.supplier, s.buyer]) {
       if (p && p.vatNumber?.startsWith('BG')) expect(p.vatNumber).toBe(`BG${p.eik}`); // BG plus the EIK
     }
   }
+});
+
+// The samples the scan of an expense is measured on: two rates, another currency, a smudged number, two documents in
+// one file.
+describe('the samples of the scan', () => {
+  test('faktura-hotel.pdf: two rates, 180,00 + 16,20 at 9% and 35,00 + 7,00 at 20% are 238,20, each printed by its rate', async () => {
+    const s = sample('faktura-hotel.pdf');
+    expect(s.lines.map((l) => [l.vatRateBp, l.netCents, l.vatCents])).toEqual([[900, 18000, 1620], [2000, 3500, 700]]);
+    expect([s.netCents, s.vatCents, s.grossCents]).toEqual([21500, 2320, 23820]);
+    const { text } = await pdfText('faktura-hotel.pdf');
+    for (const printed of ['Данъчна основа 9%: 180,00', 'ДДС 9%: 16,20', 'Данъчна основа 20%: 35,00', 'ДДС 20%: 7,00', 'Сума за плащане: 238,20 EUR']) {
+      expect(text, `"${printed}" is not in the text`).toContain(printed);
+    }
+  });
+
+  test('faktura-usd.pdf: 240,00 USD without VAT from a supplier in the USA, with „Reverse charge“', async () => {
+    const s = sample('faktura-usd.pdf');
+    expect([s.currency, s.supplier.country, s.supplier.eik, s.supplier.vatNumber, s.netCents, s.vatCents, s.grossCents]).toEqual(['USD', 'US', '', '', 24000, 0, 24000]);
+    const { text } = await pdfText('faktura-usd.pdf');
+    for (const printed of ['CT-2026-00417', 'Cloud Test Inc.', '240,00 USD', 'All amounts in US dollars (USD).', 'Reverse charge']) {
+      expect(text, `"${printed}" is not in the text`).toContain(printed);
+    }
+    expect(text).not.toContain('EUR');
+  });
+
+  test('faktura-razmazan-nomer.png: the true number is 0000002318 and it is marked as smudged (the smudge is checked by eye)', () => {
+    const s = sample('faktura-razmazan-nomer.png');
+    expect([s.number, s.smudged, s.grossCents]).toEqual(['0000002318', ['number'], 6000]);
+    // No other sample hides a field.
+    expect(manifest().flatMap((one) => one.documents ?? [one]).filter((one) => one.smudged !== undefined)).toHaveLength(1);
+  });
+
+  test('dva-dokumenta.pdf: two invoices of two suppliers, a page each, each with its own number and sums', async () => {
+    const s = sample(SEVERAL);
+    expect(s.documents?.map((d) => [d.pages, d.number, d.supplier.name, d.grossCents])).toEqual([
+      [[1], '0000000345', 'Офис Тест ООД', 6000],
+      [[2], '0000061207', 'Куриер Тест ООД', 4800],
+    ]);
+    const { pages, total } = await pdfText(SEVERAL);
+    expect(total).toBe(2);
+    expect(pages[0]).toContain('0000000345');
+    expect(pages[0]).not.toContain('0000061207');
+    expect(pages[1]).toContain('0000061207');
+    for (const page of pages) expect(page.endsWith(FOOTER)).toBe(true);
+  });
 });

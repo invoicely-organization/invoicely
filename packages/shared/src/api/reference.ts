@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DOCUMENT_KINDS } from '../enums.ts';
+import { DOCUMENT_DIRECTIONS, DOCUMENT_KINDS } from '../enums.ts';
 import { COUNTERPARTY_TYPES } from './counterparties.ts';
 import { companyParamsSchema, listOf, localDateSchema, momentSchema, uuidSchema, vatRateBpSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
@@ -40,9 +40,12 @@ export const vatTreatmentSchema = z.object({
 });
 export type VatTreatment = z.infer<typeof vatTreatmentSchema>;
 
+// `direction`: the treatments of a sale (when it is not given) or of an expense. An expense has the same five for
+// every kind and every supplier.
 export const vatTreatmentsQuerySchema = z.object({
   documentKind: z.enum(DOCUMENT_KINDS),
   date: localDateSchema,
+  direction: z.enum(DOCUMENT_DIRECTIONS).optional(),
 });
 
 export const fileParamsSchema = companyParamsSchema.extend({ fileId: uuidSchema });

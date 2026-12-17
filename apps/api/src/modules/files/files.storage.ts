@@ -13,6 +13,12 @@ export interface FileStorage {
   // An address that gives the file to whoever holds it, until `expiresAt` (5 minutes, ADR-0005). `apiOrigin` is the
   // address of this api, for a storage whose files the api itself serves (the local driver).
   signedUrl(path: string, validity: SignedUrlValidity): Promise<string>;
+  // The same for many files with one question to the storage, in the order of `paths` (the first pages of a list).
+  signedUrls(paths: readonly string[], validity: SignedUrlValidity): Promise<string[]>;
+  // The bytes of a file, for a job that works on it (the scan of an expense).
+  get(path: string): Promise<Uint8Array>;
+  // Removes the bytes of files whose rows are already deleted; a path that is not there is not an error.
+  remove(paths: readonly string[]): Promise<void>;
 }
 
 export interface SignedUrlValidity {
@@ -48,6 +54,18 @@ export class NoFileStorage implements FileStorage {
   }
 
   signedUrl(): Promise<string> {
+    return Promise.reject(storageNotConfigured());
+  }
+
+  signedUrls(): Promise<string[]> {
+    return Promise.reject(storageNotConfigured());
+  }
+
+  get(): Promise<Uint8Array> {
+    return Promise.reject(storageNotConfigured());
+  }
+
+  remove(): Promise<void> {
     return Promise.reject(storageNotConfigured());
   }
 }

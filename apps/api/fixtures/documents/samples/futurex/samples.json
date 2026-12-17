@@ -1,0 +1,932 @@
+[
+  {
+    "file": "IMG_4812.png",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "0000004812",
+    "issueDate": "2026-12-15",
+    "supplier": {
+      "name": "Под липите ЕООД",
+      "eik": "999000501",
+      "vatNumber": "BG999000501",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Фючър Екс ЕООД",
+      "eik": "206123451",
+      "vatNumber": "BG206123451"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Обедно меню",
+        "quantity": 4,
+        "unitPriceCents": 1400,
+        "netCents": 5600,
+        "vatRateBp": 2000,
+        "vatCents": 1120
+      },
+      {
+        "description": "Минерална вода 0,75 л",
+        "quantity": 2,
+        "unitPriceCents": 350,
+        "netCents": 700,
+        "vatRateBp": 2000,
+        "vatCents": 140
+      },
+      {
+        "description": "Кафе еспресо",
+        "quantity": 4,
+        "unitPriceCents": 225,
+        "netCents": 900,
+        "vatRateBp": 2000,
+        "vatCents": 180
+      }
+    ],
+    "netCents": 7200,
+    "vatCents": 1440,
+    "grossCents": 8640,
+    "expectedFindings": [],
+    "smudged": [
+      "number"
+    ],
+    "places": {
+      "sheet": {
+        "width": 1240,
+        "height": 1754
+      },
+      "fields": {
+        "kind": {
+          "x": 90,
+          "y": 93,
+          "width": 286,
+          "height": 72
+        },
+        "number": {
+          "x": 227,
+          "y": 198,
+          "width": 216,
+          "height": 41
+        },
+        "issueDate": {
+          "x": 434,
+          "y": 248,
+          "width": 195,
+          "height": 41
+        },
+        "taxEventDate": {
+          "x": 619,
+          "y": 298,
+          "width": 195,
+          "height": 41
+        },
+        "supplierName": {
+          "x": 90,
+          "y": 445,
+          "width": 303,
+          "height": 38
+        },
+        "supplierEik": {
+          "x": 167,
+          "y": 493,
+          "width": 160,
+          "height": 34
+        },
+        "supplierVatNumber": {
+          "x": 210,
+          "y": 533,
+          "width": 201,
+          "height": 34
+        },
+        "description": {
+          "x": 90,
+          "y": 767,
+          "width": 215,
+          "height": 36
+        },
+        "line-0-net": {
+          "x": 1053,
+          "y": 963,
+          "width": 97,
+          "height": 41
+        },
+        "line-0-vat": {
+          "x": 1053,
+          "y": 1017,
+          "width": 97,
+          "height": 41
+        },
+        "gross": {
+          "x": 972,
+          "y": 1071,
+          "width": 178,
+          "height": 41
+        }
+      }
+    }
+  },
+  {
+    "file": "Hotel-Rila-2291.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "0000022910",
+    "issueDate": "2026-12-11",
+    "supplier": {
+      "name": "Хотел Рила АД",
+      "eik": "999000519",
+      "vatNumber": "BG999000519",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Фючър Екс ЕООД",
+      "eik": "206123451",
+      "vatNumber": "BG206123451"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Нощувка, двойна стая",
+        "quantity": 2,
+        "unitPriceCents": 9000,
+        "netCents": 18000,
+        "vatRateBp": 900,
+        "vatCents": 1620
+      },
+      {
+        "description": "Паркинг",
+        "quantity": 2,
+        "unitPriceCents": 1000,
+        "netCents": 2000,
+        "vatRateBp": 2000,
+        "vatCents": 400
+      },
+      {
+        "description": "Минибар",
+        "quantity": 1,
+        "unitPriceCents": 1500,
+        "netCents": 1500,
+        "vatRateBp": 2000,
+        "vatCents": 300
+      }
+    ],
+    "netCents": 21500,
+    "vatCents": 2320,
+    "grossCents": 23820,
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 85.14,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 106.32,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 329,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 513.51,
+          "y": 347,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "line-1-net": {
+          "x": 513.51,
+          "y": 365,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "line-1-vat": {
+          "x": 520.51,
+          "y": 383,
+          "width": 24.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 480.37,
+          "y": 401,
+          "width": 64.63,
+          "height": 12.8
+        }
+      }
+    }
+  },
+  {
+    "file": "Cloudbase-INV-2026-1187.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "INV-2026-1187",
+    "issueDate": "2026-12-01",
+    "supplier": {
+      "name": "Cloudbase Inc.",
+      "eik": "",
+      "vatNumber": "",
+      "country": "US"
+    },
+    "buyer": {
+      "name": "Фючър Екс ЕООД",
+      "eik": "206123451",
+      "vatNumber": "BG206123451"
+    },
+    "currency": "USD",
+    "lines": [
+      {
+        "description": "Cloud hosting, December 2026",
+        "quantity": 1,
+        "unitPriceCents": 20000,
+        "netCents": 20000,
+        "vatRateBp": 0,
+        "vatCents": 0
+      },
+      {
+        "description": "Additional storage 500 GB",
+        "quantity": 1,
+        "unitPriceCents": 4000,
+        "netCents": 4000,
+        "vatRateBp": 0,
+        "vatCents": 0
+      }
+    ],
+    "netCents": 24000,
+    "vatCents": 0,
+    "grossCents": 24000,
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 101.3,
+          "height": 25.61
+        },
+        "number": {
+          "x": 118.29,
+          "y": 78,
+          "width": 82.28,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 129.35,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 136.52,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 80.9,
+          "height": 12.8
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 140.07,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 311,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 520.51,
+          "y": 329,
+          "width": 24.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 479.51,
+          "y": 347,
+          "width": 65.49,
+          "height": 12.8
+        }
+      }
+    }
+  },
+  {
+    "file": "Cloudbase-INV-2026-1043.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "INV-2026-1043",
+    "issueDate": "2026-11-02",
+    "supplier": {
+      "name": "Cloudbase Inc.",
+      "eik": "",
+      "vatNumber": "",
+      "country": "US"
+    },
+    "buyer": {
+      "name": "Фючър Екс ЕООД",
+      "eik": "206123451",
+      "vatNumber": "BG206123451"
+    },
+    "currency": "USD",
+    "lines": [
+      {
+        "description": "Cloud hosting, November 2026",
+        "quantity": 1,
+        "unitPriceCents": 20000,
+        "netCents": 20000,
+        "vatRateBp": 0,
+        "vatCents": 0
+      },
+      {
+        "description": "Additional storage 500 GB",
+        "quantity": 1,
+        "unitPriceCents": 4000,
+        "netCents": 4000,
+        "vatRateBp": 0,
+        "vatCents": 0
+      }
+    ],
+    "netCents": 24000,
+    "vatCents": 0,
+    "grossCents": 24000,
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 101.3,
+          "height": 25.61
+        },
+        "number": {
+          "x": 118.29,
+          "y": 78,
+          "width": 82.28,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 129.35,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 136.52,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 80.9,
+          "height": 12.8
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 140.22,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 311,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 520.51,
+          "y": 329,
+          "width": 24.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 479.51,
+          "y": 347,
+          "width": 65.49,
+          "height": 12.8
+        }
+      }
+    }
+  },
+  {
+    "file": "IMG_4830.png",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "1000345611",
+    "issueDate": "2026-12-16",
+    "supplier": {
+      "name": "Петрол Трейд ООД",
+      "eik": "999000526",
+      "vatNumber": "BG999000526",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Фючър Екс ЕООД",
+      "eik": "206123451",
+      "vatNumber": "BG206123451"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Дизел",
+        "quantity": 40.8,
+        "unitPriceCents": 125,
+        "netCents": 5100,
+        "vatRateBp": 2000,
+        "vatCents": 1020
+      }
+    ],
+    "netCents": 5100,
+    "vatCents": 1020,
+    "grossCents": 6120,
+    "expectedFindings": [],
+    "smudged": [
+      "number"
+    ],
+    "places": {
+      "sheet": {
+        "width": 1240,
+        "height": 1754
+      },
+      "fields": {
+        "kind": {
+          "x": 90,
+          "y": 93,
+          "width": 286,
+          "height": 72
+        },
+        "number": {
+          "x": 227,
+          "y": 198,
+          "width": 216,
+          "height": 41
+        },
+        "issueDate": {
+          "x": 434,
+          "y": 248,
+          "width": 195,
+          "height": 41
+        },
+        "taxEventDate": {
+          "x": 619,
+          "y": 298,
+          "width": 195,
+          "height": 41
+        },
+        "supplierName": {
+          "x": 90,
+          "y": 445,
+          "width": 321,
+          "height": 38
+        },
+        "supplierEik": {
+          "x": 167,
+          "y": 493,
+          "width": 160,
+          "height": 34
+        },
+        "supplierVatNumber": {
+          "x": 210,
+          "y": 533,
+          "width": 201,
+          "height": 34
+        },
+        "description": {
+          "x": 90,
+          "y": 767,
+          "width": 97,
+          "height": 36
+        },
+        "line-0-net": {
+          "x": 1053,
+          "y": 863,
+          "width": 97,
+          "height": 41
+        },
+        "line-0-vat": {
+          "x": 1053,
+          "y": 917,
+          "width": 97,
+          "height": 41
+        },
+        "gross": {
+          "x": 972,
+          "y": 971,
+          "width": 178,
+          "height": 41
+        }
+      }
+    }
+  },
+  {
+    "file": "Office-Market-0000910034.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "0000910034",
+    "issueDate": "2026-12-09",
+    "supplier": {
+      "name": "Офис Маркет ООД",
+      "eik": "999000533",
+      "vatNumber": "BG999000533",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Дими Консулт ООД",
+      "eik": "205987658",
+      "vatNumber": ""
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Хартия A4, 5 пакета",
+        "quantity": 2,
+        "unitPriceCents": 1200,
+        "netCents": 2400,
+        "vatRateBp": 2000,
+        "vatCents": 480
+      },
+      {
+        "description": "Тонер касета",
+        "quantity": 1,
+        "unitPriceCents": 1600,
+        "netCents": 1600,
+        "vatRateBp": 2000,
+        "vatCents": 320
+      }
+    ],
+    "netCents": 4000,
+    "vatCents": 800,
+    "grossCents": 4800,
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 107.2,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 96.08,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 513.51,
+          "y": 311,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 520.51,
+          "y": 329,
+          "width": 24.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 487.37,
+          "y": 347,
+          "width": 57.63,
+          "height": 12.8
+        }
+      }
+    }
+  },
+  {
+    "file": "Vivatel-12-2026.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "7004518822",
+    "issueDate": "2026-12-14",
+    "supplier": {
+      "name": "Вивател ЕАД",
+      "eik": "999000540",
+      "vatNumber": "BG999000540",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Фючър Екс ЕООД",
+      "eik": "206123451",
+      "vatNumber": "BG206123451"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Месечна такса, ноември 2026",
+        "quantity": 1,
+        "unitPriceCents": 2500,
+        "netCents": 2500,
+        "vatRateBp": 2000,
+        "vatCents": 500
+      },
+      {
+        "description": "Разговори извън пакета",
+        "quantity": 1,
+        "unitPriceCents": 400,
+        "netCents": 400,
+        "vatRateBp": 2000,
+        "vatCents": 80
+      }
+    ],
+    "netCents": 2900,
+    "vatCents": 580,
+    "grossCents": 3480,
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 74.69,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 142.09,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 513.51,
+          "y": 311,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 520.51,
+          "y": 329,
+          "width": 24.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 487.37,
+          "y": 347,
+          "width": 57.63,
+          "height": 12.8
+        }
+      }
+    }
+  },
+  {
+    "file": "Vivatel-11-2026.pdf",
+    "readable": true,
+    "kind": "invoice",
+    "direction": "expense",
+    "number": "7004401377",
+    "issueDate": "2026-11-13",
+    "supplier": {
+      "name": "Вивател ЕАД",
+      "eik": "999000540",
+      "vatNumber": "BG999000540",
+      "country": "BG"
+    },
+    "buyer": {
+      "name": "Фючър Екс ЕООД",
+      "eik": "206123451",
+      "vatNumber": "BG206123451"
+    },
+    "currency": "EUR",
+    "lines": [
+      {
+        "description": "Месечна такса, октомври 2026",
+        "quantity": 1,
+        "unitPriceCents": 2500,
+        "netCents": 2500,
+        "vatRateBp": 2000,
+        "vatCents": 500
+      },
+      {
+        "description": "Разговори извън пакета",
+        "quantity": 1,
+        "unitPriceCents": 650,
+        "netCents": 650,
+        "vatRateBp": 2000,
+        "vatCents": 130
+      }
+    ],
+    "netCents": 3150,
+    "vatCents": 630,
+    "grossCents": 3780,
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 74.69,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 146.86,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 513.51,
+          "y": 311,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 520.51,
+          "y": 329,
+          "width": 24.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 487.37,
+          "y": 347,
+          "width": 57.63,
+          "height": 12.8
+        }
+      }
+    }
+  }
+]
