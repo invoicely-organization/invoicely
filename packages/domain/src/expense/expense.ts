@@ -724,8 +724,8 @@ export function decideExpense(
       const withSums = (expense: ScannedExpense) => ({ ...expense, scanNotes: [...expense.scanNotes, ...cut], ...lineSums(expense.fields.lines) });
       const [own, ...others] = scannedDocuments(action);
       if (snapshot.comparing && own !== undefined) {
-        const differences = differencesOf(snapshot, expenseOf(snapshot, own, action.scannedPages));
-        return { ok: true, compared: true, scanNotes: [...differences.scanNotes, ...cut], fieldSources: differences.fieldSources, others: others.map((document) => withSums(expenseOf(snapshot, document, action.scannedPages))) };
+        const differences = differencesOf(snapshot, expenseOf(snapshot, own, givenPages(action)));
+        return { ok: true, compared: true, scanNotes: [...differences.scanNotes, ...cut], fieldSources: differences.fieldSources, others: others.map((document) => withSums(expenseOf(snapshot, document, givenPages(action)))) };
       }
       return { ok: true, expenses: scannedExpenses(snapshot, action).map(withSums) };
     }
@@ -881,6 +881,9 @@ export interface ScanResultInput {
   readonly documents: readonly ScannedDocument[];
   // How many pages the scan was given.
   readonly scannedPages: number;
+  // Which pages those were, when they are not the first `scannedPages` of the file: an expense that came from another
+  // company has only its own pages of the file here.
+  readonly pageNumbers?: readonly number[] | undefined;
   // The pages the expense had before this scan; null: it has none yet (its first scan).
   readonly ownPages: readonly number[] | null;
   // The pages of the other expenses of the same file: a document on them is theirs, and is left to them.
@@ -908,7 +911,11 @@ const NO_KIND_NOTE = 'Видът на документа не е прочете�
 const SAME_RATE_NOTE = 'В документа има два реда с тази ставка: събрани са в един. Провери сумите по снимката.';
 
 // One expense of one document of the scan.
-function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, scannedPages: number): ScannedExpense {
+// The pages a scan was given.
+const givenPages = (input: Pick<ScanResultInput, 'scannedPages' | 'pageNumbers'>): readonly number[] => input.pageNumbers ?? Array.from({ length: input.scannedPages }, (_, at) => at + 1);
+
+// `given`: the pages the scan was given.
+function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, given: readonly number[]): ScannedExpense {
   const scanNotes: ScanNote[] = [];
   const fieldSources: Record<string, FieldSource> = {};
 
@@ -1026,9 +1033,9 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, scanned
   if (whole !== null) general.push({ field: null, severity: 'warning', text: whole });
 
   const recipient: ExpenseParty = { name: blank(document.recipient.name.value), eik: compact(document.recipient.eik.value), vatNumber: compact(document.recipient.vatNumber.value) };
-  const pages = [...new Set(document.pages.filter((page) => page >= 1 && page <= scannedPages))].sort((a, b) => a - b);
+  const pages = [...new Set(document.pages.filter((page) => given.includes(page)))].sort((a, b) => a - b);
   return {
-    pages: pages.length === 0 ? Array.from({ length: scannedPages }, (_, at) => at + 1) : pages,
+    pages: pages.length === 0 ? [...given] : pages,
     fields,
     scanNotes: [...general, ...scanNotes],
     fieldSources,
@@ -1040,9 +1047,13 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, scanned
 // The documents of the result of a scan in the order of their expenses: first the one of the expense that was scanned,
 // then the ones no expense has yet. The expense takes the document on the pages it had (the most of them); at its
 // first scan, the first document. A document on the pages of another expense of the file is that expense's, and is
-// left to it.
+// left to it. A document on none of the pages the scan was given is not of this scan (when every one is such, the scan
+// named no page well, and its documents are taken as they come).
 function scannedDocuments(input: ScanResultInput): ScannedDocument[] {
-  const { documents, ownPages, takenPages } = input;
+  const { ownPages, takenPages } = input;
+  const given = givenPages(input);
+  const seen = input.documents.filter((document) => document.pages.some((page) => given.includes(page)));
+  const documents = seen.length === 0 ? input.documents : seen;
   const free = documents.filter((document) => !document.pages.some((page) => takenPages.includes(page)));
   const shared = (document: ScannedDocument): number => (ownPages === null ? 0 : document.pages.filter((page) => ownPages.includes(page)).length);
   const most = Math.max(0, ...documents.map(shared));
@@ -1055,7 +1066,7 @@ function scannedDocuments(input: ScanResultInput): ScannedDocument[] {
  * other document of the file.
  */
 export function scannedExpenses(snapshot: ExpenseSnapshot, input: ScanResultInput): ScannedExpense[] {
-  return scannedDocuments(input).map((document) => expenseOf(snapshot, document, input.scannedPages));
+  return scannedDocuments(input).map((document) => expenseOf(snapshot, document, givenPages(input)));
 }
 
 const KIND_NAMES: Readonly<Record<ExpenseKind, string>> = { invoice: 'Фактура', credit_note: 'Кредитно известие', debit_note: 'Дебитно известие' };

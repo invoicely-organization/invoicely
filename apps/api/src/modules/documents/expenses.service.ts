@@ -476,8 +476,10 @@ export class ExpensesService {
   }
 
   // POST /companies/{companyId}/expenses/{expenseId}/move: „Премести във …“. The expense, its lines by rate, its file
-  // and the images of its pages leave this company and are in the company its document names as the recipient, where
-  // the expense awaits a confirmation. One transaction on the two companies (Database.withCompanyMoveTx): the expense is
+  // and the images of its own pages leave this company and are in the company its document names as the recipient,
+  // where the expense awaits a confirmation. Of a file with several documents only the pages of the moved one get
+  // their images there, so a scan again there reads that document alone and adds no expense for the others, which
+  // stay here with the file. A company that has the same file already keeps no second one: the expense is of that file. One transaction on the two companies (Database.withCompanyMoveTx): the expense is
   // never in both. The rule decides from the companies the person has an access to, and the database refuses a company
   // without an access once more. The bytes are read before the transaction and written in it under the path of the
   // other company; the file left here goes after it, unless another expense is of it.
@@ -497,7 +499,7 @@ export class ExpensesService {
     });
     const bytes = await this.files.contentOf(file.stored);
     const pages: PageToStore[] = [];
-    for (const page of file.pages) {
+    for (const page of ownPages(before.row, file.pages)) {
       pages.push({ pageNumber: page.pageNumber, pageCount: page.pageCount, bytes: await this.files.contentOf(page.image), mime: page.image.mime, width: page.width, height: page.height });
     }
 
@@ -701,7 +703,10 @@ export class ExpensesService {
     let pages: ScanPage[];
     let pageCount: number;
     if (kept.length > 0) {
-      pageCount = kept[0]?.pageCount ?? kept.length;
+      // The images are the first pages of the file, or, of an expense that came from another company, only its own:
+      // then nothing of what was given is cut.
+      const whole = kept.every((page, at) => page.pageNumber === at + 1);
+      pageCount = whole ? (kept[0]?.pageCount ?? kept.length) : kept.length;
       pages = [];
       for (const page of kept) {
         pages.push({ pageNumber: page.pageNumber, bytes: await this.files.contentOf(page.image), mime: page.image.mime, width: page.width, height: page.height });
@@ -735,6 +740,7 @@ export class ExpensesService {
         documents: result.documents,
         pageCount,
         scannedPages: pages.length,
+        pageNumbers: pages.map((page) => page.pageNumber),
         ownPages: held.pageNumbers,
         takenPages: await repository.findPagesOfOtherExpenses(tx, file.id, documentId),
       });

@@ -578,6 +578,14 @@ describe('the result of a scan', () => {
     expect([other?.pages, other?.fields.number, other?.fields.supplierName, other?.fields.receivedDate]).toEqual([[2, 3], '0000004513', 'Вивател ЕАД', '2026-12-17']);
   });
 
+  test('an expense that has only its own page of a file here (it came from another company): a scan of that page fills it and adds no expense for the rest of the file', () => {
+    const first: ScannedDocument = { ...HOTEL_SCAN, pages: [1], number: read('0000004511') };
+    const second: ScannedDocument = { ...HOTEL_SCAN, pages: [2], number: read('0000004513') };
+    const answer = decideExpense(SCANNING, { type: 'scanResult', documents: [first, second], pageCount: 1, scannedPages: 1, pageNumbers: [2], ownPages: [2], takenPages: [] });
+    if (!answer.ok || 'compared' in answer) throw new Error('not a scan that fills the expense');
+    expect(answer.expenses.map((expense) => [expense.pages, expense.fields.number])).toEqual([[[2], '0000004513']]);
+  });
+
   test('a file longer than the scan reads: every expense says how much of it was scanned', () => {
     const [long] = scan([HOTEL_SCAN], { pageCount: 23, scannedPages: 20 });
     expect(long?.scanNotes).toEqual([{ field: null, severity: 'warning', text: 'Файлът има 23 страници. Сканирани са първите 20.' }]);

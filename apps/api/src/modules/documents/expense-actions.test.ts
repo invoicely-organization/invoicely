@@ -521,6 +521,67 @@ describe.runIf(HAS_DATABASE)('what a person does with an expense besides confirm
     expect((await table()).items.map((item) => item.id)).not.toContain(own.id);
   });
 
+  test('one of two documents of a file is moved: it takes only its own page, a scan again there adds no expense for the other document, and the one that stays keeps its file and its page', async () => {
+    const here = await filesOf(futureX);
+    const there = await filesOf(dimiConsult);
+    const bytes = await pdf('Две фирми', 2);
+    const id = ((await expenses.upload(YOAN, futureX, { bytes, originalName: 'Две фирми.pdf' }, randomUUID())) as UploadedExpense).expenseId;
+    // The scanner of the test reads the whole file whatever pages it is given, as one that knows the file would.
+    const seen: number[][] = [];
+    scanner.reads = (input) => {
+      seen.push(input.pages.map((page) => page.pageNumber));
+      return { documents: [hotelOf([1], { number: read('0000008101') }), hotelOf([2], { number: read('0000008102'), recipient: DIMI })] };
+    };
+    await scan(id);
+    const [first, second] = await expensesOfFile(id);
+    if (first === undefined || second === undefined) throw new Error('The file gave no two expenses');
+    // The file and the images of its two pages.
+    expect(await filesOf(futureX)).toBe(here + 3);
+    const own = await get(second.id);
+    await expenses.move(YOAN, futureX, second.id, { version: own.version, companyId: dimiConsult }, ORIGIN);
+
+    // Here the first document keeps its file and its page; nothing of the file went.
+    const stays = await get(first.id);
+    expect([stays.status, stays.fileName, stays.pages.map((page) => page.pageNumber), await filesOf(futureX)]).toEqual(['awaiting_confirmation', 'Две фирми.pdf', [1], here + 3]);
+    // There: the file and the image of the one page of the moved expense, not the page of the other document.
+    const moved = await expenses.get(YOAN, dimiConsult, second.id, ORIGIN);
+    expect([moved.pages.map((page) => page.pageNumber), await filesOf(dimiConsult)]).toEqual([[2], there + 2]);
+
+    // A scan again there is given that page alone and fills the moved expense; the other document gets no expense.
+    seen.length = 0;
+    await expenses.rescan(YOAN, dimiConsult, second.id, { version: moved.version }, ORIGIN);
+    await expenses.scan({ companyId: dimiConsult, documentId: second.id }, false);
+    expect(seen).toEqual([[2]]);
+    const again = await expenses.get(YOAN, dimiConsult, second.id, ORIGIN);
+    expect([again.status, again.number, again.pages.map((page) => page.pageNumber)]).toEqual(['awaiting_confirmation', '0000008102', [2]]);
+    expect(again.problems.filter((problem) => problem.field === null)).toEqual([]);
+    expect((await owner.query('select count(*)::int as n from app.documents where company_id = $1 and file_id = (select file_id from app.documents where id = $2)', [dimiConsult, second.id])).rows[0].n).toBe(1);
+
+    // The same file uploaded in the other company by itself is that file: no second one is kept, and the moved expense
+    // answers for it.
+    const known = (await expenses.upload(YOAN, dimiConsult, { bytes, originalName: 'Две фирми.pdf' }, randomUUID())) as UploadedExpense;
+    expect([known.alreadyUploaded, known.expenseId, await filesOf(dimiConsult)]).toEqual([true, second.id, there + 2]);
+  });
+
+  test('an expense moved into a company that has the same file already takes that file: no second one is kept there', async () => {
+    const bytes = await pdf('Същият файл');
+    const upload = async (companyId: string) => ((await expenses.upload(YOAN, companyId, { bytes, originalName: 'Същият файл.pdf' }, randomUUID())) as UploadedExpense).expenseId;
+    scanner.reads = () => ({ documents: [hotelOf([1], { number: read('0000008201'), recipient: DIMI })] });
+    const theirs = await upload(dimiConsult);
+    await expenses.scan({ companyId: dimiConsult, documentId: theirs }, false);
+    const there = await filesOf(dimiConsult);
+    clock.at = new Date(clock.at.getTime() + 60_000);
+    const ours = await upload(futureX);
+    await scan(ours);
+    const own = await get(ours);
+    await expenses.move(YOAN, futureX, ours, { version: own.version, companyId: dimiConsult }, ORIGIN);
+    expect(await filesOf(dimiConsult)).toBe(there);
+    const moved = await expenses.get(YOAN, dimiConsult, ours, ORIGIN);
+    // The two expenses are of the one file; the moved one is the second with this supplier and number, and says so.
+    expect((await kept(ours))['file_id']).toBe((await kept(theirs))['file_id']);
+    expect(moved.problems.map((problem) => [problem.severity, problem.field, problem.expenseId])).toEqual([['error', 'number', theirs]]);
+  });
+
   test('an expense is not moved into a company the person has no access to, nor into one its document does not name; the database refuses the first by itself', async () => {
     // The recipient is the company of another person: there is nowhere to move it, and asking for it is refused.
     const hers = await hotel({ recipient: { name: read('Николова Одит ЕООД'), eik: read('175074752'), vatNumber: NONE } });
