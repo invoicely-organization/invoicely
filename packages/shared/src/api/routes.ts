@@ -7,7 +7,7 @@ import {
   listCounterparties,
   updateCounterparty,
 } from './counterparties.ts';
-import { listPendingExpenses, uploadExpense } from './expenses.ts';
+import { dismissExpenseProblem, getExpense, listPendingExpenses, updateExpense, uploadExpense } from './expenses.ts';
 import { getJob } from './jobs.ts';
 import { listOwed } from './owed.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
@@ -113,7 +113,11 @@ export const routes: readonly ApiRoute[] = [
   createSalesNote,
   createInvoiceByProforma,
   createReplacementDocument,
-  // The expenses: the upload of a file, and what is being scanned or awaits a confirmation.
+  // The expenses: the upload of a file, what is being scanned or awaits a confirmation, and the drawer of one: its
+  // form and „Вярно е“ on a warning.
   uploadExpense,
   listPendingExpenses,
+  getExpense,
+  updateExpense,
+  dismissExpenseProblem,
 ];

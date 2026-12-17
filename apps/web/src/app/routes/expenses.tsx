@@ -42,6 +42,7 @@ export const expensesRoute = createRoute({
         companyId={companyId}
         expenseId={search.expense ?? null}
         onOpen={(expense) => void navigate({ to: '/c/$companyId/expenses', params: { companyId }, search: { expense } })}
+        onClose={() => void navigate({ to: '/c/$companyId/expenses', params: { companyId }, search: {} })}
       />
     );
   },

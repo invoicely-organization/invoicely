@@ -144,7 +144,7 @@ describe.runIf(HAS_DATABASE)('an uploaded file becomes an expense', () => {
     await jobs.start();
     storage = new MemoryStorage();
     files = new FilesService(db, clock, storage);
-    expenses = new ExpensesService(db, clock, jobs, files, new OffScanner());
+    expenses = new ExpensesService(db, clock, jobs, files, new OffScanner(), new ViesClient('http://127.0.0.1:9'));
 
     const workspaces = new WorkspacesService(db, clock, 'http://localhost:5173');
     const companies = new CompaniesService(db, clock, workspaces, new ViesClient('http://127.0.0.1:9'), { exist: () => Promise.resolve(false) });
@@ -271,7 +271,7 @@ describe.runIf(HAS_DATABASE)('an uploaded file becomes an expense', () => {
 
   test('a picture is one page, and a scanner gets the images of the pages and the data of the own company', async () => {
     const scanner = new NotingScanner();
-    const withScanner = new ExpensesService(db, clock, jobs, files, scanner);
+    const withScanner = new ExpensesService(db, clock, jobs, files, scanner, new ViesClient('http://127.0.0.1:9'));
     const uploaded = await upload(futureX, RECEIPT_PNG, 'bon.png');
     await withScanner.scan({ companyId: futureX, documentId: uploaded.expenseId }, false);
 

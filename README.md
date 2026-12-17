@@ -27,8 +27,9 @@ BYPASSRLS, CREATE на базата) и `app_api` (LOGIN, NOBYPASSRLS); `app_wor
 Проверките на CI: `pnpm typecheck`, `pnpm lint`, `pnpm contract:check` и `pnpm test`. Картата на repo-то и правилата са в `CLAUDE.md`.
 
 Част от тестовете работят в истинска база: издават примерните документи
-(`apps/api/src/modules/invoicing/sales-document-samples.test.ts`) и качват разходи
-(`apps/api/src/modules/documents/expense-upload.test.ts`). Тръгват само с `TEST_MIGRATIONS_DATABASE_URL` (ролята `app_owner`) и `TEST_DATABASE_URL` (ролята `app_api`) на празна
+(`apps/api/src/modules/invoicing/sales-document-samples.test.ts`) качват разходи
+(`apps/api/src/modules/documents/expense-upload.test.ts`) и ги попълват през формата
+(`apps/api/src/modules/documents/expense-drawer.test.ts`). Тръгват само с `TEST_MIGRATIONS_DATABASE_URL` (ролята `app_owner`) и `TEST_DATABASE_URL` (ролята `app_api`) на празна
 тестова база със същите две роли; без тях `pnpm test` ги пропуска. CI им дава Postgres 17 и пада, ако ги няма.
 
 ## Вид и компоненти

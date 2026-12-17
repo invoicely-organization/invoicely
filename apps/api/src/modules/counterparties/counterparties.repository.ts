@@ -102,6 +102,24 @@ export async function findIdByIdentifier(
   return rows[0]?.id ?? null;
 }
 
+// The counterparties of the company with one of the ЕИК or one of the VAT numbers, each with its name and the two.
+export interface CounterpartyByIdentifier {
+  readonly id: string;
+  readonly name: string;
+  readonly eik: string | null;
+  readonly vatNumber: string | null;
+}
+
+export async function findByIdentifiers(tx: CompanyTx, eiks: readonly string[], vatNumbers: readonly string[]): Promise<CounterpartyByIdentifier[]> {
+  if (eiks.length === 0 && vatNumbers.length === 0) return [];
+  return tx.query<CounterpartyByIdentifier>(
+    `select id::text as id, name, eik, vat_number as "vatNumber" from app.counterparties
+      where company_id = $1 and (eik = any($2::text[]) or vat_number = any($3::text[]))
+      order by id`,
+    [tx.companyId, eiks, vatNumbers],
+  );
+}
+
 // The fields of a counterparty as stored.
 export interface CounterpartyFields {
   readonly name: string;

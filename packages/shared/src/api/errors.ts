@@ -80,6 +80,8 @@ export const ERROR_CODES = [
   'ALREADY_REPLACED',
   // The document has no UBL file: a proforma, or a document EN 16931 cannot hold (the message says why).
   'NO_UBL',
+  // The expense is being scanned, confirmed or rejected: only one that awaits a confirmation is changed.
+  'EXPENSE_NOT_AWAITING_CONFIRMATION',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -114,6 +116,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   LAST_ALL_COMPANIES_MEMBER: 409,
   ALREADY_ISSUED: 409,
   NOT_ISSUED: 409,
+  EXPENSE_NOT_AWAITING_CONFIRMATION: 409,
   DOCUMENT_VOID: 422,
   AI_LIMIT_REACHED: 422,
   AI_OFF: 422,

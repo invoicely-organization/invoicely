@@ -108,8 +108,31 @@ describe('document_kinds has the eight agreed kinds', () => {
   });
 });
 
-describe('vat_treatments has the eleven agreed rows with their cells', () => {
-  const rows = referenceRows('vat_treatments');
+// The treatments of an expense are rows of the same table, next to the ones of a sale: their code says so.
+const isOfExpense = (r: Row): boolean => String(r['code']).startsWith('expense_');
+
+describe('vat_treatments has the five treatments of an expense', () => {
+  const rows = referenceRows('vat_treatments').filter(isOfExpense);
+
+  test('20%, 9%, 0%, reverse charge and without VAT: the code, the title, the rate and whether a protocol under чл. 117 is asked', () => {
+    expect(rows.map((r) => [r['code'], r['title'], r['rate_bp'], r['requires_protocol_117']])).toEqual([
+      ['expense_standard_20', '20%', 2000, false],
+      ['expense_reduced_9', '9%', 900, false],
+      ['expense_zero_0', '0%', 0, false],
+      ['expense_reverse_charge', 'Обратно начисляване', null, true],
+      ['expense_no_vat', 'Без ДДС', null, false],
+    ]);
+  });
+
+  test('the tax credit and the cells of the return are not decided here, and no line of a sale may carry one', () => {
+    for (const r of rows) {
+      expect([r['version'], r['credit'], r['cells'], r['counterparty_types'], r['en16931_category']], String(r['code'])).toEqual([1, 'none', {}, [], null]);
+    }
+  });
+});
+
+describe('vat_treatments has the eleven agreed rows of a sale with their cells', () => {
+  const rows = referenceRows('vat_treatments').filter((r) => !isOfExpense(r));
   const inForce = rows.filter((r) => r['superseded_by_id'] === null);
 
   test('the eleven treatments in force with the code, title, rate, ground, VAT number, VIES, cells and what an e-invoice asks', () => {

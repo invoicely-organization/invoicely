@@ -9,6 +9,7 @@ import { toast } from '../../components/toast';
 import { cn } from '../../components/utils';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
 import { ExpenseBlock } from '../../fragments/expenses/expense-block';
+import { ExpenseDrawer } from '../../fragments/expenses/expense-drawer';
 import { uploadExpenses, type UploadOutcome } from '../../fragments/expenses/upload-expenses';
 import { ApiError } from '../../helpers/api-error';
 import { t } from '../../i18n/t';
@@ -19,6 +20,8 @@ interface ExpensesScreenProps {
   /** The open expense, from the address (`?expense=`); null for none. */
   readonly expenseId: string | null;
   readonly onOpen: (expenseId: string) => void;
+  /** The drawer of the open expense is closed: the address names none. */
+  readonly onClose: () => void;
 }
 
 const ACCEPT = EXPENSE_FILE_TYPES.join(',');
@@ -30,8 +33,9 @@ const carriesFiles = (event: DragEvent): boolean => event.dataTransfer?.types.in
 // PNG comes in with „Качи документи“ or dropped anywhere on the page; each file is its own request, so one refused
 // file (with its reason in a notice) does not stop the others. A file the company already has an expense of opens that
 // expense and adds nothing. While a file is being scanned the list is read again every 2 seconds. The usual states of
-// a screen; 403 is only "Нямаш достъп до тази фирма".
-export function ExpensesScreen({ companyId, expenseId, onOpen }: ExpensesScreenProps) {
+// a screen; 403 is only "Нямаш достъп до тази фирма". A block opens its expense in the drawer; the open expense is in
+// the address.
+export function ExpensesScreen({ companyId, expenseId, onOpen, onClose }: ExpensesScreenProps) {
   const cache = useQueryClient();
   const pending = usePendingExpenses(companyId);
   const input = useRef<HTMLInputElement>(null);
@@ -158,6 +162,7 @@ export function ExpensesScreen({ companyId, expenseId, onOpen }: ExpensesScreenP
           <p className="text-center text-xs text-muted-foreground max-md:hidden">{t('expenses.dropHint')}</p>
         </>
       )}
+      <ExpenseDrawer companyId={companyId} expenseId={expenseId} onClose={onClose} onOpen={onOpen} />
     </section>
   );
 }

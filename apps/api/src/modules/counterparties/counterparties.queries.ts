@@ -1,6 +1,8 @@
 import type { CounterpartyIdType, ViesCheck } from '@invoicely/shared';
 import type { CompanyTx } from '../../common/db/index.js';
-import { type CounterpartyRow, findCounterparty } from './counterparties.repository.js';
+import { type CounterpartyByIdentifier, type CounterpartyRow, findByIdentifiers, findCounterparty } from './counterparties.repository.js';
+
+export type { CounterpartyByIdentifier };
 
 // The read-only queries of module counterparties for other modules (ADR-0004): ready objects, not rows of its tables.
 // The company is the one of the transaction; a counterparty of another company is not there (RLS and the condition).
@@ -63,4 +65,10 @@ export async function exists(tx: CompanyTx, id: string): Promise<boolean> {
     [tx.companyId, id],
   );
   return rows[0]?.found === true;
+}
+
+// The counterparties of the company with one of the ЕИК or one of the VAT numbers: the supplier of an expense is looked
+// for among them (module documents); nothing is written.
+export function byIdentifiers(tx: CompanyTx, eiks: readonly string[], vatNumbers: readonly string[]): Promise<CounterpartyByIdentifier[]> {
+  return findByIdentifiers(tx, eiks, vatNumbers);
 }

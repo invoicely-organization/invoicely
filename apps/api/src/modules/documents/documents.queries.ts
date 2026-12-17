@@ -1,3 +1,4 @@
+import { EXPENSE_TREATMENT_CODES } from '@invoicely/domain/expense';
 import { salesTreatmentCodes } from '@invoicely/domain/vat';
 import type { DocumentKind, Product } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
@@ -88,6 +89,12 @@ export interface SalesTreatmentsFilter {
 // version in force on the date, in the order of the rule.
 export function listSalesTreatments(tx: CompanyTx | SystemCompanyTx, filter: SalesTreatmentsFilter): Promise<VatTreatmentVersion[]> {
   return findVatTreatmentsInForce(tx, salesTreatmentCodes(filter.documentKind, filter.vatRegistered), filter.date);
+}
+
+// The treatments a line by rate of an expense may carry (EXPENSE_TREATMENT_CODES of packages/domain), each in the
+// version in force on the date, in the order of the choice. The same for every kind and every supplier.
+export function listExpenseTreatments(tx: CompanyTx | SystemCompanyTx, date: string): Promise<VatTreatmentVersion[]> {
+  return findVatTreatmentsInForce(tx, EXPENSE_TREATMENT_CODES, date);
 }
 
 // A document the company issues with its lines in their order; `status` is the one of the database (draft,

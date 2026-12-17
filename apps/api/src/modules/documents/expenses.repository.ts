@@ -1,5 +1,5 @@
-import type { ScanNote } from '@invoicely/domain/expense';
-import type { ExpenseKind, ExpenseStatus, PendingExpenseStatus } from '@invoicely/shared';
+import type { ExpenseFields, ExpenseLine, FieldSource, ScanNote, SupplierCheck } from '@invoicely/domain/expense';
+import type { ExpenseKind, ExpenseStatus } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module documents on the expenses: the documents with the direction `expense` (GLOSSARY „Разход“).
@@ -44,33 +44,186 @@ export async function insertScanningExpense(
   );
 }
 
-export interface PendingExpenseRow {
+// A side of the document as printed in it: the supplier (`counterparty_snapshot`) and the recipient the scan read
+// (`issuer_snapshot`: the side of the own company). A counterparty of the company comes only at the confirmation.
+export interface PrintedParty {
+  readonly name?: string | null;
+  readonly eik?: string | null;
+  readonly vatNumber?: string | null;
+  readonly country?: string | null;
+}
+
+// An expense as it is kept, without its lines by rate.
+export interface ExpenseRow {
   readonly id: string;
-  readonly status: PendingExpenseStatus;
+  readonly version: number;
+  readonly status: ExpenseStatus;
   readonly uploadedAt: Date;
   readonly fileId: string;
   readonly kind: ExpenseKind;
-  readonly supplierName: string | null;
+  readonly supplier: PrintedParty | null;
+  readonly supplierIban: string | null;
+  readonly recipient: PrintedParty | null;
   readonly number: string | null;
   readonly issueDate: string | null;
+  readonly taxEventDate: string | null;
+  readonly receivedDate: string | null;
+  readonly dueDate: string | null;
+  readonly description: string | null;
+  readonly correctedNumber: string | null;
+  readonly correctedIssueDate: string | null;
   readonly currency: string;
-  readonly netCents: number | null;
   readonly grossCents: number | null;
   readonly scanNotes: readonly ScanNote[];
+  readonly fieldSources: Readonly<Record<string, FieldSource>>;
+  readonly dismissed: readonly string[];
+  readonly supplierCheck: SupplierCheck | null;
 }
+
+const EXPENSE_COLUMNS = `d.id::text as id, d.version, d.status, d.created_at as "uploadedAt", d.file_id::text as "fileId", d.kind,
+    d.counterparty_snapshot as supplier, d.supplier_iban as "supplierIban", d.issuer_snapshot as recipient, d.number,
+    d.issue_date::text as "issueDate", d.tax_event_date::text as "taxEventDate", d.received_date::text as "receivedDate",
+    d.due_date::text as "dueDate", d.description, d.corrected_number as "correctedNumber",
+    d.corrected_issue_date::text as "correctedIssueDate", d.currency, d.gross_cents::float8 as "grossCents",
+    d.scan_notes as "scanNotes", d.field_sources as "fieldSources", d.dismissed_problems as dismissed,
+    d.supplier_check as "supplierCheck"`;
 
 // What is being scanned or awaits a confirmation, from the newest upload down. The supplier is the one printed in the
 // document (the snapshot of the counterparty), not a counterparty of the company: that comes at the confirmation.
-export async function listPendingExpenses(tx: CompanyTx): Promise<PendingExpenseRow[]> {
-  return tx.query<PendingExpenseRow>(
-    `select d.id::text as id, d.status, d.created_at as "uploadedAt", d.file_id::text as "fileId", d.kind,
-            d.counterparty_snapshot ->> 'name' as "supplierName", d.number, d.issue_date::text as "issueDate", d.currency,
-            d.net_cents::float8 as "netCents", d.gross_cents::float8 as "grossCents", d.scan_notes as "scanNotes"
+export async function listPendingExpenses(tx: CompanyTx): Promise<ExpenseRow[]> {
+  return tx.query<ExpenseRow>(
+    `select ${EXPENSE_COLUMNS}
        from app.documents d
       where d.company_id = $1 and d.direction = 'expense' and d.status in ('scanning', 'awaiting_confirmation')
         and d.file_id is not null
       order by d.created_at desc, d.id desc`,
     [tx.companyId],
+  );
+}
+
+// The expense `id` of the company; null when the company has none (an expense of another company is not there: RLS
+// and the condition). With `lock` its row is held until the end of the transaction.
+export async function findExpense(tx: CompanyTx, id: string, lock = false): Promise<ExpenseRow | null> {
+  const rows = await tx.query<ExpenseRow>(
+    `select ${EXPENSE_COLUMNS}
+       from app.documents d
+      where d.company_id = $1 and d.id = $2 and d.direction = 'expense' and d.file_id is not null${lock ? ' for update' : ''}`,
+    [tx.companyId, id],
+  );
+  return rows[0] ?? null;
+}
+
+export interface ExpenseLineRow extends ExpenseLine {
+  readonly documentId: string;
+}
+
+// The lines by rate of the expenses `ids`, each expense's in the order they were added.
+export async function findExpenseLines(tx: CompanyTx, ids: readonly string[]): Promise<ExpenseLineRow[]> {
+  if (ids.length === 0) return [];
+  return tx.query<ExpenseLineRow>(
+    `select t.document_id::text as "documentId", t.vat_treatment_id::text as "treatmentId", t.net_cents::float8 as "netCents",
+            t.vat_cents::float8 as "vatCents"
+       from app.document_vat_totals t
+      where t.company_id = $1 and t.document_id = any($2::uuid[])
+      order by t.document_id, t.id`,
+    [tx.companyId, ids],
+  );
+}
+
+// For each of the expenses `ids`: the other expenses of the company with the same number from the same supplier (by
+// the ЕИК, else by the VAT number, else, with neither, by the name), not rejected. Of two such expenses the second is
+// the duplicate: the other one is confirmed already or was uploaded before it.
+export async function findDuplicates(tx: CompanyTx, ids: readonly string[]): Promise<{ readonly id: string; readonly otherId: string }[]> {
+  if (ids.length === 0) return [];
+  return tx.query<{ id: string; otherId: string }>(
+    `select d.id::text as id, o.id::text as "otherId"
+       from app.documents d
+       join app.documents o
+         on o.company_id = d.company_id and o.direction = 'expense' and o.id <> d.id
+        and o.status in ('awaiting_confirmation', 'confirmed')
+        and (o.status = 'confirmed' or (o.created_at, o.id) < (d.created_at, d.id))
+        and lower(btrim(o.number)) = lower(btrim(d.number))
+        and case
+              when d.counterparty_snapshot ->> 'eik' is not null then o.counterparty_snapshot ->> 'eik' = d.counterparty_snapshot ->> 'eik'
+              when d.counterparty_snapshot ->> 'vatNumber' is not null then o.counterparty_snapshot ->> 'vatNumber' = d.counterparty_snapshot ->> 'vatNumber'
+              else o.counterparty_snapshot ->> 'eik' is null and o.counterparty_snapshot ->> 'vatNumber' is null
+                   and lower(btrim(o.counterparty_snapshot ->> 'name')) = lower(btrim(d.counterparty_snapshot ->> 'name'))
+            end
+      where d.company_id = $1 and d.id = any($2::uuid[]) and d.number is not null
+      order by o.created_at, o.id`,
+    [tx.companyId, ids],
+  );
+}
+
+// What a change of the form, or „Вярно е“, writes on an expense.
+export interface ExpenseChange {
+  readonly fields: ExpenseFields;
+  readonly netCents: number | null;
+  readonly vatCents: number | null;
+  readonly scanNotes: readonly ScanNote[];
+  readonly fieldSources: Readonly<Record<string, FieldSource>>;
+  readonly dismissed: readonly string[];
+  // The answer of VIES is dropped: the supplier it was for is another one now.
+  readonly dropSupplierCheck: boolean;
+}
+
+// Writes the change when the version is still `version` and raises it by 1; false when it is another one. The supplier
+// is written into the snapshot of the counterparty as printed: what else the snapshot holds (the address the scan
+// read) stays.
+export async function updateExpense(tx: CompanyTx, id: string, version: number, change: ExpenseChange, at: Date): Promise<boolean> {
+  const f = change.fields;
+  const supplier = { name: f.supplierName, eik: f.supplierEik, vatNumber: f.supplierVatNumber, country: f.supplierCountry };
+  const rows = await tx.query<{ id: string }>(
+    `update app.documents
+        set kind = $4, counterparty_snapshot = coalesce(counterparty_snapshot, '{}'::jsonb) || $5::jsonb, supplier_iban = $6,
+            number = $7, issue_date = $8, tax_event_date = $9, received_date = $10, due_date = $11, description = $12,
+            corrected_number = $13, corrected_issue_date = $14, currency = $15, gross_cents = $16, net_cents = $17,
+            vat_cents = $18, scan_notes = $19::jsonb, field_sources = $20::jsonb, dismissed_problems = $21::jsonb,
+            supplier_check = case when $22::boolean then null else supplier_check end,
+            updated_at = $23, version = version + 1
+      where company_id = $1 and id = $2 and direction = 'expense' and version = $3
+      returning id::text as id`,
+    [
+      tx.companyId, id, version, f.kind, JSON.stringify(supplier), f.supplierIban, f.number, f.issueDate, f.taxEventDate, f.receivedDate,
+      f.dueDate, f.description, f.correctedNumber, f.correctedIssueDate, f.currency, f.grossCents, change.netCents, change.vatCents,
+      JSON.stringify(change.scanNotes), JSON.stringify(change.fieldSources), JSON.stringify(change.dismissed), change.dropSupplierCheck, at,
+    ],
+  );
+  return rows.length === 1;
+}
+
+// The lines by rate of an expense, as typed: the ones before go and these take their place, in their order. The sums in
+// euro come at the confirmation.
+export async function replaceExpenseLines(
+  tx: CompanyTx,
+  documentId: string,
+  lines: readonly (ExpenseLine & { readonly id: string; readonly rateBp: number | null })[],
+  at: Date,
+): Promise<void> {
+  await tx.query('delete from app.document_vat_totals where company_id = $1 and document_id = $2', [tx.companyId, documentId]);
+  if (lines.length === 0) return;
+  await tx.query(
+    `insert into app.document_vat_totals
+       (id, created_at, created_by, company_id, document_id, vat_treatment_id, rate_bp, net_cents, vat_cents, net_eur_cents, vat_eur_cents)
+     select t.id, $3, $4, $1, $2, t.vat_treatment_id, t.rate_bp, t.net_cents, t.vat_cents, null, null
+       from jsonb_to_recordset($5::jsonb) as t(id uuid, vat_treatment_id uuid, rate_bp integer, net_cents bigint, vat_cents bigint)`,
+    [
+      tx.companyId,
+      documentId,
+      at,
+      tx.userId,
+      JSON.stringify(lines.map((line) => ({ id: line.id, vat_treatment_id: line.treatmentId, rate_bp: line.rateBp, net_cents: line.netCents, vat_cents: line.vatCents }))),
+    ],
+  );
+}
+
+// What VIES said of the supplier of an expense that still awaits a confirmation. Not a change of a person: the version
+// stays, so the form the person has open is not refused for it.
+export async function saveSupplierCheck(tx: CompanyTx, id: string, check: SupplierCheck): Promise<void> {
+  await tx.query(
+    `update app.documents set supplier_check = $3::jsonb
+      where company_id = $1 and id = $2 and direction = 'expense' and status = 'awaiting_confirmation'`,
+    [tx.companyId, id, JSON.stringify(check)],
   );
 }
 

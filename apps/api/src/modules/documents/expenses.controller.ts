@@ -1,4 +1,5 @@
 import {
+  Body,
   type CallHandler,
   Controller,
   type ExecutionContext,
@@ -8,6 +9,7 @@ import {
   Injectable,
   type NestInterceptor,
   Param,
+  Patch,
   PayloadTooLargeException,
   Post,
   type Type,
@@ -16,7 +18,15 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { EXPENSE_FILE_MAX_BYTES, type PendingExpenses, companyParamsSchema } from '@invoicely/shared';
+import {
+  EXPENSE_FILE_MAX_BYTES,
+  type Expense,
+  type PendingExpenses,
+  companyParamsSchema,
+  dismissExpenseProblemSchema,
+  expenseParamsSchema,
+  updateExpenseSchema,
+} from '@invoicely/shared';
 import type { Observable } from 'rxjs';
 import type { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../../common/auth/index.js';
@@ -48,7 +58,7 @@ class ExpenseFileInterceptor extends OneFile {
   }
 }
 
-// The routes uploadExpense and listPendingExpenses of the registry (packages/shared/src/api/expenses.ts). Thin
+// The routes uploadExpense, listPendingExpenses, getExpense, updateExpense and dismissExpenseProblem of the registry (packages/shared/src/api/expenses.ts). Thin
 // handlers; every route needs an access to the company (the guard; else 403).
 @Controller('companies/:companyId/expenses')
 @UseGuards(CompanyAccessGuard)
@@ -76,5 +86,35 @@ export class ExpensesController {
     @Headers('host') host: string,
   ): Promise<PendingExpenses> {
     return this.expenses.pending(user, params.companyId, `http://${host}`);
+  }
+
+  @Get(':expenseId')
+  get(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(expenseParamsSchema)) params: z.infer<typeof expenseParamsSchema>,
+    @Headers('host') host: string,
+  ): Promise<Expense> {
+    return this.expenses.get(user, params.companyId, params.expenseId, `http://${host}`);
+  }
+
+  @Patch(':expenseId')
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(expenseParamsSchema)) params: z.infer<typeof expenseParamsSchema>,
+    @Body(new ZodValidationPipe(updateExpenseSchema)) body: z.infer<typeof updateExpenseSchema>,
+    @Headers('host') host: string,
+  ): Promise<Expense> {
+    return this.expenses.update(user, params.companyId, params.expenseId, body, `http://${host}`);
+  }
+
+  @Post(':expenseId/dismissals')
+  @HttpCode(200)
+  dismiss(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(expenseParamsSchema)) params: z.infer<typeof expenseParamsSchema>,
+    @Body(new ZodValidationPipe(dismissExpenseProblemSchema)) body: z.infer<typeof dismissExpenseProblemSchema>,
+    @Headers('host') host: string,
+  ): Promise<Expense> {
+    return this.expenses.dismiss(user, params.companyId, params.expenseId, body, `http://${host}`);
   }
 }

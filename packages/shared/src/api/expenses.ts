@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { companyParamsSchema, centsSchema, currencySchema, localDateSchema, momentSchema, uuidSchema } from './primitives.ts';
+import { COUNTRY_CODE } from './countries.ts';
+import { companyParamsSchema, centsSchema, currencySchema, localDateSchema, momentSchema, tooLongMessage, uuidSchema, versionSchema } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
 // The expenses of a company (GLOSSARY „Разход“): an uploaded file becomes an expense, the scan fills it, a person
@@ -125,4 +126,143 @@ export const listPendingExpenses = {
   params: companyParamsSchema,
   response: pendingExpensesSchema,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'STORAGE_NOT_CONFIGURED'],
+} as const satisfies ApiRoute;
+
+// --- The drawer of an expense: the form and what is flagged --------------------------------------------------------
+
+export const EXPENSE_NOT_FOUND_MESSAGE = 'Няма такъв разход';
+export const EXPENSE_VERSION_CONFLICT_MESSAGE = 'Разходът е променен от друг. Виж текущите данни и опитай пак.';
+// A document prints at most this many rates or grounds: one line for each treatment of an expense.
+export const EXPENSE_LINES_MAX = 5;
+
+const SEVERITIES = ['error', 'warning'] as const;
+
+// A text of the form: null when empty, else up to `max` signs.
+const textField = (max: number) => z.string().max(max, { error: tooLongMessage(max) }).nullable();
+
+// A line by rate: one for each rate or ground printed in the document, with its base and its VAT in cents of the
+// currency of the document, as printed. Nothing is worked out from them (ADR-0003); null: not typed yet.
+export const expenseLineSchema = z.object({
+  vatTreatmentId: uuidSchema,
+  netCents: centsSchema.nullable(),
+  vatCents: centsSchema.nullable(),
+});
+export type ExpenseLineInput = z.infer<typeof expenseLineSchema>;
+
+// The form of an expense, in its three groups. „Доставчик“: the name, the ЕИК, the VAT number, the country (ISO 3166-1
+// alpha-2) and the IBAN. „Документ“: the kind, the number as printed (a foreign one has letters and dashes), the dates,
+// the description, and of a note the number and the date of its invoice. „Суми“: the currency, the lines by rate and
+// the total printed in the document. The IBAN and the due date are not required: empty, they flag nothing.
+export const expenseFieldsSchema = z.object({
+  supplierName: textField(200),
+  supplierEik: textField(20),
+  supplierVatNumber: textField(20),
+  supplierCountry: z.string().regex(COUNTRY_CODE).nullable(),
+  supplierIban: textField(42),
+  kind: z.enum(EXPENSE_KINDS),
+  number: textField(50),
+  issueDate: localDateSchema.nullable(),
+  taxEventDate: localDateSchema.nullable(),
+  receivedDate: localDateSchema.nullable(),
+  dueDate: localDateSchema.nullable(),
+  description: textField(200),
+  correctedNumber: textField(50),
+  correctedIssueDate: localDateSchema.nullable(),
+  currency: currencySchema,
+  lines: z.array(expenseLineSchema).max(EXPENSE_LINES_MAX),
+  grossCents: centsSchema.nullable(),
+});
+export type ExpenseFieldsInput = z.infer<typeof expenseFieldsSchema>;
+
+// One flagged thing of an expense (GLOSSARY „Бележка“): a note of its scan or a check of the code, shown the same way.
+// `field` is the field it stands under (null: the whole expense): a name of the form, `gross`, `lines`, or
+// `line-<place from 0>-treatment`, `-net`, `-vat`. `fields` are the fields it is fixed at. `options`: the values the
+// scan hesitates between. `rejectOnly`: only a rejection fixes it. `expenseId`: the other expense it is about.
+export const expenseProblemSchema = z.object({
+  id: z.string().min(1),
+  field: z.string().nullable(),
+  severity: z.enum(SEVERITIES),
+  text: z.string().min(1),
+  options: z.array(z.string()).optional(),
+  fields: z.array(z.string()),
+  rejectOnly: z.boolean().optional(),
+  expenseId: uuidSchema.optional(),
+});
+export type ExpenseProblemView = z.infer<typeof expenseProblemSchema>;
+
+// The one line under the group „Доставчик“: what the check of the supplier found (VIES and the counterparties of the
+// company). Null: nothing to say yet.
+export const expenseSupplierCheckSchema = z.object({
+  tone: z.enum(['ok', 'warning', 'muted']),
+  text: z.string().min(1),
+  // The counterparty of the company with the ЕИК or the VAT number of the supplier; null: it is added at the confirmation.
+  counterpartyId: uuidSchema.nullable(),
+});
+
+export const expensePageSchema = z.object({ pageNumber: z.int().min(1), image: expensePageImageSchema });
+
+// An expense as its drawer shows it: the form, the pages of its file as images, and what is flagged, the errors first.
+// While it is being scanned the form is empty and nothing is flagged.
+export const expenseSchema = expenseFieldsSchema.extend({
+  id: uuidSchema,
+  version: versionSchema,
+  status: z.enum(EXPENSE_STATUSES),
+  fileName: z.string(),
+  uploadedAt: momentSchema,
+  pages: z.array(expensePageSchema),
+  problems: z.array(expenseProblemSchema),
+  supplierCheck: expenseSupplierCheckSchema.nullable(),
+});
+export type Expense = z.infer<typeof expenseSchema>;
+
+export const expenseParamsSchema = companyParamsSchema.extend({ expenseId: uuidSchema });
+
+// The body of PATCH /expenses/{expenseId}: the whole form as it is typed, with the `version` the client read.
+export const updateExpenseSchema = expenseFieldsSchema.extend({ version: versionSchema });
+export type UpdateExpense = z.infer<typeof updateExpenseSchema>;
+
+// „Вярно е“ on a warning: the id of the problem, with the `version` the client read.
+export const dismissExpenseProblemSchema = z.object({ version: versionSchema, problemId: z.string().min(1) });
+export type DismissExpenseProblem = z.infer<typeof dismissExpenseProblemSchema>;
+
+// An expense of another company is the same refusal as one that does not exist: 404 NOT_FOUND.
+export const getExpense = {
+  name: 'getExpense',
+  method: 'GET',
+  path: '/companies/{companyId}/expenses/{expenseId}',
+  module: 'documents',
+  access: 'read',
+  idempotencyKey: false,
+  params: expenseParamsSchema,
+  response: expenseSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'STORAGE_NOT_CONFIGURED'],
+} as const satisfies ApiRoute;
+
+// A change of the form of an expense that awaits a confirmation. The sums are kept as typed, never worked out. After a
+// change of the ЕИК, the VAT number or the country of the supplier the check of the supplier runs again.
+export const updateExpense = {
+  name: 'updateExpense',
+  method: 'PATCH',
+  path: '/companies/{companyId}/expenses/{expenseId}',
+  module: 'documents',
+  access: 'write',
+  idempotencyKey: false,
+  params: expenseParamsSchema,
+  body: updateExpenseSchema,
+  response: expenseSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'STORAGE_NOT_CONFIGURED'],
+} as const satisfies ApiRoute;
+
+export const dismissExpenseProblem = {
+  name: 'dismissExpenseProblem',
+  method: 'POST',
+  path: '/companies/{companyId}/expenses/{expenseId}/dismissals',
+  module: 'documents',
+  access: 'write',
+  idempotencyKey: false,
+  params: expenseParamsSchema,
+  body: dismissExpenseProblemSchema,
+  response: expenseSchema,
+  status: 200,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'STORAGE_NOT_CONFIGURED'],
 } as const satisfies ApiRoute;

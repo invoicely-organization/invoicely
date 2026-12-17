@@ -147,6 +147,17 @@ export const documents = app.table(
     replacesDocumentId: uuid('replaces_document_id'),
     // Why a note the company issues is issued; printed on it.
     reason: text('reason'),
+    // Of an expense: what it is for, in a word or two („Ресторант“, „Гориво“); not printed in the document.
+    description: text('description'),
+    // Of an expense: the IBAN of the supplier, when the document prints one.
+    supplierIban: text('supplier_iban'),
+    // Of an expense that is a note: the number and the date of the invoice it is to, as the note prints them.
+    correctedNumber: text('corrected_number'),
+    correctedIssueDate: date('corrected_issue_date', { mode: 'string' }),
+    // Of an expense: what VIES said of its supplier, and for which ЕИК, VAT number and country it was asked.
+    supplierCheck: jsonb('supplier_check'),
+    // Of an expense: the warnings a person marked „Вярно е“, by the id of the problem.
+    dismissedProblems: jsonb('dismissed_problems').notNull().default([]),
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     issuedBy: uuid('issued_by'),
     fieldSources: jsonb('field_sources').notNull().default({}),
@@ -174,6 +185,11 @@ export const documents = app.table(
     foreignKey({ name: 'documents_based_on_document_fk', columns: [t.companyId, t.basedOnDocumentId], foreignColumns: [t.companyId, t.id] }),
     foreignKey({ name: 'documents_replaces_document_fk', columns: [t.companyId, t.replacesDocumentId], foreignColumns: [t.companyId, t.id] }),
     check('documents_direction_check', oneOf(t.direction, DOCUMENT_DIRECTIONS)),
+    // A sale always has its sums; only an expense waits for them (no sum is not a sum of 0,00).
+    check(
+      'documents_sale_sums_check',
+      sql`${sql.identifier(t.direction.name)} <> 'sale' or (${sql.identifier(t.netCents.name)} is not null and ${sql.identifier(t.vatCents.name)} is not null and ${sql.identifier(t.grossCents.name)} is not null)`,
+    ),
     check('documents_kind_check', oneOf(t.kind, DOCUMENT_KINDS)),
     check('documents_status_check', oneOf(t.status, DOCUMENT_STATUSES)),
     check('documents_source_check', oneOf(t.source, DOCUMENT_SOURCES)),
@@ -271,10 +287,13 @@ export const documentVatTotals = app.table(
     vatTreatmentId: uuid('vat_treatment_id').notNull(),
     // The rate of the treatment in basis points; empty for a supply without a rate on the document.
     rateBp: integer('rate_bp'),
-    netCents: cents('net_cents'),
-    vatCents: cents('vat_cents'),
-    netEurCents: cents('net_eur_cents'),
-    vatEurCents: cents('vat_eur_cents'),
+    // A sale always has the four sums (the trigger of the migration keeps that). A line by rate of an expense has its
+    // base and its VAT once a person or the scan gives them, and the sums in euro once it is confirmed: no sum is not
+    // a sum of 0,00.
+    netCents: bigint('net_cents', { mode: 'number' }).default(0),
+    vatCents: bigint('vat_cents', { mode: 'number' }).default(0),
+    netEurCents: bigint('net_eur_cents', { mode: 'number' }).default(0),
+    vatEurCents: bigint('vat_eur_cents', { mode: 'number' }).default(0),
   },
   (t) => [
     unique('document_vat_totals_company_id_document_id_vat_treatment_id_key').on(t.companyId, t.documentId, t.vatTreatmentId),

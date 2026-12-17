@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   COUNTERPARTY_TYPES,
+  type DocumentDirection,
   type NewProduct,
   type NextProductCode,
   PRODUCTS_PAGE_SIZE,
@@ -19,7 +20,7 @@ import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
 import { companiesQueries } from '../companies/index.js';
-import { listSalesTreatments, type SalesTreatmentsFilter } from './documents.queries.js';
+import { listExpenseTreatments, listSalesTreatments, type SalesTreatmentsFilter } from './documents.queries.js';
 import * as repository from './documents.repository.js';
 
 // The texts of 404 and of 409 VERSION_CONFLICT, the ones the mocks of the contract answer with.
@@ -165,11 +166,20 @@ export class DocumentsService {
   // GET /companies/{companyId}/vat-treatments: the treatments a document of this kind may carry on this date
   // for this company, by whether it is registered for VAT that day; the guard checked the access. `startsFor` is the
   // rule of packages/domain for what a new line starts with, so the web asks no rule of its own.
-  async listVatTreatments(user: AuthUser, companyId: string, query: Pick<SalesTreatmentsFilter, 'documentKind' | 'date'>): Promise<{ items: VatTreatment[]; nextCursor: null }> {
+  // With `direction` expense: the five treatments of a line by rate of an expense, the same for every kind; none of
+  // them starts a line of a sale.
+  async listVatTreatments(
+    user: AuthUser,
+    companyId: string,
+    query: Pick<SalesTreatmentsFilter, 'documentKind' | 'date'> & { readonly direction?: DocumentDirection | undefined },
+  ): Promise<{ items: VatTreatment[]; nextCursor: null }> {
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const registration = await companiesQueries.vatRegistration(tx);
       if (registration === null) throw new Error('documents: the company of the transaction is not there');
-      const versions = await listSalesTreatments(tx, { ...query, vatRegistered: isVatRegisteredOn(registration, query.date) });
+      const ofExpense = query.direction === 'expense';
+      const versions = ofExpense
+        ? await listExpenseTreatments(tx, query.date)
+        : await listSalesTreatments(tx, { documentKind: query.documentKind, date: query.date, vatRegistered: isVatRegisteredOn(registration, query.date) });
       return {
         items: versions.map((v) => ({
           id: v.id,
@@ -182,7 +192,7 @@ export class DocumentsService {
           vatCategory: v.vatCategory,
           exemptionReasonCode: v.exemptionReasonCode,
           counterpartyTypes: [...v.counterpartyTypes],
-          startsFor: COUNTERPARTY_TYPES.filter((type) => defaultTreatment(versions, type)?.id === v.id),
+          startsFor: ofExpense ? [] : COUNTERPARTY_TYPES.filter((type) => defaultTreatment(versions, type)?.id === v.id),
         })),
         nextCursor: null,
       };

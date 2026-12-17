@@ -1,28 +1,97 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { type ScanNote, SCAN_FAILED_NOTE, expenseProblems, problemCounts, scanCutNote } from '@invoicely/domain/expense';
 import {
+  type ExpenseAction,
+  type ExpenseChanged,
+  type ExpenseFields,
+  type ExpenseLine,
+  type ExpenseRefusal,
+  type ExpenseSnapshot,
+  type ScanNote,
+  SCAN_FAILED_NOTE,
+  type SupplierCheck,
+  decideExpense,
+  problemCounts,
+  scanCutNote,
+  supplierIdentity,
+  supplierLine,
+  viesQuestion,
+} from '@invoicely/domain/expense';
+import {
+  type DismissExpenseProblem,
+  ERROR_STATUS,
   EXPENSE_FILE_MAX_BYTES,
+  EXPENSE_NOT_FOUND_MESSAGE,
+  EXPENSE_VERSION_CONFLICT_MESSAGE,
+  type Expense,
   FILE_EMPTY_MESSAGE,
   FILE_NOT_UPLOADED_MESSAGE,
   FILE_TOO_LARGE_MESSAGE,
   type PendingExpense,
   type PendingExpenses,
   UNSUPPORTED_FILE_TYPE_MESSAGE,
+  type UpdateExpense,
   type UploadedExpense,
+  VALIDATION_FAILED_MESSAGE,
   expenseFileTypeOf,
 } from '@invoicely/shared';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock, sofiaDate } from '../../common/clock/index.js';
-import { Database, uuidV7 } from '../../common/db/index.js';
+import { type CompanyTx, Database, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { type ExpenseScanData, Jobs, jobLog, safeErrorText } from '../../common/jobs/index.js';
+import { ViesClient } from '../../common/registry/index.js';
 import { companiesQueries } from '../companies/index.js';
-import { FilesService, filesQueries } from '../files/index.js';
+import { counterpartiesQueries } from '../counterparties/index.js';
+import { FilesService, type StoredFilePage, filesQueries } from '../files/index.js';
+import * as documentsQueries from './documents.queries.js';
 import { EXPENSE_SCANNER, type ExpenseScanner, SCAN_MAX_PAGES, type ScanPage, type ScanResult, scanResultSchema } from './expense-scanner.js';
 import * as repository from './expenses.repository.js';
 import { pageImagesOf } from './page-images.js';
+
+function notFound(): AppError {
+  return new AppError({ code: 'NOT_FOUND', status: 404, message: EXPENSE_NOT_FOUND_MESSAGE });
+}
+
+// A refusal of the rule of the expense as the answer of the api.
+function refused(refusal: ExpenseRefusal): AppError {
+  if (refusal.code === 'VALIDATION_FAILED' && refusal.field !== undefined) {
+    const fields = [{ path: refusal.field, code: 'INVALID', message: refusal.message }];
+    return new AppError({ code: 'VALIDATION_FAILED', status: 400, message: VALIDATION_FAILED_MESSAGE, details: { fields } });
+  }
+  return new AppError({ code: refusal.code, status: ERROR_STATUS[refusal.code], message: refusal.message });
+}
+
+// The form of an expense as the rule reads it: the supplier is the one printed in the document.
+function fieldsOf(row: repository.ExpenseRow, lines: readonly ExpenseLine[]): ExpenseFields {
+  return {
+    kind: row.kind,
+    supplierName: row.supplier?.name ?? null,
+    supplierEik: row.supplier?.eik ?? null,
+    supplierVatNumber: row.supplier?.vatNumber ?? null,
+    supplierCountry: row.supplier?.country ?? null,
+    supplierIban: row.supplierIban,
+    number: row.number,
+    issueDate: row.issueDate,
+    taxEventDate: row.taxEventDate,
+    receivedDate: row.receivedDate,
+    dueDate: row.dueDate,
+    description: row.description,
+    correctedNumber: row.correctedNumber,
+    correctedIssueDate: row.correctedIssueDate,
+    currency: row.currency,
+    lines: lines.map((line) => ({ treatmentId: line.treatmentId, netCents: line.netCents, vatCents: line.vatCents })),
+    grossCents: row.grossCents,
+  };
+}
+
+interface ExpenseRead {
+  readonly row: repository.ExpenseRow;
+  readonly snapshot: ExpenseSnapshot;
+  readonly fileName: string;
+  readonly pages: readonly StoredFilePage[];
+}
 
 // A file as it came with an upload: its bytes and the name it has on the machine of the user.
 export interface UploadedFile {
@@ -55,6 +124,7 @@ export class ExpensesService {
     private readonly jobs: Jobs,
     private readonly files: FilesService,
     @Inject(EXPENSE_SCANNER) private readonly scanner: ExpenseScanner,
+    private readonly vies: ViesClient,
   ) {}
 
   // POST /companies/{companyId}/expenses with Idempotency-Key: keeps the file, adds an expense „Сканира се“ and sends
@@ -86,37 +156,184 @@ export class ExpensesService {
 
   // GET /companies/{companyId}/expenses/pending: what is being scanned or awaits a confirmation, from the newest
   // upload down, each with the image of its first page once the job has made it, and how many errors and warnings it
-  // has. The addresses of the images are signed after the transaction: it is a network call.
+  // has: the count of the rule of the expense, the same one its drawer shows. The addresses of the images are signed
+  // after the transaction: it is a network call.
   async pending(user: AuthUser, companyId: string, apiOrigin: string): Promise<PendingExpenses> {
-    const { rows, names, firstPages } = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+    const { rows, snapshots, names, firstPages } = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const rows = await repository.listPendingExpenses(tx);
       const fileIds = [...new Set(rows.map((row) => row.fileId))];
       const files = await filesQueries.list(tx, fileIds);
-      return { rows, names: new Map(files.map((file) => [file.id, file.originalName])), firstPages: await this.files.firstPagesOf(tx, fileIds) };
+      return { rows, snapshots: await this.snapshotsOf(tx, rows), names: new Map(files.map((file) => [file.id, file.originalName])), firstPages: await this.files.firstPagesOf(tx, fileIds) };
     });
     const urls = await this.files.signedUrlsOf(firstPages.map((page) => page.image), apiOrigin);
     const pageOfFile = new Map(firstPages.map((page, at) => [page.fileId, { page, signed: urls[at] }]));
-    const items = rows.map((row): PendingExpense => {
+    const items = rows.map((row, at): PendingExpense => {
       const first = pageOfFile.get(row.fileId);
-      const counts = problemCounts(expenseProblems(row));
+      const snapshot = snapshots[at];
+      const counts = problemCounts(snapshot === undefined ? [] : decideExpense(snapshot, { type: 'problems' }).problems);
       return {
         id: row.id,
-        status: row.status,
+        status: row.status === 'scanning' ? 'scanning' : 'awaiting_confirmation',
         fileName: names.get(row.fileId) ?? '',
         uploadedAt: row.uploadedAt.toISOString(),
         firstPage: first?.signed === undefined ? null : { ...first.signed, width: first.page.width, height: first.page.height },
         kind: row.kind,
-        supplierName: row.supplierName,
+        supplierName: row.supplier?.name ?? null,
         number: row.number,
         issueDate: row.issueDate,
         currency: row.currency,
         grossCents: row.grossCents,
-        // While the scan runs nothing is read yet, so nothing is flagged yet.
-        errorCount: row.status === 'scanning' ? 0 : counts.errors,
-        warningCount: row.status === 'scanning' ? 0 : counts.warnings,
+        errorCount: counts.errors,
+        warningCount: counts.warnings,
       };
     });
     return { items };
+  }
+
+  // GET /companies/{companyId}/expenses/{expenseId}: the form of the expense, the pages of its file as images and what
+  // is flagged. An expense of another company is not there: the same 404 as for one that does not exist.
+  async get(user: AuthUser, companyId: string, id: string, apiOrigin: string): Promise<Expense> {
+    const read = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const row = await repository.findExpense(tx, id);
+      if (row === null) throw notFound();
+      return this.read(tx, row);
+    });
+    return this.view(read, apiOrigin);
+  }
+
+  // PATCH /companies/{companyId}/expenses/{expenseId}: the whole form as it is typed, with the version the client read.
+  // The rule of the expense decides; the sums are kept as typed. After a change of the ЕИК, the VAT number or the
+  // country of the supplier the check of the supplier runs again, after the transaction: VIES is a network call.
+  async update(user: AuthUser, companyId: string, id: string, input: UpdateExpense, apiOrigin: string): Promise<Expense> {
+    const { version, lines, ...rest } = input;
+    const fields: ExpenseFields = { ...rest, lines: lines.map((line) => ({ treatmentId: line.vatTreatmentId, netCents: line.netCents, vatCents: line.vatCents })) };
+    const changed = await this.change(user, companyId, id, version, { type: 'change', fields }, apiOrigin);
+    if (changed.supplierChanged) await this.checkSupplier(user, companyId, id);
+    return this.get(user, companyId, id, apiOrigin);
+  }
+
+  // POST /companies/{companyId}/expenses/{expenseId}/dismissals: „Вярно е“ on a warning. It is kept in the expense, so
+  // the warning does not come back at the next read.
+  async dismiss(user: AuthUser, companyId: string, id: string, input: DismissExpenseProblem, apiOrigin: string): Promise<Expense> {
+    await this.change(user, companyId, id, input.version, { type: 'dismiss', problemId: input.problemId }, apiOrigin);
+    return this.get(user, companyId, id, apiOrigin);
+  }
+
+  // The check of the supplier of an expense (the spec „Проверката на доставчика“): VIES is asked for the ЕИК of a
+  // Bulgarian supplier or the VAT number of one from the EU, outside a transaction, and its answer is kept on the
+  // expense with the numbers it was for. Whether the supplier is a counterparty already is read at every read. Nothing
+  // is written into the counterparties (ADR-0004): a new one is made at the confirmation.
+  async checkSupplier(user: AuthUser, companyId: string, id: string): Promise<void> {
+    const context = { userId: user.id, companyId };
+    const fields = await this.db.withCompanyTx(context, async (tx) => {
+      const row = await repository.findExpense(tx, id);
+      return row === null || row.status !== 'awaiting_confirmation' ? null : fieldsOf(row, []);
+    });
+    if (fields === null) return;
+    const question = viesQuestion(fields);
+    const answer = question === null ? null : question.kind === 'bg-eik' ? await this.vies.lookupBg(question.eik) : await this.vies.lookup(question.vatNumber);
+    const check: SupplierCheck =
+      answer === null ? { status: 'skipped', ...supplierIdentity(fields) } : { status: answer.status, ...supplierIdentity(fields), ...(answer.status === 'found' ? { name: answer.name } : {}) };
+    await this.db.withCompanyTx(context, (tx) => repository.saveSupplierCheck(tx, id, check));
+  }
+
+  // One decision of the rule on the expense `id`, written in one transaction: the row is held, the version is the one
+  // the client read (else 409 with the expense as it is now), the rule decides and its answer is written.
+  private async change(user: AuthUser, companyId: string, id: string, version: number, action: Extract<ExpenseAction, { type: 'change' | 'dismiss' }>, apiOrigin: string): Promise<ExpenseChanged> {
+    const at = this.clock.now();
+    const outcome = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const row = await repository.findExpense(tx, id, true);
+      if (row === null) throw notFound();
+      const read = await this.read(tx, row);
+      if (row.version !== version) return { conflict: read };
+      const answer = decideExpense(read.snapshot, action);
+      if (!answer.ok) throw refused(answer);
+      const saved = await repository.updateExpense(tx, id, version, { ...answer, dropSupplierCheck: answer.supplierChanged }, at);
+      if (!saved) return { conflict: read };
+      if (action.type === 'change') {
+        const lines = answer.fields.lines.map((line, place) => ({
+          ...line,
+          // In the order of the form: the ids of one save rise with the place of the line.
+          id: uuidV7(at.getTime() + place),
+          rateBp: read.snapshot.treatments.find((treatment) => treatment.id === line.treatmentId)?.rateBp ?? null,
+        }));
+        await repository.replaceExpenseLines(tx, id, lines, at);
+      }
+      return { answer };
+    });
+    if ('conflict' in outcome) {
+      throw new AppError({ code: 'VERSION_CONFLICT', status: 409, message: EXPENSE_VERSION_CONFLICT_MESSAGE, details: { current: await this.view(outcome.conflict, apiOrigin) } });
+    }
+    return outcome.answer;
+  }
+
+  // What the rule of the expense looks at, for each of `rows`: its lines by rate, the treatments of an expense in
+  // force today, the own company, the counterparty with the ЕИК or the VAT number of its supplier, and the other
+  // expenses with its supplier and number.
+  private async snapshotsOf(tx: CompanyTx, rows: readonly repository.ExpenseRow[]): Promise<ExpenseSnapshot[]> {
+    if (rows.length === 0) return [];
+    const today = sofiaDate(this.clock.now());
+    const ids = rows.map((row) => row.id);
+    const company = await companiesQueries.issuer(tx);
+    if (company === null) throw new Error('documents: the company of the transaction is not there');
+    const treatments = await documentsQueries.listExpenseTreatments(tx, today);
+    const lines = await repository.findExpenseLines(tx, ids);
+    const duplicates = await repository.findDuplicates(tx, ids);
+    const present = (values: readonly (string | null | undefined)[]): string[] => [...new Set(values.filter((value): value is string => typeof value === 'string' && value !== ''))];
+    const counterparties = await counterpartiesQueries.byIdentifiers(tx, present(rows.map((row) => row.supplier?.eik)), present(rows.map((row) => row.supplier?.vatNumber)));
+    return rows.map((row): ExpenseSnapshot => {
+      const eik = row.supplier?.eik ?? null;
+      const vatNumber = row.supplier?.vatNumber ?? null;
+      const counterparty = counterparties.find((one) => (eik !== null && one.eik === eik) || (vatNumber !== null && one.vatNumber === vatNumber));
+      return {
+        status: row.status,
+        fields: fieldsOf(row, lines.filter((line) => line.documentId === row.id)),
+        scanNotes: row.scanNotes,
+        fieldSources: row.fieldSources,
+        dismissed: row.dismissed,
+        treatments: treatments.map((treatment) => ({ id: treatment.id, code: treatment.code, title: treatment.title, rateBp: treatment.rateBp, requiresProtocol117: treatment.requiresProtocol117 })),
+        company: { name: company.name, eik: company.eik, vatNumber: company.vatNumber },
+        recipient: row.recipient === null ? null : { name: row.recipient.name ?? null, eik: row.recipient.eik ?? null, vatNumber: row.recipient.vatNumber ?? null },
+        supplierCheck: row.supplierCheck,
+        counterparty: counterparty === undefined ? null : { id: counterparty.id, name: counterparty.name },
+        duplicates: duplicates.filter((duplicate) => duplicate.id === row.id).map((duplicate) => ({ id: duplicate.otherId })),
+        today,
+      };
+    });
+  }
+
+  // An expense as it is read in a transaction: its row, what the rule looks at, the name of its file and its pages.
+  private async read(tx: CompanyTx, row: repository.ExpenseRow): Promise<ExpenseRead> {
+    const [snapshot] = await this.snapshotsOf(tx, [row]);
+    if (snapshot === undefined) throw new Error('documents: the expense has no snapshot');
+    const file = await filesQueries.get(tx, row.fileId);
+    return { row, snapshot, fileName: file?.originalName ?? '', pages: await this.files.pagesOf(tx, row.fileId) };
+  }
+
+  // The expense as the contract gives it. The addresses of the images are signed here, outside a transaction.
+  private async view({ row, snapshot, fileName, pages }: ExpenseRead, apiOrigin: string): Promise<Expense> {
+    const urls = await this.files.signedUrlsOf(pages.map((page) => page.image), apiOrigin);
+    const { lines, ...fields } = snapshot.fields;
+    const line = supplierLine(snapshot);
+    return {
+      id: row.id,
+      version: row.version,
+      status: row.status,
+      fileName,
+      uploadedAt: row.uploadedAt.toISOString(),
+      ...fields,
+      lines: lines.map((one) => ({ vatTreatmentId: one.treatmentId, netCents: one.netCents, vatCents: one.vatCents })),
+      pages: pages.flatMap((page, at) => {
+        const signed = urls[at];
+        return signed === undefined ? [] : [{ pageNumber: page.pageNumber, image: { ...signed, width: page.width, height: page.height } }];
+      }),
+      problems: decideExpense(snapshot, { type: 'problems' }).problems.map(({ options, ...problem }) => ({
+        ...problem,
+        fields: [...problem.fields],
+        ...(options === undefined ? {} : { options: [...options] }),
+      })),
+      supplierCheck: row.status === 'scanning' || line === null ? null : { ...line, counterpartyId: snapshot.counterparty?.id ?? null },
+    };
   }
 
   // The job of the queue documents.scan. An attempt that fails is tried again by the settings of the queue; after the
