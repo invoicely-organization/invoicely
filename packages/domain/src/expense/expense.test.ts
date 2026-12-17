@@ -33,6 +33,9 @@ const HOTEL: ExpenseFields = {
   grossCents: 23820,
 };
 
+// „Хотел Рила“ as the company has it among its counterparties.
+const RILA = { id: 'c-1', name: 'Хотел Рила АД', vatNumber: 'BG175074752', registrationNumber: null, country: 'BG' };
+
 function snapshotOf(fields: Partial<ExpenseFields> = {}, rest: Partial<ExpenseSnapshot> = {}): ExpenseSnapshot {
   return {
     status: 'awaiting_confirmation',
@@ -176,11 +179,29 @@ describe('the supplier', () => {
     expect(problemsOf(snapshotOf({}, { supplierCheck: { status: 'not_found', ...asked, eik: '131071587' } }))).toEqual([]);
   });
 
+  test('the VAT number and the country differ from the counterparty with the same ЕИК: a warning at each, with the two values', () => {
+    expect(brief(snapshotOf({}, { counterparty: { ...RILA, vatNumber: null } }))).toEqual([
+      ['warning', 'supplierVatNumber', 'Контрагентът с този ЕИК е записан без ДДС номер, а в документа е BG175074752. Провери го по снимката.'],
+    ]);
+    expect(brief(snapshotOf({ supplierVatNumber: null }, { counterparty: RILA }))).toEqual([
+      ['warning', 'supplierVatNumber', 'Контрагентът с този ЕИК е записан с ДДС номер BG175074752, а в документа няма. Провери го по снимката.'],
+    ]);
+    expect(brief(snapshotOf({}, { counterparty: { ...RILA, country: 'RO' } }))).toEqual([
+      ['warning', 'supplierCountry', 'Контрагентът с този номер е записан с държава Румъния, а в документа е България. Провери я по снимката.'],
+    ]);
+    // A counterparty outside the EU keeps its number as a registration number and has no VAT number to compare.
+    const cloudbase = snapshotOf(
+      { supplierName: 'Cloudbase Inc.', supplierEik: null, supplierVatNumber: 'EU372008134', supplierCountry: 'US', number: 'INV-2026-1187', lines: [{ treatmentId: 't-none', netCents: 24000, vatCents: 0 }], grossCents: 24000 },
+      { counterparty: { id: 'c-2', name: 'Cloudbase Inc.', vatNumber: null, registrationNumber: 'EU372008134', country: 'US' } },
+    );
+    expect(problemsOf(cloudbase)).toEqual([]);
+  });
+
   test('the name differs from the counterparty with the same ЕИК: a warning; the case and the quotes do not count', () => {
-    expect(brief(snapshotOf({}, { counterparty: { id: 'c-1', name: 'Рила Хотелс АД' } }))).toEqual([
+    expect(brief(snapshotOf({}, { counterparty: { ...RILA, name: 'Рила Хотелс АД' } }))).toEqual([
       ['warning', 'supplierName', 'Контрагентът с този номер е записан като „Рила Хотелс АД“. Провери името по снимката.'],
     ]);
-    expect(problemsOf(snapshotOf({}, { counterparty: { id: 'c-1', name: '"ХОТЕЛ РИЛА" АД' } }))).toEqual([]);
+    expect(problemsOf(snapshotOf({}, { counterparty: { ...RILA, name: '"ХОТЕЛ РИЛА" АД' } }))).toEqual([]);
   });
 
   test('the line under the group: found and new, found and already a counterparty, outside the EU, VIES silent', () => {
@@ -188,7 +209,7 @@ describe('the supplier', () => {
     expect(supplierLine(snapshotOf({}, { supplierCheck: { status: 'found', ...asked, name: 'ХОТЕЛ РИЛА АД' } }))).toEqual({
       tone: 'ok', text: 'Намерен във VIES: ХОТЕЛ РИЛА АД. Ще се добави като контрагент при потвърждението.',
     });
-    expect(supplierLine(snapshotOf({}, { supplierCheck: { status: 'found', ...asked, name: null }, counterparty: { id: 'c-1', name: 'Хотел Рила АД' } }))).toEqual({
+    expect(supplierLine(snapshotOf({}, { supplierCheck: { status: 'found', ...asked, name: null }, counterparty: { ...RILA, name: 'Хотел Рила АД' } }))).toEqual({
       tone: 'ok', text: 'Намерен във VIES. Вече е контрагент: „Хотел Рила АД“.',
     });
     expect(supplierLine(snapshotOf(CLOUDBASE, { supplierCheck: { status: 'skipped', eik: null, vatNumber: null, country: 'US' } }))).toEqual({
@@ -342,7 +363,7 @@ describe('the confirmation', () => {
   });
 
   test('a supplier that is a counterparty already is linked to it, and none is made; nothing read of the recipient: the own company', () => {
-    const answer = confirm(snapshotOf({}, { counterparty: { id: 'c-1', name: 'Хотел Рила АД' } }));
+    const answer = confirm(snapshotOf({}, { counterparty: { ...RILA, name: 'Хотел Рила АД' } }));
     expect(answer).toMatchObject({ ok: true, counterpartyId: 'c-1', recipient: { name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: 'BG206450255' } });
   });
 

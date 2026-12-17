@@ -1,4 +1,4 @@
-import { EURO, EXPENSE_REJECT_REASONS, EXPENSE_REJECT_TEXT_MAX, EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE, EXPENSE_TEXT_MAX, type ExpenseKind, type ExpenseRejectReason, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isLocalDate, isValidEik, vatPrefixOf } from '@invoicely/shared';
+import { EU_COUNTRIES, EURO, EXPENSE_REJECT_REASONS, EXPENSE_REJECT_TEXT_MAX, EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE, EXPENSE_TEXT_MAX, type ExpenseKind, type ExpenseRejectReason, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isLocalDate, isValidEik, vatPrefixOf } from '@invoicely/shared';
 import type { PublishedRate } from '../fx/index.ts';
 import { eurCentsOf, formatCents, formatRateBp, sumCents, vatCentsOf } from '../money/index.ts';
 
@@ -138,8 +138,9 @@ export interface ExpenseSnapshot {
   // The recipient printed in the document, as the scan read it; null when nothing was read.
   readonly recipient: ExpenseParty | null;
   readonly supplierCheck: SupplierCheck | null;
-  // The counterparty of the company with the ЕИК or the VAT number of the supplier.
-  readonly counterparty: { readonly id: string; readonly name: string } | null;
+  // The counterparty of the company with the ЕИК or the VAT number of the supplier, as the company has it. One outside
+  // the EU keeps its number as a registration number and has no VAT number.
+  readonly counterparty: { readonly id: string; readonly name: string; readonly vatNumber: string | null; readonly registrationNumber: string | null; readonly country: string } | null;
   // The other expenses of the company with the same supplier and number, not rejected.
   readonly duplicates: readonly { readonly id: string }[];
   // The rate of the ECB of the currency of the expense for the date of its tax event, and without one for its date of
@@ -547,8 +548,25 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
       fields: ['supplierName', ...SUPPLIER_IDENTITY],
     });
   }
+  // The VAT number and the country of the document against the ones the counterparty is kept with. A counterparty kept
+  // by a registration number (one outside the EU) has no VAT number to compare.
+  if (counterparty !== null && counterparty.registrationNumber === null && vat !== counterparty.vatNumber) {
+    const kept = counterparty.vatNumber === null ? 'без ДДС номер' : `с ДДС номер ${counterparty.vatNumber}`;
+    flag('counterparty-vat', 'supplierVatNumber', 'warning', `Контрагентът с този ЕИК е записан ${kept}, а в документа ${vat === null ? 'няма' : `е ${vat}`}. Провери го по снимката.`, {
+      fields: SUPPLIER_IDENTITY,
+    });
+  }
+  const country = clean(fields.supplierCountry);
+  if (counterparty !== null && country !== null && country !== counterparty.country) {
+    flag('counterparty-country', 'supplierCountry', 'warning', `Контрагентът с този номер е записан с държава ${countryText(counterparty.country)}, а в документа е ${countryText(country)}. Провери я по снимката.`, {
+      fields: SUPPLIER_IDENTITY,
+    });
+  }
   return out;
 }
+
+// A country as a person reads it: a member state of the EU by its name, another one by its code.
+const countryText = (code: string): string => EU_COUNTRIES.find((country) => country.code === code)?.name ?? code;
 
 // A name as it is compared: the case, the quotes and the spaces do not count.
 function nameKey(name: string): string {
@@ -853,7 +871,9 @@ export interface ScannedExpense {
   readonly fieldSources: Readonly<Record<string, FieldSource>>;
   // The recipient printed in the document; null when nothing of it was read.
   readonly recipient: ExpenseParty | null;
-  // The address of the supplier as printed: the form has no field for it, the counterparty made at the confirmation does.
+  // The address of the supplier as printed, on one line: kept in the snapshot of the supplier. The form has no field
+  // for it, and a counterparty keeps its address in parts (street, number, city), so a new counterparty gets none:
+  // one line is not split by guesswork.
   readonly supplierAddress: string | null;
 }
 
