@@ -47,12 +47,13 @@ interface SalesDocumentPanelProps {
 // view, of every document: what it is, its state, the dates, how it is paid, the counterparty, the lines and the sums,
 // as far as a draft has them; nothing is changed in it. Of an issued one also „Платена“ or „Неплатена“, the downloads,
 // „Покажи документа“ (its sheet, as the counterparty gets it), „КИ“ and „ДИ“ (an invoice), „Фактура по нея“ (a
-// proforma) and „Анулирай“ with its reason; of a void one when and by whom it was made void and „Нов документ на
-// негово място“. A void number that fills a gap is a document too: its issuer, a sentence that says what it is, its
-// PDF and its sheet; it has no protocol, no „Редактирай“ and no document in its place. Above, what the document is
+// proforma) and „Анулирай“ with its reason; of a void one when and by whom it was made void and its downloads. A void
+// number that fills a gap is a document too: its issuer, a sentence that says what it is, its PDF and its sheet; it
+// has no protocol, no „Редактирай“ and no document in its place. Above, what the document is
 // tied to; under the sums „Свързани“: the documents tied to it, each opened from there. „Редактирай“ beside
 // „Затвори“ (`editOf`): a draft opens in its form; an issued document is made void, with its reason, and the new draft
-// made in its place opens in its form; a void one gets its new document. With `editing` this is the form of a draft
+// made in its place opens in its form; a void one gets its new document, and this is its only button for it, not while
+// a document made in its place stands (that one is under „Свързани“). With `editing` this is the form of a draft
 // (draft-form.tsx), which the screen gives its whole width: every new draft opens there, and „Издай“ and „Изтрий“ are
 // only there. A document of another company and one that does not exist are the same answer of the api.
 export function SalesDocumentPanel(props: SalesDocumentPanelProps) {
@@ -191,7 +192,7 @@ function Summary({ companyId, document, onClose, onOpen, onEdit }: SummaryProps)
   const paid = state === 'paid';
   const edit = editOf(document);
 
-  // „КИ“, „ДИ“, „Фактура по нея“, „Нов документ на негово място“: the draft is made at once and opens in its form.
+  // „КИ“, „ДИ“, „Фактура по нея“, the new document in the place of a void one: the draft is made at once and opens in its form.
   async function make(what: DraftFrom): Promise<void> {
     const key = keys.current.get(what) ?? crypto.randomUUID();
     keys.current.set(what, key);
@@ -288,12 +289,6 @@ function Summary({ companyId, document, onClose, onOpen, onEdit }: SummaryProps)
       {document.status === 'void' && (
         <div className="flex flex-wrap gap-2">
           <DocumentDownloads companyId={companyId} document={document} />
-          {/* Not while a document made in its place stands: that one is under „Свързани“. */}
-          {document.replaceable && (
-            <Button size="sm" variant="outline" disabled={making} aria-busy={making} onClick={() => void make('replacement')}>
-              {t('sales.action.replacement')}
-            </Button>
-          )}
         </div>
       )}
       {(issued || draft) && (

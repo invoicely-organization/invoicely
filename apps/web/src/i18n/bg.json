@@ -484,7 +484,6 @@
   "sales.action.debitNoteLabel": "Дебитно известие към фактурата",
   "sales.action.failed": "Черновата не се създаде. Опитай пак",
   "sales.action.invoiceByProforma": "Фактура по нея",
-  "sales.action.replacement": "Нов документ на негово място",
   "sales.action.void": "Анулирай",
   "sales.clearSearch": "Изчисти търсенето",
   "sales.column.counterparty": "Контрагент",

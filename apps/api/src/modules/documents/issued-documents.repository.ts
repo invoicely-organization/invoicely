@@ -436,7 +436,8 @@ export async function findDocumentsPointingTo(tx: ReadTx, id: string): Promise<(
 }
 
 // The void invoice that fills a gap of the sequence (ADR-0001): its number and its reason, no counterparty, no lines
-// and no sums. It was never issued, so it has no snapshots and no archive copy of a PDF.
+// and no sums. It was never issued, so it has no archive copy of a PDF and no snapshot of a counterparty; it keeps the
+// snapshot of its issuer, the company as it is at „Анулирай номера“.
 export interface VoidedNumberFields {
   readonly id: string;
   readonly kind: DocumentKind;
@@ -444,6 +445,7 @@ export interface VoidedNumberFields {
   readonly number: string;
   readonly issueDate: string;
   readonly voidReason: string;
+  readonly issuerSnapshot: unknown;
   readonly at: Date;
 }
 
@@ -452,9 +454,10 @@ export async function insertVoidedNumber(tx: CompanyTx, document: VoidedNumberFi
     `insert into app.documents
        (id, created_at, created_by, updated_at, company_id, direction, kind, doc_type_code, status, source,
         totals_source, issue_date, tax_event_date, net_cents, vat_cents, gross_cents, net_eur_cents, vat_eur_cents,
-        gross_eur_cents, number, void_reason, voided_at, voided_by)
-     values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, 'void', 'issued', 'lines', $7, $7, 0, 0, 0, 0, 0, 0, $8, $9, $2, $3)`,
-    [document.id, document.at, tx.userId, tx.companyId, document.kind, document.docTypeCode, document.issueDate, document.number, document.voidReason],
+        gross_eur_cents, number, void_reason, voided_at, voided_by, issuer_snapshot)
+     values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, 'void', 'issued', 'lines', $7, $7, 0, 0, 0, 0, 0, 0, $8, $9, $2, $3,
+             $10::jsonb)`,
+    [document.id, document.at, tx.userId, tx.companyId, document.kind, document.docTypeCode, document.issueDate, document.number, document.voidReason, JSON.stringify(document.issuerSnapshot)],
   );
 }
 
