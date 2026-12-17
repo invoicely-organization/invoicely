@@ -172,9 +172,11 @@ function Awaiting({ companyId, expense, onOpen, onClose }: { readonly companyId:
   const cache = useQueryClient();
   const form = useExpenseForm(companyId, expense, () => void refreshPendingExpenses(cache, companyId));
   const treatments = useExpenseTreatments(companyId, todaySofia());
-  const block = confirmBlock(form.saved);
   const { id } = expense;
   const { moveTo } = form.saved;
+  const stopped = confirmBlock(form.saved);
+  // Only a rejection is left, unless the expense can go to the company its document names.
+  const block = stopped === t('expenses.drawer.rejectOnly') && moveTo !== null ? t('expenses.drawer.rejectOrMove') : stopped;
   const leave = (said: string) => {
     toast.success(said);
     onClose();
