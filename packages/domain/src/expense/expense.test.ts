@@ -600,12 +600,12 @@ describe('the result of a scan', () => {
     expect(Object.keys(answer).sort()).toEqual(['compared', 'fieldSources', 'ok', 'others', 'scanNotes']);
     expect(answer.others).toEqual([]);
     expect(answer.scanNotes).toEqual([
-      { field: 'number', severity: 'warning', text: 'Новото сканиране прочете „0000004517“, а разходът е потвърден с „0000004512“. Избери едната.', options: ['0000004512', '0000004517'], values: ['0000004512', '0000004517'] },
-      { field: 'dueDate', severity: 'warning', text: 'Новото сканиране прочете „24.12.2026“, а в потвърдения разход полето е празно. Избери стойността или остави полето празно.', options: ['24.12.2026'], values: ['2026-12-24'] },
-      { field: 'gross', severity: 'warning', text: 'Новото сканиране прочете „239,40 €“, а разходът е потвърден с „238,20 €“. Избери едната.', options: ['238,20 €', '239,40 €'], values: ['23820', '23940'] },
+      { field: 'number', severity: 'warning', text: 'Новото сканиране прочете „0000004517“, а в разхода е „0000004512“. Избери едната.', options: ['0000004512', '0000004517'], values: ['0000004512', '0000004517'] },
+      { field: 'dueDate', severity: 'warning', text: 'Новото сканиране прочете „24.12.2026“, а в разхода полето е празно. Избери стойността или остави полето празно.', options: ['24.12.2026'], values: ['2026-12-24'] },
+      { field: 'gross', severity: 'warning', text: 'Новото сканиране прочете „239,40 €“, а в разхода е „238,20 €“. Избери едната.', options: ['238,20 €', '239,40 €'], values: ['23820', '23940'] },
       // The lines are compared by their rate, wherever the scan lists them: the dinner at 20% is the second line of the expense.
-      { field: 'line-1-net', severity: 'warning', text: 'Новото сканиране прочете „36,00 €“, а разходът е потвърден с „35,00 €“. Избери едната.', options: ['35,00 €', '36,00 €'], values: ['3500', '3600'] },
-      { field: 'line-1-vat', severity: 'warning', text: 'Новото сканиране прочете „7,20 €“, а разходът е потвърден с „7,00 €“. Избери едната.', options: ['7,00 €', '7,20 €'], values: ['700', '720'] },
+      { field: 'line-1-net', severity: 'warning', text: 'Новото сканиране прочете „36,00 €“, а в разхода е „35,00 €“. Избери едната.', options: ['35,00 €', '36,00 €'], values: ['3500', '3600'] },
+      { field: 'line-1-vat', severity: 'warning', text: 'Новото сканиране прочете „7,20 €“, а в разхода е „7,00 €“. Избери едната.', options: ['7,00 €', '7,20 €'], values: ['700', '720'] },
     ]);
     // What the scan read now is kept next to the field; that a person had changed it stays said.
     expect(answer.fieldSources['number']).toEqual({ scanned: '0000004517', changed: true, box: { page: 1, x: 900, y: 100, width: 200, height: 30 } });
@@ -618,6 +618,17 @@ describe('the result of a scan', () => {
     expect(taken.ok && taken.scanNotes.map((note) => note.field)).toEqual(['number', 'dueDate', 'line-1-net', 'line-1-vat']);
   });
 
+  test('„Сканирай наново“ after „Поправи“: an expense that was confirmed and awaits again is not overwritten either, only compared', () => {
+    const corrected = snapshotOf({ number: '0000004519' }, { everConfirmed: true });
+    expect(decideExpense(corrected, { type: 'rescan' })).toEqual({ ok: true, status: 'scanning', compare: true });
+    const answer = decideExpense({ ...corrected, status: 'scanning', comparing: true }, { type: 'scanResult', documents: [HOTEL_SCAN], pageCount: 1, scannedPages: 1, ownPages: [1], takenPages: [] });
+    if (!answer.ok || !('compared' in answer)) throw new Error('not a comparison');
+    // The number a person typed after „Поправи“ stays; what the scan read is offered next to it.
+    expect(answer.scanNotes).toEqual([
+      { field: 'number', severity: 'warning', text: 'Новото сканиране прочете „0000004512“, а в разхода е „0000004519“. Избери едната.', options: ['0000004519', '0000004512'], values: ['0000004519', '0000004512'] },
+    ]);
+  });
+
   test('a scan again of a confirmed expense that reads the same flags nothing; one that reads other rates says them as a whole, and one that does not read a field says so', () => {
     const comparing = snapshotOf({}, { status: 'scanning', everConfirmed: true, comparing: true });
     const compare = (document: ScannedDocument) => {
@@ -627,8 +638,8 @@ describe('the result of a scan', () => {
     };
     expect(compare(HOTEL_SCAN)).toEqual([]);
     expect(compare({ ...HOTEL_SCAN, description: NONE, rateLines: [{ treatment: read('expense_standard_20'), netCents: read(19850), vatCents: read(3970) }] })).toEqual([
-      { field: 'description', severity: 'warning', text: 'Новото сканиране не прочете това поле, а разходът е потвърден с „Хотел“. Провери го по снимката.' },
-      { field: 'lines', severity: 'warning', text: 'Новото сканиране прочете други редове по ставка (20%: основа 198,50 €, ДДС 39,70 €). Редовете на потвърдения разход не са сменени: сравни ги със снимката.' },
+      { field: 'description', severity: 'warning', text: 'Новото сканиране не прочете това поле, а в разхода е „Хотел“. Провери го по снимката.' },
+      { field: 'lines', severity: 'warning', text: 'Новото сканиране прочете други редове по ставка (20%: основа 198,50 €, ДДС 39,70 €). Редовете на разхода не са сменени: сравни ги със снимката.' },
     ]);
   });
 

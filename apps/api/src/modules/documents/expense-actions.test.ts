@@ -378,7 +378,7 @@ describe.runIf(HAS_DATABASE)('what a person does with an expense besides confirm
       ['warning', 'line-1-net', ['35,00 €', '36,00 €'], ['3500', '3600']],
       ['warning', 'line-1-vat', ['7,00 €', '7,20 €'], ['700', '720']],
     ]);
-    expect(waiting.problems[0]?.text).toBe(`Новото сканиране прочете „0000009999“, а разходът е потвърден с „${number}“. Избери едната.`);
+    expect(waiting.problems[0]?.text).toBe(`Новото сканиране прочете „0000009999“, а в разхода е „${number}“. Избери едната.`);
 
     // The person takes the new number: its warning goes, the others wait. The old total is kept with „Вярно е“.
     const picked = await expenses.update(YOAN, futureX, sure.id, { ...formOf(waiting), number: '0000009999' }, ORIGIN);

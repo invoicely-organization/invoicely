@@ -122,7 +122,8 @@ export interface ExpenseSnapshot {
   readonly status: ExpenseStatus;
   // It was confirmed at some time: such an expense is never deleted or moved to another company.
   readonly everConfirmed: boolean;
-  // Of an expense being scanned: it was confirmed when „Сканирай наново“ was asked, so the scan replaces nothing of it.
+  // Of an expense being scanned: it was confirmed at some time when „Сканирай наново“ was asked, so the scan replaces
+  // nothing of it.
   readonly comparing: boolean;
   readonly fields: ExpenseFields;
   readonly scanNotes: readonly ScanNote[];
@@ -159,7 +160,8 @@ export type ExpenseAction =
   | { readonly type: 'confirm' }
   /**
    * „Сканирай наново“: the expense is scanned again. The new scan takes the place of the values of one that awaits a
-   * confirmation; of a confirmed one it replaces nothing, and only what it read otherwise is flagged.
+   * confirmation and was never confirmed; of one that was confirmed at some time it replaces nothing, and only what it
+   * read otherwise is flagged.
    */
   | { readonly type: 'rescan' }
   /** „Отхвърли“, with the reason; the text is of the reason `other`. */
@@ -251,7 +253,7 @@ export interface ExpenseScanned {
   readonly expenses: readonly (ScannedExpense & { readonly netCents: number | null; readonly vatCents: number | null })[];
 }
 
-// What the result of a scan again of a confirmed expense writes: none of its values. It awaits a confirmation as it
+// What the result of a scan again of an expense that was confirmed at some time writes: none of its values. It awaits a confirmation as it
 // was, and each field the new scan read otherwise carries a warning with the two values to choose from: `scanNotes`
 // are those warnings and nothing else. `others`: a new expense for each other document of the file.
 export interface ExpenseCompared {
@@ -262,7 +264,8 @@ export interface ExpenseCompared {
   readonly others: ExpenseScanned['expenses'];
 }
 
-// „Сканирай наново“ is taken: the expense is being scanned. `compare`: it was confirmed, so the scan replaces nothing.
+// „Сканирай наново“ is taken: the expense is being scanned. `compare`: it was confirmed at some time, so the scan
+// replaces nothing.
 export interface ExpenseRescanned {
   readonly ok: true;
   readonly status: 'scanning';
@@ -693,8 +696,9 @@ export function decideExpense(
       return confirm(snapshot);
     case 'rescan':
       if (snapshot.status !== 'awaiting_confirmation' && snapshot.status !== 'confirmed') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_RESCAN_NOT_AWAITING_MESSAGE };
-      // Nothing of a confirmed expense is replaced by a scan: only what the scan read otherwise is flagged.
-      return { ok: true, status: 'scanning', compare: snapshot.status === 'confirmed' };
+      // Nothing of an expense that was confirmed at some time is replaced by a scan, also after „Поправи“: only what
+      // the scan read otherwise is flagged.
+      return { ok: true, status: 'scanning', compare: snapshot.status === 'confirmed' || snapshot.everConfirmed };
     case 'scanResult': {
       if (snapshot.status !== 'scanning') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_NOT_SCANNED_MESSAGE };
       // A file longer than the scan reads: every expense of it says how much was scanned.
@@ -1037,7 +1041,7 @@ export function scannedExpenses(snapshot: ExpenseSnapshot, input: ScanResultInpu
 const KIND_NAMES: Readonly<Record<ExpenseKind, string>> = { invoice: 'Фактура', credit_note: 'Кредитно известие', debit_note: 'Дебитно известие' };
 const DATE_FIELDS: readonly string[] = ['issueDate', 'taxEventDate', 'dueDate', 'correctedIssueDate'];
 
-// What a scan again of a confirmed expense read otherwise than the expense holds: for each such field a warning with
+// What a scan again of an expense that was confirmed at some time read otherwise than the expense holds: for each such field a warning with
 // the two values to choose from, and what the scan read of it now, kept next to the field. Nothing of the expense is
 // replaced. The day it was received is not read by a scan. Lines by rate of other rates than the ones the expense has
 // are said as a whole: there is no one value to choose.
@@ -1054,11 +1058,11 @@ function differencesOf(snapshot: ExpenseSnapshot, read: ScannedExpense): Pick<Ex
     const old = before === null ? null : show(before, now);
     const fresh = after === null ? null : show(after, read.fields);
     if (fresh === null) {
-      scanNotes.push({ field, severity: 'warning', text: `Новото сканиране не прочете това поле, а разходът е потвърден с „${old ?? ''}“. Провери го по снимката.` });
+      scanNotes.push({ field, severity: 'warning', text: `Новото сканиране не прочете това поле, а в разхода е „${old ?? ''}“. Провери го по снимката.` });
     } else if (old === null || before === null) {
-      scanNotes.push({ field, severity: 'warning', text: `Новото сканиране прочете „${fresh}“, а в потвърдения разход полето е празно. Избери стойността или остави полето празно.`, options: [fresh], values: [after ?? ''] });
+      scanNotes.push({ field, severity: 'warning', text: `Новото сканиране прочете „${fresh}“, а в разхода полето е празно. Избери стойността или остави полето празно.`, options: [fresh], values: [after ?? ''] });
     } else {
-      scanNotes.push({ field, severity: 'warning', text: `Новото сканиране прочете „${fresh}“, а разходът е потвърден с „${old}“. Избери едната.`, options: [old, fresh], values: [before, after ?? ''] });
+      scanNotes.push({ field, severity: 'warning', text: `Новото сканиране прочете „${fresh}“, а в разхода е „${old}“. Избери едната.`, options: [old, fresh], values: [before, after ?? ''] });
     }
   };
   const asIs = (value: string): string => value;
@@ -1087,7 +1091,7 @@ function differencesOf(snapshot: ExpenseSnapshot, read: ScannedExpense): Pick<Ex
     scanNotes.push({
       field: 'lines',
       severity: 'warning',
-      text: `Новото сканиране прочете други редове по ставка${lines.length === 0 ? ': нито един' : ` (${lines.join('; ')})`}. Редовете на потвърдения разход не са сменени: сравни ги със снимката.`,
+      text: `Новото сканиране прочете други редове по ставка${lines.length === 0 ? ': нито един' : ` (${lines.join('; ')})`}. Редовете на разхода не са сменени: сравни ги със снимката.`,
     });
   }
   return { scanNotes, fieldSources };
