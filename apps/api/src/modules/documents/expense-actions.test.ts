@@ -404,6 +404,46 @@ describe.runIf(HAS_DATABASE)('what a person does with an expense besides confirm
     expect(await refusalOf(expenses.rescan(YOAN, futureX, sure.id, { version: rejected.version }, ORIGIN))).toMatchObject({ code: 'EXPENSE_NOT_AWAITING_CONFIRMATION' });
   });
 
+  test('the AI changes only an expense that is being scanned or awaits a confirmation: the sums by rate of a sale and a confirmed expense are out of its reach, in the database', async () => {
+    const sure = await confirmed();
+    // A draft of a sale of the company with one sum by rate: 100,00 + 20,00.
+    const sale = randomUUID();
+    await owner.query(
+      `insert into app.documents (id, created_at, created_by, updated_at, company_id, direction, kind, status, source, totals_source, number, net_cents, vat_cents, gross_cents)
+       values ($1, now(), $2, now(), $3, 'sale', 'invoice', 'draft', 'issued', 'lines', '9999999990', 10000, 2000, 12000)`,
+      [sale, YOAN.id, futureX],
+    );
+    await owner.query(
+      `insert into app.document_vat_totals (id, created_at, created_by, company_id, document_id, vat_treatment_id, rate_bp, net_cents, vat_cents, net_eur_cents, vat_eur_cents)
+       select $1, now(), $2, $3, $4, vat_treatment_id, 2000, 10000, 2000, 10000, 2000 from app.document_vat_totals where document_id = $5 limit 1`,
+      [randomUUID(), YOAN.id, futureX, sale, sure.id],
+    );
+    const sums = async (id: string) => (await owner.query('select net_cents::int as net from app.document_vat_totals where document_id = $1 order by id', [id])).rows.map((row: { net: number }) => row.net);
+    const before = { sale: await sums(sale), sure: await sums(sure.id) };
+
+    await api.query('begin');
+    await api.query("select set_config('app.user_id', '', true), set_config('app.company_id', $1, true), set_config('app.actor_kind', 'ai', true)", [futureX]);
+    for (const id of [sale, sure.id]) {
+      expect((await api.query('select 1 from app.document_vat_totals where document_id = $1', [id])).rowCount).toBe(0);
+      expect((await api.query('update app.document_vat_totals set net_cents = 1 where document_id = $1', [id])).rowCount).toBe(0);
+      expect((await api.query('delete from app.document_vat_totals where document_id = $1', [id])).rowCount).toBe(0);
+    }
+    // The confirmed expense itself is not changed by the AI either.
+    expect((await api.query("update app.documents set description = 'AI' where id = $1", [sure.id])).rowCount).toBe(0);
+    await api.query('savepoint before_insert');
+    const insert = api.query(
+      `insert into app.document_vat_totals (id, created_at, created_by, company_id, document_id, vat_treatment_id, rate_bp, net_cents, vat_cents, net_eur_cents, vat_eur_cents)
+       select $1, now(), $2, $3, $4, id, 900, 1, 1, 1, 1 from app.vat_treatments where code = 'expense_reduced_9' limit 1`,
+      [randomUUID(), YOAN.id, futureX, sale],
+    );
+    await expect(insert).rejects.toThrow('row-level security');
+    await api.query('rollback');
+    expect({ sale: await sums(sale), sure: await sums(sure.id) }).toEqual(before);
+    expect((await get(sure.id)).description).toBe(sure.description);
+    await owner.query('delete from app.document_vat_totals where document_id = $1', [sale]);
+    await owner.query('delete from app.documents where id = $1', [sale]);
+  });
+
   test('an expense that was never confirmed is deleted, and its file with the images of its pages goes with it, unless another expense is of the same file', async () => {
     const rowsBefore = await filesOf(futureX);
     const pathsBefore = stored(futureX);

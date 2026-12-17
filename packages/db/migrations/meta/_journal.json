@@ -127,6 +127,13 @@
       "when": 1797474723745,
       "tag": "0017_expense_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797476648461,
+      "tag": "0018_ai_only_open_expenses",
+      "breakpoints": true
     }
   ]
 }
