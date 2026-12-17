@@ -8,7 +8,7 @@ import { formatCents } from '@invoicely/domain/money';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { ClaudeScanner } from './claude-scanner.ts';
 import { type FakeMessagesApi, startFakeMessagesApi } from './messages-api.fake.ts';
-import { SAMPLES_DIR, SAMPLE_COMPANY, type SampleFile, rateLinesOf, readSamples } from './sample-files.ts';
+import { FUTUREX_SAMPLES_DIR, SAMPLES_DIR, SAMPLE_COMPANY, type SampleFile, rateLinesOf, readSamples } from './sample-files.ts';
 import { SamplesScanner } from './samples-scanner.ts';
 import { accuracyReport, compareScan, measureAccuracy } from './scan-accuracy.ts';
 import { WIRE_TREATMENTS } from './scan-wire.ts';
@@ -103,6 +103,17 @@ describe('the accuracy of the scan on the sample files', () => {
     const bytes = readFileSync(join(SAMPLES_DIR, 'kasov-bon.png'));
     const receipt = await new SamplesScanner().scan({ pages: [], pageCount: 1, company: SAMPLE_COMPANY, file: { sha256: createHash('sha256').update(bytes).digest('hex') } });
     expect(receipt.documents.map((document) => [document.notInvoice, document.kind.value])).toEqual([['касова бележка', null]]);
+  });
+
+  test('the scanner of local work knows the documents of „Фючър Екс“ too, with the recipient each names', async () => {
+    const of = async (file: string) => {
+      const sha256 = createHash('sha256').update(readFileSync(join(FUTUREX_SAMPLES_DIR, file))).digest('hex');
+      const [document] = (await new SamplesScanner().scan({ pages: [], pageCount: 1, company: SAMPLE_COMPANY, file: { sha256 } })).documents;
+      return [document?.supplier.name.value, document?.recipient.eik.value, document?.currency.value, document?.grossCents.value, document?.rateLines.map((line) => line.treatment.value)];
+    };
+    expect(await of('Hotel-Rila-2291.pdf')).toEqual(['Хотел Рила АД', '206123451', 'EUR', 23820, ['expense_reduced_9', 'expense_standard_20']]);
+    expect(await of('Cloudbase-INV-2026-1187.pdf')).toEqual(['Cloudbase Inc.', '206123451', 'USD', 24000, ['expense_reverse_charge']]);
+    expect(await of('Office-Market-0000910034.pdf')).toEqual(['Офис Маркет ООД', '205987658', 'EUR', 4800, ['expense_standard_20']]);
   });
 
   test('the scanner of local work gives the place of a field as a scan would: in pixels of the image of its page', async () => {
