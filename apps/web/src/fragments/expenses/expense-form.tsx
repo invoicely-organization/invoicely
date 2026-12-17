@@ -263,7 +263,7 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
           </Field>
           {text('supplierIban')}
         </div>
-        {saved.supplierCheck !== null && (
+        {!readOnly && saved.supplierCheck !== null && (
           <p role="status" className={cn('text-xs', saved.supplierCheck.tone === 'warning' ? 'text-foreground' : 'text-muted-foreground')}>
             {t('expenses.drawer.supplierCheck', { text: saved.supplierCheck.text })}
           </p>
