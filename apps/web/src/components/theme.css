@@ -237,6 +237,10 @@
   /* The padding of a card (p-card) and the space between cards (gap-stack). */
   --spacing-card: 1.375rem;
   --spacing-stack: 0.875rem;
+  /* The strip at the bottom of an iPhone the home indicator stands in: a bar at the bottom of a screen that covers the
+     whole of it (the camera) keeps clear of it with `mb-safe-bottom` or `pb-safe-bottom`. 0 where there is none; it needs
+     `viewport-fit=cover` in index.html. */
+  --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* A row that scrolls sideways without showing a scrollbar (the tabs of Segmented; the prototype's .tabs). */

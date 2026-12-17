@@ -154,7 +154,8 @@ export function CameraScreen({ onClose, onSend, onChoosePhoto }: CameraScreenPro
                   {state === 'starting' ? t('expenses.camera.starting') : pages.length === 0 ? t('expenses.camera.frame') : t('expenses.camera.pagesShot', { n: pages.length })}
                 </p>
               </div>
-              <div className="flex items-center justify-between gap-3 py-2">
+              {/* The bar stays clear of the home indicator of an iPhone. */}
+              <div className="mb-safe-bottom flex items-center justify-between gap-3 py-2">
                 <span className="w-28 shrink-0 text-xs text-white/70">{pages.length > 0 ? t('expenses.camera.pages', { n: pages.length }) : ''}</span>
                 <button
                   type="button"

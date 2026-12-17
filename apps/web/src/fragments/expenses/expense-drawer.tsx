@@ -257,7 +257,15 @@ function RejectButton({ suggested, onReject }: { readonly suggested: ExpenseReje
         {t('expenses.drawer.reject')}
       </Button>
       <Dialog open={open} onOpenChange={show}>
-        <DialogContent>
+        {/* The dialog opens at the reason that is chosen already, not at the first one of the list. */}
+        <DialogContent
+          onOpenAutoFocus={(event) => {
+            const chosen = event.currentTarget instanceof HTMLElement ? event.currentTarget.querySelector('input[type="radio"]:checked') : null;
+            if (!(chosen instanceof HTMLElement)) return;
+            event.preventDefault();
+            chosen.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{t('expenses.reject.title')}</DialogTitle>
             <DialogDescription>{t('expenses.reject.description')}</DialogDescription>
