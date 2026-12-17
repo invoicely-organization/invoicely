@@ -111,6 +111,8 @@ export const documents = app.table(
     issueDate: date('issue_date', { mode: 'string' }),
     taxEventDate: date('tax_event_date', { mode: 'string' }),
     dueDate: date('due_date', { mode: 'string' }),
+    // The day an expense was received: the day of its upload, in Sofia, until a person changes it.
+    receivedDate: date('received_date', { mode: 'string' }),
     vatPeriod: text('vat_period'),
     accountingPeriod: text('accounting_period'),
     accountingPeriodNote: text('accounting_period_note'),
@@ -124,9 +126,11 @@ export const documents = app.table(
     // Which rate the sums in euro are made with: the one for the date of the tax event, or, of a note, the one of its
     // invoice (ADR-0006).
     fxRateBasis: text('fx_rate_basis').notNull().default('tax_event_date'),
-    netCents: cents('net_cents'),
-    vatCents: cents('vat_cents'),
-    grossCents: cents('gross_cents'),
+    // The sums in the currency of the document. A document the company issues always has them; an expense has none
+    // until the scan or a person gives them: no sum is not a sum of 0,00.
+    netCents: bigint('net_cents', { mode: 'number' }).default(0),
+    vatCents: bigint('vat_cents', { mode: 'number' }).default(0),
+    grossCents: bigint('gross_cents', { mode: 'number' }).default(0),
     netEurCents: cents('net_eur_cents'),
     vatEurCents: cents('vat_eur_cents'),
     grossEurCents: cents('gross_eur_cents'),
@@ -146,6 +150,9 @@ export const documents = app.table(
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     issuedBy: uuid('issued_by'),
     fieldSources: jsonb('field_sources').notNull().default({}),
+    // The notes of the scan of an expense (GLOSSARY „Бележка“): what it could not read or doubts, each to a field or to
+    // the whole expense.
+    scanNotes: jsonb('scan_notes').notNull().default([]),
     // The text printed on an issued document, and the bank account it is paid to.
     note: text('note'),
     bankAccountId: uuid('bank_account_id'),

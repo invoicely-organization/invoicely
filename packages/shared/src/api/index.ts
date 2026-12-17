@@ -7,6 +7,7 @@ export * from './counterparties.ts';
 export * from './countries.ts';
 export * from './eik.ts';
 export * from './errors.ts';
+export * from './expenses.ts';
 export * from './iban.ts';
 export * from './jobs.ts';
 export * from './primitives.ts';

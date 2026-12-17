@@ -31,12 +31,16 @@ import type {
   CreateProductHeaders,
   GetNextProductCode200,
   GetProduct200,
+  ListPendingExpenses200,
   ListProducts200,
   ListProductsParams,
   ListVatTreatments200,
   ListVatTreatmentsParams,
   UpdateProduct200,
-  UpdateProductBody
+  UpdateProductBody,
+  UploadExpense200,
+  UploadExpenseBody,
+  UploadExpenseHeaders
 } from '../model';
 
 import { apiFetch } from '../../api-fetch.ts';
@@ -82,6 +86,167 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getUploadExpenseUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/expenses`
+}
+
+export const uploadExpense = async (companyId: string,
+    uploadExpenseBody: UploadExpenseBody,
+    headers: UploadExpenseHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<UploadExpense200> => {
+    const formData = new FormData();
+formData.append(`file`, uploadExpenseBody.file);
+
+  return apiFetch<UploadExpense200>(getUploadExpenseUrl(companyId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(headers, options?.headers),
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUploadExpenseMutationKey = () => ['uploadExpense'] as const;
+
+export const getUploadExpenseMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadExpense>>, TError,UploadExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadExpense>>, TError,UploadExpenseMutationVariables, TContext> => {
+
+const mutationKey = getUploadExpenseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadExpense>>, UploadExpenseMutationVariables> = (props) => {
+          const {companyId,data,headers} = props ?? {};
+
+          return  uploadExpense(companyId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadExpenseMutationResult = NonNullable<Awaited<ReturnType<typeof uploadExpense>>>
+    export type UploadExpenseMutationBody = UploadExpenseBody
+    export type UploadExpenseMutationError = ErrorType<ApiError>
+    export type UploadExpenseMutationVariables = {companyId: string;data: UploadExpenseBody;headers: UploadExpenseHeaders}
+
+    export const useUploadExpense = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadExpense>>, TError,UploadExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadExpense>>,
+        TError,
+        UploadExpenseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadExpenseMutationOptions(options), queryClient);
+    }
+    export const getListPendingExpensesUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/expenses/pending`
+}
+
+export const listPendingExpenses = async (companyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ListPendingExpenses200> => {
+
+  return apiFetch<ListPendingExpenses200>(getListPendingExpensesUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPendingExpensesQueryKey = (companyId: string,) =>
+    buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}/expenses/pending` });
+
+
+export const useListPendingExpensesQueryOptions = <TData = Awaited<ReturnType<typeof listPendingExpenses>>, TError = ErrorType<ApiError>>(companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingExpenses>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId }, { url: `/api/v1/companies/${companyId}/expenses/pending`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPendingExpenses>>> = ({ signal }) => listPendingExpenses(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPendingExpenses>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPendingExpensesQueryResult = NonNullable<Awaited<ReturnType<typeof listPendingExpenses>>>
+export type ListPendingExpensesQueryError = ErrorType<ApiError>
+
+
+export function useListPendingExpenses<TData = Awaited<ReturnType<typeof listPendingExpenses>>, TError = ErrorType<ApiError>>(
+ companyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingExpenses>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPendingExpenses>>,
+          TError,
+          Awaited<ReturnType<typeof listPendingExpenses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPendingExpenses<TData = Awaited<ReturnType<typeof listPendingExpenses>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingExpenses>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPendingExpenses>>,
+          TError,
+          Awaited<ReturnType<typeof listPendingExpenses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPendingExpenses<TData = Awaited<ReturnType<typeof listPendingExpenses>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingExpenses>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPendingExpenses<TData = Awaited<ReturnType<typeof listPendingExpenses>>, TError = ErrorType<ApiError>>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingExpenses>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useListPendingExpensesQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getListProductsUrl = (companyId: string,
     params?: ListProductsParams,) => {

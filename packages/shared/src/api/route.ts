@@ -20,6 +20,8 @@ export interface ApiRoute {
   readonly params?: z.ZodObject;
   readonly query?: z.ZodObject;
   readonly body?: z.ZodType;
+  // How the body is sent: JSON unless given; `multipart` is multipart/form-data, for a route that takes a file.
+  readonly bodyType?: 'multipart';
   readonly response: z.ZodType;
   // The status of a success: 201 for POST, 200 otherwise, unless given; 202 for a long operation.
   readonly status?: 200 | 201 | 202 | 204;

@@ -7,6 +7,7 @@ import {
   listCounterparties,
   updateCounterparty,
 } from './counterparties.ts';
+import { listPendingExpenses, uploadExpense } from './expenses.ts';
 import { getJob } from './jobs.ts';
 import { listOwed } from './owed.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
@@ -112,4 +113,7 @@ export const routes: readonly ApiRoute[] = [
   createSalesNote,
   createInvoiceByProforma,
   createReplacementDocument,
+  // The expenses: the upload of a file, and what is being scanned or awaits a confirmation.
+  uploadExpense,
+  listPendingExpenses,
 ];

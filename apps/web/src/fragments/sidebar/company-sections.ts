@@ -16,6 +16,11 @@ export const COMPANY_SECTION_GROUPS = [
     ],
   },
   {
+    id: 'expenses',
+    label: 'companySections.group.expenses',
+    sections: [{ id: 'expenses', label: 'companySections.expenses', to: '/c/$companyId/expenses', exact: false }],
+  },
+  {
     id: 'company',
     label: 'companySections.group.company',
     sections: [

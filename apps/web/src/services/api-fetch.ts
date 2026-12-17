@@ -46,7 +46,8 @@ function toLogin(): void {
 export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('accept', 'application/json');
-  if (init.body !== undefined && init.body !== null && !headers.has('content-type')) {
+  // A form with a file (FormData) names its own content type, with the boundary of its parts: the browser sets it.
+  if (init.body !== undefined && init.body !== null && !(init.body instanceof FormData) && !headers.has('content-type')) {
     headers.set('content-type', 'application/json');
   }
   const token = await accessToken();

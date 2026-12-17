@@ -26,8 +26,9 @@ BYPASSRLS, CREATE на базата) и `app_api` (LOGIN, NOBYPASSRLS); `app_wor
 
 Проверките на CI: `pnpm typecheck`, `pnpm lint`, `pnpm contract:check` и `pnpm test`. Картата на repo-то и правилата са в `CLAUDE.md`.
 
-Част от тестовете издават примерните документи в истинска база (`apps/api/src/modules/invoicing/sales-document-samples.test.ts`)
-и тръгват само с `TEST_MIGRATIONS_DATABASE_URL` (ролята `app_owner`) и `TEST_DATABASE_URL` (ролята `app_api`) на празна
+Част от тестовете работят в истинска база: издават примерните документи
+(`apps/api/src/modules/invoicing/sales-document-samples.test.ts`) и качват разходи
+(`apps/api/src/modules/documents/expense-upload.test.ts`). Тръгват само с `TEST_MIGRATIONS_DATABASE_URL` (ролята `app_owner`) и `TEST_DATABASE_URL` (ролята `app_api`) на празна
 тестова база със същите две роли; без тях `pnpm test` ги пропуска. CI им дава Postgres 17 и пада, ако ги няма.
 
 ## Вид и компоненти
@@ -165,9 +166,9 @@ revoke app_owner from postgres granted by postgres;
 който е спал, наваксва. Документ в чужда валута, чиято дата още не е покрита, изчаква същото зареждане. Seed-ът не пише
 курсове.
 
-Файловете (PDF-ите на издадените документи) са в частната кофа `company-files` на Supabase Storage, която api създава
+Файловете (PDF-ите на издадените документи, качените файлове на разходите и изображенията на страниците им) са в частната кофа `company-files` на Supabase Storage, която api създава
 при старт, и се свалят с подписан адрес за 5 минути. Без `SUPABASE_SECRET_KEY` api работи, но записът и свалянето на
-файл връщат 503 `STORAGE_NOT_CONFIGURED`. Локално файловете може да са в папка: `FILES_DRIVER=local` и
+файл връщат 503 `STORAGE_NOT_CONFIGURED`, така че без него не се качва и разход. Локално файловете може да са в папка: `FILES_DRIVER=local` и
 `FILES_LOCAL_DIR=<папка>`.
 
 В Supabase Auth на staging проекта: „Confirm email“ е включено, защото поканата се приема само с вход със същия,

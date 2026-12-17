@@ -109,7 +109,9 @@
   "companySections.bankAccounts": "Банкови сметки",
   "companySections.counterparties": "Контрагенти",
   "companySections.data": "Данни на фирмата",
+  "companySections.expenses": "Разходи",
   "companySections.group.company": "Фирмата",
+  "companySections.group.expenses": "Разходи",
   "companySections.group.sales": "Продажби",
   "companySections.label": "Разделите на {name}",
   "companySections.products": "Продукти и услуги",
@@ -197,6 +199,38 @@
   "dataTable.loadError": "Не успяхме да заредим данните",
   "dataTable.noMatch": "Няма резултати по търсенето",
   "dataTable.total": "Общо",
+  "expenses.alreadyUploaded": "„{name}“ вече е качен. Отворен е разходът му.",
+  "expenses.dateAndNumber": "{date} · № {number}",
+  "expenses.dropHint": "Пусни PDF или снимки където и да е на страницата.",
+  "expenses.emptyHint": "Качи PDF или снимка на фактура от доставчик и тя ще се появи тук.",
+  "expenses.errorsWord": {
+    "one": "грешка",
+    "other": "грешки"
+  },
+  "expenses.fileRefused": "„{name}“ не е качен",
+  "expenses.loadFailed": "Разходите не се заредиха. Опитай пак.",
+  "expenses.noProblems": "Без забележки",
+  "expenses.noneWaiting": "Няма разходи за потвърждение",
+  "expenses.nothingToReview": "Няма нищо за проверка.",
+  "expenses.scanning": "AI сканира {name}",
+  "expenses.status.awaitingConfirmation": "Чака потвърждение",
+  "expenses.title": "Разходи",
+  "expenses.toReview": "За проверка ({n})",
+  "expenses.upload": "Качи документи",
+  "expenses.uploadFailed": "Качването не успя. Провери връзката и качи файла наново.",
+  "expenses.uploadOnPhone": "Качи PDF или снимка",
+  "expenses.uploading": {
+    "one": "Качва се {n} файл…",
+    "other": "Качват се {n} файла…"
+  },
+  "expenses.waiting": {
+    "one": "{n} чака потвърждение",
+    "other": "{n} чакат потвърждение"
+  },
+  "expenses.warningsWord": {
+    "one": "предупреждение",
+    "other": "предупреждения"
+  },
   "fileDropzone.camera": "Снимай документ",
   "fileDropzone.choose": "Избери файлове",
   "fileDropzone.emptyFile": "Файлът е празен.",

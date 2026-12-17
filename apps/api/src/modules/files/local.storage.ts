@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { API_PREFIX } from '@invoicely/shared';
 import type { Clock } from '../../common/clock/index.js';
@@ -45,6 +45,25 @@ export class LocalFileStorage implements FileStorage {
     const expires = String(validity.expiresAt.getTime());
     const query = new URLSearchParams({ expires, signature: this.signatureOf(path, expires) });
     return Promise.resolve(`${validity.apiOrigin}${API_PREFIX}/${LOCAL_FILES_ROUTE}/${path}?${query.toString()}`);
+  }
+
+  async signedUrls(paths: readonly string[], validity: SignedUrlValidity): Promise<string[]> {
+    return Promise.all(paths.map((path) => this.signedUrl(path, validity)));
+  }
+
+  async get(path: string): Promise<Uint8Array> {
+    const file = this.fileOf(path);
+    if (file === null) throw new Error('The path of a local file is not "{companyId}/{sha256}"');
+    return readFile(file);
+  }
+
+  async remove(paths: readonly string[]): Promise<void> {
+    for (const path of paths) {
+      const file = this.fileOf(path);
+      if (file === null) throw new Error('The path of a local file is not "{companyId}/{sha256}"');
+      await rm(file, { force: true });
+      await rm(`${file}.mime`, { force: true });
+    }
   }
 
   // The file of an address this storage signed, until its end by the clock of the api; else null.

@@ -9,6 +9,9 @@ export interface StorageApi {
   from(bucket: string): {
     upload(path: string, body: Uint8Array, options: { contentType: string; upsert: boolean }): Promise<StorageAnswer<unknown>>;
     createSignedUrl(path: string, expiresIn: number): Promise<StorageAnswer<{ readonly signedUrl: string }>>;
+    createSignedUrls(paths: string[], expiresIn: number): Promise<StorageAnswer<readonly { readonly path: string | null; readonly signedUrl: string | null; readonly error: string | null }[]>>;
+    download(path: string): Promise<StorageAnswer<Blob>>;
+    remove(paths: string[]): Promise<StorageAnswer<unknown>>;
   };
 }
 
@@ -76,5 +79,31 @@ export class SupabaseFileStorage implements FileStorage, OnModuleInit {
     const { data, error } = await this.api.from(FILES_BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS);
     if (data === null) throw new Error(`Storage: адресът не е подписан (${statusOf(error)})`);
     return data.signedUrl;
+  }
+
+  // One question to Storage for all of them; an address Storage did not sign fails the whole answer, so a list never
+  // shows a picture that is not there as if it were.
+  async signedUrls(paths: readonly string[]): Promise<string[]> {
+    if (paths.length === 0) return [];
+    const { data, error } = await this.api.from(FILES_BUCKET).createSignedUrls([...paths], SIGNED_URL_SECONDS);
+    if (data === null) throw new Error(`Storage: адресите не са подписани (${statusOf(error)})`);
+    const byPath = new Map(data.map((one) => [one.path, one.error === null ? one.signedUrl : null]));
+    return paths.map((path) => {
+      const url = byPath.get(path) ?? null;
+      if (url === null) throw new Error('Storage: адрес на файл не е подписан');
+      return url;
+    });
+  }
+
+  async get(path: string): Promise<Uint8Array> {
+    const { data, error } = await this.api.from(FILES_BUCKET).download(path);
+    if (data === null) throw new Error(`Storage: файлът не е прочетен (${statusOf(error)})`);
+    return new Uint8Array(await data.arrayBuffer());
+  }
+
+  async remove(paths: readonly string[]): Promise<void> {
+    if (paths.length === 0) return;
+    const { error } = await this.api.from(FILES_BUCKET).remove([...paths]);
+    if (error !== null) throw new Error(`Storage: файлът не е изтрит (${statusOf(error)})`);
   }
 }
