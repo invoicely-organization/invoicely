@@ -387,7 +387,8 @@ function RateSelect({ choices, value, onChange, ...field }: RateSelectProps) {
         if (choice !== undefined) onChange(choice.value);
       }}
     >
-      <SelectTrigger {...field}>
+      {/* The choice names the rate of the invoice and its day: on a phone it takes a second line, it is not cut. */}
+      <SelectTrigger {...field} wrap>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
