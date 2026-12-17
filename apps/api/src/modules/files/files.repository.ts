@@ -79,15 +79,15 @@ function pageOf({ fileId, pageNumber, pageCount, width, height, ...image }: Page
 
 const PAGE_COLUMNS = `p.file_id::text as "fileId", p.page_number as "pageNumber", p.page_count as "pageCount", p.width, p.height, ${COLUMNS}`;
 
-// The pages of the files `fileIds`, by file and page; with `firstOnly` only page 1 of each.
-export async function findPages(tx: FilesTx, fileIds: readonly string[], firstOnly: boolean): Promise<StoredFilePage[]> {
+// The pages of the files `fileIds`, by file and page.
+export async function findPages(tx: FilesTx, fileIds: readonly string[]): Promise<StoredFilePage[]> {
   if (fileIds.length === 0) return [];
   const rows = await tx.query<PageRow>(
     `select ${PAGE_COLUMNS}
        from app.file_pages p join app.files f on f.company_id = p.company_id and f.id = p.image_file_id
-      where p.company_id = $1 and p.file_id = any($2::uuid[]) and ($3::boolean is false or p.page_number = 1)
+      where p.company_id = $1 and p.file_id = any($2::uuid[])
       order by p.file_id, p.page_number`,
-    [tx.companyId, fileIds, firstOnly],
+    [tx.companyId, fileIds],
   );
   return rows.map(pageOf);
 }

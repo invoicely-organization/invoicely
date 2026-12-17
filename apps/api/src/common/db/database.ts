@@ -1,7 +1,7 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
 import { assertCompanyAccess, COMPANY_ACCESS_SQL, type CompanyAccessDemand, pendingCompanyAccess } from './company-access.js';
-import { CompanyTx, type CompanyTxContext, SystemCompanyTx, SystemTx, WorkspaceReadTx } from './company-tx.js';
+import { AiCompanyTx, CompanyTx, type CompanyTxContext, SystemCompanyTx, SystemTx, WorkspaceReadTx } from './company-tx.js';
 import { WorkspaceTx, type WorkspaceTxContext } from './workspace-tx.js';
 
 const PING_TIMEOUT_MS = 5000;
@@ -130,6 +130,17 @@ export class Database implements OnModuleDestroy {
         [companyId],
       );
       return work(new SystemCompanyTx(client, companyId));
+    });
+  }
+
+  // The transaction in which the AI writes what it read of a file, on one company. No user acts: the audit writes "ai".
+  async withAiCompanyTx<T>(companyId: string, work: (tx: AiCompanyTx) => Promise<T>): Promise<T> {
+    return this.inTransaction(async (client) => {
+      await client.query(
+        "select set_config('app.user_id', '', true), set_config('app.company_id', $1, true), set_config('app.actor_kind', 'ai', true)",
+        [companyId],
+      );
+      return work(new AiCompanyTx(client, companyId));
     });
   }
 

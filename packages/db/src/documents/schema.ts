@@ -164,6 +164,9 @@ export const documents = app.table(
     // The notes of the scan of an expense (GLOSSARY „Бележка“): what it could not read or doubts, each to a field or to
     // the whole expense.
     scanNotes: jsonb('scan_notes').notNull().default([]),
+    // Of an expense: the pages of its file that are its own, from 1 (a file may hold several documents); none: every
+    // page of the file.
+    pageNumbers: integer('page_numbers').array(),
     // The text printed on an issued document, and the bank account it is paid to.
     note: text('note'),
     bankAccountId: uuid('bank_account_id'),

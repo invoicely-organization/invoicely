@@ -1,12 +1,13 @@
-import type { ExpenseFields, ExpenseLine, FieldSource, ScanNote, SupplierCheck } from '@invoicely/domain/expense';
+import type { ExpenseFields, ExpenseLine, FieldSource, ScanNote, ScannedExpense, SupplierCheck } from '@invoicely/domain/expense';
 import type { ExpenseKind, ExpenseStatus } from '@invoicely/shared';
-import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
+import type { AiCompanyTx, CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module documents on the expenses: the documents with the direction `expense` (GLOSSARY „Разход“).
 // Private to the module. RLS shows the rows of the company of the transaction only; every query also names it.
 
-// Two uploads of one file at the same time: the second waits here for the first, so the file gets one expense.
-export async function lockFile(tx: CompanyTx, fileId: string): Promise<void> {
+// Two uploads of one file at the same time: the second waits here for the first, so the file gets one expense. Two
+// scans of one file wait the same way, so a document of the file gets one expense.
+export async function lockFile(tx: CompanyTx | AiCompanyTx, fileId: string): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtextextended('app.expense-file:' || $1, 0))", [fileId]);
 }
 
@@ -78,6 +79,8 @@ export interface ExpenseRow {
   readonly fieldSources: Readonly<Record<string, FieldSource>>;
   readonly dismissed: readonly string[];
   readonly supplierCheck: SupplierCheck | null;
+  // The pages of the file that are its own; null: every page of the file.
+  readonly pageNumbers: readonly number[] | null;
 }
 
 const EXPENSE_COLUMNS = `d.id::text as id, d.version, d.status, d.created_at as "uploadedAt", d.file_id::text as "fileId", d.kind,
@@ -86,7 +89,7 @@ const EXPENSE_COLUMNS = `d.id::text as id, d.version, d.status, d.created_at as 
     d.due_date::text as "dueDate", d.description, d.corrected_number as "correctedNumber",
     d.corrected_issue_date::text as "correctedIssueDate", d.currency, d.gross_cents::float8 as "grossCents",
     d.scan_notes as "scanNotes", d.field_sources as "fieldSources", d.dismissed_problems as dismissed,
-    d.supplier_check as "supplierCheck"`;
+    d.supplier_check as "supplierCheck", d.page_numbers as "pageNumbers"`;
 
 // What is being scanned or awaits a confirmation, from the newest upload down. The supplier is the one printed in the
 // document (the snapshot of the counterparty), not a counterparty of the company: that comes at the confirmation.
@@ -103,7 +106,7 @@ export async function listPendingExpenses(tx: CompanyTx): Promise<ExpenseRow[]> 
 
 // The expense `id` of the company; null when the company has none (an expense of another company is not there: RLS
 // and the condition). With `lock` its row is held until the end of the transaction.
-export async function findExpense(tx: CompanyTx, id: string, lock = false): Promise<ExpenseRow | null> {
+export async function findExpense(tx: CompanyTx | SystemCompanyTx, id: string, lock = false): Promise<ExpenseRow | null> {
   const rows = await tx.query<ExpenseRow>(
     `select ${EXPENSE_COLUMNS}
        from app.documents d
@@ -194,11 +197,13 @@ export async function updateExpense(tx: CompanyTx, id: string, version: number, 
 
 // The lines by rate of an expense, as typed: the ones before go and these take their place, in their order. The sums in
 // euro come at the confirmation.
+// `createdBy`: the person who typed them, or, of the lines a scan read, the one who uploaded the file.
 export async function replaceExpenseLines(
-  tx: CompanyTx,
+  tx: CompanyTx | AiCompanyTx,
   documentId: string,
   lines: readonly (ExpenseLine & { readonly id: string; readonly rateBp: number | null })[],
   at: Date,
+  createdBy: string,
 ): Promise<void> {
   await tx.query('delete from app.document_vat_totals where company_id = $1 and document_id = $2', [tx.companyId, documentId]);
   if (lines.length === 0) return;
@@ -211,7 +216,7 @@ export async function replaceExpenseLines(
       tx.companyId,
       documentId,
       at,
-      tx.userId,
+      createdBy,
       JSON.stringify(lines.map((line) => ({ id: line.id, vat_treatment_id: line.treatmentId, rate_bp: line.rateBp, net_cents: line.netCents, vat_cents: line.vatCents }))),
     ],
   );
@@ -219,7 +224,7 @@ export async function replaceExpenseLines(
 
 // What VIES said of the supplier of an expense that still awaits a confirmation. Not a change of a person: the version
 // stays, so the form the person has open is not refused for it.
-export async function saveSupplierCheck(tx: CompanyTx, id: string, check: SupplierCheck): Promise<void> {
+export async function saveSupplierCheck(tx: CompanyTx | SystemCompanyTx, id: string, check: SupplierCheck): Promise<void> {
   await tx.query(
     `update app.documents set supplier_check = $3::jsonb
       where company_id = $1 and id = $2 and direction = 'expense' and status = 'awaiting_confirmation'`,
@@ -231,27 +236,96 @@ export interface ExpenseToScan {
   readonly id: string;
   readonly status: ExpenseStatus;
   readonly fileId: string;
-  // Who uploaded the file: the images of its pages are kept in his name.
+  // Who uploaded the file: the images of its pages, and what a scan adds, are kept in his name.
   readonly createdBy: string;
+  readonly receivedDate: string | null;
+  readonly scanNotes: readonly ScanNote[];
+  // The pages of the file that are its own; null before its first scan.
+  readonly pageNumbers: readonly number[] | null;
 }
 
-export async function findExpenseToScan(tx: SystemCompanyTx, id: string): Promise<ExpenseToScan | null> {
+// The expense `id` as its scan reads it. With `lock` its row is held until the end of the transaction.
+export async function findExpenseToScan(tx: SystemCompanyTx | AiCompanyTx, id: string, lock = false): Promise<ExpenseToScan | null> {
   const rows = await tx.query<ExpenseToScan>(
-    `select d.id::text as id, d.status, d.file_id::text as "fileId", d.created_by::text as "createdBy"
+    `select d.id::text as id, d.status, d.file_id::text as "fileId", d.created_by::text as "createdBy",
+            d.received_date::text as "receivedDate", d.scan_notes as "scanNotes", d.page_numbers as "pageNumbers"
        from app.documents d
-      where d.company_id = $1 and d.id = $2 and d.direction = 'expense' and d.file_id is not null`,
+      where d.company_id = $1 and d.id = $2 and d.direction = 'expense' and d.file_id is not null${lock ? ' for update' : ''}`,
     [tx.companyId, id],
   );
   return rows[0] ?? null;
 }
 
-// The end of a scan: the expense awaits a confirmation, with the notes of the scan. Only an expense that is still being
-// scanned: a job that runs again after its end changes nothing.
-export async function finishScan(tx: SystemCompanyTx, id: string, notes: readonly ScanNote[], at: Date): Promise<void> {
+// The pages of the file `fileId` that the other expenses of the file have: of every one, a rejected one too, so a
+// document a person rejected does not come back as a new expense at a scan again.
+export async function findPagesOfOtherExpenses(tx: AiCompanyTx, fileId: string, id: string): Promise<number[]> {
+  const rows = await tx.query<{ page: number }>(
+    `select distinct page
+       from app.documents d, unnest(d.page_numbers) as page
+      where d.company_id = $1 and d.direction = 'expense' and d.file_id = $2 and d.id <> $3
+      order by page`,
+    [tx.companyId, fileId, id],
+  );
+  return rows.map((row) => row.page);
+}
+
+// A new expense of another document of a scanned file, „Сканира се“ until the scan is written on it in the same
+// transaction. It is of the day and of the person of the upload of the file.
+export async function insertExpenseOfScan(
+  tx: AiCompanyTx,
+  expense: { readonly id: string; readonly at: Date; readonly fileId: string; readonly receivedDate: string | null; readonly createdBy: string },
+): Promise<void> {
+  await tx.query(
+    `insert into app.documents
+       (id, created_at, created_by, updated_at, company_id, direction, kind, status, source, totals_source, file_id,
+        received_date, net_cents, vat_cents, gross_cents)
+     values ($1, $2, $3, $2, $4, 'expense', 'invoice', 'scanning', 'upload', 'printed', $5, $6, null, null, null)`,
+    [expense.id, expense.at, expense.createdBy, tx.companyId, expense.fileId, expense.receivedDate],
+  );
+}
+
+// The result of a scan on an expense that is being scanned: it awaits a confirmation with what the scan read, the
+// values before it replaced. The day it was received stays. What a person marked „Вярно е“ and the answer of VIES were
+// of the values before: they go.
+export async function writeScan(tx: AiCompanyTx, id: string, scanned: ScannedExpense & { readonly netCents: number | null; readonly vatCents: number | null }, at: Date): Promise<void> {
+  const f = scanned.fields;
+  const supplier = { name: f.supplierName, eik: f.supplierEik, vatNumber: f.supplierVatNumber, country: f.supplierCountry, address: scanned.supplierAddress };
+  await tx.query(
+    `update app.documents
+        set status = 'awaiting_confirmation', kind = $3, counterparty_snapshot = $4::jsonb, issuer_snapshot = $5::jsonb,
+            supplier_iban = $6, number = $7, issue_date = $8, tax_event_date = $9, due_date = $10, description = $11,
+            corrected_number = $12, corrected_issue_date = $13, currency = $14, gross_cents = $15, net_cents = $16,
+            vat_cents = $17, scan_notes = $18::jsonb, field_sources = $19::jsonb, page_numbers = $20::integer[],
+            dismissed_problems = '[]'::jsonb, supplier_check = null, updated_at = $21, version = version + 1
+      where company_id = $1 and id = $2 and direction = 'expense' and status = 'scanning'`,
+    [
+      tx.companyId, id, f.kind, JSON.stringify(supplier), scanned.recipient === null ? null : JSON.stringify(scanned.recipient), f.supplierIban,
+      f.number, f.issueDate, f.taxEventDate, f.dueDate, f.description, f.correctedNumber, f.correctedIssueDate, f.currency, f.grossCents,
+      scanned.netCents, scanned.vatCents, JSON.stringify(scanned.scanNotes), JSON.stringify(scanned.fieldSources), [...scanned.pages], at,
+    ],
+  );
+}
+
+// A file no scan read: the expense awaits a confirmation as it was, with the notes that say why. Only an expense that is
+// still being scanned: a job that runs again after its end changes nothing.
+export async function finishUnscanned(tx: SystemCompanyTx, id: string, notes: readonly ScanNote[], at: Date): Promise<void> {
   await tx.query(
     `update app.documents
         set status = 'awaiting_confirmation', scan_notes = $3::jsonb, updated_at = $4, version = version + 1
       where company_id = $1 and id = $2 and direction = 'expense' and status = 'scanning'`,
     [tx.companyId, id, JSON.stringify(notes), at],
   );
+}
+
+// „Сканирай наново“: the expense is being scanned again, when its version is still `version`; false when it is another.
+// Its values stay until the scan writes the new ones.
+export async function startRescan(tx: CompanyTx, id: string, version: number, at: Date): Promise<boolean> {
+  const rows = await tx.query<{ id: string }>(
+    `update app.documents
+        set status = 'scanning', updated_at = $4, version = version + 1
+      where company_id = $1 and id = $2 and direction = 'expense' and status = 'awaiting_confirmation' and version = $3
+      returning id::text as id`,
+    [tx.companyId, id, version, at],
+  );
+  return rows.length === 1;
 }

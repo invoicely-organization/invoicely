@@ -137,6 +137,17 @@ export const EXPENSE_LINES_MAX = 5;
 
 const SEVERITIES = ['error', 'warning'] as const;
 
+// How many signs a text of the form holds. The scan reads by the same limits: a longer text is not taken.
+export const EXPENSE_TEXT_MAX = {
+  supplierName: 200,
+  supplierEik: 20,
+  supplierVatNumber: 20,
+  supplierIban: 42,
+  number: 50,
+  description: 200,
+  correctedNumber: 50,
+} as const;
+
 // A text of the form: null when empty, else up to `max` signs.
 const textField = (max: number) => z.string().max(max, { error: tooLongMessage(max) }).nullable();
 
@@ -154,19 +165,19 @@ export type ExpenseLineInput = z.infer<typeof expenseLineSchema>;
 // the description, and of a note the number and the date of its invoice. „Суми“: the currency, the lines by rate and
 // the total printed in the document. The IBAN and the due date are not required: empty, they flag nothing.
 export const expenseFieldsSchema = z.object({
-  supplierName: textField(200),
-  supplierEik: textField(20),
-  supplierVatNumber: textField(20),
+  supplierName: textField(EXPENSE_TEXT_MAX.supplierName),
+  supplierEik: textField(EXPENSE_TEXT_MAX.supplierEik),
+  supplierVatNumber: textField(EXPENSE_TEXT_MAX.supplierVatNumber),
   supplierCountry: z.string().regex(COUNTRY_CODE).nullable(),
-  supplierIban: textField(42),
+  supplierIban: textField(EXPENSE_TEXT_MAX.supplierIban),
   kind: z.enum(EXPENSE_KINDS),
-  number: textField(50),
+  number: textField(EXPENSE_TEXT_MAX.number),
   issueDate: localDateSchema.nullable(),
   taxEventDate: localDateSchema.nullable(),
   receivedDate: localDateSchema.nullable(),
   dueDate: localDateSchema.nullable(),
-  description: textField(200),
-  correctedNumber: textField(50),
+  description: textField(EXPENSE_TEXT_MAX.description),
+  correctedNumber: textField(EXPENSE_TEXT_MAX.correctedNumber),
   correctedIssueDate: localDateSchema.nullable(),
   currency: currencySchema,
   lines: z.array(expenseLineSchema).max(EXPENSE_LINES_MAX),
@@ -225,6 +236,10 @@ export type UpdateExpense = z.infer<typeof updateExpenseSchema>;
 export const dismissExpenseProblemSchema = z.object({ version: versionSchema, problemId: z.string().min(1) });
 export type DismissExpenseProblem = z.infer<typeof dismissExpenseProblemSchema>;
 
+// „Сканирай наново“: with the `version` the client read.
+export const rescanExpenseSchema = z.object({ version: versionSchema });
+export type RescanExpense = z.infer<typeof rescanExpenseSchema>;
+
 // An expense of another company is the same refusal as one that does not exist: 404 NOT_FOUND.
 export const getExpense = {
   name: 'getExpense',
@@ -262,6 +277,22 @@ export const dismissExpenseProblem = {
   idempotencyKey: false,
   params: expenseParamsSchema,
   body: dismissExpenseProblemSchema,
+  response: expenseSchema,
+  status: 200,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'STORAGE_NOT_CONFIGURED'],
+} as const satisfies ApiRoute;
+
+// „Сканирай наново“ on an expense that awaits a confirmation: it is being scanned again („Сканира се“), and the new
+// scan takes the place of its values, of the ones a person typed too. Its file and the day it was received stay.
+export const rescanExpense = {
+  name: 'rescanExpense',
+  method: 'POST',
+  path: '/companies/{companyId}/expenses/{expenseId}/rescan',
+  module: 'documents',
+  access: 'write',
+  idempotencyKey: false,
+  params: expenseParamsSchema,
+  body: rescanExpenseSchema,
   response: expenseSchema,
   status: 200,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'STORAGE_NOT_CONFIGURED'],

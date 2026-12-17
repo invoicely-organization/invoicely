@@ -24,6 +24,7 @@ import {
   type PendingExpenses,
   companyParamsSchema,
   dismissExpenseProblemSchema,
+  rescanExpenseSchema,
   expenseParamsSchema,
   updateExpenseSchema,
 } from '@invoicely/shared';
@@ -58,8 +59,8 @@ class ExpenseFileInterceptor extends OneFile {
   }
 }
 
-// The routes uploadExpense, listPendingExpenses, getExpense, updateExpense and dismissExpenseProblem of the registry (packages/shared/src/api/expenses.ts). Thin
-// handlers; every route needs an access to the company (the guard; else 403).
+// The routes uploadExpense, listPendingExpenses, getExpense, updateExpense, dismissExpenseProblem and rescanExpense of
+// the registry (packages/shared/src/api/expenses.ts). Thin handlers; every route needs an access to the company (the guard; else 403).
 @Controller('companies/:companyId/expenses')
 @UseGuards(CompanyAccessGuard)
 export class ExpensesController {
@@ -116,5 +117,16 @@ export class ExpensesController {
     @Headers('host') host: string,
   ): Promise<Expense> {
     return this.expenses.dismiss(user, params.companyId, params.expenseId, body, `http://${host}`);
+  }
+
+  @Post(':expenseId/rescan')
+  @HttpCode(200)
+  rescan(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(expenseParamsSchema)) params: z.infer<typeof expenseParamsSchema>,
+    @Body(new ZodValidationPipe(rescanExpenseSchema)) body: z.infer<typeof rescanExpenseSchema>,
+    @Headers('host') host: string,
+  ): Promise<Expense> {
+    return this.expenses.rescan(user, params.companyId, params.expenseId, body, `http://${host}`);
   }
 }

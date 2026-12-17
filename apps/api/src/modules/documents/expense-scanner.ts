@@ -22,6 +22,17 @@ export interface ScanInput {
   readonly pageCount: number;
   // The own company: the recipient the document should name.
   readonly company: { readonly name: string; readonly eik: string | null; readonly vatNumber: string | null };
+  // The file the pages are of, by the sha256 of its bytes: a scanner of local work knows a sample file by it. The
+  // scanner that asks Claude does not send it.
+  readonly file: { readonly sha256: string };
+}
+
+// The model refused to read the file (`stop_reason: "refusal"`): another attempt would be refused too, so the scan
+// counts as failed at once.
+export class ScanRefusedError extends Error {
+  constructor(category: string | null) {
+    super(`The model refused the scan${category === null ? '' : ` (${category})`}`);
+  }
 }
 
 // A file is scanned up to its twentieth page.
@@ -41,7 +52,8 @@ function scanned<Value extends z.ZodType>(value: Value) {
   });
 }
 const text = scanned(z.string());
-const day = scanned(z.iso.date());
+// A date as the scan read it: the rule of the expense takes only one that is a date (YYYY-MM-DD).
+const day = text;
 const cents = scanned(z.int());
 
 // One document the scan found in the file, with the pages that are its own.
@@ -61,8 +73,10 @@ export const scannedDocumentSchema = z.object({
   // Of a note: the invoice it is to.
   correctedInvoice: z.object({ number: text, issueDate: day }),
   description: text,
-  // A note for the whole document („не е фактура“, „сканирането не е включено“).
+  // A note for the whole document („сканирането не е включено“).
   note: z.string().nullable(),
+  // What the document is, when it is not an invoice or a note („касова бележка“); null: it is one.
+  notInvoice: z.string().nullable(),
 });
 export type ScannedDocument = z.infer<typeof scannedDocumentSchema>;
 
@@ -71,6 +85,8 @@ export const scanResultSchema = z.object({ documents: z.array(scannedDocumentSch
 export type ScanResult = z.infer<typeof scanResultSchema>;
 
 export interface ExpenseScanner {
+  // The scan is not on (an api without a key for the AI): no file is read, and nothing of an expense is replaced.
+  readonly off?: boolean;
   scan(input: ScanInput): Promise<ScanResult>;
 }
 
@@ -95,12 +111,14 @@ export function unreadDocument(pages: readonly number[], note: string): ScannedD
     correctedInvoice: { number: UNREAD, issueDate: UNREAD },
     description: UNREAD,
     note,
+    notInvoice: null,
   };
 }
 
 // The scanner of an api without a key for the AI: it reads nothing. The file is one document with empty fields and
 // the note that the scan is not on, so the upload works and a person fills the expense in.
 export class OffScanner implements ExpenseScanner {
+  readonly off = true;
   scan(input: ScanInput): Promise<ScanResult> {
     return Promise.resolve({ documents: [unreadDocument(input.pages.map((page) => page.pageNumber), SCAN_OFF_NOTE.text)] });
   }

@@ -1,7 +1,7 @@
 // The one rule of an expense: a snapshot and an action go in, a refusal or the changes come out. The world is the one
 // of the prototype: „Фючър Екс ЕООД“ and its documents. Every sum here is worked out by hand.
 import { describe, expect, test } from 'vitest';
-import { type ExpenseFields, type ExpenseSnapshot, SCAN_OFF_NOTE, decideExpense, problemCounts, supplierLine, viesQuestion } from './index.ts';
+import { type ExpenseFields, type ExpenseSnapshot, SCAN_OFF_NOTE, type Scanned, type ScannedDocument, decideExpense, problemCounts, supplierLine, viesQuestion } from './index.ts';
 
 const T20 = { id: 't-20', code: 'expense_standard_20', title: '20%', rateBp: 2000, requiresProtocol117: false };
 const T9 = { id: 't-9', code: 'expense_reduced_9', title: '9%', rateBp: 900, requiresProtocol117: false };
@@ -285,5 +285,168 @@ describe('a change of a field and „Вярно е“', () => {
     for (const status of ['scanning', 'confirmed', 'rejected'] as const) {
       expect(decideExpense(snapshotOf({}, { status }), { type: 'change', fields: HOTEL })).toEqual({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: 'Разходът не чака потвърждение и не се променя.' });
     }
+  });
+});
+
+describe('the result of a scan', () => {
+  // A field the scan read, with its place on page 1 when `x` is given; and one it did not.
+  const read = <Value>(value: Value, x?: number): Scanned<Value> => ({ value, box: x === undefined ? null : { page: 1, x, y: 100, width: 200, height: 30 }, note: null });
+  const NONE = { value: null, box: null, note: null };
+  const unread = (note: string, options?: string[]): Scanned<never> => ({ value: null, box: null, note, ...(options === undefined ? {} : { options }) });
+
+  // „Хотел Рила“ as the scan reads it: the night at 9% and the dinner at 20%, 238,20 in all.
+  const HOTEL_SCAN: ScannedDocument = {
+    pages: [1],
+    kind: read('invoice'),
+    number: read('0000004512', 900),
+    issueDate: read('2026-12-10'),
+    taxEventDate: read('2026-12-10'),
+    dueDate: NONE,
+    supplier: { name: read('Хотел Рила АД'), eik: read('175074752'), vatNumber: read('BG 175074752'), country: read('BG'), address: read('гр. Рила, ул. „Спортна“ 2'), iban: NONE },
+    recipient: { name: read('Фючър Екс ЕООД'), eik: read('206450255'), vatNumber: read('BG206450255') },
+    currency: read('EUR'),
+    rateLines: [
+      { treatment: read('expense_reduced_9'), netCents: read(18000), vatCents: read(1620) },
+      { treatment: read('expense_standard_20'), netCents: read(3500), vatCents: read(700) },
+    ],
+    grossCents: read(23820, 1200),
+    correctedInvoice: { number: NONE, issueDate: NONE },
+    description: read('Хотел'),
+    note: null,
+    notInvoice: null,
+  };
+  // An expense as its upload leaves it: being scanned, with nothing but the day it was received.
+  const SCANNING = snapshotOf(
+    { supplierName: null, supplierEik: null, supplierVatNumber: null, supplierCountry: null, number: null, issueDate: null, taxEventDate: null, description: null, lines: [], grossCents: null },
+    { status: 'scanning' },
+  );
+  const scan = (documents: ScannedDocument[], more: { snapshot?: ExpenseSnapshot; pageCount?: number; scannedPages?: number; ownPages?: number[] | null; takenPages?: number[] } = {}) => {
+    const scannedPages = more.scannedPages ?? Math.max(...documents.flatMap((document) => document.pages));
+    const answer = decideExpense(more.snapshot ?? SCANNING, {
+      type: 'scanResult', documents, scannedPages, pageCount: more.pageCount ?? scannedPages, ownPages: more.ownPages ?? null, takenPages: more.takenPages ?? [],
+    });
+    if (!answer.ok) throw new Error(answer.message);
+    return answer.expenses;
+  };
+  const awaiting = (expense: ReturnType<typeof scan>[number]): ExpenseSnapshot => ({
+    ...SCANNING, status: 'awaiting_confirmation', fields: expense.fields, scanNotes: expense.scanNotes, fieldSources: expense.fieldSources, recipient: expense.recipient,
+  });
+
+  test('the hotel fills itself: the supplier, the kind, the number, the dates, the currency, the lines by rate, the total and the description; nothing is flagged', () => {
+    const [hotel, ...more] = scan([HOTEL_SCAN]);
+    expect(more).toEqual([]);
+    // The day it was received stays the day of the upload; the VAT number is kept without spaces.
+    expect(hotel?.fields).toEqual(HOTEL);
+    // 180,00 + 35,00 = 215,00 and 16,20 + 7,00 = 23,20: the sums of the lines as printed.
+    expect([hotel?.netCents, hotel?.vatCents]).toEqual([21500, 2320]);
+    expect(hotel?.pages).toEqual([1]);
+    expect(hotel?.recipient).toEqual({ name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: 'BG206450255' });
+    expect(hotel?.supplierAddress).toBe('гр. Рила, ул. „Спортна“ 2');
+    expect(hotel === undefined ? [] : problemsOf(awaiting(hotel))).toEqual([]);
+  });
+
+  test('what the scan read is kept next to the value of the field, with its place on the page', () => {
+    const [hotel] = scan([HOTEL_SCAN]);
+    expect(hotel?.fieldSources['number']).toEqual({ scanned: '0000004512', box: { page: 1, x: 900, y: 100, width: 200, height: 30 } });
+    expect(hotel?.fieldSources['gross']).toEqual({ scanned: '238,20', box: { page: 1, x: 1200, y: 100, width: 200, height: 30 } });
+    expect(hotel?.fieldSources['line-0-treatment']).toEqual({ scanned: '9%', box: null });
+    expect(hotel?.fieldSources['line-1-vat']).toEqual({ scanned: '7,00', box: null });
+    // A field that is not in the document (the due date, the IBAN) has nothing kept, and nothing flagged.
+    expect(hotel?.fieldSources['dueDate']).toBeUndefined();
+    expect(hotel?.fieldSources['supplierIban']).toBeUndefined();
+  });
+
+  test('the fuel whose number cannot be read: the field is empty with the note why, and the missing number stops the confirmation', () => {
+    const [fuel] = scan([{ ...HOTEL_SCAN, number: unread('Номерът е на сгъвката на листа и не се чете') }]);
+    expect(fuel?.fields.number).toBeNull();
+    expect(fuel === undefined ? [] : brief(awaiting(fuel))).toEqual([
+      ['error', 'number', 'Липсва номерът на документа'],
+      ['warning', 'number', 'Номерът е на сгъвката на листа и не се чете'],
+    ]);
+  });
+
+  test('the restaurant with a smudged digit: a warning under the number with the two values to choose from', () => {
+    const [restaurant] = scan([{ ...HOTEL_SCAN, number: { value: '0000002318', box: null, note: 'Една цифра е размазана на снимката', options: ['0000002318', '0000002378'] } }]);
+    expect(restaurant === undefined ? [] : problemsOf(awaiting(restaurant))).toEqual([
+      { id: 'note:number:Една цифра е размазана на снимката', field: 'number', severity: 'warning', text: 'Една цифра е размазана на снимката', fields: ['number'], options: ['0000002318', '0000002378'] },
+    ]);
+  });
+
+  test('a value the form cannot hold is not taken: a date that is no date and a country that is no code stay empty, with a note', () => {
+    const [odd] = scan([{ ...HOTEL_SCAN, issueDate: read('10.12.2026'), supplier: { ...HOTEL_SCAN.supplier, country: read('България') } }]);
+    expect([odd?.fields.issueDate, odd?.fields.supplierCountry]).toEqual([null, null]);
+    expect(odd?.scanNotes).toEqual([
+      { field: 'supplierCountry', severity: 'warning', text: 'Държавата не е разпозната. Избери я по снимката.' },
+      { field: 'issueDate', severity: 'warning', text: 'Датата не се чете като дата. Попълни я по снимката.' },
+    ]);
+    expect(odd?.fieldSources['issueDate']).toEqual({ scanned: '10.12.2026', box: null });
+  });
+
+  test('Cloudbase: 240,00 USD with reverse charge, and the warning for the protocol', () => {
+    const [cloudbase] = scan([{
+      ...HOTEL_SCAN, number: read('INV-2026-1187'), currency: read('usd'),
+      supplier: { name: read('Cloudbase Inc.'), eik: NONE, vatNumber: read('EU372008134'), country: read('US'), address: NONE, iban: NONE },
+      rateLines: [{ treatment: read('expense_reverse_charge'), netCents: read(24000), vatCents: read(0) }], grossCents: read(24000),
+    }]);
+    expect([cloudbase?.fields.currency, cloudbase?.fields.lines]).toEqual(['USD', [{ treatmentId: 't-rc', netCents: 24000, vatCents: 0 }]]);
+    expect(cloudbase === undefined ? [] : brief(awaiting(cloudbase))).toEqual([['warning', 'line-0-treatment', 'Обратно начисляване: за този разход ще трябва протокол по чл. 117 ЗДДС.']]);
+  });
+
+  test('a currency and a kind the scan did not read are taken as euro and an invoice, and that is said; a line whose rate it did not name is not guessed', () => {
+    const [vague] = scan([{ ...HOTEL_SCAN, kind: NONE, currency: NONE, rateLines: [{ treatment: NONE, netCents: read(3500), vatCents: read(700) }] }]);
+    expect([vague?.fields.kind, vague?.fields.currency, vague?.fields.lines]).toEqual(['invoice', 'EUR', []]);
+    expect(vague?.scanNotes).toEqual([
+      { field: null, severity: 'warning', text: 'AI прочете ред по ставка с основа 35,00 и ДДС 7,00, но не разпозна ставката му. Добави реда по снимката.' },
+      { field: 'kind', severity: 'warning', text: 'Видът на документа не е прочетен и е приет за фактура. Провери го по снимката.' },
+      { field: 'currency', severity: 'warning', text: 'Валутата не е прочетена от документа и е приета за евро. Провери я по снимката.' },
+    ]);
+  });
+
+  test('a cash receipt is not an invoice: an error that only a rejection fixes', () => {
+    const [receipt] = scan([{ ...HOTEL_SCAN, notInvoice: 'касова бележка' }]);
+    const [first] = receipt === undefined ? [] : problemsOf(awaiting(receipt));
+    expect(first).toEqual({
+      id: 'note::Документът е касова бележка, а не фактура или известие. Разходът може само да се отхвърли.',
+      field: null, severity: 'error', text: 'Документът е касова бележка, а не фактура или известие. Разходът може само да се отхвърли.', fields: [], rejectOnly: true,
+    });
+  });
+
+  test('a file with two documents gives two expenses, each with its pages', () => {
+    const second: ScannedDocument = { ...HOTEL_SCAN, pages: [2, 3], number: read('0000004513'), supplier: { ...HOTEL_SCAN.supplier, name: read('Вивател ЕАД') } };
+    const [first, other, ...more] = scan([HOTEL_SCAN, second]);
+    expect(more).toEqual([]);
+    expect([first?.pages, first?.fields.number]).toEqual([[1], '0000004512']);
+    expect([other?.pages, other?.fields.number, other?.fields.supplierName, other?.fields.receivedDate]).toEqual([[2, 3], '0000004513', 'Вивател ЕАД', '2026-12-17']);
+  });
+
+  test('a file longer than the scan reads: every expense says how much of it was scanned', () => {
+    const [long] = scan([HOTEL_SCAN], { pageCount: 23, scannedPages: 20 });
+    expect(long?.scanNotes).toEqual([{ field: null, severity: 'warning', text: 'Файлът има 23 страници. Сканирани са първите 20.' }]);
+  });
+
+  test('„Сканирай наново“ on an expense that awaits a confirmation: the new scan takes the place of its values, of the ones a person typed too', () => {
+    const typed = snapshotOf({ number: '9999999999', description: 'Написано на ръка' }, { fieldSources: { number: { scanned: '0000004512', changed: true } }, dismissed: ['number-digits:number'] });
+    expect(decideExpense(typed, { type: 'rescan' })).toEqual({ ok: true, status: 'scanning' });
+    const [again, ...more] = scan([{ ...HOTEL_SCAN, pages: [2] }, HOTEL_SCAN], { snapshot: { ...typed, status: 'scanning' }, ownPages: [1], takenPages: [2], scannedPages: 2 });
+    // The document on the pages of the expense is its own; the one on the pages of another expense is left to that one.
+    expect(more).toEqual([]);
+    expect([again?.pages, again?.fields.number, again?.fields.description]).toEqual([[1], '0000004512', 'Хотел']);
+    expect(again?.fieldSources['number']).toEqual({ scanned: '0000004512', box: { page: 1, x: 900, y: 100, width: 200, height: 30 } });
+  });
+
+  test('only an expense that awaits a confirmation is scanned again, and only one being scanned takes a result', () => {
+    for (const status of ['scanning', 'confirmed', 'rejected'] as const) {
+      expect(decideExpense(snapshotOf({}, { status }), { type: 'rescan' })).toEqual({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: 'Наново се сканира само разход, който чака потвърждение.' });
+    }
+    expect(decideExpense(snapshotOf(), { type: 'scanResult', documents: [HOTEL_SCAN], pageCount: 1, scannedPages: 1, ownPages: null, takenPages: [] })).toMatchObject({ ok: false });
+  });
+
+  test('a scan that failed leaves the expense as it was, with the note that says so, once', () => {
+    const failed = decideExpense({ ...snapshotOf(), status: 'scanning' }, { type: 'notScanned', why: 'failed' });
+    expect(failed).toEqual({ ok: true, scanNotes: [{ field: null, severity: 'warning', text: 'Сканирането не успя. Сканирай наново или попълни на ръка.' }] });
+    const twice = decideExpense({ ...snapshotOf(), status: 'scanning', scanNotes: failed.ok ? failed.scanNotes : [] }, { type: 'notScanned', why: 'failed' });
+    expect(twice.ok && twice.scanNotes).toHaveLength(1);
+    // Without a key for the AI the scan is not on: the same, with its own note.
+    expect(decideExpense({ ...snapshotOf(), status: 'scanning' }, { type: 'notScanned', why: 'off' })).toEqual({ ok: true, scanNotes: [SCAN_OFF_NOTE] });
   });
 });

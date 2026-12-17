@@ -87,7 +87,31 @@ const schema = z.object({
   // does not stop while the key is not in Render.
   SUPABASE_URL: optionalText,
   SUPABASE_SECRET_KEY: optionalText,
+  // The key of the Claude API: with it an uploaded expense is scanned by the AI. Without it the upload works and the
+  // expense awaits a confirmation empty, with the note that the scan is not on. Never logged.
+  ANTHROPIC_API_KEY: optionalText,
+  // The model that scans an expense. Without the variable: Claude Haiku 5.5, the model of the spec.
+  ANTHROPIC_MODEL: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? DEFAULT_SCAN_MODEL : v.trim())),
+  // A scanner of local work, never set on staging or in production: "samples" answers for the sample files of the
+  // repository with their known values and asks no model (apps/api/fixtures/documents/samples).
+  EXPENSE_SCANNER: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v.trim() === '' ? null : v.trim()))
+    .pipe(z.enum(['samples'], { error: 'must be "samples" or not set' }).nullable()),
 });
+
+// The model that scans an expense (ANTHROPIC_MODEL).
+export const DEFAULT_SCAN_MODEL = 'claude-haiku-5-5';
+
+// Who scans an uploaded expense. The key is never logged.
+export type ScanConfig =
+  | { readonly scanner: 'off' }
+  | { readonly scanner: 'claude'; readonly apiKey: string; readonly model: string }
+  | { readonly scanner: 'samples' };
 
 // The connections the pool of the api keeps open (DATABASE_POOL_MIN).
 export const DATABASE_POOL_MIN = 1;
@@ -117,6 +141,8 @@ export interface AppConfig {
   readonly databasePoolMin: number;
   // Where the files are kept and the access to them.
   readonly files: FilesConfig;
+  // Who scans an uploaded expense (ANTHROPIC_API_KEY, ANTHROPIC_MODEL; EXPENSE_SCANNER for local work).
+  readonly scan: ScanConfig;
 }
 
 // The message names the variables, never their values (they hold passwords).
@@ -132,7 +158,10 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   if (driver === 'local' && localDir === null) {
     throw new ConfigError('The configuration is not valid: FILES_LOCAL_DIR is missing (FILES_DRIVER is "local")');
   }
+  const { EXPENSE_SCANNER: localScanner, ANTHROPIC_API_KEY: apiKey, ANTHROPIC_MODEL: model } = result.data;
+  const scan: ScanConfig = localScanner === 'samples' ? { scanner: 'samples' } : apiKey === null ? { scanner: 'off' } : { scanner: 'claude', apiKey, model };
   return {
+    scan,
     migrationsDatabaseUrl: result.data.MIGRATIONS_DATABASE_URL,
     databaseUrl: result.data.DATABASE_URL,
     commit: result.data.RENDER_GIT_COMMIT,

@@ -1,5 +1,6 @@
 import { type ExpenseKind, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isValidEik, vatPrefixOf } from '@invoicely/shared';
 import { formatCents, formatRateBp, sumCents, vatCentsOf } from '../money/index.ts';
+import { type ScanResultInput, type ScannedExpense, scannedExpenses } from './scan.ts';
 
 // The one rule of an expense (GLOSSARY „Разход“, „Бележка“). Every decision about an expense is made here, from a
 // snapshot of what the decision looks at and the action asked for: the answer is a refusal (a code and a text in
@@ -43,6 +44,8 @@ export interface ScanNote {
   readonly severity: ExpenseSeverity;
   readonly text: string;
   readonly options?: readonly string[];
+  // Nothing in the form fixes it (a document that is not an invoice): the expense can only be rejected.
+  readonly rejectOnly?: boolean;
 }
 
 // One flagged thing of an expense. `id` names it for „Вярно е“. `fields` are the fields it is fixed at (for the sum:
@@ -138,7 +141,13 @@ export type ExpenseAction =
   /** The form as it is typed now; the snapshot holds the one before. */
   | { readonly type: 'change'; readonly fields: ExpenseFields }
   /** „Вярно е“ on a warning. */
-  | { readonly type: 'dismiss'; readonly problemId: string };
+  | { readonly type: 'dismiss'; readonly problemId: string }
+  /** „Сканирай наново“: the expense is scanned again, and the new scan takes the place of its values. */
+  | { readonly type: 'rescan' }
+  /** The result of the scan: what the scan read of the file, for the expense being scanned. `pageCount`: the pages of the file. */
+  | ({ readonly type: 'scanResult'; readonly pageCount: number } & ScanResultInput)
+  /** No scan read the file: it failed after its last attempt or the model refused (`failed`), or the scan is not on (`off`). */
+  | { readonly type: 'notScanned'; readonly why: 'failed' | 'off' };
 
 export type ExpenseRefusalCode = 'EXPENSE_NOT_AWAITING_CONFIRMATION' | 'VALIDATION_FAILED' | 'NOT_FOUND';
 export interface ExpenseRefusal {
@@ -168,6 +177,27 @@ export interface ExpenseChanged {
   readonly supplierChanged: boolean;
 }
 
+// What the result of a scan writes: the scanned expense first, with its sums, then a new expense for each other
+// document of the file.
+export interface ExpenseScanned {
+  readonly ok: true;
+  readonly expenses: readonly (ScannedExpense & { readonly netCents: number | null; readonly vatCents: number | null })[];
+}
+
+// „Сканирай наново“ is taken: the expense is being scanned.
+export interface ExpenseRescanned {
+  readonly ok: true;
+  readonly status: 'scanning';
+}
+
+// A file no scan read: the expense awaits a confirmation as it was, with the note that says why.
+export interface ExpenseNotScanned {
+  readonly ok: true;
+  readonly scanNotes: readonly ScanNote[];
+}
+
+export const EXPENSE_NOT_SCANNED_MESSAGE = 'Разходът не се сканира в момента: резултатът от сканирането не се записва.';
+export const EXPENSE_RESCAN_NOT_AWAITING_MESSAGE = 'Наново се сканира само разход, който чака потвърждение.';
 export const EXPENSE_NOT_AWAITING_MESSAGE = 'Разходът не чака потвърждение и не се променя.';
 export const EXPENSE_TREATMENT_UNKNOWN_MESSAGE = 'Това третиране на ДДС не е за разход.';
 export const EXPENSE_TREATMENT_TWICE_MESSAGE = 'Има два реда с една и съща ставка. Събери ги в един.';
@@ -357,6 +387,7 @@ function notes(snapshot: ExpenseSnapshot): ExpenseProblem[] {
     text: note.text,
     fields: note.field === null ? [] : [note.field],
     ...(note.options === undefined ? {} : { options: note.options }),
+    ...(note.rejectOnly === true ? { rejectOnly: true } : {}),
   }));
 }
 
@@ -446,7 +477,10 @@ function dismiss(snapshot: ExpenseSnapshot, problemId: string): ExpenseRefusal |
 
 export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'problems' }>): ExpenseFlagged;
 export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'change' | 'dismiss' }>): ExpenseRefusal | ExpenseChanged;
-export function decideExpense(snapshot: ExpenseSnapshot, action: ExpenseAction): ExpenseRefusal | ExpenseFlagged | ExpenseChanged {
+export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'rescan' }>): ExpenseRefusal | ExpenseRescanned;
+export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'scanResult' }>): ExpenseRefusal | ExpenseScanned;
+export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'notScanned' }>): ExpenseRefusal | ExpenseNotScanned;
+export function decideExpense(snapshot: ExpenseSnapshot, action: ExpenseAction): ExpenseRefusal | ExpenseFlagged | ExpenseChanged | ExpenseRescanned | ExpenseScanned | ExpenseNotScanned {
   switch (action.type) {
     case 'problems':
       return { ok: true, problems: expenseProblems(snapshot) };
@@ -454,6 +488,25 @@ export function decideExpense(snapshot: ExpenseSnapshot, action: ExpenseAction):
       return change(snapshot, action.fields);
     case 'dismiss':
       return dismiss(snapshot, action.problemId);
+    case 'rescan':
+      // A confirmed expense is scanned again by another rule (only what differs is shown): not here.
+      if (snapshot.status !== 'awaiting_confirmation') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_RESCAN_NOT_AWAITING_MESSAGE };
+      return { ok: true, status: 'scanning' };
+    case 'scanResult': {
+      if (snapshot.status !== 'scanning') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_NOT_SCANNED_MESSAGE };
+      // A file longer than the scan reads: every expense of it says how much was scanned.
+      const cut = action.pageCount > action.scannedPages ? [scanCutNote(action.pageCount, action.scannedPages)] : [];
+      return {
+        ok: true,
+        expenses: scannedExpenses(snapshot, action).map((expense) => ({ ...expense, scanNotes: [...expense.scanNotes, ...cut], ...lineSums(expense.fields.lines) })),
+      };
+    }
+    case 'notScanned': {
+      if (snapshot.status !== 'scanning') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_NOT_SCANNED_MESSAGE };
+      // Nothing is taken off the expense: what it held before a scan again stays, and why it was not scanned is said once.
+      const said = [SCAN_FAILED_NOTE.text, SCAN_OFF_NOTE.text];
+      return { ok: true, scanNotes: [...snapshot.scanNotes.filter((note) => !said.includes(note.text)), action.why === 'off' ? SCAN_OFF_NOTE : SCAN_FAILED_NOTE] };
+    }
   }
 }
 

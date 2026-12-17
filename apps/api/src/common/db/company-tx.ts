@@ -54,6 +54,22 @@ export class SystemCompanyTx {
   }
 }
 
+// The transaction in which the AI writes what it read, on one company: only Database.withAiCompanyTx creates it. It has
+// set app.company_id and app.actor_kind = 'ai' and no app.user_id, so RLS shows it only the expenses of this company
+// (the policies of the AI, migration 0016) and the audit says the AI wrote. A row it adds is kept in the name of the user who
+// uploaded the file.
+export class AiCompanyTx {
+  constructor(
+    private readonly client: PoolClient,
+    readonly companyId: string,
+  ) {}
+
+  async query<R extends QueryResultRow>(text: string, values: readonly unknown[] = []): Promise<R[]> {
+    const result = await this.client.query<R>(text, [...values]);
+    return result.rows;
+  }
+}
+
 // The transaction of a background job that works on no company (the parts of the audit, the old idempotency keys): only
 // Database.withSystemTx creates it. It sets app.actor_kind = 'system' and nothing else, so RLS shows it no row of a
 // company; it works through the functions of the database made for these jobs.

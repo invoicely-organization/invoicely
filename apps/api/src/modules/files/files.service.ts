@@ -111,12 +111,13 @@ export class FilesService {
 
   // The pages of a file as images, in order; none until a job has made them.
   async pagesOf(tx: CompanyTx | SystemCompanyTx, fileId: string): Promise<StoredFilePage[]> {
-    return repository.findPages(tx, [fileId], false);
+    return repository.findPages(tx, [fileId]);
   }
 
-  // The first page of each of the files that have one, for a list.
-  async firstPagesOf(tx: CompanyTx | SystemCompanyTx, fileIds: readonly string[]): Promise<StoredFilePage[]> {
-    return repository.findPages(tx, fileIds, true);
+  // The pages of each of the files `fileIds`, each file's in order: a list shows of every expense the first page that
+  // is its own.
+  async pagesOfFiles(tx: CompanyTx | SystemCompanyTx, fileIds: readonly string[]): Promise<StoredFilePage[]> {
+    return repository.findPages(tx, fileIds);
   }
 
   // Keeps the pages of the file `fileId` as images, each a file of its own, in a job of the system; `createdBy` is
@@ -148,7 +149,7 @@ export class FilesService {
     const removed = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const file = await repository.findFile(tx, fileId);
       if (file === null) return null;
-      const pages = await repository.findPages(tx, [fileId], false);
+      const pages = await repository.findPages(tx, [fileId]);
       if (!(await repository.deleteFileWithPages(tx, fileId))) return null;
       const paths = [file.storagePath];
       for (const { image } of pages) {

@@ -106,6 +106,13 @@
       "when": 1797470659902,
       "tag": "0014_expense_form",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797472319774,
+      "tag": "0016_expense_scan",
+      "breakpoints": true
     }
   ]
 }

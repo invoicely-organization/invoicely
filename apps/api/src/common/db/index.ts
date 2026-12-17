@@ -9,4 +9,4 @@ export { runMigrations } from './migrations.js';
 export { isForeignKeyViolation, isUniqueViolation } from './pg-errors.js';
 export { uuidV7 } from './workspace-tx.js';
 export type { WorkspaceTx, WorkspaceTxContext } from './workspace-tx.js';
-export type { CompanyTx, CompanyTxContext, SystemCompanyTx, SystemTx, WorkspaceReadTx } from './company-tx.js';
+export type { AiCompanyTx, CompanyTx, CompanyTxContext, SystemCompanyTx, SystemTx, WorkspaceReadTx } from './company-tx.js';
