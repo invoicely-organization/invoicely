@@ -38,8 +38,13 @@ reference the issue id (`INV-123: …`) so the GitHub integration links them.
   to `state: "planned"`. If the sector has no project yet, create it as above first.
 - **Tickets of a spec** (`/to-tickets`): pass the spec's `project` on every ticket as well as `parentId`. Linear does
   not copy the project from the parent.
-- **Not in a project**: the closed Wayfinder map and its tickets, and issues from `/triage` until they belong to a
-  spec.
+- **A bug** carries the label `bug` and a triage label (`needs-triage` when it is found). A bug in a sector goes
+  into the sector's project, also when the sector's spec is closed, so the project shows what is built and what is
+  broken; the label `bug` across the team lists every bug. A bug that belongs to no single sector (the frame, CI,
+  staging) stays without a project. A bug found while an open spec is being implemented is fixed in that work and
+  gets a ticket only if it is still there after the merge.
+- **Not in a project**: the closed Wayfinder map and its tickets, bugs of no single sector, and other issues from
+  `/triage` until they belong to a spec.
 
 ## When a skill says "publish to the issue tracker"
 
