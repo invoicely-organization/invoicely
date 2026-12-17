@@ -1,42 +1,53 @@
-import { type ExpenseScanner, type ScanInput, type ScanResult, type ScannedDocument, unreadDocument } from './expense-scanner.js';
+import { type ExpenseScanner, type ScanInput, type ScanPage, type ScanResult, type ScannedDocument, unreadDocument } from './expense-scanner.js';
 import { SAMPLES_DIR, type SampleFile, rateLinesOf, readSamples, sha256OfSample } from './sample-files.js';
 
 // The scanner of local work (EXPENSE_SCANNER=samples), never on by default and never on staging or in production: it
 // asks no model. For a sample file of the repo (known by the sha256 of its bytes) it answers what the file holds, as a
 // scan that read it well would: the cash receipt is not an invoice, the empty page is no document and gives nothing, the smudged number is
-// left empty with the two values it may be. For any other file it fails, as a model that does not answer, so the
+// left empty with the two values it may be. It gives the place of every field the sample knows the place of, in pixels
+// of the image of its page, as a scan would; the cash receipt has no places. For any other file it fails, as a model that does not answer, so the
 // failed scan can be seen in the running app too.
 
-const read = <Value>(value: Value) => ({ value, box: null, note: null });
+type Box = ScannedDocument['number']['box'];
+const read = <Value>(value: Value, box: Box = null) => ({ value, box, note: null });
 const NOTHING = { value: null, box: null, note: null };
-const blankToNull = (text: string) => (text === '' ? NOTHING : read(text));
+const blankToNull = (text: string, box: Box = null) => (text === '' ? NOTHING : read(text, box));
 
 export const SAMPLE_SMUDGED_NOTE = 'Една цифра от номера е зацапана и не се чете. Избери номера или го попълни по снимката.';
 
-function documentOf(sample: SampleFile['documents'][number], pages: readonly number[]): ScannedDocument {
+// `image`: the image of the first page of the document, the sheet its places are on; undefined: it has none.
+function documentOf(sample: SampleFile['documents'][number], pages: readonly number[], image: ScanPage | undefined): ScannedDocument {
   const receipt = sample.kind === 'receipt';
+  // The place of a field of the form: from the units of the sheet to pixels of the image of the page.
+  const at = (field: string): Box => {
+    const place = sample.places?.fields[field];
+    if (place === undefined || sample.places === undefined || image === undefined) return null;
+    const across = image.width / sample.places.sheet.width;
+    const down = image.height / sample.places.sheet.height;
+    return { page: image.pageNumber, x: Math.round(place.x * across), y: Math.round(place.y * down), width: Math.round(place.width * across), height: Math.round(place.height * down) };
+  };
   const smudged = sample.smudged?.includes('number') === true;
   // The other value a smudged digit may be: the true number with its last but one digit as 7.
   const other = `${sample.number.slice(0, -2)}7${sample.number.slice(-1)}`;
   return {
     ...unreadDocument(pages, ''),
-    kind: receipt ? NOTHING : read(sample.kind === 'receipt' ? 'invoice' : sample.kind),
-    number: smudged ? { value: null, box: null, note: SAMPLE_SMUDGED_NOTE, options: [sample.number, other] } : read(sample.number),
-    issueDate: read(sample.issueDate),
-    taxEventDate: read(sample.issueDate),
+    kind: receipt ? NOTHING : read(sample.kind === 'receipt' ? 'invoice' : sample.kind, at('kind')),
+    number: smudged ? { value: null, box: at('number'), note: SAMPLE_SMUDGED_NOTE, options: [sample.number, other] } : read(sample.number, at('number')),
+    issueDate: read(sample.issueDate, at('issueDate')),
+    taxEventDate: read(sample.issueDate, at('taxEventDate')),
     supplier: {
-      name: read(sample.supplier.name),
-      eik: blankToNull(sample.supplier.eik),
-      vatNumber: blankToNull(sample.supplier.vatNumber),
+      name: read(sample.supplier.name, at('supplierName')),
+      eik: blankToNull(sample.supplier.eik, at('supplierEik')),
+      vatNumber: blankToNull(sample.supplier.vatNumber, at('supplierVatNumber')),
       country: read(sample.supplier.country),
       address: NOTHING,
       iban: NOTHING,
     },
     recipient: { name: blankToNull(sample.buyer.name), eik: blankToNull(sample.buyer.eik), vatNumber: blankToNull(sample.buyer.vatNumber) },
     currency: read(sample.currency),
-    rateLines: rateLinesOf(sample).map((line) => ({ treatment: read(line.treatment), netCents: read(line.netCents), vatCents: read(line.vatCents) })),
-    grossCents: read(sample.grossCents),
-    description: read(sample.lines[0]?.description ?? ''),
+    rateLines: rateLinesOf(sample).map((line, place) => ({ treatment: read(line.treatment), netCents: read(line.netCents, at(`line-${place}-net`)), vatCents: read(line.vatCents, at(`line-${place}-vat`)) })),
+    grossCents: read(sample.grossCents, at('gross')),
+    description: read(sample.lines[0]?.description ?? '', at('description')),
     note: null,
     notInvoice: receipt ? 'касова бележка' : null,
   };
@@ -57,6 +68,11 @@ export class SamplesScanner implements ExpenseScanner {
     if (sample === undefined) throw new Error('The scanner of local work knows only the sample files of the repo');
     const all = input.pages.map((page) => page.pageNumber);
     if (sample.documents.length === 0) return { documents: [{ ...unreadDocument(all, ''), note: null, notInvoice: 'празна страница' }] };
-    return { documents: sample.documents.map((document) => documentOf(document, document.pages ?? all)) };
+    return {
+      documents: sample.documents.map((document) => {
+        const pages = document.pages ?? all;
+        return documentOf(document, pages, input.pages.find((page) => page.pageNumber === (pages[0] ?? 1)));
+      }),
+    };
   }
 }

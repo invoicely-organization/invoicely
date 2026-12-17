@@ -35,6 +35,7 @@ declare module 'pdfkit' {
     text(text: string, x: number, y: number, options?: TextOptions): this;
     heightOfString(text: string, options?: TextOptions): number;
     widthOfString(text: string, options?: TextOptions): number;
+    currentLineHeight(includeGap?: boolean): number;
     addPage(): this;
     moveTo(x: number, y: number): this;
     lineTo(x: number, y: number): this;

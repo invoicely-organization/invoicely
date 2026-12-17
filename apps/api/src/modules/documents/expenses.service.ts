@@ -12,6 +12,7 @@ import {
   confirmedEurCents,
   decideExpense,
   expenseEuro,
+  expensePlaces,
   expenseTableRows,
   problemCounts,
   rateDateOf,
@@ -490,6 +491,7 @@ export class ExpensesService {
         const signed = urls[at];
         return signed === undefined ? [] : [{ pageNumber: page.pageNumber, image: { ...signed, width: page.width, height: page.height } }];
       }),
+      places: expensePlaces(snapshot, pages),
       problems: decideExpense(snapshot, { type: 'problems' }).problems.map(({ options, ...problem }) => ({
         ...problem,
         fields: [...problem.fields],

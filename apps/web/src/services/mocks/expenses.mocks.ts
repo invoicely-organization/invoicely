@@ -130,6 +130,8 @@ function formOf(companyId: string, id: string, now: number): Expense {
     lines: read ? [{ vatTreatmentId: T9, netCents: 18000, vatCents: 1620 }, { vatTreatmentId: T20, netCents: 3500, vatCents: 700 }] : [],
     grossCents: read ? 23820 : null,
     pages: [{ pageNumber: 1, image: { url: PAGE_URL, expiresAt: new Date(now + VALID_FOR_MS).toISOString(), ...PAGE } }],
+    // The picture of the mock is a made-up one: no field has a place on it.
+    places: [],
     problems: [],
     supplierCheck: read ? { tone: 'ok', text: 'Намерен във VIES: ХОТЕЛ РИЛА АД. Ще се добави като контрагент при потвърждението.', counterpartyId: null } : null,
     euro: null,

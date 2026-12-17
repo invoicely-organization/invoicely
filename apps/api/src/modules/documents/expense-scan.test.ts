@@ -228,6 +228,8 @@ describe.runIf(HAS_DATABASE)('the scan fills the expense', () => {
     expect(hotel.lines.map((line) => [line.netCents, line.vatCents])).toEqual([[18000, 1620], [3500, 700]]);
     expect(flagged(hotel)).toEqual([]);
     expect(hotel.pages.map((page) => page.pageNumber)).toEqual([1]);
+    // The place the scan gave of the number, as the drawer marks it on the page; nothing is flagged, so it has no label.
+    expect(hotel.places).toEqual([{ field: 'number', page: 1, x: 900, y: 120, width: 240, height: 36, read: '0000004512', severity: null }]);
     // VIES was asked for the supplier the scan read, after the scan.
     expect(vies.asked).toEqual(['BG175074752']);
     expect(hotel.supplierCheck).toMatchObject({ tone: 'ok' });

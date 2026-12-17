@@ -31,7 +31,81 @@
     "netCents": 5000,
     "vatCents": 1000,
     "grossCents": 6000,
-    "expectedFindings": []
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 104.96,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 117.84,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 513.51,
+          "y": 293,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 513.51,
+          "y": 311,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 487.37,
+          "y": 329,
+          "width": 57.63,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "faktura-telekom-kopie.pdf",
@@ -65,7 +139,81 @@
     "netCents": 5000,
     "vatCents": 1000,
     "grossCents": 6000,
-    "expectedFindings": []
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 104.96,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 117.84,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 513.51,
+          "y": 293,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 513.51,
+          "y": 311,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 487.37,
+          "y": 329,
+          "width": 57.63,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "faktura-gorivo.pdf",
@@ -107,7 +255,81 @@
     "netCents": 14000,
     "vatCents": 2800,
     "grossCents": 16800,
-    "expectedFindings": []
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 99.63,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 28.96,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 311,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 513.51,
+          "y": 329,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 480.37,
+          "y": 347,
+          "width": 64.63,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "faktura-greshen-sbor.pdf",
@@ -151,7 +373,81 @@
     "grossCents": 37200,
     "expectedFindings": [
       "doc.arithmetic"
-    ]
+    ],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 90.11,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 104.49,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 311,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 513.51,
+          "y": 329,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 480.37,
+          "y": 347,
+          "width": 64.63,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "faktura-drug-kupuvach.pdf",
@@ -187,7 +483,81 @@
     "grossCents": 12000,
     "expectedFindings": [
       "doc.wrong-buyer"
-    ]
+    ],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 99.63,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 28.96,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 293,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 513.51,
+          "y": 311,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 480.37,
+          "y": 329,
+          "width": 64.63,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "faktura-eu.pdf",
@@ -221,7 +591,75 @@
     "netCents": 18000,
     "vatCents": 0,
     "grossCents": 18000,
-    "expectedFindings": []
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 101.3,
+          "height": 25.61
+        },
+        "number": {
+          "x": 118.29,
+          "y": 78,
+          "width": 82.28,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 129.35,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 136.52,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 111.64,
+          "height": 12.8
+        },
+        "supplierVatNumber": {
+          "x": 88.75,
+          "y": 175,
+          "width": 71.28,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 175.74,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 293,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 520.51,
+          "y": 311,
+          "width": 24.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 480.37,
+          "y": 329,
+          "width": 64.63,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "faktura-bez-dds-nomer.pdf",
@@ -257,7 +695,75 @@
     "grossCents": 24000,
     "expectedFindings": [
       "doc.missing-vat-number"
-    ]
+    ],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 105.02,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 178.79,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 293,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 513.51,
+          "y": 311,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 480.37,
+          "y": 329,
+          "width": 64.63,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "kasov-bon.png",
@@ -333,7 +839,81 @@
     "netCents": 100000,
     "vatCents": 20000,
     "grossCents": 120000,
-    "expectedFindings": []
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 136.88,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 163.52,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 496.02,
+          "y": 293,
+          "width": 48.98,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 506.51,
+          "y": 311,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 469.87,
+          "y": 329,
+          "width": 75.13,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "nechetim.pdf",
@@ -379,7 +959,93 @@
     "netCents": 21500,
     "vatCents": 2320,
     "grossCents": 23820,
-    "expectedFindings": []
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 121.95,
+          "height": 25.61
+        },
+        "number": {
+          "x": 94.25,
+          "y": 78,
+          "width": 69.99,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 161.14,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 221.05,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 83.53,
+          "height": 12.8
+        },
+        "supplierEik": {
+          "x": 77.45,
+          "y": 175,
+          "width": 57.26,
+          "height": 11.64
+        },
+        "supplierVatNumber": {
+          "x": 92.73,
+          "y": 189,
+          "width": 71.69,
+          "height": 11.64
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 42.33,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 311,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 513.51,
+          "y": 329,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "line-1-net": {
+          "x": 513.51,
+          "y": 347,
+          "width": 31.49,
+          "height": 12.8
+        },
+        "line-1-vat": {
+          "x": 520.51,
+          "y": 365,
+          "width": 24.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 480.37,
+          "y": 383,
+          "width": 64.63,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "faktura-usd.pdf",
@@ -413,7 +1079,69 @@
     "netCents": 24000,
     "vatCents": 0,
     "grossCents": 24000,
-    "expectedFindings": []
+    "expectedFindings": [],
+    "places": {
+      "sheet": {
+        "width": 595.28,
+        "height": 841.89
+      },
+      "fields": {
+        "kind": {
+          "x": 50,
+          "y": 40,
+          "width": 101.3,
+          "height": 25.61
+        },
+        "number": {
+          "x": 118.29,
+          "y": 78,
+          "width": 84.32,
+          "height": 12.8
+        },
+        "issueDate": {
+          "x": 129.35,
+          "y": 94,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "taxEventDate": {
+          "x": 136.52,
+          "y": 110,
+          "width": 62.98,
+          "height": 12.8
+        },
+        "supplierName": {
+          "x": 50,
+          "y": 159,
+          "width": 79.84,
+          "height": 12.8
+        },
+        "description": {
+          "x": 72,
+          "y": 262,
+          "width": 140.22,
+          "height": 10.48
+        },
+        "line-0-net": {
+          "x": 506.51,
+          "y": 293,
+          "width": 38.49,
+          "height": 12.8
+        },
+        "line-0-vat": {
+          "x": 520.51,
+          "y": 311,
+          "width": 24.49,
+          "height": 12.8
+        },
+        "gross": {
+          "x": 479.51,
+          "y": 329,
+          "width": 65.49,
+          "height": 12.8
+        }
+      }
+    }
   },
   {
     "file": "faktura-razmazan-nomer.png",
@@ -450,7 +1178,81 @@
     "expectedFindings": [],
     "smudged": [
       "number"
-    ]
+    ],
+    "places": {
+      "sheet": {
+        "width": 1240,
+        "height": 1754
+      },
+      "fields": {
+        "kind": {
+          "x": 90,
+          "y": 93,
+          "width": 286,
+          "height": 72
+        },
+        "number": {
+          "x": 227,
+          "y": 198,
+          "width": 216,
+          "height": 41
+        },
+        "issueDate": {
+          "x": 434,
+          "y": 248,
+          "width": 195,
+          "height": 41
+        },
+        "taxEventDate": {
+          "x": 619,
+          "y": 298,
+          "width": 195,
+          "height": 41
+        },
+        "supplierName": {
+          "x": 90,
+          "y": 445,
+          "width": 345,
+          "height": 38
+        },
+        "supplierEik": {
+          "x": 167,
+          "y": 493,
+          "width": 160,
+          "height": 34
+        },
+        "supplierVatNumber": {
+          "x": 210,
+          "y": 533,
+          "width": 201,
+          "height": 34
+        },
+        "description": {
+          "x": 90,
+          "y": 767,
+          "width": 366,
+          "height": 36
+        },
+        "line-0-net": {
+          "x": 1053,
+          "y": 863,
+          "width": 97,
+          "height": 41
+        },
+        "line-0-vat": {
+          "x": 1053,
+          "y": 917,
+          "width": 97,
+          "height": 41
+        },
+        "gross": {
+          "x": 972,
+          "y": 971,
+          "width": 178,
+          "height": 41
+        }
+      }
+    }
   },
   {
     "file": "dva-dokumenta.pdf",
@@ -489,7 +1291,81 @@
         "netCents": 5000,
         "vatCents": 1000,
         "grossCents": 6000,
-        "expectedFindings": []
+        "expectedFindings": [],
+        "places": {
+          "sheet": {
+            "width": 595.28,
+            "height": 841.89
+          },
+          "fields": {
+            "kind": {
+              "x": 50,
+              "y": 40,
+              "width": 121.95,
+              "height": 25.61
+            },
+            "number": {
+              "x": 94.25,
+              "y": 78,
+              "width": 69.99,
+              "height": 12.8
+            },
+            "issueDate": {
+              "x": 161.14,
+              "y": 94,
+              "width": 62.98,
+              "height": 12.8
+            },
+            "taxEventDate": {
+              "x": 221.05,
+              "y": 110,
+              "width": 62.98,
+              "height": 12.8
+            },
+            "supplierName": {
+              "x": 50,
+              "y": 159,
+              "width": 90.11,
+              "height": 12.8
+            },
+            "supplierEik": {
+              "x": 77.45,
+              "y": 175,
+              "width": 57.26,
+              "height": 11.64
+            },
+            "supplierVatNumber": {
+              "x": 92.73,
+              "y": 189,
+              "width": 71.69,
+              "height": 11.64
+            },
+            "description": {
+              "x": 72,
+              "y": 262,
+              "width": 84.94,
+              "height": 10.48
+            },
+            "line-0-net": {
+              "x": 513.51,
+              "y": 293,
+              "width": 31.49,
+              "height": 12.8
+            },
+            "line-0-vat": {
+              "x": 513.51,
+              "y": 311,
+              "width": 31.49,
+              "height": 12.8
+            },
+            "gross": {
+              "x": 487.37,
+              "y": 329,
+              "width": 57.63,
+              "height": 12.8
+            }
+          }
+        }
       },
       {
         "pages": [
@@ -524,7 +1400,81 @@
         "netCents": 4000,
         "vatCents": 800,
         "grossCents": 4800,
-        "expectedFindings": []
+        "expectedFindings": [],
+        "places": {
+          "sheet": {
+            "width": 595.28,
+            "height": 841.89
+          },
+          "fields": {
+            "kind": {
+              "x": 50,
+              "y": 40,
+              "width": 121.95,
+              "height": 25.61
+            },
+            "number": {
+              "x": 94.25,
+              "y": 78,
+              "width": 69.99,
+              "height": 12.8
+            },
+            "issueDate": {
+              "x": 161.14,
+              "y": 94,
+              "width": 62.98,
+              "height": 12.8
+            },
+            "taxEventDate": {
+              "x": 221.05,
+              "y": 110,
+              "width": 62.98,
+              "height": 12.8
+            },
+            "supplierName": {
+              "x": 50,
+              "y": 159,
+              "width": 101.05,
+              "height": 12.8
+            },
+            "supplierEik": {
+              "x": 77.45,
+              "y": 175,
+              "width": 57.26,
+              "height": 11.64
+            },
+            "supplierVatNumber": {
+              "x": 92.73,
+              "y": 189,
+              "width": 71.69,
+              "height": 11.64
+            },
+            "description": {
+              "x": 72,
+              "y": 262,
+              "width": 157.62,
+              "height": 10.48
+            },
+            "line-0-net": {
+              "x": 513.51,
+              "y": 293,
+              "width": 31.49,
+              "height": 12.8
+            },
+            "line-0-vat": {
+              "x": 520.51,
+              "y": 311,
+              "width": 24.49,
+              "height": 12.8
+            },
+            "gross": {
+              "x": 487.37,
+              "y": 329,
+              "width": 57.63,
+              "height": 12.8
+            }
+          }
+        }
       }
     ]
   }

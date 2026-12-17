@@ -52,7 +52,7 @@ const LABELS: Readonly<Record<string, TextKey>> = {
 const LINE_PART: Readonly<Record<string, TextKey>> = { treatment: 'expenses.field.lineTreatment', net: 'expenses.field.lineNet', vat: 'expenses.field.lineVat' };
 
 /** The name of a field as a person reads it: „Номер“, „ДДС · ред 2“. */
-function fieldLabel(field: string): string {
+export function fieldLabel(field: string): string {
   const line = /^line-(\d+)-(treatment|net|vat)$/.exec(field);
   if (line !== null) return t('expenses.field.ofLine', { field: t(LINE_PART[line[2] ?? ''] ?? 'expenses.field.lines'), n: Number(line[1]) + 1 });
   const key = LABELS[field];
@@ -60,6 +60,27 @@ function fieldLabel(field: string): string {
 }
 
 const domId = (field: string): string => fieldId(`expense-${field}`);
+
+/** Brings a field of the form in sight and puts the person in it: from the list of the flagged, or from its place on the picture. */
+export function focusExpenseField(field: string): void {
+  const element = document.getElementById(domId(field));
+  if (element === null) return;
+  // Only the form scrolls: `scrollIntoView` would also push up the drawer itself for a field at the end of the form,
+  // which cannot reach the middle.
+  let scroller = element.parentElement;
+  while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+  if (scroller !== null) {
+    const room = scroller.getBoundingClientRect();
+    const place = element.getBoundingClientRect();
+    scroller.scrollTop += place.top - room.top - (room.height - place.height) / 2;
+  }
+  element.focus({ preventScroll: true });
+}
+
+/** The field of the form an element is of (the element a person entered); null: none. */
+export function expenseFieldOf(element: Element): string | null {
+  return element.closest('[data-expense-field]')?.getAttribute('data-expense-field') ?? null;
+}
 
 function SeverityIcon({ severity }: { readonly severity: ExpenseProblem['severity'] }) {
   const Icon = severity === 'error' ? CircleAlert : TriangleAlert;
@@ -135,7 +156,7 @@ function Field({
   const id = domId(field);
   const own = problems.filter((p) => p.field === field);
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+    <div data-expense-field={field} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
       <Label htmlFor={id} className={hideLabel ? 'sm:sr-only' : undefined}>
         {fieldLabel(field)}
       </Label>
@@ -211,12 +232,6 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
   const unused = treatments.filter((treatment) => !values.lines.some((line) => line.vatTreatmentId === treatment.id));
   const country = values.supplierCountry;
 
-  const goTo = (field: string) => {
-    const element = document.getElementById(domId(field));
-    element?.scrollIntoView({ block: 'center' });
-    element?.focus();
-  };
-
   return (
     <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-5 disabled:**:disabled:opacity-100">
       {!readOnly && <AiLine>{problems.length === 0 ? t('expenses.drawer.nothingFlagged') : t('expenses.drawer.flagged', { counts: countsText(problems) })}</AiLine>}
@@ -226,7 +241,7 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
             <li key={problem.id}>
               <button
                 type="button"
-                onClick={() => goTo(problem.field ?? '')}
+                onClick={() => focusExpenseField(problem.field ?? '')}
                 className="flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-background focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <SeverityIcon severity={problem.severity} />

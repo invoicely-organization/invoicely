@@ -105,6 +105,33 @@ describe('the accuracy of the scan on the sample files', () => {
     expect(receipt.documents.map((document) => [document.notInvoice, document.kind.value])).toEqual([['касова бележка', null]]);
   });
 
+  test('the scanner of local work gives the place of a field as a scan would: in pixels of the image of its page', async () => {
+    const scanner = new SamplesScanner();
+    // A sheet A4 as the scan gets it: 1624 x 2296 pixels of 595,28 x 841,89 points, 2,728 pixels a point.
+    const page = (pageNumber: number) => ({ pageNumber, bytes: new Uint8Array(), mime: 'image/jpeg', width: 1624, height: 2296 });
+    const of = (file: string, pages: number[]) =>
+      scanner.scan({ pages: pages.map(page), pageCount: pages.length, company: SAMPLE_COMPANY, file: { sha256: createHash('sha256').update(readFileSync(join(SAMPLES_DIR, file))).digest('hex') } });
+
+    // The number of the hotel is printed at 94,25 and 78 points, 69,99 x 12,8.
+    const [hotel] = (await of('faktura-hotel.pdf', [1])).documents;
+    expect(hotel?.number.box).toEqual({ page: 1, x: 257, y: 213, width: 191, height: 35 });
+    expect(hotel?.rateLines.map((line) => line.vatCents.box?.y)).toEqual([897, 995]);
+    // What the sheet does not print has no place.
+    expect(hotel?.supplier.iban.box).toBeNull();
+
+    // The second document of a file is on its second page.
+    const two = (await of('dva-dokumenta.pdf', [1, 2])).documents;
+    expect(two.map((document) => document.number.box?.page)).toEqual([1, 2]);
+    // A smudged number is not read, and its place is known: the label over the picture says so.
+    const [smudged] = (await of('faktura-razmazan-nomer.png', [1])).documents;
+    expect(smudged?.number).toMatchObject({ value: null, box: { page: 1 } });
+
+    // The cash receipt has no places at all, and neither has a file whose pages have no image.
+    const boxes = (document: (typeof two)[number] | undefined) => [document?.number.box, document?.issueDate.box, document?.supplier.name.box, document?.grossCents.box];
+    expect(boxes((await of('kasov-bon.png', [1])).documents[0])).toEqual([null, null, null, null]);
+    expect(boxes((await of('faktura-hotel.pdf', [])).documents[0])).toEqual([null, null, null, null]);
+  });
+
   test('what misses is said: a value given as sure for a smudged number, an invented value on an empty page, a missing document', () => {
     const smudged = samples.find((sample) => sample.file === 'faktura-razmazan-nomer.png');
     const empty = samples.find((sample) => sample.file === 'nechetim.pdf');

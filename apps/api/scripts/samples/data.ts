@@ -44,6 +44,11 @@ export type SampleDocument = InvoiceSample | ReceiptSample | BlankSample | Photo
 // The paths of the two faces of the Cyrillic font the files are drawn with.
 export type SampleFonts = { regular: string; bold: string };
 
+// Where the fields of a document are on its sheet: `sheet` is the size of the sheet in the units the places are in
+// (points of a PDF, pixels of a picture), `fields` a rectangle for each field of the form of an expense that the sheet
+// prints (`number`, `supplierName`, `line-0-net`, `gross`). The scanner of local work gives them as a scan would.
+export type SamplePlaces = { sheet: { width: number; height: number }; fields: Record<string, { x: number; y: number; width: number; height: number }> };
+
 export const FOOTER ='Примерен документ за тестове. Данните са измислени.';
 
 // The company of the samples.
