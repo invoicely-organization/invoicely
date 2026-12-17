@@ -11,4 +11,5 @@ export type ListConfirmedExpenses200ItemsItemStatus = typeof ListConfirmedExpens
 
 export const ListConfirmedExpenses200ItemsItemStatus = {
   confirmed: 'confirmed',
+  rejected: 'rejected',
 } as const;

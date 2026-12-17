@@ -372,7 +372,7 @@ describe.runIf(HAS_DATABASE)('the scan fills the expense', () => {
     expect(again.status).toBe('scanning');
     expect(await scanJobs(id)).toBe(2);
     // While it is scanned it is not scanned again, and not changed.
-    expect(await refusalOf(expenses.rescan(YOAN, futureX, id, { version: again.version }, ORIGIN))).toMatchObject({ code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', status: 409, message: 'Наново се сканира само разход, който чака потвърждение.' });
+    expect(await refusalOf(expenses.rescan(YOAN, futureX, id, { version: again.version }, ORIGIN))).toMatchObject({ code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', status: 409, message: 'Наново се сканира само разход, който чака потвърждение или е потвърден.' });
 
     // The scan failed this time: what the expense held stays, with the note.
     scanner.reads = () => {

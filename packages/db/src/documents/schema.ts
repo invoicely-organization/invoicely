@@ -8,6 +8,7 @@ import {
   DOCUMENT_KINDS,
   DOCUMENT_SOURCES,
   DOCUMENT_STATUSES,
+  EXPENSE_REJECT_REASONS,
   FX_RATE_SOURCES,
   PAYMENT_METHODS,
   PRODUCT_CODE_MAX_LENGTH,
@@ -161,6 +162,12 @@ export const documents = app.table(
     // Of an expense: it was confirmed at some time. Such an expense is never deleted or moved to another company; it is
     // corrected or rejected.
     everConfirmed: boolean('ever_confirmed').notNull().default(false),
+    // Of a rejected expense: why, one of the four reasons, and the text of the reason `other`.
+    rejectReason: text('reject_reason'),
+    rejectReasonText: text('reject_reason_text'),
+    // Of an expense being scanned again after it was confirmed: the scan replaces none of its values, and only what it
+    // read otherwise is flagged.
+    compareScan: boolean('compare_scan').notNull().default(false),
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     issuedBy: uuid('issued_by'),
     fieldSources: jsonb('field_sources').notNull().default({}),
@@ -212,6 +219,10 @@ export const documents = app.table(
       'documents_issued_check',
       sql`(${sql.identifier(t.issuedAt.name)} is null and ${sql.identifier(t.issuedBy.name)} is null) or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.issueDate.name)} is not null and ${sql.identifier(t.taxEventDate.name)} is not null and ${sql.identifier(t.issuedBy.name)} is not null and ${sql.identifier(t.counterpartySnapshot.name)} is not null and ${sql.identifier(t.issuerSnapshot.name)} is not null)`,
     ),
+    // A rejected expense has its reason, and no other document has one; only the reason `other` is said with a text.
+    check('documents_reject_reason_check', sql`(${sql.identifier(t.direction.name)} = 'expense' and ${sql.identifier(t.status.name)} = 'rejected') = (${sql.identifier(t.rejectReason.name)} is not null)`),
+    check('documents_reject_reason_value_check', oneOf(t.rejectReason, EXPENSE_REJECT_REASONS)),
+    check('documents_reject_reason_text_check', sql`(${sql.identifier(t.rejectReason.name)} is not distinct from 'other') = (${sql.identifier(t.rejectReasonText.name)} is not null)`),
     check('documents_draft_check', sql`${sql.identifier(t.status.name)} <> 'draft' or ${sql.identifier(t.issuedAt.name)} is null`),
     // Only an issued document is paid.
     check('documents_paid_on_check', sql`${sql.identifier(t.paidOn.name)} is null or ${sql.identifier(t.issuedAt.name)} is not null`),

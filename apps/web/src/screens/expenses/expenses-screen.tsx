@@ -10,7 +10,7 @@ import { StatusBadge } from '../../components/status-badge';
 import { toast } from '../../components/toast';
 import { cn } from '../../components/utils';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
-import { ExpenseBlock } from '../../fragments/expenses/expense-block';
+import { ExpenseBlock, rejectionText } from '../../fragments/expenses/expense-block';
 import { ExpenseDrawer } from '../../fragments/expenses/expense-drawer';
 import { PhoneUpload } from '../../fragments/expenses/phone-upload';
 import { uploadExpenses, type UploadOutcome } from '../../fragments/expenses/upload-expenses';
@@ -179,9 +179,10 @@ function monthName(month: string): string {
 
 const COLUMNS = 5;
 
-// „Потвърдени“: the table of the confirmed expenses of the company by months of the date of issue, the newest first,
-// as the register of the sales. In the head of a month stands the sum of what was confirmed in it, in euro; it comes
-// from the api, so it is right before all rows of the month are loaded. The older months load when the end of the
+// „Потвърдени“: the table of the confirmed and the rejected expenses of the company by months of the date of issue, the
+// newest first, as the register of the sales. In the head of a month stands the sum of what was confirmed in it, in
+// euro; it comes from the api, so it is right before all rows of the month are loaded, and a rejected expense is not
+// in it. The older months load when the end of the
 // table comes near the screen. A row opens its expense in the drawer, only to be read. Where the table is narrow (a
 // phone) the date, the number and the status stand under the supplier.
 function ConfirmedExpenses({ companyId, expenseId, onOpen }: { readonly companyId: string; readonly expenseId: string | null; readonly onOpen: (expenseId: string) => void }) {
@@ -239,10 +240,10 @@ function ConfirmedExpenses({ companyId, expenseId, onOpen }: { readonly companyI
           </thead>
           <tbody>
             {rows.map((row, at) => {
-              const month = row.issueDate.slice(0, 7);
+              const { month } = row;
               return (
                 <Fragment key={row.id}>
-                  {month !== rows[at - 1]?.issueDate.slice(0, 7) && (
+                  {month !== rows[at - 1]?.month && (
                     <tr className="bg-secondary">
                       <th scope="rowgroup" colSpan={COLUMNS} className="px-3 py-1.5 text-xs font-semibold text-muted-foreground @2xl:px-4">
                         <span className="flex flex-wrap justify-between gap-x-3">
@@ -271,11 +272,16 @@ function ConfirmedExpenses({ companyId, expenseId, onOpen }: { readonly companyI
   );
 }
 
-// A confirmed expense of the table: a click or Enter opens it. The sum is in the currency of the document, of a credit
-// note with a minus.
+// An expense of the table: a click or Enter opens it. The sum is in the currency of the document, of a credit note
+// with a minus. A rejected one has the badge „Отхвърлен“ with its reason and its sum struck through: it is in no sum.
+// What was not read of it (a receipt has no number) is a dash, and without a supplier it is named by its file.
 function ConfirmedRow({ row, active, onOpen }: { readonly row: ConfirmedExpense; readonly active: boolean; readonly onOpen: () => void }) {
   const mark = salesKindMark(row.kind);
-  const badge = <StatusBadge tone="success" label={t('expenses.status.confirmed')} />;
+  const rejected = row.rejection !== null;
+  const badge = <StatusBadge tone={rejected ? 'neutral' : 'success'} label={t(rejected ? 'expenses.status.rejected' : 'expenses.status.confirmed')} />;
+  const reason = row.rejection === null ? null : rejectionText(row.rejection);
+  const none = t('expenses.noValue');
+  const date = row.issueDate === null ? none : formatDate(row.issueDate);
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
     if (event.key !== 'Enter' || event.target !== event.currentTarget) return;
     event.preventDefault();
@@ -294,23 +300,31 @@ function ConfirmedRow({ row, active, onOpen }: { readonly row: ConfirmedExpense;
     >
       <td className="max-w-40 px-4 py-2.5 tabular-nums @max-2xl:hidden">
         <span className="block truncate">
-          {row.number}
+          {row.number ?? none}
           {mark !== null && <span className="ml-1.5 text-xs text-muted-foreground">{mark}</span>}
         </span>
       </td>
-      <td className="py-2.5 pr-3 whitespace-nowrap tabular-nums @max-2xl:hidden">{formatDate(row.issueDate)}</td>
+      <td className="py-2.5 pr-3 whitespace-nowrap tabular-nums @max-2xl:hidden">{date}</td>
       <td className="max-w-0 py-2.5 pr-3 font-medium @max-2xl:w-full @max-2xl:pl-3 @2xl:max-w-56">
-        <span className="block truncate">{row.supplierName}</span>
+        <span className="block truncate">{row.supplierName === '' ? row.fileName : row.supplierName}</span>
         <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-normal text-muted-foreground @2xl:hidden">
           <span className="min-w-0 wrap-break-word">
-            {t('expenses.dateAndNumber', { date: formatDate(row.issueDate), number: row.number })}
+            {t('expenses.dateAndNumber', { date, number: row.number ?? none })}
             {mark !== null && ` · ${mark}`}
           </span>
           {badge}
+          {reason !== null && <span className="min-w-0 wrap-break-word">{reason}</span>}
         </span>
       </td>
-      <td className="py-2.5 pr-3 @max-2xl:hidden">{badge}</td>
-      <td className="py-2.5 pr-3 text-right font-semibold whitespace-nowrap tabular-nums @2xl:pr-4">{formatMoney(row.grossCents, row.currency)}</td>
+      <td className="max-w-48 py-2.5 pr-3 @max-2xl:hidden">
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          {badge}
+          {reason !== null && <span className="min-w-0 text-xs wrap-break-word text-muted-foreground">{reason}</span>}
+        </span>
+      </td>
+      <td className={cn('py-2.5 pr-3 text-right font-semibold whitespace-nowrap tabular-nums @2xl:pr-4', rejected && 'font-normal text-muted-foreground line-through')}>
+        {row.grossCents === null ? none : formatMoney(row.grossCents, row.currency)}
+      </td>
     </tr>
   );
 }

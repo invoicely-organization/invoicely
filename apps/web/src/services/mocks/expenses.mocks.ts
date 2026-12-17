@@ -9,6 +9,9 @@ import {
   type UploadedExpense,
   confirmExpenseSchema,
   dismissExpenseProblemSchema,
+  expenseVersionSchema,
+  moveExpenseSchema,
+  rejectExpenseSchema,
   rescanExpenseSchema,
   updateExpenseSchema,
 } from '@invoicely/shared';
@@ -16,10 +19,12 @@ import { http, HttpResponse } from 'msw';
 import { errorAnswer, jsonBody } from './common';
 
 // The mocks of the expenses: POST /companies/{companyId}/expenses, GET /companies/{companyId}/expenses/pending and the
-// drawer of one: GET and PATCH /companies/{companyId}/expenses/{expenseId}, POST .../dismissals and POST
-// .../confirmation, and the table of the confirmed ones, GET /companies/{companyId}/expenses. In memory, by company. An uploaded file is „Сканира се“ for 3 seconds, then „Чака потвърждение“ with the image of its
-// first page and nothing read, as the api without a key for the AI leaves it; a file of the same name and size is
-// already there. One expense waits from the start, read in full.
+// drawer of one: GET, PATCH and DELETE /companies/{companyId}/expenses/{expenseId}, POST .../dismissals, .../rescan,
+// .../confirmation, .../rejection, .../reopening and .../move, and the table of the confirmed and the rejected ones,
+// GET /companies/{companyId}/expenses. In memory, by company. An uploaded file is „Сканира се“ for 3 seconds, then
+// „Чака потвърждение“ with the image of its first page and nothing read, as the api without a key for the AI leaves
+// it; a file of the same name and size is already there. One expense waits from the start, read in full. No expense
+// of the mock names another company as its recipient, so none is offered a move.
 const SCAN_MS = 3_000;
 const VALID_FOR_MS = 5 * 60 * 1000;
 const PAGE = { width: 1624, height: 2296 };
@@ -129,6 +134,10 @@ function formOf(companyId: string, id: string, now: number): Expense {
     currency: 'EUR',
     lines: read ? [{ vatTreatmentId: T9, netCents: 18000, vatCents: 1620 }, { vatTreatmentId: T20, netCents: 3500, vatCents: 700 }] : [],
     grossCents: read ? 23820 : null,
+    everConfirmed: false,
+    rejection: null,
+    suggestedRejectReason: null,
+    moveTo: null,
     pages: [{ pageNumber: 1, image: { url: PAGE_URL, expiresAt: new Date(now + VALID_FOR_MS).toISOString(), ...PAGE } }],
     problems: [],
     supplierCheck: read ? { tone: 'ok', text: 'Намерен във VIES: ХОТЕЛ РИЛА АД. Ще се добави като контрагент при потвърждението.', counterpartyId: null } : null,
@@ -140,13 +149,58 @@ function formOf(companyId: string, id: string, now: number): Expense {
 const dismissedOf = new Map<string, string[]>();
 
 // The table „Потвърдени“ from the start: Cloudbase in dollars (240,00 USD at 1,0842 are 221,36 €) and a credit note of
-// 50,00 € in December, a debit note in November. What the drawer confirms comes on top.
-const CONFIRMED: readonly (ConfirmedExpense & { readonly grossEurCents: number })[] = [
-  { id: '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c11', kind: 'invoice', status: 'confirmed', number: 'INV-2026-1187', issueDate: '2026-12-05', supplierName: 'Cloudbase Inc.', currency: 'USD', grossCents: 24000, grossEurCents: 22136 },
-  { id: '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c12', kind: 'credit_note', status: 'confirmed', number: '0000771204', issueDate: '2026-12-02', supplierName: 'Вивател ЕАД', currency: 'EUR', grossCents: -5000, grossEurCents: -5000 },
-  { id: '0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c13', kind: 'debit_note', status: 'confirmed', number: '0000031877', issueDate: '2026-11-28', supplierName: 'Петрол Трейд ООД', currency: 'EUR', grossCents: 1200, grossEurCents: 1200 },
+// 50,00 € in December, a debit note in November, and a receipt rejected in December, which is in no sum. What the
+// drawer confirms or rejects comes on top.
+type Row = ConfirmedExpense & { readonly grossEurCents: number };
+const row = (id: string, kind: Row['kind'], number: string, issueDate: string, supplierName: string, currency: string, grossCents: number, grossEurCents: number): Row => ({
+  id: `0193a2c4-5e6f-7a1b-8c9d-0e1f2a3b4c${id}`,
+  kind,
+  status: 'confirmed',
+  month: issueDate.slice(0, 7),
+  number,
+  issueDate,
+  supplierName,
+  fileName: `${supplierName} ${number}.pdf`,
+  currency,
+  grossCents,
+  grossEurCents,
+  rejection: null,
+});
+const CONFIRMED: readonly Row[] = [
+  row('11', 'invoice', 'INV-2026-1187', '2026-12-05', 'Cloudbase Inc.', 'USD', 24000, 22136),
+  { ...row('14', 'invoice', '', '2026-12-03', '', 'EUR', 0, 0), status: 'rejected', number: null, issueDate: null, grossCents: null, fileName: 'Касова бележка.jpg', rejection: { reason: 'not_invoice', text: null } },
+  row('12', 'credit_note', '0000771204', '2026-12-02', 'Вивател ЕАД', 'EUR', -5000, -5000),
+  row('13', 'debit_note', '0000031877', '2026-11-28', 'Петрол Трейд ООД', 'EUR', 1200, 1200),
 ];
-const confirmedOf = new Map<string, (ConfirmedExpense & { readonly grossEurCents: number })[]>();
+// The rows the drawer made, by company; the newest on top.
+const madeOf = new Map<string, Row[]>();
+function unlist(companyId: string, id: string): void {
+  madeOf.set(companyId, (madeOf.get(companyId) ?? []).filter((one) => one.id !== id));
+}
+function list(companyId: string, expense: Expense): void {
+  unlist(companyId, expense.id);
+  const gross = expense.grossCents;
+  const signed = gross === null ? null : expense.kind === 'credit_note' ? -Math.abs(gross) : gross;
+  const made: Row = {
+    id: expense.id,
+    kind: expense.kind,
+    status: expense.status === 'rejected' ? 'rejected' : 'confirmed',
+    month: (expense.issueDate ?? expense.receivedDate ?? '2026-12-17').slice(0, 7),
+    number: expense.number,
+    issueDate: expense.issueDate,
+    supplierName: expense.supplierName ?? '',
+    fileName: expense.fileName,
+    currency: expense.currency,
+    grossCents: signed,
+    grossEurCents: signed ?? 0,
+    rejection: expense.rejection,
+  };
+  madeOf.set(companyId, [made, ...(madeOf.get(companyId) ?? [])]);
+}
+
+// The expenses deleted or moved away: the mock no longer has them.
+const goneIds = new Set<string>();
+const notFound = () => errorAnswer(404, 'NOT_FOUND', EXPENSE_NOT_FOUND_MESSAGE);
 
 function versionConflict(current: Expense) {
   return errorAnswer(409, 'VERSION_CONFLICT', EXPENSE_VERSION_CONFLICT_MESSAGE, { current });
@@ -168,21 +222,24 @@ export const expensesHandlers = [
     return HttpResponse.json(answer);
   }),
   http.get('*/api/v1/companies/:companyId/expenses', ({ params }) => {
-    const rows = [...(confirmedOf.get(String(params['companyId'])) ?? []), ...CONFIRMED].sort((a, b) => b.issueDate.localeCompare(a.issueDate));
-    const months = [...new Set(rows.map((row) => row.issueDate.slice(0, 7)))];
+    // By months, the newest first; a sort keeps the order inside a month. A rejected row is in no sum.
+    const rows = [...(madeOf.get(String(params['companyId'])) ?? []), ...CONFIRMED].sort((a, b) => b.month.localeCompare(a.month));
+    const months = [...new Set(rows.map((one) => one.month))];
     const answer: ConfirmedExpenses = {
-      items: rows.map((row) => ({ id: row.id, kind: row.kind, status: row.status, number: row.number, issueDate: row.issueDate, supplierName: row.supplierName, currency: row.currency, grossCents: row.grossCents })),
+      items: rows.map((one) => ({ ...one, grossEurCents: undefined })),
       nextCursor: null,
-      months: months.map((month) => ({ month, confirmedEurCents: rows.filter((row) => row.issueDate.startsWith(month)).reduce((sum, row) => sum + row.grossEurCents, 0) })),
+      months: months.map((month) => ({ month, confirmedEurCents: rows.filter((one) => one.month === month && one.status === 'confirmed').reduce((sum, one) => sum + one.grossEurCents, 0) })),
     };
     return HttpResponse.json(answer);
   }),
   http.get('*/api/v1/companies/:companyId/expenses/pending', ({ params }) => {
     const now = Date.now();
-    const answer: PendingExpenses = { items: [...expensesOf(String(params['companyId']))].filter((kept) => forms.get(kept.id)?.status !== 'confirmed').sort((a, b) => b.uploadedAt - a.uploadedAt).map((kept) => blockOf(kept, now)) };
+    const answer: PendingExpenses = { items: [...expensesOf(String(params['companyId']))].filter((kept) => !goneIds.has(kept.id) && !['confirmed', 'rejected'].includes(forms.get(kept.id)?.status ?? '')).sort((a, b) => b.uploadedAt - a.uploadedAt).map((kept) => blockOf(kept, now)) };
     return HttpResponse.json(answer);
   }),
-  http.get('*/api/v1/companies/:companyId/expenses/:expenseId', ({ params }) => HttpResponse.json(formOf(String(params['companyId']), String(params['expenseId']), Date.now()))),
+  http.get('*/api/v1/companies/:companyId/expenses/:expenseId', ({ params }) =>
+    goneIds.has(String(params['expenseId'])) ? notFound() : HttpResponse.json(formOf(String(params['companyId']), String(params['expenseId']), Date.now())),
+  ),
   http.patch('*/api/v1/companies/:companyId/expenses/:expenseId', async ({ params, request }) => {
     const id = String(params['expenseId']);
     const current = formOf(String(params['companyId']), id, Date.now());
@@ -211,7 +268,8 @@ export const expensesHandlers = [
     forms.set(id, saved);
     return HttpResponse.json(saved);
   }),
-  // „Сканирай наново“: only an expense that awaits a confirmation; it is „Сканира се“ for 3 seconds.
+  // „Сканирай наново“: an expense that awaits a confirmation or is confirmed; it is „Сканира се“ for 3 seconds and
+  // comes back as it was, waiting (the mock reads nothing new, so a confirmed one comes back with no difference).
   http.post('*/api/v1/companies/:companyId/expenses/:expenseId/rescan', async ({ params, request }) => {
     const id = String(params['expenseId']);
     const now = Date.now();
@@ -219,7 +277,8 @@ export const expensesHandlers = [
     const body = rescanExpenseSchema.safeParse(await jsonBody(request));
     if (!body.success) return HttpResponse.json(current);
     if (body.data.version !== current.version) return versionConflict(current);
-    if (current.status !== 'awaiting_confirmation') return errorAnswer(409, 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'Наново се сканира само разход, който чака потвърждение.');
+    if (current.status !== 'awaiting_confirmation' && current.status !== 'confirmed') return errorAnswer(409, 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'Наново се сканира само разход, който чака потвърждение или е потвърден.');
+    unlist(String(params['companyId']), id);
     rescans.set(id, now);
     const saved: Expense = { ...current, status: 'scanning', version: current.version + 1, problems: [] };
     forms.set(id, saved);
@@ -237,12 +296,59 @@ export const expensesHandlers = [
     if (current.status !== 'awaiting_confirmation') return errorAnswer(409, 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'Разходът не чака потвърждение и не се променя.');
     const [error] = current.problems.filter((problem) => problem.severity === 'error');
     if (error !== undefined) return errorAnswer(409, 'EXPENSE_HAS_ERRORS', `Разходът не се потвърждава, докато има грешка: ${error.text}`);
-    const saved: Expense = { ...current, status: 'confirmed', version: current.version + 1 };
+    const saved: Expense = { ...current, status: 'confirmed', everConfirmed: true, version: current.version + 1 };
     forms.set(id, saved);
-    const gross = saved.grossCents ?? 0;
-    const row = { id, kind: saved.kind, status: 'confirmed' as const, number: saved.number ?? '', issueDate: saved.issueDate ?? '2026-12-17', supplierName: saved.supplierName ?? '', currency: saved.currency };
-    const signed = saved.kind === 'credit_note' ? -Math.abs(gross) : gross;
-    confirmedOf.set(companyId, [...(confirmedOf.get(companyId) ?? []), { ...row, grossCents: signed, grossEurCents: signed }]);
+    list(companyId, saved);
     return HttpResponse.json(saved);
+  }),
+  // „Отхвърли“, with the reason: the expense is a row of the table with it.
+  http.post('*/api/v1/companies/:companyId/expenses/:expenseId/rejection', async ({ params, request }) => {
+    const companyId = String(params['companyId']);
+    const id = String(params['expenseId']);
+    const current = formOf(companyId, id, Date.now());
+    const body = rejectExpenseSchema.safeParse(await jsonBody(request));
+    if (!body.success) return HttpResponse.json(current);
+    if (body.data.version !== current.version) return versionConflict(current);
+    if (current.status !== 'awaiting_confirmation') return errorAnswer(409, 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'Отхвърля се само разход, който чака потвърждение.');
+    const text = body.data.reason === 'other' ? (body.data.text?.trim() ?? '') : null;
+    if (text === '') return errorAnswer(400, 'VALIDATION_FAILED', 'Напиши защо отхвърляш разхода.');
+    const saved: Expense = { ...current, status: 'rejected', rejection: { reason: body.data.reason, text }, problems: [], version: current.version + 1 };
+    forms.set(id, saved);
+    list(companyId, saved);
+    return HttpResponse.json(saved);
+  }),
+  // „Върни за проверка“ and „Поправи“: the expense awaits a confirmation again with the same values.
+  http.post('*/api/v1/companies/:companyId/expenses/:expenseId/reopening', async ({ params, request }) => {
+    const companyId = String(params['companyId']);
+    const id = String(params['expenseId']);
+    const current = formOf(companyId, id, Date.now());
+    const body = expenseVersionSchema.safeParse(await jsonBody(request));
+    if (!body.success) return HttpResponse.json(current);
+    if (body.data.version !== current.version) return versionConflict(current);
+    if (current.status !== 'rejected' && current.status !== 'confirmed') return errorAnswer(409, 'EXPENSE_NOT_REOPENED', 'За проверка се връща само отхвърлен или потвърден разход.');
+    const next: Expense = { ...current, status: 'awaiting_confirmation', rejection: null, version: current.version + 1 };
+    const saved = { ...next, problems: flaggedOf(next, dismissedOf.get(id) ?? []) };
+    forms.set(id, saved);
+    unlist(companyId, id);
+    return HttpResponse.json(saved);
+  }),
+  // „Изтрий“: only an expense that was never confirmed, and not while it is being scanned.
+  http.delete('*/api/v1/companies/:companyId/expenses/:expenseId', ({ params }) => {
+    const companyId = String(params['companyId']);
+    const id = String(params['expenseId']);
+    if (goneIds.has(id)) return notFound();
+    const current = formOf(companyId, id, Date.now());
+    if (current.everConfirmed) return errorAnswer(409, 'EXPENSE_WAS_CONFIRMED', 'Разход, който е бил потвърден, не се изтрива. Поправи го или го отхвърли.');
+    if (current.status === 'scanning') return errorAnswer(409, 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'Разходът се сканира в момента. Изчакай сканирането, за да го изтриеш.');
+    goneIds.add(id);
+    unlist(companyId, id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // „Премести във …“: no expense of the mock names another company, so the move is refused as the api refuses it.
+  http.post('*/api/v1/companies/:companyId/expenses/:expenseId/move', async ({ params, request }) => {
+    const current = formOf(String(params['companyId']), String(params['expenseId']), Date.now());
+    const body = moveExpenseSchema.safeParse(await jsonBody(request));
+    if (body.success && body.data.version !== current.version) return versionConflict(current);
+    return errorAnswer(409, 'EXPENSE_NOT_MOVED', 'Разходът се мести само във фирмата, която документът сочи за получател, и само ако имаш достъп до нея.');
   }),
 ];

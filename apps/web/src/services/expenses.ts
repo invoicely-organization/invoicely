@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-qu
 import { cursorPagesOptions } from './cursor-pages';
 import {
   confirmExpense as postConfirmation,
+  deleteExpense as sendDelete,
   dismissExpenseProblem,
   getExpense,
   getGetExpenseQueryKey,
@@ -11,19 +12,24 @@ import {
   listConfirmedExpenses,
   listPendingExpenses,
   listVatTreatments,
+  moveExpense as postMove,
+  rejectExpense as postRejection,
+  reopenExpense as postReopening,
   rescanExpense as postRescan,
   updateExpense,
   uploadExpense,
 } from './generated';
-import type { GetExpense200, GetExpense200ProblemsItem, ListConfirmedExpenses200ItemsItem, ListPendingExpenses200ItemsItem, UpdateExpenseBody, UploadExpense200 } from './generated/model';
+import type { GetExpense200, GetExpense200ProblemsItem, ListConfirmedExpenses200ItemsItem, ListPendingExpenses200ItemsItem, RejectExpenseBody, UpdateExpenseBody, UploadExpense200 } from './generated/model';
 import { REFERENCE_FRESH_MS, prefetch } from './query-client';
 
 // The expenses of a company through the generated client: what is being scanned or awaits a confirmation, and the
 // upload of a file. This file comes with the screen, not in the first load (`prefetchWith` of its route).
 export type PendingExpense = ListPendingExpenses200ItemsItem;
 export type UploadedExpense = UploadExpense200;
-/** A row of the table „Потвърдени“. */
+/** A row of the table „Потвърдени“: a confirmed expense or a rejected one. */
 export type ConfirmedExpense = ListConfirmedExpenses200ItemsItem;
+/** Why an expense is rejected, as „Отхвърли“ sends it. */
+export type ExpenseRejection = Omit<RejectExpenseBody, 'version'>;
 
 /** An expense as its drawer shows it: the form, the pages of its file and what is flagged. */
 export type Expense = GetExpense200;
@@ -105,11 +111,54 @@ export function saveExpense(companyId: string, expenseId: string, version: numbe
   return updateExpense(companyId, expenseId, { ...values, version });
 }
 
-/** „Сканирай наново“, with the version read: the expense is being scanned again, and its block in „За проверка“ shows it. */
-export async function rescanExpense(cache: QueryClient, companyId: string, expenseId: string, version: number): Promise<Expense> {
-  const scanning = await postRescan(companyId, expenseId, { version });
+// The expense changed its place: the blocks of „За проверка“ and the table „Потвърдени“ are read again.
+function refreshLists(cache: QueryClient, companyId: string): void {
   void cache.invalidateQueries({ queryKey: expenseKeys.pending(companyId) });
-  return scanning;
+  void cache.invalidateQueries({ queryKey: expenseKeys.confirmed(companyId) });
+}
+
+// The answer of an action is the expense as it is now: the drawer shows it at once.
+function kept(cache: QueryClient, companyId: string, expense: Expense): Expense {
+  cache.setQueryData(expenseKeys.one(companyId, expense.id), expense);
+  refreshLists(cache, companyId);
+  return expense;
+}
+
+/**
+ * „Сканирай наново“, with the version read: the expense is being scanned again, and its block in „За проверка“ shows
+ * it. A confirmed one leaves the table until it is confirmed again.
+ */
+export async function rescanExpense(cache: QueryClient, companyId: string, expenseId: string, version: number): Promise<Expense> {
+  return kept(cache, companyId, await postRescan(companyId, expenseId, { version }));
+}
+
+/** „Отхвърли“, with the reason: the expense leaves „За проверка“ and is a row of the table, in no sum. */
+export async function rejectExpense(cache: QueryClient, companyId: string, expenseId: string, version: number, rejection: ExpenseRejection): Promise<Expense> {
+  return kept(cache, companyId, await postRejection(companyId, expenseId, { ...rejection, version }));
+}
+
+/** „Върни за проверка“ on a rejected expense and „Поправи“ on a confirmed one: it awaits a confirmation again. */
+export async function reopenExpense(cache: QueryClient, companyId: string, expenseId: string, version: number): Promise<Expense> {
+  return kept(cache, companyId, await postReopening(companyId, expenseId, { version }));
+}
+
+// The expense is no longer of this company: nothing asks for it again, and the lists are read anew.
+function gone(cache: QueryClient, companyId: string, expenseId: string): void {
+  cache.removeQueries({ queryKey: expenseKeys.one(companyId, expenseId) });
+  refreshLists(cache, companyId);
+}
+
+/** „Изтрий“ of an expense that was never confirmed. */
+export async function deleteExpense(cache: QueryClient, companyId: string, expenseId: string): Promise<void> {
+  await sendDelete(companyId, expenseId);
+  gone(cache, companyId, expenseId);
+}
+
+/** „Премести във …“: the expense and its file leave this company for `toCompanyId`. */
+export async function moveExpense(cache: QueryClient, companyId: string, expenseId: string, version: number, toCompanyId: string): Promise<void> {
+  await postMove(companyId, expenseId, { version, companyId: toCompanyId });
+  gone(cache, companyId, expenseId);
+  refreshLists(cache, toCompanyId);
 }
 
 /** „Вярно е“ on a warning. */

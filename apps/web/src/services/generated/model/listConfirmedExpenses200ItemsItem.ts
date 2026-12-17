@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { ListConfirmedExpenses200ItemsItemKind } from './listConfirmedExpenses200ItemsItemKind.ts';
+import type { ListConfirmedExpenses200ItemsItemRejection } from './listConfirmedExpenses200ItemsItemRejection.ts';
 import type { ListConfirmedExpenses200ItemsItemStatus } from './listConfirmedExpenses200ItemsItemStatus.ts';
 
 export type ListConfirmedExpenses200ItemsItem = {
@@ -13,15 +14,15 @@ export type ListConfirmedExpenses200ItemsItem = {
   id: string;
   kind: ListConfirmedExpenses200ItemsItemKind;
   status: ListConfirmedExpenses200ItemsItemStatus;
-  number: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
-  issueDate: string;
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])$ */
+  month: string;
+  /** @nullable */
+  number: string | null;
+  issueDate: string | null;
   supplierName: string;
+  fileName: string;
   /** @pattern ^[A-Z]{3}$ */
   currency: string;
-  /**
-     * @minimum -9007199254740991
-     * @maximum 9007199254740991
-     */
-  grossCents: number;
+  grossCents: number | null;
+  rejection: ListConfirmedExpenses200ItemsItemRejection;
 };

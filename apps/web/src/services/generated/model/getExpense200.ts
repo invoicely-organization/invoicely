@@ -8,9 +8,12 @@
 import type { GetExpense200Euro } from './getExpense200Euro.ts';
 import type { GetExpense200Kind } from './getExpense200Kind.ts';
 import type { GetExpense200LinesItem } from './getExpense200LinesItem.ts';
+import type { GetExpense200MoveTo } from './getExpense200MoveTo.ts';
 import type { GetExpense200PagesItem } from './getExpense200PagesItem.ts';
 import type { GetExpense200ProblemsItem } from './getExpense200ProblemsItem.ts';
+import type { GetExpense200Rejection } from './getExpense200Rejection.ts';
 import type { GetExpense200Status } from './getExpense200Status.ts';
+import type { GetExpense200SuggestedRejectReason } from './getExpense200SuggestedRejectReason.ts';
 import type { GetExpense200SupplierCheck } from './getExpense200SupplierCheck.ts';
 
 export type GetExpense200 = {
@@ -41,6 +44,10 @@ export type GetExpense200 = {
      */
   version: number;
   status: GetExpense200Status;
+  everConfirmed: boolean;
+  rejection: GetExpense200Rejection;
+  suggestedRejectReason: GetExpense200SuggestedRejectReason;
+  moveTo: GetExpense200MoveTo;
   fileName: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
   uploadedAt: string;

@@ -123,6 +123,16 @@ export class FilesService {
   // Keeps the pages of the file `fileId` as images, each a file of its own, in a job of the system; `createdBy` is
   // the user who uploaded the file. A page that is already kept stays as it is.
   async storePagesForJob(tx: SystemCompanyTx, fileId: string, pages: readonly PageToStore[], createdBy: string): Promise<void> {
+    await this.keepPages(tx, fileId, pages, createdBy);
+  }
+
+  // The same for a user: the pages of a file that comes from another company of his with its expense, so its images are
+  // not made again.
+  async storePages(tx: CompanyTx, fileId: string, pages: readonly PageToStore[]): Promise<void> {
+    await this.keepPages(tx, fileId, pages, tx.userId);
+  }
+
+  private async keepPages(tx: CompanyTx | SystemCompanyTx, fileId: string, pages: readonly PageToStore[], createdBy: string): Promise<void> {
     for (const page of pages) {
       const image = await this.keep(tx, { bytes: page.bytes, mime: page.mime, originalName: `page-${page.pageNumber}` }, createdBy);
       const at = this.clock.now();

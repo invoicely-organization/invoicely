@@ -2,6 +2,7 @@ import {
   Body,
   type CallHandler,
   Controller,
+  Delete,
   type ExecutionContext,
   Get,
   Headers,
@@ -29,6 +30,9 @@ import {
   dismissExpenseProblemSchema,
   rescanExpenseSchema,
   expenseParamsSchema,
+  expenseVersionSchema,
+  moveExpenseSchema,
+  rejectExpenseSchema,
   listQuerySchema,
   updateExpenseSchema,
 } from '@invoicely/shared';
@@ -64,7 +68,7 @@ class ExpenseFileInterceptor extends OneFile {
 }
 
 // The routes uploadExpense, listConfirmedExpenses, listPendingExpenses, getExpense, updateExpense, dismissExpenseProblem,
-// confirmExpense and rescanExpense of the registry (packages/shared/src/api/expenses.ts). Thin handlers; every route needs an access to the company (the guard; else 403).
+// confirmExpense, rescanExpense, rejectExpense, reopenExpense, deleteExpense and moveExpense of the registry (packages/shared/src/api/expenses.ts). Thin handlers; every route needs an access to the company (the guard; else 403).
 @Controller('companies/:companyId/expenses')
 @UseGuards(CompanyAccessGuard)
 export class ExpensesController {
@@ -152,5 +156,44 @@ export class ExpensesController {
     @Headers('host') host: string,
   ): Promise<Expense> {
     return this.expenses.rescan(user, params.companyId, params.expenseId, body, `http://${host}`);
+  }
+
+  @Post(':expenseId/rejection')
+  @HttpCode(200)
+  reject(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(expenseParamsSchema)) params: z.infer<typeof expenseParamsSchema>,
+    @Body(new ZodValidationPipe(rejectExpenseSchema)) body: z.infer<typeof rejectExpenseSchema>,
+    @Headers('host') host: string,
+  ): Promise<Expense> {
+    return this.expenses.reject(user, params.companyId, params.expenseId, body, `http://${host}`);
+  }
+
+  @Post(':expenseId/reopening')
+  @HttpCode(200)
+  reopen(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(expenseParamsSchema)) params: z.infer<typeof expenseParamsSchema>,
+    @Body(new ZodValidationPipe(expenseVersionSchema)) body: z.infer<typeof expenseVersionSchema>,
+    @Headers('host') host: string,
+  ): Promise<Expense> {
+    return this.expenses.reopen(user, params.companyId, params.expenseId, body, `http://${host}`);
+  }
+
+  @Delete(':expenseId')
+  @HttpCode(204)
+  delete(@CurrentUser() user: AuthUser, @Param(new ZodValidationPipe(expenseParamsSchema)) params: z.infer<typeof expenseParamsSchema>): Promise<void> {
+    return this.expenses.delete(user, params.companyId, params.expenseId);
+  }
+
+  @Post(':expenseId/move')
+  @HttpCode(200)
+  move(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(expenseParamsSchema)) params: z.infer<typeof expenseParamsSchema>,
+    @Body(new ZodValidationPipe(moveExpenseSchema)) body: z.infer<typeof moveExpenseSchema>,
+    @Headers('host') host: string,
+  ): Promise<{ companyId: string; expenseId: string }> {
+    return this.expenses.move(user, params.companyId, params.expenseId, body, `http://${host}`);
   }
 }

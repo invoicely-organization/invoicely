@@ -74,8 +74,8 @@ function SeverityIcon({ severity }: { readonly severity: ExpenseProblem['severit
 interface ProblemActions {
   readonly onDismiss: (problemId: string) => void;
   readonly onOpenExpense: (expenseId: string) => void;
-  /** Of a field whose scan hesitates between values: the person takes one of them. */
-  readonly onPick?: ((value: string) => void) | undefined;
+  /** Of a field with values to choose from (the scan hesitates, or a new scan read another one): the person takes one. */
+  readonly onPick?: ((value: string, problem: ExpenseProblem) => void) | undefined;
 }
 
 // One flagged thing: what is not right, and what the person can do about it here.
@@ -86,8 +86,9 @@ function ProblemText({ problem, id, onDismiss, onOpenExpense, onPick }: ProblemA
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         <span className={cn('min-w-0 wrap-break-word', problem.severity === 'error' ? 'text-destructive' : 'text-foreground')}>{problem.text}</span>
         {onPick !== undefined &&
-          problem.options?.map((option) => (
-            <Button key={option} type="button" variant="outline" size="sm" onClick={() => onPick(option)}>
+          problem.options?.map((option, at) => (
+            // What is shown is how a person reads the value; what is taken is the value as the form holds it.
+            <Button key={option} type="button" variant="outline" size="sm" onClick={() => onPick(problem.values?.[at] ?? option, problem)}>
               {option}
             </Button>
           ))}
@@ -193,12 +194,29 @@ interface ExpenseFormProps {
 export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = false }: ExpenseFormProps) {
   const { values, saved, change } = form;
   const problems: readonly ExpenseProblem[] = readOnly ? [] : saved.problems;
-  const actions: ProblemActions = { onDismiss: form.dismiss, onOpenExpense };
+  const setLine = (place: number, patch: Partial<ExpenseValues['lines'][number]>) => change({ lines: values.lines.map((line, at) => (at === place ? { ...line, ...patch } : line)) });
+  // One of the values of a warning is taken: it goes into its field as the form holds it (a sum in cents). The value
+  // the field has already is „Вярно е“: the warning is answered and nothing changes.
+  const pick = (value: string, problem: ExpenseProblem): void => {
+    const field = problem.field ?? '';
+    const line = /^line-(\d+)-(net|vat)$/.exec(field);
+    const place = Number(line?.[1]);
+    let now: string | number | null | undefined;
+    if (line !== null) now = values.lines[place]?.[line[2] === 'net' ? 'netCents' : 'vatCents'];
+    else if (field === 'gross') now = values.grossCents;
+    else if (field in values && field !== 'lines') now = values[field as Exclude<keyof ExpenseValues, 'lines'>];
+    else return;
+    if (String(now ?? '') === value) form.dismiss(problem.id);
+    else if (line !== null) setLine(place, line[2] === 'net' ? { netCents: Number(value) } : { vatCents: Number(value) });
+    else if (field === 'gross') change({ grossCents: Number(value) });
+    else change({ [field]: value });
+  };
+  const actions: ProblemActions = { onDismiss: form.dismiss, onOpenExpense, ...(readOnly ? {} : { onPick: pick }) };
   const general = problems.filter((p) => p.field === null);
   const listed = problems.filter((p) => p.field !== null);
 
   const text = (field: TextField, more: { className?: string; inputMode?: 'numeric' } = {}) => (
-    <Field field={field} problems={problems} actions={{ ...actions, onPick: (value) => change({ [field]: value }) }} {...(more.className === undefined ? {} : { className: more.className })}>
+    <Field field={field} problems={problems} actions={actions} {...(more.className === undefined ? {} : { className: more.className })}>
       {(props) => <Input {...props} inputMode={more.inputMode} autoComplete="off" value={values[field] ?? ''} onChange={(event) => change({ [field]: event.target.value === '' ? null : event.target.value })} />}
     </Field>
   );
@@ -207,7 +225,6 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
       {(props) => <DateInput {...props} value={values[field]} onChange={(value) => change({ [field]: value })} />}
     </Field>
   );
-  const setLine = (place: number, patch: Partial<ExpenseValues['lines'][number]>) => change({ lines: values.lines.map((line, at) => (at === place ? { ...line, ...patch } : line)) });
   const unused = treatments.filter((treatment) => !values.lines.some((line) => line.vatTreatmentId === treatment.id));
   const country = values.supplierCountry;
 

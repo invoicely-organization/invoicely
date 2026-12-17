@@ -1,7 +1,7 @@
 // The one rule of an expense: a snapshot and an action go in, a refusal or the changes come out. The world is the one
 // of the prototype: „Фючър Екс ЕООД“ and its documents. Every sum here is worked out by hand.
 import { describe, expect, test } from 'vitest';
-import { type ExpenseFields, type ExpenseSnapshot, SCAN_OFF_NOTE, type Scanned, type ScannedDocument, confirmedEurCents, decideExpense, expenseEuro, expenseTableRows, problemCounts, supplierLine, viesQuestion } from './index.ts';
+import { type ExpenseAction, type ExpenseFields, type ExpenseSnapshot, SCAN_OFF_NOTE, type Scanned, type ScannedDocument, confirmedEurCents, decideExpense, expenseEuro, expenseTableRows, moveTargetOf, problemCounts, suggestedRejectReason, supplierLine, viesQuestion } from './index.ts';
 
 const T20 = { id: 't-20', code: 'expense_standard_20', title: '20%', rateBp: 2000, requiresProtocol117: false };
 const T9 = { id: 't-9', code: 'expense_reduced_9', title: '9%', rateBp: 900, requiresProtocol117: false };
@@ -36,6 +36,9 @@ const HOTEL: ExpenseFields = {
 function snapshotOf(fields: Partial<ExpenseFields> = {}, rest: Partial<ExpenseSnapshot> = {}): ExpenseSnapshot {
   return {
     status: 'awaiting_confirmation',
+    everConfirmed: false,
+    comparing: false,
+    otherCompanies: [],
     fields: { ...HOTEL, ...fields },
     scanNotes: [],
     fieldSources: {},
@@ -370,16 +373,19 @@ describe('the confirmation', () => {
 describe('the rows of the table „Потвърдени“', () => {
   test('each row is under the month of its date of issue; the sum of a credit note is with a minus, however it is printed', () => {
     const rows = expenseTableRows([
-      { id: 'hotel', kind: 'invoice', issueDate: '2026-12-10', grossCents: 23820 },
-      { id: 'credit', kind: 'credit_note', issueDate: '2026-12-03', grossCents: 5000 },
-      { id: 'credit-printed-with-minus', kind: 'credit_note', issueDate: '2026-12-02', grossCents: -1200 },
-      { id: 'debit', kind: 'debit_note', issueDate: '2026-11-28', grossCents: 1200 },
+      { id: 'hotel', kind: 'invoice', tableDate: '2026-12-10', grossCents: 23820 },
+      { id: 'credit', kind: 'credit_note', tableDate: '2026-12-03', grossCents: 5000 },
+      { id: 'credit-printed-with-minus', kind: 'credit_note', tableDate: '2026-12-02', grossCents: -1200 },
+      { id: 'debit', kind: 'debit_note', tableDate: '2026-11-28', grossCents: 1200 },
+      // A rejected receipt nothing was read of: it stands by the day it was received, with no sum (not 0,00).
+      { id: 'receipt', kind: 'invoice', tableDate: '2026-11-20', grossCents: null },
     ]);
     expect(rows.map((row) => [row.document.id, row.month, row.grossCents])).toEqual([
       ['hotel', '2026-12', 23820],
       ['credit', '2026-12', -5000],
       ['credit-printed-with-minus', '2026-12', -1200],
       ['debit', '2026-11', 1200],
+      ['receipt', '2026-11', null],
     ]);
   });
 
@@ -437,7 +443,7 @@ describe('the result of a scan', () => {
     const answer = decideExpense(more.snapshot ?? SCANNING, {
       type: 'scanResult', documents, scannedPages, pageCount: more.pageCount ?? scannedPages, ownPages: more.ownPages ?? null, takenPages: more.takenPages ?? [],
     });
-    if (!answer.ok) throw new Error(answer.message);
+    if (!answer.ok || 'compared' in answer) throw new Error('not a scan that fills the expense');
     return answer.expenses;
   };
   const awaiting = (expense: ReturnType<typeof scan>[number]): ExpenseSnapshot => ({
@@ -539,7 +545,7 @@ describe('the result of a scan', () => {
 
   test('„Сканирай наново“ on an expense that awaits a confirmation: the new scan takes the place of its values, of the ones a person typed too', () => {
     const typed = snapshotOf({ number: '9999999999', description: 'Написано на ръка' }, { fieldSources: { number: { scanned: '0000004512', changed: true } }, dismissed: ['number-digits:number'] });
-    expect(decideExpense(typed, { type: 'rescan' })).toEqual({ ok: true, status: 'scanning' });
+    expect(decideExpense(typed, { type: 'rescan' })).toEqual({ ok: true, status: 'scanning', compare: false });
     const [again, ...more] = scan([{ ...HOTEL_SCAN, pages: [2] }, HOTEL_SCAN], { snapshot: { ...typed, status: 'scanning' }, ownPages: [1], takenPages: [2], scannedPages: 2 });
     // The document on the pages of the expense is its own; the one on the pages of another expense is left to that one.
     expect(more).toEqual([]);
@@ -547,11 +553,64 @@ describe('the result of a scan', () => {
     expect(again?.fieldSources['number']).toEqual({ scanned: '0000004512', box: { page: 1, x: 900, y: 100, width: 200, height: 30 } });
   });
 
-  test('only an expense that awaits a confirmation is scanned again, and only one being scanned takes a result', () => {
-    for (const status of ['scanning', 'confirmed', 'rejected'] as const) {
-      expect(decideExpense(snapshotOf({}, { status }), { type: 'rescan' })).toEqual({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: 'Наново се сканира само разход, който чака потвърждение.' });
+  test('an expense being scanned and a rejected one are not scanned again, and only one being scanned takes a result', () => {
+    for (const status of ['scanning', 'rejected'] as const) {
+      expect(decideExpense(snapshotOf({}, { status }), { type: 'rescan' })).toEqual({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: 'Наново се сканира само разход, който чака потвърждение или е потвърден.' });
     }
     expect(decideExpense(snapshotOf(), { type: 'scanResult', documents: [HOTEL_SCAN], pageCount: 1, scannedPages: 1, ownPages: null, takenPages: [] })).toMatchObject({ ok: false });
+  });
+
+  test('„Сканирай наново“ on a confirmed hotel: none of its values is replaced; only what the new scan read otherwise is a warning with the two values', () => {
+    // The hotel was confirmed with 238,20 and the number 0000004512. The new scan reads the number with a 7 at the end,
+    // the dinner as 36,00 + 7,20 and so a total of 239,40, and a due date the expense does not have.
+    const confirmed = snapshotOf({}, { status: 'confirmed', everConfirmed: true, fieldSources: { number: { scanned: '0000004512', changed: true } }, scanNotes: [{ field: 'description', severity: 'warning', text: 'Стара бележка' }] });
+    expect(decideExpense(confirmed, { type: 'rescan' })).toEqual({ ok: true, status: 'scanning', compare: true });
+    const again: ScannedDocument = {
+      ...HOTEL_SCAN,
+      number: read('0000004517', 900),
+      dueDate: read('2026-12-24'),
+      rateLines: [
+        { treatment: read('expense_standard_20'), netCents: read(3600), vatCents: read(720) },
+        { treatment: read('expense_reduced_9'), netCents: read(18000), vatCents: read(1620) },
+      ],
+      grossCents: read(23940),
+    };
+    const answer = decideExpense({ ...confirmed, status: 'scanning', comparing: true }, { type: 'scanResult', documents: [again], pageCount: 1, scannedPages: 1, ownPages: [1], takenPages: [] });
+    if (!answer.ok || !('compared' in answer)) throw new Error('not a comparison');
+    // The answer carries no values of the expense at all: there is nothing to write over the confirmed ones.
+    expect(Object.keys(answer).sort()).toEqual(['compared', 'fieldSources', 'ok', 'others', 'scanNotes']);
+    expect(answer.others).toEqual([]);
+    expect(answer.scanNotes).toEqual([
+      { field: 'number', severity: 'warning', text: 'Новото сканиране прочете „0000004517“, а разходът е потвърден с „0000004512“. Избери едната.', options: ['0000004512', '0000004517'], values: ['0000004512', '0000004517'] },
+      { field: 'dueDate', severity: 'warning', text: 'Новото сканиране прочете „24.12.2026“, а в потвърдения разход полето е празно. Избери стойността или остави полето празно.', options: ['24.12.2026'], values: ['2026-12-24'] },
+      { field: 'gross', severity: 'warning', text: 'Новото сканиране прочете „239,40 €“, а разходът е потвърден с „238,20 €“. Избери едната.', options: ['238,20 €', '239,40 €'], values: ['23820', '23940'] },
+      // The lines are compared by their rate, wherever the scan lists them: the dinner at 20% is the second line of the expense.
+      { field: 'line-1-net', severity: 'warning', text: 'Новото сканиране прочете „36,00 €“, а разходът е потвърден с „35,00 €“. Избери едната.', options: ['35,00 €', '36,00 €'], values: ['3500', '3600'] },
+      { field: 'line-1-vat', severity: 'warning', text: 'Новото сканиране прочете „7,20 €“, а разходът е потвърден с „7,00 €“. Избери едната.', options: ['7,00 €', '7,20 €'], values: ['700', '720'] },
+    ]);
+    // What the scan read now is kept next to the field; that a person had changed it stays said.
+    expect(answer.fieldSources['number']).toEqual({ scanned: '0000004517', changed: true, box: { page: 1, x: 900, y: 100, width: 200, height: 30 } });
+
+    // The expense awaits a confirmation with the values it was confirmed with: 238,20 still adds up, so the only things
+    // flagged are the five warnings, and taking the new total alone makes the sum wrong, said as an error.
+    const waiting: ExpenseSnapshot = { ...confirmed, status: 'awaiting_confirmation', scanNotes: answer.scanNotes, fieldSources: answer.fieldSources };
+    expect(brief(waiting).map(([severity, field]) => [severity, field])).toEqual([['warning', 'number'], ['warning', 'dueDate'], ['warning', 'gross'], ['warning', 'line-1-net'], ['warning', 'line-1-vat']]);
+    const taken = decideExpense(waiting, { type: 'change', fields: { ...waiting.fields, grossCents: 23940 } });
+    expect(taken.ok && taken.scanNotes.map((note) => note.field)).toEqual(['number', 'dueDate', 'line-1-net', 'line-1-vat']);
+  });
+
+  test('a scan again of a confirmed expense that reads the same flags nothing; one that reads other rates says them as a whole, and one that does not read a field says so', () => {
+    const comparing = snapshotOf({}, { status: 'scanning', everConfirmed: true, comparing: true });
+    const compare = (document: ScannedDocument) => {
+      const answer = decideExpense(comparing, { type: 'scanResult', documents: [document], pageCount: 1, scannedPages: 1, ownPages: [1], takenPages: [] });
+      if (!answer.ok || !('compared' in answer)) throw new Error('not a comparison');
+      return answer.scanNotes;
+    };
+    expect(compare(HOTEL_SCAN)).toEqual([]);
+    expect(compare({ ...HOTEL_SCAN, description: NONE, rateLines: [{ treatment: read('expense_standard_20'), netCents: read(19850), vatCents: read(3970) }] })).toEqual([
+      { field: 'description', severity: 'warning', text: 'Новото сканиране не прочете това поле, а разходът е потвърден с „Хотел“. Провери го по снимката.' },
+      { field: 'lines', severity: 'warning', text: 'Новото сканиране прочете други редове по ставка (20%: основа 198,50 €, ДДС 39,70 €). Редовете на потвърдения разход не са сменени: сравни ги със снимката.' },
+    ]);
   });
 
   test('a scan that failed leaves the expense as it was, with the note that says so, once', () => {
@@ -561,5 +620,76 @@ describe('the result of a scan', () => {
     expect(twice.ok && twice.scanNotes).toHaveLength(1);
     // Without a key for the AI the scan is not on: the same, with its own note.
     expect(decideExpense({ ...snapshotOf(), status: 'scanning' }, { type: 'notScanned', why: 'off' })).toEqual({ ok: true, scanNotes: [SCAN_OFF_NOTE] });
+  });
+});
+
+describe('what a person does with an expense besides confirming it', () => {
+  const OFFICE = { name: 'Офис Маркет Клиент ООД', eik: '131071587', vatNumber: 'BG131071587' };
+  const decide = (snapshot: ExpenseSnapshot, action: ExpenseAction) => decideExpense(snapshot, action as never) as unknown;
+
+  test('a rejection takes one of the four reasons; „друго“ asks for its text, and no reason is refused', () => {
+    const waiting = snapshotOf();
+    expect(decideExpense(waiting, { type: 'reject', reason: 'duplicate', text: 'излишен текст' })).toEqual({ ok: true, status: 'rejected', reason: 'duplicate', text: null });
+    expect(decideExpense(waiting, { type: 'reject', reason: 'other', text: '  Платена е от друга фирма ' })).toEqual({ ok: true, status: 'rejected', reason: 'other', text: 'Платена е от друга фирма' });
+    expect(decideExpense(waiting, { type: 'reject', reason: null, text: null })).toEqual({ ok: false, code: 'VALIDATION_FAILED', message: 'Избери причина за отхвърлянето.', field: 'reason' });
+    for (const text of [null, '   ']) {
+      expect(decideExpense(waiting, { type: 'reject', reason: 'other', text })).toEqual({ ok: false, code: 'VALIDATION_FAILED', message: 'Напиши защо отхвърляш разхода.', field: 'text' });
+    }
+    expect(decideExpense(waiting, { type: 'reject', reason: 'other', text: 'я'.repeat(201) })).toMatchObject({ ok: false, code: 'VALIDATION_FAILED', field: 'text' });
+  });
+
+  test('only an expense that awaits a confirmation is rejected', () => {
+    for (const status of ['scanning', 'confirmed', 'rejected'] as const) {
+      expect(decideExpense(snapshotOf({}, { status }), { type: 'reject', reason: 'duplicate', text: null })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION' });
+    }
+  });
+
+  test('the reason offered first: another recipient, a duplicate, a document that is not an invoice; else none', () => {
+    expect(suggestedRejectReason(snapshotOf())).toBeNull();
+    expect(suggestedRejectReason(snapshotOf({}, { recipient: OFFICE }))).toBe('not_ours');
+    expect(suggestedRejectReason(snapshotOf({}, { duplicates: [{ id: 'first' }] }))).toBe('duplicate');
+    const receipt = { field: null, severity: 'error', text: 'Документът е касова бележка, а не фактура или известие. Разходът може само да се отхвърли.', rejectOnly: true } as const;
+    expect(suggestedRejectReason(snapshotOf({}, { scanNotes: [receipt], recipient: OFFICE }))).toBe('not_invoice');
+  });
+
+  test('a rejected expense is returned for a check and a confirmed one is corrected: both await a confirmation; no other is', () => {
+    expect(decideExpense(snapshotOf({}, { status: 'rejected' }), { type: 'reopen' })).toEqual({ ok: true, status: 'awaiting_confirmation' });
+    // The answer is the status alone: the values of the corrected expense stay as they were confirmed.
+    expect(decideExpense(snapshotOf({}, { status: 'confirmed', everConfirmed: true }), { type: 'reopen' })).toEqual({ ok: true, status: 'awaiting_confirmation' });
+    for (const status of ['scanning', 'awaiting_confirmation'] as const) {
+      expect(decideExpense(snapshotOf({}, { status }), { type: 'reopen' })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_REOPENED' });
+    }
+  });
+
+  test('an expense that was never confirmed is deleted, waiting or rejected; one that was confirmed is not, also after it is corrected or rejected', () => {
+    expect(decideExpense(snapshotOf(), { type: 'delete' })).toEqual({ ok: true, deleted: true });
+    expect(decideExpense(snapshotOf({}, { status: 'rejected' }), { type: 'delete' })).toEqual({ ok: true, deleted: true });
+    for (const status of ['confirmed', 'awaiting_confirmation', 'rejected', 'scanning'] as const) {
+      expect(decideExpense(snapshotOf({}, { status, everConfirmed: true }), { type: 'delete' })).toEqual({ ok: false, code: 'EXPENSE_WAS_CONFIRMED', message: 'Разход, който е бил потвърден, не се изтрива. Поправи го или го отхвърли.' });
+    }
+    expect(decideExpense(snapshotOf({}, { status: 'scanning' }), { type: 'delete' })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION' });
+  });
+
+  test('the recipient is another company the person has an access to: the expense is moved there, and the error says so', () => {
+    const others = [{ id: 'other-company', ...OFFICE }, { id: 'third', name: 'Трета ЕООД', eik: '175074752', vatNumber: null }];
+    const office = snapshotOf({ supplierName: 'Офис Маркет ООД' }, { recipient: OFFICE, otherCompanies: others });
+    expect(moveTargetOf(office)).toEqual({ id: 'other-company', name: 'Офис Маркет Клиент ООД' });
+    expect(brief(office)).toEqual([['error', null, 'Получателят в документа е „Офис Маркет Клиент ООД“, ЕИК 131071587, а не тази фирма. Отхвърли разхода или го премести във „Офис Маркет Клиент ООД“.']]);
+    expect(decideExpense(office, { type: 'move', companyId: 'other-company' })).toEqual({ ok: true, companyId: 'other-company' });
+    // Into a company the document does not name, or one the person has no access to (it is not among his): refused.
+    expect(decide(office, { type: 'move', companyId: 'third' })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_MOVED' });
+    const noAccess = snapshotOf({}, { recipient: OFFICE });
+    expect(moveTargetOf(noAccess)).toBeNull();
+    expect(decide(noAccess, { type: 'move', companyId: 'other-company' })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_MOVED' });
+    // The recipient is this company: there is nowhere to move it.
+    expect(moveTargetOf(snapshotOf({}, { recipient: { name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: null }, otherCompanies: others }))).toBeNull();
+  });
+
+  test('an expense that was confirmed and then corrected is not moved; nor is one that does not await a confirmation', () => {
+    const others = [{ id: 'other-company', ...OFFICE }];
+    const corrected = snapshotOf({}, { recipient: OFFICE, otherCompanies: others, everConfirmed: true });
+    expect(moveTargetOf(corrected)).toBeNull();
+    expect(decide(corrected, { type: 'move', companyId: 'other-company' })).toMatchObject({ ok: false, code: 'EXPENSE_WAS_CONFIRMED' });
+    expect(decide(snapshotOf({}, { status: 'rejected', recipient: OFFICE, otherCompanies: others }), { type: 'move', companyId: 'other-company' })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION' });
   });
 });

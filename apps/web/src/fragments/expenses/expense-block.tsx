@@ -6,9 +6,21 @@ import { cn } from '../../components/utils';
 import { formatDate } from '../../helpers/date';
 import { formatMoney } from '../../helpers/money';
 import { t } from '../../i18n/t';
-import type { PendingExpense } from '../../services/expenses';
+import type { ConfirmedExpense, PendingExpense } from '../../services/expenses';
 
 type PageImage = NonNullable<PendingExpense['firstPage']>;
+
+const REJECT_REASON = {
+  not_invoice: 'expenses.reject.notInvoice',
+  duplicate: 'expenses.reject.duplicate',
+  not_ours: 'expenses.reject.notOurs',
+  other: 'expenses.reject.other',
+} as const;
+
+/** Why an expense is rejected, in words: the name of the reason, and of „Друго“ the text the person wrote. */
+export function rejectionText(rejection: NonNullable<ConfirmedExpense['rejection']>): string {
+  return rejection.reason === 'other' && rejection.text !== null ? rejection.text : t(REJECT_REASON[rejection.reason]);
+}
 
 // A signed address is good for a few minutes and the list gives a new one with every read. The picture keeps the
 // address it was first shown with, so a read of the list every 2 seconds does not load it again; a newer address

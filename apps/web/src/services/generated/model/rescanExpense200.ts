@@ -8,9 +8,12 @@
 import type { RescanExpense200Euro } from './rescanExpense200Euro.ts';
 import type { RescanExpense200Kind } from './rescanExpense200Kind.ts';
 import type { RescanExpense200LinesItem } from './rescanExpense200LinesItem.ts';
+import type { RescanExpense200MoveTo } from './rescanExpense200MoveTo.ts';
 import type { RescanExpense200PagesItem } from './rescanExpense200PagesItem.ts';
 import type { RescanExpense200ProblemsItem } from './rescanExpense200ProblemsItem.ts';
+import type { RescanExpense200Rejection } from './rescanExpense200Rejection.ts';
 import type { RescanExpense200Status } from './rescanExpense200Status.ts';
+import type { RescanExpense200SuggestedRejectReason } from './rescanExpense200SuggestedRejectReason.ts';
 import type { RescanExpense200SupplierCheck } from './rescanExpense200SupplierCheck.ts';
 
 export type RescanExpense200 = {
@@ -41,6 +44,10 @@ export type RescanExpense200 = {
      */
   version: number;
   status: RescanExpense200Status;
+  everConfirmed: boolean;
+  rejection: RescanExpense200Rejection;
+  suggestedRejectReason: RescanExpense200SuggestedRejectReason;
+  moveTo: RescanExpense200MoveTo;
   fileName: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
   uploadedAt: string;

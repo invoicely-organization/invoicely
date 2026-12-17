@@ -7,7 +7,20 @@ import {
   listCounterparties,
   updateCounterparty,
 } from './counterparties.ts';
-import { confirmExpense, dismissExpenseProblem, getExpense, listConfirmedExpenses, listPendingExpenses, rescanExpense, updateExpense, uploadExpense } from './expenses.ts';
+import {
+  confirmExpense,
+  deleteExpense,
+  dismissExpenseProblem,
+  getExpense,
+  listConfirmedExpenses,
+  listPendingExpenses,
+  moveExpense,
+  rejectExpense,
+  reopenExpense,
+  rescanExpense,
+  updateExpense,
+  uploadExpense,
+} from './expenses.ts';
 import { getJob } from './jobs.ts';
 import { listOwed } from './owed.ts';
 import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
@@ -123,4 +136,8 @@ export const routes: readonly ApiRoute[] = [
   confirmExpense,
   listConfirmedExpenses,
   rescanExpense,
+  rejectExpense,
+  reopenExpense,
+  deleteExpense,
+  moveExpense,
 ];

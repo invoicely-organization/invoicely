@@ -294,7 +294,7 @@ describe.runIf(HAS_DATABASE)('the drawer of an expense', () => {
     // The scan read another recipient (the side of the own company, as printed).
     await owner.query("update app.documents set issuer_snapshot = $2::jsonb where id = $1", [firstId, JSON.stringify({ name: 'Дими Консулт ООД', eik: '131071587', vatNumber: null })]);
     expect((await expenses.get(YOAN, futureX, firstId, ORIGIN)).problems.filter((p) => p.rejectOnly === true).map((p) => p.text)).toEqual([
-      'Получателят в документа е „Дими Консулт ООД“, ЕИК 131071587, а не тази фирма. Разходът може само да се отхвърли.',
+      'Получателят в документа е „Дими Консулт ООД“, ЕИК 131071587, а не тази фирма. Отхвърли разхода или го премести във „Дими Консулт ООД“.',
     ]);
   });
 

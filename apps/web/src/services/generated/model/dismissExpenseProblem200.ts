@@ -8,9 +8,12 @@
 import type { DismissExpenseProblem200Euro } from './dismissExpenseProblem200Euro.ts';
 import type { DismissExpenseProblem200Kind } from './dismissExpenseProblem200Kind.ts';
 import type { DismissExpenseProblem200LinesItem } from './dismissExpenseProblem200LinesItem.ts';
+import type { DismissExpenseProblem200MoveTo } from './dismissExpenseProblem200MoveTo.ts';
 import type { DismissExpenseProblem200PagesItem } from './dismissExpenseProblem200PagesItem.ts';
 import type { DismissExpenseProblem200ProblemsItem } from './dismissExpenseProblem200ProblemsItem.ts';
+import type { DismissExpenseProblem200Rejection } from './dismissExpenseProblem200Rejection.ts';
 import type { DismissExpenseProblem200Status } from './dismissExpenseProblem200Status.ts';
+import type { DismissExpenseProblem200SuggestedRejectReason } from './dismissExpenseProblem200SuggestedRejectReason.ts';
 import type { DismissExpenseProblem200SupplierCheck } from './dismissExpenseProblem200SupplierCheck.ts';
 
 export type DismissExpenseProblem200 = {
@@ -41,6 +44,10 @@ export type DismissExpenseProblem200 = {
      */
   version: number;
   status: DismissExpenseProblem200Status;
+  everConfirmed: boolean;
+  rejection: DismissExpenseProblem200Rejection;
+  suggestedRejectReason: DismissExpenseProblem200SuggestedRejectReason;
+  moveTo: DismissExpenseProblem200MoveTo;
   fileName: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
   uploadedAt: string;

@@ -30,6 +30,13 @@ export type PendingExpenseStatus = (typeof PENDING_EXPENSE_STATUSES)[number];
 export const EXPENSE_KINDS = ['invoice', 'credit_note', 'debit_note'] as const;
 export type ExpenseKind = (typeof EXPENSE_KINDS)[number];
 
+// Why an expense is rejected (GLOSSARY „Отхвърлен“): it is not an invoice, it is a duplicate, it is not of this company,
+// or another reason, said with a text.
+export const EXPENSE_REJECT_REASONS = ['not_invoice', 'duplicate', 'not_ours', 'other'] as const;
+export type ExpenseRejectReason = (typeof EXPENSE_REJECT_REASONS)[number];
+export const EXPENSE_REJECT_TEXT_MAX = 200;
+export const EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE = 'Напиши защо отхвърляш разхода.';
+
 // What an upload takes: a PDF, a JPG or a PNG of up to 20 MB (the limits of the dropzone of the web; 20 MB is under
 // the 32 MB of a request to Claude), and how many files the web sends from one choice.
 export const EXPENSE_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
@@ -200,13 +207,17 @@ export type ExpenseFieldsInput = z.infer<typeof expenseFieldsSchema>;
 // One flagged thing of an expense (GLOSSARY „Бележка“): a note of its scan or a check of the code, shown the same way.
 // `field` is the field it stands under (null: the whole expense): a name of the form, `gross`, `lines`, or
 // `line-<place from 0>-treatment`, `-net`, `-vat`. `fields` are the fields it is fixed at. `options`: the values the
-// scan hesitates between. `rejectOnly`: only a rejection fixes it. `expenseId`: the other expense it is about.
+// scan hesitates between, as a person reads them; `values`, when given, are the same ones as the form holds them, in
+// the same order (a date 'YYYY-MM-DD', a sum in cents, a kind, a code of a country or a currency, the id of a
+// treatment): without them an option is the value itself. `rejectOnly`: only a rejection fixes it. `expenseId`: the
+// other expense it is about.
 export const expenseProblemSchema = z.object({
   id: z.string().min(1),
   field: z.string().nullable(),
   severity: z.enum(SEVERITIES),
   text: z.string().min(1),
   options: z.array(z.string()).optional(),
+  values: z.array(z.string()).optional(),
   fields: z.array(z.string()),
   rejectOnly: z.boolean().optional(),
   expenseId: uuidSchema.optional(),
@@ -234,12 +245,24 @@ export const expenseEuroSchema = z.object({
 
 export const expensePageSchema = z.object({ pageNumber: z.int().min(1), image: expensePageImageSchema });
 
+// Why a rejected expense was rejected; the text only of the reason `other`.
+export const expenseRejectionSchema = z.object({ reason: z.enum(EXPENSE_REJECT_REASONS), text: z.string().nullable() });
+export type ExpenseRejection = z.infer<typeof expenseRejectionSchema>;
+
 // An expense as its drawer shows it: the form, the pages of its file as images, and what is flagged, the errors first.
-// While it is being scanned the form is empty and nothing is flagged.
+// While it is being scanned for the first time the form is empty and nothing is flagged. `everConfirmed`: it was
+// confirmed at some time, so it is never deleted or moved. `rejection`: of a rejected one, why. `suggestedRejectReason`:
+// the reason „Отхвърли“ offers first, when what is flagged says it (another recipient, a duplicate, not an invoice).
+// `moveTo`: the other company of the person that the document names as its recipient, when the expense may be moved
+// there; null: there is no such company, or the expense is not one that is moved.
 export const expenseSchema = expenseFieldsSchema.extend({
   id: uuidSchema,
   version: versionSchema,
   status: z.enum(EXPENSE_STATUSES),
+  everConfirmed: z.boolean(),
+  rejection: expenseRejectionSchema.nullable(),
+  suggestedRejectReason: z.enum(EXPENSE_REJECT_REASONS).nullable(),
+  moveTo: z.object({ companyId: uuidSchema, name: z.string() }).nullable(),
   fileName: z.string(),
   uploadedAt: momentSchema,
   pages: z.array(expensePageSchema),
@@ -330,17 +353,23 @@ export const confirmExpense = {
 
 export const CONFIRMED_EXPENSES_PAGE_SIZE = 100;
 
-// A confirmed expense in the table. `grossCents` is the sum in the currency of the document as the row shows it: of a
-// credit note with a minus. The supplier is the one of the snapshot of the expense, as printed in the document.
+// A row of the table: a confirmed expense, or a rejected one, which stays in sight with its reason. `month` is the
+// month the row stands under: of its date of issue, and of a rejected expense without one, of the day it was received.
+// `grossCents` is the sum in the currency of the document as the row shows it: of a credit note with a minus. The
+// supplier is the one of the snapshot of the expense, as printed in the document. A confirmed expense has its number,
+// its date and its sum; a rejected one may have none of them (a document that is not an invoice).
 export const confirmedExpenseSchema = z.object({
   id: uuidSchema,
   kind: z.enum(EXPENSE_KINDS),
-  status: z.enum(['confirmed']),
-  number: z.string(),
-  issueDate: localDateSchema,
+  status: z.enum(['confirmed', 'rejected']),
+  month: periodSchema,
+  number: z.string().nullable(),
+  issueDate: localDateSchema.nullable(),
   supplierName: z.string(),
+  fileName: z.string(),
   currency: currencySchema,
-  grossCents: centsSchema,
+  grossCents: centsSchema.nullable(),
+  rejection: expenseRejectionSchema.nullable(),
 });
 export type ConfirmedExpense = z.infer<typeof confirmedExpenseSchema>;
 
@@ -348,8 +377,8 @@ export type ConfirmedExpense = z.infer<typeof confirmedExpenseSchema>;
 // so far: the invoices and the debit notes less the credit notes, an expense in another currency by its rate.
 export const confirmedExpensesMonthSchema = z.object({ month: periodSchema, confirmedEurCents: centsSchema });
 
-// A page of the table, from the newest date of issue down, 100 expenses a page. A row belongs to the month of its date
-// of issue; `months` are the months of the rows of this page.
+// A page of the table, from the newest date of issue down, 100 expenses a page; `months` are the months of the rows of
+// this page. The rejected expenses are rows of the table and are in no sum.
 export const confirmedExpensesSchema = z.object({
   items: z.array(confirmedExpenseSchema),
   nextCursor: nextCursorSchema,
@@ -370,8 +399,10 @@ export const listConfirmedExpenses = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
 } as const satisfies ApiRoute;
 
-// „Сканирай наново“ on an expense that awaits a confirmation: it is being scanned again („Сканира се“), and the new
-// scan takes the place of its values, of the ones a person typed too. Its file and the day it was received stay.
+// „Сканирай наново“. On an expense that awaits a confirmation: it is being scanned again („Сканира се“), and the new
+// scan takes the place of its values, of the ones a person typed too. On a confirmed expense nothing is replaced: it is
+// scanned, then awaits a confirmation with the values it had, and each field the new scan read otherwise carries a
+// warning with the two values to choose from. Its file and the day it was received stay.
 export const rescanExpense = {
   name: 'rescanExpense',
   method: 'POST',
@@ -384,4 +415,90 @@ export const rescanExpense = {
   response: expenseSchema,
   status: 200,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'STORAGE_NOT_CONFIGURED'],
+} as const satisfies ApiRoute;
+
+// --- What a person does with an expense besides confirming it ------------------------------------------------------
+
+// „Отхвърли“: the reason, one of the four, with the `version` the client read. `other` asks for the text; the text of
+// another reason is not kept.
+export const rejectExpenseSchema = z.object({
+  version: versionSchema,
+  reason: z.enum(EXPENSE_REJECT_REASONS),
+  text: z.string().max(EXPENSE_REJECT_TEXT_MAX, { error: tooLongMessage(EXPENSE_REJECT_TEXT_MAX) }).nullable().optional(),
+});
+export type RejectExpense = z.infer<typeof rejectExpenseSchema>;
+
+// An action on an expense that needs only the `version` the client read.
+export const expenseVersionSchema = z.object({ version: versionSchema });
+export type ExpenseVersion = z.infer<typeof expenseVersionSchema>;
+
+const ACTION_ERRORS = ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'STORAGE_NOT_CONFIGURED'] as const;
+
+// The expense that awaits a confirmation becomes „Отхвърлен“ with its reason: it stays a row of the table, with its
+// sum struck through, and is in no sum.
+export const rejectExpense = {
+  name: 'rejectExpense',
+  method: 'POST',
+  path: '/companies/{companyId}/expenses/{expenseId}/rejection',
+  module: 'documents',
+  access: 'write',
+  idempotencyKey: false,
+  params: expenseParamsSchema,
+  body: rejectExpenseSchema,
+  response: expenseSchema,
+  status: 200,
+  errors: [...ACTION_ERRORS, 'EXPENSE_NOT_AWAITING_CONFIRMATION'],
+} as const satisfies ApiRoute;
+
+// „Върни за проверка“ on a rejected expense and „Поправи“ on a confirmed one: it awaits a confirmation again, with the
+// values it has. Of an expense in another status: 409 EXPENSE_NOT_REOPENED.
+export const reopenExpense = {
+  name: 'reopenExpense',
+  method: 'POST',
+  path: '/companies/{companyId}/expenses/{expenseId}/reopening',
+  module: 'documents',
+  access: 'write',
+  idempotencyKey: false,
+  params: expenseParamsSchema,
+  body: expenseVersionSchema,
+  response: expenseSchema,
+  status: 200,
+  errors: [...ACTION_ERRORS, 'EXPENSE_NOT_REOPENED'],
+} as const satisfies ApiRoute;
+
+// „Изтрий“: only an expense that was never confirmed (else 409 EXPENSE_WAS_CONFIRMED) and is not being scanned. Its
+// file goes with it, unless another expense is of the same file.
+export const deleteExpense = {
+  name: 'deleteExpense',
+  method: 'DELETE',
+  path: '/companies/{companyId}/expenses/{expenseId}',
+  module: 'documents',
+  access: 'write',
+  idempotencyKey: false,
+  params: expenseParamsSchema,
+  response: z.undefined(),
+  status: 204,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'EXPENSE_WAS_CONFIRMED', 'STORAGE_NOT_CONFIGURED'],
+} as const satisfies ApiRoute;
+
+// „Премести във …“: the company the document names as its recipient, with the `version` the client read.
+export const moveExpenseSchema = z.object({ version: versionSchema, companyId: uuidSchema });
+export type MoveExpense = z.infer<typeof moveExpenseSchema>;
+
+// The expense and its file leave this company and are in the other one, where the expense awaits a confirmation. Only
+// an expense that was never confirmed (else 409 EXPENSE_WAS_CONFIRMED), and only into the company its document names as
+// the recipient, when the person has an access to it (else 409 EXPENSE_NOT_MOVED: the same for a company that does not
+// exist, one without an access and one that is not the recipient).
+export const moveExpense = {
+  name: 'moveExpense',
+  method: 'POST',
+  path: '/companies/{companyId}/expenses/{expenseId}/move',
+  module: 'documents',
+  access: 'write',
+  idempotencyKey: false,
+  params: expenseParamsSchema,
+  body: moveExpenseSchema,
+  response: z.object({ companyId: uuidSchema, expenseId: uuidSchema }),
+  status: 200,
+  errors: [...ACTION_ERRORS, 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'EXPENSE_WAS_CONFIRMED', 'EXPENSE_NOT_MOVED'],
 } as const satisfies ApiRoute;

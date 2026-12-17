@@ -54,6 +54,12 @@ export interface ExpenseForm {
   readonly confirm: (onConfirmed: () => void) => void;
   /** „Сканирай наново“: what the scan reads takes the place of what the form holds, the typed too. */
   readonly rescan: () => void;
+  /**
+   * Another action on the expense („Отхвърли“, „Премести във …“): what is typed is sent first, then `work` runs with
+   * the version the api has. It gives the expense as it is after it, or nothing when the expense is gone from here.
+   * The promise ends when the action does, and is refused with its error.
+   */
+  readonly act: (work: (version: number) => Promise<Expense | void>) => Promise<void>;
 }
 
 export function useExpenseForm(companyId: string, expense: Expense, onSaved: () => void): ExpenseForm {
@@ -155,6 +161,24 @@ export function useExpenseForm(companyId: string, expense: Expense, onSaved: () 
         if (JSON.stringify(latest.current) !== sent.current) return;
         take(await confirmExpense(cache, companyId, expense.id, version.current), false);
         onConfirmed();
+      });
+    },
+    act: (work) => {
+      sendNow();
+      return new Promise<void>((resolve, reject) => {
+        chain.current = chain.current.then(async () => {
+          try {
+            // As with „Потвърди“: what is typed did not reach the api, so nothing is done with another expense.
+            if (JSON.stringify(latest.current) !== sent.current) throw new Error(t('form.actionFailed'));
+            const answer = await work(version.current);
+            if (answer !== undefined) version.current = answer.version;
+            resolve();
+          } catch (error) {
+            const current = error instanceof ApiError && error.code === 'VERSION_CONFLICT' ? error.details['current'] : undefined;
+            if (isExpense(current)) take(current, true);
+            reject(error instanceof Error ? error : new Error(t('form.actionFailed')));
+          }
+        });
       });
     },
     rescan: () => {

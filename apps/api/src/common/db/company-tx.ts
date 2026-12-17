@@ -15,6 +15,11 @@ export class CompanyTx {
     const result = await this.client.query<R>(text, [...values]);
     return result.rows;
   }
+
+  // The same transaction once Database.withCompanyMoveTx has set it to another company: only that method calls this.
+  as(companyId: string): CompanyTx {
+    return new CompanyTx(this.client, this.userId, companyId);
+  }
 }
 
 export interface CompanyTxContext {

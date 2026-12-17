@@ -12,10 +12,13 @@ import {
   confirmedEurCents,
   decideExpense,
   expenseEuro,
+  EXPENSE_NOT_MOVED_MESSAGE,
   expenseTableRows,
+  moveTargetOf,
   problemCounts,
   rateDateOf,
   supplierIdentity,
+  suggestedRejectReason,
   supplierLine,
   viesQuestion,
 } from '@invoicely/domain/expense';
@@ -30,11 +33,14 @@ import {
   EXPENSE_NOT_FOUND_MESSAGE,
   EXPENSE_VERSION_CONFLICT_MESSAGE,
   type Expense,
+  type ExpenseVersion,
   FILE_EMPTY_MESSAGE,
   FILE_NOT_UPLOADED_MESSAGE,
   FILE_TOO_LARGE_MESSAGE,
   type PendingExpense,
+  type MoveExpense,
   type PendingExpenses,
+  type RejectExpense,
   type RescanExpense,
   UNSUPPORTED_FILE_TYPE_MESSAGE,
   type UpdateExpense,
@@ -47,7 +53,7 @@ import {
 import { z } from 'zod';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock, sofiaDate } from '../../common/clock/index.js';
-import { type CompanyTx, Database, type SystemCompanyTx, uuidV7 } from '../../common/db/index.js';
+import { type AiCompanyTx, type CompanyTx, Database, type SystemCompanyTx, uuidV7 } from '../../common/db/index.js';
 import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { type ExpenseScanData, Jobs, jobLog, safeErrorText } from '../../common/jobs/index.js';
@@ -55,7 +61,7 @@ import { ViesClient } from '../../common/registry/index.js';
 import { validationFailedOf } from '../../common/validation/index.js';
 import { companiesQueries } from '../companies/index.js';
 import { CounterpartiesService, counterpartiesQueries } from '../counterparties/index.js';
-import { FilesService, type StoredFilePage, filesQueries } from '../files/index.js';
+import { FilesService, type PageToStore, type StoredFilePage, filesQueries } from '../files/index.js';
 import { FxService } from '../fx/index.js';
 import * as documentsQueries from './documents.queries.js';
 import { EXPENSE_SCANNER, type ExpenseScanner, SCAN_MAX_PAGES, type ScanPage, ScanRefusedError, scanResultSchema } from './expense-scanner.js';
@@ -129,6 +135,9 @@ function scanSnapshot(
 ): ExpenseSnapshot {
   return {
     status: held.status,
+    everConfirmed: false,
+    comparing: false,
+    otherCompanies: [],
     fields: {
       kind: 'invoice', supplierName: null, supplierEik: null, supplierVatNumber: null, supplierCountry: null, supplierIban: null, number: null,
       issueDate: null, taxEventDate: null, receivedDate: held.receivedDate, dueDate: null, description: null, correctedNumber: null,
@@ -157,14 +166,15 @@ function ownPages(row: repository.ExpenseRow, pages: readonly StoredFilePage[]):
 // The cursor of the next page of the table „Потвърдени“: the date of issue and the id of the last row of the page, the
 // two the table is ordered by. A text that is not a cursor is 400 VALIDATION_FAILED on the field `cursor`.
 const placeSchema = z.tuple([localDateSchema, uuidSchema]);
+
 const cursorSchema = z.object({ cursor: z.string().refine((text) => placeSchema.safeParse(text.split('_')).success) });
 
 function positionOfCursor(cursor: string | undefined): repository.ConfirmedExpensesPosition | null {
   if (cursor === undefined) return null;
   const parsed = cursorSchema.safeParse({ cursor });
   if (!parsed.success) throw validationFailedOf(cursorSchema, parsed.error, { cursor });
-  const [issueDate, id] = placeSchema.parse(cursor.split('_'));
-  return { issueDate, id };
+  const [tableDate, id] = placeSchema.parse(cursor.split('_'));
+  return { tableDate, id };
 }
 
 // The expenses of a company (GLOSSARY „Разход“): the only writer of the documents with the direction `expense`
@@ -257,15 +267,27 @@ export class ExpensesService {
   // GET /companies/{companyId}/expenses/{expenseId}: the form of the expense, the pages of its file as images and what
   // is flagged. An expense of another company is not there: the same 404 as for one that does not exist.
   async get(user: AuthUser, companyId: string, id: string, apiOrigin: string): Promise<Expense> {
+    return this.view(await this.readWhole(user, companyId, id), apiOrigin);
+  }
+
+  // The expense `id` with everything its rule looks at: also the rate of the ECB it still misses, and, when its
+  // document names another company as the recipient, the other companies of the person, so the rule says whether it
+  // may be moved to one of them.
+  private async readWhole(user: AuthUser, companyId: string, id: string): Promise<ExpenseRead> {
     const read = () =>
       this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
         const row = await repository.findExpense(tx, id);
         if (row === null) throw notFound();
-        return this.read(tx, row);
+        return { ...(await this.read(tx, row)), workspaceId: await companiesQueries.workspaceOf(tx) };
       });
     let expense = await read();
     if (await this.loadRates([expense.snapshot])) expense = await read();
-    return this.view(expense, apiOrigin);
+    const { snapshot, workspaceId } = expense;
+    const awaitsUnconfirmed = snapshot.status === 'awaiting_confirmation' && !snapshot.everConfirmed;
+    if (!awaitsUnconfirmed || snapshot.recipient === null || workspaceId === null) return expense;
+    // The one read across the companies of the workspace (ADR-0005): RLS gives the ones the person has an access to.
+    const companies = await this.db.withWorkspaceReadTx({ userId: user.id, workspaceId }, (tx) => companiesQueries.partiesInWorkspace(tx, workspaceId));
+    return { ...expense, snapshot: { ...snapshot, otherCompanies: companies.filter((company) => company.id !== companyId) } };
   }
 
   // The rates of the ECB the expenses in another currency that await a confirmation still miss are loaded, outside a
@@ -308,8 +330,9 @@ export class ExpensesService {
     return this.get(user, companyId, id, apiOrigin);
   }
 
-  // GET /companies/{companyId}/expenses: a page of the table „Потвърдени“, from the newest date of issue down, and the
-  // sum of what was confirmed in each of its months, in euro, of the whole month and not of the rows of the page.
+  // GET /companies/{companyId}/expenses: a page of the table „Потвърдени“, the confirmed and the rejected expenses from
+  // the newest date down, and the sum of what was confirmed in each of its months, in euro, of the whole month and not
+  // of the rows of the page. A rejected expense is a row and is in no sum.
   async confirmed(user: AuthUser, companyId: string, query: { readonly cursor?: string | undefined }, pageSize = CONFIRMED_EXPENSES_PAGE_SIZE): Promise<ConfirmedExpenses> {
     const after = positionOfCursor(query.cursor);
     return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
@@ -318,9 +341,22 @@ export class ExpensesService {
       const last = rows.at(-1)?.document;
       const months = [...new Set(rows.map((row) => row.month))];
       const sums = await repository.sumConfirmedByMonth(tx, months);
+      const names = new Map((await filesQueries.list(tx, [...new Set(rows.map((row) => row.document.fileId))])).map((file) => [file.id, file.originalName]));
       return {
-        items: rows.map(({ document, grossCents }) => ({ ...document, status: 'confirmed' as const, grossCents })),
-        nextCursor: read.length > pageSize && last !== undefined ? `${last.issueDate}_${last.id}` : null,
+        items: rows.map(({ document, month, grossCents }) => ({
+          id: document.id,
+          kind: document.kind,
+          status: document.status,
+          month,
+          number: document.number,
+          issueDate: document.issueDate,
+          supplierName: document.supplierName,
+          fileName: names.get(document.fileId) ?? '',
+          currency: document.currency,
+          grossCents,
+          rejection: document.rejectReason === null ? null : { reason: document.rejectReason, text: document.rejectReasonText },
+        })),
+        nextCursor: read.length > pageSize && last !== undefined ? `${last.tableDate}_${last.id}` : null,
         months: months.map((month) => ({ month, confirmedEurCents: confirmedEurCents(sums.filter((sum) => sum.month === month)) })),
       };
     });
@@ -365,25 +401,133 @@ export class ExpensesService {
     await run((tx) => repository.saveSupplierCheck(tx, id, check));
   }
 
-  // POST /companies/{companyId}/expenses/{expenseId}/rescan: „Сканирай наново“ on an expense that awaits a confirmation.
-  // It is being scanned again and its scan is sent, in one transaction; the new scan takes the place of its values.
+  // POST /companies/{companyId}/expenses/{expenseId}/rescan: „Сканирай наново“. The expense is being scanned again and
+  // its scan is sent, in one transaction. The new scan takes the place of the values of an expense that awaits a
+  // confirmation; of a confirmed one it will replace nothing (the rule says which, and the expense remembers it).
   async rescan(user: AuthUser, companyId: string, id: string, input: RescanExpense, apiOrigin: string): Promise<Expense> {
+    return this.act(user, companyId, id, input.version, apiOrigin, async (tx, read, at) => {
+      const answer = decideExpense(read.snapshot, { type: 'rescan' });
+      if (!answer.ok) throw refused(answer);
+      if (!(await repository.startRescan(tx, id, input.version, answer.compare, at))) return false;
+      await this.jobs.enqueueExpenseScan(tx, id);
+      return true;
+    });
+  }
+
+  // POST /companies/{companyId}/expenses/{expenseId}/rejection: „Отхвърли“, with the reason. The expense stays, as a
+  // row of the table with its reason, and is in no sum.
+  async reject(user: AuthUser, companyId: string, id: string, input: RejectExpense, apiOrigin: string): Promise<Expense> {
+    return this.act(user, companyId, id, input.version, apiOrigin, (tx, read, at) => {
+      const answer = decideExpense(read.snapshot, { type: 'reject', reason: input.reason, text: input.text ?? null });
+      if (!answer.ok) throw refused(answer);
+      return repository.rejectExpense(tx, id, input.version, answer, at);
+    });
+  }
+
+  // POST /companies/{companyId}/expenses/{expenseId}/reopening: „Върни за проверка“ on a rejected expense and „Поправи“
+  // on a confirmed one. It awaits a confirmation again with every value it has; nothing of it is worked out anew.
+  async reopen(user: AuthUser, companyId: string, id: string, input: ExpenseVersion, apiOrigin: string): Promise<Expense> {
+    return this.act(user, companyId, id, input.version, apiOrigin, (tx, read, at) => {
+      const answer = decideExpense(read.snapshot, { type: 'reopen' });
+      if (!answer.ok) throw refused(answer);
+      return repository.reopenExpense(tx, id, input.version, at);
+    });
+  }
+
+  // One action on the expense `id` that changes its status, in one transaction: the row is held, the version is the one
+  // the client read (else 409 with the expense as it is now), and `work` asks the rule and writes its answer (false:
+  // the expense was another one by then). Answers with the expense as it is after it.
+  private async act(
+    user: AuthUser,
+    companyId: string,
+    id: string,
+    version: number,
+    apiOrigin: string,
+    work: (tx: CompanyTx, read: ExpenseRead, at: Date) => Promise<boolean>,
+  ): Promise<Expense> {
     const at = this.clock.now();
     const conflict = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
       const row = await repository.findExpense(tx, id, true);
       if (row === null) throw notFound();
       const read = await this.read(tx, row);
-      if (row.version !== input.version) return read;
-      const answer = decideExpense(read.snapshot, { type: 'rescan' });
-      if (!answer.ok) throw refused(answer);
-      if (!(await repository.startRescan(tx, id, input.version, at))) return read;
-      await this.jobs.enqueueExpenseScan(tx, id);
-      return null;
+      if (row.version !== version) return read;
+      return (await work(tx, read, at)) ? null : read;
     });
     if (conflict !== null) {
       throw new AppError({ code: 'VERSION_CONFLICT', status: 409, message: EXPENSE_VERSION_CONFLICT_MESSAGE, details: { current: await this.view(conflict, apiOrigin) } });
     }
     return this.get(user, companyId, id, apiOrigin);
+  }
+
+  // DELETE /companies/{companyId}/expenses/{expenseId}: „Изтрий“, only of an expense that was never confirmed (the rule
+  // decides, and the database refuses it too). Its file goes with it when no other expense is of the same file: the
+  // foreign keys decide that, after the expense is gone.
+  async delete(user: AuthUser, companyId: string, id: string): Promise<void> {
+    const fileId = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const row = await repository.findExpense(tx, id, true);
+      if (row === null) throw notFound();
+      const answer = decideExpense((await this.read(tx, row)).snapshot, { type: 'delete' });
+      if (!answer.ok) throw refused(answer);
+      if ((await repository.takeExpense(tx, id)) === null) throw notFound();
+      return row.fileId;
+    });
+    await this.files.deleteIfUnused(user, companyId, fileId);
+  }
+
+  // POST /companies/{companyId}/expenses/{expenseId}/move: „Премести във …“. The expense, its lines by rate, its file
+  // and the images of its pages leave this company and are in the company its document names as the recipient, where
+  // the expense awaits a confirmation. One transaction on the two companies (Database.withCompanyMoveTx): the expense is
+  // never in both. The rule decides from the companies the person has an access to, and the database refuses a company
+  // without an access once more. The bytes are read before the transaction and written in it under the path of the
+  // other company; the file left here goes after it, unless another expense is of it.
+  async move(user: AuthUser, companyId: string, id: string, input: MoveExpense, apiOrigin: string): Promise<{ companyId: string; expenseId: string }> {
+    const before = await this.readWhole(user, companyId, id);
+    const { otherCompanies } = before.snapshot;
+    const moved = (): AppError => new AppError({ code: 'EXPENSE_NOT_MOVED', status: 409, message: EXPENSE_NOT_MOVED_MESSAGE });
+    // A company the rule would refuse anyway: refused before any byte is read.
+    if (before.row.version === input.version) {
+      const early = decideExpense(before.snapshot, { type: 'move', companyId: input.companyId });
+      if (!early.ok) throw refused(early);
+    }
+    const file = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const stored = await filesQueries.get(tx, before.row.fileId);
+      if (stored === null) throw notFound();
+      return { stored, pages: await this.files.pagesOf(tx, stored.id) };
+    });
+    const bytes = await this.files.contentOf(file.stored);
+    const pages: PageToStore[] = [];
+    for (const page of file.pages) {
+      pages.push({ pageNumber: page.pageNumber, pageCount: page.pageCount, bytes: await this.files.contentOf(page.image), mime: page.image.mime, width: page.width, height: page.height });
+    }
+
+    const at = this.clock.now();
+    const conflict = await this.db.withCompanyMoveTx(
+      { userId: user.id, fromCompanyId: companyId, toCompanyId: input.companyId },
+      async (tx) => {
+        const row = await repository.findExpense(tx, id, true);
+        if (row === null) throw notFound();
+        const read = await this.read(tx, row);
+        if (row.version !== input.version || row.fileId !== file.stored.id) return { conflict: read };
+        const answer = decideExpense({ ...read.snapshot, otherCompanies }, { type: 'move', companyId: input.companyId });
+        if (!answer.ok) throw refused(answer);
+        const taken = await repository.takeExpense(tx, id);
+        if (taken === null) throw notFound();
+        return { taken };
+      },
+      async (tx, left) => {
+        if ('conflict' in left) return left.conflict;
+        const stored = await this.files.store(tx, { bytes, mime: file.stored.mime, originalName: file.stored.originalName });
+        await this.files.storePages(tx, stored.id, pages);
+        await repository.putExpense(tx, left.taken, stored.id, at);
+        return null;
+      },
+      moved,
+    );
+    if (conflict !== null) {
+      throw new AppError({ code: 'VERSION_CONFLICT', status: 409, message: EXPENSE_VERSION_CONFLICT_MESSAGE, details: { current: await this.view(conflict, apiOrigin) } });
+    }
+    await this.files.deleteIfUnused(user, companyId, file.stored.id);
+    return { companyId: input.companyId, expenseId: id };
   }
 
   // One decision of the rule on the expense `id`, written in one transaction: the row is held, the version is the one
@@ -447,6 +591,10 @@ export class ExpensesService {
               : await this.rates.rateOn(tx, fields.currency, rateDate);
       snapshots.push({
         status: row.status,
+        everConfirmed: row.everConfirmed,
+        comparing: row.status === 'scanning' && row.compareScan,
+        // Read only for the one expense that is opened (readWhole): a list does not say where an expense may be moved.
+        otherCompanies: [],
         fields,
         scanNotes: row.scanNotes,
         fieldSources: row.fieldSources,
@@ -478,10 +626,15 @@ export class ExpensesService {
     const { lines, ...fields } = snapshot.fields;
     const line = supplierLine(snapshot);
     const euro = expenseEuro(snapshot);
+    const target = moveTargetOf(snapshot);
     return {
       id: row.id,
       version: row.version,
       status: row.status,
+      everConfirmed: row.everConfirmed,
+      rejection: row.status !== 'rejected' || row.rejectReason === null ? null : { reason: row.rejectReason, text: row.rejectReasonText },
+      suggestedRejectReason: suggestedRejectReason(snapshot),
+      moveTo: target === null ? null : { companyId: target.id, name: target.name },
       fileName,
       uploadedAt: row.uploadedAt.toISOString(),
       ...fields,
@@ -490,10 +643,11 @@ export class ExpensesService {
         const signed = urls[at];
         return signed === undefined ? [] : [{ pageNumber: page.pageNumber, image: { ...signed, width: page.width, height: page.height } }];
       }),
-      problems: decideExpense(snapshot, { type: 'problems' }).problems.map(({ options, ...problem }) => ({
+      problems: decideExpense(snapshot, { type: 'problems' }).problems.map(({ options, values, ...problem }) => ({
         ...problem,
         fields: [...problem.fields],
         ...(options === undefined ? {} : { options: [...options] }),
+        ...(values === undefined ? {} : { values: [...values] }),
       })),
       supplierCheck: row.status === 'scanning' || line === null ? null : { ...line, counterpartyId: snapshot.counterparty?.id ?? null },
       euro: euro === null || euro.rate === null || euro.rateDate === null ? null : { grossEurCents: euro.grossEurCents, rate: euro.rate, rateDate: euro.rateDate },
@@ -572,7 +726,8 @@ export class ExpensesService {
       await repository.lockFile(tx, file.id);
       const held = await repository.findExpenseToScan(tx, documentId, true);
       if (held === null || held.status !== 'scanning') return [];
-      const snapshot = scanSnapshot(held, today, company, treatments.map((treatment) => ({ id: treatment.id, code: treatment.code, title: treatment.title, rateBp: treatment.rateBp, requiresProtocol117: treatment.requiresProtocol117 })));
+      const blank = scanSnapshot(held, today, company, treatments.map((treatment) => ({ id: treatment.id, code: treatment.code, title: treatment.title, rateBp: treatment.rateBp, requiresProtocol117: treatment.requiresProtocol117 })));
+      const snapshot = held.compareScan ? await this.comparingSnapshot(tx, blank, documentId) : blank;
       const answer = decideExpense(snapshot, {
         type: 'scanResult',
         documents: result.documents,
@@ -582,10 +737,14 @@ export class ExpensesService {
         takenPages: await repository.findPagesOfOtherExpenses(tx, file.id, documentId),
       });
       if (!answer.ok) return [];
+      // Of an expense that was confirmed nothing is replaced: only what the scan read otherwise is written, as warnings.
+      const compared = 'compared' in answer;
+      if (compared) await repository.writeComparison(tx, documentId, answer, at);
       const ids: string[] = [];
-      for (const [place, scanned] of answer.expenses.entries()) {
-        // The first is the expense that was scanned; each other document of the file is a new expense, of the upload
-        // of the file: its day and its person.
+      for (const [at0, scanned] of (compared ? answer.others : answer.expenses).entries()) {
+        // The first is the expense that was scanned (written above when it is only compared); each other document of
+        // the file is a new expense, of the upload of the file: its day and its person.
+        const place = compared ? at0 + 1 : at0;
         const id = place === 0 ? documentId : uuidV7(at.getTime() + place);
         if (place > 0) await repository.insertExpenseOfScan(tx, { id, at, fileId: file.id, receivedDate: held.receivedDate, createdBy: held.createdBy });
         await repository.writeScan(tx, id, scanned, at);
@@ -599,6 +758,14 @@ export class ExpensesService {
       }
       return ids;
     });
+  }
+
+  // What the rule looks at of an expense scanned again after it was confirmed: also the values it was confirmed with,
+  // which the scan is compared to and never replaces.
+  private async comparingSnapshot(tx: AiCompanyTx, blank: ExpenseSnapshot, id: string): Promise<ExpenseSnapshot> {
+    const row = await repository.findExpense(tx, id);
+    if (row === null) throw new Error('documents.scan: the expense being compared is not there');
+    return { ...blank, everConfirmed: true, comparing: true, fields: fieldsOf(row, await repository.findExpenseLines(tx, [id])), fieldSources: row.fieldSources };
   }
 
   // A file no scan read: the scan failed, or it is not on. The rule keeps what the expense holds and adds the note.

@@ -8,9 +8,12 @@
 import type { UpdateExpense200Euro } from './updateExpense200Euro.ts';
 import type { UpdateExpense200Kind } from './updateExpense200Kind.ts';
 import type { UpdateExpense200LinesItem } from './updateExpense200LinesItem.ts';
+import type { UpdateExpense200MoveTo } from './updateExpense200MoveTo.ts';
 import type { UpdateExpense200PagesItem } from './updateExpense200PagesItem.ts';
 import type { UpdateExpense200ProblemsItem } from './updateExpense200ProblemsItem.ts';
+import type { UpdateExpense200Rejection } from './updateExpense200Rejection.ts';
 import type { UpdateExpense200Status } from './updateExpense200Status.ts';
+import type { UpdateExpense200SuggestedRejectReason } from './updateExpense200SuggestedRejectReason.ts';
 import type { UpdateExpense200SupplierCheck } from './updateExpense200SupplierCheck.ts';
 
 export type UpdateExpense200 = {
@@ -41,6 +44,10 @@ export type UpdateExpense200 = {
      */
   version: number;
   status: UpdateExpense200Status;
+  everConfirmed: boolean;
+  rejection: UpdateExpense200Rejection;
+  suggestedRejectReason: UpdateExpense200SuggestedRejectReason;
+  moveTo: UpdateExpense200MoveTo;
   fileName: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
   uploadedAt: string;

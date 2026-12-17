@@ -43,6 +43,12 @@ import type {
   ListProductsParams,
   ListVatTreatments200,
   ListVatTreatmentsParams,
+  MoveExpense200,
+  MoveExpenseBody,
+  RejectExpense200,
+  RejectExpenseBody,
+  ReopenExpense200,
+  ReopenExpenseBody,
   RescanExpense200,
   RescanExpenseBody,
   UpdateExpense200,
@@ -442,6 +448,75 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getUpdateExpenseMutationOptions(options), queryClient);
     }
+    export const getDeleteExpenseUrl = (companyId: string,
+    expenseId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/expenses/${expenseId}`
+}
+
+export const deleteExpense = async (companyId: string,
+    expenseId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteExpenseUrl(companyId,expenseId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteExpenseMutationKey = () => ['deleteExpense'] as const;
+
+export const getDeleteExpenseMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExpense>>, TError,DeleteExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteExpense>>, TError,DeleteExpenseMutationVariables, TContext> => {
+
+const mutationKey = getDeleteExpenseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteExpense>>, DeleteExpenseMutationVariables> = (props) => {
+          const {companyId,expenseId} = props ?? {};
+
+          return  deleteExpense(companyId,expenseId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteExpenseMutationResult = NonNullable<Awaited<ReturnType<typeof deleteExpense>>>
+
+    export type DeleteExpenseMutationError = ErrorType<ApiError>
+    export type DeleteExpenseMutationVariables = {companyId: string;expenseId: string}
+
+    export const useDeleteExpense = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExpense>>, TError,DeleteExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteExpense>>,
+        TError,
+        DeleteExpenseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteExpenseMutationOptions(options), queryClient);
+    }
     export const getConfirmExpenseUrl = (companyId: string,
     expenseId: string,) => {
 
@@ -581,6 +656,216 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDismissExpenseProblemMutationOptions(options), queryClient);
+    }
+    export const getMoveExpenseUrl = (companyId: string,
+    expenseId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/expenses/${expenseId}/move`
+}
+
+export const moveExpense = async (companyId: string,
+    expenseId: string,
+    moveExpenseBody: MoveExpenseBody, options?: Parameters<typeof apiFetch>[1]): Promise<MoveExpense200> => {
+
+  return apiFetch<MoveExpense200>(getMoveExpenseUrl(companyId,expenseId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(moveExpenseBody)
+  }
+);}
+
+
+
+
+
+export const getMoveExpenseMutationKey = () => ['moveExpense'] as const;
+
+export const getMoveExpenseMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveExpense>>, TError,MoveExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof moveExpense>>, TError,MoveExpenseMutationVariables, TContext> => {
+
+const mutationKey = getMoveExpenseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveExpense>>, MoveExpenseMutationVariables> = (props) => {
+          const {companyId,expenseId,data} = props ?? {};
+
+          return  moveExpense(companyId,expenseId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveExpenseMutationResult = NonNullable<Awaited<ReturnType<typeof moveExpense>>>
+    export type MoveExpenseMutationBody = MoveExpenseBody
+    export type MoveExpenseMutationError = ErrorType<ApiError>
+    export type MoveExpenseMutationVariables = {companyId: string;expenseId: string;data: MoveExpenseBody}
+
+    export const useMoveExpense = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveExpense>>, TError,MoveExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveExpense>>,
+        TError,
+        MoveExpenseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMoveExpenseMutationOptions(options), queryClient);
+    }
+    export const getRejectExpenseUrl = (companyId: string,
+    expenseId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/expenses/${expenseId}/rejection`
+}
+
+export const rejectExpense = async (companyId: string,
+    expenseId: string,
+    rejectExpenseBody: RejectExpenseBody, options?: Parameters<typeof apiFetch>[1]): Promise<RejectExpense200> => {
+
+  return apiFetch<RejectExpense200>(getRejectExpenseUrl(companyId,expenseId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rejectExpenseBody)
+  }
+);}
+
+
+
+
+
+export const getRejectExpenseMutationKey = () => ['rejectExpense'] as const;
+
+export const getRejectExpenseMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectExpense>>, TError,RejectExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectExpense>>, TError,RejectExpenseMutationVariables, TContext> => {
+
+const mutationKey = getRejectExpenseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectExpense>>, RejectExpenseMutationVariables> = (props) => {
+          const {companyId,expenseId,data} = props ?? {};
+
+          return  rejectExpense(companyId,expenseId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectExpenseMutationResult = NonNullable<Awaited<ReturnType<typeof rejectExpense>>>
+    export type RejectExpenseMutationBody = RejectExpenseBody
+    export type RejectExpenseMutationError = ErrorType<ApiError>
+    export type RejectExpenseMutationVariables = {companyId: string;expenseId: string;data: RejectExpenseBody}
+
+    export const useRejectExpense = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectExpense>>, TError,RejectExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectExpense>>,
+        TError,
+        RejectExpenseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRejectExpenseMutationOptions(options), queryClient);
+    }
+    export const getReopenExpenseUrl = (companyId: string,
+    expenseId: string,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/expenses/${expenseId}/reopening`
+}
+
+export const reopenExpense = async (companyId: string,
+    expenseId: string,
+    reopenExpenseBody: ReopenExpenseBody, options?: Parameters<typeof apiFetch>[1]): Promise<ReopenExpense200> => {
+
+  return apiFetch<ReopenExpense200>(getReopenExpenseUrl(companyId,expenseId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reopenExpenseBody)
+  }
+);}
+
+
+
+
+
+export const getReopenExpenseMutationKey = () => ['reopenExpense'] as const;
+
+export const getReopenExpenseMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenExpense>>, TError,ReopenExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reopenExpense>>, TError,ReopenExpenseMutationVariables, TContext> => {
+
+const mutationKey = getReopenExpenseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reopenExpense>>, ReopenExpenseMutationVariables> = (props) => {
+          const {companyId,expenseId,data} = props ?? {};
+
+          return  reopenExpense(companyId,expenseId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReopenExpenseMutationResult = NonNullable<Awaited<ReturnType<typeof reopenExpense>>>
+    export type ReopenExpenseMutationBody = ReopenExpenseBody
+    export type ReopenExpenseMutationError = ErrorType<ApiError>
+    export type ReopenExpenseMutationVariables = {companyId: string;expenseId: string;data: ReopenExpenseBody}
+
+    export const useReopenExpense = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenExpense>>, TError,ReopenExpenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reopenExpense>>,
+        TError,
+        ReopenExpenseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReopenExpenseMutationOptions(options), queryClient);
     }
     export const getRescanExpenseUrl = (companyId: string,
     expenseId: string,) => {

@@ -325,7 +325,7 @@ describe.runIf(HAS_DATABASE)('the confirmation of an expense and the table „П
     // By pages of one row: the first page has only Cloudbase, and the sum of the whole December.
     const first = await expenses.confirmed(YOAN, futureX, {}, 1);
     expect([first.items.map((row) => row.supplierName), first.months]).toEqual([['Cloudbase Inc.'], [{ month: '2026-12', confirmedEurCents: 40956 }]]);
-    const rest: string[] = [];
+    const rest: (string | null)[] = [];
     for (let cursor = first.nextCursor; cursor !== null; ) {
       const page = await expenses.confirmed(YOAN, futureX, { cursor }, 1);
       rest.push(...page.items.map((row) => row.number));

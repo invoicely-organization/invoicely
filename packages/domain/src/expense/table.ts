@@ -1,7 +1,7 @@
 import type { ExpenseKind, ExpenseStatus } from '@invoicely/shared';
 import { sumCents } from '../money/index.ts';
 
-// The table „Потвърдени“ of the expenses of a company: what each row says, its month, and the sum of a month. Pure: the
+// The table „Потвърдени“ of the expenses of a company (the confirmed and the rejected ones): what each row says, its month, and the sum of a month. Pure: the
 // service reads the expenses and the sums and shows the answer.
 
 // A credit note takes away, however its supplier prints its sum: with a minus or without one.
@@ -9,25 +9,30 @@ function signed(kind: ExpenseKind, cents: number): number {
   return kind === 'credit_note' ? -Math.abs(cents) : cents;
 }
 
-/** A confirmed expense of the table, read from the newest date of issue down. */
+/** An expense of the table: a confirmed one, or a rejected one, read from the newest date down. */
 export interface ExpenseTableDocument {
   readonly kind: ExpenseKind;
-  readonly issueDate: string;
-  /** The total printed in the document, in cents of its currency. */
-  readonly grossCents: number;
+  /** The date the row stands by: the date of issue, and of a rejected expense without one, the day it was received. */
+  readonly tableDate: string;
+  /** The total printed in the document, in cents of its currency; null: a rejected expense no sum was read of. */
+  readonly grossCents: number | null;
 }
 
 export interface ExpenseTableRow<Document extends ExpenseTableDocument> {
-  /** The month of the date of issue, 'YYYY-MM'. */
+  /** The month of the date of the row, 'YYYY-MM'. */
   readonly month: string;
   /** The sum as the row shows it: of a credit note with a minus. */
-  readonly grossCents: number;
+  readonly grossCents: number | null;
   readonly document: Document;
 }
 
-/** The rows of the table, in the order of `documents`: each with the month of its date of issue and its sum. */
+/** The rows of the table, in the order of `documents`: each with the month of its date and its sum. */
 export function expenseTableRows<Document extends ExpenseTableDocument>(documents: readonly Document[]): ExpenseTableRow<Document>[] {
-  return documents.map((document) => ({ month: document.issueDate.slice(0, 7), grossCents: signed(document.kind, document.grossCents), document }));
+  return documents.map((document) => ({
+    month: document.tableDate.slice(0, 7),
+    grossCents: document.grossCents === null ? null : signed(document.kind, document.grossCents),
+    document,
+  }));
 }
 
 /** The sum in euro of the expenses of one kind and status of a month, all printed with the same sign. */

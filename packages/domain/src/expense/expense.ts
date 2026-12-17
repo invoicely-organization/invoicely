@@ -1,4 +1,4 @@
-import { EURO, EXPENSE_TEXT_MAX, type ExpenseKind, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isLocalDate, isValidEik, vatPrefixOf } from '@invoicely/shared';
+import { EURO, EXPENSE_REJECT_REASONS, EXPENSE_REJECT_TEXT_MAX, EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE, EXPENSE_TEXT_MAX, type ExpenseKind, type ExpenseRejectReason, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isLocalDate, isValidEik, vatPrefixOf } from '@invoicely/shared';
 import type { PublishedRate } from '../fx/index.ts';
 import { eurCentsOf, formatCents, formatRateBp, sumCents, vatCentsOf } from '../money/index.ts';
 
@@ -44,6 +44,9 @@ export interface ScanNote {
   readonly severity: ExpenseSeverity;
   readonly text: string;
   readonly options?: readonly string[];
+  // The same values as the form holds them, in the order of `options` (a date 'YYYY-MM-DD', a sum in cents): without
+  // them an option is the value itself.
+  readonly values?: readonly string[];
   // Nothing in the form fixes it (a document that is not an invoice): the expense can only be rejected.
   readonly rejectOnly?: boolean;
 }
@@ -57,6 +60,7 @@ export interface ExpenseProblem {
   readonly severity: ExpenseSeverity;
   readonly text: string;
   readonly options?: readonly string[];
+  readonly values?: readonly string[];
   readonly fields: readonly string[];
   readonly rejectOnly?: boolean;
   readonly expenseId?: string;
@@ -116,6 +120,10 @@ export interface FieldSource {
 // What a decision about an expense looks at.
 export interface ExpenseSnapshot {
   readonly status: ExpenseStatus;
+  // It was confirmed at some time: such an expense is never deleted or moved to another company.
+  readonly everConfirmed: boolean;
+  // Of an expense being scanned: it was confirmed when „Сканирай наново“ was asked, so the scan replaces nothing of it.
+  readonly comparing: boolean;
   readonly fields: ExpenseFields;
   readonly scanNotes: readonly ScanNote[];
   readonly fieldSources: Readonly<Record<string, FieldSource>>;
@@ -124,6 +132,8 @@ export interface ExpenseSnapshot {
   // The treatments of an expense in force.
   readonly treatments: readonly ExpenseTreatment[];
   readonly company: ExpenseParty;
+  // The other companies the person has an access to: an expense whose document names one of them is moved there.
+  readonly otherCompanies: readonly (ExpenseParty & { readonly id: string })[];
   // The recipient printed in the document, as the scan read it; null when nothing was read.
   readonly recipient: ExpenseParty | null;
   readonly supplierCheck: SupplierCheck | null;
@@ -147,14 +157,32 @@ export type ExpenseAction =
   | { readonly type: 'dismiss'; readonly problemId: string }
   /** „Потвърди“: a person says the data is what the document prints. */
   | { readonly type: 'confirm' }
-  /** „Сканирай наново“: the expense is scanned again, and the new scan takes the place of its values. */
+  /**
+   * „Сканирай наново“: the expense is scanned again. The new scan takes the place of the values of one that awaits a
+   * confirmation; of a confirmed one it replaces nothing, and only what it read otherwise is flagged.
+   */
   | { readonly type: 'rescan' }
+  /** „Отхвърли“, with the reason; the text is of the reason `other`. */
+  | { readonly type: 'reject'; readonly reason: ExpenseRejectReason | null; readonly text: string | null }
+  /** „Върни за проверка“ on a rejected expense, „Поправи“ on a confirmed one: it awaits a confirmation again. */
+  | { readonly type: 'reopen' }
+  /** „Изтрий“: only an expense that was never confirmed. */
+  | { readonly type: 'delete' }
+  /** „Премести във …“: into the company the document names as its recipient; only an expense that was never confirmed. */
+  | { readonly type: 'move'; readonly companyId: string }
   /** The result of the scan: what the scan read of the file, for the expense being scanned. `pageCount`: the pages of the file. */
   | ({ readonly type: 'scanResult'; readonly pageCount: number } & ScanResultInput)
   /** No scan read the file: it failed after its last attempt or the model refused (`failed`), or the scan is not on (`off`). */
   | { readonly type: 'notScanned'; readonly why: 'failed' | 'off' };
 
-export type ExpenseRefusalCode = 'EXPENSE_NOT_AWAITING_CONFIRMATION' | 'EXPENSE_HAS_ERRORS' | 'VALIDATION_FAILED' | 'NOT_FOUND';
+export type ExpenseRefusalCode =
+  | 'EXPENSE_NOT_AWAITING_CONFIRMATION'
+  | 'EXPENSE_HAS_ERRORS'
+  | 'EXPENSE_NOT_REOPENED'
+  | 'EXPENSE_WAS_CONFIRMED'
+  | 'EXPENSE_NOT_MOVED'
+  | 'VALIDATION_FAILED'
+  | 'NOT_FOUND';
 export interface ExpenseRefusal {
   readonly ok: false;
   readonly code: ExpenseRefusalCode;
@@ -223,10 +251,48 @@ export interface ExpenseScanned {
   readonly expenses: readonly (ScannedExpense & { readonly netCents: number | null; readonly vatCents: number | null })[];
 }
 
-// „Сканирай наново“ is taken: the expense is being scanned.
+// What the result of a scan again of a confirmed expense writes: none of its values. It awaits a confirmation as it
+// was, and each field the new scan read otherwise carries a warning with the two values to choose from: `scanNotes`
+// are those warnings and nothing else. `others`: a new expense for each other document of the file.
+export interface ExpenseCompared {
+  readonly ok: true;
+  readonly compared: true;
+  readonly scanNotes: readonly ScanNote[];
+  readonly fieldSources: Readonly<Record<string, FieldSource>>;
+  readonly others: ExpenseScanned['expenses'];
+}
+
+// „Сканирай наново“ is taken: the expense is being scanned. `compare`: it was confirmed, so the scan replaces nothing.
 export interface ExpenseRescanned {
   readonly ok: true;
   readonly status: 'scanning';
+  readonly compare: boolean;
+}
+
+// „Отхвърли“ is taken: the expense is rejected, with its reason.
+export interface ExpenseRejected {
+  readonly ok: true;
+  readonly status: 'rejected';
+  readonly reason: ExpenseRejectReason;
+  readonly text: string | null;
+}
+
+// „Върни за проверка“ or „Поправи“ is taken: the expense awaits a confirmation, with the values it has.
+export interface ExpenseReopened {
+  readonly ok: true;
+  readonly status: 'awaiting_confirmation';
+}
+
+// „Изтрий“ is taken: the expense goes, and its file with it when no other expense is of it.
+export interface ExpenseDeleted {
+  readonly ok: true;
+  readonly deleted: true;
+}
+
+// „Премести във …“ is taken: the expense and its file go to the company `companyId`.
+export interface ExpenseMoved {
+  readonly ok: true;
+  readonly companyId: string;
 }
 
 // A file no scan read: the expense awaits a confirmation as it was, with the note that says why.
@@ -236,7 +302,15 @@ export interface ExpenseNotScanned {
 }
 
 export const EXPENSE_NOT_SCANNED_MESSAGE = 'Разходът не се сканира в момента: резултатът от сканирането не се записва.';
-export const EXPENSE_RESCAN_NOT_AWAITING_MESSAGE = 'Наново се сканира само разход, който чака потвърждение.';
+export const EXPENSE_RESCAN_NOT_AWAITING_MESSAGE = 'Наново се сканира само разход, който чака потвърждение или е потвърден.';
+export const EXPENSE_REJECT_NOT_AWAITING_MESSAGE = 'Отхвърля се само разход, който чака потвърждение. Потвърден разход първо се поправя.';
+export const EXPENSE_REJECT_REASON_REQUIRED_MESSAGE = 'Избери причина за отхвърлянето.';
+export const EXPENSE_NOT_REOPENED_MESSAGE = 'За проверка се връща само отхвърлен разход, а се поправя само потвърден.';
+export const EXPENSE_DELETE_WAS_CONFIRMED_MESSAGE = 'Разход, който е бил потвърден, не се изтрива. Поправи го или го отхвърли.';
+export const EXPENSE_DELETE_SCANNING_MESSAGE = 'Разходът се сканира в момента. Изтрий го, когато сканирането свърши.';
+export const EXPENSE_MOVE_WAS_CONFIRMED_MESSAGE = 'Разход, който е бил потвърден, не се мести в друга фирма. Отхвърли го тук и качи файла в другата фирма.';
+export const EXPENSE_MOVE_NOT_AWAITING_MESSAGE = 'В друга фирма се мести само разход, който чака потвърждение.';
+export const EXPENSE_NOT_MOVED_MESSAGE = 'Разходът се мести само във фирмата, която документът сочи за получател, и само ако имаш достъп до нея.';
 export const EXPENSE_NOT_AWAITING_MESSAGE = 'Разходът не чака потвърждение и не се променя.';
 export const EXPENSE_TREATMENT_UNKNOWN_MESSAGE = 'Това третиране на ДДС не е за разход.';
 export const EXPENSE_TREATMENT_TWICE_MESSAGE = 'Има два реда с една и съща ставка. Събери ги в един.';
@@ -303,6 +377,41 @@ function checkIsCurrent(check: SupplierCheck, fields: ExpenseFields): boolean {
 
 const SUPPLIER_IDENTITY: readonly ExpenseTextField[] = ['supplierEik', 'supplierVatNumber', 'supplierCountry'];
 
+// The recipient printed in the document when it is not the own company (by the ЕИК, else by the VAT number), with its
+// numbers as they are compared; null when it is the own company, or nothing says it is another.
+function otherRecipient(snapshot: Pick<ExpenseSnapshot, 'recipient' | 'company'>): ExpenseParty | null {
+  const { recipient, company } = snapshot;
+  if (recipient === null) return null;
+  const eik = clean(recipient.eik);
+  const vat = vatOf(recipient.vatNumber);
+  const other = eik !== null && company.eik !== null ? eik !== company.eik : vat !== null && company.vatNumber !== null ? vat !== vatOf(company.vatNumber) : false;
+  return other ? { name: recipient.name, eik, vatNumber: vat } : null;
+}
+
+/**
+ * The company an expense may be moved to: the one its document names as the recipient, among the other companies the
+ * person has an access to. Null: there is none, or the expense is not one that is moved (it does not await a
+ * confirmation, or it was confirmed at some time).
+ */
+export function moveTargetOf(snapshot: Pick<ExpenseSnapshot, 'status' | 'everConfirmed' | 'recipient' | 'company' | 'otherCompanies'>): { readonly id: string; readonly name: string } | null {
+  if (snapshot.status !== 'awaiting_confirmation' || snapshot.everConfirmed) return null;
+  const other = otherRecipient(snapshot);
+  if (other === null) return null;
+  const found = snapshot.otherCompanies.find((company) => (other.eik !== null ? company.eik === other.eik : other.vatNumber !== null && vatOf(company.vatNumber) === other.vatNumber));
+  return found === undefined ? null : { id: found.id, name: found.name ?? '' };
+}
+
+/**
+ * The reason „Отхвърли“ offers first: what is flagged says it. A document that is not an invoice, a recipient that is
+ * another company, a duplicate; null when nothing says why the expense would be rejected.
+ */
+export function suggestedRejectReason(snapshot: ExpenseSnapshot): ExpenseRejectReason | null {
+  if (snapshot.status !== 'awaiting_confirmation') return null;
+  if (snapshot.scanNotes.some((note) => note.rejectOnly === true)) return 'not_invoice';
+  if (otherRecipient(snapshot) !== null) return 'not_ours';
+  return snapshot.duplicates.length > 0 ? 'duplicate' : null;
+}
+
 // The id of what a check of the code flags: the check and its field. The id of a note of the scan: its field and text.
 const checkId = (code: string, field: string | null): string => `${code}:${field ?? ''}`;
 const noteId = (note: ScanNote): string => `note:${note.field ?? ''}:${note.text}`;
@@ -354,15 +463,12 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
     });
   }
 
-  const { recipient, company } = snapshot;
-  if (recipient !== null) {
-    const eik = clean(recipient.eik);
-    const vat = vatOf(recipient.vatNumber);
-    const other = eik !== null && company.eik !== null ? eik !== company.eik : vat !== null && company.vatNumber !== null ? vat !== vatOf(company.vatNumber) : false;
-    if (other) {
-      const who = [clean(recipient.name) === null ? null : `„${clean(recipient.name) ?? ''}“`, eik === null ? (vat === null ? null : `ДДС № ${vat}`) : `ЕИК ${eik}`].filter((part) => part !== null).join(', ');
-      flag('recipient', null, 'error', `Получателят в документа е ${who}, а не тази фирма. Разходът може само да се отхвърли.`, { rejectOnly: true });
-    }
+  const other = otherRecipient(snapshot);
+  if (other !== null) {
+    const who = [clean(other.name) === null ? null : `„${clean(other.name) ?? ''}“`, other.eik === null ? (other.vatNumber === null ? null : `ДДС № ${other.vatNumber}`) : `ЕИК ${other.eik}`].filter((part) => part !== null).join(', ');
+    const target = moveTargetOf(snapshot);
+    const way = target === null ? 'Разходът може само да се отхвърли.' : `Отхвърли разхода или го премести във „${target.name}“.`;
+    flag('recipient', null, 'error', `Получателят в документа е ${who}, а не тази фирма. ${way}`, { rejectOnly: true });
   }
 
   const [duplicate] = snapshot.duplicates;
@@ -454,6 +560,7 @@ function notes(snapshot: ExpenseSnapshot): ExpenseProblem[] {
     text: note.text,
     fields: note.field === null ? [] : [note.field],
     ...(note.options === undefined ? {} : { options: note.options }),
+    ...(note.values === undefined ? {} : { values: note.values }),
     ...(note.rejectOnly === true ? { rejectOnly: true } : {}),
   }));
 }
@@ -565,9 +672,16 @@ export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<Expense
 export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'confirm' }>): ExpenseRefusal | ExpenseConfirmed;
 export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'change' | 'dismiss' }>): ExpenseRefusal | ExpenseChanged;
 export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'rescan' }>): ExpenseRefusal | ExpenseRescanned;
-export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'scanResult' }>): ExpenseRefusal | ExpenseScanned;
+export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'scanResult' }>): ExpenseRefusal | ExpenseScanned | ExpenseCompared;
+export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'reject' }>): ExpenseRefusal | ExpenseRejected;
+export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'reopen' }>): ExpenseRefusal | ExpenseReopened;
+export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'delete' }>): ExpenseRefusal | ExpenseDeleted;
+export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'move' }>): ExpenseRefusal | ExpenseMoved;
 export function decideExpense(snapshot: ExpenseSnapshot, action: Extract<ExpenseAction, { type: 'notScanned' }>): ExpenseRefusal | ExpenseNotScanned;
-export function decideExpense(snapshot: ExpenseSnapshot, action: ExpenseAction): ExpenseRefusal | ExpenseFlagged | ExpenseChanged | ExpenseConfirmed | ExpenseRescanned | ExpenseScanned | ExpenseNotScanned {
+export function decideExpense(
+  snapshot: ExpenseSnapshot,
+  action: ExpenseAction,
+): ExpenseRefusal | ExpenseFlagged | ExpenseChanged | ExpenseConfirmed | ExpenseRescanned | ExpenseScanned | ExpenseCompared | ExpenseNotScanned | ExpenseRejected | ExpenseReopened | ExpenseDeleted | ExpenseMoved {
   switch (action.type) {
     case 'problems':
       return { ok: true, problems: expenseProblems(snapshot) };
@@ -578,17 +692,43 @@ export function decideExpense(snapshot: ExpenseSnapshot, action: ExpenseAction):
     case 'confirm':
       return confirm(snapshot);
     case 'rescan':
-      // A confirmed expense is scanned again by another rule (only what differs is shown): not here.
-      if (snapshot.status !== 'awaiting_confirmation') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_RESCAN_NOT_AWAITING_MESSAGE };
-      return { ok: true, status: 'scanning' };
+      if (snapshot.status !== 'awaiting_confirmation' && snapshot.status !== 'confirmed') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_RESCAN_NOT_AWAITING_MESSAGE };
+      // Nothing of a confirmed expense is replaced by a scan: only what the scan read otherwise is flagged.
+      return { ok: true, status: 'scanning', compare: snapshot.status === 'confirmed' };
     case 'scanResult': {
       if (snapshot.status !== 'scanning') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_NOT_SCANNED_MESSAGE };
       // A file longer than the scan reads: every expense of it says how much was scanned.
       const cut = action.pageCount > action.scannedPages ? [scanCutNote(action.pageCount, action.scannedPages)] : [];
-      return {
-        ok: true,
-        expenses: scannedExpenses(snapshot, action).map((expense) => ({ ...expense, scanNotes: [...expense.scanNotes, ...cut], ...lineSums(expense.fields.lines) })),
-      };
+      const withSums = (expense: ScannedExpense) => ({ ...expense, scanNotes: [...expense.scanNotes, ...cut], ...lineSums(expense.fields.lines) });
+      const [own, ...others] = scannedDocuments(action);
+      if (snapshot.comparing && own !== undefined) {
+        const differences = differencesOf(snapshot, expenseOf(snapshot, own, action.scannedPages));
+        return { ok: true, compared: true, scanNotes: [...differences.scanNotes, ...cut], fieldSources: differences.fieldSources, others: others.map((document) => withSums(expenseOf(snapshot, document, action.scannedPages))) };
+      }
+      return { ok: true, expenses: scannedExpenses(snapshot, action).map(withSums) };
+    }
+    case 'reject': {
+      if (snapshot.status !== 'awaiting_confirmation') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_REJECT_NOT_AWAITING_MESSAGE };
+      const { reason } = action;
+      if (reason === null || !EXPENSE_REJECT_REASONS.includes(reason)) return { ok: false, code: 'VALIDATION_FAILED', message: EXPENSE_REJECT_REASON_REQUIRED_MESSAGE, field: 'reason' };
+      const text = clean(action.text);
+      if (reason === 'other' && text === null) return { ok: false, code: 'VALIDATION_FAILED', message: EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE, field: 'text' };
+      if (text !== null && text.length > EXPENSE_REJECT_TEXT_MAX) return { ok: false, code: 'VALIDATION_FAILED', message: `Най-много ${EXPENSE_REJECT_TEXT_MAX} знака.`, field: 'text' };
+      // Only „друго“ is said with a text: each other reason says itself.
+      return { ok: true, status: 'rejected', reason, text: reason === 'other' ? text : null };
+    }
+    case 'reopen':
+      if (snapshot.status !== 'rejected' && snapshot.status !== 'confirmed') return { ok: false, code: 'EXPENSE_NOT_REOPENED', message: EXPENSE_NOT_REOPENED_MESSAGE };
+      return { ok: true, status: 'awaiting_confirmation' };
+    case 'delete':
+      if (snapshot.everConfirmed || snapshot.status === 'confirmed') return { ok: false, code: 'EXPENSE_WAS_CONFIRMED', message: EXPENSE_DELETE_WAS_CONFIRMED_MESSAGE };
+      if (snapshot.status === 'scanning') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_DELETE_SCANNING_MESSAGE };
+      return { ok: true, deleted: true };
+    case 'move': {
+      if (snapshot.everConfirmed || snapshot.status === 'confirmed') return { ok: false, code: 'EXPENSE_WAS_CONFIRMED', message: EXPENSE_MOVE_WAS_CONFIRMED_MESSAGE };
+      if (snapshot.status !== 'awaiting_confirmation') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_MOVE_NOT_AWAITING_MESSAGE };
+      if (moveTargetOf(snapshot)?.id !== action.companyId) return { ok: false, code: 'EXPENSE_NOT_MOVED', message: EXPENSE_NOT_MOVED_MESSAGE };
+      return { ok: true, companyId: action.companyId };
     }
     case 'notScanned': {
       if (snapshot.status !== 'scanning') return { ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION', message: EXPENSE_NOT_SCANNED_MESSAGE };
@@ -858,17 +998,82 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, scanned
   };
 }
 
-/**
- * The expenses of the result of a scan: the first is the expense that was scanned, the rest are new ones, one for each
- * other document of the file. The expense takes the document on the pages it had (the most of them); at its first scan,
- * the first document. A document on the pages of another expense of the file is that expense's, and is left to it.
- */
-export function scannedExpenses(snapshot: ExpenseSnapshot, input: ScanResultInput): ScannedExpense[] {
+// The documents of the result of a scan in the order of their expenses: first the one of the expense that was scanned,
+// then the ones no expense has yet. The expense takes the document on the pages it had (the most of them); at its
+// first scan, the first document. A document on the pages of another expense of the file is that expense's, and is
+// left to it.
+function scannedDocuments(input: ScanResultInput): ScannedDocument[] {
   const { documents, ownPages, takenPages } = input;
   const free = documents.filter((document) => !document.pages.some((page) => takenPages.includes(page)));
   const shared = (document: ScannedDocument): number => (ownPages === null ? 0 : document.pages.filter((page) => ownPages.includes(page)).length);
   const most = Math.max(0, ...documents.map(shared));
   const own = (most === 0 ? undefined : documents.find((document) => shared(document) === most)) ?? free[0] ?? documents[0];
-  if (own === undefined) return [];
-  return [own, ...free.filter((document) => document !== own)].map((document) => expenseOf(snapshot, document, input.scannedPages));
+  return own === undefined ? [] : [own, ...free.filter((document) => document !== own)];
+}
+
+/**
+ * The expenses of the result of a scan: the first is the expense that was scanned, the rest are new ones, one for each
+ * other document of the file.
+ */
+export function scannedExpenses(snapshot: ExpenseSnapshot, input: ScanResultInput): ScannedExpense[] {
+  return scannedDocuments(input).map((document) => expenseOf(snapshot, document, input.scannedPages));
+}
+
+const KIND_NAMES: Readonly<Record<ExpenseKind, string>> = { invoice: 'Фактура', credit_note: 'Кредитно известие', debit_note: 'Дебитно известие' };
+const DATE_FIELDS: readonly string[] = ['issueDate', 'taxEventDate', 'dueDate', 'correctedIssueDate'];
+
+// What a scan again of a confirmed expense read otherwise than the expense holds: for each such field a warning with
+// the two values to choose from, and what the scan read of it now, kept next to the field. Nothing of the expense is
+// replaced. The day it was received is not read by a scan. Lines by rate of other rates than the ones the expense has
+// are said as a whole: there is no one value to choose.
+function differencesOf(snapshot: ExpenseSnapshot, read: ScannedExpense): Pick<ExpenseCompared, 'scanNotes' | 'fieldSources'> {
+  const now = snapshot.fields;
+  const scanNotes: ScanNote[] = [];
+  const fieldSources: Record<string, FieldSource> = { ...snapshot.fieldSources };
+
+  // `before` and `after` are the values as the form holds them; `show` gives one as a person reads it.
+  const differ = (field: string, before: string | null, after: string | null, show: (value: string, side: ExpenseFields) => string, readField = field): void => {
+    if (before === after) return;
+    const source = read.fieldSources[readField];
+    if (source !== undefined) fieldSources[field] = { ...fieldSources[field], ...source };
+    const old = before === null ? null : show(before, now);
+    const fresh = after === null ? null : show(after, read.fields);
+    if (fresh === null) {
+      scanNotes.push({ field, severity: 'warning', text: `Новото сканиране не прочете това поле, а разходът е потвърден с „${old ?? ''}“. Провери го по снимката.` });
+    } else if (old === null || before === null) {
+      scanNotes.push({ field, severity: 'warning', text: `Новото сканиране прочете „${fresh}“, а в потвърдения разход полето е празно. Избери стойността или остави полето празно.`, options: [fresh], values: [after ?? ''] });
+    } else {
+      scanNotes.push({ field, severity: 'warning', text: `Новото сканиране прочете „${fresh}“, а разходът е потвърден с „${old}“. Избери едната.`, options: [old, fresh], values: [before, after ?? ''] });
+    }
+  };
+  const asIs = (value: string): string => value;
+  const asMoney = (value: string, side: ExpenseFields): string => money(Number(value), side.currency);
+  const cents = (value: number | null): string | null => (value === null ? null : String(value));
+
+  for (const field of EXPENSE_TEXT_FIELDS) {
+    if (field === 'receivedDate') continue;
+    differ(field, clean(now[field]), read.fields[field], DATE_FIELDS.includes(field) ? bgDate : asIs);
+  }
+  differ('kind', now.kind, read.fields.kind, (value) => KIND_NAMES[value as ExpenseKind]);
+  differ('currency', now.currency, read.fields.currency, asIs);
+  differ('gross', cents(now.grossCents), cents(read.fields.grossCents), asMoney);
+
+  const sameRates = now.lines.length === read.fields.lines.length && now.lines.every((line) => read.fields.lines.some((other) => other.treatmentId === line.treatmentId));
+  if (sameRates) {
+    now.lines.forEach((line, place) => {
+      const at = read.fields.lines.findIndex((other) => other.treatmentId === line.treatmentId);
+      const other = read.fields.lines[at];
+      differ(lineField(place, 'net'), cents(line.netCents), cents(other?.netCents ?? null), asMoney, lineField(at, 'net'));
+      differ(lineField(place, 'vat'), cents(line.vatCents), cents(other?.vatCents ?? null), asMoney, lineField(at, 'vat'));
+    });
+  } else {
+    const title = (id: string): string => snapshot.treatments.find((treatment) => treatment.id === id)?.title ?? '';
+    const lines = read.fields.lines.map((line) => `${title(line.treatmentId)}: основа ${line.netCents === null ? 'не се чете' : money(line.netCents, read.fields.currency)}, ДДС ${line.vatCents === null ? 'не се чете' : money(line.vatCents, read.fields.currency)}`);
+    scanNotes.push({
+      field: 'lines',
+      severity: 'warning',
+      text: `Новото сканиране прочете други редове по ставка${lines.length === 0 ? ': нито един' : ` (${lines.join('; ')})`}. Редовете на потвърдения разход не са сменени: сравни ги със снимката.`,
+    });
+  }
+  return { scanNotes, fieldSources };
 }

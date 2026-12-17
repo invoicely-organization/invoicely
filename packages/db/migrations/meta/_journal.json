@@ -120,6 +120,13 @@
       "when": 1797472319774,
       "tag": "0016_expense_scan",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797474723745,
+      "tag": "0017_expense_actions",
+      "breakpoints": true
     }
   ]
 }
