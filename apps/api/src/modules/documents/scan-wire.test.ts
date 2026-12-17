@@ -170,6 +170,12 @@ describe('the answer of the model as the result of a scan', () => {
     expect(document?.issueDate).toEqual({ value: '2026-12-10', box: null, note: null });
   });
 
+  test('the values a sum is chosen from are in cents, as the sum itself; one that is no sum is dropped', () => {
+    const total = { ...read('238.20'), note: 'Втората цифра е размазана', options: ['238.20', '288,20', 'двеста'] };
+    const [document] = scanResultOf({ documents: [{ ...HOTEL, total }] }, [PAGE]).documents;
+    expect(document?.grossCents).toEqual({ value: 23820, box: null, note: 'Втората цифра е размазана', options: [23820, 28820] });
+  });
+
   test('a cash receipt is not an invoice: it is named; pages that were not sent are not its own', () => {
     const [receipt] = scanResultOf({ documents: [{ ...HOTEL, pages: [0, 1, 7], document_type: 'other', document_type_name: 'касова бележка' }] }, [PAGE]).documents;
     expect([receipt?.kind.value, receipt?.notInvoice, receipt?.pages]).toEqual([null, 'касова бележка', [1]]);

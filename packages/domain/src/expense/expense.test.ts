@@ -410,7 +410,7 @@ describe('the result of a scan', () => {
   // A field the scan read, with its place on page 1 when `x` is given; and one it did not.
   const read = <Value>(value: Value, x?: number): Scanned<Value> => ({ value, box: x === undefined ? null : { page: 1, x, y: 100, width: 200, height: 30 }, note: null });
   const NONE = { value: null, box: null, note: null };
-  const unread = (note: string, options?: string[]): Scanned<never> => ({ value: null, box: null, note, ...(options === undefined ? {} : { options }) });
+  const unread = (note: string): Scanned<never> => ({ value: null, box: null, note });
 
   // „Хотел Рила“ as the scan reads it: the night at 9% and the dinner at 20%, 238,20 in all.
   const HOTEL_SCAN: ScannedDocument = {
@@ -487,6 +487,25 @@ describe('the result of a scan', () => {
     const [restaurant] = scan([{ ...HOTEL_SCAN, number: { value: '0000002318', box: null, note: 'Една цифра е размазана на снимката', options: ['0000002318', '0000002378'] } }]);
     expect(restaurant === undefined ? [] : problemsOf(awaiting(restaurant))).toEqual([
       { id: 'note:number:Една цифра е размазана на снимката', field: 'number', severity: 'warning', text: 'Една цифра е размазана на снимката', fields: ['number'], options: ['0000002318', '0000002378'] },
+    ]);
+  });
+
+  test('a doubtful total and a doubtful date: each value to choose from is shown as a person reads it and taken as the form holds it; one that is no sum or no date is dropped', () => {
+    // The total may be 238,20 or 288,20; the date 10.12 or 12.10 (and „някога“ is no date at all).
+    const [doubtful] = scan([{
+      ...HOTEL_SCAN,
+      grossCents: { value: 23820, box: null, note: 'Втората цифра е размазана', options: [23820, 28820, 238.2] },
+      issueDate: { value: '2026-12-10', box: null, note: 'Денят и месецът може да са разменени', options: ['2026-12-10', '2026-10-12', 'някога'] },
+    }]);
+    expect(doubtful?.scanNotes).toEqual([
+      { field: 'issueDate', severity: 'warning', text: 'Денят и месецът може да са разменени', options: ['10.12.2026', '12.10.2026'], values: ['2026-12-10', '2026-10-12'] },
+      { field: 'gross', severity: 'warning', text: 'Втората цифра е размазана', options: ['238,20 €', '288,20 €'], values: ['23820', '28820'] },
+    ]);
+    // A sum in dollars is shown in dollars; with one value left there is nothing to choose between.
+    const [dollars] = scan([{ ...HOTEL_SCAN, currency: read('USD'), grossCents: { value: 23820, box: null, note: 'Размазано', options: [23820, 28820] }, issueDate: { value: '2026-12-10', box: null, note: 'Неясно', options: ['2026-12-10', 'някога'] } }]);
+    expect(dollars?.scanNotes).toEqual([
+      { field: 'issueDate', severity: 'warning', text: 'Неясно' },
+      { field: 'gross', severity: 'warning', text: 'Размазано', options: ['238,20 USD', '288,20 USD'], values: ['23820', '28820'] },
     ]);
   });
 

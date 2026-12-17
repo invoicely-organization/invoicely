@@ -137,15 +137,18 @@ export function scanResultOf(wire: WireScan, pages: readonly ScanPage[]): ScanRe
     const height = Math.min(one.height, page.height - y);
     return width <= 0 || height <= 0 ? null : { page: one.page, x, y, width, height };
   };
-  const rest = (one: WireField) => {
-    const options = one.options.map((option) => option.trim()).filter((option) => option !== '');
+  // The values the model hesitates between, each as the value of the field is given (`as`); one that is not such a
+  // value is dropped, never guessed.
+  const rest = <Value>(one: WireField, as: (option: string) => Value | null) => {
+    const options = one.options.map((option) => as(option.trim())).filter((option) => option !== null);
     return { box: boxOf(one), note: one.note.trim() === '' ? null : one.note.trim(), ...(options.length === 0 ? {} : { options }) };
   };
-  const text = (one: WireField) => ({ value: one.value.trim() === '' ? null : one.value.trim(), ...rest(one) });
+  const text = (one: WireField) => ({ value: one.value.trim() === '' ? null : one.value.trim(), ...rest(one, (option) => (option === '' ? null : option)) });
+  // A sum to choose from is in cents, as the sum itself.
   const sum = (one: WireField) => {
     const read = one.value.trim();
     const value = read === '' ? null : centsOf(read);
-    const kept = rest(one);
+    const kept = rest(one, centsOf);
     return { value, ...kept, note: read !== '' && value === null ? (kept.note ?? NOT_A_SUM_NOTE(read)) : kept.note };
   };
 

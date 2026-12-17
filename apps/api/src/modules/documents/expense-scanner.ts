@@ -42,13 +42,13 @@ export const SCAN_MAX_PAGES = 20;
 const boxSchema = z.object({ page: z.int().min(1), x: z.number(), y: z.number(), width: z.number(), height: z.number() });
 
 // A field as the scan read it: the value (null when it is not there or cannot be read), where it is on the page when
-// the scan knows, a note when it is empty or doubtful, and the values the scan hesitates between.
+// the scan knows, a note when it is empty or doubtful, and the values the scan hesitates between, each as the value is.
 function scanned<Value extends z.ZodType>(value: Value) {
   return z.object({
     value: value.nullable(),
     box: boxSchema.nullable(),
     note: z.string().nullable(),
-    options: z.array(z.string()).optional(),
+    options: z.array(value).optional(),
   });
 }
 const text = scanned(z.string());

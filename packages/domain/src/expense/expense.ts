@@ -802,12 +802,13 @@ export interface ScannedBox {
 }
 
 // A field as the scan read it: the value (null: it is not in the document, or cannot be read), its place when the scan
-// knows it, a note when it is empty or doubtful, and the values the scan hesitates between.
+// knows it, a note when it is empty or doubtful, and the values the scan hesitates between, each as `value` is given
+// (a sum in cents, a date 'YYYY-MM-DD').
 export interface Scanned<Value> {
   readonly value: Value | null;
   readonly box: ScannedBox | null;
   readonly note: string | null;
-  readonly options?: readonly string[] | undefined;
+  readonly options?: readonly Value[] | undefined;
 }
 
 // One document the scan found in the file, with the pages that are its own. The sums are in cents of its currency; a
@@ -887,39 +888,55 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, scanned
   const scanNotes: ScanNote[] = [];
   const fieldSources: Record<string, FieldSource> = {};
 
+  // The currency is read before the sums: a sum to choose from is shown in it.
+  const currencyRead = compact(document.currency.value);
+  const currency = currencyRead !== null && /^[A-Z]{3}$/.test(currencyRead) ? currencyRead : null;
+
+  // A value the scan hesitates at, as a person reads it (`show`) and as the form holds it (`value`).
+  interface Choice {
+    readonly show: string;
+    readonly value: string;
+  }
   // A field of the form takes what the scan read of it: `kept` is the value the form holds (null when the read one
-  // does not fit the form, with `refusal` as its note), `read` what is kept as read.
-  const take = (field: string, scanned: Scanned<unknown>, kept: unknown, read: string | null, refusal: string | null = null): void => {
+  // does not fit the form, with `refusal` as its note), `read` what is kept as read. `choices` are the values the scan
+  // hesitates between that the form can hold: fewer than two are nothing to choose between.
+  const take = (field: string, scanned: Scanned<unknown>, kept: unknown, read: string | null, refusal: string | null = null, choices: readonly Choice[] = []): void => {
     if (read !== null || scanned.box !== null || scanned.note !== null) fieldSources[field] = { scanned: read, box: scanned.box };
     const text = blank(scanned.note) ?? (kept === null && read !== null ? refusal : null);
     if (text === null) return;
-    const options = [...new Set((scanned.options ?? []).map((option) => option.trim()).filter((option) => option !== ''))];
-    scanNotes.push({ field, severity: 'warning', text, ...(options.length >= 2 ? { options } : {}) });
+    const distinct = choices.filter((choice, at) => choices.findIndex((other) => other.value === choice.value) === at);
+    const chosen = distinct.length < 2 ? {} : distinct.some((choice) => choice.show !== choice.value) ? { options: distinct.map((choice) => choice.show), values: distinct.map((choice) => choice.value) } : { options: distinct.map((choice) => choice.value) };
+    scanNotes.push({ field, severity: 'warning', text, ...chosen });
   };
+  // The values a text is chosen from: each as it is kept (`tidy`); one the form cannot hold (`fits`) is dropped, never
+  // guessed.
+  const choicesOf = (scanned: Scanned<string>, tidy: (value: string | null) => string | null, fits: (value: string) => boolean = () => true, show: (value: string) => string = (value) => value): Choice[] =>
+    (scanned.options ?? []).map(tidy).filter((option): option is string => option !== null && fits(option)).map((value) => ({ show: show(value), value }));
 
   const text = (field: ExpenseTextField, scanned: Scanned<string>, tidy: (value: string | null) => string | null = blank): string | null => {
     const read = tidy(scanned.value);
     const max = field in EXPENSE_TEXT_MAX ? EXPENSE_TEXT_MAX[field as keyof typeof EXPENSE_TEXT_MAX] : null;
     const kept = read !== null && max !== null && read.length > max ? null : read;
-    take(field, scanned, kept, read, TOO_LONG_NOTE);
+    take(field, scanned, kept, read, TOO_LONG_NOTE, choicesOf(scanned, tidy, (option) => max === null || option.length <= max));
     return kept;
   };
   const date = (field: ExpenseTextField, scanned: Scanned<string>): string | null => {
     const read = blank(scanned.value);
     const kept = read !== null && isLocalDate(read) ? read : null;
-    take(field, scanned, kept, read, NOT_A_DATE_NOTE);
+    take(field, scanned, kept, read, NOT_A_DATE_NOTE, choicesOf(scanned, blank, isLocalDate, bgDate));
     return kept;
   };
   const cents = (field: string, scanned: Scanned<number>): number | null => {
     const kept = scanned.value !== null && Number.isSafeInteger(scanned.value) ? scanned.value : null;
-    take(field, scanned, kept, kept === null ? null : formatCents(kept));
+    const choices = (scanned.options ?? []).filter((option) => Number.isSafeInteger(option)).map((option) => ({ show: money(option, currency ?? EURO), value: String(option) }));
+    take(field, scanned, kept, kept === null ? null : formatCents(kept), null, choices);
     return kept;
   };
 
   const { supplier } = document;
   const countryRead = compact(supplier.country.value);
   const supplierCountry = countryRead !== null && /^[A-Z]{2}$/.test(countryRead) ? countryRead : null;
-  take('supplierCountry', supplier.country, supplierCountry, countryRead, NOT_A_COUNTRY_NOTE);
+  take('supplierCountry', supplier.country, supplierCountry, countryRead, NOT_A_COUNTRY_NOTE, choicesOf(supplier.country, compact, (option) => /^[A-Z]{2}$/.test(option)));
 
   // The lines by rate: one for each treatment. A line whose rate the scan did not name is not guessed: it is said.
   const lines: ExpenseLine[] = [];
@@ -947,9 +964,7 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, scanned
 
   const kind = document.kind.value;
   take('kind', document.kind, kind, kind);
-  const currencyRead = compact(document.currency.value);
-  const currency = currencyRead !== null && /^[A-Z]{3}$/.test(currencyRead) ? currencyRead : null;
-  take('currency', document.currency, currency, currencyRead);
+  take('currency', document.currency, currency, currencyRead, null, choicesOf(document.currency, compact, (option) => /^[A-Z]{3}$/.test(option)));
   const isNote = kind === 'credit_note' || kind === 'debit_note';
 
   const fields: ExpenseFields = {
@@ -968,7 +983,7 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, scanned
     description: text('description', document.description),
     correctedNumber: isNote ? text('correctedNumber', document.correctedInvoice.number) : null,
     correctedIssueDate: isNote ? date('correctedIssueDate', document.correctedInvoice.issueDate) : null,
-    currency: currency ?? 'EUR',
+    currency: currency ?? EURO,
     lines,
     grossCents: cents('gross', document.grossCents),
   };
