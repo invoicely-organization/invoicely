@@ -186,6 +186,11 @@ export const documents = app.table(
       'documents_void_check',
       sql`(${sql.identifier(t.source.name)} = 'issued' and ${sql.identifier(t.status.name)} = 'void') = (${sql.identifier(t.voidReason.name)} is not null and ${sql.identifier(t.voidedAt.name)} is not null and ${sql.identifier(t.voidedBy.name)} is not null)`,
     ),
+    // A void number that fills a gap (void and never issued) keeps the snapshot of its issuer.
+    check(
+      'documents_void_number_check',
+      sql`not (${sql.identifier(t.source.name)} = 'issued' and ${sql.identifier(t.status.name)} = 'void' and ${sql.identifier(t.issuedAt.name)} is null) or ${sql.identifier(t.issuerSnapshot.name)} is not null`,
+    ),
     // A document the company issues has its number of 10 digits from its draft on (ADR-0001), once in its sequence,
     // the drafts too: the invoices and the notes are one sequence, the proformas another.
     check('documents_issued_number_check', sql`${sql.identifier(t.source.name)} <> 'issued' or (${sql.identifier(t.number.name)} is not null and ${sql.identifier(t.number.name)} ~ '^[0-9]{10}$')`),

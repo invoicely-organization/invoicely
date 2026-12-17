@@ -67,8 +67,8 @@ export class IssuedDocumentsService {
     return repository.markVoid(tx, id, reason, at);
   }
 
-  // The void invoice that fills a gap of the sequence, as the rule of the numbering gives it, void from the moment
-  // `at`, the one its number is written with; its id.
+  // The void invoice that fills a gap of the sequence, as the rule of the numbering gives it, with the snapshot of its
+  // issuer, void from the moment `at`, the one its number is written with; its id.
   async createVoidedNumber(tx: CompanyTx, document: VoidedNumber, at: Date): Promise<string> {
     const id = uuidV7(at.getTime());
     const docTypeCode = (await findDocumentKind(tx, document.kind, document.issueDate))?.napDocTypeCode ?? null;
