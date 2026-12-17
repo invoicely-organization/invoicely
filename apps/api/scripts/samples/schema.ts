@@ -53,6 +53,15 @@ const documentFields = {
   expectedFindings: z.array(z.enum(SAMPLE_FINDINGS)),
   // The value given here is the true one; the scan is right to doubt it or to leave it empty with a note.
   smudged: z.array(z.enum(SAMPLE_SMUDGED)).min(1).optional(),
+  // Where the fields of the document are on its sheet (the first of its pages): `sheet` is the size of the sheet in the
+  // units of the places (points of a PDF, pixels of a picture), `fields` a rectangle for each field of the form of an
+  // expense the sheet prints. A document without it gives no places, as a scan that knows none.
+  places: z
+    .strictObject({
+      sheet: z.strictObject({ width: z.number().positive(), height: z.number().positive() }),
+      fields: z.record(z.string(), z.strictObject({ x: z.number().min(0), y: z.number().min(0), width: z.number().positive(), height: z.number().positive() })),
+    })
+    .optional(),
 };
 
 const readableSampleSchema = z.strictObject({ file: z.string().min(1), readable: z.literal(true), ...documentFields });

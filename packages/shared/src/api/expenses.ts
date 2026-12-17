@@ -249,7 +249,23 @@ export const expensePageSchema = z.object({ pageNumber: z.int().min(1), image: e
 export const expenseRejectionSchema = z.object({ reason: z.enum(EXPENSE_REJECT_REASONS), text: z.string().nullable() });
 export type ExpenseRejection = z.infer<typeof expenseRejectionSchema>;
 
-// An expense as its drawer shows it: the form, the pages of its file as images, and what is flagged, the errors first.
+// Where a field of the form is on a page of the file, as the scan gave it: a rectangle in pixels of the image of the
+// page `page` (a `pageNumber` of `pages`), always inside it. `field` is named as in a problem. `read`: what the AI read
+// there (null: it could not read it). `severity`: the field carries the label „AI: …“ over the picture, in this tone;
+// null: no label, because nothing is flagged on the field or a person changed it. A field without a place is not here.
+export const expensePlaceSchema = z.object({
+  field: z.string().min(1),
+  page: z.int().min(1),
+  x: z.int().min(0),
+  y: z.int().min(0),
+  width: z.int().min(1),
+  height: z.int().min(1),
+  read: z.string().nullable(),
+  severity: z.enum(SEVERITIES).nullable(),
+});
+
+// An expense as its drawer shows it: the form, the pages of its file as images, the places of its fields on them, and
+// what is flagged, the errors first.
 // While it is being scanned for the first time the form is empty and nothing is flagged. `everConfirmed`: it was
 // confirmed at some time, so it is never deleted or moved. `rejection`: of a rejected one, why. `suggestedRejectReason`:
 // the reason „Отхвърли“ offers first, when what is flagged says it (another recipient, a duplicate, not an invoice).
@@ -266,6 +282,7 @@ export const expenseSchema = expenseFieldsSchema.extend({
   fileName: z.string(),
   uploadedAt: momentSchema,
   pages: z.array(expensePageSchema),
+  places: z.array(expensePlaceSchema),
   problems: z.array(expenseProblemSchema),
   supplierCheck: expenseSupplierCheckSchema.nullable(),
   euro: expenseEuroSchema.nullable(),

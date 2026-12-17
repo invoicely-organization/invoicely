@@ -10,6 +10,7 @@ import type { DismissExpenseProblem200Kind } from './dismissExpenseProblem200Kin
 import type { DismissExpenseProblem200LinesItem } from './dismissExpenseProblem200LinesItem.ts';
 import type { DismissExpenseProblem200MoveTo } from './dismissExpenseProblem200MoveTo.ts';
 import type { DismissExpenseProblem200PagesItem } from './dismissExpenseProblem200PagesItem.ts';
+import type { DismissExpenseProblem200PlacesItem } from './dismissExpenseProblem200PlacesItem.ts';
 import type { DismissExpenseProblem200ProblemsItem } from './dismissExpenseProblem200ProblemsItem.ts';
 import type { DismissExpenseProblem200Rejection } from './dismissExpenseProblem200Rejection.ts';
 import type { DismissExpenseProblem200Status } from './dismissExpenseProblem200Status.ts';
@@ -52,6 +53,7 @@ export type DismissExpenseProblem200 = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
   uploadedAt: string;
   pages: DismissExpenseProblem200PagesItem[];
+  places: DismissExpenseProblem200PlacesItem[];
   problems: DismissExpenseProblem200ProblemsItem[];
   supplierCheck: DismissExpenseProblem200SupplierCheck;
   euro: DismissExpenseProblem200Euro;

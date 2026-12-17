@@ -1,7 +1,7 @@
 // The PDF samples, made with pdfkit and the embedded Cyrillic font. Every text is placed at a fixed position without
 // line breaks, so a document is always one page, and the footer is drawn last: it is the last text of the page.
 import PDFDocument from 'pdfkit';
-import { FOOTER, type InvoiceSample, type SampleFonts, type ScanOfSeveralSample } from './data.ts';
+import { FOOTER, type InvoiceSample, type SampleFonts, type SamplePlaces, type ScanOfSeveralSample } from './data.ts';
 import { formatCents, formatRateBp } from '@invoicely/domain/money';
 import { formatDate } from './format.ts';
 
@@ -121,42 +121,65 @@ function at(doc: PDFDocument, text: string, x: number, y: number, size: number, 
   doc.fontSize(size).text(text, x, y, { lineBreak: false, ...(width ? { width } : {}), ...(align ? { align } : {}) });
 }
 
-export async function invoicePdf(sample: InvoiceSample, fonts: SampleFonts): Promise<Buffer> {
+// The places of the fields of an invoice on its sheet, in points of the sheet: what a scan would give as the place of
+// each field. They are measured, never drawn: the bytes of the PDF do not know of them.
+const round = (value: number): number => Math.round(value * 100) / 100;
+
+// A sheet A4 in points, as pdfkit makes it.
+const SHEET = { width: 595.28, height: 841.89 };
+
+function newPlaces(): SamplePlaces {
+  return { sheet: SHEET, fields: {} };
+}
+
+// Draws a text as `at` does and keeps where its value is as the place of `field`. `label` is the part of the text
+// before the value („Номер: “): the place is of the value alone. The font is the one the text is drawn with.
+function field(doc: PDFDocument, places: SamplePlaces, name: string, value: string, x: number, y: number, size: number, more: { label?: string; width?: number; align?: 'right' } = {}): void {
+  const text = `${more.label ?? ''}${value}`;
+  at(doc, text, x, y, size, more.width, more.align);
+  doc.fontSize(size);
+  const width = doc.widthOfString(value);
+  const left = more.align === 'right' && more.width !== undefined ? x + more.width - width : x + doc.widthOfString(more.label ?? '');
+  places.fields[name] = { x: round(left), y: round(y), width: round(width), height: round(doc.currentLineHeight()) };
+}
+
+export async function invoicePdf(sample: InvoiceSample, fonts: SampleFonts): Promise<{ bytes: Buffer; places: SamplePlaces[] }> {
   const l = sample.layout === 'invoice-en' ? EN : BG;
   const doc = newDocument(`${l.title} ${sample.values.number}`, fonts.regular);
   doc.registerFont(REGULAR, fonts.regular).registerFont(BOLD, fonts.bold);
   const done = collect(doc);
-  drawInvoice(doc, sample, l);
+  const places = drawInvoice(doc, sample, l);
   doc.end();
-  return done;
+  return { bytes: await done, places: [places] };
 }
 
 // dva-dokumenta.pdf: several invoices in one file, a page each, as a scanner feeds a pile of sheets.
-export async function invoicesPdf(sample: ScanOfSeveralSample, fonts: SampleFonts): Promise<Buffer> {
+export async function invoicesPdf(sample: ScanOfSeveralSample, fonts: SampleFonts): Promise<{ bytes: Buffer; places: SamplePlaces[] }> {
   const doc = newDocument(sample.title, fonts.regular);
   doc.registerFont(REGULAR, fonts.regular).registerFont(BOLD, fonts.bold);
   const done = collect(doc);
-  sample.documents.forEach((document, at) => {
+  const places = sample.documents.map((document, at) => {
     if (at > 0) doc.addPage();
-    drawInvoice(doc, document, BG);
+    return drawInvoice(doc, document, BG);
   });
   doc.end();
-  return done;
+  return { bytes: await done, places };
 }
 
-// One invoice on the page the document is at.
-function drawInvoice(doc: PDFDocument, sample: Pick<InvoiceSample, 'values' | 'copy' | 'payment'>, l: Labels): void {
+// One invoice on the page the document is at; the places of its fields on that page.
+function drawInvoice(doc: PDFDocument, sample: Pick<InvoiceSample, 'values' | 'copy' | 'payment'>, l: Labels): SamplePlaces {
   const v = sample.values;
+  const places = newPlaces();
   doc.fillColor('#000000').strokeColor('#000000').lineWidth(0.7);
 
   // Heading: наименование, номер, дати (ЗДДС чл. 114, ал. 1).
   doc.font(BOLD);
-  at(doc, l.title, LEFT, 40, 22);
+  field(doc, places, 'kind', l.title, LEFT, 40, 22);
   doc.font(REGULAR);
   at(doc, sample.copy ? l.copy : l.original, LEFT, 46, 14, WIDTH, 'right');
-  at(doc, `${l.number} ${v.number}`, LEFT, 78, 11);
-  at(doc, `${l.issueDate} ${formatDate(v.issueDate)}`, LEFT, 94, 11);
-  at(doc, `${l.taxEventDate} ${formatDate(v.issueDate)}`, LEFT, 110, 11);
+  field(doc, places, 'number', v.number, LEFT, 78, 11, { label: `${l.number} ` });
+  field(doc, places, 'issueDate', formatDate(v.issueDate), LEFT, 94, 11, { label: `${l.issueDate} ` });
+  field(doc, places, 'taxEventDate', formatDate(v.issueDate), LEFT, 110, 11, { label: `${l.taxEventDate} ` });
 
   // The two parties: име, адрес, ЕИК и ДДС номер.
   const parties: Array<[string, { name: string; eik: string; vatNumber: string; address: string }, number]> = [
@@ -167,14 +190,16 @@ function drawInvoice(doc: PDFDocument, sample: Pick<InvoiceSample, 'values' | 'c
     let y = 145;
     at(doc, label, x, y, 9);
     y += 14;
-    at(doc, party.name, x, y, 11);
+    // Only the supplier is a field of the form of an expense; the buyer is drawn the same way, with no place kept.
+    const kept = party === v.supplier ? places : newPlaces();
+    field(doc, kept, 'supplierName', party.name, x, y, 11);
     y += 16;
     if (party.eik) {
-      at(doc, `${l.eik} ${party.eik}`, x, y, 10);
+      field(doc, kept, 'supplierEik', party.eik, x, y, 10, { label: `${l.eik} ` });
       y += 14;
     }
     if (party.vatNumber) {
-      at(doc, `${l.vatNumber} ${party.vatNumber}`, x, y, 10);
+      field(doc, kept, 'supplierVatNumber', party.vatNumber, x, y, 10, { label: `${l.vatNumber} ` });
       y += 14;
     }
     at(doc, `${l.address} ${party.address}`, x, y, 10);
@@ -202,7 +227,10 @@ function drawInvoice(doc: PDFDocument, sample: Pick<InvoiceSample, 'values' | 'c
     ];
     cells.forEach((text, i) => {
       const c = COLUMNS[i];
-      if (c) at(doc, text, c.x, y + 3, 9, c.width, i < 2 ? 'left' : 'right');
+      if (!c) return;
+      // The short description of the expense is read from the first line.
+      if (n === 0 && i === 1) field(doc, places, 'description', text, c.x, y + 3, 9, { width: c.width });
+      else at(doc, text, c.x, y + 3, 9, c.width, i < 2 ? 'left' : 'right');
     });
     y += 18;
   });
@@ -226,11 +254,13 @@ function drawInvoice(doc: PDFDocument, sample: Pick<InvoiceSample, 'values' | 'c
         ] satisfies Array<[string, string]>)),
     [l.gross, `${formatCents(v.grossCents)} ${v.currency}`],
   ];
-  for (const [label, value] of totals) {
+  // The sums are the lines by rate of the form, in the order of the rates: the base and the VAT of each, then the total.
+  const names = [...rates.flatMap((_, place) => [`line-${place}-net`, `line-${place}-vat`]), 'gross'];
+  for (const [place, [label, value]] of totals.entries()) {
     // The labels by rate are longer: they get a wider place, ending at the same edge.
     if (rates.length > 1) at(doc, label, 250, y, 11, 200, 'right');
     else at(doc, label, 330, y, 11, 120, 'right');
-    at(doc, value, 455, y, 11, 90, 'right');
+    field(doc, places, names[place] ?? 'gross', value, 455, y, 11, { width: 90, align: 'right' });
     y += 18;
   }
 
@@ -245,6 +275,7 @@ function drawInvoice(doc: PDFDocument, sample: Pick<InvoiceSample, 'values' | 'c
 
   // At the bottom: the last text of the page.
   at(doc, FOOTER, LEFT, FOOTER_Y, 8, WIDTH, 'center');
+  return places;
 }
 
 // nechetim.pdf: one blank page, no text and no font.

@@ -10,6 +10,7 @@ import type { GetExpense200Kind } from './getExpense200Kind.ts';
 import type { GetExpense200LinesItem } from './getExpense200LinesItem.ts';
 import type { GetExpense200MoveTo } from './getExpense200MoveTo.ts';
 import type { GetExpense200PagesItem } from './getExpense200PagesItem.ts';
+import type { GetExpense200PlacesItem } from './getExpense200PlacesItem.ts';
 import type { GetExpense200ProblemsItem } from './getExpense200ProblemsItem.ts';
 import type { GetExpense200Rejection } from './getExpense200Rejection.ts';
 import type { GetExpense200Status } from './getExpense200Status.ts';
@@ -52,6 +53,7 @@ export type GetExpense200 = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
   uploadedAt: string;
   pages: GetExpense200PagesItem[];
+  places: GetExpense200PlacesItem[];
   problems: GetExpense200ProblemsItem[];
   supplierCheck: GetExpense200SupplierCheck;
   euro: GetExpense200Euro;

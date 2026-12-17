@@ -27,6 +27,9 @@ const documentFields = {
   grossCents: z.int(),
   // The fields the image hides on purpose: the value here is the true one.
   smudged: z.array(z.string()).optional(),
+  // Where the fields are on the sheet of the document (the first of its pages): rectangles in the units `sheet` is
+  // measured in, by the name of the field of the form. Without it the document gives no places.
+  places: z.object({ sheet: z.object({ width: z.number().positive(), height: z.number().positive() }), fields: z.record(z.string(), z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() })) }).optional(),
 };
 const sampleDocument = z.object(documentFields);
 export type SampleDocument = z.infer<typeof sampleDocument>;

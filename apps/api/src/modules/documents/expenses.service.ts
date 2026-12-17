@@ -13,6 +13,7 @@ import {
   decideExpense,
   expenseEuro,
   EXPENSE_NOT_MOVED_MESSAGE,
+  expensePlaces,
   expenseTableRows,
   moveTargetOf,
   problemCounts,
@@ -643,6 +644,7 @@ export class ExpensesService {
         const signed = urls[at];
         return signed === undefined ? [] : [{ pageNumber: page.pageNumber, image: { ...signed, width: page.width, height: page.height } }];
       }),
+      places: expensePlaces(snapshot, pages),
       problems: decideExpense(snapshot, { type: 'problems' }).problems.map(({ options, values, ...problem }) => ({
         ...problem,
         fields: [...problem.fields],

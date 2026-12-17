@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SAMPLES, type InvoiceSample, type SampleDocument, type SampleFonts } from './data.ts';
+import { SAMPLES, type InvoiceSample, type SampleDocument, type SampleFonts, type SamplePlaces } from './data.ts';
 import { blankPdf, invoicePdf, invoicesPdf } from './pdf.ts';
 import { invoicePhotoPng } from './photo.ts';
 import { receiptPng } from './receipt.ts';
@@ -45,25 +45,28 @@ function valuesOf(v: InvoiceSample['values']) {
   };
 }
 
-function manifestEntry(doc: SampleDocument): Sample {
+// `places`: where the fields of each document of the file are on its sheet, in the order of the documents; a document
+// without one (the cash receipt) has no places, as a scan that gives none.
+function manifestEntry(doc: SampleDocument, places: readonly SamplePlaces[]): Sample {
+  const placesOf = (at: number) => (places[at] === undefined ? {} : { places: places[at] });
   if (doc.layout === 'blank') return { file: doc.file, readable: false };
-  if (doc.layout === 'invoices-bg') return { file: doc.file, readable: true, documents: doc.documents.map((one, at) => ({ pages: [at + 1], ...valuesOf(one.values) })) };
-  return { file: doc.file, readable: true, ...valuesOf(doc.values) };
+  if (doc.layout === 'invoices-bg') return { file: doc.file, readable: true, documents: doc.documents.map((one, at) => ({ pages: [at + 1], ...valuesOf(one.values), ...placesOf(at) })) };
+  return { file: doc.file, readable: true, ...valuesOf(doc.values), ...placesOf(0) };
 }
 
-async function render(doc: SampleDocument): Promise<Buffer> {
+async function render(doc: SampleDocument): Promise<{ bytes: Buffer; places: SamplePlaces[] }> {
   switch (doc.layout) {
     case 'invoice-bg':
     case 'invoice-en':
       return invoicePdf(doc, FONTS);
     case 'receipt':
-      return receiptPng(doc, FONTS);
+      return { bytes: receiptPng(doc, FONTS), places: [] };
     case 'photo':
       return invoicePhotoPng(doc, FONTS);
     case 'invoices-bg':
       return invoicesPdf(doc, FONTS);
     case 'blank':
-      return blankPdf();
+      return { bytes: await blankPdf(), places: [] };
   }
 }
 
@@ -76,8 +79,13 @@ async function main(): Promise<void> {
   }
   mkdirSync(outDir, { recursive: true });
 
-  const manifest = samplesManifestSchema.parse(SAMPLES.map(manifestEntry));
-  for (const doc of SAMPLES) writeFileSync(join(outDir, doc.file), await render(doc));
+  const entries: Sample[] = [];
+  for (const doc of SAMPLES) {
+    const { bytes, places } = await render(doc);
+    writeFileSync(join(outDir, doc.file), bytes);
+    entries.push(manifestEntry(doc, places));
+  }
+  const manifest = samplesManifestSchema.parse(entries);
   writeFileSync(join(outDir, 'samples.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`samples:generate: ${SAMPLES.length} files and samples.json in ${outDir}`);
 }

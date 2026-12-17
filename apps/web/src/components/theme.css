@@ -277,6 +277,18 @@
   max-width: none;
 }
 
+/*
+ * A place over the file: a mark of FileViewer, or the file and its mark in FileCrop. Its rectangle on the screen comes
+ * from the zoom, so it is set through a ref as these variables (applyPlace of file-viewer-marks.ts).
+ */
+@utility file-view-place {
+  left: var(--file-place-x, 0);
+  top: var(--file-place-y, 0);
+  width: var(--file-place-width, 0);
+  height: var(--file-place-height, 0);
+  max-width: none;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
