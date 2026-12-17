@@ -3,7 +3,7 @@
     "file": "faktura-telekom.pdf",
     "readable": true,
     "kind": "invoice",
-    "direction": "incoming",
+    "direction": "expense",
     "number": "0000004512",
     "issueDate": "2026-11-24",
     "supplier": {
@@ -37,7 +37,7 @@
     "file": "faktura-telekom-kopie.pdf",
     "readable": true,
     "kind": "invoice",
-    "direction": "incoming",
+    "direction": "expense",
     "number": "0000004512",
     "issueDate": "2026-11-24",
     "supplier": {
@@ -71,7 +71,7 @@
     "file": "faktura-gorivo.pdf",
     "readable": true,
     "kind": "invoice",
-    "direction": "incoming",
+    "direction": "expense",
     "number": "0000078901",
     "issueDate": "2026-11-20",
     "supplier": {
@@ -113,7 +113,7 @@
     "file": "faktura-greshen-sbor.pdf",
     "readable": true,
     "kind": "invoice",
-    "direction": "incoming",
+    "direction": "expense",
     "number": "0000000321",
     "issueDate": "2026-11-18",
     "supplier": {
@@ -157,7 +157,7 @@
     "file": "faktura-drug-kupuvach.pdf",
     "readable": true,
     "kind": "invoice",
-    "direction": "incoming",
+    "direction": "expense",
     "number": "0000078955",
     "issueDate": "2026-11-21",
     "supplier": {
@@ -193,7 +193,7 @@
     "file": "faktura-eu.pdf",
     "readable": true,
     "kind": "invoice",
-    "direction": "incoming",
+    "direction": "expense",
     "number": "INV-2026-1187",
     "issueDate": "2026-11-15",
     "supplier": {
@@ -227,7 +227,7 @@
     "file": "faktura-bez-dds-nomer.pdf",
     "readable": true,
     "kind": "invoice",
-    "direction": "incoming",
+    "direction": "expense",
     "number": "0000000077",
     "issueDate": "2026-11-25",
     "supplier": {
@@ -263,7 +263,7 @@
     "file": "kasov-bon.png",
     "readable": true,
     "kind": "receipt",
-    "direction": "incoming",
+    "direction": "expense",
     "number": "0000815",
     "issueDate": "2026-11-28",
     "supplier": {
@@ -305,7 +305,7 @@
     "file": "izhodyashta-stara.pdf",
     "readable": true,
     "kind": "invoice",
-    "direction": "outgoing",
+    "direction": "sale",
     "number": "0000000160",
     "issueDate": "2026-11-27",
     "supplier": {

@@ -11,7 +11,7 @@ import { app, oneOf, rowColumns } from '../app-schema.js';
 export const SEQUENCE_WIDTH = 10;
 export const MAX_SEQUENCE_NUMBER = 9_999_999_999;
 
-// Where a number of a sequence comes from: issued here, an uploaded outgoing document of another
+// Where a number of a sequence comes from: issued here, a sales document made in another
 // software, or the import of the start.
 export const ISSUED_NUMBER_ORIGINS = ['platform', 'external', 'import'] as const;
 // A void number stays in its sequence and fills the gap (ADR-0001).

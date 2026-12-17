@@ -121,7 +121,7 @@ const BANK_TRANSFER = 'по банков път';
 const TELEKOM_VALUES: InvoiceSample['values'] = {
   readable: true,
   kind: 'invoice',
-  direction: 'incoming',
+  direction: 'expense',
   number: '0000004512',
   issueDate: '2026-11-24',
   supplier: TELEKOM,
@@ -156,7 +156,7 @@ export const SAMPLES: SampleDocument[] = [
     values: {
       readable: true,
       kind: 'invoice',
-      direction: 'incoming',
+      direction: 'expense',
       number: '0000078901',
       issueDate: '2026-11-20',
       supplier: GORIVO,
@@ -181,7 +181,7 @@ export const SAMPLES: SampleDocument[] = [
     values: {
       readable: true,
       kind: 'invoice',
-      direction: 'incoming',
+      direction: 'expense',
       number: '0000000321',
       issueDate: '2026-11-18',
       supplier: OFIS,
@@ -205,7 +205,7 @@ export const SAMPLES: SampleDocument[] = [
     values: {
       readable: true,
       kind: 'invoice',
-      direction: 'incoming',
+      direction: 'expense',
       number: '0000078955',
       issueDate: '2026-11-21',
       supplier: GORIVO,
@@ -230,7 +230,7 @@ export const SAMPLES: SampleDocument[] = [
     values: {
       readable: true,
       kind: 'invoice',
-      direction: 'incoming',
+      direction: 'expense',
       number: 'INV-2026-1187',
       issueDate: '2026-11-15',
       supplier: SOFTWARE,
@@ -253,7 +253,7 @@ export const SAMPLES: SampleDocument[] = [
     values: {
       readable: true,
       kind: 'invoice',
-      direction: 'incoming',
+      direction: 'expense',
       number: '0000000077',
       issueDate: '2026-11-25',
       supplier: USLUGI,
@@ -281,7 +281,7 @@ export const SAMPLES: SampleDocument[] = [
     values: {
       readable: true,
       kind: 'receipt',
-      direction: 'incoming',
+      direction: 'expense',
       number: '0000815',
       issueDate: '2026-11-28',
       supplier: MAGAZIN,
@@ -306,7 +306,7 @@ export const SAMPLES: SampleDocument[] = [
     values: {
       readable: true,
       kind: 'invoice',
-      direction: 'outgoing',
+      direction: 'sale',
       number: '0000000160',
       issueDate: '2026-11-27',
       supplier: PRIMERNA,

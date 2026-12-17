@@ -3,14 +3,14 @@ import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module documents on its tables documents and document_lines for the documents the company issues,
 // private to the module. RLS shows the rows of the company of the transaction
-// only; every query also names the company. Every document here is outgoing and made on the platform
-// (`direction` outgoing, `source` issued). Its sums are kept in its currency and in euro, with the rate they were
+// only; every query also names the company. Every document here is a sale and made on the platform
+// (`direction` sale, `source` issued). Its sums are kept in its currency and in euro, with the rate they were
 // turned by (ADR-0006); of a document in euro the two are the same and there is no rate.
 
 // A document is read by a user of the company, or by a job of the system for it (the PDF).
 type ReadTx = CompanyTx | SystemCompanyTx;
 
-// The status of a document that is issued and not posted yet (an outgoing document goes draft → ready).
+// The status of a document that is issued and not posted yet (a sales document goes draft → ready).
 const ISSUED = 'ready';
 const DRAFT = 'draft';
 
@@ -90,7 +90,7 @@ const COLUMNS = `d.id::text as id, d.kind, d.status, d.number,
     d.pdf_file_id::text as "pdfFileId", d.counterparty_snapshot as "counterpartySnapshot",
     d.issuer_snapshot as "issuerSnapshot", d.version`;
 
-const OURS = "d.company_id = $1 and d.direction = 'outgoing' and d.source = 'issued'";
+const OURS = "d.company_id = $1 and d.direction = 'sale' and d.source = 'issued'";
 
 export interface IssuedDocumentLineRow {
   readonly productId: string | null;
@@ -196,7 +196,7 @@ export async function insertDraft(tx: CompanyTx, draft: DraftFields & { readonly
         vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, number, payment_method, order_reference,
         currency, fx_rate, fx_rate_date, fx_rate_source, reason, corrects_document_id, based_on_document_id,
         replaces_document_id, fx_rate_basis)
-     values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, '${DRAFT}', 'issued', 'lines', $7, $8, $9, $10, $11, $12, $13, $14,
+     values ($1, $2, $3, $2, $4, 'sale', $5, $6, '${DRAFT}', 'issued', 'lines', $7, $8, $9, $10, $11, $12, $13, $14,
              $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)`,
     [
       draft.id, draft.at, tx.userId, tx.companyId, draft.kind, draft.docTypeCode, draft.counterpartyId, draft.issueDate,
@@ -455,7 +455,7 @@ export async function insertVoidedNumber(tx: CompanyTx, document: VoidedNumberFi
        (id, created_at, created_by, updated_at, company_id, direction, kind, doc_type_code, status, source,
         totals_source, issue_date, tax_event_date, net_cents, vat_cents, gross_cents, net_eur_cents, vat_eur_cents,
         gross_eur_cents, number, void_reason, voided_at, voided_by, issuer_snapshot)
-     values ($1, $2, $3, $2, $4, 'outgoing', $5, $6, 'void', 'issued', 'lines', $7, $7, 0, 0, 0, 0, 0, 0, $8, $9, $2, $3,
+     values ($1, $2, $3, $2, $4, 'sale', $5, $6, 'void', 'issued', 'lines', $7, $7, 0, 0, 0, 0, 0, 0, $8, $9, $2, $3,
              $10::jsonb)`,
     [document.id, document.at, tx.userId, tx.companyId, document.kind, document.docTypeCode, document.issueDate, document.number, document.voidReason, JSON.stringify(document.issuerSnapshot)],
   );
@@ -535,7 +535,7 @@ export async function listSalesDocuments(
             f.gross_cents::text as "grossCents",
             case when f.kind <> 'proforma' then
               (select min(n.number) from app.documents n
-                where n.company_id = f.company_id and n.direction = 'outgoing' and n.source = 'issued'
+                where n.company_id = f.company_id and n.direction = 'sale' and n.source = 'issued'
                   and n.kind <> 'proforma' and n.number > f.number)
             end as "numberAbove"
        from filtered f

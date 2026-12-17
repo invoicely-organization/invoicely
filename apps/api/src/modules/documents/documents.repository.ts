@@ -138,7 +138,7 @@ export async function updateProduct(
 }
 
 // One version of a kind of document: a row of the reference table document_kinds, the same for
-// every company. `direction`: the purchases, the sales or both; `napDocTypeCode`: the code of the column „Вид на
+// every company. `direction`: the sales, the expenses or both; `napDocTypeCode`: the code of the column „Вид на
 // документа“ of the VAT journals.
 export interface DocumentKindVersion {
   readonly id: string;

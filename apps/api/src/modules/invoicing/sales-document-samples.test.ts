@@ -999,7 +999,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     expect(await storedOf(world.owner, documentIdOf(one))).toEqual({
       document: {
         companyId,
-        direction: 'outgoing',
+        direction: 'sale',
         source: 'issued',
         kind: document.kind,
         docTypeCode: DOC_TYPE_CODE[document.kind as keyof typeof DOC_TYPE_CODE],
@@ -1226,7 +1226,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     expect(await storedOf(world.owner, id)).toEqual({
       document: {
         companyId: futureX,
-        direction: 'outgoing',
+        direction: 'sale',
         source: 'issued',
         kind: 'invoice',
         docTypeCode: '01',

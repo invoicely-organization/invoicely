@@ -61,7 +61,7 @@ export const products = app.table(
   ],
 );
 
-// Which documents a kind is for: the purchases, the sales, or both (an invoice is received and issued).
+// Which documents a kind is for: the sales, the expenses, or both (an invoice is issued and received).
 export const DOCUMENT_KIND_DIRECTIONS = [...DOCUMENT_DIRECTIONS, 'both'] as const;
 export type DocumentKindDirection = (typeof DOCUMENT_KIND_DIRECTIONS)[number];
 
@@ -83,8 +83,8 @@ export const documentKinds = app.table(
   ],
 );
 
-// Where the totals of a document come from: the sum of its lines for an outgoing document,
-// the printed ones for an incoming one.
+// Where the totals of a document come from: the sum of its lines for a sale,
+// the printed ones for an expense.
 export const TOTALS_SOURCES = ['lines', 'printed'] as const;
 
 const PERIOD = "'^[0-9]{4}-(0[1-9]|1[0-2])$'";
@@ -93,7 +93,7 @@ function cents(name: string) {
   return bigint(name, { mode: 'number' }).notNull().default(0);
 }
 
-// A document: an incoming or an outgoing document. The outgoing invoices are written as a draft (`status` draft, with
+// A document: a sale or an expense. The sales invoices are written as a draft (`status` draft, with
 // its `number`, which is changed freely), then the issued one (`status` ready with `issued_at`, `issued_by` and the
 // snapshots of the two sides). After „Издай“ a trigger of the migration keeps the number, the dates, the snapshots, the totals and the PDF
 // (after the issue the number is not touched, ADR-0001). The sums are in the currency of the document and in euro;

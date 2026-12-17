@@ -135,7 +135,7 @@ test('files generated into a temporary folder have the sha256 of the committed o
   }
 });
 
-// The text of faktura-telekom.pdf, extracted with pdf-parse.
+// The text of faktura-telekom.pdf, read with pdf-parse.
 test('the text of faktura-telekom.pdf has every value of the invoice, in readable Cyrillic', async () => {
   const { text } = await pdfText('faktura-telekom.pdf');
   // The strings the invoice shows
@@ -176,7 +176,7 @@ describe('samples.json', () => {
     const s = sample(file);
     expect(s.readable).toBe(true);
     expect(typeof s.kind).toBe('string');
-    expect(['incoming', 'outgoing']).toContain(s.direction);
+    expect(['sale', 'expense']).toContain(s.direction);
     expect(typeof s.number).toBe('string');
     expect(s.issueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     for (const k of ['name', 'eik', 'vatNumber', 'country'] as const) expect(typeof s.supplier[k], `supplier.${k}`).toBe('string');
@@ -211,7 +211,7 @@ describe('samples.json', () => {
   test('faktura-telekom.pdf: the values of the invoice', () => {
     const s = sample('faktura-telekom.pdf');
     expect(s.kind).toBe('invoice');
-    expect(s.direction).toBe('incoming');
+    expect(s.direction).toBe('expense');
     expect(s.number).toBe('0000004512');
     expect(s.issueDate).toBe('2026-11-24'); // 24.11.2026
     expect(s.supplier).toEqual({ name: 'Телеком Тест ЕАД', eik: '999000214', vatNumber: 'BG999000214', country: 'BG' });
@@ -252,7 +252,7 @@ describe('samples.json', () => {
   test('kasov-bon.png: receipt of 28.11.2026, net 2327, VAT 466, total 2793', () => {
     const s = sample('kasov-bon.png');
     expect(s.kind).toBe('receipt'); // DOCUMENT_KINDS in packages/shared: „Касов бон“
-    expect(s.direction).toBe('incoming');
+    expect(s.direction).toBe('expense');
     expect(s.issueDate).toBe('2026-11-28');
     expect(s.supplier).toMatchObject({ name: 'Магазин Тест ЕООД', eik: '999000241', country: 'BG' });
     // the printed totals lead (ADR-0006); VAT is 4,66, not the 4,65 computed from the total
@@ -305,8 +305,8 @@ describe('the special files', () => {
     expect(s.expectedFindings).toEqual([]); // без очаквани находки
   });
 
-  test('izhodyashta-stara.pdf has direction outgoing', () => {
-    expect(sample('izhodyashta-stara.pdf').direction).toBe('outgoing');
+  test('izhodyashta-stara.pdf has direction sale', () => {
+    expect(sample('izhodyashta-stara.pdf').direction).toBe('sale');
   });
 
   test('nechetim.pdf has readable: false', () => {
