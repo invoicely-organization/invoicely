@@ -3,20 +3,29 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type ExpenseAction,
   type ExpenseChanged,
+  type ExpenseConfirmed,
   type ExpenseFields,
   type ExpenseLine,
   type ExpenseRefusal,
   type ExpenseSnapshot,
   type SupplierCheck,
+  confirmedEurCents,
   decideExpense,
+  expenseEuro,
+  expenseTableRows,
   problemCounts,
+  rateDateOf,
   supplierIdentity,
   supplierLine,
   viesQuestion,
 } from '@invoicely/domain/expense';
 import {
+  CONFIRMED_EXPENSES_PAGE_SIZE,
+  type ConfirmExpense,
+  type ConfirmedExpenses,
   type DismissExpenseProblem,
   ERROR_STATUS,
+  EURO,
   EXPENSE_FILE_MAX_BYTES,
   EXPENSE_NOT_FOUND_MESSAGE,
   EXPENSE_VERSION_CONFLICT_MESSAGE,
@@ -32,7 +41,10 @@ import {
   type UploadedExpense,
   VALIDATION_FAILED_MESSAGE,
   expenseFileTypeOf,
+  localDateSchema,
+  uuidSchema,
 } from '@invoicely/shared';
+import { z } from 'zod';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock, sofiaDate } from '../../common/clock/index.js';
 import { type CompanyTx, Database, type SystemCompanyTx, uuidV7 } from '../../common/db/index.js';
@@ -40,9 +52,11 @@ import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { type ExpenseScanData, Jobs, jobLog, safeErrorText } from '../../common/jobs/index.js';
 import { ViesClient } from '../../common/registry/index.js';
+import { validationFailedOf } from '../../common/validation/index.js';
 import { companiesQueries } from '../companies/index.js';
-import { counterpartiesQueries } from '../counterparties/index.js';
+import { CounterpartiesService, counterpartiesQueries } from '../counterparties/index.js';
 import { FilesService, type StoredFilePage, filesQueries } from '../files/index.js';
+import { FxService } from '../fx/index.js';
 import * as documentsQueries from './documents.queries.js';
 import { EXPENSE_SCANNER, type ExpenseScanner, SCAN_MAX_PAGES, type ScanPage, ScanRefusedError, scanResultSchema } from './expense-scanner.js';
 import * as repository from './expenses.repository.js';
@@ -129,6 +143,7 @@ function scanSnapshot(
     supplierCheck: null,
     counterparty: null,
     duplicates: [],
+    rate: null,
     today,
   };
 }
@@ -137,6 +152,19 @@ function scanSnapshot(
 function ownPages(row: repository.ExpenseRow, pages: readonly StoredFilePage[]): StoredFilePage[] {
   const own = row.pageNumbers;
   return pages.filter((page) => page.fileId === row.fileId && (own === null || own.includes(page.pageNumber)));
+}
+
+// The cursor of the next page of the table „Потвърдени“: the date of issue and the id of the last row of the page, the
+// two the table is ordered by. A text that is not a cursor is 400 VALIDATION_FAILED on the field `cursor`.
+const placeSchema = z.tuple([localDateSchema, uuidSchema]);
+const cursorSchema = z.object({ cursor: z.string().refine((text) => placeSchema.safeParse(text.split('_')).success) });
+
+function positionOfCursor(cursor: string | undefined): repository.ConfirmedExpensesPosition | null {
+  if (cursor === undefined) return null;
+  const parsed = cursorSchema.safeParse({ cursor });
+  if (!parsed.success) throw validationFailedOf(cursorSchema, parsed.error, { cursor });
+  const [issueDate, id] = placeSchema.parse(cursor.split('_'));
+  return { issueDate, id };
 }
 
 // The expenses of a company (GLOSSARY „Разход“): the only writer of the documents with the direction `expense`
@@ -152,6 +180,8 @@ export class ExpensesService {
     private readonly files: FilesService,
     @Inject(EXPENSE_SCANNER) private readonly scanner: ExpenseScanner,
     private readonly vies: ViesClient,
+    private readonly counterparties: CounterpartiesService,
+    private readonly rates: FxService,
   ) {}
 
   // POST /companies/{companyId}/expenses with Idempotency-Key: keeps the file, adds an expense „Сканира се“ and sends
@@ -186,12 +216,16 @@ export class ExpensesService {
   // has: the count of the rule of the expense, the same one its drawer shows. The addresses of the images are signed
   // after the transaction: it is a network call.
   async pending(user: AuthUser, companyId: string, apiOrigin: string): Promise<PendingExpenses> {
-    const { rows, snapshots, names, pages } = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
-      const rows = await repository.listPendingExpenses(tx);
-      const fileIds = [...new Set(rows.map((row) => row.fileId))];
-      const files = await filesQueries.list(tx, fileIds);
-      return { rows, snapshots: await this.snapshotsOf(tx, rows), names: new Map(files.map((file) => [file.id, file.originalName])), pages: await this.files.pagesOfFiles(tx, fileIds) };
-    });
+    const read = () =>
+      this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+        const rows = await repository.listPendingExpenses(tx);
+        const fileIds = [...new Set(rows.map((row) => row.fileId))];
+        const files = await filesQueries.list(tx, fileIds);
+        return { rows, snapshots: await this.snapshotsOf(tx, rows), names: new Map(files.map((file) => [file.id, file.originalName])), pages: await this.files.pagesOfFiles(tx, fileIds) };
+      });
+    let first = await read();
+    if (await this.loadRates(first.snapshots)) first = await read();
+    const { rows, snapshots, names, pages } = first;
     // Of each expense the first page that is its own: two expenses of one file show two different pages.
     const firstPages = rows.map((row) => ownPages(row, pages)[0] ?? null);
     const shown = firstPages.filter((page) => page !== null);
@@ -223,12 +257,73 @@ export class ExpensesService {
   // GET /companies/{companyId}/expenses/{expenseId}: the form of the expense, the pages of its file as images and what
   // is flagged. An expense of another company is not there: the same 404 as for one that does not exist.
   async get(user: AuthUser, companyId: string, id: string, apiOrigin: string): Promise<Expense> {
-    const read = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
-      const row = await repository.findExpense(tx, id);
+    const read = () =>
+      this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+        const row = await repository.findExpense(tx, id);
+        if (row === null) throw notFound();
+        return this.read(tx, row);
+      });
+    let expense = await read();
+    if (await this.loadRates([expense.snapshot])) expense = await read();
+    return this.view(expense, apiOrigin);
+  }
+
+  // The rates of the ECB the expenses in another currency that await a confirmation still miss are loaded, outside a
+  // transaction (FxService.refresh: it never fails and never waits long); whether anything was asked, so the caller
+  // reads again. An expense whose rate is still missing after it says so with an error.
+  private async loadRates(snapshots: readonly ExpenseSnapshot[]): Promise<boolean> {
+    let asked = false;
+    for (const { status, fields, rate } of snapshots) {
+      const date = rateDateOf(fields);
+      if (status !== 'awaiting_confirmation' || fields.currency === EURO || rate !== null || date === null) continue;
+      await this.rates.refresh(fields.currency, date);
+      asked = true;
+    }
+    return asked;
+  }
+
+  // POST /companies/{companyId}/expenses/{expenseId}/confirmation: „Потвърди“, with the version the client read. The
+  // rule of the expense decides: only with no error. In one transaction the supplier becomes a counterparty of the
+  // company, or is linked to the one it is already, and the expense is confirmed with the snapshot of its sides and its
+  // sums in euro.
+  async confirm(user: AuthUser, companyId: string, id: string, input: ConfirmExpense, apiOrigin: string): Promise<Expense> {
+    // The rate is loaded before the transaction, which holds the row of the expense.
+    await this.get(user, companyId, id, apiOrigin);
+    const at = this.clock.now();
+    const conflict = await this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const row = await repository.findExpense(tx, id, true);
       if (row === null) throw notFound();
-      return this.read(tx, row);
+      const read = await this.read(tx, row);
+      if (row.version !== input.version) return read;
+      const answer: ExpenseRefusal | ExpenseConfirmed = decideExpense(read.snapshot, { type: 'confirm' });
+      if (!answer.ok) throw refused(answer);
+      const { supplier } = answer;
+      // With no error the supplier has its name.
+      const counterpartyId = answer.counterpartyId ?? (await this.counterparties.addSupplier(tx, { ...supplier, name: supplier.name ?? '' }, at));
+      return (await repository.confirmExpense(tx, id, input.version, { ...answer, counterpartyId }, at)) ? null : read;
     });
-    return this.view(read, apiOrigin);
+    if (conflict !== null) {
+      throw new AppError({ code: 'VERSION_CONFLICT', status: 409, message: EXPENSE_VERSION_CONFLICT_MESSAGE, details: { current: await this.view(conflict, apiOrigin) } });
+    }
+    return this.get(user, companyId, id, apiOrigin);
+  }
+
+  // GET /companies/{companyId}/expenses: a page of the table „Потвърдени“, from the newest date of issue down, and the
+  // sum of what was confirmed in each of its months, in euro, of the whole month and not of the rows of the page.
+  async confirmed(user: AuthUser, companyId: string, query: { readonly cursor?: string | undefined }, pageSize = CONFIRMED_EXPENSES_PAGE_SIZE): Promise<ConfirmedExpenses> {
+    const after = positionOfCursor(query.cursor);
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const read = await repository.listConfirmedExpenses(tx, { after, limit: pageSize + 1 });
+      const rows = expenseTableRows(read.slice(0, pageSize));
+      const last = rows.at(-1)?.document;
+      const months = [...new Set(rows.map((row) => row.month))];
+      const sums = await repository.sumConfirmedByMonth(tx, months);
+      return {
+        items: rows.map(({ document, grossCents }) => ({ ...document, status: 'confirmed' as const, grossCents })),
+        nextCursor: read.length > pageSize && last !== undefined ? `${last.issueDate}_${last.id}` : null,
+        months: months.map((month) => ({ month, confirmedEurCents: confirmedEurCents(sums.filter((sum) => sum.month === month)) })),
+      };
+    });
   }
 
   // PATCH /companies/{companyId}/expenses/{expenseId}: the whole form as it is typed, with the version the client read.
@@ -322,8 +417,8 @@ export class ExpensesService {
   }
 
   // What the rule of the expense looks at, for each of `rows`: its lines by rate, the treatments of an expense in
-  // force today, the own company, the counterparty with the ЕИК or the VAT number of its supplier, and the other
-  // expenses with its supplier and number.
+  // force today, the own company, the counterparty its supplier is, the other expenses with its supplier and number,
+  // and the rate of the ECB of its currency.
   private async snapshotsOf(tx: CompanyTx, rows: readonly repository.ExpenseRow[]): Promise<ExpenseSnapshot[]> {
     if (rows.length === 0) return [];
     const today = sofiaDate(this.clock.now());
@@ -333,15 +428,26 @@ export class ExpensesService {
     const treatments = await documentsQueries.listExpenseTreatments(tx, today);
     const lines = await repository.findExpenseLines(tx, ids);
     const duplicates = await repository.findDuplicates(tx, ids);
-    const present = (values: readonly (string | null | undefined)[]): string[] => [...new Set(values.filter((value): value is string => typeof value === 'string' && value !== ''))];
-    const counterparties = await counterpartiesQueries.byIdentifiers(tx, present(rows.map((row) => row.supplier?.eik)), present(rows.map((row) => row.supplier?.vatNumber)));
-    return rows.map((row): ExpenseSnapshot => {
-      const eik = row.supplier?.eik ?? null;
-      const vatNumber = row.supplier?.vatNumber ?? null;
-      const counterparty = counterparties.find((one) => (eik !== null && one.eik === eik) || (vatNumber !== null && one.vatNumber === vatNumber));
-      return {
+    const counterparties = await counterpartiesQueries.forSuppliers(tx, rows.map((row) => ({ name: row.supplier?.name ?? null, eik: row.supplier?.eik ?? null, vatNumber: row.supplier?.vatNumber ?? null })));
+    const snapshots: ExpenseSnapshot[] = [];
+    for (const [at, row] of rows.entries()) {
+      const fields = fieldsOf(row, lines.filter((line) => line.documentId === row.id));
+      const counterparty = counterparties[at] ?? null;
+      const rateDate = rateDateOf(fields);
+      // A confirmed expense keeps its rate; one that waits takes the rate the ECB has for its date now.
+      const rate =
+        fields.currency === EURO
+          ? null
+          : row.status === 'confirmed'
+            ? row.fxRate === null || row.fxRateDate === null
+              ? null
+              : { currency: fields.currency, date: row.fxRateDate, rate: row.fxRate, source: 'ecb' as const }
+            : rateDate === null
+              ? null
+              : await this.rates.rateOn(tx, fields.currency, rateDate);
+      snapshots.push({
         status: row.status,
-        fields: fieldsOf(row, lines.filter((line) => line.documentId === row.id)),
+        fields,
         scanNotes: row.scanNotes,
         fieldSources: row.fieldSources,
         dismissed: row.dismissed,
@@ -349,11 +455,13 @@ export class ExpensesService {
         company: { name: company.name, eik: company.eik, vatNumber: company.vatNumber },
         recipient: row.recipient === null ? null : { name: row.recipient.name ?? null, eik: row.recipient.eik ?? null, vatNumber: row.recipient.vatNumber ?? null },
         supplierCheck: row.supplierCheck,
-        counterparty: counterparty === undefined ? null : { id: counterparty.id, name: counterparty.name },
+        counterparty,
         duplicates: duplicates.filter((duplicate) => duplicate.id === row.id).map((duplicate) => ({ id: duplicate.otherId })),
+        rate,
         today,
-      };
-    });
+      });
+    }
+    return snapshots;
   }
 
   // An expense as it is read in a transaction: its row, what the rule looks at, the name of its file and its pages.
@@ -369,6 +477,7 @@ export class ExpensesService {
     const urls = await this.files.signedUrlsOf(pages.map((page) => page.image), apiOrigin);
     const { lines, ...fields } = snapshot.fields;
     const line = supplierLine(snapshot);
+    const euro = expenseEuro(snapshot);
     return {
       id: row.id,
       version: row.version,
@@ -387,6 +496,7 @@ export class ExpensesService {
         ...(options === undefined ? {} : { options: [...options] }),
       })),
       supplierCheck: row.status === 'scanning' || line === null ? null : { ...line, counterpartyId: snapshot.counterparty?.id ?? null },
+      euro: euro === null || euro.rate === null || euro.rateDate === null ? null : { grossEurCents: euro.grossEurCents, rate: euro.rate, rateDate: euro.rateDate },
     };
   }
 

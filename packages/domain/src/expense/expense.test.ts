@@ -1,7 +1,7 @@
 // The one rule of an expense: a snapshot and an action go in, a refusal or the changes come out. The world is the one
 // of the prototype: „Фючър Екс ЕООД“ and its documents. Every sum here is worked out by hand.
 import { describe, expect, test } from 'vitest';
-import { type ExpenseFields, type ExpenseSnapshot, SCAN_OFF_NOTE, type Scanned, type ScannedDocument, decideExpense, problemCounts, supplierLine, viesQuestion } from './index.ts';
+import { type ExpenseFields, type ExpenseSnapshot, SCAN_OFF_NOTE, type Scanned, type ScannedDocument, confirmedEurCents, decideExpense, expenseEuro, expenseTableRows, problemCounts, supplierLine, viesQuestion } from './index.ts';
 
 const T20 = { id: 't-20', code: 'expense_standard_20', title: '20%', rateBp: 2000, requiresProtocol117: false };
 const T9 = { id: 't-9', code: 'expense_reduced_9', title: '9%', rateBp: 900, requiresProtocol117: false };
@@ -46,10 +46,14 @@ function snapshotOf(fields: Partial<ExpenseFields> = {}, rest: Partial<ExpenseSn
     supplierCheck: null,
     counterparty: null,
     duplicates: [],
+    rate: null,
     today: '2026-12-17',
     ...rest,
   };
 }
+
+// The rate of the ECB the dollar has on 10.12.2026 in this world: 1,0842 dollars for a euro.
+const USD_RATE = { currency: 'USD', date: '2026-12-10', rate: '1.084200', source: 'ecb' } as const;
 
 const problemsOf = (snapshot: ExpenseSnapshot) => decideExpense(snapshot, { type: 'problems' }).problems;
 const brief = (snapshot: ExpenseSnapshot) => problemsOf(snapshot).map((p) => [p.severity, p.field, p.text]);
@@ -110,7 +114,7 @@ describe('what is flagged on an expense', () => {
     const cloudbase = snapshotOf({
       supplierName: 'Cloudbase Inc.', supplierEik: null, supplierVatNumber: 'EU372008134', supplierCountry: 'US', number: 'INV-2026-1187', currency: 'USD',
       lines: [{ treatmentId: 't-none', netCents: 24000, vatCents: 0 }], grossCents: 24000,
-    });
+    }, { rate: USD_RATE });
     expect(problemsOf(cloudbase)).toEqual([]);
   });
 
@@ -144,7 +148,7 @@ describe('the supplier', () => {
   };
 
   test('Cloudbase: reverse charge asks for the protocol by art. 117, and a supplier outside Bulgaria without a VAT number is a warning', () => {
-    expect(brief(snapshotOf(CLOUDBASE))).toEqual([
+    expect(brief(snapshotOf(CLOUDBASE, { rate: USD_RATE }))).toEqual([
       ['warning', 'supplierVatNumber', 'Доставчик извън България без ДДС номер в документа. Провери дали го има на снимката.'],
       ['warning', 'line-0-treatment', 'Обратно начисляване: за този разход ще трябва протокол по чл. 117 ЗДДС.'],
     ]);
@@ -288,6 +292,114 @@ describe('a change of a field and „Вярно е“', () => {
   });
 });
 
+describe('an expense in another currency', () => {
+  const CLOUDBASE: Partial<ExpenseFields> = {
+    supplierName: 'Cloudbase Inc.', supplierEik: null, supplierVatNumber: null, supplierCountry: 'US', number: 'INV-2026-1187', currency: 'USD',
+    lines: [{ treatmentId: 't-rc', netCents: 24000, vatCents: 0 }], grossCents: 24000,
+  };
+
+  test('Cloudbase: 240,00 USD at 1,0842 are 221,36 €, with the rate and its date, before any confirmation', () => {
+    // 240,00 / 1,0842 = 221,3613…
+    expect(expenseEuro(snapshotOf(CLOUDBASE, { rate: USD_RATE }))).toEqual({
+      netEurCents: 22136, vatEurCents: 0, grossEurCents: 22136, lines: [{ treatmentId: 't-rc', netEurCents: 22136, vatEurCents: 0 }], rate: '1.084200', rateDate: '2026-12-10',
+    });
+  });
+
+  test('without a rate for the date of the tax event: an error at the currency, and no sum in euro', () => {
+    const noRate = snapshotOf(CLOUDBASE);
+    expect(brief(noRate).filter(([severity]) => severity === 'error')).toEqual([
+      ['error', 'currency', 'Няма курс на ЕЦБ за USD за 10.12.2026: сумите в евро не могат да се сметнат. Провери валутата и датата на данъчното събитие.'],
+    ]);
+    expect(expenseEuro(noRate)).toBeNull();
+    // Without a date of the tax event the rate is the one for the date of issue.
+    expect(brief(snapshotOf({ ...CLOUDBASE, taxEventDate: null, issueDate: '2026-12-11' }))[0]?.[2]).toContain('за USD за 11.12.2026');
+  });
+
+  test('an expense in euro has its sums in euro as they are, with no rate: the hotel is 215,00 + 23,20 = 238,20', () => {
+    expect(expenseEuro(snapshotOf())).toMatchObject({ netEurCents: 21500, vatEurCents: 2320, grossEurCents: 23820, rate: null, rateDate: null });
+  });
+});
+
+describe('the confirmation', () => {
+  const confirm = (snapshot: ExpenseSnapshot) => decideExpense(snapshot, { type: 'confirm' });
+
+  test('the hotel is confirmed: the sides as printed, the sums in euro by rate, and a new counterparty', () => {
+    const company = { name: 'ФЮЧЪР ЕКС ЕООД', eik: '206450255', vatNumber: 'BG206450255' };
+    expect(confirm(snapshotOf({ supplierIban: 'BG80BNBG96611020345678' }, { recipient: company }))).toEqual({
+      ok: true,
+      supplier: { name: 'Хотел Рила АД', eik: '175074752', vatNumber: 'BG175074752', country: 'BG', iban: 'BG80BNBG96611020345678' },
+      // The recipient as the document prints it, not as the company is kept.
+      recipient: company,
+      euro: {
+        netEurCents: 21500, vatEurCents: 2320, grossEurCents: 23820, rate: null, rateDate: null,
+        lines: [{ treatmentId: 't-9', netEurCents: 18000, vatEurCents: 1620 }, { treatmentId: 't-20', netEurCents: 3500, vatEurCents: 700 }],
+      },
+      counterpartyId: null,
+    });
+  });
+
+  test('a supplier that is a counterparty already is linked to it, and none is made; nothing read of the recipient: the own company', () => {
+    const answer = confirm(snapshotOf({}, { counterparty: { id: 'c-1', name: 'Хотел Рила АД' } }));
+    expect(answer).toMatchObject({ ok: true, counterpartyId: 'c-1', recipient: { name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: 'BG206450255' } });
+  });
+
+  test('warnings do not stop it: the short number of the hotel is confirmed', () => {
+    const short = snapshotOf({ number: '4512' });
+    expect(problemCounts(problemsOf(short))).toEqual({ errors: 0, warnings: 1 });
+    expect(confirm(short).ok).toBe(true);
+  });
+
+  test('an error stops it: the fuel without a number, Cloudbase without a rate, a second expense with the same supplier and number', () => {
+    expect(confirm(snapshotOf({ number: null }))).toEqual({ ok: false, code: 'EXPENSE_HAS_ERRORS', message: 'Разходът не се потвърждава, докато има грешка: Липсва номерът на документа' });
+    expect(confirm(snapshotOf({ currency: 'USD' }))).toMatchObject({ ok: false, code: 'EXPENSE_HAS_ERRORS' });
+    expect(confirm(snapshotOf({}, { duplicates: [{ id: 'expense-1' }] }))).toMatchObject({ ok: false, code: 'EXPENSE_HAS_ERRORS' });
+  });
+
+  test('Cloudbase is confirmed with 221,36 € at the rate 1,0842 of 10.12.2026', () => {
+    const answer = confirm(snapshotOf({ supplierName: 'Cloudbase Inc.', supplierEik: null, supplierVatNumber: null, supplierCountry: 'US', number: 'INV-2026-1187', currency: 'USD', lines: [{ treatmentId: 't-rc', netCents: 24000, vatCents: 0 }], grossCents: 24000 }, { rate: USD_RATE }));
+    expect(answer).toMatchObject({ ok: true, euro: { grossEurCents: 22136, rate: '1.084200', rateDate: '2026-12-10' } });
+  });
+
+  test('only an expense that awaits a confirmation is confirmed', () => {
+    for (const status of ['scanning', 'confirmed', 'rejected'] as const) {
+      expect(confirm(snapshotOf({}, { status }))).toMatchObject({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION' });
+    }
+  });
+});
+
+describe('the rows of the table „Потвърдени“', () => {
+  test('each row is under the month of its date of issue; the sum of a credit note is with a minus, however it is printed', () => {
+    const rows = expenseTableRows([
+      { id: 'hotel', kind: 'invoice', issueDate: '2026-12-10', grossCents: 23820 },
+      { id: 'credit', kind: 'credit_note', issueDate: '2026-12-03', grossCents: 5000 },
+      { id: 'credit-printed-with-minus', kind: 'credit_note', issueDate: '2026-12-02', grossCents: -1200 },
+      { id: 'debit', kind: 'debit_note', issueDate: '2026-11-28', grossCents: 1200 },
+    ]);
+    expect(rows.map((row) => [row.document.id, row.month, row.grossCents])).toEqual([
+      ['hotel', '2026-12', 23820],
+      ['credit', '2026-12', -5000],
+      ['credit-printed-with-minus', '2026-12', -1200],
+      ['debit', '2026-11', 1200],
+    ]);
+  });
+
+  test('the sum of a month in euro: the invoices and the debit notes less the credit notes, without the rejected; the expense in dollars by its rate', () => {
+    // The hotel 238,20 €, Cloudbase 240,00 USD = 221,36 €, a debit note 12,00 €, less a credit note 50,00 €:
+    // 238,20 + 221,36 + 12,00 - 50,00 = 421,56 €. The rejected 99,00 € and the 10,00 € that still wait are not in it.
+    expect(
+      confirmedEurCents([
+        { kind: 'invoice', status: 'confirmed', grossEurCents: 23820 + 22136 },
+        { kind: 'debit_note', status: 'confirmed', grossEurCents: 1200 },
+        { kind: 'credit_note', status: 'confirmed', grossEurCents: 5000 },
+        { kind: 'invoice', status: 'rejected', grossEurCents: 9900 },
+        { kind: 'invoice', status: 'awaiting_confirmation', grossEurCents: 1000 },
+      ]),
+    ).toBe(42156);
+    // A credit note printed with a minus counts the same.
+    expect(confirmedEurCents([{ kind: 'invoice', status: 'confirmed', grossEurCents: 23820 }, { kind: 'credit_note', status: 'confirmed', grossEurCents: -5000 }])).toBe(18820);
+  });
+});
+
 describe('the result of a scan', () => {
   // A field the scan read, with its place on page 1 when `x` is given; and one it did not.
   const read = <Value>(value: Value, x?: number): Scanned<Value> => ({ value, box: x === undefined ? null : { page: 1, x, y: 100, width: 200, height: 30 }, note: null });
@@ -389,7 +501,8 @@ describe('the result of a scan', () => {
       rateLines: [{ treatment: read('expense_reverse_charge'), netCents: read(24000), vatCents: read(0) }], grossCents: read(24000),
     }]);
     expect([cloudbase?.fields.currency, cloudbase?.fields.lines]).toEqual(['USD', [{ treatmentId: 't-rc', netCents: 24000, vatCents: 0 }]]);
-    expect(cloudbase === undefined ? [] : brief(awaiting(cloudbase))).toEqual([['warning', 'line-0-treatment', 'Обратно начисляване: за този разход ще трябва протокол по чл. 117 ЗДДС.']]);
+    // With the rate of the ECB for its date, as the expense is read.
+    expect(cloudbase === undefined ? [] : brief({ ...awaiting(cloudbase), rate: USD_RATE })).toEqual([['warning', 'line-0-treatment', 'Обратно начисляване: за този разход ще трябва протокол по чл. 117 ЗДДС.']]);
   });
 
   test('a currency and a kind the scan did not read are taken as euro and an invoice, and that is said; a line whose rate it did not name is not guessed', () => {

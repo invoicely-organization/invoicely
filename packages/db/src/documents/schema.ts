@@ -158,6 +158,9 @@ export const documents = app.table(
     supplierCheck: jsonb('supplier_check'),
     // Of an expense: the warnings a person marked „Вярно е“, by the id of the problem.
     dismissedProblems: jsonb('dismissed_problems').notNull().default([]),
+    // Of an expense: it was confirmed at some time. Such an expense is never deleted or moved to another company; it is
+    // corrected or rejected.
+    everConfirmed: boolean('ever_confirmed').notNull().default(false),
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     issuedBy: uuid('issued_by'),
     fieldSources: jsonb('field_sources').notNull().default({}),

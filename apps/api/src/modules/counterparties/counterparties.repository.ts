@@ -102,21 +102,27 @@ export async function findIdByIdentifier(
   return rows[0]?.id ?? null;
 }
 
-// The counterparties of the company with one of the ЕИК or one of the VAT numbers, each with its name and the two.
-export interface CounterpartyByIdentifier {
+// A counterparty as a supplier is looked for among them: its name and its three numbers.
+export interface CounterpartyOfSupplier {
   readonly id: string;
   readonly name: string;
   readonly eik: string | null;
   readonly vatNumber: string | null;
+  readonly registrationNumber: string | null;
 }
 
-export async function findByIdentifiers(tx: CompanyTx, eiks: readonly string[], vatNumbers: readonly string[]): Promise<CounterpartyByIdentifier[]> {
-  if (eiks.length === 0 && vatNumbers.length === 0) return [];
-  return tx.query<CounterpartyByIdentifier>(
-    `select id::text as id, name, eik, vat_number as "vatNumber" from app.counterparties
-      where company_id = $1 and (eik = any($2::text[]) or vat_number = any($3::text[]))
+// The counterparties of the company that carry one of `numbers` (as ЕИК, as VAT number or as registration number), and
+// the ones without any number whose name, in small letters and trimmed, is one of `names`.
+export async function findForSuppliers(tx: CompanyTx, numbers: readonly string[], names: readonly string[]): Promise<CounterpartyOfSupplier[]> {
+  if (numbers.length === 0 && names.length === 0) return [];
+  return tx.query<CounterpartyOfSupplier>(
+    `select id::text as id, name, eik, vat_number as "vatNumber", registration_number as "registrationNumber"
+       from app.counterparties
+      where company_id = $1
+        and (eik = any($2::text[]) or vat_number = any($2::text[]) or registration_number = any($2::text[])
+             or (eik is null and vat_number is null and registration_number is null and lower(btrim(name)) = any($3::text[])))
       order by id`,
-    [tx.companyId, eiks, vatNumbers],
+    [tx.companyId, numbers, names],
   );
 }
 

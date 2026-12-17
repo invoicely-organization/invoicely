@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
-import { EXPENSE_FILE_TYPES } from '@invoicely/shared';
+import { EURO, EXPENSE_FILE_TYPES } from '@invoicely/shared';
 import { Button } from '../../components/button';
+import { monthTitle } from '../../components/calendar-names';
 import { PageHeader } from '../../components/page-header';
 import { PageState } from '../../components/page-state';
+import { StatusBadge } from '../../components/status-badge';
 import { toast } from '../../components/toast';
 import { cn } from '../../components/utils';
 import { CompanyNoAccess, isNoAccess } from '../../fragments/company/company-no-access';
@@ -12,9 +14,12 @@ import { ExpenseBlock } from '../../fragments/expenses/expense-block';
 import { ExpenseDrawer } from '../../fragments/expenses/expense-drawer';
 import { PhoneUpload } from '../../fragments/expenses/phone-upload';
 import { uploadExpenses, type UploadOutcome } from '../../fragments/expenses/upload-expenses';
+import { salesKindMark } from '../../fragments/invoices/invoice-values';
 import { ApiError } from '../../helpers/api-error';
+import { formatDate } from '../../helpers/date';
+import { formatMoney } from '../../helpers/money';
 import { t } from '../../i18n/t';
-import { refreshPendingExpenses, uploadExpenseFile, usePendingExpenses } from '../../services/expenses';
+import { refreshPendingExpenses, uploadExpenseFile, useConfirmedExpenses, usePendingExpenses, type ConfirmedExpense } from '../../services/expenses';
 
 interface ExpensesScreenProps {
   readonly companyId: string;
@@ -36,7 +41,7 @@ const carriesFiles = (event: DragEvent): boolean => event.dataTransfer?.types.in
 // file (with its reason in a notice) does not stop the others. A file the company already has an expense of opens that
 // expense and adds nothing. While a file is being scanned the list is read again every 2 seconds. The usual states of
 // a screen; 403 is only "Нямаш достъп до тази фирма". A block opens its expense in the drawer; the open expense is in
-// the address.
+// the address. Under the blocks, „Потвърдени“: the table of the confirmed expenses by months.
 export function ExpensesScreen({ companyId, expenseId, onOpen, onClose }: ExpensesScreenProps) {
   const cache = useQueryClient();
   const pending = usePendingExpenses(companyId);
@@ -159,9 +164,153 @@ export function ExpensesScreen({ companyId, expenseId, onOpen, onClose }: Expens
             )}
           </div>
           <p className="text-center text-xs text-muted-foreground max-md:hidden">{t('expenses.dropHint')}</p>
+          <ConfirmedExpenses companyId={companyId} expenseId={expenseId} onOpen={onOpen} />
         </>
       )}
       <ExpenseDrawer companyId={companyId} expenseId={expenseId} onClose={onClose} onOpen={onOpen} />
     </section>
+  );
+}
+
+// "2026-12" as „декември 2026“.
+function monthName(month: string): string {
+  return monthTitle(Number.parseInt(month.slice(0, 4), 10), Number.parseInt(month.slice(5, 7), 10));
+}
+
+const COLUMNS = 5;
+
+// „Потвърдени“: the table of the confirmed expenses of the company by months of the date of issue, the newest first,
+// as the register of the sales. In the head of a month stands the sum of what was confirmed in it, in euro; it comes
+// from the api, so it is right before all rows of the month are loaded. The older months load when the end of the
+// table comes near the screen. A row opens its expense in the drawer, only to be read. Where the table is narrow (a
+// phone) the date, the number and the status stand under the supplier.
+function ConfirmedExpenses({ companyId, expenseId, onOpen }: { readonly companyId: string; readonly expenseId: string | null; readonly onOpen: (expenseId: string) => void }) {
+  const table = useConfirmedExpenses(companyId);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = table;
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const mark = end.current;
+    if (mark === null || !hasNextPage) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) void fetchNextPage();
+      },
+      { rootMargin: '600px' },
+    );
+    observer.observe(mark);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const rows = table.data?.pages.flatMap((page) => page.items);
+  // Each page carries the months of its rows, each with the sum of the whole month, also of the rows not loaded yet.
+  const sums = new Map(table.data?.pages.flatMap((page) => page.months.map((month) => [month.month, month.confirmedEurCents] as const)));
+
+  let body;
+  if (rows === undefined) {
+    body = table.isError ? (
+      <PageState kind="error" title={table.error instanceof ApiError ? table.error.message : t('expenses.loadFailed')} onRetry={() => void table.refetch()} />
+    ) : (
+      <PageState kind="loading" />
+    );
+  } else if (rows.length === 0) {
+    body = <p className="rounded-3xl bg-card p-6 text-center text-sm text-muted-foreground">{t('expenses.confirmed.empty')}</p>;
+  } else {
+    body = (
+      <div className="overflow-hidden rounded-3xl bg-card">
+        <table aria-label={t('expenses.confirmed.title')} className="w-full text-sm">
+          <thead className="text-left text-xs text-muted-foreground">
+            <tr className="border-b">
+              <th scope="col" className="px-4 py-2.5 font-medium @max-2xl:hidden">
+                {t('expenses.column.number')}
+              </th>
+              <th scope="col" className="py-2.5 pr-3 font-medium @max-2xl:hidden">
+                {t('expenses.column.date')}
+              </th>
+              <th scope="col" className="py-2.5 pr-3 font-medium @max-2xl:pl-3">
+                {t('expenses.column.supplier')}
+              </th>
+              <th scope="col" className="py-2.5 pr-3 font-medium @max-2xl:hidden">
+                {t('expenses.column.status')}
+              </th>
+              <th scope="col" className="py-2.5 pr-3 text-right font-medium @2xl:pr-4">
+                {t('expenses.column.total')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, at) => {
+              const month = row.issueDate.slice(0, 7);
+              return (
+                <Fragment key={row.id}>
+                  {month !== rows[at - 1]?.issueDate.slice(0, 7) && (
+                    <tr className="bg-secondary">
+                      <th scope="rowgroup" colSpan={COLUMNS} className="px-3 py-1.5 text-xs font-semibold text-muted-foreground @2xl:px-4">
+                        <span className="flex flex-wrap justify-between gap-x-3">
+                          <span className="tracking-label uppercase">{monthName(month)}</span>
+                          <span className="tabular-nums">{t('expenses.confirmed.monthSum', { sum: formatMoney(sums.get(month) ?? 0, EURO) })}</span>
+                        </span>
+                      </th>
+                    </tr>
+                  )}
+                  <ConfirmedRow row={row} active={row.id === expenseId} onOpen={() => onOpen(row.id)} />
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  return (
+    <div className="@container flex min-w-0 flex-col gap-3">
+      <h2 className="font-display text-xl font-bold">{t('expenses.confirmed.title')}</h2>
+      {body}
+      <div ref={end} aria-hidden="true" />
+    </div>
+  );
+}
+
+// A confirmed expense of the table: a click or Enter opens it. The sum is in the currency of the document, of a credit
+// note with a minus.
+function ConfirmedRow({ row, active, onOpen }: { readonly row: ConfirmedExpense; readonly active: boolean; readonly onOpen: () => void }) {
+  const mark = salesKindMark(row.kind);
+  const badge = <StatusBadge tone="success" label={t('expenses.status.confirmed')} />;
+  const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
+    if (event.key !== 'Enter' || event.target !== event.currentTarget) return;
+    event.preventDefault();
+    onOpen();
+  };
+  return (
+    <tr
+      tabIndex={0}
+      aria-current={active ? 'true' : undefined}
+      className={cn(
+        'cursor-pointer border-b outline-none last:border-0 hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+        active && 'bg-primary-soft hover:bg-primary-soft',
+      )}
+      onClick={onOpen}
+      onKeyDown={onKeyDown}
+    >
+      <td className="max-w-40 px-4 py-2.5 tabular-nums @max-2xl:hidden">
+        <span className="block truncate">
+          {row.number}
+          {mark !== null && <span className="ml-1.5 text-xs text-muted-foreground">{mark}</span>}
+        </span>
+      </td>
+      <td className="py-2.5 pr-3 whitespace-nowrap tabular-nums @max-2xl:hidden">{formatDate(row.issueDate)}</td>
+      <td className="max-w-0 py-2.5 pr-3 font-medium @max-2xl:w-full @max-2xl:pl-3 @2xl:max-w-56">
+        <span className="block truncate">{row.supplierName}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-normal text-muted-foreground @2xl:hidden">
+          <span className="min-w-0 wrap-break-word">
+            {t('expenses.dateAndNumber', { date: formatDate(row.issueDate), number: row.number })}
+            {mark !== null && ` · ${mark}`}
+          </span>
+          {badge}
+        </span>
+      </td>
+      <td className="py-2.5 pr-3 @max-2xl:hidden">{badge}</td>
+      <td className="py-2.5 pr-3 text-right font-semibold whitespace-nowrap tabular-nums @2xl:pr-4">{formatMoney(row.grossCents, row.currency)}</td>
+    </tr>
   );
 }

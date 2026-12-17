@@ -5,6 +5,7 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { GetExpense200Euro } from './getExpense200Euro.ts';
 import type { GetExpense200Kind } from './getExpense200Kind.ts';
 import type { GetExpense200LinesItem } from './getExpense200LinesItem.ts';
 import type { GetExpense200PagesItem } from './getExpense200PagesItem.ts';
@@ -46,4 +47,5 @@ export type GetExpense200 = {
   pages: GetExpense200PagesItem[];
   problems: GetExpense200ProblemsItem[];
   supplierCheck: GetExpense200SupplierCheck;
+  euro: GetExpense200Euro;
 };

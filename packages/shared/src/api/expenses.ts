@@ -1,6 +1,18 @@
 import { z } from 'zod';
 import { COUNTRY_CODE } from './countries.ts';
-import { companyParamsSchema, centsSchema, currencySchema, localDateSchema, momentSchema, tooLongMessage, uuidSchema, versionSchema } from './primitives.ts';
+import {
+  companyParamsSchema,
+  centsSchema,
+  currencySchema,
+  listQuerySchema,
+  localDateSchema,
+  momentSchema,
+  nextCursorSchema,
+  periodSchema,
+  tooLongMessage,
+  uuidSchema,
+  versionSchema,
+} from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 
 // The expenses of a company (GLOSSARY „Разход“): an uploaded file becomes an expense, the scan fills it, a person
@@ -210,6 +222,16 @@ export const expenseSupplierCheckSchema = z.object({
   counterpartyId: uuidSchema.nullable(),
 });
 
+// The sum of an expense in another currency in euro, known before the confirmation: by the rate of the ECB (units of
+// the currency for one euro, as published: "1.084200") for the date of the tax event, and without one for the date of
+// issue; `rateDate` is the day the rate is of. Null: the expense is in euro, has no sums yet, or has no rate (then an
+// error says so).
+export const expenseEuroSchema = z.object({
+  grossEurCents: centsSchema,
+  rate: z.string().regex(/^\d+(\.\d+)?$/),
+  rateDate: localDateSchema,
+});
+
 export const expensePageSchema = z.object({ pageNumber: z.int().min(1), image: expensePageImageSchema });
 
 // An expense as its drawer shows it: the form, the pages of its file as images, and what is flagged, the errors first.
@@ -223,6 +245,7 @@ export const expenseSchema = expenseFieldsSchema.extend({
   pages: z.array(expensePageSchema),
   problems: z.array(expenseProblemSchema),
   supplierCheck: expenseSupplierCheckSchema.nullable(),
+  euro: expenseEuroSchema.nullable(),
 });
 export type Expense = z.infer<typeof expenseSchema>;
 
@@ -280,6 +303,71 @@ export const dismissExpenseProblem = {
   response: expenseSchema,
   status: 200,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'STORAGE_NOT_CONFIGURED'],
+} as const satisfies ApiRoute;
+
+// „Потвърди“: a person says the data is what the document prints, with the `version` the client read.
+export const confirmExpenseSchema = z.object({ version: versionSchema });
+export type ConfirmExpense = z.infer<typeof confirmExpenseSchema>;
+
+// The expense becomes „Потвърден“: it keeps the snapshot of its two sides as printed and its sums in euro with their
+// rate; a new supplier becomes a counterparty of the company, one the company has is linked. An error stops it (409
+// EXPENSE_HAS_ERRORS, the message names the first one); the warnings do not.
+export const confirmExpense = {
+  name: 'confirmExpense',
+  method: 'POST',
+  path: '/companies/{companyId}/expenses/{expenseId}/confirmation',
+  module: 'documents',
+  access: 'write',
+  idempotencyKey: false,
+  params: expenseParamsSchema,
+  body: confirmExpenseSchema,
+  response: expenseSchema,
+  status: 200,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'VERSION_CONFLICT', 'EXPENSE_NOT_AWAITING_CONFIRMATION', 'EXPENSE_HAS_ERRORS', 'STORAGE_NOT_CONFIGURED'],
+} as const satisfies ApiRoute;
+
+// --- The table „Потвърдени“ ----------------------------------------------------------------------------------------
+
+export const CONFIRMED_EXPENSES_PAGE_SIZE = 100;
+
+// A confirmed expense in the table. `grossCents` is the sum in the currency of the document as the row shows it: of a
+// credit note with a minus. The supplier is the one of the snapshot of the expense, as printed in the document.
+export const confirmedExpenseSchema = z.object({
+  id: uuidSchema,
+  kind: z.enum(EXPENSE_KINDS),
+  status: z.enum(['confirmed']),
+  number: z.string(),
+  issueDate: localDateSchema,
+  supplierName: z.string(),
+  currency: currencySchema,
+  grossCents: centsSchema,
+});
+export type ConfirmedExpense = z.infer<typeof confirmedExpenseSchema>;
+
+// A month of the table with the sum of what was confirmed in it, in euro, of the whole month and not of the rows read
+// so far: the invoices and the debit notes less the credit notes, an expense in another currency by its rate.
+export const confirmedExpensesMonthSchema = z.object({ month: periodSchema, confirmedEurCents: centsSchema });
+
+// A page of the table, from the newest date of issue down, 100 expenses a page. A row belongs to the month of its date
+// of issue; `months` are the months of the rows of this page.
+export const confirmedExpensesSchema = z.object({
+  items: z.array(confirmedExpenseSchema),
+  nextCursor: nextCursorSchema,
+  months: z.array(confirmedExpensesMonthSchema),
+});
+export type ConfirmedExpenses = z.infer<typeof confirmedExpensesSchema>;
+
+export const listConfirmedExpenses = {
+  name: 'listConfirmedExpenses',
+  method: 'GET',
+  path: '/companies/{companyId}/expenses',
+  module: 'documents',
+  access: 'read',
+  idempotencyKey: false,
+  params: companyParamsSchema,
+  query: listQuerySchema,
+  response: confirmedExpensesSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
 } as const satisfies ApiRoute;
 
 // „Сканирай наново“ on an expense that awaits a confirmation: it is being scanned again („Сканира се“), and the new

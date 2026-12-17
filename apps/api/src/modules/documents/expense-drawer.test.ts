@@ -14,7 +14,9 @@ import { AppError } from '../../common/errors/index.ts';
 import { Jobs } from '../../common/jobs/index.ts';
 import { type ViesAnswer, ViesClient } from '../../common/registry/index.ts';
 import { CompaniesService } from '../companies/index.ts';
+import { CounterpartiesService } from '../counterparties/index.ts';
 import { FilesService } from '../files/index.ts';
+import { FxService } from '../fx/index.ts';
 import { WorkspacesService } from '../workspaces/index.ts';
 import { DocumentsService } from './documents.service.ts';
 import { OffScanner } from './expense-scanner.ts';
@@ -160,7 +162,7 @@ describe.runIf(HAS_DATABASE)('the drawer of an expense', () => {
     await jobs.start();
     const files = new FilesService(db, clock, new MemoryStorage());
     vies = new FakeVies();
-    expenses = new ExpensesService(db, clock, jobs, files, new OffScanner(), vies);
+    expenses = new ExpensesService(db, clock, jobs, files, new OffScanner(), vies, new CounterpartiesService(db, clock, vies), new FxService(db, clock));
     documents = new DocumentsService(db, clock);
 
     const workspaces = new WorkspacesService(db, clock, 'http://localhost:5173');

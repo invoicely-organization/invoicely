@@ -1,6 +1,6 @@
 {
-  "id": "d5737572-e392-45e5-9cb3-891eae539bff",
-  "prevId": "c6e1fdaf-554e-495c-ae48-0916cd8a595c",
+  "id": "26b2cda9-903f-4cb4-950f-1193459deb18",
+  "prevId": "6c96c3c6-ce31-437e-8478-f0dd60a1c0d5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2341,6 +2341,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
+        },
+        "ever_confirmed": {
+          "name": "ever_confirmed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "issued_at": {
           "name": "issued_at",
