@@ -130,6 +130,8 @@ describe('a document in an answer', () => {
     lines: [],
     totals: { netCents: 0, vatCents: 0, grossCents: 0 },
     euro: null,
+    rateBasis: 'tax_event_date',
+    invoiceRate: null,
     vatBreakdown: [],
     warnings: [],
     vatChanges: [],
@@ -183,6 +185,15 @@ describe('a document in an answer', () => {
     expect(salesDocumentSchema.safeParse({ ...inDollars, euro: { ...euro, rateDate: '18.11.2026' } }).success).toBe(false);
   });
 
+  test('a note to an invoice in dollars says which rate it takes, and carries the rate of its invoice with its day', () => {
+    const note = { ...DOCUMENT, kind: 'credit_note', currency: 'USD', rateBasis: 'invoice', invoiceRate: { rate: '1.096800', rateDate: '2026-11-18' } };
+    expect(salesDocumentSchema.safeParse(note).success).toBe(true);
+    expect(salesDocumentSchema.safeParse({ ...note, rateBasis: 'tax_event_date' }).success).toBe(true);
+    expect(salesDocumentSchema.safeParse({ ...note, rateBasis: 'note_date' }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...note, rateBasis: undefined }).success).toBe(false);
+    expect(salesDocumentSchema.safeParse({ ...note, invoiceRate: { rate: '1.0968', rateDate: '2026-11-18' } }).success).toBe(false);
+  });
+
   test('the currency of a document is one of the supported ones: no lev', () => {
     expect(salesDocumentSchema.safeParse({ ...DOCUMENT, currency: 'BGN' }).success).toBe(false);
     expect(salesDocumentSchema.safeParse({ ...DOCUMENT, currency: 'usd' }).success).toBe(false);
@@ -228,6 +239,8 @@ describe('what a document is tied to', () => {
     lines: [],
     totals: { netCents: 5000, vatCents: 1000, grossCents: 6000 },
     euro: null,
+    rateBasis: 'tax_event_date',
+    invoiceRate: null,
     vatBreakdown: [],
     warnings: [],
     vatChanges: [],
@@ -322,6 +335,13 @@ describe('a draft is saved as it is', () => {
   test('a line is kept as a product at „Издай“ unless it says no', () => {
     expect(updateSalesDocumentSchema.parse(DRAFT).lines[0]?.saveAsProduct).toBe(true);
     expect(updateSalesDocumentSchema.parse({ ...DRAFT, lines: [{ ...LINE, saveAsProduct: false }] }).lines[0]?.saveAsProduct).toBe(false);
+  });
+
+  test('the rate of a note is the one of its invoice or the one for its own date; left out, the draft keeps the one it has', () => {
+    expect(updateSalesDocumentSchema.parse({ ...DRAFT, rateBasis: 'invoice' }).rateBasis).toBe('invoice');
+    expect(updateSalesDocumentSchema.parse({ ...DRAFT, rateBasis: 'tax_event_date' }).rateBasis).toBe('tax_event_date');
+    expect(updateSalesDocumentSchema.parse(DRAFT).rateBasis).toBeUndefined();
+    expect(updateSalesDocumentSchema.safeParse({ ...DRAFT, rateBasis: 'note_date' }).success).toBe(false);
   });
 
   test('the currency is the euro or one the ECB publishes a rate for; the lev is not among them', () => {

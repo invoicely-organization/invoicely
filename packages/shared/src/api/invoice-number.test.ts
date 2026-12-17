@@ -47,6 +47,8 @@ const DRAFT = {
   issuer: { name: 'Фючър Екс ЕООД', eik: null, vatNumber: null, address: null, country: null, iban: null, bankName: null },
   totals: { netCents: 0, vatCents: 0, grossCents: 0 },
   euro: null,
+  rateBasis: 'tax_event_date',
+  invoiceRate: null,
   vatBreakdown: [],
   warnings: [],
   vatChanges: [],

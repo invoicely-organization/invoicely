@@ -35,7 +35,8 @@ import type { ApiRoute } from './route.ts';
 // document the snapshots of the two sides and a PDF, and after that it is not changed. Every decision is the rule of
 // packages/domain (document, numbering, register); the web only shows what the api answers. The rows are `documents`
 // and `document_lines` of module documents. A document is in euro or in a currency the ECB publishes a rate for
-// (CURRENCIES); its sums are kept in its currency and in euro, by the rate for the date of its tax event (ADR-0006).
+// (CURRENCIES); its sums are kept in its currency and in euro, by the rate for the date of its tax event, a note by the
+// rate of its invoice (ADR-0006).
 
 export const SALES_DOCUMENT_NOT_FOUND_MESSAGE = 'Няма такъв документ';
 export const INVOICE_NOTE_MAX_LENGTH = 500;
