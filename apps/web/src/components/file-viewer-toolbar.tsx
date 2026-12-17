@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, type LucideIcon, MoveHorizontalIcon, RotateCwIcon, ZoomInIcon, ZoomOutIcon } from 'lucide-react';
 import { Button } from './button';
+import { cn } from './utils';
 import { t } from '../i18n/t';
 
 // The buttons of FileViewer. Every button has its text as its name for a screen reader; a button that cannot act
@@ -25,10 +26,10 @@ export interface FileViewerToolbarProps {
 // A button of the toolbar: its icon and its text. In a narrow panel (the strip of the picture on a phone) only the icon
 // is seen, and the text stays its name for a screen reader and its hint, so the toolbar is one row and the picture
 // keeps its height.
-function ToolButton({ icon: Icon, label, iconAfter = false, ...props }: { readonly icon: LucideIcon; readonly label: string; readonly iconAfter?: boolean } & Omit<ComponentProps<typeof Button>, 'children'>) {
+function ToolButton({ icon: Icon, label, iconAfter = false, className, ...props }: { readonly icon: LucideIcon; readonly label: string; readonly iconAfter?: boolean } & Omit<ComponentProps<typeof Button>, 'children'>) {
   const text = <span className="sr-only @2xl:not-sr-only">{label}</span>;
   return (
-    <Button type="button" variant="outline" size="sm" title={label} {...props}>
+    <Button type="button" variant="outline" size="sm" title={label} className={cn('px-2 @2xl:px-3.5', className)} {...props}>
       {iconAfter && text}
       <Icon aria-hidden="true" />
       {!iconAfter && text}
