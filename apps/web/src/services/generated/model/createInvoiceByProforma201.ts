@@ -11,12 +11,14 @@ import type { CreateInvoiceByProforma201Counterparty } from './createInvoiceByPr
 import type { CreateInvoiceByProforma201CounterpartyType } from './createInvoiceByProforma201CounterpartyType.ts';
 import type { CreateInvoiceByProforma201Currency } from './createInvoiceByProforma201Currency.ts';
 import type { CreateInvoiceByProforma201Euro } from './createInvoiceByProforma201Euro.ts';
+import type { CreateInvoiceByProforma201InvoiceRate } from './createInvoiceByProforma201InvoiceRate.ts';
 import type { CreateInvoiceByProforma201IssuedBy } from './createInvoiceByProforma201IssuedBy.ts';
 import type { CreateInvoiceByProforma201Issuer } from './createInvoiceByProforma201Issuer.ts';
 import type { CreateInvoiceByProforma201Kind } from './createInvoiceByProforma201Kind.ts';
 import type { CreateInvoiceByProforma201LinesItem } from './createInvoiceByProforma201LinesItem.ts';
 import type { CreateInvoiceByProforma201PaymentMethod } from './createInvoiceByProforma201PaymentMethod.ts';
 import type { CreateInvoiceByProforma201ProblemsItem } from './createInvoiceByProforma201ProblemsItem.ts';
+import type { CreateInvoiceByProforma201RateBasis } from './createInvoiceByProforma201RateBasis.ts';
 import type { CreateInvoiceByProforma201RelatedItem } from './createInvoiceByProforma201RelatedItem.ts';
 import type { CreateInvoiceByProforma201Replaces } from './createInvoiceByProforma201Replaces.ts';
 import type { CreateInvoiceByProforma201State } from './createInvoiceByProforma201State.ts';
@@ -69,6 +71,8 @@ export type CreateInvoiceByProforma201 = {
   lines: CreateInvoiceByProforma201LinesItem[];
   totals: CreateInvoiceByProforma201Totals;
   euro: CreateInvoiceByProforma201Euro;
+  rateBasis: CreateInvoiceByProforma201RateBasis;
+  invoiceRate: CreateInvoiceByProforma201InvoiceRate;
   vatBreakdown: CreateInvoiceByProforma201VatBreakdownItem[];
   warnings: CreateInvoiceByProforma201WarningsItem[];
   vatChanges: CreateInvoiceByProforma201VatChangesItem[];

@@ -1,5 +1,6 @@
-import type { Currency, UnitCode } from '@invoicely/shared';
+import type { Currency, RateBasis, UnitCode } from '@invoicely/shared';
 import type { StatusTone } from '../../components/status-badge';
+import { formatDate } from '../../helpers/date';
 import { unitPriceWithCents } from '../../helpers/money';
 import { t, type TextKey } from '../../i18n/t';
 import type { CounterpartyType } from '../../services/counterparties';
@@ -38,6 +39,8 @@ export interface DraftValues {
   readonly orderReference: string;
   /** Of a note: why it is issued. */
   readonly reason: string;
+  /** Of a note to an invoice in another currency: the rate of its invoice, or the one for the date of the note. */
+  readonly rateBasis: RateBasis;
   readonly lines: readonly DraftLineValues[];
 }
 
@@ -64,6 +67,7 @@ export function valuesOf(document: SalesDocument): DraftValues {
     paymentMethod: document.paymentMethod,
     orderReference: document.orderReference ?? '',
     reason: document.reason ?? '',
+    rateBasis: document.rateBasis,
     lines: document.lines.map((line) => ({
       key: nextKey(),
       productId: line.productId,
@@ -101,6 +105,7 @@ export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumbe
     bankAccountId: saved.bankAccountId,
     note: saved.note,
     reason: reason === '' ? null : reason,
+    rateBasis: values.rateBasis,
     lines: values.lines.map((line) => ({
       productId: line.productId,
       description: line.description,
@@ -219,6 +224,25 @@ export function totalsRowsOf(sums: SalesSums): readonly TotalsRow[] {
 export function formatFxRate(rate: string): string {
   // The zeros after the last digit of the fraction go; a rate always comes with its six decimals.
   return rate.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ',');
+}
+
+/** A choice of „Курс“ of a note. */
+export interface RateChoice {
+  readonly value: RateBasis;
+  readonly label: string;
+}
+
+/**
+ * What „Курс“ offers in the form of a note to an invoice in another currency: the rate its invoice was issued with,
+ * named with its day, and the one for the date of the note. Null for every other document: it has no such choice.
+ */
+export function rateChoicesOf(document: Pick<SalesDocument, 'invoiceRate'>): readonly RateChoice[] | null {
+  const { invoiceRate } = document;
+  if (invoiceRate === null) return null;
+  return [
+    { value: 'invoice', label: t('invoices.rate.invoice', { rate: formatFxRate(invoiceRate.rate), date: formatDate(invoiceRate.rateDate) }) },
+    { value: 'tax_event_date', label: t('invoices.rate.noteDate') },
+  ];
 }
 
 /** The grounds the document carries no VAT by, each once, in the order of its treatments. */

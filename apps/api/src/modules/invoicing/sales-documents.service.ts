@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type DocumentAction, type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, decide, replacementRefusal } from '@invoicely/domain/document';
+import { type DocumentAction, type DocumentRate, type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, decide, replacementRefusal } from '@invoicely/domain/document';
 import { SEQUENCE_DOCUMENT_KINDS, fillsGap, sequenceOf, startsSequence, voidNumber } from '@invoicely/domain/numbering';
 import { type SheetLink, documentSheet, protocolRefusal, voidedNumberSheet, voidingProtocol } from '@invoicely/domain/sheet';
 import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
@@ -170,6 +170,7 @@ function documentOf(document: IssuedDocument): SnapshotDocument {
     status: statusOf(document.status),
     fillsGap: fillsGapOf(document),
     reason: document.reason,
+    rateBasis: document.rateBasis,
     correctsDocumentId: document.correctsDocumentId,
     basedOnDocumentId: document.basedOnDocumentId,
     replacesDocumentId: document.replacesDocumentId,
@@ -195,6 +196,12 @@ function documentOf(document: IssuedDocument): SnapshotDocument {
   };
 }
 
+// The rate a document keeps, as the rule reads it; null for a document in euro and for a draft without a rate yet.
+function keptRateOf(document: Pick<IssuedDocument, 'fxRate' | 'fxRateDate' | 'fxRateSource'>): DocumentRate | null {
+  const { fxRate, fxRateDate, fxRateSource } = document;
+  return fxRate === null || fxRateDate === null || fxRateSource === null ? null : { rate: fxRate, date: fxRateDate, source: fxRateSource };
+}
+
 // The sums in euro of a document in another currency as an answer carries them; null for a document in euro and while
 // there is no rate.
 function euroOf(
@@ -210,7 +217,8 @@ function euroOf(
 // „Издай“ or „Изтрий“, its payment, its sheet and its PDF, „Анулирай“ and the protocol of it, the drafts made from it and „Анулирай номера“. Every decision is a rule of packages/domain (document,
 // register, numbering): here the snapshot the rule looks at is read, the rule is asked and its answer is written,
 // through IssuedDocumentsService and DocumentsService (ADR-0004). The rate of a document in another currency is the
-// one module fx gives for its currency and the date of its tax event, whatever its kind. The audit trail of every change is written by the
+// one module fx gives for its currency and the date of its tax event; a note takes the one its invoice keeps, unless
+// the person chose the one for the date of the note (ADR-0006). The audit trail of every change is written by the
 // triggers of the tables.
 @Injectable()
 export class SalesDocumentsService {
@@ -320,6 +328,7 @@ export class SalesDocumentsService {
       const fields = {
         number: input.number,
         reason: input.reason,
+        rateBasis: input.rateBasis ?? locked.rateBasis,
         counterpartyId: input.counterpartyId,
         issueDate: input.issueDate,
         taxEventDate: input.taxEventDate,
@@ -708,7 +717,8 @@ export class SalesDocumentsService {
   // company not registered for VAT that day has only the one for it), the numbers of its sequence next to `around`
   // (all of them, and the issued ones: the date of a draft is not a fact yet), the invoice it is a note to, the notes
   // to it, the rate of its currency for the date of the tax event (module fx: the last one the ECB published on that
-  // date or before it) and today's day in Sofia. A change asks with the date, the currency, the bank account and the
+  // date or before it), the rate its invoice keeps (of a note; of an issued invoice, to which a note is made, its own)
+  // and today's day in Sofia. A change asks with the date, the currency, the bank account and the
   // number it sends. A draft made from the document (`newDraft`) asks with the kind and the day of the new draft: the
   // sequence is the one the new draft joins, with the document itself in it, and the rate is the one of the currency of
   // the document for that day.
@@ -747,6 +757,7 @@ export class SalesDocumentsService {
       treatments,
       sequence: [...all, ...issued.filter((one) => !all.some((other) => other.number === one.number))],
       rate: await this.rates.rateOn(tx, currency, taxEventDate),
+      invoiceRate: document === null ? null : document.kind === 'invoice' ? (document.issuedAt === null ? null : keptRateOf(document)) : corrected[0] === undefined ? null : keptRateOf(corrected[0]),
       corrected: corrected[0] === undefined ? null : linked(corrected[0]),
       notes: pointing.filter((other) => other.relation === 'corrects').map(linked),
       replacements: pointing.filter((other) => other.relation === 'replaces').map(linked),
@@ -831,6 +842,8 @@ export class SalesDocumentsService {
     };
     const related = await documentsQueries.documentsPointingTo(tx, document.id);
     const issuedByName = issuedByNameOf(document);
+    const invoice = pointedTo.find((one) => one.id === document.correctsDocumentId);
+    const invoiceRate = document.currency === EURO || invoice === undefined ? null : keptRateOf(invoice);
     return {
       id: document.id,
       kind: document.kind,
@@ -883,6 +896,8 @@ export class SalesDocumentsService {
       })),
       totals: { netCents: document.netCents, vatCents: document.vatCents, grossCents: document.grossCents },
       euro,
+      rateBasis: document.rateBasis,
+      invoiceRate: invoiceRate === null ? null : { rate: invoiceRate.rate, rateDate: invoiceRate.date },
       vatBreakdown: await this.vatBreakdown(tx, document.vatTotals),
       warnings: [...(remaining?.ok === true ? remaining.warnings : []), ...warnings],
       vatChanges: [...vatChanges],

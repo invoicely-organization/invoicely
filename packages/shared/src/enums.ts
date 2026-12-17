@@ -67,6 +67,11 @@ export type SequenceKind = (typeof SEQUENCE_KINDS)[number];
 export const FX_RATE_SOURCES = ['ecb', 'bnb', 'fixed', 'manual'] as const;
 export type FxRateSource = (typeof FX_RATE_SOURCES)[number];
 
+// Which rate turns the sums of a document in another currency into euro: the last one the ECB published on the date of
+// its tax event or before it, or, for a note only, the rate its invoice was issued with (ADR-0006).
+export const RATE_BASES = ['tax_event_date', 'invoice'] as const;
+export type RateBasis = (typeof RATE_BASES)[number];
+
 // The currencies of a document: the euro and the currencies the ECB publishes a reference rate for. No lev.
 export const CURRENCIES = [
   'EUR',

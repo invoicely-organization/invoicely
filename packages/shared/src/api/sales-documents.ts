@@ -4,6 +4,7 @@ import {
   DOCUMENT_KINDS,
   ISSUED_DOCUMENT_STATUSES,
   PAYMENT_METHODS,
+  RATE_BASES,
   SALES_DOCUMENT_KIND_FILTERS,
   SALES_DOCUMENT_STATES,
   SALES_DOCUMENT_STATE_FILTERS,
@@ -181,6 +182,10 @@ export const updateSalesDocumentSchema = z.object({
   note: z.string().max(INVOICE_NOTE_MAX_LENGTH, INVOICE_NOTE_TOO_LONG_MESSAGE).nullable(),
   // Of a note: why it is issued; a note is not issued without it. An invoice and a proforma keep none.
   reason: z.string().max(DOCUMENT_REASON_MAX_LENGTH, NOTE_REASON_TOO_LONG_MESSAGE).nullable().default(null),
+  // Of a note to an invoice in another currency: which rate turns its sums into euro, the one of its invoice or the
+  // one for the date of its own tax event („за датата на известието“). Left out keeps the one the draft has. Every
+  // other document is by the date of its tax event, whatever is sent.
+  rateBasis: z.enum(RATE_BASES).optional(),
   lines: z.array(salesDocumentLineInputSchema).max(MAX_DOCUMENT_LINES),
   // The number of the draft (ADR-0001). Null or left out keeps it. Whether another number may be taken is the rule of
   // packages/domain (numbering): one that is not ten digits, is of another document or is out of the order of the
@@ -227,9 +232,14 @@ export type InvoiceVatRow = z.infer<typeof invoiceVatRowSchema>;
 // The sums of a document in another currency in euro, by the last rate the ECB published on the date of the tax event
 // or before it (ЗДДС чл. 26, ал. 6): `rate` is units of the currency for one euro, `rateDate` the day it is of. The
 // base and the VAT of each VAT treatment are turned into euro by themselves, and these are their sums. An issued
-// document keeps the rate it was issued with; a draft shows the rate of the moment of the answer.
+// document keeps the rate it was issued with; a draft shows the rate of the moment of the answer. A note takes the
+// rate its invoice was issued with, unless the person chose the one for the date of the note (`rateBasis`).
 export const salesDocumentEuroSchema = totalsSchema.extend({ rate: fxRateSchema, rateDate: localDateSchema });
 export type SalesDocumentEuro = z.infer<typeof salesDocumentEuroSchema>;
+
+// A rate and the day it is of.
+export const salesDocumentRateSchema = z.object({ rate: fxRateSchema, rateDate: localDateSchema });
+export type SalesDocumentRate = z.infer<typeof salesDocumentRateSchema>;
 
 // What the user is told and may still go on: the invoice is issued late; the number just sent for the draft fills a
 // gap of the sequence and waits to be confirmed (only in the answer of the change that sent it without `fillGap`).
@@ -339,6 +349,12 @@ export const salesDocumentSchema = z.object({
   totals: totalsSchema,
   // Null for a document in euro, and for a draft in another currency while there is no rate for its tax event.
   euro: salesDocumentEuroSchema.nullable(),
+  // Which rate the sums in euro are made with: the one for the date of the tax event, or, of a note, the one of its
+  // invoice. A note starts with `invoice`; every other document is `tax_event_date`.
+  rateBasis: z.enum(RATE_BASES),
+  // Of a note to an invoice in another currency: the rate its invoice was issued with, which the form offers. Null for
+  // every other document.
+  invoiceRate: salesDocumentRateSchema.nullable(),
   vatBreakdown: z.array(invoiceVatRowSchema),
   warnings: z.array(invoiceWarningSchema),
   // Only in the answer of a change of a draft that gave it another counterparty: the written lines whose VAT moved

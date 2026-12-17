@@ -11,12 +11,14 @@ import type { VoidSalesNumber201Counterparty } from './voidSalesNumber201Counter
 import type { VoidSalesNumber201CounterpartyType } from './voidSalesNumber201CounterpartyType.ts';
 import type { VoidSalesNumber201Currency } from './voidSalesNumber201Currency.ts';
 import type { VoidSalesNumber201Euro } from './voidSalesNumber201Euro.ts';
+import type { VoidSalesNumber201InvoiceRate } from './voidSalesNumber201InvoiceRate.ts';
 import type { VoidSalesNumber201IssuedBy } from './voidSalesNumber201IssuedBy.ts';
 import type { VoidSalesNumber201Issuer } from './voidSalesNumber201Issuer.ts';
 import type { VoidSalesNumber201Kind } from './voidSalesNumber201Kind.ts';
 import type { VoidSalesNumber201LinesItem } from './voidSalesNumber201LinesItem.ts';
 import type { VoidSalesNumber201PaymentMethod } from './voidSalesNumber201PaymentMethod.ts';
 import type { VoidSalesNumber201ProblemsItem } from './voidSalesNumber201ProblemsItem.ts';
+import type { VoidSalesNumber201RateBasis } from './voidSalesNumber201RateBasis.ts';
 import type { VoidSalesNumber201RelatedItem } from './voidSalesNumber201RelatedItem.ts';
 import type { VoidSalesNumber201Replaces } from './voidSalesNumber201Replaces.ts';
 import type { VoidSalesNumber201State } from './voidSalesNumber201State.ts';
@@ -69,6 +71,8 @@ export type VoidSalesNumber201 = {
   lines: VoidSalesNumber201LinesItem[];
   totals: VoidSalesNumber201Totals;
   euro: VoidSalesNumber201Euro;
+  rateBasis: VoidSalesNumber201RateBasis;
+  invoiceRate: VoidSalesNumber201InvoiceRate;
   vatBreakdown: VoidSalesNumber201VatBreakdownItem[];
   warnings: VoidSalesNumber201WarningsItem[];
   vatChanges: VoidSalesNumber201VatChangesItem[];

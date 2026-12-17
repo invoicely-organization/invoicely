@@ -11,12 +11,14 @@ import type { CreateReplacementDocument201Counterparty } from './createReplaceme
 import type { CreateReplacementDocument201CounterpartyType } from './createReplacementDocument201CounterpartyType.ts';
 import type { CreateReplacementDocument201Currency } from './createReplacementDocument201Currency.ts';
 import type { CreateReplacementDocument201Euro } from './createReplacementDocument201Euro.ts';
+import type { CreateReplacementDocument201InvoiceRate } from './createReplacementDocument201InvoiceRate.ts';
 import type { CreateReplacementDocument201IssuedBy } from './createReplacementDocument201IssuedBy.ts';
 import type { CreateReplacementDocument201Issuer } from './createReplacementDocument201Issuer.ts';
 import type { CreateReplacementDocument201Kind } from './createReplacementDocument201Kind.ts';
 import type { CreateReplacementDocument201LinesItem } from './createReplacementDocument201LinesItem.ts';
 import type { CreateReplacementDocument201PaymentMethod } from './createReplacementDocument201PaymentMethod.ts';
 import type { CreateReplacementDocument201ProblemsItem } from './createReplacementDocument201ProblemsItem.ts';
+import type { CreateReplacementDocument201RateBasis } from './createReplacementDocument201RateBasis.ts';
 import type { CreateReplacementDocument201RelatedItem } from './createReplacementDocument201RelatedItem.ts';
 import type { CreateReplacementDocument201Replaces } from './createReplacementDocument201Replaces.ts';
 import type { CreateReplacementDocument201State } from './createReplacementDocument201State.ts';
@@ -69,6 +71,8 @@ export type CreateReplacementDocument201 = {
   lines: CreateReplacementDocument201LinesItem[];
   totals: CreateReplacementDocument201Totals;
   euro: CreateReplacementDocument201Euro;
+  rateBasis: CreateReplacementDocument201RateBasis;
+  invoiceRate: CreateReplacementDocument201InvoiceRate;
   vatBreakdown: CreateReplacementDocument201VatBreakdownItem[];
   warnings: CreateReplacementDocument201WarningsItem[];
   vatChanges: CreateReplacementDocument201VatChangesItem[];

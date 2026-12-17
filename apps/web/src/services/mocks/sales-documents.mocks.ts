@@ -109,8 +109,8 @@ function problemsOf(fields: Fields): SalesDocumentProblem[] {
   return problems;
 }
 
-// What a draft is and what it points to; a change keeps them.
-type Made = Pick<SalesDocument, 'kind' | 'corrects' | 'basedOn' | 'replaces'>;
+// What a draft is and what it points to; a change keeps them, and the rate a note takes unless it sends another.
+type Made = Pick<SalesDocument, 'kind' | 'corrects' | 'basedOn' | 'replaces'> & Partial<Pick<SalesDocument, 'rateBasis'>>;
 const INVOICE: Made = { kind: 'invoice', corrects: null, basedOn: null, replaces: null };
 const isNote = (kind: SalesDocument['kind']): boolean => kind === 'credit_note' || kind === 'debit_note';
 const sameSequence = (a: SalesDocument['kind'], b: SalesDocument['kind']): boolean => (a === 'proforma') === (b === 'proforma');
@@ -146,6 +146,11 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
   const days = Math.round((Date.parse(fields.issueDate) - Date.parse(fields.taxEventDate)) / DAY_MS);
   const problems = problemsOf(fields);
   if (isNote(made.kind) && (fields.reason ?? '').trim() === '') problems.push({ field: 'reason', text: 'Напиши основанието за известието.' });
+  // A note takes the rate of its invoice (the made-up one, of the day of the invoice) unless the one for its own date
+  // is chosen.
+  const rateBasis = isNote(made.kind) ? (fields.rateBasis ?? made.rateBasis ?? 'invoice') : 'tax_event_date';
+  const invoiceRate = isNote(made.kind) && made.corrects !== null && fields.currency !== EURO ? { rate: MOCK_RATE, rateDate: made.corrects.issueDate } : null;
+  const rateDate = rateBasis === 'invoice' && invoiceRate !== null ? invoiceRate.rateDate : fields.taxEventDate;
   return {
     id,
     ...made,
@@ -179,7 +184,9 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
     euro:
       fields.currency === EURO
         ? null
-        : { rate: MOCK_RATE, rateDate: fields.taxEventDate, netCents: inEuro(netCents), vatCents: inEuro(vatCents), grossCents: inEuro(netCents) + inEuro(vatCents) },
+        : { rate: MOCK_RATE, rateDate, netCents: inEuro(netCents), vatCents: inEuro(vatCents), grossCents: inEuro(netCents) + inEuro(vatCents) },
+    rateBasis,
+    invoiceRate,
     vatBreakdown: first === undefined ? [] : [{ vatTreatmentId: first.vatTreatmentId, title: '20%', vatRateBp: RATE_BP, legalBasis: null, netCents, vatCents }],
     warnings: days > LATE_AFTER_DAYS ? [{ code: 'LATE_INVOICE', message: lateInvoiceMessage(days) }] : [],
     // The mock knows one kind of counterparty and one treatment: no VAT moves.

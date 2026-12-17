@@ -11,12 +11,14 @@ import type { CreateSalesDocument201Counterparty } from './createSalesDocument20
 import type { CreateSalesDocument201CounterpartyType } from './createSalesDocument201CounterpartyType.ts';
 import type { CreateSalesDocument201Currency } from './createSalesDocument201Currency.ts';
 import type { CreateSalesDocument201Euro } from './createSalesDocument201Euro.ts';
+import type { CreateSalesDocument201InvoiceRate } from './createSalesDocument201InvoiceRate.ts';
 import type { CreateSalesDocument201IssuedBy } from './createSalesDocument201IssuedBy.ts';
 import type { CreateSalesDocument201Issuer } from './createSalesDocument201Issuer.ts';
 import type { CreateSalesDocument201Kind } from './createSalesDocument201Kind.ts';
 import type { CreateSalesDocument201LinesItem } from './createSalesDocument201LinesItem.ts';
 import type { CreateSalesDocument201PaymentMethod } from './createSalesDocument201PaymentMethod.ts';
 import type { CreateSalesDocument201ProblemsItem } from './createSalesDocument201ProblemsItem.ts';
+import type { CreateSalesDocument201RateBasis } from './createSalesDocument201RateBasis.ts';
 import type { CreateSalesDocument201RelatedItem } from './createSalesDocument201RelatedItem.ts';
 import type { CreateSalesDocument201Replaces } from './createSalesDocument201Replaces.ts';
 import type { CreateSalesDocument201State } from './createSalesDocument201State.ts';
@@ -69,6 +71,8 @@ export type CreateSalesDocument201 = {
   lines: CreateSalesDocument201LinesItem[];
   totals: CreateSalesDocument201Totals;
   euro: CreateSalesDocument201Euro;
+  rateBasis: CreateSalesDocument201RateBasis;
+  invoiceRate: CreateSalesDocument201InvoiceRate;
   vatBreakdown: CreateSalesDocument201VatBreakdownItem[];
   warnings: CreateSalesDocument201WarningsItem[];
   vatChanges: CreateSalesDocument201VatChangesItem[];

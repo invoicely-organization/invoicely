@@ -24,7 +24,7 @@ import { ProductPicker } from '../products/product-picker';
 import { UnitSelect } from '../products/unit-select';
 import { DraftCounterparty } from './draft-counterparty';
 import { Totals, VatTreatmentSelect } from './invoice-fields';
-import { issuedToast, lineWithProduct, lineWithText, treatmentsFor, withCarried, type DraftLineValues } from './invoice-values';
+import { issuedToast, lineWithProduct, lineWithText, rateChoicesOf, treatmentsFor, withCarried, type DraftLineValues, type RateChoice } from './invoice-values';
 import { useDraft, type Draft } from './use-draft';
 
 interface DraftFormProps {
@@ -53,6 +53,8 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
   const offered = treatmentsFor(all, saved.counterpartyType);
   const startsWith = offered.find((treatment) => saved.counterpartyType !== null && treatment.startsFor.includes(saved.counterpartyType)) ?? offered[0];
   const newLineVat = values.lines[values.lines.length - 1]?.vatTreatmentId ?? startsWith?.id;
+  // A note to an invoice in another currency: the rate of its invoice, or the one for the date of the note.
+  const rateChoices = rateChoicesOf(saved);
 
   async function issue(): Promise<void> {
     setBusy('issue');
@@ -173,6 +175,11 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
           </Alert>
         ))}
 
+      {rateChoices !== null && (
+        <FormField name="rateBasis" label={t('invoices.field.rate')}>
+          <RateSelect choices={rateChoices} value={values.rateBasis} onChange={(rateBasis) => draft.change({ rateBasis })} />
+        </FormField>
+      )}
       <Totals document={saved} />
 
       {saved.problems.length > 0 && (
@@ -357,6 +364,40 @@ function Details({ draft }: { readonly draft: Draft }) {
         </div>
       </div>
     </div>
+  );
+}
+
+interface RateSelectProps {
+  readonly choices: readonly RateChoice[];
+  readonly value: RateChoice['value'];
+  readonly onChange: (value: RateChoice['value']) => void;
+  /** Given by FormField: the label points to the trigger, the error is tied to it. */
+  readonly id?: string | undefined;
+  readonly 'aria-invalid'?: boolean | undefined;
+  readonly 'aria-describedby'?: string | undefined;
+}
+
+// „Курс“ of a note to an invoice in another currency: the sums in euro under it follow the choice.
+function RateSelect({ choices, value, onChange, ...field }: RateSelectProps) {
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        const choice = choices.find((one) => one.value === next);
+        if (choice !== undefined) onChange(choice.value);
+      }}
+    >
+      <SelectTrigger {...field}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {choices.map((choice) => (
+          <SelectItem key={choice.value} value={choice.value}>
+            {choice.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 

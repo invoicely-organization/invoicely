@@ -11,12 +11,14 @@ import type { GetSalesDocument200Counterparty } from './getSalesDocument200Count
 import type { GetSalesDocument200CounterpartyType } from './getSalesDocument200CounterpartyType.ts';
 import type { GetSalesDocument200Currency } from './getSalesDocument200Currency.ts';
 import type { GetSalesDocument200Euro } from './getSalesDocument200Euro.ts';
+import type { GetSalesDocument200InvoiceRate } from './getSalesDocument200InvoiceRate.ts';
 import type { GetSalesDocument200IssuedBy } from './getSalesDocument200IssuedBy.ts';
 import type { GetSalesDocument200Issuer } from './getSalesDocument200Issuer.ts';
 import type { GetSalesDocument200Kind } from './getSalesDocument200Kind.ts';
 import type { GetSalesDocument200LinesItem } from './getSalesDocument200LinesItem.ts';
 import type { GetSalesDocument200PaymentMethod } from './getSalesDocument200PaymentMethod.ts';
 import type { GetSalesDocument200ProblemsItem } from './getSalesDocument200ProblemsItem.ts';
+import type { GetSalesDocument200RateBasis } from './getSalesDocument200RateBasis.ts';
 import type { GetSalesDocument200RelatedItem } from './getSalesDocument200RelatedItem.ts';
 import type { GetSalesDocument200Replaces } from './getSalesDocument200Replaces.ts';
 import type { GetSalesDocument200State } from './getSalesDocument200State.ts';
@@ -69,6 +71,8 @@ export type GetSalesDocument200 = {
   lines: GetSalesDocument200LinesItem[];
   totals: GetSalesDocument200Totals;
   euro: GetSalesDocument200Euro;
+  rateBasis: GetSalesDocument200RateBasis;
+  invoiceRate: GetSalesDocument200InvoiceRate;
   vatBreakdown: GetSalesDocument200VatBreakdownItem[];
   warnings: GetSalesDocument200WarningsItem[];
   vatChanges: GetSalesDocument200VatChangesItem[];

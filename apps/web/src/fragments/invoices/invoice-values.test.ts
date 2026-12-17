@@ -12,6 +12,7 @@ import {
   issuedToast,
   lineWithProduct,
   lineWithText,
+  rateChoicesOf,
   salesKindMark,
   salesStateBadge,
   shortNumber,
@@ -39,6 +40,8 @@ const DRAFT = {
   bankAccountId: 'account-1',
   note: null,
   reason: null,
+  rateBasis: 'tax_event_date',
+  invoiceRate: null,
   lines: [{ productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: TREATMENT, saveAsProduct: true, vatRateBp: 2000, netCents: 0 }],
   version: 1,
 } as unknown as SalesDocument;
@@ -65,9 +68,27 @@ describe('a draft in its form', () => {
       bankAccountId: 'account-1',
       note: null,
       reason: null,
+      rateBasis: 'tax_event_date',
       lines: [{ productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: TREATMENT, saveAsProduct: true }],
       version: 1,
     });
+  });
+
+  test('a note to an invoice in dollars opens with the rate of its invoice, and „за датата на известието“ is sent when chosen', () => {
+    const note = { ...DRAFT, kind: 'credit_note', currency: 'USD', rateBasis: 'invoice', invoiceRate: { rate: '1.096800', rateDate: '2026-11-18' } } as SalesDocument;
+    expect(valuesOf(note).rateBasis).toBe('invoice');
+    expect(changeOf(valuesOf(note), note, null).rateBasis).toBe('invoice');
+    expect(changeOf({ ...valuesOf(note), rateBasis: 'tax_event_date' }, note, null).rateBasis).toBe('tax_event_date');
+  });
+
+  test('the choice of the rate is offered only for a note to an invoice in another currency, and names the rate of the invoice and its day', () => {
+    const note = { ...DRAFT, kind: 'credit_note', currency: 'USD', rateBasis: 'invoice', invoiceRate: { rate: '1.096800', rateDate: '2026-11-18' } } as SalesDocument;
+    expect(rateChoicesOf(note)).toEqual([
+      { value: 'invoice', label: 'на фактурата (1,0968 от 18.11.2026)' },
+      { value: 'tax_event_date', label: 'за датата на известието' },
+    ]);
+    expect(rateChoicesOf(DRAFT)).toBeNull();
+    expect(rateChoicesOf({ ...DRAFT, currency: 'USD' } as SalesDocument)).toBeNull();
   });
 
   test('the currency chosen is sent: a draft changed to dollars sends USD, and one kept in dollars opens in them', () => {

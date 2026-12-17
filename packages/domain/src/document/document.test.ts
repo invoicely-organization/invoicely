@@ -92,6 +92,7 @@ const draft = (changes: Partial<SnapshotDocument> = {}): SnapshotDocument => ({
   bankAccountId: null,
   note: null,
   reason: null,
+  rateBasis: 'tax_event_date',
   correctsDocumentId: null,
   basedOnDocumentId: null,
   replacesDocumentId: null,
@@ -107,6 +108,7 @@ const snapshot = (changes: Partial<Snapshot> = {}): Snapshot => ({
   treatments: REGISTERED,
   sequence: SEQUENCE,
   rate: null,
+  invoiceRate: null,
   corrected: null,
   notes: [],
   replacements: [],
@@ -133,6 +135,7 @@ describe('a new draft', () => {
         bankAccountId: 'account',
         note: null,
         reason: null,
+        rateBasis: 'tax_event_date',
         correctsDocumentId: null,
         basedOnDocumentId: null,
         replacesDocumentId: null,
@@ -169,8 +172,8 @@ describe('a new draft', () => {
 
 // The draft of the snapshot as a change sends it, with some fields typed anew.
 const fieldsOf = (document: SnapshotDocument, changes: Partial<Omit<SnapshotDocument, 'number'>> & { readonly number?: string | null } = {}) => {
-  const { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, lines } = { ...document, ...changes };
-  return { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, lines };
+  const { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, rateBasis, lines } = { ...document, ...changes };
+  return { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, rateBasis, lines };
 };
 
 describe('a new proforma', () => {
@@ -614,6 +617,7 @@ describe('„КИ“ and „ДИ“: a note to an invoice', () => {
         bankAccountId: 'account',
         note: null,
         reason: null,
+        rateBasis: 'invoice',
         correctsDocumentId: 'invoice-101',
         basedOnDocumentId: null,
         replacesDocumentId: null,
@@ -836,21 +840,65 @@ describe('„Нов документ на негово място“', () => {
 });
 
 describe('a document made from one in another currency', () => {
-  // Invoice 104 to Acme Corp. in dollars, of 18.11.2026. A note to it made on 16.12.2026 has its own tax event, so its
-  // sums in euro are by the rate for that day (1.0733 on 15.12.2026, the last one published), not by the 1.0968 of the
-  // invoice. By hand: 2 800 / 1.0733 = 2 608,7767, 2 608,78 €.
+  // Invoice 104 to Acme Corp. in dollars, of 18.11.2026, issued with the 1.0968 the ECB published that day: 2 800 USD
+  // are 2 552,88 € (2 800 / 1.0968 = 2 552,8811). A note to it documents a change of the base of that supply, so it
+  // takes the rate of the invoice (ЗДДС чл. 115, ал. 1 and чл. 26, ал. 6), and a credit note for the whole sum gives
+  // back the euro of the invoice to the cent. The person may choose the rate for the date of the note instead: made on
+  // 16.12.2026 that is the 1.0733 of 15.12.2026, the last one published, and by hand 2 800 / 1.0733 = 2 608,7767,
+  // 2 608,78 €.
+  const USD_18_11: DocumentRate = { rate: '1.0968', date: '2026-11-18', source: 'ecb' };
   const USD_15_12: DocumentRate = { rate: '1.0733', date: '2026-12-15', source: 'ecb' };
   const work = line({ description: 'Integration work', quantity: '40', unitPrice: '70', vatTreatmentId: NON_EU_SERVICES.id });
   const INVOICE_104 = draft({ id: 'invoice-104', status: 'issued', number: '0000000104', counterpartyId: ACME.id, currency: 'USD', issueDate: '2026-11-18', taxEventDate: '2026-11-18', lines: [work] });
-  const from = (document: SnapshotDocument) => snapshot({ document, counterparty: ACME, rate: USD_15_12 });
+  const from = (document: SnapshotDocument) => snapshot({ document, counterparty: ACME, rate: USD_15_12, invoiceRate: USD_18_11 });
+  const TO_104 = { kind: 'invoice', status: 'issued', number: '0000000104' } as const;
+  const NOTE_111 = draft({ ...INVOICE_104, id: 'note', kind: 'credit_note', status: 'draft', number: '0000000111', issueDate: TODAY, taxEventDate: TODAY, reason: 'Отстъпка', rateBasis: 'invoice', correctsDocumentId: 'invoice-104' });
+  const ofNote = (document: SnapshotDocument = NOTE_111, changes: Partial<Snapshot> = {}) => snapshot({ document, counterparty: ACME, corrected: TO_104, rate: USD_15_12, invoiceRate: USD_18_11, ...changes });
 
-  test('a credit note to an invoice in dollars is in dollars, with its sums in euro by the rate of its own date', () => {
+  test('a credit note to an invoice in dollars is in dollars and starts with the rate of its invoice: for the whole sum its euro are the ones of the invoice', () => {
     const answer = decide(from(INVOICE_104), { type: 'note', kind: 'credit_note' });
     expect(answer).toMatchObject({
       ok: true,
-      draft: { kind: 'credit_note', currency: 'USD', taxEventDate: '2026-12-16' },
-      sums: { grossCents: 280_000, rate: USD_15_12, euro: { netEurCents: 260_878, vatEurCents: 0, grossEurCents: 260_878 } },
+      draft: { kind: 'credit_note', currency: 'USD', taxEventDate: '2026-12-16', rateBasis: 'invoice' },
+      sums: { grossCents: 280_000, rate: USD_18_11, euro: { netEurCents: 255_288, vatEurCents: 0, grossEurCents: 255_288 } },
     });
+  });
+
+  test('a debit note starts with the rate of its invoice too', () => {
+    expect(decide(from(INVOICE_104), { type: 'note', kind: 'debit_note' })).toMatchObject({ ok: true, draft: { kind: 'debit_note', rateBasis: 'invoice' }, sums: { rate: USD_18_11 } });
+  });
+
+  test('a note with the rate of its invoice is saved and issued with it, whatever its own date', () => {
+    const changed = decide(ofNote(), { type: 'change', fields: fieldsOf(NOTE_111, { reason: 'Върната стока' }), counterparty: ACME });
+    expect(changed).toMatchObject({ ok: true, draft: { rateBasis: 'invoice' }, sums: { rate: USD_18_11, euro: { grossEurCents: 255_288 } } });
+    expect(decide(ofNote(), { type: 'remaining' })).toMatchObject({ ok: true, problems: [], sums: { rate: USD_18_11, euro: { grossEurCents: 255_288 } } });
+    expect(decide(ofNote(), { type: 'issue' })).toMatchObject({ ok: true, sums: { rate: USD_18_11, euro: { netEurCents: 255_288, vatEurCents: 0, grossEurCents: 255_288 } } });
+  });
+
+  test('the choice „за датата на известието“ gives the rate of the ECB for the tax event of the note', () => {
+    const changed = decide(ofNote(), { type: 'change', fields: fieldsOf(NOTE_111, { rateBasis: 'tax_event_date' }), counterparty: ACME });
+    expect(changed).toMatchObject({ ok: true, draft: { rateBasis: 'tax_event_date' }, sums: { rate: USD_15_12, euro: { netEurCents: 260_878, vatEurCents: 0, grossEurCents: 260_878 } } });
+    const ownDate = ofNote({ ...NOTE_111, rateBasis: 'tax_event_date' });
+    expect(decide(ownDate, { type: 'issue' })).toMatchObject({ ok: true, sums: { rate: USD_15_12, euro: { grossEurCents: 260_878 } } });
+  });
+
+  test('with the rate of its invoice a note waits for no rate of its own date; with the one of its date it does', () => {
+    expect(decide(ofNote(NOTE_111, { rate: null }), { type: 'remaining' })).toMatchObject({ ok: true, problems: [] });
+    expect(decide(ofNote({ ...NOTE_111, rateBasis: 'tax_event_date' }, { rate: null }), { type: 'remaining' })).toMatchObject({
+      ok: true,
+      problems: [{ field: 'currency', text: 'Няма курс на ЕЦБ за USD към 16.12.2026. Опитай пак след малко.' }],
+    });
+  });
+
+  test('only a note takes the rate of an invoice: an invoice keeps the rate of its own date whatever a change sends', () => {
+    const invoice = draft({ ...INVOICE_104, status: 'draft' });
+    const answer = decide(snapshot({ document: invoice, counterparty: ACME, rate: USD_15_12, invoiceRate: USD_18_11 }), { type: 'change', fields: fieldsOf(invoice, { rateBasis: 'invoice' }), counterparty: ACME });
+    expect(answer).toMatchObject({ ok: true, draft: { rateBasis: 'tax_event_date' }, sums: { rate: USD_15_12 } });
+  });
+
+  test('a new note in the place of a void one starts with the rate of the invoice again', () => {
+    const answer = decide(ofNote({ ...NOTE_111, status: 'void', rateBasis: 'tax_event_date' }), { type: 'replacement' });
+    expect(answer).toMatchObject({ ok: true, draft: { kind: 'credit_note', rateBasis: 'invoice' }, sums: { rate: USD_18_11, euro: { grossEurCents: 255_288 } } });
   });
 
   test('a note keeps the currency of its invoice: another one is refused on its field', () => {
