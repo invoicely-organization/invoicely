@@ -666,12 +666,49 @@ describe('the result of a scan', () => {
     expect(dated('2026-12-10')?.fields.lines.map((line) => line.treatmentId)).toEqual(['t-9', 't-20']);
   });
 
-  test('a document in leva and in euro is in euro by the rule of the dual display: a note of the scan that says so is not left, another note on the currency is', () => {
-    const said = (note: string): Scanned<string> => ({ value: 'EUR', box: null, note });
-    const [dual] = scan([{ ...HOTEL_SCAN, currency: said('Сумите са отпечатани и в лева, и в евро; текстът казва, че основната валута е лев. По правилото за двойно обозначаване е EUR.') }]);
-    expect(dual?.scanNotes).toEqual([]);
-    const [unclear] = scan([{ ...HOTEL_SCAN, currency: said('Знакът на валутата е размазан') }]);
-    expect(unclear?.scanNotes).toEqual([{ field: 'currency', severity: 'warning', text: 'Знакът на валутата е размазан' }]);
+  // A document that prints its sums both in leva and in euro is in the currency it is in, the other being for information
+  // (Йоан, 18.12.2026: „записваме каквото си е валутата“).
+  const said = (value: string | null, note: string): Scanned<string> => ({ value, box: null, note });
+
+  test('a 2025 invoice in leva with euro for information is in BGN, with the leva as printed; the note that only says so is not left', () => {
+    // 465,87 лв. (238,20 € for information): the night 352,05 + 31,68 and the dinner 68,45 + 13,69.
+    const [leva] = scan([{
+      ...HOTEL_SCAN,
+      issueDate: read('2025-12-17'),
+      taxEventDate: read('2025-12-17'),
+      currency: said('BGN', 'Сумите са в лева, а сумите в евро са отпечатани за сведение.'),
+      rateLines: [
+        { treatment: read('expense_reduced_9'), netCents: read(35205), vatCents: read(3168) },
+        { treatment: read('expense_standard_20'), netCents: read(6845), vatCents: read(1369) },
+      ],
+      grossCents: read(46587),
+    }]);
+    expect([leva?.fields.currency, leva?.fields.grossCents]).toEqual(['BGN', 46587]);
+    expect(leva?.scanNotes).toEqual([]);
+    expect(leva === undefined ? [] : problemsOf(awaiting(leva))).toEqual([]);
+  });
+
+  test('a 2026 invoice in euro with leva for information is in EUR, with the euro as printed; the note that only says so is not left', () => {
+    const [euro] = scan([{ ...HOTEL_SCAN, currency: said('EUR', 'Сумите са в евро; левовете са за сведение по курс 1,95583.') }]);
+    expect([euro?.fields.currency, euro?.fields.grossCents]).toEqual(['EUR', 23820]);
+    expect(euro?.scanNotes).toEqual([]);
+  });
+
+  test('a document in leva and in euro whose own currency cannot be told: the currency stays empty, the note says why, and a person chooses', () => {
+    const [unclear] = scan([{ ...HOTEL_SCAN, currency: said(null, 'Сумите са отпечатани и в лева, и в евро, и не личи в коя валута е документът.') }]);
+    expect(unclear?.fields.currency).toBeNull();
+    expect(unclear === undefined ? [] : brief(awaiting(unclear))).toEqual([
+      ['error', 'currency', 'Валутата не е прочетена от документа. Избери я по снимката.'],
+      ['warning', 'currency', 'Сумите са отпечатани и в лева, и в евро, и не личи в коя валута е документът.'],
+    ]);
+    // A doubt between the two, with both to choose from, stays as well; so does any other note on the currency.
+    const [between] = scan([{ ...HOTEL_SCAN, currency: { ...said('EUR', 'Не личи дали сумите в лева или в евро са на документа.'), options: ['EUR', 'BGN'] } }]);
+    expect(between?.scanNotes).toEqual([{ field: 'currency', severity: 'warning', text: 'Не личи дали сумите в лева или в евро са на документа.', options: ['EUR', 'BGN'] }]);
+    // A doubt about leva or euro next to a currency read anyway is not dropped as if it added nothing.
+    const [doubted] = scan([{ ...HOTEL_SCAN, currency: said('BGN', 'Сумите в лева и в евро са еднакво отпечатани: документът е в лева или в евро.') }]);
+    expect(doubted?.scanNotes).toEqual([{ field: 'currency', severity: 'warning', text: 'Сумите в лева и в евро са еднакво отпечатани: документът е в лева или в евро.' }]);
+    const [smudged] = scan([{ ...HOTEL_SCAN, currency: said('EUR', 'Знакът на валутата е размазан') }]);
+    expect(smudged?.scanNotes).toEqual([{ field: 'currency', severity: 'warning', text: 'Знакът на валутата е размазан' }]);
   });
 
   test('the fuel whose number cannot be read: the field is empty with the note why, and the missing number stops the confirmation', () => {

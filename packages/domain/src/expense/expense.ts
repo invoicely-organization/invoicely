@@ -1037,10 +1037,12 @@ export interface ScanResultInput {
 
 const blank = (value: string | null): string | null => (value === null || value.trim() === '' ? null : value.trim());
 
-// A note that speaks of the sums both in leva and in euro: what the rule of the dual display already decides.
+// A note that speaks of the sums both in leva and in euro and voices no doubt. Next to a currency the scan read with
+// nothing to choose from (leva or euro) it only says that the other currency is printed for information: it adds
+// nothing. A note that doubts which of the two the document is in is kept.
 function isDualDisplayNote(note: string | null): boolean {
   const text = blank(note);
-  return text !== null && /лев|лв|BGN/i.test(text) && /евро|EUR|€/i.test(text);
+  return text !== null && /лев|лв|BGN/i.test(text) && /евро|EUR|€/i.test(text) && !/не личи|не е ясн|неясн|не се знае|може би|(^|\s)или\s|\?/i.test(text);
 }
 const compact = (value: string | null): string | null => (blank(value) === null ? null : (value ?? '').replace(/\s/g, '').toUpperCase());
 
@@ -1153,10 +1155,11 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, given: 
   // A document that is not an invoice or a note has no kind: it is only rejected.
   const kind = document.notInvoice === null ? document.kind.value : null;
   take('kind', document.kind, kind, kind);
-  // A document in leva and in euro is in euro (ADR-0006): that is the rule, not a doubt, so a note of the scan that
-  // only says it is not left.
+  // A document in leva and in euro is in the currency it is in, the other being for information (ADR-0006). A note of
+  // the scan that only says so, next to that currency read with nothing to choose from, is not left. A doubt is kept:
+  // the scan then leaves the currency empty or gives both to choose from, and the person chooses by the picture.
   const currencyChoices = choicesOf(document.currency, compact, (option) => /^[A-Z]{3}$/.test(option));
-  const dualDisplay = currency === EURO && new Set(currencyChoices.map((choice) => choice.value)).size < 2 && isDualDisplayNote(document.currency.note);
+  const dualDisplay = (currency === EURO || currency === LEV) && new Set(currencyChoices.map((choice) => choice.value)).size < 2 && isDualDisplayNote(document.currency.note);
   take('currency', dualDisplay ? { ...document.currency, note: null } : document.currency, currency, currencyRead, null, currencyChoices);
   const isNote = kind === 'credit_note' || kind === 'debit_note';
 
