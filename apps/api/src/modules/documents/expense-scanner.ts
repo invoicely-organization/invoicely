@@ -64,7 +64,8 @@ export const scannedDocumentSchema = z.object({
   issueDate: day,
   taxEventDate: day,
   dueDate: day,
-  supplier: z.object({ name: text, eik: text, vatNumber: text, country: text, address: text, iban: text }),
+  // `address`: as printed, on one line; then the same address in the parts a counterparty keeps it in.
+  supplier: z.object({ name: text, eik: text, vatNumber: text, country: text, address: text, street: text, streetNumber: text, city: text, postalCode: text, region: text, iban: text }),
   recipient: z.object({ name: text, eik: text, vatNumber: text }),
   currency: text,
   // One line for each rate or ground printed in the document: the base and the VAT, in cents of its currency.
@@ -103,7 +104,7 @@ export function unreadDocument(pages: readonly number[], note: string): ScannedD
     issueDate: UNREAD,
     taxEventDate: UNREAD,
     dueDate: UNREAD,
-    supplier: { name: UNREAD, eik: UNREAD, vatNumber: UNREAD, country: UNREAD, address: UNREAD, iban: UNREAD },
+    supplier: { name: UNREAD, eik: UNREAD, vatNumber: UNREAD, country: UNREAD, address: UNREAD, street: UNREAD, streetNumber: UNREAD, city: UNREAD, postalCode: UNREAD, region: UNREAD, iban: UNREAD },
     recipient: { name: UNREAD, eik: UNREAD, vatNumber: UNREAD },
     currency: UNREAD,
     rateLines: [],

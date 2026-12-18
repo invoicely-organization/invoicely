@@ -83,6 +83,12 @@ export interface ExpenseSupplier {
   readonly vatNumber: string | null;
   readonly country: string | null;
   readonly iban: string | null;
+  // The address as the person saw it in the form of the expense, in the parts a counterparty keeps it in.
+  readonly street: string | null;
+  readonly streetNumber: string | null;
+  readonly city: string | null;
+  readonly postalCode: string | null;
+  readonly region: string | null;
 }
 
 const EIK = /^\d{9}(\d{4})?$/;
@@ -92,7 +98,8 @@ const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 // The supplier of an expense as a counterparty. A document prints what it prints, so a number is taken only where a
 // counterparty of that kind keeps it and in the form its column takes: the ЕИК of a Bulgarian company, the VAT number
 // of a company of the EU, and the number of a company outside the EU as its registration number. A supplier without a
-// country is taken for a Bulgarian one, as a new counterparty is. What does not fit stays only in the expense.
+// country is taken for a Bulgarian one, as a new counterparty is. What does not fit stays only in the expense. The
+// address is the one of the form of the expense, part by part.
 function fieldsOfSupplier(s: ExpenseSupplier): repository.CounterpartyFields {
   const country = s.country ?? HOME_COUNTRY;
   const type = counterpartyTypeOf({ isPerson: false, country });
@@ -107,11 +114,13 @@ function fieldsOfSupplier(s: ExpenseSupplier): repository.CounterpartyFields {
     idType: counterpartyIdTypeOf({ type, vatNumber, registrationNumber }),
     registrationNumber,
     country,
-    street: null,
-    streetNumber: null,
-    city: null,
-    postalCode: null,
-    region: null,
+    // The address in the parts the form of the expense showed: the rule of the expense let no postal code through
+    // that a Bulgarian counterparty is not kept with.
+    street: s.street,
+    streetNumber: s.streetNumber,
+    city: s.city,
+    postalCode: s.postalCode,
+    region: s.region,
     isPerson: false,
     relatedPartyFrom: null,
     relatedPartyTo: null,

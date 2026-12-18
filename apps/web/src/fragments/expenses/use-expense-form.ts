@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { EIK_FIELDS } from '@invoicely/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../../components/toast';
 import { ApiError } from '../../helpers/api-error';
@@ -22,6 +23,14 @@ export function valuesOf(expense: Expense): ExpenseValues {
     supplierVatNumber: expense.supplierVatNumber,
     supplierCountry: expense.supplierCountry,
     supplierIban: expense.supplierIban,
+    supplierStreet: expense.supplierStreet,
+    supplierStreetNumber: expense.supplierStreetNumber,
+    supplierCity: expense.supplierCity,
+    supplierPostalCode: expense.supplierPostalCode,
+    supplierRegion: expense.supplierRegion,
+    recipientName: expense.recipientName,
+    recipientEik: expense.recipientEik,
+    recipientVatNumber: expense.recipientVatNumber,
     kind: expense.kind,
     number: expense.number,
     issueDate: expense.issueDate,
@@ -117,6 +126,14 @@ export function useExpenseForm(companyId: string, expense: Expense, onSaved: () 
     const answer = await saveExpense(companyId, expense.id, version.current, typed);
     sent.current = text;
     take(answer, false);
+    // An ЕИК the api filled or emptied (of a Bulgarian company it is the digits of its VAT number) is shown as the api
+    // keeps it, unless the person typed in that field meanwhile. Nothing else typed is replaced.
+    const filled: Partial<ExpenseValues> = {};
+    for (const field of EIK_FIELDS) if (answer[field] !== typed[field] && latest.current[field] === typed[field]) filled[field] = answer[field];
+    if (Object.keys(filled).length === 0 || !alive.current) return;
+    sent.current = JSON.stringify({ ...typed, ...filled });
+    latest.current = { ...latest.current, ...filled };
+    setValues(latest.current);
   };
 
   const sendNow = () => {

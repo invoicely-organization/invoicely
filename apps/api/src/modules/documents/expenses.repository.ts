@@ -1,3 +1,4 @@
+import { recipientOf } from '@invoicely/domain/expense';
 import type { ConfirmedSupplier, ExpenseEuro, ExpenseFields, RateLine, ExpenseParty, ExpenseSum, FieldSource, ScanNote, ScannedExpense, SupplierCheck } from '@invoicely/domain/expense';
 import type { ExpenseKind, ExpenseRejectReason, ExpenseStatus } from '@invoicely/shared';
 import type { AiCompanyTx, CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
@@ -31,27 +32,46 @@ export async function findExpenseOfFile(tx: CompanyTx, fileId: string): Promise<
 }
 
 // A new expense of an uploaded file, „Сканира се“: nothing of it is known but the file and the day it was received.
-// It has no sums (null, not 0,00), and its sums are the ones printed in the document, never worked out (ADR-0003).
+// It has no kind, no currency and no sums (null, not an invoice in euro of 0,00): none of them is guessed. Its sums are
+// the ones printed in the document, never worked out (ADR-0003).
 export async function insertScanningExpense(
   tx: CompanyTx,
   expense: { readonly id: string; readonly at: Date; readonly fileId: string; readonly receivedDate: string },
 ): Promise<void> {
   await tx.query(
     `insert into app.documents
-       (id, created_at, created_by, updated_at, company_id, direction, kind, status, source, totals_source, file_id,
+       (id, created_at, created_by, updated_at, company_id, direction, kind, currency, status, source, totals_source, file_id,
         received_date, net_cents, vat_cents, gross_cents)
-     values ($1, $2, $3, $2, $4, 'expense', 'invoice', 'scanning', 'upload', 'printed', $5, $6, null, null, null)`,
+     values ($1, $2, $3, $2, $4, 'expense', null, null, 'scanning', 'upload', 'printed', $5, $6, null, null, null)`,
     [expense.id, expense.at, tx.userId, tx.companyId, expense.fileId, expense.receivedDate],
   );
 }
 
-// A side of the document as printed in it: the supplier (`counterparty_snapshot`) and the recipient the scan read
-// (`issuer_snapshot`: the side of the own company). A counterparty of the company comes only at the confirmation.
+// A side of the document as printed in it: the supplier (`counterparty_snapshot`) and the recipient (`issuer_snapshot`:
+// the side of the own company), each as the scan read it or a person corrected it. The supplier has its address too:
+// on one line as printed (`address`, only a scan writes it), and in the parts a counterparty keeps it in. A
+// counterparty of the company comes only at the confirmation.
 export interface PrintedParty {
   readonly name?: string | null;
   readonly eik?: string | null;
   readonly vatNumber?: string | null;
   readonly country?: string | null;
+  readonly street?: string | null;
+  readonly streetNumber?: string | null;
+  readonly city?: string | null;
+  readonly postalCode?: string | null;
+  readonly region?: string | null;
+}
+
+// The supplier and the recipient of the form as the two snapshots keep them; no recipient at all: null.
+function printedSides(f: ExpenseFields): { readonly supplier: PrintedParty; readonly recipient: ExpenseParty | null } {
+  return {
+    supplier: {
+      name: f.supplierName, eik: f.supplierEik, vatNumber: f.supplierVatNumber, country: f.supplierCountry,
+      street: f.supplierStreet, streetNumber: f.supplierStreetNumber, city: f.supplierCity, postalCode: f.supplierPostalCode, region: f.supplierRegion,
+    },
+    recipient: recipientOf(f),
+  };
 }
 
 // An expense as it is kept, without its lines by rate.
@@ -61,7 +81,7 @@ export interface ExpenseRow {
   readonly status: ExpenseStatus;
   readonly uploadedAt: Date;
   readonly fileId: string;
-  readonly kind: ExpenseKind;
+  readonly kind: ExpenseKind | null;
   readonly supplier: PrintedParty | null;
   readonly supplierIban: string | null;
   readonly recipient: PrintedParty | null;
@@ -73,7 +93,7 @@ export interface ExpenseRow {
   readonly description: string | null;
   readonly correctedNumber: string | null;
   readonly correctedIssueDate: string | null;
-  readonly currency: string;
+  readonly currency: string | null;
   readonly grossCents: number | null;
   readonly scanNotes: readonly ScanNote[];
   readonly fieldSources: Readonly<Record<string, FieldSource>>;
@@ -182,14 +202,15 @@ export interface ExpenseChange {
 }
 
 // Writes the change when the version is still `version` and raises it by 1; false when it is another one. The supplier
-// is written into the snapshot of the counterparty as printed: what else the snapshot holds (the address the scan
-// read) stays.
+// is written into the snapshot of the counterparty as printed: what else the snapshot holds (the address on one line,
+// as the scan read it) stays. The recipient is written as the form has it.
 export async function updateExpense(tx: CompanyTx, id: string, version: number, change: ExpenseChange, at: Date): Promise<boolean> {
   const f = change.fields;
-  const supplier = { name: f.supplierName, eik: f.supplierEik, vatNumber: f.supplierVatNumber, country: f.supplierCountry };
+  const { supplier, recipient } = printedSides(f);
   const rows = await tx.query<{ id: string }>(
     `update app.documents
         set kind = $4, counterparty_snapshot = coalesce(counterparty_snapshot, '{}'::jsonb) || $5::jsonb, supplier_iban = $6,
+            issuer_snapshot = $24::jsonb,
             number = $7, issue_date = $8, tax_event_date = $9, received_date = $10, due_date = $11, description = $12,
             corrected_number = $13, corrected_issue_date = $14, currency = $15, gross_cents = $16, net_cents = $17,
             vat_cents = $18, scan_notes = $19::jsonb, field_sources = $20::jsonb, dismissed_problems = $21::jsonb,
@@ -201,6 +222,7 @@ export async function updateExpense(tx: CompanyTx, id: string, version: number, 
       tx.companyId, id, version, f.kind, JSON.stringify(supplier), f.supplierIban, f.number, f.issueDate, f.taxEventDate, f.receivedDate,
       f.dueDate, f.description, f.correctedNumber, f.correctedIssueDate, f.currency, f.grossCents, change.netCents, change.vatCents,
       JSON.stringify(change.scanNotes), JSON.stringify(change.fieldSources), JSON.stringify(change.dismissed), change.dropSupplierCheck, at,
+      recipient === null ? null : JSON.stringify(recipient),
     ],
   );
   return rows.length === 1;
@@ -291,9 +313,9 @@ export async function insertExpenseOfScan(
 ): Promise<void> {
   await tx.query(
     `insert into app.documents
-       (id, created_at, created_by, updated_at, company_id, direction, kind, status, source, totals_source, file_id,
+       (id, created_at, created_by, updated_at, company_id, direction, kind, currency, status, source, totals_source, file_id,
         received_date, net_cents, vat_cents, gross_cents)
-     values ($1, $2, $3, $2, $4, 'expense', 'invoice', 'scanning', 'upload', 'printed', $5, $6, null, null, null)`,
+     values ($1, $2, $3, $2, $4, 'expense', null, null, 'scanning', 'upload', 'printed', $5, $6, null, null, null)`,
     [expense.id, expense.at, expense.createdBy, tx.companyId, expense.fileId, expense.receivedDate],
   );
 }
@@ -303,7 +325,8 @@ export async function insertExpenseOfScan(
 // of the values before: they go.
 export async function writeScan(tx: AiCompanyTx, id: string, scanned: ScannedExpense & { readonly netCents: number | null; readonly vatCents: number | null }, at: Date): Promise<void> {
   const f = scanned.fields;
-  const supplier = { name: f.supplierName, eik: f.supplierEik, vatNumber: f.supplierVatNumber, country: f.supplierCountry, address: scanned.supplierAddress };
+  const sides = printedSides(f);
+  const supplier = { ...sides.supplier, address: scanned.supplierAddress };
   await tx.query(
     `update app.documents
         set status = 'awaiting_confirmation', kind = $3, counterparty_snapshot = $4::jsonb, issuer_snapshot = $5::jsonb,
@@ -313,7 +336,7 @@ export async function writeScan(tx: AiCompanyTx, id: string, scanned: ScannedExp
             dismissed_problems = '[]'::jsonb, supplier_check = null, compare_scan = false, updated_at = $21, version = version + 1
       where company_id = $1 and id = $2 and direction = 'expense' and status = 'scanning'`,
     [
-      tx.companyId, id, f.kind, JSON.stringify(supplier), scanned.recipient === null ? null : JSON.stringify(scanned.recipient), f.supplierIban,
+      tx.companyId, id, f.kind, JSON.stringify(supplier), sides.recipient === null ? null : JSON.stringify(sides.recipient), f.supplierIban,
       f.number, f.issueDate, f.taxEventDate, f.dueDate, f.description, f.correctedNumber, f.correctedIssueDate, f.currency, f.grossCents,
       scanned.netCents, scanned.vatCents, JSON.stringify(scanned.scanNotes), JSON.stringify(scanned.fieldSources), [...scanned.pages], at,
     ],
@@ -389,19 +412,19 @@ export async function confirmExpense(tx: CompanyTx, id: string, version: number,
   return true;
 }
 
-// An expense as the table „Потвърдени“ lists it: a confirmed one, or a rejected one. The supplier is the one of its
-// snapshot. `tableDate` is the date the row stands by: the date of issue, and of a rejected expense without one, the
+// An expense as the table „Потвърдени“ lists it: a confirmed one, or a rejected one (which may have no kind and no
+// currency: nobody read or chose them). The supplier is the one of its snapshot. `tableDate` is the date the row stands by: the date of issue, and of a rejected expense without one, the
 // day it was received (the day of its upload in Sofia, when a person emptied that too).
 export interface ConfirmedExpenseRow {
   readonly id: string;
-  readonly kind: ExpenseKind;
+  readonly kind: ExpenseKind | null;
   readonly status: 'confirmed' | 'rejected';
   readonly number: string | null;
   readonly issueDate: string | null;
   readonly tableDate: string;
   readonly supplierName: string;
   readonly fileId: string;
-  readonly currency: string;
+  readonly currency: string | null;
   readonly grossCents: number | null;
   readonly rejectReason: ExpenseRejectReason | null;
   readonly rejectReasonText: string | null;

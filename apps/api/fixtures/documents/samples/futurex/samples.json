@@ -10,7 +10,13 @@
       "name": "Под липите ЕООД",
       "eik": "999000501",
       "vatNumber": "BG999000501",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. София, ул. „Цар Асен“ 12",
+      "street": "ул. „Цар Асен“",
+      "streetNumber": "12",
+      "city": "София",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Фючър Екс ЕООД",
@@ -137,7 +143,13 @@
       "name": "Хотел Рила АД",
       "eik": "999000519",
       "vatNumber": "BG999000519",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. Банско, ул. „Пирин“ 96",
+      "street": "ул. „Пирин“",
+      "streetNumber": "96",
+      "city": "Банско",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Фючър Екс ЕООД",
@@ -273,7 +285,13 @@
       "name": "Cloudbase Inc.",
       "eik": "",
       "vatNumber": "",
-      "country": "US"
+      "country": "US",
+      "address": "548 Market St, San Francisco, USA",
+      "street": "Market St",
+      "streetNumber": "548",
+      "city": "San Francisco",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Фючър Екс ЕООД",
@@ -377,7 +395,13 @@
       "name": "Cloudbase Inc.",
       "eik": "",
       "vatNumber": "",
-      "country": "US"
+      "country": "US",
+      "address": "548 Market St, San Francisco, USA",
+      "street": "Market St",
+      "streetNumber": "548",
+      "city": "San Francisco",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Фючър Екс ЕООД",
@@ -481,7 +505,13 @@
       "name": "Петрол Трейд ООД",
       "eik": "999000526",
       "vatNumber": "BG999000526",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. Пловдив, бул. „Марица“ 154",
+      "street": "бул. „Марица“",
+      "streetNumber": "154",
+      "city": "Пловдив",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Фючър Екс ЕООД",
@@ -592,7 +622,13 @@
       "name": "Офис Маркет ООД",
       "eik": "999000533",
       "vatNumber": "BG999000533",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. София, бул. „България“ 81",
+      "street": "бул. „България“",
+      "streetNumber": "81",
+      "city": "София",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Дими Консулт ООД",
@@ -708,7 +744,13 @@
       "name": "Вивател ЕАД",
       "eik": "999000540",
       "vatNumber": "BG999000540",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. София, бул. „Цариградско шосе“ 115",
+      "street": "бул. „Цариградско шосе“",
+      "streetNumber": "115",
+      "city": "София",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Фючър Екс ЕООД",
@@ -824,7 +866,13 @@
       "name": "Вивател ЕАД",
       "eik": "999000540",
       "vatNumber": "BG999000540",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. София, бул. „Цариградско шосе“ 115",
+      "street": "бул. „Цариградско шосе“",
+      "streetNumber": "115",
+      "city": "София",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Фючър Екс ЕООД",

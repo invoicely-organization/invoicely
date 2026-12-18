@@ -17,6 +17,14 @@ const HOTEL: ExpenseFields = {
   supplierVatNumber: 'BG175074752',
   supplierCountry: 'BG',
   supplierIban: null,
+  supplierStreet: null,
+  supplierStreetNumber: null,
+  supplierCity: null,
+  supplierPostalCode: null,
+  supplierRegion: null,
+  recipientName: null,
+  recipientEik: null,
+  recipientVatNumber: null,
   number: '0000004512',
   issueDate: '2026-12-10',
   taxEventDate: '2026-12-10',
@@ -48,7 +56,6 @@ function snapshotOf(fields: Partial<ExpenseFields> = {}, rest: Partial<ExpenseSn
     dismissed: [],
     treatments: [T20, T9, T0, REVERSE, NO_VAT],
     company: { name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: 'BG206450255' },
-    recipient: null,
     supplierCheck: null,
     counterparty: null,
     duplicates: [],
@@ -57,6 +64,9 @@ function snapshotOf(fields: Partial<ExpenseFields> = {}, rest: Partial<ExpenseSn
     ...rest,
   };
 }
+
+// The recipient a document prints, as the form holds it.
+const recipientOf = (party: { name: string | null; eik: string | null; vatNumber: string | null }): Partial<ExpenseFields> => ({ recipientName: party.name, recipientEik: party.eik, recipientVatNumber: party.vatNumber });
 
 // The rate of the ECB the dollar has on 10.12.2026 in this world: 1,0842 dollars for a euro.
 const USD_RATE = { currency: 'USD', date: '2026-12-10', rate: '1.084200', source: 'ecb' } as const;
@@ -89,12 +99,14 @@ describe('what is flagged on an expense', () => {
   test('an expense nothing is read of: the supplier, the number, the date, the base and the total are missing; no IBAN and no due date flag nothing', () => {
     const empty = snapshotOf({
       supplierName: null, supplierEik: null, supplierVatNumber: null, supplierCountry: null, supplierIban: null, number: ' ', issueDate: null,
-      taxEventDate: null, dueDate: null, description: null, lines: [], grossCents: null,
+      taxEventDate: null, dueDate: null, description: null, lines: [], grossCents: null, kind: null, currency: null,
     }, { scanNotes: [SCAN_OFF_NOTE] });
     expect(brief(empty)).toEqual([
       ['error', 'supplierName', 'Липсва доставчикът'],
+      ['error', 'kind', 'Видът на документа не е прочетен. Избери го по снимката.'],
       ['error', 'number', 'Липсва номерът на документа'],
       ['error', 'issueDate', 'Липсва датата на издаване'],
+      ['error', 'currency', 'Валутата не е прочетена от документа. Избери я по снимката.'],
       ['error', 'lines', 'Липсва основата'],
       ['error', 'gross', 'Липсва общата сума'],
       ['warning', null, 'Сканирането не е включено. Попълни разхода на ръка.'],
@@ -129,17 +141,40 @@ describe('what is flagged on an expense', () => {
   });
 });
 
-describe('what only a rejection fixes', () => {
-  test('the recipient printed in the document is another company: an error with its name and ЕИК, fixed only by a rejection', () => {
-    const office = snapshotOf({ supplierName: 'Офис Маркет ООД' }, { recipient: { name: 'Дими Консулт ООД', eik: '131071587', vatNumber: null } });
+describe('the recipient printed in the document', () => {
+  const DIMI = recipientOf({ name: 'Дими Консулт ООД', eik: '131071587', vatNumber: null });
+
+  test('another company: an error at its ЕИК with what is printed and the ways out; a person corrects a misread ЕИК, the error is gone and the expense is confirmed', () => {
+    const office = snapshotOf({ supplierName: 'Офис Маркет ООД', ...DIMI });
     expect(problemsOf(office)).toEqual([
-      { id: 'recipient:', field: null, severity: 'error', text: 'Получателят в документа е „Дими Консулт ООД“, ЕИК 131071587, а не тази фирма. Разходът може само да се отхвърли.', fields: [], rejectOnly: true },
+      {
+        id: 'recipient:recipientEik', field: 'recipientEik', severity: 'error', fields: ['recipientName', 'recipientEik', 'recipientVatNumber'],
+        text: 'Получателят в документа е „Дими Консулт ООД“, ЕИК 131071587, а не тази фирма. Ако сканирането го е прочело грешно, поправи го по снимката. Ако документът е за друга фирма, отхвърли разхода.',
+      },
     ]);
-    // The own company, printed with its ЕИК or only with its VAT number, is not flagged.
-    expect(problemsOf(snapshotOf({}, { recipient: { name: 'ФЮЧЪР ЕКС', eik: '206450255', vatNumber: null } }))).toEqual([]);
-    expect(problemsOf(snapshotOf({}, { recipient: { name: null, eik: null, vatNumber: 'BG 206450255' } }))).toEqual([]);
+    expect(decideExpense(office, { type: 'confirm' })).toMatchObject({ ok: false, code: 'EXPENSE_HAS_ERRORS' });
+
+    // The scan read 131071587 where the document prints 206450255: the person types what is printed.
+    const corrected = decideExpense(office, { type: 'change', fields: { ...office.fields, recipientName: 'Фючър Екс ЕООД', recipientEik: ' 206450255 ' } });
+    if (!corrected.ok) throw new Error(corrected.message);
+    expect([corrected.fields.recipientName, corrected.fields.recipientEik]).toEqual(['Фючър Екс ЕООД', '206450255']);
+    // The change is the person's, as of any other field.
+    expect(corrected.fieldSources['recipientEik']).toEqual({ changed: true });
+    const after = { ...office, fields: corrected.fields, fieldSources: corrected.fieldSources };
+    expect(problemsOf(after)).toEqual([]);
+    expect(decideExpense(after, { type: 'confirm' })).toMatchObject({ ok: true, recipient: { name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: null } });
   });
 
+  test('the own company, printed with its ЕИК or only with its VAT number, is not flagged; by the VAT number alone the error is at it', () => {
+    expect(problemsOf(snapshotOf(recipientOf({ name: 'ФЮЧЪР ЕКС', eik: '206450255', vatNumber: null })))).toEqual([]);
+    expect(problemsOf(snapshotOf(recipientOf({ name: null, eik: null, vatNumber: 'BG 206450255' })))).toEqual([]);
+    expect(brief(snapshotOf(recipientOf({ name: null, eik: null, vatNumber: 'BG131071587' })))).toEqual([
+      ['error', 'recipientVatNumber', 'Получателят в документа е ДДС № BG131071587, а не тази фирма. Ако сканирането го е прочело грешно, поправи го по снимката. Ако документът е за друга фирма, отхвърли разхода.'],
+    ]);
+  });
+});
+
+describe('what only a rejection fixes', () => {
   test('a second expense of the same supplier with the same number: an error with the other expense, fixed only by a rejection', () => {
     expect(problemsOf(snapshotOf({}, { duplicates: [{ id: 'expense-1' }] }))).toEqual([
       { id: 'duplicate:number', field: 'number', severity: 'error', text: 'Фирмата вече има разход от този доставчик с номер 0000004512. Разходът може само да се отхвърли.', fields: ['number'], rejectOnly: true, expenseId: 'expense-1' },
@@ -302,6 +337,26 @@ describe('a change of a field and „Вярно е“', () => {
     expect(change(snapshotOf(), { supplierName: 'Хотел Рила' }).supplierChanged).toBe(false);
   });
 
+  test('a person types the VAT number of a Bulgarian company while the ЕИК is empty: the ЕИК is its nine digits, said to be from the VAT number; an ЕИК a person typed is never replaced', () => {
+    const empty = snapshotOf({ supplierEik: null, supplierVatNumber: null, recipientVatNumber: null });
+    const typed = change(empty, { supplierVatNumber: 'bg 175074752', recipientVatNumber: 'BG206450255' });
+    expect([typed.fields.supplierEik, typed.fields.recipientEik]).toEqual(['175074752', '206450255']);
+    expect([typed.fieldSources['supplierEik'], typed.fieldSources['supplierVatNumber'], typed.fieldSources['recipientEik']]).toEqual([{ fromVatNumber: true }, { changed: true }, { fromVatNumber: true }]);
+    // The supplier is another one now: it is checked again.
+    expect(typed.supplierChanged).toBe(true);
+
+    // The VAT number is corrected: the ЕИК that came from it follows it, and goes with it.
+    const derived = after(empty, typed);
+    expect(change(derived, { supplierVatNumber: 'BG131071587' }).fields.supplierEik).toBe('131071587');
+    expect(change(derived, { supplierVatNumber: null }).fields.supplierEik).toBeNull();
+    // An ЕИК a person typed is the person's: the VAT number does not replace it.
+    const own = change(derived, { supplierEik: '131071587' });
+    expect([own.fields.supplierEik, own.fieldSources['supplierEik']]).toEqual(['131071587', { changed: true }]);
+    expect(change(after(derived, own), { supplierVatNumber: 'BG206450255' }).fields.supplierEik).toBe('131071587');
+    // Ten digits are a person, and DE is not Bulgaria: no ЕИК.
+    expect([change(empty, { supplierVatNumber: 'BG7501010010' }).fields.supplierEik, change(empty, { supplierVatNumber: 'DE811569869', supplierCountry: 'DE' }).fields.supplierEik]).toEqual([null, null]);
+  });
+
   test('a kind is changed to a note, which names its invoice; back to an invoice it names none', () => {
     const note = change(snapshotOf(), { kind: 'credit_note', correctedNumber: ' 0000004500 ', correctedIssueDate: '2026-12-01' });
     expect([note.fields.kind, note.fields.correctedNumber, note.fields.correctedIssueDate]).toEqual(['credit_note', '0000004500', '2026-12-01']);
@@ -344,14 +399,65 @@ describe('an expense in another currency', () => {
   });
 });
 
+describe('a currency or a kind nobody chose', () => {
+  test('no currency: an error at the currency, the confirmation is refused, the sums carry no sign and none is turned into euro; chosen, the expense is confirmed', () => {
+    // The VAT of the second line is 1,00 where the rate gives 7,00: the sums of the warning are said without a currency.
+    const none = snapshotOf({ currency: null, lines: [{ treatmentId: 't-9', netCents: 18000, vatCents: 1620 }, { treatmentId: 't-20', netCents: 3500, vatCents: 100 }], grossCents: 23220 });
+    expect(brief(none)).toEqual([
+      ['error', 'currency', 'Валутата не е прочетена от документа. Избери я по снимката.'],
+      ['warning', 'line-1-vat', 'ДДС 1,00 не е 20% от основата 35,00: по ставката е 7,00.'],
+    ]);
+    expect(expenseEuro(none)).toBeNull();
+    expect(decideExpense(none, { type: 'confirm' })).toEqual({ ok: false, code: 'EXPENSE_HAS_ERRORS', message: 'Разходът не се потвърждава, докато има грешка: Валутата не е прочетена от документа. Избери я по снимката.' });
+
+    const unread = snapshotOf({ currency: null });
+    // A date without a rate says nothing while there is no currency to have a rate.
+    expect(brief(unread)).toEqual([['error', 'currency', 'Валутата не е прочетена от документа. Избери я по снимката.']]);
+    const chosen = decideExpense(unread, { type: 'change', fields: { ...unread.fields, currency: 'EUR' } });
+    if (!chosen.ok) throw new Error(chosen.message);
+    const after = { ...unread, fields: chosen.fields, fieldSources: chosen.fieldSources };
+    expect(problemsOf(after)).toEqual([]);
+    expect(decideExpense(after, { type: 'confirm' })).toMatchObject({ ok: true, euro: { grossEurCents: 23820, rate: null } });
+  });
+
+  test('no kind: an error at the kind until a person chooses it; a document that is not an invoice has no kind to choose', () => {
+    const none = snapshotOf({ kind: null });
+    expect(brief(none)).toEqual([['error', 'kind', 'Видът на документа не е прочетен. Избери го по снимката.']]);
+    expect(decideExpense(none, { type: 'confirm' })).toMatchObject({ ok: false, code: 'EXPENSE_HAS_ERRORS' });
+    const chosen = decideExpense(none, { type: 'change', fields: { ...none.fields, kind: 'invoice' } });
+    if (!chosen.ok) throw new Error(chosen.message);
+    expect(problemsOf({ ...none, fields: chosen.fields })).toEqual([]);
+    const receipt = { field: null, severity: 'error', text: 'Документът е касова бележка, а не фактура или известие. Разходът може само да се отхвърли.', rejectOnly: true } as const;
+    expect(brief(snapshotOf({ kind: null }, { scanNotes: [receipt] }))).toEqual([['error', null, receipt.text]]);
+  });
+});
+
+describe('the address of the supplier', () => {
+  const ADDRESS = { supplierStreet: 'ул. „Спортна“', supplierStreetNumber: '2', supplierCity: 'Рила', supplierPostalCode: '2630', supplierRegion: 'Кюстендил' };
+
+  test('the parts of the address go to the new counterparty with the confirmation; a counterparty the company has is linked as it is', () => {
+    const fresh = decideExpense(snapshotOf(ADDRESS), { type: 'confirm' });
+    expect(fresh).toMatchObject({ ok: true, counterpartyId: null, supplier: { name: 'Хотел Рила АД', street: 'ул. „Спортна“', streetNumber: '2', city: 'Рила', postalCode: '2630', region: 'Кюстендил' } });
+    // The id of the counterparty the company has: nothing of it is written, whatever the document prints.
+    expect(decideExpense(snapshotOf(ADDRESS, { counterparty: RILA }), { type: 'confirm' })).toMatchObject({ ok: true, counterpartyId: 'c-1' });
+  });
+
+  test('a postal code a Bulgarian counterparty cannot be kept with stops the confirmation of a new supplier, not of one the company has', () => {
+    const odd = { ...ADDRESS, supplierPostalCode: '26-30' };
+    expect(brief(snapshotOf(odd))).toEqual([['error', 'supplierPostalCode', 'Пощенският код в България е четири цифри, а тук е „26-30“. Поправи го по снимката или го изтрий: с него се записва новият контрагент.']]);
+    expect(problemsOf(snapshotOf(odd, { counterparty: RILA }))).toEqual([]);
+    expect(problemsOf(snapshotOf({ ...odd, supplierCountry: 'DE', supplierEik: null, supplierVatNumber: 'DE811569869' }))).toEqual([]);
+  });
+});
+
 describe('the confirmation', () => {
   const confirm = (snapshot: ExpenseSnapshot) => decideExpense(snapshot, { type: 'confirm' });
 
   test('the hotel is confirmed: the sides as printed, the sums in euro by rate, and a new counterparty', () => {
     const company = { name: 'ФЮЧЪР ЕКС ЕООД', eik: '206450255', vatNumber: 'BG206450255' };
-    expect(confirm(snapshotOf({ supplierIban: 'BG80BNBG96611020345678' }, { recipient: company }))).toEqual({
+    expect(confirm(snapshotOf({ supplierIban: 'BG80BNBG96611020345678', ...recipientOf(company) }))).toEqual({
       ok: true,
-      supplier: { name: 'Хотел Рила АД', eik: '175074752', vatNumber: 'BG175074752', country: 'BG', iban: 'BG80BNBG96611020345678' },
+      supplier: { name: 'Хотел Рила АД', eik: '175074752', vatNumber: 'BG175074752', country: 'BG', iban: 'BG80BNBG96611020345678', street: null, streetNumber: null, city: null, postalCode: null, region: null },
       // The recipient as the document prints it, not as the company is kept.
       recipient: company,
       euro: {
@@ -441,7 +547,7 @@ describe('the result of a scan', () => {
     issueDate: read('2026-12-10'),
     taxEventDate: read('2026-12-10'),
     dueDate: NONE,
-    supplier: { name: read('Хотел Рила АД'), eik: read('175074752'), vatNumber: read('BG 175074752'), country: read('BG'), address: read('гр. Рила, ул. „Спортна“ 2'), iban: NONE },
+    supplier: { name: read('Хотел Рила АД'), eik: read('175074752'), vatNumber: read('BG 175074752'), country: read('BG'), address: read('гр. Рила, ул. „Спортна“ 2'), street: read('ул. „Спортна“'), streetNumber: read('2'), city: read('Рила'), postalCode: NONE, region: NONE, iban: NONE },
     recipient: { name: read('Фючър Екс ЕООД'), eik: read('206450255'), vatNumber: read('BG206450255') },
     currency: read('EUR'),
     rateLines: [
@@ -454,6 +560,8 @@ describe('the result of a scan', () => {
     note: null,
     notInvoice: null,
   };
+  // A confirmed expense keeps the recipient its document prints: the one HOTEL_SCAN reads.
+  const TO_FUTUREX = recipientOf({ name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: 'BG206450255' });
   // An expense as its upload leaves it: being scanned, with nothing but the day it was received.
   const SCANNING = snapshotOf(
     { supplierName: null, supplierEik: null, supplierVatNumber: null, supplierCountry: null, number: null, issueDate: null, taxEventDate: null, description: null, lines: [], grossCents: null },
@@ -468,18 +576,22 @@ describe('the result of a scan', () => {
     return answer.expenses;
   };
   const awaiting = (expense: ReturnType<typeof scan>[number]): ExpenseSnapshot => ({
-    ...SCANNING, status: 'awaiting_confirmation', fields: expense.fields, scanNotes: expense.scanNotes, fieldSources: expense.fieldSources, recipient: expense.recipient,
+    ...SCANNING, status: 'awaiting_confirmation', fields: expense.fields, scanNotes: expense.scanNotes, fieldSources: expense.fieldSources,
   });
 
   test('the hotel fills itself: the supplier, the kind, the number, the dates, the currency, the lines by rate, the total and the description; nothing is flagged', () => {
     const [hotel, ...more] = scan([HOTEL_SCAN]);
     expect(more).toEqual([]);
     // The day it was received stays the day of the upload; the VAT number is kept without spaces.
-    expect(hotel?.fields).toEqual(HOTEL);
+    // The recipient as printed, and the address of the supplier in the parts the scan gave: a part it gave none of is empty.
+    expect(hotel?.fields).toEqual({
+      ...HOTEL, recipientName: 'Фючър Екс ЕООД', recipientEik: '206450255', recipientVatNumber: 'BG206450255',
+      supplierStreet: 'ул. „Спортна“', supplierStreetNumber: '2', supplierCity: 'Рила', supplierPostalCode: null, supplierRegion: null,
+    });
     // 180,00 + 35,00 = 215,00 and 16,20 + 7,00 = 23,20: the sums of the lines as printed.
     expect([hotel?.netCents, hotel?.vatCents]).toEqual([21500, 2320]);
     expect(hotel?.pages).toEqual([1]);
-    expect(hotel?.recipient).toEqual({ name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: 'BG206450255' });
+    // The address as printed, on one line, stays with the supplier too.
     expect(hotel?.supplierAddress).toBe('гр. Рила, ул. „Спортна“ 2');
     expect(hotel === undefined ? [] : problemsOf(awaiting(hotel))).toEqual([]);
   });
@@ -543,7 +655,7 @@ describe('the result of a scan', () => {
   test('Cloudbase: 240,00 USD with reverse charge, and the warning for the protocol', () => {
     const [cloudbase] = scan([{
       ...HOTEL_SCAN, number: read('INV-2026-1187'), currency: read('usd'),
-      supplier: { name: read('Cloudbase Inc.'), eik: NONE, vatNumber: read('EU372008134'), country: read('US'), address: NONE, iban: NONE },
+      supplier: { ...HOTEL_SCAN.supplier, name: read('Cloudbase Inc.'), eik: NONE, vatNumber: read('EU372008134'), country: read('US'), address: NONE, street: NONE, streetNumber: NONE, city: NONE },
       rateLines: [{ treatment: read('expense_reverse_charge'), netCents: read(24000), vatCents: read(0) }], grossCents: read(24000),
     }]);
     expect([cloudbase?.fields.currency, cloudbase?.fields.lines]).toEqual(['USD', [{ treatmentId: 't-rc', netCents: 24000, vatCents: 0 }]]);
@@ -551,14 +663,54 @@ describe('the result of a scan', () => {
     expect(cloudbase === undefined ? [] : brief({ ...awaiting(cloudbase), rate: USD_RATE })).toEqual([['warning', 'line-0-treatment', 'Обратно начисляване: за този разход ще трябва протокол по чл. 117 ЗДДС.']]);
   });
 
-  test('a currency and a kind the scan did not read are taken as euro and an invoice, and that is said; a line whose rate it did not name is not guessed', () => {
-    const [vague] = scan([{ ...HOTEL_SCAN, kind: NONE, currency: NONE, rateLines: [{ treatment: NONE, netCents: read(3500), vatCents: read(700) }] }]);
-    expect([vague?.fields.kind, vague?.fields.currency, vague?.fields.lines]).toEqual(['invoice', 'EUR', []]);
+  test('a currency and a kind the scan did not read stay empty, each with its error and the note of the scan; a line whose rate it did not name is not guessed', () => {
+    const [vague] = scan([{ ...HOTEL_SCAN, kind: unread('Заглавието е откъснато'), currency: NONE, rateLines: [{ treatment: NONE, netCents: read(3500), vatCents: read(700) }], grossCents: { value: 4200, box: null, note: 'Размазано', options: [4200, 4700] } }]);
+    expect([vague?.fields.kind, vague?.fields.currency, vague?.fields.lines]).toEqual([null, null, []]);
+    // A sum to choose from is shown without a sign while there is no currency.
     expect(vague?.scanNotes).toEqual([
       { field: null, severity: 'warning', text: 'AI прочете ред по ставка с основа 35,00 и ДДС 7,00, но не разпозна ставката му. Добави реда по снимката.' },
-      { field: 'kind', severity: 'warning', text: 'Видът на документа не е прочетен и е приет за фактура. Провери го по снимката.' },
-      { field: 'currency', severity: 'warning', text: 'Валутата не е прочетена от документа и е приета за евро. Провери я по снимката.' },
+      { field: 'kind', severity: 'warning', text: 'Заглавието е откъснато' },
+      { field: 'gross', severity: 'warning', text: 'Размазано', options: ['42,00', '47,00'], values: ['4200', '4700'] },
     ]);
+    expect(vague === undefined ? [] : brief(awaiting(vague)).filter(([severity]) => severity === 'error')).toEqual([
+      ['error', 'kind', 'Видът на документа не е прочетен. Избери го по снимката.'],
+      ['error', 'currency', 'Валутата не е прочетена от документа. Избери я по снимката.'],
+      ['error', 'lines', 'Липсва основата'],
+    ]);
+  });
+
+  test('a Bulgarian company printed with its VAT number and no ЕИК: the ЕИК is the nine digits of the VAT number, and the field says where it came from', () => {
+    const [hotel] = scan([{
+      ...HOTEL_SCAN,
+      supplier: { ...HOTEL_SCAN.supplier, eik: NONE, vatNumber: read('BG 175074752') },
+      recipient: { name: read('Фючър Екс ЕООД'), eik: NONE, vatNumber: read('BG206450255') },
+    }]);
+    expect([hotel?.fields.supplierEik, hotel?.fields.recipientEik]).toEqual(['175074752', '206450255']);
+    // Not read by the scan and not typed by a person.
+    expect([hotel?.fieldSources['supplierEik'], hotel?.fieldSources['recipientEik']]).toEqual([{ fromVatNumber: true }, { fromVatNumber: true }]);
+    // The ЕИК is a value as any other: the check digit holds, VIES is asked by it, and the recipient is the own company by it.
+    expect(hotel === undefined ? [] : problemsOf(awaiting(hotel))).toEqual([]);
+    expect(hotel === undefined ? null : viesQuestion(hotel.fields)).toEqual({ kind: 'bg-eik', eik: '175074752' });
+  });
+
+  test('no ЕИК is made of a VAT number of ten digits (a person, not a company), nor of one of another country; an ЕИК that is printed is kept, and one that is not the digits of the VAT number is a warning that names both', () => {
+    const of = (eik: Scanned<string>, vatNumber: string) => scan([{ ...HOTEL_SCAN, supplier: { ...HOTEL_SCAN.supplier, eik, vatNumber: read(vatNumber) } }])[0];
+    expect(of(NONE, 'BG7501010010')?.fields.supplierEik).toBeNull();
+    expect(of(NONE, 'DE811569869')?.fields.supplierEik).toBeNull();
+    const printed = of(read('131071587'), 'BG175074752');
+    expect([printed?.fields.supplierEik, printed?.fieldSources['supplierEik']]).toEqual(['131071587', { scanned: '131071587', box: null }]);
+    expect(printed === undefined ? [] : brief(awaiting(printed))).toEqual([
+      ['warning', 'supplierEik', 'ЕИК 131071587 не е цифрите на ДДС номера BG175074752, а на българска фирма двете са еднакви. Провери ги по снимката.'],
+    ]);
+    // The ЕИК of a branch is thirteen digits: the first nine are the ones of the company.
+    expect(problemsOf(snapshotOf({ supplierEik: '1750747520018' })).map((problem) => problem.id)).not.toContain('eik-vat:supplierEik');
+  });
+
+  test('a recipient the scan read as another company is flagged at its field, with the place the scan gave', () => {
+    const [office] = scan([{ ...HOTEL_SCAN, recipient: { name: read('Дими Консулт ООД'), eik: read('131 071 587', 300), vatNumber: NONE } }]);
+    expect([office?.fields.recipientName, office?.fields.recipientEik, office?.fields.recipientVatNumber]).toEqual(['Дими Консулт ООД', '131071587', null]);
+    expect(office?.fieldSources['recipientEik']).toEqual({ scanned: '131071587', box: { page: 1, x: 300, y: 100, width: 200, height: 30 } });
+    expect(office === undefined ? [] : brief(awaiting(office)).map(([severity, field]) => [severity, field])).toEqual([['error', 'recipientEik']]);
   });
 
   test('a cash receipt is not an invoice: an error that only a rejection fixes', () => {
@@ -611,7 +763,7 @@ describe('the result of a scan', () => {
   test('„Сканирай наново“ on a confirmed hotel: none of its values is replaced; only what the new scan read otherwise is a warning with the two values', () => {
     // The hotel was confirmed with 238,20 and the number 0000004512. The new scan reads the number with a 7 at the end,
     // the dinner as 36,00 + 7,20 and so a total of 239,40, and a due date the expense does not have.
-    const confirmed = snapshotOf({}, { status: 'confirmed', everConfirmed: true, fieldSources: { number: { scanned: '0000004512', changed: true } }, scanNotes: [{ field: 'description', severity: 'warning', text: 'Стара бележка' }] });
+    const confirmed = snapshotOf(TO_FUTUREX, { status: 'confirmed', everConfirmed: true, fieldSources: { number: { scanned: '0000004512', changed: true } }, scanNotes: [{ field: 'description', severity: 'warning', text: 'Стара бележка' }] });
     expect(decideExpense(confirmed, { type: 'rescan' })).toEqual({ ok: true, status: 'scanning', compare: true });
     const again: ScannedDocument = {
       ...HOTEL_SCAN,
@@ -648,7 +800,7 @@ describe('the result of a scan', () => {
   });
 
   test('„Сканирай наново“ after „Поправи“: an expense that was confirmed and awaits again is not overwritten either, only compared', () => {
-    const corrected = snapshotOf({ number: '0000004519' }, { everConfirmed: true });
+    const corrected = snapshotOf({ number: '0000004519', ...TO_FUTUREX }, { everConfirmed: true });
     expect(decideExpense(corrected, { type: 'rescan' })).toEqual({ ok: true, status: 'scanning', compare: true });
     const answer = decideExpense({ ...corrected, status: 'scanning', comparing: true }, { type: 'scanResult', documents: [HOTEL_SCAN], pageCount: 1, scannedPages: 1, ownPages: [1], takenPages: [] });
     if (!answer.ok || !('compared' in answer)) throw new Error('not a comparison');
@@ -659,7 +811,7 @@ describe('the result of a scan', () => {
   });
 
   test('a scan again of a confirmed expense that reads the same flags nothing; one that reads other rates says them as a whole, and one that does not read a field says so', () => {
-    const comparing = snapshotOf({}, { status: 'scanning', everConfirmed: true, comparing: true });
+    const comparing = snapshotOf(TO_FUTUREX, { status: 'scanning', everConfirmed: true, comparing: true });
     const compare = (document: ScannedDocument) => {
       const answer = decideExpense(comparing, { type: 'scanResult', documents: [document], pageCount: 1, scannedPages: 1, ownPages: [1], takenPages: [] });
       if (!answer.ok || !('compared' in answer)) throw new Error('not a comparison');
@@ -684,6 +836,7 @@ describe('the result of a scan', () => {
 
 describe('what a person does with an expense besides confirming it', () => {
   const OFFICE = { name: 'Офис Маркет Клиент ООД', eik: '131071587', vatNumber: 'BG131071587' };
+  const OFFICE_PRINTED = recipientOf(OFFICE);
   const decide = (snapshot: ExpenseSnapshot, action: ExpenseAction) => decideExpense(snapshot, action as never) as unknown;
 
   test('a rejection takes one of the four reasons; „друго“ asks for its text, and no reason is refused', () => {
@@ -705,10 +858,10 @@ describe('what a person does with an expense besides confirming it', () => {
 
   test('the reason offered first: another recipient, a duplicate, a document that is not an invoice; else none', () => {
     expect(suggestedRejectReason(snapshotOf())).toBeNull();
-    expect(suggestedRejectReason(snapshotOf({}, { recipient: OFFICE }))).toBe('not_ours');
+    expect(suggestedRejectReason(snapshotOf(OFFICE_PRINTED))).toBe('not_ours');
     expect(suggestedRejectReason(snapshotOf({}, { duplicates: [{ id: 'first' }] }))).toBe('duplicate');
     const receipt = { field: null, severity: 'error', text: 'Документът е касова бележка, а не фактура или известие. Разходът може само да се отхвърли.', rejectOnly: true } as const;
-    expect(suggestedRejectReason(snapshotOf({}, { scanNotes: [receipt], recipient: OFFICE }))).toBe('not_invoice');
+    expect(suggestedRejectReason(snapshotOf(OFFICE_PRINTED, { scanNotes: [receipt] }))).toBe('not_invoice');
   });
 
   test('a rejected expense is returned for a check and a confirmed one is corrected: both await a confirmation; no other is', () => {
@@ -731,24 +884,24 @@ describe('what a person does with an expense besides confirming it', () => {
 
   test('the recipient is another company the person has an access to: the expense is moved there, and the error says so', () => {
     const others = [{ id: 'other-company', ...OFFICE }, { id: 'third', name: 'Трета ЕООД', eik: '175074752', vatNumber: null }];
-    const office = snapshotOf({ supplierName: 'Офис Маркет ООД' }, { recipient: OFFICE, otherCompanies: others });
+    const office = snapshotOf({ supplierName: 'Офис Маркет ООД', ...OFFICE_PRINTED }, { otherCompanies: others });
     expect(moveTargetOf(office)).toEqual({ id: 'other-company', name: 'Офис Маркет Клиент ООД' });
-    expect(brief(office)).toEqual([['error', null, 'Получателят в документа е „Офис Маркет Клиент ООД“, ЕИК 131071587, а не тази фирма. Отхвърли разхода или го премести във „Офис Маркет Клиент ООД“.']]);
+    expect(brief(office)).toEqual([['error', 'recipientEik', 'Получателят в документа е „Офис Маркет Клиент ООД“, ЕИК 131071587, а не тази фирма. Ако сканирането го е прочело грешно, поправи го по снимката. Ако документът е за друга фирма, отхвърли разхода или го премести във „Офис Маркет Клиент ООД“.']]);
     expect(decideExpense(office, { type: 'move', companyId: 'other-company' })).toEqual({ ok: true, companyId: 'other-company' });
     // Into a company the document does not name, or one the person has no access to (it is not among his): refused.
     expect(decide(office, { type: 'move', companyId: 'third' })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_MOVED' });
-    const noAccess = snapshotOf({}, { recipient: OFFICE });
+    const noAccess = snapshotOf(OFFICE_PRINTED);
     expect(moveTargetOf(noAccess)).toBeNull();
     expect(decide(noAccess, { type: 'move', companyId: 'other-company' })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_MOVED' });
     // The recipient is this company: there is nowhere to move it.
-    expect(moveTargetOf(snapshotOf({}, { recipient: { name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: null }, otherCompanies: others }))).toBeNull();
+    expect(moveTargetOf(snapshotOf(recipientOf({ name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: null }), { otherCompanies: others }))).toBeNull();
   });
 
   test('an expense that was confirmed and then corrected is not moved; nor is one that does not await a confirmation', () => {
     const others = [{ id: 'other-company', ...OFFICE }];
-    const corrected = snapshotOf({}, { recipient: OFFICE, otherCompanies: others, everConfirmed: true });
+    const corrected = snapshotOf(OFFICE_PRINTED, { otherCompanies: others, everConfirmed: true });
     expect(moveTargetOf(corrected)).toBeNull();
     expect(decide(corrected, { type: 'move', companyId: 'other-company' })).toMatchObject({ ok: false, code: 'EXPENSE_WAS_CONFIRMED' });
-    expect(decide(snapshotOf({}, { status: 'rejected', recipient: OFFICE, otherCompanies: others }), { type: 'move', companyId: 'other-company' })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION' });
+    expect(decide(snapshotOf(OFFICE_PRINTED, { status: 'rejected', otherCompanies: others }), { type: 'move', companyId: 'other-company' })).toMatchObject({ ok: false, code: 'EXPENSE_NOT_AWAITING_CONFIRMATION' });
   });
 });

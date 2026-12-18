@@ -14,6 +14,14 @@ export type UpdateExpenseBody = {
   supplierVatNumber: string | null;
   supplierCountry: string | null;
   supplierIban: string | null;
+  supplierStreet: string | null;
+  supplierStreetNumber: string | null;
+  supplierCity: string | null;
+  supplierPostalCode: string | null;
+  supplierRegion: string | null;
+  recipientName: string | null;
+  recipientEik: string | null;
+  recipientVatNumber: string | null;
   kind: UpdateExpenseBodyKind;
   number: string | null;
   issueDate: string | null;
@@ -23,8 +31,7 @@ export type UpdateExpenseBody = {
   description: string | null;
   correctedNumber: string | null;
   correctedIssueDate: string | null;
-  /** @pattern ^[A-Z]{3}$ */
-  currency: string;
+  currency: string | null;
   /** @maxItems 5 */
   lines: UpdateExpenseBodyLinesItem[];
   grossCents: number | null;

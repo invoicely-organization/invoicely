@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1
  */
 
-export type ListConfirmedExpenses200ItemsItemKind = typeof ListConfirmedExpenses200ItemsItemKind[keyof typeof ListConfirmedExpenses200ItemsItemKind];
+export type ListConfirmedExpenses200ItemsItemKind = typeof ListConfirmedExpenses200ItemsItemKind[keyof typeof ListConfirmedExpenses200ItemsItemKind] | null;
 
 
 export const ListConfirmedExpenses200ItemsItemKind = {

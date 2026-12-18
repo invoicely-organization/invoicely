@@ -118,6 +118,11 @@ const HOTEL: WireScan['documents'][number] = {
   supplier_vat_number: read('BG175074752'),
   supplier_country: read('BG'),
   supplier_address: read('гр. Рила, ул. „Спортна“ 2'),
+  supplier_street: read('ул. „Спортна“'),
+  supplier_street_number: read('2'),
+  supplier_city: read('Рила'),
+  supplier_postal_code: NO_FIELD,
+  supplier_region: NO_FIELD,
   supplier_iban: NO_FIELD,
   recipient_name: read('Фючър Екс ЕООД'),
   recipient_eik: read('206450255'),
@@ -179,6 +184,20 @@ describe('the answer of the model as the result of a scan', () => {
   test('a cash receipt is not an invoice: it is named; pages that were not sent are not its own', () => {
     const [receipt] = scanResultOf({ documents: [{ ...HOTEL, pages: [0, 1, 7], document_type: 'other', document_type_name: 'касова бележка' }] }, [PAGE]).documents;
     expect([receipt?.kind.value, receipt?.notInvoice, receipt?.pages]).toEqual([null, 'касова бележка', [1]]);
+  });
+
+  test('the address of the supplier is taken in the parts the model gave, next to the line as printed; a part it gave none of is empty', () => {
+    const [hotel] = scanResultOf({ documents: [HOTEL] }, [PAGE]).documents;
+    const { address, street, streetNumber, city, postalCode, region } = hotel?.supplier ?? {};
+    expect([address?.value, street?.value, streetNumber?.value, city?.value, postalCode?.value, region?.value]).toEqual(['гр. Рила, ул. „Спортна“ 2', 'ул. „Спортна“', '2', 'Рила', null, null]);
+  });
+
+  test('a kind the model cannot tell is no kind, with why as its note, and a currency it did not read is none: neither is taken for the usual one', () => {
+    const [vague] = scanResultOf({ documents: [{ ...HOTEL, document_type: 'unclear', document_type_name: 'Заглавието е отрязано', currency: { ...NO_FIELD, note: 'До сумите не е отпечатана валута' } }] }, [PAGE]).documents;
+    expect(vague?.kind).toEqual({ value: null, box: null, note: 'Заглавието е отрязано' });
+    // Not „не е фактура“: the document is one, of a kind a person chooses.
+    expect(vague?.notInvoice).toBeNull();
+    expect(vague?.currency).toEqual({ value: null, box: null, note: 'До сумите не е отпечатана валута' });
   });
 
   test('the case of an enum value is not held by the API: „Invoice“ is an invoice', () => {

@@ -10,7 +10,13 @@
       "name": "Телеком Тест ЕАД",
       "eik": "999000214",
       "vatNumber": "BG999000214",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. София, ул. „Тестова“ 14",
+      "street": "ул. „Тестова“",
+      "streetNumber": "14",
+      "city": "София",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Примерна Фирма ЕООД",
@@ -118,7 +124,13 @@
       "name": "Телеком Тест ЕАД",
       "eik": "999000214",
       "vatNumber": "BG999000214",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. София, ул. „Тестова“ 14",
+      "street": "ул. „Тестова“",
+      "streetNumber": "14",
+      "city": "София",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Примерна Фирма ЕООД",
@@ -226,7 +238,13 @@
       "name": "Гориво Тест ООД",
       "eik": "999000227",
       "vatNumber": "BG999000227",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. Пловдив, ул. „Тестова“ 27",
+      "street": "ул. „Тестова“",
+      "streetNumber": "27",
+      "city": "Пловдив",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Примерна Фирма ЕООД",
@@ -342,7 +360,13 @@
       "name": "Офис Тест ООД",
       "eik": "999000234",
       "vatNumber": "BG999000234",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. Варна, ул. „Тестова“ 34",
+      "street": "ул. „Тестова“",
+      "streetNumber": "34",
+      "city": "Варна",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Примерна Фирма ЕООД",
@@ -460,7 +484,13 @@
       "name": "Гориво Тест ООД",
       "eik": "999000227",
       "vatNumber": "BG999000227",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. Пловдив, ул. „Тестова“ 27",
+      "street": "ул. „Тестова“",
+      "streetNumber": "27",
+      "city": "Пловдив",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Втора Фирма ООД",
@@ -570,7 +600,13 @@
       "name": "Software Test GmbH",
       "eik": "",
       "vatNumber": "DE999000111",
-      "country": "DE"
+      "country": "DE",
+      "address": "Teststrasse 11, 10115 Berlin, Germany",
+      "street": "Teststrasse",
+      "streetNumber": "11",
+      "city": "Berlin",
+      "postalCode": "10115",
+      "region": ""
     },
     "buyer": {
       "name": "Примерна Фирма ЕООД",
@@ -672,7 +708,13 @@
       "name": "Услуги Тест ЕООД",
       "eik": "999000316",
       "vatNumber": "",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. Бургас, ул. „Тестова“ 16",
+      "street": "ул. „Тестова“",
+      "streetNumber": "16",
+      "city": "Бургас",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Примерна Фирма ЕООД",
@@ -776,7 +818,13 @@
       "name": "Магазин Тест ЕООД",
       "eik": "999000241",
       "vatNumber": "BG999000241",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. София, ул. „Тестова“ 41",
+      "street": "ул. „Тестова“",
+      "streetNumber": "41",
+      "city": "София",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "",
@@ -818,7 +866,13 @@
       "name": "Примерна Фирма ЕООД",
       "eik": "999000113",
       "vatNumber": "BG999000113",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. София, ул. „Тестова“ 1",
+      "street": "ул. „Тестова“",
+      "streetNumber": "1",
+      "city": "София",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Клиент Тест ООД",
@@ -930,7 +984,13 @@
       "name": "Хотел Тест АД",
       "eik": "999000412",
       "vatNumber": "BG999000412",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. Банско, ул. „Тестова“ 12",
+      "street": "ул. „Тестова“",
+      "streetNumber": "12",
+      "city": "Банско",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Примерна Фирма ЕООД",
@@ -1058,7 +1118,13 @@
       "name": "Cloud Test Inc.",
       "eik": "",
       "vatNumber": "",
-      "country": "US"
+      "country": "US",
+      "address": "100 Test Street, Austin, TX 78701, USA",
+      "street": "Test Street",
+      "streetNumber": "100",
+      "city": "Austin",
+      "postalCode": "78701",
+      "region": "TX"
     },
     "buyer": {
       "name": "Примерна Фирма ЕООД",
@@ -1154,7 +1220,13 @@
       "name": "Ресторант Тест ООД",
       "eik": "999000420",
       "vatNumber": "BG999000420",
-      "country": "BG"
+      "country": "BG",
+      "address": "гр. София, ул. „Тестова“ 20",
+      "street": "ул. „Тестова“",
+      "streetNumber": "20",
+      "city": "София",
+      "postalCode": "",
+      "region": ""
     },
     "buyer": {
       "name": "Примерна Фирма ЕООД",
@@ -1270,7 +1342,13 @@
           "name": "Офис Тест ООД",
           "eik": "999000234",
           "vatNumber": "BG999000234",
-          "country": "BG"
+          "country": "BG",
+          "address": "гр. Варна, ул. „Тестова“ 34",
+          "street": "ул. „Тестова“",
+          "streetNumber": "34",
+          "city": "Варна",
+          "postalCode": "",
+          "region": ""
         },
         "buyer": {
           "name": "Примерна Фирма ЕООД",
@@ -1379,7 +1457,13 @@
           "name": "Куриер Тест ООД",
           "eik": "999000437",
           "vatNumber": "BG999000437",
-          "country": "BG"
+          "country": "BG",
+          "address": "гр. Пловдив, ул. „Тестова“ 37",
+          "street": "ул. „Тестова“",
+          "streetNumber": "37",
+          "city": "Пловдив",
+          "postalCode": "",
+          "region": ""
         },
         "buyer": {
           "name": "Примерна Фирма ЕООД",

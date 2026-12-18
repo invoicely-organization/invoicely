@@ -21,8 +21,7 @@ export type ListConfirmedExpenses200ItemsItem = {
   issueDate: string | null;
   supplierName: string;
   fileName: string;
-  /** @pattern ^[A-Z]{3}$ */
-  currency: string;
+  currency: string | null;
   grossCents: number | null;
   rejection: ListConfirmedExpenses200ItemsItemRejection;
 };

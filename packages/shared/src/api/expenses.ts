@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { COUNTRY_CODE } from './countries.ts';
+import { ADDRESS_PART_MAX_LENGTH } from './counterparties.ts';
 import {
   companyParamsSchema,
   centsSchema,
@@ -75,18 +76,19 @@ export type ExpensePageImage = z.infer<typeof expensePageImageSchema>;
 
 // A block of „За проверка“. While the scan runs only the file is known: the name and, once the job has made it, the
 // image of the first page; the fields are null. After it: what the scan read, as printed in the document (the sum in
-// the currency of the document), and how many errors and warnings the expense has.
+// the currency of the document), and how many errors and warnings the expense has. `kind` and `currency` are null
+// until the scan reads them or a person chooses them: neither is guessed.
 export const pendingExpenseSchema = z.object({
   id: uuidSchema,
   status: z.enum(PENDING_EXPENSE_STATUSES),
   fileName: z.string(),
   uploadedAt: momentSchema,
   firstPage: expensePageImageSchema.nullable(),
-  kind: z.enum(EXPENSE_KINDS),
+  kind: z.enum(EXPENSE_KINDS).nullable(),
   supplierName: z.string().nullable(),
   number: z.string().nullable(),
   issueDate: localDateSchema.nullable(),
-  currency: currencySchema,
+  currency: currencySchema.nullable(),
   grossCents: centsSchema.nullable(),
   errorCount: z.int().min(0),
   warningCount: z.int().min(0),
@@ -157,11 +159,22 @@ export const EXPENSE_LINES_MAX = 5;
 const SEVERITIES = ['error', 'warning'] as const;
 
 // How many signs a text of the form holds. The scan reads by the same limits: a longer text is not taken.
+/** The two ЕИК of the form of an expense: of the supplier and of the recipient. */
+export const EIK_FIELDS = ['supplierEik', 'recipientEik'] as const;
+
 export const EXPENSE_TEXT_MAX = {
   supplierName: 200,
   supplierEik: 20,
   supplierVatNumber: 20,
   supplierIban: 42,
+  supplierStreet: ADDRESS_PART_MAX_LENGTH,
+  supplierStreetNumber: ADDRESS_PART_MAX_LENGTH,
+  supplierCity: ADDRESS_PART_MAX_LENGTH,
+  supplierPostalCode: ADDRESS_PART_MAX_LENGTH,
+  supplierRegion: ADDRESS_PART_MAX_LENGTH,
+  recipientName: 200,
+  recipientEik: 20,
+  recipientVatNumber: 20,
   number: 50,
   description: 200,
   correctedNumber: 50,
@@ -179,17 +192,29 @@ export const rateLineSchema = z.object({
 });
 export type RateLineInput = z.infer<typeof rateLineSchema>;
 
-// The form of an expense, in its three groups. „Доставчик“: the name, the ЕИК, the VAT number, the country (ISO 3166-1
-// alpha-2) and the IBAN. „Документ“: the kind, the number as printed (a foreign one has letters and dashes), the dates,
-// the description, and of a note the number and the date of its invoice. „Суми“: the currency, the lines by rate and
-// the total printed in the document. The IBAN and the due date are not required: empty, they flag nothing.
+// The form of an expense, in its groups. „Доставчик“: the name, the ЕИК, the VAT number, the country (ISO 3166-1
+// alpha-2), the IBAN and the address in the parts a counterparty keeps it in (a new counterparty takes them at the
+// confirmation). „Получател“: the name, the ЕИК and the VAT number the document prints for its recipient; all null:
+// nothing was read, and the recipient is the company itself. „Документ“: the kind, the number as printed (a foreign one
+// has letters and dashes), the dates, the description, and of a note the number and the date of its invoice. „Суми“:
+// the currency, the lines by rate and the total printed in the document. The kind and the currency are null until the
+// scan reads them or a person chooses them, and an expense is not confirmed without them. The IBAN, the address and
+// the due date are not required: empty, they flag nothing.
 export const expenseFieldsSchema = z.object({
   supplierName: textField(EXPENSE_TEXT_MAX.supplierName),
   supplierEik: textField(EXPENSE_TEXT_MAX.supplierEik),
   supplierVatNumber: textField(EXPENSE_TEXT_MAX.supplierVatNumber),
   supplierCountry: z.string().regex(COUNTRY_CODE).nullable(),
   supplierIban: textField(EXPENSE_TEXT_MAX.supplierIban),
-  kind: z.enum(EXPENSE_KINDS),
+  supplierStreet: textField(EXPENSE_TEXT_MAX.supplierStreet),
+  supplierStreetNumber: textField(EXPENSE_TEXT_MAX.supplierStreetNumber),
+  supplierCity: textField(EXPENSE_TEXT_MAX.supplierCity),
+  supplierPostalCode: textField(EXPENSE_TEXT_MAX.supplierPostalCode),
+  supplierRegion: textField(EXPENSE_TEXT_MAX.supplierRegion),
+  recipientName: textField(EXPENSE_TEXT_MAX.recipientName),
+  recipientEik: textField(EXPENSE_TEXT_MAX.recipientEik),
+  recipientVatNumber: textField(EXPENSE_TEXT_MAX.recipientVatNumber),
+  kind: z.enum(EXPENSE_KINDS).nullable(),
   number: textField(EXPENSE_TEXT_MAX.number),
   issueDate: localDateSchema.nullable(),
   taxEventDate: localDateSchema.nullable(),
@@ -198,7 +223,7 @@ export const expenseFieldsSchema = z.object({
   description: textField(EXPENSE_TEXT_MAX.description),
   correctedNumber: textField(EXPENSE_TEXT_MAX.correctedNumber),
   correctedIssueDate: localDateSchema.nullable(),
-  currency: currencySchema,
+  currency: currencySchema.nullable(),
   lines: z.array(rateLineSchema).max(EXPENSE_LINES_MAX),
   grossCents: centsSchema.nullable(),
 });
@@ -269,8 +294,12 @@ export const expensePlaceSchema = z.object({
 // While it is being scanned for the first time the form is empty and nothing is flagged. `everConfirmed`: it was
 // confirmed at some time, so it is never deleted or moved. `rejection`: of a rejected one, why. `suggestedRejectReason`:
 // the reason „Отхвърли“ offers first, when what is flagged says it (another recipient, a duplicate, not an invoice).
+// `rejectOnly` of a problem: only a rejection fixes it (a duplicate, a document that is not an invoice); another
+// recipient is not such a one, since a person corrects a recipient the scan misread.
 // `moveTo`: the other company of the person that the document names as its recipient, when the expense may be moved
 // there; null: there is no such company, or the expense is not one that is moved.
+// `eikFromVatNumber`: the ЕИК fields whose value neither the scan read nor a person typed: of a Bulgarian company
+// printed with its VAT number alone, the ЕИК is the nine digits of that number, and the form says so under the field.
 export const expenseSchema = expenseFieldsSchema.extend({
   id: uuidSchema,
   version: versionSchema,
@@ -279,6 +308,7 @@ export const expenseSchema = expenseFieldsSchema.extend({
   rejection: expenseRejectionSchema.nullable(),
   suggestedRejectReason: z.enum(EXPENSE_REJECT_REASONS).nullable(),
   moveTo: z.object({ companyId: uuidSchema, name: z.string() }).nullable(),
+  eikFromVatNumber: z.array(z.enum(EIK_FIELDS)),
   fileName: z.string(),
   uploadedAt: momentSchema,
   pages: z.array(expensePageSchema),
@@ -374,17 +404,18 @@ export const CONFIRMED_EXPENSES_PAGE_SIZE = 100;
 // month the row stands under: of its date of issue, and of a rejected expense without one, of the day it was received.
 // `grossCents` is the sum in the currency of the document as the row shows it: of a credit note with a minus. The
 // supplier is the one of the snapshot of the expense, as printed in the document. A confirmed expense has its number,
-// its date and its sum; a rejected one may have none of them (a document that is not an invoice).
+// its kind, its currency, its date and its sum; a rejected one may have none of them (a document that is not an
+// invoice).
 export const confirmedExpenseSchema = z.object({
   id: uuidSchema,
-  kind: z.enum(EXPENSE_KINDS),
+  kind: z.enum(EXPENSE_KINDS).nullable(),
   status: z.enum(['confirmed', 'rejected']),
   month: periodSchema,
   number: z.string().nullable(),
   issueDate: localDateSchema.nullable(),
   supplierName: z.string(),
   fileName: z.string(),
-  currency: currencySchema,
+  currency: currencySchema.nullable(),
   grossCents: centsSchema.nullable(),
   rejection: expenseRejectionSchema.nullable(),
 });

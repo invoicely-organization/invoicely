@@ -23,8 +23,7 @@ export type ListPendingExpenses200ItemsItem = {
   /** @nullable */
   number: string | null;
   issueDate: string | null;
-  /** @pattern ^[A-Z]{3}$ */
-  currency: string;
+  currency: string | null;
   grossCents: number | null;
   /**
      * @minimum 0

@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1
  */
 
-export type ReopenExpense200Kind = typeof ReopenExpense200Kind[keyof typeof ReopenExpense200Kind];
+export type ReopenExpense200Kind = typeof ReopenExpense200Kind[keyof typeof ReopenExpense200Kind] | null;
 
 
 export const ReopenExpense200Kind = {

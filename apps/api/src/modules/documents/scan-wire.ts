@@ -4,7 +4,7 @@ import type { ScanPage, ScanResult, ScannedDocument } from './expense-scanner.js
 
 // The answer the model gives, by a JSON schema (structured outputs), and how it becomes the result of a scan. The
 // schema is written for the limits of structured outputs (platform.claude.com/docs/en/build-with-claude/
-// structured-outputs, „JSON Schema limitations“ and „Schema complexity limits“, read 17.12.2026): every object closes
+// structured-outputs, „JSON Schema limitations“ and „Schema complexity limits“, read again 18.12.2026): every object closes
 // its keys (`additionalProperties: false`), every property is required and none is a union (a request may have at most
 // 24 optional parameters and 16 with a union type), so „nothing“ is an empty text, an empty list or page 0, never
 // null; no limits on numbers or texts; no recursion. scan-wire.test.ts holds the schema to those limits. What the schema
@@ -20,12 +20,14 @@ export const WIRE_TREATMENTS = {
   no_vat: 'expense_no_vat',
 } as const satisfies Record<string, (typeof EXPENSE_TREATMENT_CODES)[number]>;
 const WIRE_TREATMENT_NAMES = ['vat_20', 'vat_9', 'vat_0', 'reverse_charge', 'no_vat'] as const satisfies readonly (keyof typeof WIRE_TREATMENTS)[];
-const WIRE_DOCUMENT_TYPES = ['invoice', 'credit_note', 'debit_note', 'other'] as const;
+// `unclear`: an invoice or a note, but which of the three cannot be told from the document. The kind is then left
+// empty for a person to choose, never taken for an invoice. `other`: not such a document at all.
+const WIRE_DOCUMENT_TYPES = ['invoice', 'credit_note', 'debit_note', 'unclear', 'other'] as const;
 
 // The fields of a document that are read with their place on the page, in the order of the answer.
 const WIRE_FIELDS = [
   'number', 'issue_date', 'tax_event_date', 'due_date', 'supplier_name', 'supplier_eik', 'supplier_vat_number', 'supplier_country',
-  'supplier_address', 'supplier_iban', 'recipient_name', 'recipient_eik', 'recipient_vat_number', 'currency', 'total',
+  'supplier_address', 'supplier_street', 'supplier_street_number', 'supplier_city', 'supplier_postal_code', 'supplier_region', 'supplier_iban', 'recipient_name', 'recipient_eik', 'recipient_vat_number', 'currency', 'total',
   'corrected_invoice_number', 'corrected_invoice_date', 'description',
 ] as const;
 
@@ -42,7 +44,7 @@ export const SCAN_OUTPUT_SCHEMA = {
       items: closed({
         pages: { type: 'array', items: { type: 'integer' }, description: 'Номерата на страниците на този документ, от 1.' },
         document_type: { type: 'string', enum: WIRE_DOCUMENT_TYPES },
-        document_type_name: { type: 'string', description: 'Само при other: какво е документът. Иначе празен текст.' },
+        document_type_name: { type: 'string', description: 'При other: какво е документът. При unclear: защо видът не се чете. Иначе празен текст.' },
         ...Object.fromEntries(WIRE_FIELDS.map((name) => [name, FIELD_REF])),
         vat_lines: {
           type: 'array',
@@ -85,6 +87,11 @@ const wireDocument = z.object({
   supplier_vat_number: field,
   supplier_country: field,
   supplier_address: field,
+  supplier_street: field,
+  supplier_street_number: field,
+  supplier_city: field,
+  supplier_postal_code: field,
+  supplier_region: field,
   supplier_iban: field,
   recipient_name: field,
   recipient_eik: field,
@@ -153,12 +160,14 @@ export function scanResultOf(wire: WireScan, pages: readonly ScanPage[]): ScanRe
   };
 
   const documents = wire.documents.map((document): ScannedDocument => {
-    const kind = document.document_type === 'other' ? null : document.document_type;
+    // A kind the model could not tell is no kind, with what it said of it as the note; nothing is taken for an invoice.
+    const kind = document.document_type === 'other' || document.document_type === 'unclear' ? null : document.document_type;
+    const kindNote = document.document_type === 'unclear' && document.document_type_name.trim() !== '' ? document.document_type_name.trim() : null;
     // The pages of the document among the ones that were sent; a document that names none is of all of them.
     const own = [...new Set(document.pages.filter((page) => sizes.has(page)))].sort((a, b) => a - b);
     return {
       pages: own.length === 0 ? pages.map((page) => page.pageNumber) : own,
-      kind: { value: kind, box: null, note: null },
+      kind: { value: kind, box: null, note: kindNote },
       number: text(document.number),
       issueDate: text(document.issue_date),
       taxEventDate: text(document.tax_event_date),
@@ -169,6 +178,12 @@ export function scanResultOf(wire: WireScan, pages: readonly ScanPage[]): ScanRe
         vatNumber: text(document.supplier_vat_number),
         country: text(document.supplier_country),
         address: text(document.supplier_address),
+        // The parts of the address as the model gave them: the line above is never split here.
+        street: text(document.supplier_street),
+        streetNumber: text(document.supplier_street_number),
+        city: text(document.supplier_city),
+        postalCode: text(document.supplier_postal_code),
+        region: text(document.supplier_region),
         iban: text(document.supplier_iban),
       },
       recipient: { name: text(document.recipient_name), eik: text(document.recipient_eik), vatNumber: text(document.recipient_vat_number) },

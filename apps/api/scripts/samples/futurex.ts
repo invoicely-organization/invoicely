@@ -3,7 +3,7 @@
 // name „Примерна Фирма ЕООД“, and an expense whose document names another company is only rejected. The seed uploads
 // these files and takes the values of its expenses from their samples.json; the scanner of local work knows them too.
 // The suppliers are made up, with ЕИК of the range of the samples (a valid check digit, no real company).
-import type { InvoiceSample, PhotoSample } from './data.ts';
+import { type InvoiceSample, type PhotoSample, bgAddress } from './data.ts';
 
 type Supplier = InvoiceSample['values']['supplier'];
 type Buyer = InvoiceSample['values']['buyer'];
@@ -14,13 +14,13 @@ const FUTUREX_EN: Buyer = { ...FUTUREX, address: 'ul. Shipka 12, 1504 Sofia, Bul
 // The other company of the same person in the seed: a document that names it is not an expense of „Фючър Екс“.
 const DIMI: Buyer = { name: 'Дими Консулт ООД', eik: '205987658', vatNumber: '', address: 'гр. Пловдив, ул. „Иван Вазов“ 5' };
 
-const bg = (name: string, eik: string, address: string): Supplier => ({ name, eik, vatNumber: `BG${eik}`, country: 'BG', address });
-const POD_LIPITE = bg('Под липите ЕООД', '999000501', 'гр. София, ул. „Цар Асен“ 12');
-const HOTEL_RILA = bg('Хотел Рила АД', '999000519', 'гр. Банско, ул. „Пирин“ 96');
-const PETROL = bg('Петрол Трейд ООД', '999000526', 'гр. Пловдив, бул. „Марица“ 154');
-const OFFICE = bg('Офис Маркет ООД', '999000533', 'гр. София, бул. „България“ 81');
-const VIVATEL = bg('Вивател ЕАД', '999000540', 'гр. София, бул. „Цариградско шосе“ 115');
-const CLOUDBASE: Supplier = { name: 'Cloudbase Inc.', eik: '', vatNumber: '', country: 'US', address: '548 Market St, San Francisco, USA' };
+const bg = (name: string, eik: string, city: string, street: string, streetNumber: string): Supplier => ({ name, eik, vatNumber: `BG${eik}`, country: 'BG', ...bgAddress(city, street, streetNumber) });
+const POD_LIPITE = bg('Под липите ЕООД', '999000501', 'София', 'ул. „Цар Асен“', '12');
+const HOTEL_RILA = bg('Хотел Рила АД', '999000519', 'Банско', 'ул. „Пирин“', '96');
+const PETROL = bg('Петрол Трейд ООД', '999000526', 'Пловдив', 'бул. „Марица“', '154');
+const OFFICE = bg('Офис Маркет ООД', '999000533', 'София', 'бул. „България“', '81');
+const VIVATEL = bg('Вивател ЕАД', '999000540', 'София', 'бул. „Цариградско шосе“', '115');
+const CLOUDBASE: Supplier = { name: 'Cloudbase Inc.', eik: '', vatNumber: '', country: 'US', address: '548 Market St, San Francisco, USA', street: 'Market St', streetNumber: '548', city: 'San Francisco', postalCode: '', region: '' };
 
 // A line: the quantity, the price of one in cents and the rate; its base and its VAT are given, never worked out here.
 const line = (description: string, unit: string, quantity: number, unitPriceCents: number, netCents: number, vatRateBp: number, vatCents: number): Line => ({ description, unit, quantity, unitPriceCents, netCents, vatRateBp, vatCents });

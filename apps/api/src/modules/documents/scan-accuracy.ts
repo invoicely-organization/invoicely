@@ -45,6 +45,12 @@ function valuesOf(document: ScannedDocument): [string, string | null][] {
     ['ЕИК на доставчика', document.supplier.eik.value],
     ['ДДС номер на доставчика', document.supplier.vatNumber.value],
     ['държава на доставчика', document.supplier.country.value],
+    ['адрес на доставчика', document.supplier.address.value],
+    ['улица на доставчика', document.supplier.street.value],
+    ['номер на улицата', document.supplier.streetNumber.value],
+    ['град на доставчика', document.supplier.city.value],
+    ['пощенски код на доставчика', document.supplier.postalCode.value],
+    ['област на доставчика', document.supplier.region.value],
     ['получател', document.recipient.name.value],
     ['валута', document.currency.value],
     ['общо', document.grossCents.value === null ? null : formatCents(document.grossCents.value)],
@@ -95,6 +101,18 @@ export function compareScan(sample: SampleFile, result: ScanResult): AccuracyRow
     row(n, 'ЕИК на доставчика', shown(expected.supplier.eik), shown(read.supplier.eik.value), tight(read.supplier.eik.value) === tight(expected.supplier.eik));
     row(n, 'ДДС номер на доставчика', shown(expected.supplier.vatNumber), shown(read.supplier.vatNumber.value), tight(read.supplier.vatNumber.value) === tight(expected.supplier.vatNumber));
     row(n, 'държава на доставчика', expected.supplier.country, shown(read.supplier.country.value), tight(read.supplier.country.value) === expected.supplier.country);
+    // The address in the parts a counterparty keeps it in: a part the document does not print stays empty. The quotes
+    // around the name of a street are printed in more than one way and are not measured.
+    const part = (value: string | null): string => loose(value).replace(/["„“”«»']/g, '');
+    for (const [field, wanted, got] of [
+      ['улица на доставчика', expected.supplier.street, read.supplier.street.value],
+      ['номер на улицата', expected.supplier.streetNumber, read.supplier.streetNumber.value],
+      ['град на доставчика', expected.supplier.city, read.supplier.city.value],
+      ['пощенски код на доставчика', expected.supplier.postalCode, read.supplier.postalCode.value],
+      ['област на доставчика', expected.supplier.region, read.supplier.region.value],
+    ] as const) {
+      row(n, field, shown(wanted), shown(got), part(got) === part(wanted));
+    }
     row(n, 'ЕИК на получателя', shown(expected.buyer.eik), shown(read.recipient.eik.value), tight(read.recipient.eik.value) === tight(expected.buyer.eik));
     row(n, 'валута', expected.currency, shown(read.currency.value), tight(read.currency.value) === expected.currency);
     const wanted = linesShown(rateLinesOf(expected));

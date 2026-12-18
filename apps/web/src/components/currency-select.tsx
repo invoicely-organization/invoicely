@@ -3,7 +3,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 
 export interface CurrencySelectProps {
   /** A currency of the list, or one kept outside it (a scan read „BGN“): it is shown as it is kept, first in the list. */
-  readonly value: string;
+  /** Null: none is chosen yet, and none is assumed: the field is empty with `placeholder`. */
+  readonly value: string | null;
+  readonly placeholder?: string | undefined;
   readonly onChange: (value: Currency) => void;
   readonly onBlur?: () => void;
   readonly disabled?: boolean | undefined;
@@ -20,14 +22,14 @@ function isCurrency(value: string): value is Currency {
 // The currency of an amount or an account: the euro first, then the currencies of the contract (CURRENCIES of
 // packages/shared: the euro and those with a rate of the ECB; no lev). A currency kept outside them is shown as it is,
 // never as another one: a person sees what is kept and chooses one of the list. A child of FormField („Валута“).
-export function CurrencySelect({ value, onChange, onBlur, disabled, ...field }: CurrencySelectProps) {
+export function CurrencySelect({ value, placeholder, onChange, onBlur, disabled, ...field }: CurrencySelectProps) {
   return (
-    <Select value={value} onValueChange={(next) => (isCurrency(next) ? onChange(next) : undefined)} disabled={disabled}>
+    <Select value={value ?? ''} onValueChange={(next) => (isCurrency(next) ? onChange(next) : undefined)} disabled={disabled}>
       <SelectTrigger {...field} onBlur={onBlur}>
-        <SelectValue />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        {(isCurrency(value) ? CURRENCIES : [value, ...CURRENCIES]).map((code) => (
+        {(value === null || isCurrency(value) ? CURRENCIES : [value, ...CURRENCIES]).map((code) => (
           <SelectItem key={code} value={code}>
             {code}
           </SelectItem>

@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1
  */
 
-export type DismissExpenseProblem200Kind = typeof DismissExpenseProblem200Kind[keyof typeof DismissExpenseProblem200Kind];
+export type DismissExpenseProblem200Kind = typeof DismissExpenseProblem200Kind[keyof typeof DismissExpenseProblem200Kind] | null;
 
 
 export const DismissExpenseProblem200Kind = {

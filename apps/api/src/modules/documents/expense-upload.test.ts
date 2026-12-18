@@ -176,15 +176,16 @@ describe.runIf(HAS_DATABASE)('an uploaded file becomes an expense', () => {
     expect(uploaded).toMatchObject({ status: 'scanning', alreadyUploaded: false });
 
     // The expense: of the file, received on the day of the upload in Sofia (17.12, not the 18.12 of UTC+2 past
-    // midnight nor a day of UTC), with no sums at all, and its sums are the printed ones.
+    // midnight nor a day of UTC), with no kind, no currency and no sums at all (none is guessed), and its sums are
+    // the printed ones.
     const { rows } = await owner.query(
-      `select d.status, d.direction, d.kind, d.source, d.totals_source, d.received_date::text as received, d.net_cents, d.vat_cents, d.gross_cents,
+      `select d.status, d.direction, d.kind, d.currency, d.source, d.totals_source, d.received_date::text as received, d.net_cents, d.vat_cents, d.gross_cents,
               d.created_by::text as created_by, f.original_name, f.mime, f.size::int as size
          from app.documents d join app.files f on f.id = d.file_id where d.id = $1`,
       [uploaded.expenseId],
     );
     expect(rows).toEqual([
-      { status: 'scanning', direction: 'expense', kind: 'invoice', source: 'upload', totals_source: 'printed', received: '2026-12-17', net_cents: null, vat_cents: null, gross_cents: null, created_by: YOAN.id, original_name: 'Хотел Рила 4512.pdf', mime: 'application/pdf', size: pdf.byteLength },
+      { status: 'scanning', direction: 'expense', kind: null, currency: null, source: 'upload', totals_source: 'printed', received: '2026-12-17', net_cents: null, vat_cents: null, gross_cents: null, created_by: YOAN.id, original_name: 'Хотел Рила 4512.pdf', mime: 'application/pdf', size: pdf.byteLength },
     ]);
     // Its scan was sent with it, once.
     expect(await scanJobs(uploaded.expenseId)).toBe(1);
@@ -215,7 +216,7 @@ describe.runIf(HAS_DATABASE)('an uploaded file becomes an expense', () => {
     // The block now: the image of the first page, „Чака потвърждение“, and what is flagged: the five required fields
     // are missing (errors), and the scan is not on (a warning).
     const [block] = (await pending(futureX)).items;
-    expect(block).toMatchObject({ id: uploaded.expenseId, status: 'awaiting_confirmation', errorCount: 5, warningCount: 1, grossCents: null });
+    expect(block).toMatchObject({ id: uploaded.expenseId, status: 'awaiting_confirmation', errorCount: 7, warningCount: 1, grossCents: null });
     expect(block?.firstPage).toEqual({ url: `https://storage.test/${pages.rows[0].storage_path}?signed`, expiresAt: '2026-12-17T21:35:00.000Z', width: 1624, height: 2296 });
     const notes = await owner.query('select scan_notes, version from app.documents where id = $1', [uploaded.expenseId]);
     expect(notes.rows).toEqual([{ scan_notes: [{ field: null, severity: 'warning', text: 'Сканирането не е включено. Попълни разхода на ръка.' }], version: 2 }]);
@@ -299,7 +300,7 @@ describe.runIf(HAS_DATABASE)('an uploaded file becomes an expense', () => {
     expect(after.rows).toEqual([
       { status: 'awaiting_confirmation', scan_notes: [{ field: null, severity: 'warning', text: 'Сканирането не успя. Сканирай наново или попълни на ръка.' }], original_name: 'smachkan.pdf' },
     ]);
-    expect((await pending(futureX)).items.find((item) => item.id === uploaded.expenseId)).toMatchObject({ firstPage: null, errorCount: 5, warningCount: 1 });
+    expect((await pending(futureX)).items.find((item) => item.id === uploaded.expenseId)).toMatchObject({ firstPage: null, errorCount: 7, warningCount: 1 });
   });
 
   test('another company sees neither the expense nor its file; a person without an access sees nothing', async () => {

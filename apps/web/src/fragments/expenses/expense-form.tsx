@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { CircleAlert, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { EURO, EXPENSE_KINDS, EXPENSE_LINES_MAX } from '@invoicely/shared';
 import { AiLine } from '../../components/ai-line';
@@ -24,10 +24,15 @@ import type { ExpenseForm as Form } from './use-expense-form';
 
 // The form of an expense in its drawer (the approved prototype, `ReviewPanel` of variant 4): one sentence of how much
 // is flagged, a short list that leads to the flagged fields, then the three groups „Доставчик“, „Документ“ and „Суми“.
+// Two things stand apart so the form stays calm: the address of the supplier is shown only while the supplier is not a
+// counterparty yet (the confirmation adds it with that address), and the recipient the document prints is one line,
+// opened into its three fields when it is flagged or the person asks.
 // An error or a warning stands under its field; „Вярно е“ takes a warning off. Everything flagged comes from the api:
 // nothing is checked here. The sums are typed as printed and never worked out.
 
-type TextField = 'supplierName' | 'supplierEik' | 'supplierVatNumber' | 'supplierIban' | 'number' | 'description' | 'correctedNumber';
+const ADDRESS_FIELDS = ['supplierStreet', 'supplierStreetNumber', 'supplierCity', 'supplierPostalCode', 'supplierRegion'] as const;
+const RECIPIENT_FIELDS = ['recipientName', 'recipientEik', 'recipientVatNumber'] as const;
+type TextField = 'supplierName' | 'supplierEik' | 'supplierVatNumber' | 'supplierIban' | 'number' | 'description' | 'correctedNumber' | (typeof ADDRESS_FIELDS)[number] | (typeof RECIPIENT_FIELDS)[number];
 type DateField = 'issueDate' | 'taxEventDate' | 'receivedDate' | 'dueDate' | 'correctedIssueDate';
 
 const LABELS: Readonly<Record<string, TextKey>> = {
@@ -36,6 +41,14 @@ const LABELS: Readonly<Record<string, TextKey>> = {
   supplierVatNumber: 'expenses.field.supplierVatNumber',
   supplierCountry: 'expenses.field.supplierCountry',
   supplierIban: 'expenses.field.supplierIban',
+  supplierStreet: 'expenses.field.supplierStreet',
+  supplierStreetNumber: 'expenses.field.supplierStreetNumber',
+  supplierCity: 'expenses.field.supplierCity',
+  supplierPostalCode: 'expenses.field.supplierPostalCode',
+  supplierRegion: 'expenses.field.supplierRegion',
+  recipientName: 'expenses.field.recipientName',
+  recipientEik: 'expenses.field.recipientEik',
+  recipientVatNumber: 'expenses.field.recipientVatNumber',
   kind: 'expenses.field.kind',
   number: 'expenses.field.number',
   issueDate: 'expenses.field.issueDate',
@@ -142,9 +155,12 @@ function Field({
   className,
   hideLabel = false,
   problemsApart = false,
+  hint,
   children,
 }: {
   readonly field: string;
+  /** A quiet line under the field: where its value came from. */
+  readonly hint?: string | undefined;
   readonly problems: readonly ExpenseProblem[];
   readonly actions: ProblemActions;
   readonly className?: string;
@@ -166,6 +182,7 @@ function Field({
         'aria-invalid': own.some((p) => p.severity === 'error') ? true : undefined,
         'aria-describedby': own.length === 0 ? undefined : own.map((_, at) => `${id}-problem-${at}`).join(' '),
       })}
+      {hint !== undefined && <p className="text-xs text-muted-foreground">{hint}</p>}
       {!problemsApart && <FieldProblems field={field} problems={problems} actions={actions} />}
     </div>
   );
@@ -232,7 +249,14 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
   const listed = problems.filter((p) => p.field !== null);
 
   const text = (field: TextField, more: { className?: string; inputMode?: 'numeric' } = {}) => (
-    <Field field={field} problems={problems} actions={actions} {...(more.className === undefined ? {} : { className: more.className })}>
+    <Field
+      field={field}
+      problems={problems}
+      actions={actions}
+      // An ЕИК nobody read or typed: the api took it from the VAT number, and the field says so while it is that value.
+      hint={(field === 'supplierEik' || field === 'recipientEik') && saved.eikFromVatNumber.includes(field) && values[field] === saved[field] ? t('expenses.drawer.eikFromVatNumber') : undefined}
+      {...(more.className === undefined ? {} : { className: more.className })}
+    >
       {(props) => <Input {...props} inputMode={more.inputMode} autoComplete="off" value={values[field] ?? ''} onChange={(event) => change({ [field]: event.target.value === '' ? null : event.target.value })} />}
     </Field>
   );
@@ -241,8 +265,23 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
       {(props) => <DateInput {...props} value={values[field]} onChange={(value) => change({ [field]: value })} />}
     </Field>
   );
+  const flaggedAt = (fields: readonly string[]): boolean => problems.some((p) => p.field !== null && fields.includes(p.field));
+  // The address goes to the counterparty the confirmation adds: it is shown while there is no counterparty yet, so
+  // nothing is written into one unseen. A supplier the company has keeps its own address, and the form shows none.
+  const showAddress = flaggedAt(ADDRESS_FIELDS) || (!readOnly && saved.supplierCheck?.counterpartyId == null);
+  // The recipient as printed: one line; its fields when it is flagged or the person opened them (and they stay open).
+  const [recipientOpened, setRecipientOpened] = useState(false);
+  const recipientFlagged = flaggedAt(RECIPIENT_FIELDS);
+  const recipientOpen = !readOnly && (recipientOpened || recipientFlagged);
+  if (recipientFlagged && !recipientOpened) setRecipientOpened(true);
+  const recipientWho = [
+    saved.recipientName,
+    saved.recipientEik === null ? null : t('expenses.drawer.eikShort', { eik: saved.recipientEik }),
+    saved.recipientEik !== null || saved.recipientVatNumber === null ? null : t('expenses.drawer.vatShort', { vatNumber: saved.recipientVatNumber }),
+  ].filter((part) => part !== null);
   const unused = treatments.filter((treatment) => !values.lines.some((line) => line.vatTreatmentId === treatment.id));
   const country = values.supplierCountry;
+  const isNote = values.kind === 'credit_note' || values.kind === 'debit_note';
 
   return (
     <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-5 disabled:**:disabled:opacity-100">
@@ -290,6 +329,21 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
           </Field>
           {text('supplierIban')}
         </div>
+        {showAddress && (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-semibold">{t('expenses.drawer.supplierAddress')}</p>
+              <p className="text-xs text-muted-foreground">{t('expenses.drawer.supplierAddressHint')}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+              {text('supplierStreet', { className: 'col-span-2 sm:col-span-4' })}
+              {text('supplierStreetNumber', { className: 'sm:col-span-2' })}
+              {text('supplierPostalCode', { className: 'sm:col-span-2' })}
+              {text('supplierCity', { className: 'sm:col-span-2' })}
+              {text('supplierRegion', { className: 'sm:col-span-2' })}
+            </div>
+          </div>
+        )}
         {!readOnly && saved.supplierCheck !== null && (
           <p role="status" className={cn('text-xs', saved.supplierCheck.tone === 'warning' ? 'text-foreground' : 'text-muted-foreground')}>
             {t('expenses.drawer.supplierCheck', { text: saved.supplierCheck.text })}
@@ -297,13 +351,36 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
         )}
       </Group>
 
+      {recipientOpen ? (
+        <Group title={t('expenses.group.recipient')}>
+          <p className="-mt-1 text-xs text-muted-foreground">{t('expenses.drawer.recipientHint')}</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {text('recipientName', { className: 'sm:col-span-2' })}
+            {text('recipientEik', { inputMode: 'numeric' })}
+            {text('recipientVatNumber')}
+          </div>
+        </Group>
+      ) : (
+        recipientWho.length > 0 && (
+          <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span className="min-w-0 wrap-break-word">{t('expenses.drawer.recipientLine', { who: recipientWho.join(', ') })}</span>
+            {!readOnly && (
+              <Button type="button" variant="link" size="inline" className="text-sm" onClick={() => setRecipientOpened(true)}>
+                {t('expenses.drawer.recipientChange')}
+              </Button>
+            )}
+          </p>
+        )
+      )}
+
       <Group title={t('expenses.group.document')}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field field="kind" problems={problems} actions={actions}>
             {(props) => (
-              <Select value={values.kind} onValueChange={(kind) => change({ kind: EXPENSE_KINDS.find((one) => one === kind) ?? values.kind })}>
+              // No kind: none is read or chosen yet, and none is assumed.
+              <Select value={values.kind ?? ''} onValueChange={(kind) => change({ kind: EXPENSE_KINDS.find((one) => one === kind) ?? values.kind })}>
                 <SelectTrigger {...props}>
-                  <SelectValue />
+                  <SelectValue placeholder={t('expenses.drawer.choose')} />
                 </SelectTrigger>
                 <SelectContent>
                   {EXPENSE_KINDS.map((kind) => (
@@ -320,8 +397,8 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
           {date('taxEventDate')}
           {date('receivedDate')}
           {date('dueDate')}
-          {values.kind !== 'invoice' && text('correctedNumber')}
-          {values.kind !== 'invoice' && date('correctedIssueDate')}
+          {isNote && text('correctedNumber')}
+          {isNote && date('correctedIssueDate')}
           {text('description', { className: 'sm:col-span-2' })}
         </div>
       </Group>
@@ -329,7 +406,7 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
       <Group title={t('expenses.group.sums')}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field field="currency" problems={problems} actions={actions}>
-            {(props) => <CurrencySelect {...props} value={values.currency} onChange={(currency) => change({ currency })} />}
+            {(props) => <CurrencySelect {...props} value={values.currency} placeholder={t('expenses.drawer.choose')} onChange={(currency) => change({ currency })} />}
           </Field>
         </div>
         <div id={domId('lines')} tabIndex={-1} className="flex flex-col gap-3 outline-none">

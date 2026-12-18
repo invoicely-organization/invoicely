@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1
  */
 
-export type GetExpense200Kind = typeof GetExpense200Kind[keyof typeof GetExpense200Kind];
+export type GetExpense200Kind = typeof GetExpense200Kind[keyof typeof GetExpense200Kind] | null;
 
 
 export const GetExpense200Kind = {

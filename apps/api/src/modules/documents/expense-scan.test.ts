@@ -91,11 +91,12 @@ class ScriptedScanner implements ExpenseScanner {
 
 // The form of an expense as the drawer sends it back: what a person may change, with the version read.
 function formOf(expense: Expense) {
-  const { supplierName, supplierEik, supplierVatNumber, supplierCountry, supplierIban, kind, number, issueDate, taxEventDate, receivedDate, dueDate, description, correctedNumber, correctedIssueDate, currency, lines, grossCents, version } = expense;
-  return { supplierName, supplierEik, supplierVatNumber, supplierCountry, supplierIban, kind, number, issueDate, taxEventDate, receivedDate, dueDate, description, correctedNumber, correctedIssueDate, currency, lines, grossCents, version };
+  const { supplierName, supplierEik, supplierVatNumber, supplierCountry, supplierIban, supplierStreet, supplierStreetNumber, supplierCity, supplierPostalCode, supplierRegion, recipientName, recipientEik, recipientVatNumber, kind, number, issueDate, taxEventDate, receivedDate, dueDate, description, correctedNumber, correctedIssueDate, currency, lines, grossCents, version } = expense;
+  return { supplierName, supplierEik, supplierVatNumber, supplierCountry, supplierIban, supplierStreet, supplierStreetNumber, supplierCity, supplierPostalCode, supplierRegion, recipientName, recipientEik, recipientVatNumber, kind, number, issueDate, taxEventDate, receivedDate, dueDate, description, correctedNumber, correctedIssueDate, currency, lines, grossCents, version };
 }
 
 const read = <Value>(value: Value) => ({ value, box: null, note: null });
+const NONE = { value: null, box: null, note: null };
 // „Хотел Рила“ as a scan reads it: the night at 9% and the dinner at 20%, 238,20 in all; the number with its place.
 function hotelOf(pages: number[], more: Partial<ScannedDocument> = {}): ScannedDocument {
   return {
@@ -104,7 +105,7 @@ function hotelOf(pages: number[], more: Partial<ScannedDocument> = {}): ScannedD
     number: { value: '0000004512', box: { page: pages[0] ?? 1, x: 900, y: 120, width: 240, height: 36 }, note: null },
     issueDate: read('2026-12-10'),
     taxEventDate: read('2026-12-10'),
-    supplier: { name: read('Хотел Рила АД'), eik: read('175074752'), vatNumber: read('BG175074752'), country: read('BG'), address: read('гр. Рила, ул. „Спортна“ 2'), iban: { value: null, box: null, note: null } },
+    supplier: { name: read('Хотел Рила АД'), eik: read('175074752'), vatNumber: read('BG175074752'), country: read('BG'), address: read('гр. Рила, ул. „Спортна“ 2'), street: read('ул. „Спортна“'), streetNumber: read('2'), city: read('Рила'), postalCode: NONE, region: NONE, iban: NONE },
     recipient: { name: read('Фючър Екс ЕООД'), eik: read('206450255'), vatNumber: read('BG206450255') },
     currency: read('EUR'),
     rateLines: [
@@ -265,6 +266,96 @@ describe.runIf(HAS_DATABASE)('the scan fills the expense', () => {
     // Another company, and a person without an access, find nothing of it.
     expect(await refusalOf(expenses.get(YOAN, dimiConsult, id, ORIGIN))).toMatchObject({ code: 'NOT_FOUND', status: 404 });
     expect(await refusalOf(expenses.get(IVA, futureX, id, ORIGIN))).toMatchObject({ code: 'NOT_FOUND', status: 404 });
+  });
+
+  test('a recipient the scan misread, a kind and a currency it did not read: nothing is guessed, and the expense is confirmed only after a person corrects the one and chooses the others', async () => {
+    const id = await upload('Офис Маркет');
+    vies.answer = { status: 'found', name: 'ОФИС МАРКЕТ ООД', address: null };
+    // The last digit of the ЕИК of the recipient is read as 6 for 5; the title of the document is torn off, and no sum has a currency.
+    const office = (pages: number[], more: Partial<ScannedDocument> = {}) =>
+      hotelOf(pages, {
+        number: read('0000007001'),
+        supplier: {
+          name: read('Офис Маркет ООД'), eik: read('999000533'), vatNumber: read('BG999000533'), country: read('BG'), iban: NONE,
+          address: read('гр. София, бул. „България“ 81'), street: read('бул. „България“'), streetNumber: read('81'), city: read('София'), postalCode: NONE, region: NONE,
+        },
+        ...more,
+      });
+    scanner.reads = () => ({
+      documents: [office([1], { kind: { value: null, box: null, note: 'Заглавието е откъснато' }, currency: NONE, recipient: { name: read('Фючър Екс ЕООД'), eik: read('206450256'), vatNumber: NONE } })],
+    });
+    await scan(id);
+
+    const read1 = await get(id);
+    expect(read1).toMatchObject({
+      status: 'awaiting_confirmation', kind: null, currency: null, grossCents: 23820, euro: null,
+      recipientName: 'Фючър Екс ЕООД', recipientEik: '206450256', recipientVatNumber: null,
+      supplierStreet: 'бул. „България“', supplierStreetNumber: '81', supplierCity: 'София', supplierPostalCode: null, supplierRegion: null,
+    });
+    expect(flagged(read1)).toEqual([
+      ['error', 'kind', 'Видът на документа не е прочетен. Избери го по снимката.'],
+      ['error', 'currency', 'Валутата не е прочетена от документа. Избери я по снимката.'],
+      ['error', 'recipientEik', 'Получателят в документа е „Фючър Екс ЕООД“, ЕИК 206450256, а не тази фирма. Ако сканирането го е прочело грешно, поправи го по снимката. Ако документът е за друга фирма, отхвърли разхода.'],
+      ['warning', 'kind', 'Заглавието е откъснато'],
+    ]);
+    // As kept: no kind and no currency, not an invoice in euro.
+    const keptOf = async () => (await owner.query("select kind, currency, issuer_snapshot as recipient, counterparty_snapshot ->> 'address' as address, counterparty_id::text as counterparty from app.documents where id = $1", [id])).rows[0];
+    expect(await keptOf()).toEqual({ kind: null, currency: null, recipient: { name: 'Фючър Екс ЕООД', eik: '206450256', vatNumber: null }, address: 'гр. София, бул. „България“ 81', counterparty: null });
+    expect((await expenses.pending(YOAN, futureX, ORIGIN)).items.find((item) => item.id === id)).toMatchObject({ kind: null, currency: null, grossCents: 23820, errorCount: 3 });
+    expect(await refusalOf(expenses.confirm(YOAN, futureX, id, { version: read1.version }, ORIGIN))).toMatchObject({ code: 'EXPENSE_HAS_ERRORS', status: 409 });
+
+    // The person chooses the kind and the currency: the recipient still stops it.
+    const chosen = await expenses.update(YOAN, futureX, id, { ...formOf(read1), kind: 'invoice', currency: 'EUR' }, ORIGIN);
+    expect(flagged(chosen).map(([severity, field]) => [severity, field])).toEqual([['error', 'recipientEik']]);
+    // „Отхвърли“ still opens on „Не е на тази фирма“, for a document that is for another company indeed.
+    expect(chosen.suggestedRejectReason).toBe('not_ours');
+    expect(await refusalOf(expenses.confirm(YOAN, futureX, id, { version: chosen.version }, ORIGIN))).toMatchObject({ code: 'EXPENSE_HAS_ERRORS' });
+    // And corrects the ЕИК by the picture: the change is the person's in the trail, as of any other field.
+    const corrected = await expenses.update(YOAN, futureX, id, { ...formOf(chosen), recipientEik: '206450255' }, ORIGIN);
+    expect([flagged(corrected), corrected.recipientEik, corrected.suggestedRejectReason]).toEqual([[], '206450255', null]);
+    const [last] = (await owner.query("select actor_kind, actor_user_id::text as actor, changes::text as changes from app.audit_log where table_name = 'documents' and row_id = $1 order by at desc, id desc limit 1", [id])).rows;
+    expect([last.actor_kind, last.actor]).toEqual(['user', YOAN.id]);
+    expect(last.changes).toContain('issuer_snapshot');
+    expect(last.changes).toContain('206450255');
+
+    // Confirmed: the new counterparty has the address in the parts the form showed; the line as printed stays in the expense.
+    const confirmed = await expenses.confirm(YOAN, futureX, id, { version: corrected.version }, ORIGIN);
+    expect(confirmed.status).toBe('confirmed');
+    const kept = await keptOf();
+    expect(kept).toMatchObject({ kind: 'invoice', currency: 'EUR', recipient: { name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: null }, address: 'гр. София, бул. „България“ 81' });
+    const addressOf = async (counterpartyId: string) => (await owner.query('select name, street, street_no, city, postal_code, region from app.counterparties where id = $1', [counterpartyId])).rows[0];
+    expect(await addressOf(kept.counterparty)).toEqual({ name: 'Офис Маркет ООД', street: 'бул. „България“', street_no: '81', city: 'София', postal_code: null, region: null });
+
+    // A second document of the same supplier prints another address: it is linked to the counterparty the company has, whose address stays.
+    const second = await upload('Офис Маркет втора');
+    scanner.reads = () => ({
+      documents: [office([1], { number: read('0000007002'), supplier: { ...office([1]).supplier, address: read('гр. Пловдив, ул. „Нова“ 1'), street: read('ул. „Нова“'), streetNumber: read('1'), city: read('Пловдив'), postalCode: read('4000') } })],
+    });
+    await scan(second);
+    const read2 = await get(second);
+    expect([flagged(read2), read2.supplierCity, read2.supplierCheck?.counterpartyId]).toEqual([[], 'Пловдив', kept.counterparty]);
+    await expenses.confirm(YOAN, futureX, second, { version: read2.version }, ORIGIN);
+    expect((await owner.query('select counterparty_id::text as counterparty from app.documents where id = $1', [second])).rows).toEqual([{ counterparty: kept.counterparty }]);
+    expect(await addressOf(kept.counterparty)).toMatchObject({ street: 'бул. „България“', street_no: '81', city: 'София', postal_code: null });
+
+    // A third document prints the supplier with its VAT number alone: the ЕИК is the digits of the VAT number, said to
+    // be from it (not read by the scan, not typed), and by it the expense is linked to the counterparty the company has.
+    const third = await upload('Офис Маркет трета');
+    scanner.reads = () => ({ documents: [office([1], { number: read('0000007003'), supplier: { ...office([1]).supplier, eik: NONE } })] });
+    await scan(third);
+    const read3 = await get(third);
+    expect([read3.supplierEik, read3.eikFromVatNumber, flagged(read3), read3.supplierCheck?.counterpartyId]).toEqual(['999000533', ['supplierEik'], [], kept.counterparty]);
+    expect((await owner.query("select counterparty_snapshot ->> 'eik' as eik, field_sources -> 'supplierEik' as source from app.documents where id = $1", [third])).rows).toEqual([{ eik: '999000533', source: { fromVatNumber: true } }]);
+    // VIES was asked by that ЕИК.
+    expect(vies.asked.at(-1)).toBe('BG999000533');
+    await expenses.confirm(YOAN, futureX, third, { version: read3.version }, ORIGIN);
+    expect((await owner.query('select counterparty_id::text as counterparty from app.documents where id = $1', [third])).rows).toEqual([{ counterparty: kept.counterparty }]);
+    expect((await owner.query("select count(*)::int as n from app.counterparties where company_id = $1 and eik = '999000533'", [futureX])).rows).toEqual([{ n: 1 }]);
+
+    // The database keeps a confirmed expense with its kind and its currency, whoever asks.
+    await expect(owner.query('update app.documents set currency = null where id = $1', [id])).rejects.toThrow(/documents_kind_currency_check/);
+    await expect(owner.query('update app.documents set kind = null where id = $1', [id])).rejects.toThrow(/documents_kind_currency_check/);
+    vies.answer = { status: 'found', name: 'ХОТЕЛ РИЛА АД', address: null };
   });
 
   test('a number that cannot be read is empty with the note why; between two values a person picks one, and the note goes', async () => {

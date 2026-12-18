@@ -126,6 +126,14 @@ describe.runIf(HAS_DATABASE)('the confirmation of an expense and the table „П
     supplierVatNumber: 'BG175074752',
     supplierCountry: 'BG',
     supplierIban: 'BG80 BNBG 9661 1020 3456 78',
+    supplierStreet: null,
+    supplierStreetNumber: null,
+    supplierCity: null,
+    supplierPostalCode: null,
+    supplierRegion: null,
+    recipientName: null,
+    recipientEik: null,
+    recipientVatNumber: null,
     number: '0000004512',
     issueDate: '2026-12-10',
     taxEventDate: '2026-12-10',
@@ -241,7 +249,8 @@ describe.runIf(HAS_DATABASE)('the confirmation of an expense and the table „П
     // 180,00 + 35,00 = 215,00 and 16,20 + 7,00 = 23,20: in euro as they are, with no rate.
     expect(await kept(wrong.id)).toEqual({
       status: 'confirmed', ever: true, counterparty: counterparty.id,
-      supplier: { name: 'Хотел Рила АД', eik: '175074752', vatNumber: 'BG175074752', country: 'BG' },
+      // No part of an address was read or typed.
+      supplier: { name: 'Хотел Рила АД', eik: '175074752', vatNumber: 'BG175074752', country: 'BG', street: null, streetNumber: null, city: null, postalCode: null, region: null },
       // Nothing was read of the recipient: the company itself.
       recipient: { name: 'Фючър Екс ЕООД', eik: '206450255', vatNumber: 'BG206450255' },
       currency: 'EUR', gross: 23820, netEur: 21500, vatEur: 2320, grossEur: 23820, rate: null, rateDate: null, rateSource: null,

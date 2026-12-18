@@ -20,8 +20,12 @@ export function formatMoneyAmount(cents: number): string {
   return `${negative ? '-' : ''}${groupThousands(digits.slice(0, -2))},${digits.slice(-2)}`;
 }
 
-/** The sum with its currency: "1 160,00 €", "-200,00 €", "1 000,00 USD". */
-export function formatMoney(cents: number, currency: string): string {
+/**
+ * The sum with its currency: "1 160,00 €", "-200,00 €", "1 000,00 USD". Without a currency (an expense whose currency
+ * nobody read or chose yet) the sum alone: no sign is assumed.
+ */
+export function formatMoney(cents: number, currency: string | null): string {
+  if (currency === null) return formatMoneyAmount(cents);
   return `${formatMoneyAmount(cents)}${NO_BREAK_SPACE}${currency === EURO ? EURO_SIGN : currency}`;
 }
 

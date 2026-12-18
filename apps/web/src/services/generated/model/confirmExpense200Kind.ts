@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1
  */
 
-export type ConfirmExpense200Kind = typeof ConfirmExpense200Kind[keyof typeof ConfirmExpense200Kind];
+export type ConfirmExpense200Kind = typeof ConfirmExpense200Kind[keyof typeof ConfirmExpense200Kind] | null;
 
 
 export const ConfirmExpense200Kind = {

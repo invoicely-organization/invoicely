@@ -276,7 +276,8 @@ function ConfirmedExpenses({ companyId, expenseId, onOpen }: { readonly companyI
 // with a minus. A rejected one has the badge „Отхвърлен“ with its reason and its sum struck through: it is in no sum.
 // What was not read of it (a receipt has no number) is a dash, and without a supplier it is named by its file.
 function ConfirmedRow({ row, active, onOpen }: { readonly row: ConfirmedExpense; readonly active: boolean; readonly onOpen: () => void }) {
-  const mark = salesKindMark(row.kind);
+  // A rejected expense may have no kind: nobody read or chose it.
+  const mark = row.kind === null ? null : salesKindMark(row.kind);
   const rejected = row.rejection !== null;
   const badge = <StatusBadge tone={rejected ? 'neutral' : 'success'} label={t(rejected ? 'expenses.status.rejected' : 'expenses.status.confirmed')} />;
   const reason = row.rejection === null ? null : rejectionText(row.rejection);

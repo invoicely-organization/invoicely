@@ -6,7 +6,8 @@
 //   The documents of „Фючър Екс“ (futurex.ts) go into its folder `futurex`, with their own samples.json.
 // - apps/api/scripts/samples/schema.ts exports `samplesManifestSchema`, the zod schema of samples.json.
 // - samples.json is an array, one entry per file:
-//   { file, readable, kind, direction, number, issueDate (YYYY-MM-DD), supplier: { name, eik, vatNumber, country },
+//   { file, readable, kind, direction, number, issueDate (YYYY-MM-DD), supplier: { name, eik, vatNumber, country,
+//     address (as printed, on one line), street, streetNumber, city, postalCode, region (its parts; empty: not printed) },
 //     buyer: { name, eik, vatNumber }, currency, lines: [{ description, quantity, unitPriceCents, netCents, vatRateBp,
 //     vatCents }], netCents, vatCents, grossCents, expectedFindings }
 //   An identifier the document does not have is the empty string. nechetim.pdf has `readable: false`.
@@ -85,7 +86,7 @@ function hashes(dir: string): Record<string, string> {
   return Object.fromEntries([...FILES, 'samples.json', ...FUTUREX_FILES, join('futurex', 'samples.json')].map((f) => [f, sha256(join(dir, f))]));
 }
 
-type Party = { name: string; eik: string; vatNumber: string; country?: string };
+type Party = { name: string; eik: string; vatNumber: string; country?: string; address?: string; street?: string; streetNumber?: string; city?: string; postalCode?: string; region?: string };
 type Line = {
   description: string;
   quantity: number;
@@ -158,6 +159,22 @@ test('files generated into a temporary folder have the sha256 of the committed o
   }
 });
 
+// The parts of the address of a supplier are written by hand next to the line the document prints: each is a piece of
+// that line, and the documents print the line as it is. The values the scan is measured against, and the seed takes.
+test('the address of each supplier: the line the document prints, and its parts are pieces of that line', async () => {
+  const one = [...manifest(), ...manifest(join(SAMPLES_DIR, 'futurex'))].flatMap((s) => (s.readable === false ? [] : (s.documents ?? [s])));
+  expect(one.length).toBe(22);
+  for (const d of one) {
+    const { address = '', street = '', streetNumber = '', city = '', postalCode = '', region = '' } = d.supplier;
+    expect(address, d.number).not.toBe('');
+    for (const part of [street, streetNumber, city, postalCode, region]) expect(address, `${d.number}: ${part}`).toContain(part);
+    expect([street, streetNumber, city].every((part) => part !== ''), d.number).toBe(true);
+  }
+  expect(sample('faktura-usd.pdf').supplier).toMatchObject({ address: '100 Test Street, Austin, TX 78701, USA', street: 'Test Street', streetNumber: '100', city: 'Austin', postalCode: '78701', region: 'TX' });
+  expect((await pdfText('faktura-usd.pdf')).text).toContain('100 Test Street, Austin, TX 78701, USA');
+  expect((await pdfText('faktura-telekom.pdf')).text).toContain('гр. София, ул. „Тестова“ 14');
+});
+
 // The seed confirms these as expenses of „Фючър Екс“: each names it as the recipient (but the one of the other company)
 // and its printed sums add up, by rate too. The sums are worked out by hand, from the prices of the prototype.
 test('the documents of „Фючър Екс“: the recipient, and the sums by hand', () => {
@@ -227,7 +244,7 @@ describe('samples.json', () => {
     expect(['sale', 'expense']).toContain(s.direction);
     expect(typeof s.number).toBe('string');
     expect(s.issueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    for (const k of ['name', 'eik', 'vatNumber', 'country'] as const) expect(typeof s.supplier[k], `supplier.${k}`).toBe('string');
+    for (const k of ['name', 'eik', 'vatNumber', 'country', 'address', 'street', 'streetNumber', 'city', 'postalCode', 'region'] as const) expect(typeof s.supplier[k], `supplier.${k}`).toBe('string');
     for (const k of ['name', 'eik', 'vatNumber'] as const) expect(typeof s.buyer[k], `buyer.${k}`).toBe('string');
     expect(s.currency).toBe(file === 'faktura-usd.pdf' ? 'USD' : 'EUR'); // "Всички суми са в евро", but for the one in dollars
     expect(s.lines.length).toBeGreaterThan(0);
@@ -253,7 +270,7 @@ describe('samples.json', () => {
     ]);
     expect(s.number).toBe('0000078901');
     expect(s.issueDate).toBe('2026-11-20'); // 20.11.2026
-    expect(s.supplier).toEqual({ name: 'Гориво Тест ООД', eik: '999000227', vatNumber: 'BG999000227', country: 'BG' });
+    expect(s.supplier).toEqual({ name: 'Гориво Тест ООД', eik: '999000227', vatNumber: 'BG999000227', country: 'BG', address: 'гр. Пловдив, ул. „Тестова“ 27', street: 'ул. „Тестова“', streetNumber: '27', city: 'Пловдив', postalCode: '', region: '' });
   });
 
   test('faktura-telekom.pdf: the values of the invoice', () => {
@@ -262,7 +279,7 @@ describe('samples.json', () => {
     expect(s.direction).toBe('expense');
     expect(s.number).toBe('0000004512');
     expect(s.issueDate).toBe('2026-11-24'); // 24.11.2026
-    expect(s.supplier).toEqual({ name: 'Телеком Тест ЕАД', eik: '999000214', vatNumber: 'BG999000214', country: 'BG' });
+    expect(s.supplier).toEqual({ name: 'Телеком Тест ЕАД', eik: '999000214', vatNumber: 'BG999000214', country: 'BG', address: 'гр. София, ул. „Тестова“ 14', street: 'ул. „Тестова“', streetNumber: '14', city: 'София', postalCode: '', region: '' });
     expect(s.buyer).toMatchObject({ name: 'Примерна Фирма ЕООД', eik: '999000113', vatNumber: 'BG999000113' });
     expect(s.lines).toEqual([
       // „Интернет, ноември 2026“: 50,00 + ДДС 10,00, 20%

@@ -5,6 +5,7 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { ConfirmExpense200EikFromVatNumberItem } from './confirmExpense200EikFromVatNumberItem.ts';
 import type { ConfirmExpense200Euro } from './confirmExpense200Euro.ts';
 import type { ConfirmExpense200Kind } from './confirmExpense200Kind.ts';
 import type { ConfirmExpense200LinesItem } from './confirmExpense200LinesItem.ts';
@@ -23,6 +24,14 @@ export type ConfirmExpense200 = {
   supplierVatNumber: string | null;
   supplierCountry: string | null;
   supplierIban: string | null;
+  supplierStreet: string | null;
+  supplierStreetNumber: string | null;
+  supplierCity: string | null;
+  supplierPostalCode: string | null;
+  supplierRegion: string | null;
+  recipientName: string | null;
+  recipientEik: string | null;
+  recipientVatNumber: string | null;
   kind: ConfirmExpense200Kind;
   number: string | null;
   issueDate: string | null;
@@ -32,8 +41,7 @@ export type ConfirmExpense200 = {
   description: string | null;
   correctedNumber: string | null;
   correctedIssueDate: string | null;
-  /** @pattern ^[A-Z]{3}$ */
-  currency: string;
+  currency: string | null;
   /** @maxItems 5 */
   lines: ConfirmExpense200LinesItem[];
   grossCents: number | null;
@@ -49,6 +57,7 @@ export type ConfirmExpense200 = {
   rejection: ConfirmExpense200Rejection;
   suggestedRejectReason: ConfirmExpense200SuggestedRejectReason;
   moveTo: ConfirmExpense200MoveTo;
+  eikFromVatNumber: ConfirmExpense200EikFromVatNumberItem[];
   fileName: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
   uploadedAt: string;

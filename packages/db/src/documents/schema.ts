@@ -105,7 +105,9 @@ export const documents = app.table(
     ...editableRowColumns(),
     companyId: uuid('company_id').notNull(),
     direction: text('direction').notNull(),
-    kind: text('kind').notNull(),
+    // An expense has no kind and no currency until its scan reads them or a person chooses them: neither is guessed.
+    // A sale and a confirmed expense always have both (the check below).
+    kind: text('kind'),
     // The code of the column „Вид на документа“ of the VAT journals, copied from the kind at the save.
     docTypeCode: text('doc_type_code'),
     number: text('number'),
@@ -120,7 +122,7 @@ export const documents = app.table(
     counterpartyId: uuid('counterparty_id'),
     counterpartySnapshot: jsonb('counterparty_snapshot'),
     issuerSnapshot: jsonb('issuer_snapshot'),
-    currency: text('currency').notNull().default('EUR'),
+    currency: text('currency').default('EUR'),
     fxRate: numeric('fx_rate', { precision: 18, scale: 6 }),
     fxRateDate: date('fx_rate_date', { mode: 'string' }),
     fxRateSource: text('fx_rate_source'),
@@ -204,6 +206,11 @@ export const documents = app.table(
       sql`${sql.identifier(t.direction.name)} <> 'sale' or (${sql.identifier(t.netCents.name)} is not null and ${sql.identifier(t.vatCents.name)} is not null and ${sql.identifier(t.grossCents.name)} is not null)`,
     ),
     check('documents_kind_check', oneOf(t.kind, DOCUMENT_KINDS)),
+    // Only an expense that is not confirmed waits for its kind and its currency.
+    check(
+      'documents_kind_currency_check',
+      sql`(${sql.identifier(t.direction.name)} <> 'sale' and ${sql.identifier(t.status.name)} <> 'confirmed') or (${sql.identifier(t.kind.name)} is not null and ${sql.identifier(t.currency.name)} is not null)`,
+    ),
     check('documents_status_check', oneOf(t.status, DOCUMENT_STATUSES)),
     check('documents_source_check', oneOf(t.source, DOCUMENT_SOURCES)),
     check('documents_totals_source_check', oneOf(t.totalsSource, TOTALS_SOURCES)),

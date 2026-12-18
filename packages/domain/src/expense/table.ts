@@ -5,13 +5,14 @@ import { sumCents } from '../money/index.ts';
 // service reads the expenses and the sums and shows the answer.
 
 // A credit note takes away, however its supplier prints its sum: with a minus or without one.
-function signed(kind: ExpenseKind, cents: number): number {
+function signed(kind: ExpenseKind | null, cents: number): number {
   return kind === 'credit_note' ? -Math.abs(cents) : cents;
 }
 
 /** An expense of the table: a confirmed one, or a rejected one, read from the newest date down. */
 export interface ExpenseTableDocument {
-  readonly kind: ExpenseKind;
+  /** Null: a rejected expense whose kind nobody read or chose. */
+  readonly kind: ExpenseKind | null;
   /** The date the row stands by: the date of issue, and of a rejected expense without one, the day it was received. */
   readonly tableDate: string;
   /** The total printed in the document, in cents of its currency; null: a rejected expense no sum was read of. */

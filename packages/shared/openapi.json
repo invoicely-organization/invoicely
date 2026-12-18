@@ -3396,11 +3396,18 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
                           "kind": {
-                            "type": "string",
-                            "enum": [
-                              "invoice",
-                              "credit_note",
-                              "debit_note"
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "invoice",
+                                  "credit_note",
+                                  "debit_note"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "status": {
@@ -3439,8 +3446,15 @@
                             "type": "string"
                           },
                           "currency": {
-                            "type": "string",
-                            "pattern": "^[A-Z]{3}$"
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "grossCents": {
                             "anyOf": [
@@ -3697,12 +3711,107 @@
                         }
                       ]
                     },
+                    "supplierStreet": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierStreetNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierCity": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierPostalCode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierRegion": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientName": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientEik": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientVatNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "kind": {
-                      "type": "string",
-                      "enum": [
-                        "invoice",
-                        "credit_note",
-                        "debit_note"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "invoice",
+                            "credit_note",
+                            "debit_note"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "number": {
@@ -3799,8 +3908,15 @@
                       ]
                     },
                     "currency": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "lines": {
                       "maxItems": 5,
@@ -3952,6 +4068,16 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "eikFromVatNumber": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "supplierEik",
+                          "recipientEik"
+                        ]
+                      }
                     },
                     "fileName": {
                       "type": "string"
@@ -4222,6 +4348,14 @@
                     "supplierVatNumber",
                     "supplierCountry",
                     "supplierIban",
+                    "supplierStreet",
+                    "supplierStreetNumber",
+                    "supplierCity",
+                    "supplierPostalCode",
+                    "supplierRegion",
+                    "recipientName",
+                    "recipientEik",
+                    "recipientVatNumber",
                     "kind",
                     "number",
                     "issueDate",
@@ -4241,6 +4375,7 @@
                     "rejection",
                     "suggestedRejectReason",
                     "moveTo",
+                    "eikFromVatNumber",
                     "fileName",
                     "uploadedAt",
                     "pages",
@@ -4417,12 +4552,107 @@
                         }
                       ]
                     },
+                    "supplierStreet": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierStreetNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierCity": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierPostalCode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierRegion": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientName": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientEik": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientVatNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "kind": {
-                      "type": "string",
-                      "enum": [
-                        "invoice",
-                        "credit_note",
-                        "debit_note"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "invoice",
+                            "credit_note",
+                            "debit_note"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "number": {
@@ -4519,8 +4749,15 @@
                       ]
                     },
                     "currency": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "lines": {
                       "maxItems": 5,
@@ -4672,6 +4909,16 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "eikFromVatNumber": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "supplierEik",
+                          "recipientEik"
+                        ]
+                      }
                     },
                     "fileName": {
                       "type": "string"
@@ -4942,6 +5189,14 @@
                     "supplierVatNumber",
                     "supplierCountry",
                     "supplierIban",
+                    "supplierStreet",
+                    "supplierStreetNumber",
+                    "supplierCity",
+                    "supplierPostalCode",
+                    "supplierRegion",
+                    "recipientName",
+                    "recipientEik",
+                    "recipientVatNumber",
                     "kind",
                     "number",
                     "issueDate",
@@ -4961,6 +5216,7 @@
                     "rejection",
                     "suggestedRejectReason",
                     "moveTo",
+                    "eikFromVatNumber",
                     "fileName",
                     "uploadedAt",
                     "pages",
@@ -5117,12 +5373,107 @@
                       }
                     ]
                   },
+                  "supplierStreet": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "supplierStreetNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "supplierCity": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "supplierPostalCode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "supplierRegion": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "recipientName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "recipientEik": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "recipientVatNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "kind": {
-                    "type": "string",
-                    "enum": [
-                      "invoice",
-                      "credit_note",
-                      "debit_note"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "invoice",
+                          "credit_note",
+                          "debit_note"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "number": {
@@ -5219,8 +5570,15 @@
                     ]
                   },
                   "currency": {
-                    "type": "string",
-                    "pattern": "^[A-Z]{3}$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "lines": {
                     "maxItems": 5,
@@ -5289,6 +5647,14 @@
                   "supplierVatNumber",
                   "supplierCountry",
                   "supplierIban",
+                  "supplierStreet",
+                  "supplierStreetNumber",
+                  "supplierCity",
+                  "supplierPostalCode",
+                  "supplierRegion",
+                  "recipientName",
+                  "recipientEik",
+                  "recipientVatNumber",
                   "kind",
                   "number",
                   "issueDate",
@@ -5515,12 +5881,107 @@
                         }
                       ]
                     },
+                    "supplierStreet": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierStreetNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierCity": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierPostalCode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierRegion": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientName": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientEik": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientVatNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "kind": {
-                      "type": "string",
-                      "enum": [
-                        "invoice",
-                        "credit_note",
-                        "debit_note"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "invoice",
+                            "credit_note",
+                            "debit_note"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "number": {
@@ -5617,8 +6078,15 @@
                       ]
                     },
                     "currency": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "lines": {
                       "maxItems": 5,
@@ -5770,6 +6238,16 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "eikFromVatNumber": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "supplierEik",
+                          "recipientEik"
+                        ]
+                      }
                     },
                     "fileName": {
                       "type": "string"
@@ -6040,6 +6518,14 @@
                     "supplierVatNumber",
                     "supplierCountry",
                     "supplierIban",
+                    "supplierStreet",
+                    "supplierStreetNumber",
+                    "supplierCity",
+                    "supplierPostalCode",
+                    "supplierRegion",
+                    "recipientName",
+                    "recipientEik",
+                    "recipientVatNumber",
                     "kind",
                     "number",
                     "issueDate",
@@ -6059,6 +6545,7 @@
                     "rejection",
                     "suggestedRejectReason",
                     "moveTo",
+                    "eikFromVatNumber",
                     "fileName",
                     "uploadedAt",
                     "pages",
@@ -6267,12 +6754,107 @@
                         }
                       ]
                     },
+                    "supplierStreet": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierStreetNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierCity": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierPostalCode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierRegion": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientName": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientEik": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientVatNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "kind": {
-                      "type": "string",
-                      "enum": [
-                        "invoice",
-                        "credit_note",
-                        "debit_note"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "invoice",
+                            "credit_note",
+                            "debit_note"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "number": {
@@ -6369,8 +6951,15 @@
                       ]
                     },
                     "currency": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "lines": {
                       "maxItems": 5,
@@ -6522,6 +7111,16 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "eikFromVatNumber": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "supplierEik",
+                          "recipientEik"
+                        ]
+                      }
                     },
                     "fileName": {
                       "type": "string"
@@ -6792,6 +7391,14 @@
                     "supplierVatNumber",
                     "supplierCountry",
                     "supplierIban",
+                    "supplierStreet",
+                    "supplierStreetNumber",
+                    "supplierCity",
+                    "supplierPostalCode",
+                    "supplierRegion",
+                    "recipientName",
+                    "recipientEik",
+                    "recipientVatNumber",
                     "kind",
                     "number",
                     "issueDate",
@@ -6811,6 +7418,7 @@
                     "rejection",
                     "suggestedRejectReason",
                     "moveTo",
+                    "eikFromVatNumber",
                     "fileName",
                     "uploadedAt",
                     "pages",
@@ -7190,12 +7798,107 @@
                         }
                       ]
                     },
+                    "supplierStreet": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierStreetNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierCity": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierPostalCode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierRegion": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientName": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientEik": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientVatNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "kind": {
-                      "type": "string",
-                      "enum": [
-                        "invoice",
-                        "credit_note",
-                        "debit_note"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "invoice",
+                            "credit_note",
+                            "debit_note"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "number": {
@@ -7292,8 +7995,15 @@
                       ]
                     },
                     "currency": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "lines": {
                       "maxItems": 5,
@@ -7445,6 +8155,16 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "eikFromVatNumber": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "supplierEik",
+                          "recipientEik"
+                        ]
+                      }
                     },
                     "fileName": {
                       "type": "string"
@@ -7715,6 +8435,14 @@
                     "supplierVatNumber",
                     "supplierCountry",
                     "supplierIban",
+                    "supplierStreet",
+                    "supplierStreetNumber",
+                    "supplierCity",
+                    "supplierPostalCode",
+                    "supplierRegion",
+                    "recipientName",
+                    "recipientEik",
+                    "recipientVatNumber",
                     "kind",
                     "number",
                     "issueDate",
@@ -7734,6 +8462,7 @@
                     "rejection",
                     "suggestedRejectReason",
                     "moveTo",
+                    "eikFromVatNumber",
                     "fileName",
                     "uploadedAt",
                     "pages",
@@ -7963,12 +8692,107 @@
                         }
                       ]
                     },
+                    "supplierStreet": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierStreetNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierCity": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierPostalCode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierRegion": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientName": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientEik": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientVatNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "kind": {
-                      "type": "string",
-                      "enum": [
-                        "invoice",
-                        "credit_note",
-                        "debit_note"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "invoice",
+                            "credit_note",
+                            "debit_note"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "number": {
@@ -8065,8 +8889,15 @@
                       ]
                     },
                     "currency": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "lines": {
                       "maxItems": 5,
@@ -8218,6 +9049,16 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "eikFromVatNumber": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "supplierEik",
+                          "recipientEik"
+                        ]
+                      }
                     },
                     "fileName": {
                       "type": "string"
@@ -8488,6 +9329,14 @@
                     "supplierVatNumber",
                     "supplierCountry",
                     "supplierIban",
+                    "supplierStreet",
+                    "supplierStreetNumber",
+                    "supplierCity",
+                    "supplierPostalCode",
+                    "supplierRegion",
+                    "recipientName",
+                    "recipientEik",
+                    "recipientVatNumber",
                     "kind",
                     "number",
                     "issueDate",
@@ -8507,6 +9356,7 @@
                     "rejection",
                     "suggestedRejectReason",
                     "moveTo",
+                    "eikFromVatNumber",
                     "fileName",
                     "uploadedAt",
                     "pages",
@@ -8715,12 +9565,107 @@
                         }
                       ]
                     },
+                    "supplierStreet": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierStreetNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierCity": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierPostalCode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplierRegion": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientName": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientEik": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipientVatNumber": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "kind": {
-                      "type": "string",
-                      "enum": [
-                        "invoice",
-                        "credit_note",
-                        "debit_note"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "invoice",
+                            "credit_note",
+                            "debit_note"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "number": {
@@ -8817,8 +9762,15 @@
                       ]
                     },
                     "currency": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "lines": {
                       "maxItems": 5,
@@ -8970,6 +9922,16 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "eikFromVatNumber": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "supplierEik",
+                          "recipientEik"
+                        ]
+                      }
                     },
                     "fileName": {
                       "type": "string"
@@ -9240,6 +10202,14 @@
                     "supplierVatNumber",
                     "supplierCountry",
                     "supplierIban",
+                    "supplierStreet",
+                    "supplierStreetNumber",
+                    "supplierCity",
+                    "supplierPostalCode",
+                    "supplierRegion",
+                    "recipientName",
+                    "recipientEik",
+                    "recipientVatNumber",
                     "kind",
                     "number",
                     "issueDate",
@@ -9259,6 +10229,7 @@
                     "rejection",
                     "suggestedRejectReason",
                     "moveTo",
+                    "eikFromVatNumber",
                     "fileName",
                     "uploadedAt",
                     "pages",
@@ -9466,11 +10437,18 @@
                             ]
                           },
                           "kind": {
-                            "type": "string",
-                            "enum": [
-                              "invoice",
-                              "credit_note",
-                              "debit_note"
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "invoice",
+                                  "credit_note",
+                                  "debit_note"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "supplierName": {
@@ -9498,8 +10476,15 @@
                             ]
                           },
                           "currency": {
-                            "type": "string",
-                            "pattern": "^[A-Z]{3}$"
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "grossCents": {
                             "anyOf": [
