@@ -250,7 +250,8 @@ export interface ConfirmedSupplier {
   readonly name: string | null;
   readonly eik: string | null;
   readonly vatNumber: string | null;
-  readonly country: string | null;
+  // Always chosen: an expense without it is not confirmed.
+  readonly country: string;
   readonly iban: string | null;
   // The address in the parts a counterparty keeps it in: a new counterparty takes them; one the company has keeps its own.
   readonly street: string | null;
@@ -331,6 +332,10 @@ export interface ExpenseNotScanned {
 
 const NO_KIND_MESSAGE = 'Видът на документа не е прочетен. Избери го по снимката.';
 const NO_CURRENCY_MESSAGE = 'Валутата не е прочетена от документа. Избери я по снимката.';
+// The country of the supplier is never taken for Bulgaria: it decides what VIES is asked, the counterparty that is made
+// and the checks of the numbers. The invoice prints the address of the supplier (ЗДДС чл. 114, ал. 1), so a
+// person can always choose it.
+const NO_SUPPLIER_COUNTRY_MESSAGE = 'Държавата на доставчика не е прочетена. Избери я по адреса му в документа.';
 export const EXPENSE_NOT_SCANNED_MESSAGE = 'Разходът не се сканира в момента: резултатът от сканирането не се записва.';
 export const EXPENSE_RESCAN_NOT_AWAITING_MESSAGE = 'Наново се сканира само разход, който чака потвърждение или е потвърден.';
 export const EXPENSE_REJECT_NOT_AWAITING_MESSAGE = 'Отхвърля се само разход, който чака потвърждение. Потвърден разход първо се поправя.';
@@ -518,6 +523,7 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
 
   // What an expense is not confirmed without.
   if (isBlank(fields.supplierName)) flag('required', 'supplierName', 'error', 'Липсва доставчикът');
+  if (isBlank(fields.supplierCountry)) flag('required', 'supplierCountry', 'error', NO_SUPPLIER_COUNTRY_MESSAGE);
   // A kind and a currency nobody read or chose are not taken as the usual ones.
   if (fields.kind === null) flag('required', 'kind', 'error', NO_KIND_MESSAGE);
   if (isBlank(fields.number)) flag('required', 'number', 'error', 'Липсва номерът на документа');
@@ -817,10 +823,13 @@ function confirm(snapshot: ExpenseSnapshot): ExpenseRefusal | ExpenseConfirmed {
   // With no error the lines have their bases and another currency has its rate.
   if (euro === null) throw new Error('An expense without errors has its sums in euro');
   const { fields } = snapshot;
+  // With no error the supplier has its country.
+  const country = clean(fields.supplierCountry);
+  if (country === null) throw new Error('An expense without errors has the country of its supplier');
   return {
     ok: true,
     supplier: {
-      name: fields.supplierName, eik: fields.supplierEik, vatNumber: fields.supplierVatNumber, country: fields.supplierCountry, iban: fields.supplierIban,
+      name: fields.supplierName, eik: fields.supplierEik, vatNumber: fields.supplierVatNumber, country, iban: fields.supplierIban,
       street: clean(fields.supplierStreet), streetNumber: clean(fields.supplierStreetNumber), city: clean(fields.supplierCity), postalCode: clean(fields.supplierPostalCode), region: clean(fields.supplierRegion),
     },
     // The recipient the form holds, as the document prints it; a form with none of it: the company itself.

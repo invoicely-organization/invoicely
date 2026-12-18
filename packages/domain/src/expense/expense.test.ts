@@ -103,6 +103,7 @@ describe('what is flagged on an expense', () => {
     }, { scanNotes: [SCAN_OFF_NOTE] });
     expect(brief(empty)).toEqual([
       ['error', 'supplierName', 'Липсва доставчикът'],
+      ['error', 'supplierCountry', 'Държавата на доставчика не е прочетена. Избери я по адреса му в документа.'],
       ['error', 'kind', 'Видът на документа не е прочетен. Избери го по снимката.'],
       ['error', 'number', 'Липсва номерът на документа'],
       ['error', 'issueDate', 'Липсва датата на издаване'],
@@ -265,6 +266,20 @@ describe('the supplier', () => {
     expect(supplierLine(snapshotOf({}, { supplierCheck: { status: 'unavailable', ...asked } }))?.tone).toBe('warning');
     // Not checked yet for the numbers of the form: nothing to say.
     expect(supplierLine(snapshotOf({ supplierEik: '131071587' }, { supplierCheck: { status: 'found', ...asked } }))).toBeNull();
+  });
+
+  test('a supplier without a country: an error at the country, the confirmation is refused and no Bulgarian counterparty is made; chosen, the country goes to the counterparty', () => {
+    const MESSAGE = 'Държавата на доставчика не е прочетена. Избери я по адреса му в документа.';
+    const none = snapshotOf({ supplierCountry: null });
+    expect(brief(none)).toEqual([['error', 'supplierCountry', MESSAGE]]);
+    expect(decideExpense(none, { type: 'confirm' })).toEqual({ ok: false, code: 'EXPENSE_HAS_ERRORS', message: `Разходът не се потвърждава, докато има грешка: ${MESSAGE}` });
+    // A country of spaces is no country.
+    expect(brief(snapshotOf({ supplierCountry: ' ' }))).toEqual([['error', 'supplierCountry', MESSAGE]]);
+    // Also a supplier the company has as a counterparty: the country of the document is chosen, not taken from it.
+    expect(brief(snapshotOf({ supplierCountry: null }, { counterparty: RILA }))).toEqual([['error', 'supplierCountry', MESSAGE]]);
+    const chosen = decideExpense(none, { type: 'change', fields: { ...none.fields, supplierCountry: 'RO', supplierEik: null, supplierVatNumber: 'RO14399840' } });
+    if (!chosen.ok) throw new Error(chosen.message);
+    expect(decideExpense({ ...none, fields: chosen.fields }, { type: 'confirm' })).toMatchObject({ ok: true, supplier: { country: 'RO' } });
   });
 
   test('what VIES is asked: the ЕИК of a Bulgarian supplier, the VAT number of one from the EU, nothing outside the EU', () => {
