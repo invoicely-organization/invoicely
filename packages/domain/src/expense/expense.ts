@@ -1,5 +1,5 @@
-import { BG_POSTAL_CODE, EU_COUNTRIES, EURO, EXPENSE_REJECT_REASONS, EXPENSE_REJECT_TEXT_MAX, EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE, EXPENSE_TEXT_MAX, type ExpenseKind, type ExpenseRejectReason, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isLocalDate, isValidEik, vatPrefixOf } from '@invoicely/shared';
-import type { PublishedRate } from '../fx/index.ts';
+import { BG_POSTAL_CODE, EU_COUNTRIES, EURO, LEV, EXPENSE_REJECT_REASONS, EXPENSE_REJECT_TEXT_MAX, EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE, EXPENSE_TEXT_MAX, type ExpenseKind, type FxRateSource, type ExpenseRejectReason, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isLocalDate, isValidEik, vatPrefixOf } from '@invoicely/shared';
+import { type PublishedRate, rateOn } from '../fx/index.ts';
 import { eurCentsOf, formatCents, formatRateBp, sumCents, vatCentsOf } from '../money/index.ts';
 
 // The one rule of an expense (GLOSSARY „Разход“, „Бележка“). Every decision about an expense is made here, from a
@@ -155,7 +155,8 @@ export interface ExpenseSnapshot {
   // The other expenses of the company with the same supplier and number, not rejected.
   readonly duplicates: readonly { readonly id: string }[];
   // The rate of the ECB of the currency of the expense for the date of its tax event, and without one for its date of
-  // issue (rateDateOf); the rate a confirmed expense keeps. Null: the expense is in euro, or there is no rate.
+  // issue (rateDateOf); the rate a confirmed expense keeps. Null: the expense is in euro, or there is no rate. The lev
+  // does not need it: its rate is the fixed one (rateOf).
   readonly rate: PublishedRate | null;
   // The day in Sofia.
   readonly today: string;
@@ -232,9 +233,11 @@ export interface ExpenseEuro {
   readonly vatEurCents: number;
   readonly grossEurCents: number;
   readonly lines: readonly { readonly treatmentId: string; readonly netEurCents: number; readonly vatEurCents: number }[];
-  // The rate as the ECB published it (units of the currency for one euro) and the day it is of; null for the euro.
+  // The rate (units of the currency for one euro) as the ECB published it, or the fixed one of the lev; the day it is
+  // for, and where it comes from. All null for the euro.
   readonly rate: string | null;
   readonly rateDate: string | null;
+  readonly rateSource: FxRateSource | null;
 }
 
 // The supplier as the form has it at the confirmation: the side of the document as printed, and what a new
@@ -378,12 +381,21 @@ export function rateDateOf(fields: Pick<ExpenseFields, 'taxEventDate' | 'issueDa
   return clean(fields.taxEventDate) ?? clean(fields.issueDate);
 }
 
+// The rate the sums of the expense become euro by: the lev has its fixed rate on any date and is never looked up among
+// the rates of the ECB; another currency has the rate of the snapshot.
+function rateOf(snapshot: Pick<ExpenseSnapshot, 'fields' | 'rate'>): PublishedRate | null {
+  const date = rateDateOf(snapshot.fields);
+  return snapshot.fields.currency === LEV && date !== null ? rateOn([], { currency: LEV, date, today: date }) : snapshot.rate;
+}
+
 /**
- * The sums of the expense in euro, by the rate of the snapshot. Null while a line has no base or there is no line, and
+ * The sums of the expense in euro, by the rate of the snapshot (of the lev, by its fixed rate): each line by the rate,
+ * then summed (ADR-0006). Null while a line has no base or there is no line, and
  * for another currency without a rate: no sum is not a sum of 0,00.
  */
 export function expenseEuro(snapshot: Pick<ExpenseSnapshot, 'fields' | 'rate'>): ExpenseEuro | null {
-  const { fields, rate } = snapshot;
+  const { fields } = snapshot;
+  const rate = rateOf(snapshot);
   // Without a currency nothing is turned into euro.
   if (fields.currency === null) return null;
   const foreign = fields.currency !== EURO;
@@ -392,7 +404,7 @@ export function expenseEuro(snapshot: Pick<ExpenseSnapshot, 'fields' | 'rate'>):
   const lines = fields.lines.map((line) => ({ treatmentId: line.treatmentId, netEurCents: inEuro(line.netCents ?? 0), vatEurCents: inEuro(line.vatCents ?? 0) }));
   const netEurCents = sumCents(lines.map((line) => line.netEurCents));
   const vatEurCents = sumCents(lines.map((line) => line.vatEurCents));
-  return { netEurCents, vatEurCents, grossEurCents: sumCents([netEurCents, vatEurCents]), lines, rate: foreign ? (rate?.rate ?? null) : null, rateDate: foreign ? (rate?.date ?? null) : null };
+  return { netEurCents, vatEurCents, grossEurCents: sumCents([netEurCents, vatEurCents]), lines, rate: foreign ? (rate?.rate ?? null) : null, rateDate: foreign ? (rate?.date ?? null) : null, rateSource: foreign ? (rate?.source ?? null) : null };
 }
 
 /** Whether the answer of VIES in the snapshot is for the supplier as the form has it now. */
@@ -523,9 +535,10 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
     flag('future', 'issueDate', 'error', `Датата на издаване ${bgDate(fields.issueDate)} е в бъдещето. Провери годината.`);
   }
 
-  // Another currency without a rate of the ECB for its date: its sums in euro cannot be made.
+  // Another currency without a rate of the ECB for its date: its sums in euro cannot be made. The lev always has its
+  // fixed rate.
   const rateDate = rateDateOf(fields);
-  if (fields.currency !== null && fields.currency !== EURO && rateDate !== null && snapshot.rate === null) {
+  if (fields.currency !== null && fields.currency !== EURO && rateDate !== null && rateOf(snapshot) === null) {
     flag('no-rate', 'currency', 'error', `Няма курс на ЕЦБ за ${fields.currency} за ${bgDate(rateDate)}: сумите в евро не могат да се сметнат. Провери валутата и датата на данъчното събитие.`, {
       fields: ['currency', 'taxEventDate', 'issueDate'],
     });
@@ -738,7 +751,8 @@ function change(snapshot: ExpenseSnapshot, typed: ExpenseFields): ExpenseRefusal
   // A field a person changed says so; one that was filled for him (the ЕИК from the VAT number) is not his change.
   for (const field of typedOver) {
     if (fieldSources[field]?.fromVatNumber === true && fields[field as ExpenseTextField] !== asTyped[field as ExpenseTextField]) continue;
-    const { fromVatNumber: _, ...kept } = fieldSources[field] ?? {};
+    const kept: { -readonly [K in keyof FieldSource]: FieldSource[K] } = { ...fieldSources[field] };
+    delete kept.fromVatNumber;
     fieldSources[field] = { ...kept, changed: true };
   }
 

@@ -380,7 +380,7 @@ describe('an expense in another currency', () => {
   test('Cloudbase: 240,00 USD at 1,0842 are 221,36 €, with the rate and its date, before any confirmation', () => {
     // 240,00 / 1,0842 = 221,3613…
     expect(expenseEuro(snapshotOf(CLOUDBASE, { rate: USD_RATE }))).toEqual({
-      netEurCents: 22136, vatEurCents: 0, grossEurCents: 22136, lines: [{ treatmentId: 't-rc', netEurCents: 22136, vatEurCents: 0 }], rate: '1.084200', rateDate: '2026-12-10',
+      netEurCents: 22136, vatEurCents: 0, grossEurCents: 22136, lines: [{ treatmentId: 't-rc', netEurCents: 22136, vatEurCents: 0 }], rate: '1.084200', rateDate: '2026-12-10', rateSource: 'ecb',
     });
   });
 
@@ -395,7 +395,24 @@ describe('an expense in another currency', () => {
   });
 
   test('an expense in euro has its sums in euro as they are, with no rate: the hotel is 215,00 + 23,20 = 238,20', () => {
-    expect(expenseEuro(snapshotOf())).toMatchObject({ netEurCents: 21500, vatEurCents: 2320, grossEurCents: 23820, rate: null, rateDate: null });
+    expect(expenseEuro(snapshotOf())).toMatchObject({ netEurCents: 21500, vatEurCents: 2320, grossEurCents: 23820, rate: null, rateDate: null, rateSource: null });
+  });
+});
+
+describe('an expense in leva', () => {
+  // A document of 17.12.2025 in leva only: 2 115,00 + 20% 423,00 = 2 538,00 лв. The ECB has no rate for the lev.
+  const LEVA: Partial<ExpenseFields> = {
+    issueDate: '2025-12-17', taxEventDate: '2025-12-17', currency: 'BGN', lines: [{ treatmentId: 't-20', netCents: 211500, vatCents: 42300 }], grossCents: 253800,
+  };
+
+  test('2 538,00 лв. are 1 297,66 € by the fixed rate 1,95583, line by line and then summed; no rate of the ECB is asked for and none is missing', () => {
+    const leva = snapshotOf(LEVA, { rate: null });
+    // 2 115,00 / 1,95583 = 1 081,3823… and 423,00 / 1,95583 = 216,2765…: 1 081,38 + 216,28 = 1 297,66.
+    expect(expenseEuro(leva)).toEqual({
+      netEurCents: 108138, vatEurCents: 21628, grossEurCents: 129766, lines: [{ treatmentId: 't-20', netEurCents: 108138, vatEurCents: 21628 }], rate: '1.95583', rateDate: '2025-12-17', rateSource: 'fixed',
+    });
+    expect(problemsOf(leva)).toEqual([]);
+    expect(decideExpense(leva, { type: 'confirm' })).toMatchObject({ ok: true, euro: { grossEurCents: 129766, rate: '1.95583', rateSource: 'fixed' } });
   });
 });
 
@@ -461,7 +478,7 @@ describe('the confirmation', () => {
       // The recipient as the document prints it, not as the company is kept.
       recipient: company,
       euro: {
-        netEurCents: 21500, vatEurCents: 2320, grossEurCents: 23820, rate: null, rateDate: null,
+        netEurCents: 21500, vatEurCents: 2320, grossEurCents: 23820, rate: null, rateDate: null, rateSource: null,
         lines: [{ treatmentId: 't-9', netEurCents: 18000, vatEurCents: 1620 }, { treatmentId: 't-20', netEurCents: 3500, vatEurCents: 700 }],
       },
       counterpartyId: null,

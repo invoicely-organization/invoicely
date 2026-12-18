@@ -260,12 +260,14 @@ export const expenseSupplierCheckSchema = z.object({
 
 // The sum of an expense in another currency in euro, known before the confirmation: by the rate of the ECB (units of
 // the currency for one euro, as published: "1.084200") for the date of the tax event, and without one for the date of
-// issue; `rateDate` is the day the rate is of. Null: the expense is in euro, has no sums yet, or has no rate (then an
-// error says so).
+// issue; `rateDate` is the day the rate is of. `fixed`: the rate is the fixed one of the lev ("1.95583"), the same on
+// every date and never looked up among the rates of the ECB. Null: the expense is in euro, has no sums yet, or has no
+// rate (then an error says so).
 export const expenseEuroSchema = z.object({
   grossEurCents: centsSchema,
   rate: z.string().regex(/^\d+(\.\d+)?$/),
   rateDate: localDateSchema,
+  fixed: z.boolean(),
 });
 
 export const expensePageSchema = z.object({ pageNumber: z.int().min(1), image: expensePageImageSchema });

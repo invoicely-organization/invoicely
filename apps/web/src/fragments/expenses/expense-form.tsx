@@ -1,6 +1,6 @@
 import { type ReactElement, useState } from 'react';
 import { CircleAlert, Plus, Trash2, TriangleAlert } from 'lucide-react';
-import { EURO, EXPENSE_KINDS, EXPENSE_LINES_MAX } from '@invoicely/shared';
+import { EURO, EXPENSE_CURRENCIES, EXPENSE_KINDS, EXPENSE_LINES_MAX } from '@invoicely/shared';
 import { AiLine } from '../../components/ai-line';
 import { Button } from '../../components/button';
 import { Combobox } from '../../components/combobox';
@@ -406,7 +406,7 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
       <Group title={t('expenses.group.sums')}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field field="currency" problems={problems} actions={actions}>
-            {(props) => <CurrencySelect {...props} value={values.currency} placeholder={t('expenses.drawer.choose')} onChange={(currency) => change({ currency })} />}
+            {(props) => <CurrencySelect {...props} value={values.currency} currencies={EXPENSE_CURRENCIES} placeholder={t('expenses.drawer.choose')} onChange={(currency) => change({ currency })} />}
           </Field>
         </div>
         <div id={domId('lines')} tabIndex={-1} className="flex flex-col gap-3 outline-none">
@@ -487,7 +487,10 @@ export function ExpenseFormFields({ form, treatments, onOpenExpense, readOnly = 
         </div>
         {saved.euro !== null && (
           <p role="status" className="text-sm text-muted-foreground sm:text-right">
-            {t('expenses.drawer.euro', { sum: formatMoney(saved.euro.grossEurCents, EURO), rate: formatFxRate(saved.euro.rate), date: formatDate(saved.euro.rateDate) })}
+            {/* The lev has its fixed rate on every date: no day of the ECB is named. */}
+            {saved.euro.fixed
+              ? t('expenses.drawer.euroFixed', { sum: formatMoney(saved.euro.grossEurCents, EURO), rate: formatFxRate(saved.euro.rate) })
+              : t('expenses.drawer.euro', { sum: formatMoney(saved.euro.grossEurCents, EURO), rate: formatFxRate(saved.euro.rate), date: formatDate(saved.euro.rateDate) })}
           </p>
         )}
       </Group>

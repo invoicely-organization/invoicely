@@ -1,6 +1,6 @@
 import { recipientOf } from '@invoicely/domain/expense';
 import type { ConfirmedSupplier, ExpenseEuro, ExpenseFields, RateLine, ExpenseParty, ExpenseSum, FieldSource, ScanNote, ScannedExpense, SupplierCheck } from '@invoicely/domain/expense';
-import type { ExpenseKind, ExpenseRejectReason, ExpenseStatus } from '@invoicely/shared';
+import type { ExpenseKind, ExpenseRejectReason, ExpenseStatus, FxRateSource } from '@invoicely/shared';
 import type { AiCompanyTx, CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 
 // The queries of module documents on the expenses: the documents with the direction `expense` (GLOSSARY „Разход“).
@@ -102,6 +102,7 @@ export interface ExpenseRow {
   // The rate a confirmed expense in another currency keeps (numeric(18,6) as text: "1.084200") and the day it is of.
   readonly fxRate: string | null;
   readonly fxRateDate: string | null;
+  readonly fxRateSource: FxRateSource | null;
   // The pages of the file that are its own; null: every page of the file.
   readonly pageNumbers: readonly number[] | null;
   // It was confirmed at some time.
@@ -119,7 +120,7 @@ const EXPENSE_COLUMNS = `d.id::text as id, d.version, d.status, d.created_at as 
     d.due_date::text as "dueDate", d.description, d.corrected_number as "correctedNumber",
     d.corrected_issue_date::text as "correctedIssueDate", d.currency, d.gross_cents::float8 as "grossCents",
     d.scan_notes as "scanNotes", d.field_sources as "fieldSources", d.dismissed_problems as dismissed,
-    d.supplier_check as "supplierCheck", d.fx_rate::text as "fxRate", d.fx_rate_date::text as "fxRateDate", d.page_numbers as "pageNumbers",
+    d.supplier_check as "supplierCheck", d.fx_rate::text as "fxRate", d.fx_rate_date::text as "fxRateDate", d.fx_rate_source as "fxRateSource", d.page_numbers as "pageNumbers",
     d.ever_confirmed as "everConfirmed", d.reject_reason as "rejectReason", d.reject_reason_text as "rejectReasonText", d.compare_scan as "compareScan"`;
 
 // What is being scanned or awaits a confirmation, from the newest upload down. The supplier is the one printed in the
@@ -383,8 +384,8 @@ export interface ExpenseConfirmation {
 
 // The expense becomes „Потвърден“ when it still awaits a confirmation in the version `version`; false when it does
 // not. It keeps the snapshot of its two sides as printed (what else the snapshot of the supplier holds stays), the
-// counterparty of the company its supplier is, its sums in euro with the rate of the ECB they were made by, and that it
-// was confirmed. Each line by rate gets its sums in euro.
+// counterparty of the company its supplier is, its sums in euro with the rate they were made by (of the ECB, or the
+// fixed one of the lev) and where it comes from, and that it was confirmed. Each line by rate gets its sums in euro.
 export async function confirmExpense(tx: CompanyTx, id: string, version: number, confirmation: ExpenseConfirmation, at: Date): Promise<boolean> {
   const { supplier, recipient, euro } = confirmation;
   const printed = { name: supplier.name, eik: supplier.eik, vatNumber: supplier.vatNumber, country: supplier.country };
@@ -392,13 +393,13 @@ export async function confirmExpense(tx: CompanyTx, id: string, version: number,
     `update app.documents
         set status = 'confirmed', ever_confirmed = true, counterparty_id = $4,
             counterparty_snapshot = coalesce(counterparty_snapshot, '{}'::jsonb) || $5::jsonb, issuer_snapshot = $6::jsonb,
-            fx_rate = $7::numeric, fx_rate_date = $8::date, fx_rate_source = case when $7::numeric is null then null else 'ecb' end,
+            fx_rate = $7::numeric, fx_rate_date = $8::date, fx_rate_source = $13,
             net_eur_cents = $9, vat_eur_cents = $10, gross_eur_cents = $11, updated_at = $12, version = version + 1
       where company_id = $1 and id = $2 and direction = 'expense' and version = $3 and status = 'awaiting_confirmation'
       returning id::text as id`,
     [
       tx.companyId, id, version, confirmation.counterpartyId, JSON.stringify(printed), JSON.stringify(recipient), euro.rate, euro.rateDate,
-      euro.netEurCents, euro.vatEurCents, euro.grossEurCents, at,
+      euro.netEurCents, euro.vatEurCents, euro.grossEurCents, at, euro.rateSource,
     ],
   );
   if (rows.length !== 1) return false;

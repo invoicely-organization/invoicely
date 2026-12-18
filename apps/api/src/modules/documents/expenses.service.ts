@@ -599,7 +599,7 @@ export class ExpensesService {
           : row.status === 'confirmed'
             ? row.fxRate === null || row.fxRateDate === null
               ? null
-              : { currency: fields.currency, date: row.fxRateDate, rate: row.fxRate, source: 'ecb' as const }
+              : { currency: fields.currency, date: row.fxRateDate, rate: row.fxRate, source: row.fxRateSource ?? 'ecb' }
             : rateDate === null
               ? null
               : await this.rates.rateOn(tx, fields.currency, rateDate);
@@ -665,7 +665,7 @@ export class ExpensesService {
         ...(values === undefined ? {} : { values: [...values] }),
       })),
       supplierCheck: row.status === 'scanning' || line === null ? null : { ...line, counterpartyId: snapshot.counterparty?.id ?? null },
-      euro: euro === null || euro.rate === null || euro.rateDate === null ? null : { grossEurCents: euro.grossEurCents, rate: euro.rate, rateDate: euro.rateDate },
+      euro: euro === null || euro.rate === null || euro.rateDate === null ? null : { grossEurCents: euro.grossEurCents, rate: euro.rate, rateDate: euro.rateDate, fixed: euro.rateSource === 'fixed' },
     };
   }
 

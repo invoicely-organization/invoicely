@@ -256,6 +256,7 @@
     "other": "Остават {n} грешки"
   },
   "expenses.drawer.euro": "В евро: {sum} по курса на ЕЦБ {rate} за {date}",
+  "expenses.drawer.euroFixed": "В евро: {sum} по курс {rate} (фиксиран)",
   "expenses.drawer.fix": "Поправи",
   "expenses.drawer.flagged": "Има {counts}: виж отбелязаните полета.",
   "expenses.drawer.flaggedList": "Отбелязани полета",
