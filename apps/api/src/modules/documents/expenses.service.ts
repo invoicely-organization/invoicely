@@ -576,8 +576,8 @@ export class ExpensesService {
     return outcome.answer;
   }
 
-  // What the rule of the expense looks at, for each of `rows`: its lines by rate, the treatments of an expense in
-  // force today, the own company, the counterparty its supplier is, the other expenses with its supplier and number,
+  // What the rule of the expense looks at, for each of `rows`: its lines by rate, the versions of the treatments of an
+  // expense with their days, the own company, the counterparty its supplier is, the other expenses with its supplier and number,
   // and the rate of the ECB of its currency.
   private async snapshotsOf(tx: CompanyTx, rows: readonly repository.ExpenseRow[]): Promise<ExpenseSnapshot[]> {
     if (rows.length === 0) return [];
@@ -585,7 +585,7 @@ export class ExpensesService {
     const ids = rows.map((row) => row.id);
     const company = await companiesQueries.issuer(tx);
     if (company === null) throw new Error('documents: the company of the transaction is not there');
-    const treatments = await documentsQueries.listExpenseTreatments(tx, today);
+    const treatments = await documentsQueries.listExpenseTreatmentVersions(tx);
     const lines = await repository.findRateLines(tx, ids);
     const duplicates = await repository.findDuplicates(tx, ids);
     const counterparties = await counterpartiesQueries.forSuppliers(tx, rows.map((row) => ({ name: row.supplier?.name ?? null, eik: row.supplier?.eik ?? null, vatNumber: row.supplier?.vatNumber ?? null })));
@@ -615,7 +615,7 @@ export class ExpensesService {
         scanNotes: row.scanNotes,
         fieldSources: row.fieldSources,
         dismissed: row.dismissed,
-        treatments: treatments.map((treatment) => ({ id: treatment.id, code: treatment.code, title: treatment.title, rateBp: treatment.rateBp, requiresProtocol117: treatment.requiresProtocol117 })),
+        treatments,
         company: { name: company.name, eik: company.eik, vatNumber: company.vatNumber },
         supplierCheck: row.supplierCheck,
         counterparty,
@@ -707,7 +707,7 @@ export class ExpensesService {
       const file = await filesQueries.get(tx, expense.fileId);
       const company = await companiesQueries.issuer(tx);
       if (file === null || company === null) throw new Error('documents.scan: the file or the company of the expense is not there');
-      return { expense, file, company, kept: await this.files.pagesOf(tx, file.id), treatments: await documentsQueries.listExpenseTreatments(tx, today) };
+      return { expense, file, company, kept: await this.files.pagesOf(tx, file.id), treatments: await documentsQueries.listExpenseTreatmentVersions(tx) };
     });
     if (found === null) return [];
     const { expense, file, kept, treatments } = found;
@@ -746,7 +746,7 @@ export class ExpensesService {
       await repository.lockFile(tx, file.id);
       const held = await repository.findExpenseToScan(tx, documentId, true);
       if (held === null || held.status !== 'scanning') return [];
-      const blank = scanSnapshot(held, today, company, treatments.map((treatment) => ({ id: treatment.id, code: treatment.code, title: treatment.title, rateBp: treatment.rateBp, requiresProtocol117: treatment.requiresProtocol117 })));
+      const blank = scanSnapshot(held, today, company, treatments);
       const snapshot = held.compareScan ? await this.comparingSnapshot(tx, blank, documentId) : blank;
       const answer = decideExpense(snapshot, {
         type: 'scanResult',

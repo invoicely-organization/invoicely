@@ -113,9 +113,10 @@ const isOfExpense = (r: Row): boolean => String(r['code']).startsWith('expense_'
 
 describe('vat_treatments has the five treatments of an expense', () => {
   const rows = referenceRows('vat_treatments').filter(isOfExpense);
+  const inForce = rows.filter((r) => r['superseded_by_id'] === null);
 
   test('20%, 9%, 0%, reverse charge and without VAT: the code, the title, the rate and whether a protocol under чл. 117 is asked', () => {
-    expect(rows.map((r) => [r['code'], r['title'], r['rate_bp'], r['requires_protocol_117']])).toEqual([
+    expect(inForce.map((r) => [r['code'], r['title'], r['rate_bp'], r['requires_protocol_117']])).toEqual([
       ['expense_standard_20', '20%', 2000, false],
       ['expense_reduced_9', '9%', 900, false],
       ['expense_zero_0', '0%', 0, false],
@@ -126,7 +127,22 @@ describe('vat_treatments has the five treatments of an expense', () => {
 
   test('the tax credit and the cells of the return are not decided here, and no line of a sale may carry one', () => {
     for (const r of rows) {
-      expect([r['version'], r['credit'], r['cells'], r['counterparty_types'], r['en16931_category']], String(r['code'])).toEqual([1, 'none', {}, [], null]);
+      expect([r['credit'], r['cells'], r['counterparty_types'], r['en16931_category']], String(r['code'])).toEqual(['none', {}, [], null]);
+    }
+  });
+
+  // An expense may be dated before 2026 (an invoice of 2025 received now). The five rates are the ones of ЗДДС, чл. 66
+  // as they stand from 01.01.2025, when 9% for restaurants and catering and 0% for bread and flour ended; the five rows
+  // name no such supply.
+  test('a version 2 corrects only the first day of the version 1: 01.01.2025, and its source says why', () => {
+    const same = (r: Row): Row => ({ ...r, id: null, version: null, supersedes_id: null, superseded_by_id: null, source: null, valid_from: null });
+    const corrections = rows.filter((r) => r['version'] === 2);
+    expect(corrections.map((r) => [r['code'], r['valid_from'], r['valid_to']])).toEqual(inForce.map((r) => [r['code'], '2025-01-01', null]));
+    for (const r of corrections) {
+      const corrected = rows.find((old) => old['id'] === r['supersedes_id']);
+      expect(corrected === undefined ? undefined : same(corrected), String(r['code'])).toEqual(same(r));
+      expect(String(r['source']).startsWith(String(corrected?.['source'])), String(r['code'])).toBe(true);
+      expect(String(r['source']), String(r['code'])).toContain('01.01.2025');
     }
   });
 });
@@ -195,11 +211,12 @@ describe('vat_treatments has the eleven agreed rows of a sale with their cells',
 
 describe('the common columns of the two tables', () => {
   for (const table of ['document_kinds', 'vat_treatments']) {
-    test(`every row of ${table} is from 01.01.2026 without an end, with a fixed id and a source; a version 2 corrects the version 1 of its code`, () => {
+    test(`every row of ${table} is from 01.01.2026 (a corrected treatment of an expense from 01.01.2025) without an end, with a fixed id and a source; a version 2 corrects the version 1 of its code`, () => {
       const rows = referenceRows(table);
       const byId = new Map(rows.map((r) => [r['id'], r]));
       for (const r of rows) {
-        expect([r['valid_from'], r['valid_to']], String(r['code'])).toEqual(['2026-01-01', null]);
+        const from = table === 'vat_treatments' && isOfExpense(r) && r['version'] === 2 ? '2025-01-01' : '2026-01-01';
+        expect([r['valid_from'], r['valid_to']], String(r['code'])).toEqual([from, null]);
         expect(String(r['id'])).toMatch(UUID);
         expect(String(r['source']).trim()).not.toBe('');
         if (r['version'] === 1) expect(r['supersedes_id'], String(r['code'])).toBeNull();

@@ -94,13 +94,16 @@ export interface ExpenseFields extends Readonly<Record<ExpenseTextField, string 
   readonly grossCents: number | null;
 }
 
-// A VAT treatment an expense line may carry, in the version in force.
+// A version of a VAT treatment an expense line may carry, with the days it is in force (validTo: the last one; null:
+// no end).
 export interface ExpenseTreatment {
   readonly id: string;
   readonly code: string;
   readonly title: string;
   readonly rateBp: number | null;
   readonly requiresProtocol117: boolean;
+  readonly validFrom: string;
+  readonly validTo: string | null;
 }
 
 // A side of the document as it is printed: the own company, or the recipient the form holds.
@@ -143,7 +146,8 @@ export interface ExpenseSnapshot {
   readonly fieldSources: Readonly<Record<string, FieldSource>>;
   // The warnings a person marked „Вярно е“, by the id of the problem.
   readonly dismissed: readonly string[];
-  // The treatments of an expense in force.
+  // The versions of the treatments of an expense, each with its days: a line carries the one in force on the date
+  // the rate is decided by (treatmentDateOf).
   readonly treatments: readonly ExpenseTreatment[];
   readonly company: ExpenseParty;
   // The other companies the person has an access to: an expense whose document names one of them is moved there.
@@ -381,6 +385,16 @@ export function rateDateOf(fields: Pick<ExpenseFields, 'taxEventDate' | 'issueDa
   return clean(fields.taxEventDate) ?? clean(fields.issueDate);
 }
 
+/** The date the treatment of a line is decided by: the one of the rate (rateDateOf), and without a date today. */
+export function treatmentDateOf(fields: Pick<ExpenseFields, 'taxEventDate' | 'issueDate'>, today: string): string {
+  return rateDateOf(fields) ?? today;
+}
+
+/** The versions of the treatments in force on a day. */
+export function treatmentsOn(treatments: readonly ExpenseTreatment[], day: string): ExpenseTreatment[] {
+  return treatments.filter((treatment) => treatment.validFrom <= day && (treatment.validTo === null || treatment.validTo >= day));
+}
+
 // The rate the sums of the expense become euro by: the lev has its fixed rate on any date and is never looked up among
 // the rates of the ECB; another currency has the rate of the snapshot.
 function rateOf(snapshot: Pick<ExpenseSnapshot, 'fields' | 'rate'>): PublishedRate | null {
@@ -605,9 +619,16 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
     flag('foreign-no-vat', 'supplierVatNumber', 'warning', 'Доставчик извън България без ДДС номер в документа. Провери дали го има на снимката.');
   }
 
+  const treatmentDate = treatmentDateOf(fields, today);
+  const inForce = treatmentsOn(snapshot.treatments, treatmentDate);
   fields.lines.forEach((line, place) => {
     const treatment = snapshot.treatments.find((t) => t.id === line.treatmentId);
     if (treatment === undefined) return;
+    if (!inForce.includes(treatment)) {
+      flag('treatment-date', lineField(place, 'treatment'), 'error', `Ставката „${treatment.title}“ не важи за ${bgDate(treatmentDate)}, датата, по която се решава ставката. Провери датата на данъчното събитие или избери ставката отново.`, {
+        fields: [lineField(place, 'treatment'), 'taxEventDate', 'issueDate'],
+      });
+    }
     if (line.netCents !== null) {
       const vatCents = line.vatCents ?? 0;
       const byRate = vatCentsOf(line.netCents, treatment.rateBp);
@@ -1091,12 +1112,20 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, given: 
   const supplierCountry = countryRead !== null && /^[A-Z]{2}$/.test(countryRead) ? countryRead : null;
   take('supplierCountry', supplier.country, supplierCountry, countryRead, NOT_A_COUNTRY_NOTE, choicesOf(supplier.country, compact, (option) => /^[A-Z]{2}$/.test(option)));
 
-  // The lines by rate: one for each treatment. A line whose rate the scan did not name is not guessed: it is said.
+  // The lines by rate: one for each treatment, in the version in force on the date the scan read (a code with no
+  // version then takes the one of today, and the rule flags the line). A line whose rate the scan did not name is not
+  // guessed: it is said.
+  const readDate = (scanned: Scanned<string>): string | null => {
+    const value = blank(scanned.value);
+    return value !== null && isLocalDate(value) ? value : null;
+  };
+  const treatmentDate = treatmentDateOf({ taxEventDate: readDate(document.taxEventDate), issueDate: readDate(document.issueDate) }, snapshot.today);
   const lines: RateLine[] = [];
   const general: ScanNote[] = [];
   for (const line of document.rateLines) {
     const code = blank(line.treatment.value);
-    const treatment = snapshot.treatments.find((one) => one.code === code);
+    const ofCode = (day: string): ExpenseTreatment | undefined => treatmentsOn(snapshot.treatments, day).find((one) => one.code === code);
+    const treatment = ofCode(treatmentDate) ?? ofCode(snapshot.today);
     if (treatment === undefined) {
       const sums = [line.netCents.value === null ? null : `основа ${formatCents(line.netCents.value)}`, line.vatCents.value === null ? null : `ДДС ${formatCents(line.vatCents.value)}`].filter((part) => part !== null);
       general.push({ field: null, severity: 'warning', text: `AI прочете ред по ставка${sums.length === 0 ? '' : ` с ${sums.join(' и ')}`}, но не разпозна ставката му. Добави реда по снимката.` });

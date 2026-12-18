@@ -141,6 +141,13 @@
       "when": 1797551206740,
       "tag": "0019_expense_kind_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797638400000,
+      "tag": "0020_expense_treatments_2025",
+      "breakpoints": true
     }
   ]
 }

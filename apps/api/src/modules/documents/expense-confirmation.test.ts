@@ -383,4 +383,22 @@ describe.runIf(HAS_DATABASE)('the confirmation of an expense and the table „П
     expect(await expenses.confirmed(IVA, futureX, {})).toEqual({ items: [], nextCursor: null, months: [] });
     await expect(expenses.confirm(IVA, futureX, id, { version: 1 }, ORIGIN)).rejects.toThrow();
   });
+
+  test('an invoice of 17.12.2025 received now: the five rates of an expense are in force on its date, and it is confirmed with its 9% and 20%', async () => {
+    const of2025 = (await new DocumentsService(db, clock).listVatTreatments(YOAN, futureX, { documentKind: 'invoice', date: '2025-12-17', direction: 'expense' })).items;
+    expect(of2025.map((treatment) => treatment.title)).toEqual(['20%', '9%', '0%', 'Обратно начисляване', 'Без ДДС']);
+    // Before 01.01.2025 there is none: no rate is guessed for a date the reference does not cover.
+    expect((await new DocumentsService(db, clock).listVatTreatments(YOAN, futureX, { documentKind: 'invoice', date: '2024-12-31', direction: 'expense' })).items).toEqual([]);
+
+    const old = await typed('Хотел Рила 2025', {
+      number: '0000003990', issueDate: '2025-12-17', taxEventDate: '2025-12-17',
+      lines: [{ vatTreatmentId: of2025[1]?.id ?? '', netCents: 18000, vatCents: 1620 }, { vatTreatmentId: of2025[0]?.id ?? '', netCents: 3500, vatCents: 700 }],
+    });
+    expect(errorsOf(old)).toEqual([]);
+    const confirmed = await expenses.confirm(YOAN, futureX, old.id, { version: old.version }, ORIGIN);
+    expect([confirmed.status, confirmed.lines.map((line) => [line.vatTreatmentId, line.netCents, line.vatCents])]).toEqual([
+      'confirmed',
+      [[of2025[1]?.id, 18000, 1620], [of2025[0]?.id, 3500, 700]],
+    ]);
+  });
 });

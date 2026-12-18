@@ -22,7 +22,6 @@ import { toast } from '../../components/toast';
 import { useRunOnce } from '../../components/use-run-once';
 import { cn } from '../../components/utils';
 import { ApiError } from '../../helpers/api-error';
-import { todaySofia } from '../../helpers/date';
 import { t } from '../../i18n/t';
 import {
   deleteExpense,
@@ -171,7 +170,7 @@ function stripPlace(expense: Pick<Expense, 'places' | 'problems'>, active: strin
 function Awaiting({ companyId, expense, onOpen, onClose }: { readonly companyId: string; readonly expense: Expense; readonly onOpen: (expenseId: string) => void; readonly onClose: () => void }) {
   const cache = useQueryClient();
   const form = useExpenseForm(companyId, expense, () => void refreshPendingExpenses(cache, companyId));
-  const treatments = useExpenseTreatments(companyId, todaySofia());
+  const treatments = useExpenseTreatments(companyId, form.saved);
   const { id } = expense;
   const { moveTo } = form.saved;
   const stopped = confirmBlock(form.saved);
@@ -354,7 +353,7 @@ function NotAwaiting({ companyId, expense, onOpen, onClose }: { readonly company
   const cache = useQueryClient();
   const once = useRunOnce();
   const scanning = expense.status === 'scanning';
-  const treatments = useExpenseTreatments(companyId, expense.issueDate ?? todaySofia());
+  const treatments = useExpenseTreatments(companyId, expense);
   const { id, version } = expense;
   // The refusal is said; when the expense is another one by now, it is read again.
   const run = (work: () => Promise<unknown>, done: string) =>

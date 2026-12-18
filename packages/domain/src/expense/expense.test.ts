@@ -3,11 +3,11 @@
 import { describe, expect, test } from 'vitest';
 import { type ExpenseAction, type ExpenseFields, type ExpenseSnapshot, SCAN_OFF_NOTE, type Scanned, type ScannedDocument, confirmedEurCents, decideExpense, expenseEuro, expenseTableRows, moveTargetOf, problemCounts, suggestedRejectReason, supplierLine, viesQuestion } from './index.ts';
 
-const T20 = { id: 't-20', code: 'expense_standard_20', title: '20%', rateBp: 2000, requiresProtocol117: false };
-const T9 = { id: 't-9', code: 'expense_reduced_9', title: '9%', rateBp: 900, requiresProtocol117: false };
-const T0 = { id: 't-0', code: 'expense_zero_0', title: '0%', rateBp: 0, requiresProtocol117: false };
-const REVERSE = { id: 't-rc', code: 'expense_reverse_charge', title: 'Обратно начисляване', rateBp: null, requiresProtocol117: true };
-const NO_VAT = { id: 't-none', code: 'expense_no_vat', title: 'Без ДДС', rateBp: null, requiresProtocol117: false };
+const T20 = { id: 't-20', code: 'expense_standard_20', title: '20%', rateBp: 2000, requiresProtocol117: false, validFrom: '2025-01-01', validTo: null };
+const T9 = { id: 't-9', code: 'expense_reduced_9', title: '9%', rateBp: 900, requiresProtocol117: false, validFrom: '2025-01-01', validTo: null };
+const T0 = { id: 't-0', code: 'expense_zero_0', title: '0%', rateBp: 0, requiresProtocol117: false, validFrom: '2025-01-01', validTo: null };
+const REVERSE = { id: 't-rc', code: 'expense_reverse_charge', title: 'Обратно начисляване', rateBp: null, requiresProtocol117: true, validFrom: '2025-01-01', validTo: null };
+const NO_VAT = { id: 't-none', code: 'expense_no_vat', title: 'Без ДДС', rateBp: null, requiresProtocol117: false, validFrom: '2025-01-01', validTo: null };
 
 // „Хотел Рила“: the night at 9% (180,00 + 16,20) and the dinner at 20% (35,00 + 7,00) are 238,20.
 const HOTEL: ExpenseFields = {
@@ -134,6 +134,18 @@ describe('what is flagged on an expense', () => {
       lines: [{ treatmentId: 't-none', netCents: 24000, vatCents: 0 }], grossCents: 24000,
     }, { rate: USD_RATE });
     expect(problemsOf(cloudbase)).toEqual([]);
+  });
+
+  test('the rate of a line is the one in force on the date of the tax event, and without one on the date of issue: an invoice of 17.12.2025 at 9% has nothing flagged', () => {
+    expect(problemsOf(snapshotOf({ issueDate: '2025-12-17', taxEventDate: '2025-12-17' }))).toEqual([]);
+    // A version of 9% only from 01.01.2026: on 17.12.2025 it is not the rate, and the line says so.
+    const from2026 = [T20, { ...T9, validFrom: '2026-01-01' }, T0, REVERSE, NO_VAT];
+    expect(brief(snapshotOf({ issueDate: '2025-12-17', taxEventDate: '2025-12-17' }, { treatments: from2026 }))).toEqual([
+      ['error', 'line-0-treatment', 'Ставката „9%“ не важи за 17.12.2025, датата, по която се решава ставката. Провери датата на данъчното събитие или избери ставката отново.'],
+    ]);
+    // The tax event on 05.01.2026 decides, not the issue on 30.12.2025.
+    expect(problemsOf(snapshotOf({ issueDate: '2025-12-30', taxEventDate: '2026-01-05' }, { treatments: from2026 }))).toEqual([]);
+    expect(brief(snapshotOf({ issueDate: '2025-12-30', taxEventDate: null }, { treatments: from2026 })).map(([, field]) => field)).toEqual(['line-0-treatment']);
   });
 
   test('while the scan runs nothing is flagged', () => {
@@ -642,6 +654,16 @@ describe('the result of a scan', () => {
     // A field that is not in the document (the due date, the IBAN) has nothing kept, and nothing flagged.
     expect(hotel?.fieldSources['dueDate']).toBeUndefined();
     expect(hotel?.fieldSources['supplierIban']).toBeUndefined();
+  });
+
+  test('a line takes the version of its rate in force on the date of the tax event the scan read: 9% of 2025 for 17.12.2025, 9% of 2026 for 10.12.2026', () => {
+    const t9Of2025 = { ...T9, id: 't-9-2025', validTo: '2025-12-31' };
+    const versions = { ...SCANNING, treatments: [T20, t9Of2025, { ...T9, validFrom: '2026-01-01' }, T0, REVERSE, NO_VAT] };
+    const dated = (day: string) => scan([{ ...HOTEL_SCAN, issueDate: read(day), taxEventDate: read(day) }], { snapshot: versions })[0];
+    const of2025 = dated('2025-12-17');
+    expect(of2025?.fields.lines.map((line) => line.treatmentId)).toEqual(['t-9-2025', 't-20']);
+    expect(of2025 === undefined ? [] : problemsOf({ ...awaiting(of2025), treatments: versions.treatments })).toEqual([]);
+    expect(dated('2026-12-10')?.fields.lines.map((line) => line.treatmentId)).toEqual(['t-9', 't-20']);
   });
 
   test('the fuel whose number cannot be read: the field is empty with the note why, and the missing number stops the confirmation', () => {
