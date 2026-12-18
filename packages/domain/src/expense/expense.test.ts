@@ -666,6 +666,14 @@ describe('the result of a scan', () => {
     expect(dated('2026-12-10')?.fields.lines.map((line) => line.treatmentId)).toEqual(['t-9', 't-20']);
   });
 
+  test('a document in leva and in euro is in euro by the rule of the dual display: a note of the scan that says so is not left, another note on the currency is', () => {
+    const said = (note: string): Scanned<string> => ({ value: 'EUR', box: null, note });
+    const [dual] = scan([{ ...HOTEL_SCAN, currency: said('Сумите са отпечатани и в лева, и в евро; текстът казва, че основната валута е лев. По правилото за двойно обозначаване е EUR.') }]);
+    expect(dual?.scanNotes).toEqual([]);
+    const [unclear] = scan([{ ...HOTEL_SCAN, currency: said('Знакът на валутата е размазан') }]);
+    expect(unclear?.scanNotes).toEqual([{ field: 'currency', severity: 'warning', text: 'Знакът на валутата е размазан' }]);
+  });
+
   test('the fuel whose number cannot be read: the field is empty with the note why, and the missing number stops the confirmation', () => {
     const [fuel] = scan([{ ...HOTEL_SCAN, number: unread('Номерът е на сгъвката на листа и не се чете') }]);
     expect(fuel?.fields.number).toBeNull();

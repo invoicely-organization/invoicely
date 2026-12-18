@@ -1036,6 +1036,12 @@ export interface ScanResultInput {
 }
 
 const blank = (value: string | null): string | null => (value === null || value.trim() === '' ? null : value.trim());
+
+// A note that speaks of the sums both in leva and in euro: what the rule of the dual display already decides.
+function isDualDisplayNote(note: string | null): boolean {
+  const text = blank(note);
+  return text !== null && /лев|лв|BGN/i.test(text) && /евро|EUR|€/i.test(text);
+}
 const compact = (value: string | null): string | null => (blank(value) === null ? null : (value ?? '').replace(/\s/g, '').toUpperCase());
 
 function notInvoiceNote(what: string): ScanNote {
@@ -1147,7 +1153,11 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, given: 
   // A document that is not an invoice or a note has no kind: it is only rejected.
   const kind = document.notInvoice === null ? document.kind.value : null;
   take('kind', document.kind, kind, kind);
-  take('currency', document.currency, currency, currencyRead, null, choicesOf(document.currency, compact, (option) => /^[A-Z]{3}$/.test(option)));
+  // A document in leva and in euro is in euro (ADR-0006): that is the rule, not a doubt, so a note of the scan that
+  // only says it is not left.
+  const currencyChoices = choicesOf(document.currency, compact, (option) => /^[A-Z]{3}$/.test(option));
+  const dualDisplay = currency === EURO && new Set(currencyChoices.map((choice) => choice.value)).size < 2 && isDualDisplayNote(document.currency.note);
+  take('currency', dualDisplay ? { ...document.currency, note: null } : document.currency, currency, currencyRead, null, currencyChoices);
   const isNote = kind === 'credit_note' || kind === 'debit_note';
 
   const read: ExpenseFields = {
