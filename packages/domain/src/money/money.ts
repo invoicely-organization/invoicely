@@ -59,6 +59,15 @@ export function eurCentsOf(amountCents: number, rate: string): number {
   return cents(divideRounded(BigInt(amountCents) * RATE_SCALE, millionths));
 }
 
+// A sum in cents of one currency in cents of another, to the cent, through the euro by the rates of both (units of each
+// for one euro): the sum divided by the rate of its currency and times the rate of the other, rounded once. The way the
+// lev value of a foreign currency was made before the euro (ЗДДС чл. 26, ал. 6 until 31.12.2025: conversion between
+// currencies other than the euro goes through the rate of each to the euro): 240,00 USD at 1.1753 are 399,39 лв.
+export function crossCentsOf(amountCents: number, fromRate: string, toRate: string): number {
+  if (!Number.isSafeInteger(amountCents)) throw new Error(`Not a whole number of cents: ${amountCents}`);
+  return cents(divideRounded(BigInt(amountCents) * rateMillionths(toRate), rateMillionths(fromRate)));
+}
+
 // The millionths of a rate of exchange (`RATE`); a rate that is not such a decimal, or is zero, is a mistake of the
 // caller.
 function rateMillionths(rate: string): bigint {

@@ -5,12 +5,8 @@ import { Clock, sofiaDate } from '../../common/clock/index.js';
 import { type CompanyTx, Database, type SystemCompanyTx } from '../../common/db/index.js';
 import { jobLog, safeErrorText } from '../../common/jobs/index.js';
 import { ECB_HISTORY_URL, ECB_LAST_90_DAYS_URL, ecbRatesOf, fetchEcbFile } from './ecb.js';
-import { type LoadMemory, knowsRatesUpTo, shouldLoad } from './freshness.js';
+import { FX_RATES_SINCE, type LoadMemory, knowsRatesUpTo, reachesBack, shouldLoad } from './freshness.js';
 import * as repository from './fx.repository.js';
-
-// The first day rates are kept for: since 1.1.2026 the sums of a document are in euro by the rate of the ECB (ЗДДС
-// чл. 26, ал. 6); before it they were in lev by the rate of the БНБ, which Invoicely never kept.
-export const FX_RATES_SINCE = '2026-01-01';
 
 // How long a request waits for a load it started or joined. A load that takes longer goes on by itself and the request
 // answers without a rate; the next one finds what it loaded.
@@ -44,8 +40,8 @@ export class FxService {
   // rate is missing (`rateOn` gives null) and the document says so.
   async refresh(currency: string, date: string): Promise<void> {
     if (currency === EURO || currency === LEV || date > sofiaDate(this.clock.now())) return;
-    const latest = await this.db.withSystemTx((tx) => repository.findLatestDate(tx));
-    if (!shouldLoad(date, latest, this.memory, this.clock.now().getTime())) return;
+    const table = await this.db.withSystemTx((tx) => repository.findSpan(tx));
+    if (!shouldLoad(date, table, this.memory, this.clock.now().getTime())) return;
     let timer: NodeJS.Timeout | undefined;
     const waited = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, LOAD_WAIT_MS);
@@ -64,8 +60,8 @@ export class FxService {
     const today = sofiaDate(this.clock.now());
     if (currency === LEV) return rateOn([], { currency, date, today });
     if (currency === EURO || date > today) return null;
-    const latest = await repository.findLatestDate(tx);
-    if (!knowsRatesUpTo(date, latest, this.memory, this.clock.now().getTime())) return null;
+    const table = await repository.findSpan(tx);
+    if (!knowsRatesUpTo(date, table, this.memory, this.clock.now().getTime())) return null;
     return rateOn(await repository.findRatesUpTo(tx, currency, date), { currency, date, today });
   }
 
@@ -85,13 +81,15 @@ export class FxService {
   }
 
   private async loadMissing(): Promise<number> {
-    const latest = await this.db.withSystemTx((tx) => repository.findLatestDate(tx));
-    // The table has every day up to `from`; an empty one starts at the first day rates are kept for.
-    const from = latest ?? FX_RATES_SINCE;
+    const { earliest, latest } = await this.db.withSystemTx((tx) => repository.findSpan(tx));
+    // The table has every day from FX_RATES_SINCE up to `from`. One that does not reach back (empty, or filled when rates
+    // were kept from a later day) is filled from FX_RATES_SINCE; the rates it has stay as they are (insertRates).
+    const whole = reachesBack(earliest);
+    const from = whole && latest !== null ? latest : FX_RATES_SINCE;
     const recent = ecbRatesOf(await fetchEcbFile(ECB_LAST_90_DAYS_URL), '');
     // The file of the last 90 days is enough when it reaches back to `from`; else the whole history is read.
     const published = recent.some((rate) => rate.date <= from) ? recent : ecbRatesOf(await fetchEcbFile(ECB_HISTORY_URL), from);
-    const missing = published.filter((rate) => rate.date >= FX_RATES_SINCE && (latest === null || rate.date > latest));
+    const missing = published.filter((rate) => rate.date >= FX_RATES_SINCE && (!whole || latest === null || rate.date > latest));
     const at = this.clock.now();
     const written = await this.db.withSystemTx((tx) => repository.insertRates(tx, missing, at));
     this.memory = { loadedAt: at.getTime(), failedAt: null };

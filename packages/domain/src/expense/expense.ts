@@ -1,6 +1,6 @@
 import { BG_POSTAL_CODE, EU_COUNTRIES, EURO, LEV, EXPENSE_REJECT_REASONS, EXPENSE_REJECT_TEXT_MAX, EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE, EXPENSE_TEXT_MAX, type ExpenseKind, type FxRateSource, type ExpenseRejectReason, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isLocalDate, isValidEik, vatPrefixOf } from '@invoicely/shared';
-import { type PublishedRate, rateOn } from '../fx/index.ts';
-import { eurCentsOf, formatCents, formatRateBp, sumCents, vatCentsOf } from '../money/index.ts';
+import { EURO_SINCE, LEV_PER_EURO, type PublishedRate, rateOn } from '../fx/index.ts';
+import { crossCentsOf, eurCentsOf, formatCents, formatRateBp, sumCents, vatCentsOf } from '../money/index.ts';
 
 // The one rule of an expense (GLOSSARY „Разход“, „Бележка“). Every decision about an expense is made here, from a
 // snapshot of what the decision looks at and the action asked for: the answer is a refusal (a code and a text in
@@ -250,7 +250,8 @@ export interface ConfirmedSupplier {
   readonly name: string | null;
   readonly eik: string | null;
   readonly vatNumber: string | null;
-  readonly country: string | null;
+  // Always chosen: an expense without it is not confirmed.
+  readonly country: string;
   readonly iban: string | null;
   // The address in the parts a counterparty keeps it in: a new counterparty takes them; one the company has keeps its own.
   readonly street: string | null;
@@ -331,6 +332,10 @@ export interface ExpenseNotScanned {
 
 const NO_KIND_MESSAGE = 'Видът на документа не е прочетен. Избери го по снимката.';
 const NO_CURRENCY_MESSAGE = 'Валутата не е прочетена от документа. Избери я по снимката.';
+// The country of the supplier is never taken for Bulgaria: it decides what VIES is asked, the counterparty that is made
+// and the checks of the numbers. The invoice prints the address of the supplier (ЗДДС чл. 114, ал. 1, т. 4), so a
+// person can always choose it.
+const NO_SUPPLIER_COUNTRY_MESSAGE = 'Липсва държавата на доставчика. Избери я по адреса му в документа.';
 export const EXPENSE_NOT_SCANNED_MESSAGE = 'Разходът не се сканира в момента: резултатът от сканирането не се записва.';
 export const EXPENSE_RESCAN_NOT_AWAITING_MESSAGE = 'Наново се сканира само разход, който чака потвърждение или е потвърден.';
 export const EXPENSE_REJECT_NOT_AWAITING_MESSAGE = 'Отхвърля се само разход, който чака потвърждение. Потвърден разход първо се поправя.';
@@ -414,7 +419,16 @@ export function expenseEuro(snapshot: Pick<ExpenseSnapshot, 'fields' | 'rate'>):
   if (fields.currency === null) return null;
   const foreign = fields.currency !== EURO;
   if (fields.lines.length === 0 || fields.lines.some((line) => line.netCents === null) || (foreign && rate === null)) return null;
-  const inEuro = (cents: number): number => (foreign && rate !== null ? eurCentsOf(cents, rate.rate) : cents);
+  // Before the euro the tax base in another currency was its value in leva, by the rate of the ECB to the euro and the
+  // fixed one of the lev (ЗДДС чл. 26, ал. 6 until 31.12.2025), to the stotinka; the leva become euro by the fixed rate
+  // (ЗВЕРБ чл. 12, 13). From 1.1.2026 the currency becomes euro by the rate of the ECB at once. What counts is the day
+  // the tax became due, not the day of the rate: a tax event on 1.1.2026 takes the rate of 31.12.2025 straight to euro.
+  const taxDay = rateDateOf(fields);
+  const throughLeva = fields.currency !== LEV && taxDay !== null && taxDay < EURO_SINCE;
+  const inEuro = (cents: number): number => {
+    if (!foreign || rate === null) return cents;
+    return throughLeva ? eurCentsOf(crossCentsOf(cents, rate.rate, LEV_PER_EURO), LEV_PER_EURO) : eurCentsOf(cents, rate.rate);
+  };
   const lines = fields.lines.map((line) => ({ treatmentId: line.treatmentId, netEurCents: inEuro(line.netCents ?? 0), vatEurCents: inEuro(line.vatCents ?? 0) }));
   const netEurCents = sumCents(lines.map((line) => line.netEurCents));
   const vatEurCents = sumCents(lines.map((line) => line.vatEurCents));
@@ -518,6 +532,7 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
 
   // What an expense is not confirmed without.
   if (isBlank(fields.supplierName)) flag('required', 'supplierName', 'error', 'Липсва доставчикът');
+  if (isBlank(fields.supplierCountry)) flag('required', 'supplierCountry', 'error', NO_SUPPLIER_COUNTRY_MESSAGE);
   // A kind and a currency nobody read or chose are not taken as the usual ones.
   if (fields.kind === null) flag('required', 'kind', 'error', NO_KIND_MESSAGE);
   if (isBlank(fields.number)) flag('required', 'number', 'error', 'Липсва номерът на документа');
@@ -817,10 +832,13 @@ function confirm(snapshot: ExpenseSnapshot): ExpenseRefusal | ExpenseConfirmed {
   // With no error the lines have their bases and another currency has its rate.
   if (euro === null) throw new Error('An expense without errors has its sums in euro');
   const { fields } = snapshot;
+  // With no error the supplier has its country.
+  const country = clean(fields.supplierCountry);
+  if (country === null) throw new Error('An expense without errors has the country of its supplier');
   return {
     ok: true,
     supplier: {
-      name: fields.supplierName, eik: fields.supplierEik, vatNumber: fields.supplierVatNumber, country: fields.supplierCountry, iban: fields.supplierIban,
+      name: fields.supplierName, eik: fields.supplierEik, vatNumber: fields.supplierVatNumber, country, iban: fields.supplierIban,
       street: clean(fields.supplierStreet), streetNumber: clean(fields.supplierStreetNumber), city: clean(fields.supplierCity), postalCode: clean(fields.supplierPostalCode), region: clean(fields.supplierRegion),
     },
     // The recipient the form holds, as the document prints it; a form with none of it: the company itself.

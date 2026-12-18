@@ -1,7 +1,7 @@
 // The sums of an invoice. The value of a line is the quantity times the price of a unit, rounded to the cent with the
 // half away from zero; the VAT of a line is its value times the rate. The numbers are worked out by hand here, never with the functions under test.
 import { describe, expect, test } from 'vitest';
-import { convertedUnitPrice, decimalCents, eurCentsOf, formatCents, formatRateBp, lineNetCents, sumCents, vatCentsOf } from './index.ts';
+import { convertedUnitPrice, crossCentsOf, decimalCents, eurCentsOf, formatCents, formatRateBp, lineNetCents, sumCents, vatCentsOf } from './index.ts';
 
 describe('the value of a line is quantity times unit price, to the cent', () => {
   test('10 × 100 is 1 000,00 € and 1 × 200 is 200,00 € (the lines of the criterion)', () => {
@@ -130,6 +130,18 @@ describe('eurCentsOf: a sum in another currency in euro, by a rate of units of t
     expect(() => eurCentsOf(100, '0')).toThrow();
     expect(() => eurCentsOf(100, '-1.07')).toThrow();
     expect(() => eurCentsOf(100, '1,07')).toThrow();
+  });
+});
+
+describe('crossCentsOf: a sum in one currency in another, through the euro, rounded once', () => {
+  test('240,00 USD at 1,1753 are 399,39 лв. by the fixed 1,95583; 100,05 USD are 166,49 лв.', () => {
+    // 240 × 1,95583 / 1,1753 = 399,3867…; 100,05 × 1,95583 / 1,1753 = 166,4943…
+    expect(crossCentsOf(24000, '1.1753', '1.95583')).toBe(39939);
+    expect(crossCentsOf(10005, '1.175300', '1.95583')).toBe(16649);
+  });
+
+  test('a credit note is with a minus, rounded away from zero like a sum', () => {
+    expect(crossCentsOf(-10005, '1.1753', '1.95583')).toBe(-16649);
   });
 });
 
