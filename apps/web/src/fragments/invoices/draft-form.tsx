@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { toast } from '../../components/toast';
 import { ApiError } from '../../helpers/api-error';
 import { formatDate } from '../../helpers/date';
-import { formatMoney } from '../../helpers/money';
+import { formatMoney, formatUnitPrice } from '../../helpers/money';
 import { t } from '../../i18n/t';
 import { refreshProducts } from '../../services/products';
 import { queryClient } from '../../services/query-client';
@@ -24,7 +24,7 @@ import { ProductPicker } from '../products/product-picker';
 import { UnitSelect } from '../products/unit-select';
 import { DraftCounterparty } from './draft-counterparty';
 import { Totals, VatTreatmentSelect } from './invoice-fields';
-import { issuedToast, lineWithProduct, lineWithText, rateChoicesOf, treatmentsFor, withCarried, type DraftLineValues, type RateChoice } from './invoice-values';
+import { issuedToast, lineWithPrice, lineWithProduct, lineWithText, rateChoicesOf, treatmentsFor, withCarried, type DraftLineValues, type RateChoice } from './invoice-values';
 import { useDraft, type Draft } from './use-draft';
 
 interface DraftFormProps {
@@ -142,6 +142,7 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
             netCents={saved.lines[index]?.netCents}
             vatMoved={draft.vatNotices.find((notice) => notice.key === line.key)?.mark}
             currency={saved.currency}
+            draftCurrency={values.currency}
             onChange={(next) => draft.changeLine(index, next)}
             onRemove={() => draft.removeLine(index)}
           />
@@ -226,13 +227,16 @@ interface LineProps {
   readonly vatMoved: string | undefined;
   /** The currency of the document as the api keeps it: the one the value is in. */
   readonly currency: string;
+  /** The currency of the document as the form holds it: a product's price is taken only in it. */
+  readonly draftCurrency: string;
   readonly onChange: (line: DraftLineValues) => void;
   readonly onRemove: () => void;
 }
 
-// A line: what is sold (a product of the company fills the name and the unit; a text typed becomes a product at
-// „Издай“ unless the box is cleared), the quantity, the unit and the price, the VAT and the value.
-function Line({ companyId, index, line, treatments, netCents, vatMoved, currency, onChange, onRemove }: LineProps) {
+// A line: what is sold (a product of the company fills the name, the unit and the price in the currency of the
+// document; a text typed becomes a product at „Издай“ unless the box is cleared), the quantity, the unit and the
+// price, the VAT and the value.
+function Line({ companyId, index, line, treatments, netCents, vatMoved, currency, draftCurrency, onChange, onRemove }: LineProps) {
   const n = index + 1;
   const path = (field: string): string => `lines.${String(index)}.${field}`;
   return (
@@ -245,7 +249,7 @@ function Line({ companyId, index, line, treatments, netCents, vatMoved, currency
             name={path('description')}
             text={line.description}
             onTextChange={(description) => onChange(lineWithText(line, description))}
-            onPick={(product) => onChange(lineWithProduct(line, product))}
+            onPick={(product) => onChange(lineWithProduct(line, product, draftCurrency))}
           />
         </div>
         <IconButton label={t('invoices.line.removeLabel', { n })} icon={Trash2} onClick={onRemove} />
@@ -264,10 +268,21 @@ function Line({ companyId, index, line, treatments, netCents, vatMoved, currency
         </div>
         <div className="col-span-5">
           <FormField name={path('unitPrice')} label={t('invoices.line.unitPrice')}>
-            <DecimalInput value={line.unitPrice} onChange={(unitPrice) => onChange({ ...line, unitPrice })} placeholder={t('invoices.line.unitPricePlaceholder')} />
+            <DecimalInput value={line.unitPrice} onChange={(unitPrice) => onChange(lineWithPrice(line, unitPrice))} placeholder={t('invoices.line.unitPricePlaceholder')} />
           </FormField>
         </div>
       </div>
+      {line.productPriceElsewhere !== undefined && (
+        <p className="flex items-start gap-1.5 text-sm text-warning">
+          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 wrap-break-word">
+            {t('invoices.line.productPriceElsewhere', {
+              price: formatUnitPrice(line.productPriceElsewhere.price, line.productPriceElsewhere.currency),
+              currency: draftCurrency,
+            })}
+          </span>
+        </p>
+      )}
       <div className="flex items-end gap-3">
         <div className="min-w-0 flex-1">
           <FormField name={path('vatTreatmentId')} label={t('invoices.line.vat')}>

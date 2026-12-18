@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { CreateProductBodyKind } from './createProductBodyKind.ts';
+import type { CreateProductBodyPriceCurrency } from './createProductBodyPriceCurrency.ts';
 import type { CreateProductBodyUnitCode } from './createProductBodyUnitCode.ts';
 
 export type CreateProductBody = {
@@ -25,5 +26,6 @@ export type CreateProductBody = {
   cn8Code?: string;
   /** @pattern ^(\d{1,14}(\.\d{1,4})?)?$ */
   defaultUnitPrice?: string;
+  priceCurrency?: CreateProductBodyPriceCurrency;
   isActive?: boolean;
 };

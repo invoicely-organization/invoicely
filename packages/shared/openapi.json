@@ -11205,6 +11205,41 @@
                               }
                             ]
                           },
+                          "priceCurrency": {
+                            "type": "string",
+                            "enum": [
+                              "EUR",
+                              "USD",
+                              "GBP",
+                              "CHF",
+                              "JPY",
+                              "CZK",
+                              "DKK",
+                              "HUF",
+                              "PLN",
+                              "RON",
+                              "SEK",
+                              "NOK",
+                              "ISK",
+                              "TRY",
+                              "AUD",
+                              "CAD",
+                              "CNY",
+                              "HKD",
+                              "NZD",
+                              "SGD",
+                              "KRW",
+                              "ZAR",
+                              "INR",
+                              "BRL",
+                              "MXN",
+                              "ILS",
+                              "IDR",
+                              "MYR",
+                              "PHP",
+                              "THB"
+                            ]
+                          },
                           "isActive": {
                             "type": "boolean"
                           },
@@ -11222,6 +11257,7 @@
                           "unitCode",
                           "cn8Code",
                           "defaultUnitPrice",
+                          "priceCurrency",
                           "isActive",
                           "version"
                         ],
@@ -11406,6 +11442,41 @@
                         }
                       ]
                     },
+                    "priceCurrency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
+                    },
                     "isActive": {
                       "type": "boolean"
                     },
@@ -11423,6 +11494,7 @@
                     "unitCode",
                     "cn8Code",
                     "defaultUnitPrice",
+                    "priceCurrency",
                     "isActive",
                     "version"
                   ],
@@ -11554,6 +11626,42 @@
                     "type": "string",
                     "pattern": "^(\\d{1,14}(\\.\\d{1,4})?)?$"
                   },
+                  "priceCurrency": {
+                    "default": "EUR",
+                    "type": "string",
+                    "enum": [
+                      "EUR",
+                      "USD",
+                      "GBP",
+                      "CHF",
+                      "JPY",
+                      "CZK",
+                      "DKK",
+                      "HUF",
+                      "PLN",
+                      "RON",
+                      "SEK",
+                      "NOK",
+                      "ISK",
+                      "TRY",
+                      "AUD",
+                      "CAD",
+                      "CNY",
+                      "HKD",
+                      "NZD",
+                      "SGD",
+                      "KRW",
+                      "ZAR",
+                      "INR",
+                      "BRL",
+                      "MXN",
+                      "ILS",
+                      "IDR",
+                      "MYR",
+                      "PHP",
+                      "THB"
+                    ]
+                  },
                   "isActive": {
                     "default": true,
                     "type": "boolean"
@@ -11671,6 +11779,41 @@
                         }
                       ]
                     },
+                    "priceCurrency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
+                    },
                     "isActive": {
                       "type": "boolean"
                     },
@@ -11688,6 +11831,7 @@
                     "unitCode",
                     "cn8Code",
                     "defaultUnitPrice",
+                    "priceCurrency",
                     "isActive",
                     "version"
                   ],
@@ -11868,6 +12012,41 @@
                         }
                       ]
                     },
+                    "priceCurrency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
+                    },
                     "isActive": {
                       "type": "boolean"
                     },
@@ -11885,6 +12064,7 @@
                     "unitCode",
                     "cn8Code",
                     "defaultUnitPrice",
+                    "priceCurrency",
                     "isActive",
                     "version"
                   ],
@@ -12043,6 +12223,41 @@
                       {
                         "type": "null"
                       }
+                    ]
+                  },
+                  "priceCurrency": {
+                    "type": "string",
+                    "enum": [
+                      "EUR",
+                      "USD",
+                      "GBP",
+                      "CHF",
+                      "JPY",
+                      "CZK",
+                      "DKK",
+                      "HUF",
+                      "PLN",
+                      "RON",
+                      "SEK",
+                      "NOK",
+                      "ISK",
+                      "TRY",
+                      "AUD",
+                      "CAD",
+                      "CNY",
+                      "HKD",
+                      "NZD",
+                      "SGD",
+                      "KRW",
+                      "ZAR",
+                      "INR",
+                      "BRL",
+                      "MXN",
+                      "ILS",
+                      "IDR",
+                      "MYR",
+                      "PHP",
+                      "THB"
                     ]
                   },
                   "isActive": {

@@ -7,6 +7,7 @@ import { createProductSchema, DEFAULT_UNIT_CODE, type CreateProductInput, type N
 import { Alert, AlertDescription } from '../../components/alert';
 import { applyApiErrors, type ApiFieldError } from '../../components/apply-api-errors';
 import { Button } from '../../components/button';
+import { CurrencySelect } from '../../components/currency-select';
 import { DecimalInput } from '../../components/decimal-input';
 import { DetailsSummary, SummaryValue } from '../../components/details-summary';
 import { DialogActions } from '../../components/dialog-actions';
@@ -43,10 +44,11 @@ interface ProductFormProps {
   readonly onSaved?: ((product: Product) => void) | undefined;
 }
 
-// The form of „Нов продукт или услуга“ and of the change of one (the approved sketch): two fields,
-// „Име“ and „Цена без ДДС“, and the rest collapsed in one line with its defaults („вид услуга · код 3 · мярка час“; the
-// code is the next one of the api). „Промени вид, код, мярка“ opens the kind, the code, the unit and, for goods, the
-// code by КН; the unit follows the kind until it is chosen by hand. The values are checked by the schema of the
+// The form of „Нов продукт или услуга“ and of the change of one (the approved sketch): „Име“, and under it „Цена без
+// ДДС“ with its „Валута“ (the euro until another is chosen: a line takes the price only in a document of that
+// currency), and the rest collapsed in one line with its defaults („вид услуга · код 3 · мярка час“; the code is the
+// next one of the api). „Промени вид, код, мярка“ opens the kind, the code, the unit and, for goods, the code by КН;
+// the unit follows the kind until it is chosen by hand. The values are checked by the schema of the
 // contract (createProductSchema), the same as the api's. A new product is one POST with one Idempotency-Key per intent;
 // a change sends only the changed fields with the version that was opened. A change of a
 // colleague meanwhile is said in a line over „Запиши“: what I typed stays, the rest is his, and the next „Запиши“
@@ -171,29 +173,45 @@ export function ProductForm({ companyId, product, initialName = '', onDone, onSa
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={(event) => void save(event)}>
       <FormErrorSummary errors={formState.errors} />
-      <div className="grid items-start gap-4 md:grid-cols-3">
-        <div className="md:col-span-2">
+      <div className="flex flex-col gap-4">
+        <div>
           <FormField name="name" label={t('products.name')} error={formState.errors.name?.message}>
             <Input type="text" autoComplete="off" {...register('name')} />
           </FormField>
         </div>
-        <Controller
-          control={control}
-          name="defaultUnitPrice"
-          render={({ field, fieldState }) => (
-            <FormField name="defaultUnitPrice" label={t('products.price')} hint={t('products.optional')} error={fieldState.error?.message}>
-              <DecimalInput
-                ref={field.ref}
-                value={field.value === undefined || field.value === '' ? null : field.value}
-                onChange={(price) => field.onChange(price ?? '')}
-                onBlur={field.onBlur}
-                onTextValidity={(valid) => {
-                  priceIsNumber.current = valid;
-                }}
-              />
-            </FormField>
-          )}
-        />
+        {/* The price and its currency side by side, under the name, on a phone too. */}
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <Controller
+              control={control}
+              name="defaultUnitPrice"
+              render={({ field, fieldState }) => (
+                <FormField name="defaultUnitPrice" label={t('products.price')} hint={t('products.optional')} error={fieldState.error?.message}>
+                  <DecimalInput
+                    ref={field.ref}
+                    value={field.value === undefined || field.value === '' ? null : field.value}
+                    onChange={(price) => field.onChange(price ?? '')}
+                    onBlur={field.onBlur}
+                    onTextValidity={(valid) => {
+                      priceIsNumber.current = valid;
+                    }}
+                  />
+                </FormField>
+              )}
+            />
+          </div>
+          <div className="w-24 shrink-0">
+            <Controller
+              control={control}
+              name="priceCurrency"
+              render={({ field, fieldState }) => (
+                <FormField name="priceCurrency" label={t('products.priceCurrency')} error={fieldState.error?.message}>
+                  <CurrencySelect value={values.priceCurrency} onChange={field.onChange} onBlur={field.onBlur} />
+                </FormField>
+              )}
+            />
+          </div>
+        </div>
       </div>
       {detailsOpen ? (
         <>

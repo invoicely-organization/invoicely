@@ -4,6 +4,7 @@
 // the tables of another module.
 import {
   COUNTERPARTY_TYPES,
+  CURRENCIES,
   DOCUMENT_DIRECTIONS,
   DOCUMENT_KINDS,
   DOCUMENT_SOURCES,
@@ -38,8 +39,10 @@ export const products = app.table(
     // The code by the Combined Nomenclature: 8 digits, "00000000" for every service, none for goods without a code.
     cn8Code: text('cn8_code'),
     unitCode: text('unit_code').notNull(),
-    // The price of a unit in euro without VAT that a new line starts with; numeric(18,4).
+    // The price of a unit without VAT that a line takes when the product is chosen; numeric(18,4). In the currency of
+    // `price_currency`: a line of a document in another currency does not take it.
     defaultUnitPrice: numeric('default_unit_price', { precision: 18, scale: 4 }),
+    priceCurrency: text('price_currency').notNull().default('EUR'),
     // Stock is after v1: always false, no route writes it.
     isStock: boolean('is_stock').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
@@ -59,6 +62,7 @@ export const products = app.table(
     ),
     check('products_unit_code_check', oneOf(t.unitCode, UNITS.map((u) => u.code))),
     check('products_default_unit_price_check', sql`${sql.identifier(t.defaultUnitPrice.name)} >= 0`),
+    check('products_price_currency_check', oneOf(t.priceCurrency, CURRENCIES)),
   ],
 );
 

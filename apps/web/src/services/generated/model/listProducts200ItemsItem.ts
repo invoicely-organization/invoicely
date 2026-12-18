@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { ListProducts200ItemsItemKind } from './listProducts200ItemsItemKind.ts';
+import type { ListProducts200ItemsItemPriceCurrency } from './listProducts200ItemsItemPriceCurrency.ts';
 import type { ListProducts200ItemsItemUnitCode } from './listProducts200ItemsItemUnitCode.ts';
 
 export type ListProducts200ItemsItem = {
@@ -25,6 +26,7 @@ export type ListProducts200ItemsItem = {
   unitCode: ListProducts200ItemsItemUnitCode;
   cn8Code: string | null;
   defaultUnitPrice: string | null;
+  priceCurrency: ListProducts200ItemsItemPriceCurrency;
   isActive: boolean;
   /**
      * @minimum 1

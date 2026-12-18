@@ -10,6 +10,7 @@ import {
   formatFxRate,
   groundsOf,
   issuedToast,
+  lineWithPrice,
   lineWithProduct,
   lineWithText,
   rateChoicesOf,
@@ -147,15 +148,29 @@ describe('a draft in its form', () => {
 
 describe('a product in a line', () => {
   const line = emptyLine(TREATMENT);
-  const hosting = { id: 'product-1', name: 'Хостинг', unitCode: 'MON', defaultUnitPrice: '40' } as const;
+  const hosting = { id: 'product-1', name: 'Хостинг', unitCode: 'MON', defaultUnitPrice: '40', priceCurrency: 'EUR' } as const;
 
-  test('a chosen product fills the name and the unit, not the price', () => {
-    expect(lineWithProduct({ ...line, unitPrice: '12.50' }, hosting)).toMatchObject({ productId: 'product-1', description: 'Хостинг', unitCode: 'MON', unitPrice: '12.50' });
-    expect(lineWithProduct(line, hosting).unitPrice).toBeNull();
+  test('a chosen product fills the name, the unit and its price, over a price typed', () => {
+    expect(lineWithProduct({ ...line, unitPrice: '12.50' }, hosting, 'EUR')).toMatchObject({ productId: 'product-1', description: 'Хостинг', unitCode: 'MON', unitPrice: '40.00' });
+    expect(lineWithProduct(line, hosting, 'EUR').productPriceElsewhere).toBeUndefined();
+  });
+
+  test('a product without a price leaves the price of the line', () => {
+    expect(lineWithProduct({ ...line, unitPrice: '12.50' }, { ...hosting, defaultUnitPrice: null }, 'EUR').unitPrice).toBe('12.50');
+    expect(lineWithProduct(line, { ...hosting, defaultUnitPrice: null }, 'USD').productPriceElsewhere).toBeUndefined();
+  });
+
+  test('a price in another currency than the document is not taken nor converted, and the line says so until a price is typed', () => {
+    const chosen = lineWithProduct({ ...line, unitPrice: '12.50' }, { ...hosting, defaultUnitPrice: '290', priceCurrency: 'USD' }, 'EUR');
+    expect(chosen).toMatchObject({ productId: 'product-1', unitCode: 'MON', unitPrice: '12.50', productPriceElsewhere: { price: '290', currency: 'USD' } });
+    expect(lineWithPrice(chosen, '270.00')).toMatchObject({ unitPrice: '270.00' });
+    expect(lineWithPrice(chosen, '270.00').productPriceElsewhere).toBeUndefined();
+    expect(lineWithProduct(chosen, hosting, 'EUR').productPriceElsewhere).toBeUndefined();
+    expect(lineWithText(chosen, 'Друго').productPriceElsewhere).toBeUndefined();
   });
 
   test('a text typed over it is a line by hand again, kept as a product at „Издай“ unless the box is cleared', () => {
-    const typed = lineWithText({ ...lineWithProduct(line, hosting), saveAsProduct: false }, 'Хостинг и поддръжка');
+    const typed = lineWithText({ ...lineWithProduct(line, hosting, 'EUR'), saveAsProduct: false }, 'Хостинг и поддръжка');
     expect(typed).toMatchObject({ productId: null, description: 'Хостинг и поддръжка', saveAsProduct: true });
     expect(lineWithText({ ...line, saveAsProduct: false }, 'Настройка')).toMatchObject({ productId: null, saveAsProduct: false });
   });

@@ -13,7 +13,7 @@ interface ProductPickerProps {
   /** What the line sells, as typed or taken from a product. */
   readonly text: string;
   readonly onTextChange: (text: string) => void;
-  /** A suggestion chosen: the line takes its name and its unit. */
+  /** A suggestion chosen: the line takes its name, its unit and its price. */
   readonly onPick: (product: Product) => void;
   /** The name of the field in that form (the `path` of an error from the api). */
   readonly name?: string;
@@ -23,13 +23,13 @@ interface ProductPickerProps {
   readonly labelInHead?: boolean | undefined;
 }
 
-// One line of the list: „Обучение“ with „час · 60,00 €“ on its right, with no code.
+// One line of the list: „Обучение“ with „час · 60,00 €“ (or „час · 70,00 USD“) on its right, with no code.
 function optionOf(product: Product): ComboboxOption {
   const unit = unitShortName(product.unitCode);
   return {
     value: product.id,
     label: product.name,
-    description: product.defaultUnitPrice === null ? unit : t('products.optionDetails', { unit, price: formatUnitPrice(product.defaultUnitPrice) }),
+    description: product.defaultUnitPrice === null ? unit : t('products.optionDetails', { unit, price: formatUnitPrice(product.defaultUnitPrice, product.priceCurrency) }),
   };
 }
 

@@ -24,6 +24,11 @@ export interface DraftLineValues {
   readonly vatTreatmentId: string;
   /** „Запази като продукт при издаване“. */
   readonly saveAsProduct: boolean;
+  /**
+   * The price of the chosen product when it is in another currency than the document: the line did not take it, and the
+   * form says so under the price until a price is typed or another product or text is chosen. Never sent.
+   */
+  readonly productPriceElsewhere?: { readonly price: string; readonly currency: string } | undefined;
 }
 
 /** A draft as its form holds it. */
@@ -119,14 +124,34 @@ export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumbe
   };
 }
 
-/** A line takes its name and its unit from the product chosen for it („Продуктът е име и мярка“); its price stays. */
-export function lineWithProduct(line: DraftLineValues, product: { readonly id: string; readonly name: string; readonly unitCode: UnitCode }): DraftLineValues {
-  return { ...line, productId: product.id, description: product.name, unitCode: product.unitCode };
+/**
+ * A line takes the name, the unit and the price of the product chosen for it (GLOSSARY „Ред на фактурата“): the price
+ * of the product replaces the one typed, a product without a price leaves it. A price in another currency than the
+ * document is not taken, nor converted: the line keeps its price and says why.
+ */
+export function lineWithProduct(
+  line: DraftLineValues,
+  product: { readonly id: string; readonly name: string; readonly unitCode: UnitCode; readonly defaultUnitPrice: string | null; readonly priceCurrency: string },
+  documentCurrency: string,
+): DraftLineValues {
+  const chosen = { ...withoutPriceNote(line), productId: product.id, description: product.name, unitCode: product.unitCode };
+  if (product.defaultUnitPrice === null) return chosen;
+  if (product.priceCurrency === documentCurrency) return { ...chosen, unitPrice: unitPriceWithCents(product.defaultUnitPrice) };
+  return { ...chosen, productPriceElsewhere: { price: product.defaultUnitPrice, currency: product.priceCurrency } };
 }
 
 /** The text of a line typed: it is no longer the product chosen before, and becomes a product at „Издай“ again. */
 export function lineWithText(line: DraftLineValues, description: string): DraftLineValues {
-  return { ...line, description, productId: null, saveAsProduct: line.productId === null ? line.saveAsProduct : true };
+  return { ...withoutPriceNote(line), description, productId: null, saveAsProduct: line.productId === null ? line.saveAsProduct : true };
+}
+
+/** A price typed in the line: what was said of the price of its product is over. */
+export function lineWithPrice(line: DraftLineValues, unitPrice: string | null): DraftLineValues {
+  return { ...withoutPriceNote(line), unitPrice };
+}
+
+function withoutPriceNote(line: DraftLineValues): DraftLineValues {
+  return { ...line, productPriceElsewhere: undefined };
 }
 
 // The VAT of the lines by the client. The rules are of the api (packages/domain): it says for which kinds of

@@ -51,6 +51,7 @@ function productAfterChanges(stored: Product, changes: ProductChanges): Record<s
     kind,
     unitCode: changes.unitCode ?? stored.unitCode,
     isActive: changes.isActive ?? stored.isActive,
+    priceCurrency: changes.priceCurrency ?? stored.priceCurrency,
     ...(cn8Code === null ? {} : { cn8Code }),
     ...(defaultUnitPrice === null ? {} : { defaultUnitPrice }),
   };
@@ -69,7 +70,8 @@ export class DocumentsService {
 
   // The products „Издай“ keeps of the lines typed with no product (ProductToSave of packages/domain), in the transaction
   // of the document: the product the company has with that name, else a new one with the next code, its name, its unit
-  // and its kind („Продуктът е име и мярка“: no price). The id of each, in the order of `products`.
+  // and its kind, with no price: the price and its currency are typed in „Продукти и услуги“. The id of each, in the
+  // order of `products`.
   async keepByName(tx: CompanyTx, products: readonly Pick<NewProduct, 'name' | 'unitCode' | 'kind'>[]): Promise<string[]> {
     if (products.length === 0) return [];
     await repository.lockProducts(tx);
