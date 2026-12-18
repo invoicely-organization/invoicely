@@ -17,7 +17,7 @@ import { Textarea } from '../../components/textarea';
 import { toast } from '../../components/toast';
 import { cn } from '../../components/utils';
 import { ApiError } from '../../helpers/api-error';
-import { todaySofia } from '../../helpers/date';
+import { formatDate, todaySofia } from '../../helpers/date';
 import { formatMoney } from '../../helpers/money';
 import { t } from '../../i18n/t';
 import { useBankAccounts, type BankAccount } from '../../services/bank-accounts';
@@ -421,30 +421,54 @@ function NumberBlock({ draft }: { readonly draft: Draft }) {
   );
 }
 
-// The dates and the currency, always open: the date of issue, the date of the tax event, by when it is paid, and the
-// currency (the euro or one the ECB publishes a rate for). How it is paid is the last block of the form.
+// The dates and the currency, under the number: one folded row „Дата … · данъчно събитие … · падеж … · EUR“ that opens
+// to the fields (Yoan, 18.12.2026: not always open). It opens by itself while one of them has a problem, so the
+// reason in „Остава“ is next to its field. How it is paid is the last block of the form.
 function Dates({ draft }: { readonly draft: Draft }) {
   const { values, saved } = draft;
+  const [open, setOpen] = useState(false);
   const problem = (field: string): string | undefined => saved.problems.find((p) => p.field === field)?.text;
   // A note is in the currency of its invoice: the api refuses another one.
   const isNote = saved.kind === 'credit_note' || saved.kind === 'debit_note';
+  const hasProblem = ['issueDate', 'taxEventDate', 'dueDate', 'currency'].some((field) => problem(field) !== undefined);
+  const shown = open || hasProblem;
+  const summary = [
+    t('invoices.summary.date', { date: values.issueDate === null ? t('invoices.details.noDate') : formatDate(values.issueDate) }),
+    t('invoices.summary.taxEvent', { date: values.taxEventDate === null ? t('invoices.details.noDate') : formatDate(values.taxEventDate) }),
+    values.dueDate === null ? t('invoices.details.noDue') : t('invoices.summary.due', { date: formatDate(values.dueDate) }),
+    values.currency,
+  ].join(t('sales.panel.separator'));
   return (
-    // Four columns where the panel is wide, two where two dates fit side by side, one on a phone.
-    <section aria-label={t('invoices.dates.heading')} className="@container rounded-xl bg-secondary p-3">
-      <div className="grid grid-cols-1 gap-3 *:min-w-0 @sm:grid-cols-2 @xl:grid-cols-4">
-        <FormField name="issueDate" label={t('invoices.field.issueDate')} error={problem('issueDate')}>
-          <DateInput value={values.issueDate} onChange={(issueDate) => draft.change({ issueDate })} />
-        </FormField>
-        <FormField name="taxEventDate" label={t('invoices.field.taxEventDateShort')} error={problem('taxEventDate')}>
-          <DateInput value={values.taxEventDate} onChange={(taxEventDate) => draft.change({ taxEventDate })} />
-        </FormField>
-        <FormField name="dueDate" label={t('invoices.field.dueDate')} error={problem('dueDate')}>
-          <DateInput value={values.dueDate} onChange={(dueDate) => draft.change({ dueDate })} />
-        </FormField>
-        <FormField name="currency" label={t('invoices.field.currency')} error={problem('currency')}>
-          <CurrencySelect value={values.currency} onChange={(currency) => draft.change({ currency })} disabled={isNote} />
-        </FormField>
-      </div>
+    <section aria-label={t('invoices.dates.heading')} className="@container flex flex-col gap-3 rounded-xl bg-secondary p-3">
+      <button
+        type="button"
+        aria-expanded={shown}
+        disabled={hasProblem}
+        className="flex w-full items-baseline justify-between gap-3 rounded-xs text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+        onClick={() => setOpen(!open)}
+      >
+        <span className="min-w-0 text-muted-foreground wrap-break-word">{summary}</span>
+        {!hasProblem && (
+          <span className="shrink-0 font-medium underline decoration-border decoration-2 underline-offset-4">{t(open ? 'invoices.hide' : 'invoices.change')}</span>
+        )}
+      </button>
+      {shown && (
+        // Four columns where the panel is wide, two where two dates fit side by side, one on a phone.
+        <div className="grid grid-cols-1 gap-3 *:min-w-0 @sm:grid-cols-2 @xl:grid-cols-4">
+          <FormField name="issueDate" label={t('invoices.field.issueDate')} error={problem('issueDate')}>
+            <DateInput value={values.issueDate} onChange={(issueDate) => draft.change({ issueDate })} />
+          </FormField>
+          <FormField name="taxEventDate" label={t('invoices.field.taxEventDateShort')} error={problem('taxEventDate')}>
+            <DateInput value={values.taxEventDate} onChange={(taxEventDate) => draft.change({ taxEventDate })} />
+          </FormField>
+          <FormField name="dueDate" label={t('invoices.field.dueDate')} error={problem('dueDate')}>
+            <DateInput value={values.dueDate} onChange={(dueDate) => draft.change({ dueDate })} />
+          </FormField>
+          <FormField name="currency" label={t('invoices.field.currency')} error={problem('currency')}>
+            <CurrencySelect value={values.currency} onChange={(currency) => draft.change({ currency })} disabled={isNote} />
+          </FormField>
+        </div>
+      )}
     </section>
   );
 }
