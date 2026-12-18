@@ -1,5 +1,6 @@
 import {
   ADD_A_LINE_MESSAGE,
+  type BasisKind,
   type CounterpartyType,
   type Currency,
   DUE_BEFORE_ISSUE_MESSAGE,
@@ -78,6 +79,11 @@ export interface DraftFields {
   readonly orderReference: string | null;
   readonly bankAccountId: string | null;
   readonly note: string | null;
+  /**
+   * The basis for not charging VAT the person wrote („Друго основание…“), printed for the lines whose treatment has no
+   * basis of its own (ЗДДС чл. 114, ал. 1, т. 12). Null while no line has such a treatment.
+   */
+  readonly freeLegalBasis: string | null;
   /** Of a note: why it is issued, printed on it. Null for an invoice and a proforma. */
   readonly reason: string | null;
   /**
@@ -115,6 +121,15 @@ export interface DocumentTreatment extends CounterpartyTreatment {
   readonly title: string;
   /** In basis points; null for a supply without a rate on the document. */
   readonly rateBp: number | null;
+  /** The basis printed for a supply without VAT; null for a taxed one and for one whose basis the person writes. */
+  readonly legalBasis: string | null;
+  /** The kind of a supply without VAT (basisKindOf); null for one with a rate and for a company that is not registered. */
+  readonly basisKind: BasisKind | null;
+}
+
+/** A supply without VAT whose basis is the text the person writes on the document, not one of the row. */
+export function hasFreeBasis(treatment: Pick<DocumentTreatment, 'basisKind' | 'legalBasis'>): boolean {
+  return treatment.basisKind !== null && treatment.legalBasis === null;
 }
 
 /**
@@ -387,10 +402,12 @@ function newDraft(snapshot: DocumentSnapshot, action: Extract<DocumentAction, { 
       taxEventDate: snapshot.today,
       dueDate: addDays(snapshot.today, dueDays(action.kind)),
       currency: EURO,
-      paymentMethod: 'bank_transfer',
+      // Paid to the account of the company; a company without one is paid in cash until it adds one.
+      paymentMethod: action.bankAccountId === null ? 'cash' : 'bank_transfer',
       orderReference: null,
       bankAccountId: action.bankAccountId,
       note: null,
+      freeLegalBasis: null,
       reason: null,
       rateBasis: 'tax_event_date',
       correctsDocumentId: null,
@@ -470,6 +487,7 @@ function change<C extends SnapshotCounterparty>(snapshot: DocumentSnapshot<C>, a
     kind: before.kind,
     number,
     lines,
+    freeLegalBasis: freeLegalBasisOf(lines, snapshot.treatments, next.freeLegalBasis),
     reason: isNote(before.kind) ? next.reason : null,
     rateBasis: isNote(before.kind) ? next.rateBasis : 'tax_event_date',
     correctsDocumentId: before.correctsDocumentId,
@@ -478,6 +496,14 @@ function change<C extends SnapshotCounterparty>(snapshot: DocumentSnapshot<C>, a
   };
   return { ok: true, draft, sums: sumsOf(lines, snapshot.treatments, draft.currency, rateOf(snapshot, draft)), vatChanges, warnings };
 }
+
+// The text the person wrote is kept while a line has a treatment whose basis is that text; else there is none.
+function freeLegalBasisOf(lines: readonly DraftLine[], treatments: readonly DocumentTreatment[], text: string | null): string | null {
+  const byId = new Map(treatments.map((treatment) => [treatment.id, treatment]));
+  return lines.some((line) => { const treatment = byId.get(line.vatTreatmentId); return treatment !== undefined && hasFreeBasis(treatment); }) ? text : null;
+}
+
+const BASIS_LAW = 'ЗДДС чл. 114, ал. 1, т. 12';
 
 function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Problem[] {
   const { counterparty, treatments } = snapshot;
@@ -539,6 +565,24 @@ function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Pro
       say(problem.code === 'VAT_NUMBER_REQUIRED' ? `„${problem.treatment.title}“ иска ДДС номер на контрагента.` : `„${problem.treatment.title}“ не е за този вид контрагент.`);
     }
   });
+
+  // The basis for not charging VAT (Yoan, 18.12.2026): a document has one, for every line without VAT, and it is
+  // printed on it (ЗДДС чл. 114, ал. 1, т. 12).
+  const withoutVat = [...new Set(document.lines.map((line) => byId.get(line.vatTreatmentId)).filter((treatment) => treatment?.basisKind != null))];
+  if (withoutVat.length > 1) {
+    problems.push({
+      field: 'basis',
+      text: `Редовете без ДДС са с различни основания: ${withoutVat.map((treatment) => `„${treatment?.title}“`).join(', ')}. Документът има едно основание за неначисляване на ДДС за всички тях: избери едно.`,
+    });
+  } else if (withoutVat[0] !== undefined && hasFreeBasis(withoutVat[0]) && isBlank(document.freeLegalBasis)) {
+    problems.push({ field: 'basis', text: `Напиши основанието за неначисляване на ДДС: законът иска то да е на документа (${BASIS_LAW}).` });
+  }
+
+  // A document paid by bank says where to pay: without an account the client does not know it, and the e-invoice is
+  // not valid (EN 16931, BR-61). ЗДДС чл. 114 does not ask for it, so cash needs none.
+  if (document.paymentMethod === 'bank_transfer' && document.bankAccountId === null) {
+    problems.push({ field: 'bankAccountId', text: 'Плащане „По банка“ без банкова сметка: добави сметка в „Фирмата → Банкови сметки“ или избери „В брой“.' });
+  }
   return problems;
 }
 
@@ -631,6 +675,7 @@ function draftFrom(snapshot: DocumentSnapshot, source: SnapshotDocument, fields:
     orderReference: null,
     bankAccountId: source.bankAccountId,
     note: null,
+    freeLegalBasis: source.freeLegalBasis,
     reason: null,
     rateBasis: isNote(fields.kind) ? 'invoice' : 'tax_event_date',
     correctsDocumentId: null,

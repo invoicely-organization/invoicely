@@ -17,6 +17,7 @@ const INVOICE = {
   orderReference: null,
   bankAccountId: null,
   note: null,
+  freeLegalBasis: null,
   lines: [],
 };
 

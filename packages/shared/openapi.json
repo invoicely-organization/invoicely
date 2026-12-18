@@ -13627,6 +13627,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -14073,6 +14079,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -14792,6 +14799,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -15238,6 +15251,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -15932,6 +15946,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -16378,6 +16398,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -16597,6 +16618,18 @@
                     ]
                   },
                   "reason": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "freeLegalBasis": {
                     "default": null,
                     "anyOf": [
                       {
@@ -17456,6 +17489,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -17902,6 +17941,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -18628,6 +18668,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -19074,6 +19120,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -19820,6 +19867,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -20266,6 +20319,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -21005,6 +21059,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -21451,6 +21511,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -22336,6 +22397,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -22782,6 +22849,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -23991,6 +24059,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -24437,6 +24511,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -25313,6 +25388,12 @@
                         "null"
                       ]
                     },
+                    "freeLegalBasis": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lines": {
                       "maxItems": 200,
                       "type": "array",
@@ -25759,6 +25840,7 @@
                     "orderReference",
                     "bankAccountId",
                     "note",
+                    "freeLegalBasis",
                     "lines",
                     "totals",
                     "euro",
@@ -25989,6 +26071,25 @@
                               }
                             ]
                           },
+                          "basisKind": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "zero",
+                                  "abroad",
+                                  "exempt",
+                                  "reverse"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "freeBasis": {
+                            "type": "boolean"
+                          },
                           "requiresVatNumber": {
                             "type": "boolean"
                           },
@@ -26067,6 +26168,8 @@
                           "title",
                           "vatRateBp",
                           "legalBasis",
+                          "basisKind",
+                          "freeBasis",
                           "requiresVatNumber",
                           "viesKind",
                           "vatCategory",

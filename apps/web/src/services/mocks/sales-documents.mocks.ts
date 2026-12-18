@@ -178,6 +178,7 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
     orderReference: fields.orderReference,
     bankAccountId: fields.bankAccountId,
     note: fields.note,
+    freeLegalBasis: fields.freeLegalBasis,
     lines,
     totals: { netCents, vatCents, grossCents: netCents + vatCents },
     // A made-up rate for every other currency: 1.1 units for a euro, of the day of the tax event.
@@ -274,6 +275,7 @@ export const salesDocumentsHandlers = [
       orderReference: null,
       bankAccountId: null,
       note: null,
+      freeLegalBasis: null,
       reason: null,
       lines: [{ productId: null, description: '', unitCode: 'H87', quantity: '1', unitPrice: null, vatTreatmentId: STANDARD_RATE_ID, saveAsProduct: true }],
     };
@@ -293,7 +295,7 @@ export const salesDocumentsHandlers = [
     if ([...documents.values()].some((document) => document.number === input.data.number)) {
       return errorAnswer(422, 'NUMBER_NOT_A_GAP', 'Този номер не е пропуск в поредицата');
     }
-    const fields: Fields = { counterpartyId: null, issueDate: today(), taxEventDate: today(), dueDate: null, currency: EURO, paymentMethod: 'bank_transfer', orderReference: null, bankAccountId: null, note: null, lines: [], reason: null };
+    const fields: Fields = { counterpartyId: null, issueDate: today(), taxEventDate: today(), dueDate: null, currency: EURO, paymentMethod: 'bank_transfer', orderReference: null, bankAccountId: null, note: null, freeLegalBasis: null, lines: [], reason: null };
     const voided: SalesDocument = { ...draftOf(crypto.randomUUID(), 1, fields, input.data.number, false), status: 'void', state: 'voided', voidReason: 'Анулиран номер, запълва пропуск', voidedOn: today(), voidedBy: ISSUED_BY, fillsGap: true, problems: [] };
     documents.set(voided.id, voided);
     return HttpResponse.json(voided, { status: 201 });
@@ -457,6 +459,7 @@ export const salesDocumentsHandlers = [
         orderReference: route === 'replacement' ? source.orderReference : null,
         bankAccountId: source.bankAccountId,
         note: route === 'replacement' ? source.note : null,
+        freeLegalBasis: source.freeLegalBasis,
         reason: route === 'replacement' ? source.reason : null,
         lines: copied.map(({ productId, description, unitCode, quantity, unitPrice, vatTreatmentId, saveAsProduct }) => ({ productId, description, unitCode, quantity, unitPrice, vatTreatmentId, saveAsProduct })),
       };

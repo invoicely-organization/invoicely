@@ -184,6 +184,7 @@ function documentOf(document: IssuedDocument): SnapshotDocument {
     orderReference: document.orderReference,
     bankAccountId: document.bankAccountId,
     note: document.note,
+    freeLegalBasis: document.freeLegalBasis,
     lines: document.lines.map((line) => ({
       productId: line.productId,
       description: line.description,
@@ -281,7 +282,8 @@ export class SalesDocumentsService {
     return this.db.withCompanyTx({ userId: user.id, companyId }, (tx) =>
       withIdempotency(tx, { key, action: `POST /companies/${companyId}/sales-documents`, body: input, companyId, at }, 201, async () => {
         await repository.lockSequence(tx, sequenceOf(input.kind));
-        // A new draft is in euro, paid to the account in euro of the company.
+        // A new draft is in euro, paid to the account in euro of the company, else to its main account; without an
+        // account it is paid in cash (the rule).
         const account = await companiesQueries.defaultBankAccount(tx, EURO);
         const today = sofiaDate(at);
         const snapshot = await this.snapshot(tx, null, { kind: input.kind, taxEventDate: today, currency: EURO, bankAccountId: account?.id ?? null, around: null });
@@ -338,6 +340,7 @@ export class SalesDocumentsService {
         orderReference: input.orderReference,
         bankAccountId: input.bankAccountId,
         note: input.note,
+        freeLegalBasis: input.freeLegalBasis,
         lines: input.lines,
       };
       const counterparty = await this.pointedTo(tx, input);
@@ -621,7 +624,7 @@ export class SalesDocumentsService {
       const other = named.find((one) => one.id === id);
       return other === undefined ? null : { number: other.number, issueDate: other.issueDate };
     };
-    const data = sheetDocumentOf({ ...document, issuedByName: issuedByNameOf(document), lines, euro }, await this.vatBreakdown(tx, document.vatTotals), {
+    const data = sheetDocumentOf({ ...document, issuedByName: issuedByNameOf(document), lines, euro }, await this.vatBreakdown(tx, document), {
       corrects: linkTo(document.correctsDocumentId),
       basedOn: linkTo(document.basedOnDocumentId),
     });
@@ -795,8 +798,8 @@ export class SalesDocumentsService {
   }
 
   // The base and the VAT of each VAT treatment with its title and its ground, in the order the treatments first appear.
-  private async vatBreakdown(tx: CompanyTx | SystemCompanyTx, vatTotals: readonly documentsQueries.DocumentVatTotalRow[]): Promise<InvoiceVatRow[]> {
-    return vatBreakdownOf(vatTotals, await this.treatmentsOf(tx, vatTotals));
+  private async vatBreakdown(tx: CompanyTx | SystemCompanyTx, document: Pick<IssuedDocument, 'vatTotals' | 'freeLegalBasis'>): Promise<InvoiceVatRow[]> {
+    return vatBreakdownOf(document.vatTotals, await this.treatmentsOf(tx, document.vatTotals), document.freeLegalBasis);
   }
 
   // The VAT treatments the rows carry, each in the version the document was made with; null for one that is not there.
@@ -885,6 +888,7 @@ export class SalesDocumentsService {
       orderReference: document.orderReference,
       bankAccountId: document.bankAccountId,
       note: document.note,
+      freeLegalBasis: document.freeLegalBasis,
       lines: document.lines.map((line) => ({
         productId: line.productId,
         description: line.description,
@@ -900,7 +904,7 @@ export class SalesDocumentsService {
       euro,
       rateBasis: document.rateBasis,
       invoiceRate: invoiceRate === null ? null : { rate: invoiceRate.rate, rateDate: invoiceRate.date },
-      vatBreakdown: await this.vatBreakdown(tx, document.vatTotals),
+      vatBreakdown: await this.vatBreakdown(tx, document),
       warnings: [...(remaining?.ok === true ? remaining.warnings : []), ...warnings],
       vatChanges: [...vatChanges],
       problems: remaining?.ok === true ? [...remaining.problems] : [],

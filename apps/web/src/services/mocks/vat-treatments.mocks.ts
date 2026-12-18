@@ -12,7 +12,7 @@ import { http, HttpResponse } from 'msw';
 const INVOICE_AND_NOTES: readonly DocumentKind[] = ['invoice', 'debit_note', 'credit_note'];
 const WITH_REPORT: readonly DocumentKind[] = [...INVOICE_AND_NOTES, 'sales_report'];
 
-interface MockTreatment extends Omit<VatTreatment, 'vatCategory' | 'exemptionReasonCode' | 'counterpartyTypes' | 'startsFor'> {
+interface MockTreatment extends Omit<VatTreatment, 'vatCategory' | 'exemptionReasonCode' | 'counterpartyTypes' | 'startsFor' | 'basisKind' | 'freeBasis'> {
   readonly documentKinds: readonly DocumentKind[];
   // Only for a company without VAT registration (ЗДДС чл. 113, ал. 9).
   readonly notRegisteredOnly: boolean;
@@ -108,6 +108,28 @@ const TREATMENTS: readonly MockTreatment[] = [
     notRegisteredOnly: false,
   },
   {
+    id: '0193d0a1-000c-7a00-8000-00000000000c',
+    code: 'sale_exempt_health',
+    title: 'Освободена: здравни услуги',
+    vatRateBp: null,
+    legalBasis: 'чл. 39 ЗДДС',
+    requiresVatNumber: false,
+    viesKind: null,
+    documentKinds: INVOICE_AND_NOTES,
+    notRegisteredOnly: false,
+  },
+  {
+    id: '0193d0a1-000d-7a00-8000-00000000000d',
+    code: 'sale_other_exempt',
+    title: 'Освободена: друго основание',
+    vatRateBp: null,
+    legalBasis: null,
+    requiresVatNumber: false,
+    viesKind: null,
+    documentKinds: INVOICE_AND_NOTES,
+    notRegisteredOnly: false,
+  },
+  {
     id: '0193d0a1-0009-7a00-8000-000000000009',
     code: 'sale_not_registered',
     title: 'Без ДДС: фирмата не е регистрирана по ДДС',
@@ -158,6 +180,21 @@ const FOR_COUNTERPARTY: Readonly<Partial<Record<string, ForCounterparty>>> = {
   sale_exempt_housing_rent: { vatCategory: 'E', exemptionReasonCode: null, counterpartyTypes: ['person'], startsFor: [] },
   sale_exempt_land_buildings: { vatCategory: 'E', exemptionReasonCode: null, counterpartyTypes: ALL, startsFor: [] },
   sale_not_registered: { vatCategory: 'O', exemptionReasonCode: null, counterpartyTypes: ALL, startsFor: [] },
+  sale_exempt_health: { vatCategory: 'E', exemptionReasonCode: null, counterpartyTypes: ALL, startsFor: [] },
+  sale_other_exempt: { vatCategory: 'E', exemptionReasonCode: null, counterpartyTypes: ALL, startsFor: [] },
+};
+
+// The kind of a supply without VAT by its code, as the api reads it from the cell of the base (basisKindOf of
+// packages/domain): none for a rate and for a company that is not registered.
+const BASIS_KIND: Readonly<Partial<Record<string, VatTreatment['basisKind']>>> = {
+  sale_icd_goods: 'zero',
+  sale_export_goods: 'zero',
+  sale_eu_services: 'abroad',
+  sale_non_eu_services: 'abroad',
+  sale_exempt_housing_rent: 'exempt',
+  sale_exempt_land_buildings: 'exempt',
+  sale_exempt_health: 'exempt',
+  sale_other_exempt: 'exempt',
 };
 
 function answerOf(t: MockTreatment): VatTreatment {
@@ -167,6 +204,8 @@ function answerOf(t: MockTreatment): VatTreatment {
     title: t.title,
     vatRateBp: t.vatRateBp,
     legalBasis: t.legalBasis,
+    basisKind: BASIS_KIND[t.code] ?? null,
+    freeBasis: BASIS_KIND[t.code] !== undefined && t.legalBasis === null,
     requiresVatNumber: t.requiresVatNumber,
     viesKind: t.viesKind,
     ...(FOR_COUNTERPARTY[t.code] ?? NOT_FOR_A_COUNTERPARTY),
@@ -182,6 +221,8 @@ const expenseTreatment = (n: number, code: string, title: string, vatRateBp: num
   vatCategory: null,
   exemptionReasonCode: null,
   legalBasis: null,
+  basisKind: null,
+  freeBasis: false,
   requiresVatNumber: false,
   viesKind: null,
   counterpartyTypes: [],

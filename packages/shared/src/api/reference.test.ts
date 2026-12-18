@@ -9,6 +9,8 @@ const EU_SERVICES = {
   title: 'Без ДДС: услуга за фирма от ЕС',
   vatRateBp: null,
   legalBasis: 'чл. 21, ал. 2 ЗДДС, обратно начисляване',
+  basisKind: 'abroad',
+  freeBasis: false,
   requiresVatNumber: true,
   viesKind: 'services',
   vatCategory: 'AE',
@@ -23,7 +25,7 @@ describe('vatTreatmentSchema', () => {
   });
 
   test('a rate has the category S and no code of a reason', () => {
-    const standard = { ...EU_SERVICES, vatRateBp: 2000, legalBasis: null, vatCategory: 'S', exemptionReasonCode: null };
+    const standard = { ...EU_SERVICES, vatRateBp: 2000, legalBasis: null, basisKind: null, vatCategory: 'S', exemptionReasonCode: null };
     expect(vatTreatmentSchema.safeParse(standard).success).toBe(true);
   });
 

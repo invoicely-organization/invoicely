@@ -47,6 +47,8 @@ export interface IssuedDocumentRow {
   readonly orderReference: string | null;
   readonly bankAccountId: string | null;
   readonly note: string | null;
+  // The basis for not charging VAT the person wrote („Друго основание…“).
+  readonly freeLegalBasis: string | null;
   readonly currency: Currency;
   // The rate the sums in euro were made with: units of the currency for one euro as text with 6 decimals ("1.096800"),
   // the day it is of and its source. All null for a document in euro and for a draft whose currency has no rate yet.
@@ -80,7 +82,7 @@ const COLUMNS = `d.id::text as id, d.kind, d.status, d.number,
     (select coalesce(nullif(u.full_name, ''), u.email) from app.users u where u.id = d.voided_by) as "voidedByName", d.reason,
     d.corrects_document_id::text as "correctsDocumentId", d.based_on_document_id::text as "basedOnDocumentId",
     d.replaces_document_id::text as "replacesDocumentId",
-    coalesce(d.payment_method, 'bank_transfer') as "paymentMethod", d.order_reference as "orderReference", d.bank_account_id::text as "bankAccountId", d.note, d.net_cents::float8 as "netCents",
+    coalesce(d.payment_method, 'bank_transfer') as "paymentMethod", d.order_reference as "orderReference", d.bank_account_id::text as "bankAccountId", d.note, d.free_legal_basis as "freeLegalBasis", d.net_cents::float8 as "netCents",
     d.vat_cents::float8 as "vatCents", d.gross_cents::float8 as "grossCents", d.vat_period as "vatPeriod",
     d.currency, d.fx_rate::text as "fxRate", d.fx_rate_date::text as "fxRateDate", d.fx_rate_source as "fxRateSource",
     d.fx_rate_basis as "rateBasis",
@@ -170,6 +172,7 @@ export interface DraftFields {
   readonly orderReference: string | null;
   readonly bankAccountId: string | null;
   readonly note: string | null;
+  readonly freeLegalBasis: string | null;
   readonly currency: Currency;
   readonly fxRate: string | null;
   readonly fxRateDate: string | null;
@@ -195,15 +198,15 @@ export async function insertDraft(tx: CompanyTx, draft: DraftFields & { readonly
         totals_source, counterparty_id, issue_date, tax_event_date, due_date, bank_account_id, note, net_cents,
         vat_cents, gross_cents, net_eur_cents, vat_eur_cents, gross_eur_cents, number, payment_method, order_reference,
         currency, fx_rate, fx_rate_date, fx_rate_source, reason, corrects_document_id, based_on_document_id,
-        replaces_document_id, fx_rate_basis)
+        replaces_document_id, fx_rate_basis, free_legal_basis)
      values ($1, $2, $3, $2, $4, 'sale', $5, $6, '${DRAFT}', 'issued', 'lines', $7, $8, $9, $10, $11, $12, $13, $14,
-             $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)`,
+             $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)`,
     [
       draft.id, draft.at, tx.userId, tx.companyId, draft.kind, draft.docTypeCode, draft.counterpartyId, draft.issueDate,
       draft.taxEventDate, draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents,
       draft.netEurCents, draft.vatEurCents, draft.grossEurCents, draft.number, draft.paymentMethod, draft.orderReference,
       draft.currency, draft.fxRate, draft.fxRateDate, draft.fxRateSource, draft.reason, draft.correctsDocumentId,
-      draft.basedOnDocumentId, draft.replacesDocumentId, draft.rateBasis,
+      draft.basedOnDocumentId, draft.replacesDocumentId, draft.rateBasis, draft.freeLegalBasis,
     ],
   );
 }
@@ -219,14 +222,14 @@ export async function updateDraft(
             bank_account_id = $9, note = $10, net_cents = $11, vat_cents = $12, gross_cents = $13, updated_at = $14,
             version = d.version + 1, number = $15, payment_method = $16, order_reference = $17, net_eur_cents = $18,
             vat_eur_cents = $19, gross_eur_cents = $20, currency = $21, fx_rate = $22, fx_rate_date = $23,
-            fx_rate_source = $24, reason = $25, fx_rate_basis = $26
+            fx_rate_source = $24, reason = $25, fx_rate_basis = $26, free_legal_basis = $27
       where ${OURS} and d.id = $2 and d.version = $3 and d.status = '${DRAFT}'
       returning d.id::text as id`,
     [
       tx.companyId, draft.id, draft.version, draft.docTypeCode, draft.counterpartyId, draft.issueDate, draft.taxEventDate,
       draft.dueDate, draft.bankAccountId, draft.note, draft.netCents, draft.vatCents, draft.grossCents, draft.at,
       draft.number, draft.paymentMethod, draft.orderReference, draft.netEurCents, draft.vatEurCents, draft.grossEurCents,
-      draft.currency, draft.fxRate, draft.fxRateDate, draft.fxRateSource, draft.reason, draft.rateBasis,
+      draft.currency, draft.fxRate, draft.fxRateDate, draft.fxRateSource, draft.reason, draft.rateBasis, draft.freeLegalBasis,
     ],
   );
   return rows.length === 1;

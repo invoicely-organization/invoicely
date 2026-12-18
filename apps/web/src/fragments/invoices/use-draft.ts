@@ -67,6 +67,8 @@ export interface Draft {
   readonly updateLine: (key: string, update: (line: DraftLineValues) => DraftLineValues) => void;
   /** „Ред“: a line with nothing written, with this VAT. */
   readonly addLine: (vatTreatmentId: string) => void;
+  /** The VAT of several lines at once (draft-vat.tsx): the lines as they are to be. */
+  readonly setLines: (lines: readonly DraftLineValues[]) => void;
   readonly removeLine: (index: number) => void;
   /** A new counterparty is kept at once: the api moves the VAT of the lines after it. */
   readonly setCounterparty: (counterpartyId: string) => void;
@@ -279,6 +281,7 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
       if (next !== line) edit({ ...s.values, lines: s.values.lines.map((old) => (old.key === key ? next : old)) }, 'soon');
     },
     addLine: (vatTreatmentId) => edit({ ...s.values, lines: [...s.values.lines, emptyLine(vatTreatmentId)] }, 'soon'),
+    setLines: (lines) => edit({ ...s.values, lines }, 'soon'),
     removeLine: (index) => edit({ ...s.values, lines: s.values.lines.filter((_line, i) => i !== index) }, 'now'),
     setCounterparty: (counterpartyId) => edit({ ...s.values, counterpartyId }, 'now'),
     setNumber: (text) => {

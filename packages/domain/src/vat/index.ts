@@ -18,6 +18,7 @@ export {
   type TreatmentProblemCode,
 } from './counterparty-treatments.ts';
 export {
+  basisKindOf,
   isVatRegisteredOn,
   SALES_TREATMENT_CODES,
   salesTreatmentCodes,

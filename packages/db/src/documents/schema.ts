@@ -196,6 +196,9 @@ export const documents = app.table(
     // How a document the company issues is paid, and the number of the order of the client; both are printed on it.
     paymentMethod: text('payment_method'),
     orderReference: text('order_reference'),
+    // The basis for not charging VAT a person wrote on a document they issue („Друго основание…“, ЗДДС чл. 114, ал. 1,
+    // т. 12): printed for its lines whose treatment has no basis of its own.
+    freeLegalBasis: text('free_legal_basis'),
   },
   (t) => [
     // The key the lines, the issued numbers and other documents point to (ADR-0005).

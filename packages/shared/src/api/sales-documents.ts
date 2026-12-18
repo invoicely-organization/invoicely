@@ -12,6 +12,7 @@ import {
   type UnitCode,
 } from '../enums.ts';
 import { COUNTERPARTY_TYPES } from './counterparties.ts';
+import { FREE_LEGAL_BASIS_MAX_LENGTH } from './reference.ts';
 import { IDEMPOTENCY_ERRORS } from './errors.ts';
 import {
   centsSchema,
@@ -56,6 +57,7 @@ export const DUE_BEFORE_ISSUE_MESSAGE = 'Срокът за плащане не �
 export const INVOICE_NOTE_TOO_LONG_MESSAGE = `Бележката е до ${INVOICE_NOTE_MAX_LENGTH} знака`;
 export const ORDER_REFERENCE_TOO_LONG_MESSAGE = `Номерът на поръчката е до ${ORDER_REFERENCE_MAX_LENGTH} знака`;
 export const INVOICE_DESCRIPTION_TOO_LONG_MESSAGE = `Описанието е до ${INVOICE_LINE_DESCRIPTION_MAX_LENGTH} знака`;
+export const FREE_LEGAL_BASIS_TOO_LONG_MESSAGE = `Основанието за неначисляване на ДДС е до ${FREE_LEGAL_BASIS_MAX_LENGTH} знака`;
 export const NOTE_REASON_TOO_LONG_MESSAGE = `Основанието е до ${DOCUMENT_REASON_MAX_LENGTH} знака`;
 export const VOID_REASON_REQUIRED_MESSAGE = 'Напиши причината за анулирането';
 export const VOID_REASON_TOO_LONG_MESSAGE = `Причината е до ${DOCUMENT_REASON_MAX_LENGTH} знака`;
@@ -189,6 +191,9 @@ export const updateSalesDocumentSchema = z.object({
   note: z.string().max(INVOICE_NOTE_MAX_LENGTH, INVOICE_NOTE_TOO_LONG_MESSAGE).nullable(),
   // Of a note: why it is issued; a note is not issued without it. An invoice and a proforma keep none.
   reason: z.string().max(DOCUMENT_REASON_MAX_LENGTH, NOTE_REASON_TOO_LONG_MESSAGE).nullable().default(null),
+  // The basis for not charging VAT the person wrote („Друго основание…“, ЗДДС чл. 114, ал. 1, т. 12): printed for the
+  // lines whose treatment has `freeBasis`. Kept only while a line has such a treatment; left out sends none.
+  freeLegalBasis: z.string().max(FREE_LEGAL_BASIS_MAX_LENGTH, FREE_LEGAL_BASIS_TOO_LONG_MESSAGE).nullable().default(null),
   // Of a note to an invoice in another currency: which rate turns its sums into euro, the one of its invoice or the
   // one for the date of its own tax event („за датата на известието“). Left out keeps the one the draft has. Every
   // other document is by the date of its tax event, whatever is sent.
@@ -352,6 +357,8 @@ export const salesDocumentSchema = z.object({
   orderReference: z.string().nullable(),
   bankAccountId: uuidSchema.nullable(),
   note: z.string().nullable(),
+  // The basis for not charging VAT the person wrote; null when no line has a treatment with `freeBasis`.
+  freeLegalBasis: z.string().nullable(),
   lines: z.array(salesDocumentLineSchema).max(MAX_DOCUMENT_LINES),
   totals: totalsSchema,
   // Null for a document in euro, and for a draft in another currency while there is no rate for its tax event.

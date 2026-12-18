@@ -51,6 +51,10 @@ export interface DraftValues {
   readonly dueDate: string | null;
   readonly currency: Currency;
   readonly paymentMethod: PaymentMethod;
+  /** The account of the company the document is paid to; null for one paid in cash or a company without an account. */
+  readonly bankAccountId: string | null;
+  /** The basis for not charging VAT the person wrote („Друго основание…“); kept by the api only while a line needs it. */
+  readonly freeLegalBasis: string;
   readonly orderReference: string;
   /** Of a note: why it is issued. */
   readonly reason: string;
@@ -80,6 +84,8 @@ export function valuesOf(document: SalesDocument): DraftValues {
     dueDate: document.dueDate,
     currency: document.currency,
     paymentMethod: document.paymentMethod,
+    bankAccountId: document.bankAccountId,
+    freeLegalBasis: document.freeLegalBasis ?? '',
     orderReference: document.orderReference ?? '',
     reason: document.reason ?? '',
     rateBasis: document.rateBasis,
@@ -101,12 +107,13 @@ export function valuesOf(document: SalesDocument): DraftValues {
  * and not the one the api has just refused (`refusedNumber`), so the rest of the draft is still saved; `gapNumber` is
  * the number the person has confirmed to take though it fills a gap of the sequence. An emptied date
  * of issue or of the tax event stays the saved one; an empty quantity goes as 0 and an empty price as none, and
- * „Остава“ names them. What the form does not show (the bank account, the note) goes as it is saved.
+ * „Остава“ names them. What the form does not show (the note) goes as it is saved.
  */
 export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumber: string | null, gapNumber: string | null = null): SalesDocumentChange {
   const number = values.number.trim();
   const order = values.orderReference.trim();
   const reason = values.reason.trim();
+  const freeLegalBasis = values.freeLegalBasis.trim();
   return {
     counterpartyId: values.counterpartyId,
     number: number === saved.number || number === refusedNumber ? null : number,
@@ -117,7 +124,8 @@ export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumbe
     currency: values.currency,
     paymentMethod: values.paymentMethod,
     orderReference: order === '' ? null : order,
-    bankAccountId: saved.bankAccountId,
+    bankAccountId: values.bankAccountId,
+    freeLegalBasis: freeLegalBasis === '' ? null : freeLegalBasis,
     note: saved.note,
     reason: reason === '' ? null : reason,
     rateBasis: values.rateBasis,
@@ -208,11 +216,87 @@ export function treatmentsFor(treatments: readonly VatTreatment[], type: Counter
   return treatments.filter((treatment) => treatment.counterpartyTypes.includes(type ?? NO_COUNTERPARTY));
 }
 
-/** The choice of the VAT of a line: what is offered, and after it the treatment the line carries when it is not offered. */
-export function withCarried(offered: readonly VatTreatment[], all: readonly VatTreatment[], carriedId: string): readonly VatTreatment[] {
-  if (offered.some((treatment) => treatment.id === carriedId)) return offered;
-  const carried = all.find((treatment) => treatment.id === carriedId);
-  return carried === undefined ? offered : [...offered, carried];
+// The VAT of the whole document, under „Данъчна основа“ (spec „Черновата с „От / До“…“, INV-297): „Начислява се ДДС“
+// with 20 % or 9 % for every line, „ДДС на всеки ред“ with 20 %, 9 % or 0 % on each line, and one basis for not
+// charging VAT for every line without VAT (ЗДДС чл. 114, ал. 1, т. 12). The lines still carry their treatment: these
+// functions only read and set it.
+
+/** The kind of a supply without VAT, in the order the list of the bases shows them. */
+export type BasisKind = NonNullable<VatTreatment['basisKind']>;
+export const BASIS_KINDS: readonly BasisKind[] = ['zero', 'abroad', 'exempt', 'reverse'];
+
+/** What the VAT of the document is chosen among, of the treatments offered for its counterparty. */
+export interface VatChoices {
+  /** A company registered for VAT: it has a rate to charge. Else every line is without VAT by ЗДДС чл. 113, ал. 9. */
+  readonly registered: boolean;
+  /** The plain rates, 20 % before 9 %. */
+  readonly rates: readonly VatTreatment[];
+  /** The bases of the list: a case of the law with its own article. */
+  readonly cases: readonly VatTreatment[];
+  /** „Друго основание…“: one per kind, the text written by the person. */
+  readonly free: readonly VatTreatment[];
+}
+
+export function vatChoicesOf(offered: readonly VatTreatment[]): VatChoices {
+  const rates = offered.filter((one) => one.vatRateBp !== null && one.vatRateBp > 0 && one.legalBasis === null).sort((a, b) => (b.vatRateBp ?? 0) - (a.vatRateBp ?? 0));
+  return {
+    registered: rates.length > 0,
+    rates,
+    cases: offered.filter((one) => one.basisKind !== null && !one.freeBasis),
+    free: offered.filter((one) => one.freeBasis),
+  };
+}
+
+/** A line with a rate, with a basis for not charging VAT, or with a treatment that is neither (of a company not registered). */
+export type LineVat = 'rate' | 'basis' | 'other';
+
+export function lineVatOf(treatment: VatTreatment | undefined): LineVat {
+  if (treatment === undefined) return 'other';
+  if (treatment.basisKind !== null) return 'basis';
+  return treatment.vatRateBp !== null && treatment.vatRateBp > 0 ? 'rate' : 'other';
+}
+
+/** How the VAT of the lines stands now. */
+export interface LinesVat {
+  /** A line has a rate: „Начислява се ДДС“ is ticked. */
+  readonly charge: boolean;
+  /** The lines do not all carry the same treatment: „ДДС на всеки ред“ is ticked. */
+  readonly perLine: boolean;
+  /** The treatment of the first line with a rate, of the first line with a basis. */
+  readonly rateId: string | null;
+  readonly basisId: string | null;
+}
+
+export function linesVatOf(lines: readonly Pick<DraftLineValues, 'vatTreatmentId'>[], all: readonly VatTreatment[]): LinesVat {
+  const kindOf = (id: string): LineVat => lineVatOf(all.find((one) => one.id === id));
+  return {
+    charge: lines.some((line) => kindOf(line.vatTreatmentId) === 'rate'),
+    perLine: new Set(lines.map((line) => line.vatTreatmentId)).size > 1,
+    rateId: lines.find((line) => kindOf(line.vatTreatmentId) === 'rate')?.vatTreatmentId ?? null,
+    basisId: lines.find((line) => kindOf(line.vatTreatmentId) === 'basis')?.vatTreatmentId ?? null,
+  };
+}
+
+/** Every line with the treatment `id`. */
+export function linesWithVat(lines: readonly DraftLineValues[], id: string): readonly DraftLineValues[] {
+  return lines.map((line) => (line.vatTreatmentId === id ? line : { ...line, vatTreatmentId: id }));
+}
+
+/**
+ * The basis chosen for the document: every line without VAT takes it, and the lines in `also` (those marked 0 % before
+ * a basis was chosen) with them. One basis for all of them (Yoan, 18.12.2026).
+ */
+export function linesWithBasis(lines: readonly DraftLineValues[], all: readonly VatTreatment[], basisId: string, also: ReadonlySet<string>): readonly DraftLineValues[] {
+  return lines.map((line) =>
+    line.vatTreatmentId !== basisId && (also.has(line.key) || lineVatOf(all.find((one) => one.id === line.vatTreatmentId)) === 'basis') ? { ...line, vatTreatmentId: basisId } : line,
+  );
+}
+
+/** The cases of the list a search finds, by their title, their article or the name of their kind. */
+export function casesMatching(cases: readonly VatTreatment[], query: string): readonly VatTreatment[] {
+  const words = query.trim().toLowerCase();
+  if (words === '') return cases;
+  return cases.filter((one) => `${one.title} ${one.legalBasis ?? ''} ${one.basisKind === null ? '' : t(`invoices.basis.kind.${one.basisKind}`)}`.toLowerCase().includes(words));
 }
 
 /**

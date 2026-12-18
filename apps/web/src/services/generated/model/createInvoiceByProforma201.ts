@@ -67,6 +67,8 @@ export type CreateInvoiceByProforma201 = {
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
+  /** @nullable */
+  freeLegalBasis: string | null;
   /** @maxItems 200 */
   lines: CreateInvoiceByProforma201LinesItem[];
   totals: CreateInvoiceByProforma201Totals;

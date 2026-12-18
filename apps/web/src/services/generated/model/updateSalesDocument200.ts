@@ -67,6 +67,8 @@ export type UpdateSalesDocument200 = {
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
+  /** @nullable */
+  freeLegalBasis: string | null;
   /** @maxItems 200 */
   lines: UpdateSalesDocument200LinesItem[];
   totals: UpdateSalesDocument200Totals;

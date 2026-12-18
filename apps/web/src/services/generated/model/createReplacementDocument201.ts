@@ -67,6 +67,8 @@ export type CreateReplacementDocument201 = {
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
+  /** @nullable */
+  freeLegalBasis: string | null;
   /** @maxItems 200 */
   lines: CreateReplacementDocument201LinesItem[];
   totals: CreateReplacementDocument201Totals;

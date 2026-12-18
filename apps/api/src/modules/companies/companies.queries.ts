@@ -70,12 +70,13 @@ export async function bankAccount(tx: CompanyTx, id: string): Promise<CompanyBan
 }
 
 // The bank account of the company a new document in `currency` is paid to: its main one when that is in the currency,
-// else the first one in it; null when the company has none.
+// else the first one in it, else its main one in another currency (the person sees the currency next to it); null
+// when the company has no account.
 export async function defaultBankAccount(tx: CompanyTx, currency: string): Promise<CompanyBankAccount | null> {
   const rows = await tx.query<CompanyBankAccount>(
     `select id::text as id, iban, bank_name as "bankName", currency
-       from app.bank_accounts where company_id = $1 and currency = $2
-      order by is_default desc, id limit 1`,
+       from app.bank_accounts where company_id = $1
+      order by currency = $2 desc, is_default desc, id limit 1`,
     [tx.companyId, currency],
   );
   return rows[0] ?? null;
