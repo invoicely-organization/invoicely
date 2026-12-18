@@ -8,6 +8,7 @@ import {
   HOME_COUNTRY,
   START_DATE_ISSUES,
   VALIDATION_FAILED_MESSAGE,
+  vatRegistrationIssue,
 } from '@invoicely/shared';
 import { isValidEik, vatNumberOf } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
@@ -77,13 +78,16 @@ function view(row: repository.CompanyRow, startDateLocked: boolean): CompanyView
   };
 }
 
-// The rules of the table of "Какво правим" that need more than one field: the VAT number is BG + ЕИК, and a
-// Bulgarian postal code has 4 digits. A wrong field is 400 VALIDATION_FAILED with the field.
-function checkFields(eik: string, fields: Pick<CompanyFields, 'vatNumber' | 'postalCode' | 'country'>): void {
+// The rules of the table of "Какво правим" that need more than one field: the VAT number is BG + ЕИК, it goes with
+// „ДДС регистрация от“ (vatRegistrationIssue), and a Bulgarian postal code has 4 digits. A wrong field is 400
+// VALIDATION_FAILED with the field.
+function checkFields(eik: string, fields: Pick<CompanyFields, 'vatNumber' | 'vatRegisteredFrom' | 'postalCode' | 'country'>): void {
   const wrong: FieldError[] = [];
   if (fields.vatNumber !== null && fields.vatNumber !== vatNumberOf(eik)) {
     wrong.push({ path: 'vatNumber', code: 'VAT_NUMBER_NOT_BG_EIK', message: 'ДДС номерът е BG и ЕИК-ът' });
   }
+  const registration = vatRegistrationIssue(fields);
+  if (registration !== null) wrong.push({ path: registration.path, code: 'VAT_REGISTRATION_INCOMPLETE', message: registration.message });
   if (fields.country === 'BG' && fields.postalCode !== null && !BG_POSTAL_CODE.test(fields.postalCode)) {
     wrong.push({ path: 'postalCode', code: 'INVALID_POSTAL_CODE', message: BG_POSTAL_CODE_MESSAGE });
   }

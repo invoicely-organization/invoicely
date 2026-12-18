@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { vatRegistrationIssue } from '@invoicely/shared';
 import type { Company } from '../../services/companies';
 import { companyKeys } from '../../services/companies';
 import { ApiError } from '../../helpers/api-error';
@@ -144,6 +145,13 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
   async function save(from: Company): Promise<void> {
     const changed = changes(valuesOf(from), values);
     if (inFlight.current) return;
+    // The VAT number and „ДДС регистрация от“ go together, as the api checks; a company kept with one of them is asked
+    // the other at its next save.
+    const registration = vatRegistrationIssue(values);
+    if (registration !== null) {
+      setErrors({ [registration.path]: registration.message });
+      return;
+    }
     if (Object.keys(changed).length === 0) {
       setConflict(null);
       return;
@@ -183,6 +191,9 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       toast(t('companyEdit.saved'));
       queryClient.setQueryData(companyKeys.company(next.id), next);
       void queryClient.invalidateQueries({ queryKey: companyKeys.listAll(next.workspaceId) });
+      // What the api answers for the company depends on its data: the VAT of the lines by its VAT registration, what
+      // remains before „Издай“ by its address. All of it is asked again, not only the card.
+      void queryClient.invalidateQueries({ queryKey: companyKeys.everything(next.id) });
     } catch (error) {
       const theirs = versionConflictOf(error);
       if (theirs !== null) {
@@ -239,7 +250,12 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
           <Input type="text" value={values[f]} onChange={(e) => set(f, e.target.value)} />
         </FormField>
       ))}
-      <FormField name="vatRegisteredFrom" label={t('companyEdit.vatRegisteredFrom')} error={errors['vatRegisteredFrom']}>
+      <FormField
+        name="vatRegisteredFrom"
+        label={t('companyEdit.vatRegisteredFrom')}
+        hint={values.vatNumber.trim() !== '' ? t('company.vatRegisteredFromHint') : undefined}
+        error={errors['vatRegisteredFrom']}
+      >
         <DateInput
           value={values.vatRegisteredFrom === '' ? null : values.vatRegisteredFrom}
           onChange={(v) => set('vatRegisteredFrom', v ?? '')}

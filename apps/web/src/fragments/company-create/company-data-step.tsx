@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlertIcon } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
+import { vatRegistrationIssue } from '@invoicely/shared';
 import { companyKeys } from '../../services/companies';
 import { workspaceKeys } from '../../services/workspaces';
 import type { StartDateIssues } from '../company/company-start';
@@ -103,7 +104,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
       hasEmployees: true,
     },
   });
-  const { control, formState, handleSubmit, register, watch } = form;
+  const { control, formState, getValues, handleSubmit, register, watch } = form;
   const values = watch();
   const intent = useIntent(bodyOf(found.eik, values));
   const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
@@ -172,9 +173,17 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
     void save(event);
   }
 
+  // The VAT number and „ДДС регистрация от“ go together (vatRegistrationIssue of packages/shared, as the api checks).
+  function registration(field: 'vatNumber' | 'vatRegisteredFrom') {
+    return (): true | string => {
+      const issue = vatRegistrationIssue({ vatNumber: getValues('vatNumber'), vatRegisteredFrom: getValues('vatRegisteredFrom') });
+      return issue?.path === field ? issue.message : true;
+    };
+  }
+
   function textField(field: TextField) {
     const hint = field === 'name' && viesName !== null && values.name === viesName ? t('companyCreate.fromVies') : undefined;
-    const rules = field === 'name' ? { validate: required } : undefined;
+    const rules = field === 'name' ? { validate: required } : field === 'vatNumber' ? { validate: registration('vatNumber') } : undefined;
     return (
       <FormField key={field} name={field} label={t(`companyCreate.${field}`)} hint={hint} error={formState.errors[field]?.message}>
         <Input type="text" {...register(field, rules)} />
@@ -183,7 +192,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
   }
 
   function dateField(field: DateField) {
-    const rules = field === 'startDate' ? { validate: required } : {};
+    const rules = field === 'startDate' ? { validate: required } : field === 'vatRegisteredFrom' ? { validate: registration('vatRegisteredFrom') } : {};
     const live = field === 'vatRegisteredFrom' ? undefined : startIssues[field];
     const onTextValidity =
       field === 'vatRegisteredFrom' ? undefined : (valid: boolean) => setWrongText((prev) => ({ ...prev, [field]: !valid }));
@@ -196,7 +205,13 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
           <FormField
             name={field}
             label={t(`companyCreate.${field}`)}
-            hint={field === 'registeredOn' ? t('companyCreate.registeredOnHint') : undefined}
+            hint={
+              field === 'registeredOn'
+                ? t('companyCreate.registeredOnHint')
+                : field === 'vatRegisteredFrom' && values.vatNumber.trim() !== ''
+                  ? t('company.vatRegisteredFromHint')
+                  : undefined
+            }
             // While DateInput says "Невалидна дата" under the field, it is the one message there.
             error={field !== 'vatRegisteredFrom' && wrongText[field] === true ? undefined : (live ?? fieldState.error?.message)}
           >

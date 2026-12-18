@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { z } from 'zod';
 import type { ApiRoute } from './route.ts';
 import { routes } from './routes.ts';
+import { VAT_NUMBER_REQUIRED_MESSAGE, VAT_REGISTERED_FROM_REQUIRED_MESSAGE, vatRegistrationIssue } from './companies.ts';
 
 const LIST_PATH = '/workspaces/{workspaceId}/companies';
 const WORKSPACE_ID = '0193d4f1-2b3c-7d4e-8f5a-6b7c8d9e0f1a';
@@ -51,5 +52,17 @@ describe('GET /workspaces/{workspaceId}/companies', () => {
     expect(listRoute().response.parse(withMore)).toEqual(all);
     const noCity = { items: [{ id: COMPANY_ID, name: 'Фирма А ЕООД', eik: '999000113', city: null, people: [] }] };
     expect(listRoute().response.parse(noCity)).toEqual(noCity);
+  });
+});
+
+describe('the VAT number and „ДДС регистрация от“ go together (ЗДДС чл. 94, ал. 2)', () => {
+  test('a number without the date asks the date, a date without the number asks the number', () => {
+    expect(vatRegistrationIssue({ vatNumber: 'BG208324668', vatRegisteredFrom: null })).toEqual({ path: 'vatRegisteredFrom', message: VAT_REGISTERED_FROM_REQUIRED_MESSAGE });
+    expect(vatRegistrationIssue({ vatNumber: ' ', vatRegisteredFrom: '2025-06-05' })).toEqual({ path: 'vatNumber', message: VAT_NUMBER_REQUIRED_MESSAGE });
+  });
+
+  test('both or neither is a whole company', () => {
+    expect(vatRegistrationIssue({ vatNumber: 'BG208324668', vatRegisteredFrom: '2025-06-05' })).toBeNull();
+    expect(vatRegistrationIssue({ vatNumber: null, vatRegisteredFrom: '' })).toBeNull();
   });
 });
