@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { CreateProduct201Kind } from './createProduct201Kind.ts';
+import type { CreateProduct201PriceCurrency } from './createProduct201PriceCurrency.ts';
 import type { CreateProduct201UnitCode } from './createProduct201UnitCode.ts';
 
 export type CreateProduct201 = {
@@ -25,6 +26,7 @@ export type CreateProduct201 = {
   unitCode: CreateProduct201UnitCode;
   cn8Code: string | null;
   defaultUnitPrice: string | null;
+  priceCurrency: CreateProduct201PriceCurrency;
   isActive: boolean;
   /**
      * @minimum 1

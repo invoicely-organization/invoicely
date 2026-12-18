@@ -1,0 +1,4 @@
+-- The price of a product has a currency the person chooses (Yoan, 18.12.2026): a line takes the price only in a
+-- document of the same currency. The products there keep their price, in euro, as the contract said until now.
+ALTER TABLE "app"."products" ADD COLUMN "price_currency" text DEFAULT 'EUR' NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."products" ADD CONSTRAINT "products_price_currency_check" CHECK ("price_currency" in ('EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CZK', 'DKK', 'HUF', 'PLN', 'RON', 'SEK', 'NOK', 'ISK', 'TRY', 'AUD', 'CAD', 'CNY', 'HKD', 'NZD', 'SGD', 'KRW', 'ZAR', 'INR', 'BRL', 'MXN', 'ILS', 'IDR', 'MYR', 'PHP', 'THB'));

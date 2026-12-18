@@ -1,5 +1,5 @@
-import type { CreateProductInput, NewProduct, UnitCode } from '@invoicely/shared';
-import { DEFAULT_UNIT_CODE } from '@invoicely/shared';
+import type { CreateProductInput, Currency, NewProduct, UnitCode } from '@invoicely/shared';
+import { DEFAULT_UNIT_CODE, EURO } from '@invoicely/shared';
 import type { CreateProductBody } from '../../services/generated/model';
 import type { Product, ProductChanges, ProductKind } from '../../services/products';
 
@@ -7,6 +7,8 @@ import type { Product, ProductChanges, ProductKind } from '../../services/produc
 export interface ProductValues {
   readonly name: string;
   readonly defaultUnitPrice: string;
+  /** The currency of the price: the euro until another is chosen. */
+  readonly priceCurrency: Currency;
   readonly kind: ProductKind;
   readonly code: string;
   readonly unitCode: UnitCode;
@@ -19,7 +21,7 @@ export type DetailField = (typeof DETAIL_FIELDS)[number];
 
 // A new product is a service by the hour (the sketch: „вид услуга · код 3 · мярка час“); the code comes from the api.
 export function newProductValues(name: string): ProductValues {
-  return { name, defaultUnitPrice: '', kind: 'service', code: '', unitCode: DEFAULT_UNIT_CODE.service, cn8Code: '' };
+  return { name, defaultUnitPrice: '', priceCurrency: EURO, kind: 'service', code: '', unitCode: DEFAULT_UNIT_CODE.service, cn8Code: '' };
 }
 
 // The code by КН of a service is fixed ("00000000") and is not a field of the form.
@@ -27,6 +29,7 @@ export function valuesOf(product: Product): ProductValues {
   return {
     name: product.name,
     defaultUnitPrice: product.defaultUnitPrice ?? '',
+    priceCurrency: product.priceCurrency,
     kind: product.kind,
     code: product.code,
     unitCode: product.unitCode,
@@ -39,6 +42,7 @@ export function filledValues(values: CreateProductInput): ProductValues {
   return {
     name: values.name,
     defaultUnitPrice: values.defaultUnitPrice ?? '',
+    priceCurrency: values.priceCurrency ?? EURO,
     kind: values.kind,
     code: values.code,
     unitCode: values.unitCode ?? DEFAULT_UNIT_CODE[values.kind],
@@ -55,6 +59,7 @@ export function createBodyOf(product: NewProduct): CreateProductBody {
     unitCode: product.unitCode,
     ...(product.kind === 'goods' && product.cn8Code !== null ? { cn8Code: product.cn8Code } : {}),
     ...(product.defaultUnitPrice === null ? {} : { defaultUnitPrice: product.defaultUnitPrice }),
+    priceCurrency: product.priceCurrency,
   };
 }
 
@@ -63,6 +68,7 @@ export function changesOf(base: Product, next: NewProduct): ProductChanges {
   return {
     ...(next.name === base.name ? {} : { name: next.name }),
     ...(next.defaultUnitPrice === base.defaultUnitPrice ? {} : { defaultUnitPrice: next.defaultUnitPrice }),
+    ...(next.priceCurrency === base.priceCurrency ? {} : { priceCurrency: next.priceCurrency }),
     ...(next.kind === base.kind ? {} : { kind: next.kind }),
     ...(next.code === base.code ? {} : { code: next.code }),
     ...(next.unitCode === base.unitCode ? {} : { unitCode: next.unitCode }),
@@ -76,6 +82,7 @@ export function withMyChanges(base: ProductValues, mine: ProductValues, theirs: 
   return {
     name: pick('name'),
     defaultUnitPrice: pick('defaultUnitPrice'),
+    priceCurrency: pick('priceCurrency'),
     kind: pick('kind'),
     code: pick('code'),
     unitCode: pick('unitCode'),

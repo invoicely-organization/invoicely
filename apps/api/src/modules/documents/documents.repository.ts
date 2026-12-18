@@ -18,7 +18,8 @@ import { inForceOn } from '../../common/reference/index.js';
 // A product as the contract gives it. The price is numeric(18,4) and leaves the database as text without the
 // zeros at the end ("100.0000" is "100"): it is never a float.
 const COLUMNS = `p.id::text as id, p.code, p.name, p.kind, p.unit_code as "unitCode", p.cn8_code as "cn8Code",
-    trim_scale(p.default_unit_price)::text as "defaultUnitPrice", p.is_active as "isActive", p.version`;
+    trim_scale(p.default_unit_price)::text as "defaultUnitPrice",
+    p.price_currency as "priceCurrency", p.is_active as "isActive", p.version`;
 
 // The order of the list: the codes that are numbers first, by size ("2" before "10"), then the other codes
 // by the alphabet of ICU for Bulgarian (the collation app.bg of the initial migration). Two codes of one number ("1", "01")
@@ -109,14 +110,14 @@ export async function nextProductCode(tx: CompanyTx): Promise<string> {
 }
 
 function values(p: NewProduct): unknown[] {
-  return [p.code, p.name, p.kind, p.unitCode, p.cn8Code, p.defaultUnitPrice, p.isActive];
+  return [p.code, p.name, p.kind, p.unitCode, p.cn8Code, p.defaultUnitPrice, p.isActive, p.priceCurrency];
 }
 
 export async function insertProduct(tx: CompanyTx, row: { id: string; at: Date; product: NewProduct }): Promise<void> {
   await tx.query(
     `insert into app.products (id, created_at, created_by, updated_at, company_id, code, name, kind, unit_code, cn8_code,
-       default_unit_price, is_active)
-     values ($1, $2, $3, $2, $4, $5, $6, $7, $8, $9, $10::numeric, $11)`,
+       default_unit_price, is_active, price_currency)
+     values ($1, $2, $3, $2, $4, $5, $6, $7, $8, $9, $10::numeric, $11, $12)`,
     [row.id, row.at, tx.userId, tx.companyId, ...values(row.product)],
   );
 }
@@ -129,8 +130,8 @@ export async function updateProduct(
   const rows = await tx.query<{ id: string }>(
     `update app.products
         set code = $4, name = $5, kind = $6, unit_code = $7, cn8_code = $8, default_unit_price = $9::numeric,
-            is_active = $10, version = version + 1, updated_at = $3
-      where company_id = $1 and id = $2 and version = $11
+            is_active = $10, price_currency = $11, version = version + 1, updated_at = $3
+      where company_id = $1 and id = $2 and version = $12
       returning id::text as id`,
     [tx.companyId, change.id, change.at, ...values(change.product), change.version],
   );

@@ -148,6 +148,13 @@
       "when": 1797638400000,
       "tag": "0020_expense_treatments_2025",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797638460000,
+      "tag": "0021_product_price_currency",
+      "breakpoints": true
     }
   ]
 }

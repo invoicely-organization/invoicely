@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { UNITS, type UnitCode } from '../enums.ts';
+import { CURRENCIES, EURO, UNITS, type UnitCode } from '../enums.ts';
 import {
   REQUIRED_FIELD_MESSAGE,
   companyParamsSchema,
@@ -37,6 +37,7 @@ export const PRODUCT_NAME_TOO_LONG_MESSAGE = `Името е до ${PRODUCT_NAME_
 export const SERVICE_CN8_CODE_MESSAGE = `Услугата е с код по КН ${SERVICE_CN8_CODE}`;
 export const UNIT_CODE_MESSAGE = 'Избери мерна единица от списъка';
 export const PRODUCT_KIND_MESSAGE = 'Избери стока или услуга';
+export const PRICE_CURRENCY_MESSAGE = 'Избери валута от списъка';
 
 // The message of 409 PRODUCT_CODE_EXISTS: "Вече има продукт с код 1".
 export function productCodeExistsMessage(code: string): string {
@@ -64,7 +65,7 @@ const unitCodeSchema = z.enum(UNIT_CODES, { error: requiredOr(UNIT_CODE_MESSAGE)
 // The code by the Combined Nomenclature as entered: exactly 8 digits, or empty (no code).
 const cn8CodeInputSchema = z.string({ error: CN8_CODE_MESSAGE }).regex(/^(\d{8})?$/, CN8_CODE_MESSAGE);
 
-// The price of a unit in euro without VAT: text with a decimal point, up to 4 decimals, not negative (numeric(18,4)
+// The price of a unit without VAT, in the currency of the price (`priceCurrency`): text with a decimal point, up to 4 decimals, not negative (numeric(18,4)
 // in the database: up to 14 digits before the point). A number is refused. Empty is no price.
 const unitPriceInputSchema = z
   .string({ error: UNIT_PRICE_MESSAGE })
@@ -73,8 +74,12 @@ const unitPriceInputSchema = z
 // The price of a unit in an answer.
 export const unitPriceSchema = z.string().regex(/^\d{1,14}(\.\d{1,4})?$/);
 
+// The currency of the price of a product, chosen by the person: one of the currencies of a document, the euro when none
+// is given. A line takes the price only in a document of this currency.
+const priceCurrencySchema = z.enum(CURRENCIES, { error: requiredOr(PRICE_CURRENCY_MESSAGE) });
+
 // A product in an answer. `cn8Code` is "00000000" for a service and null for goods without a code; `defaultUnitPrice`
-// is null without a price.
+// is null without a price, which is in `priceCurrency`.
 export const productSchema = z.object({
   id: uuidSchema,
   code: z.string().min(1).max(PRODUCT_CODE_MAX_LENGTH),
@@ -83,6 +88,7 @@ export const productSchema = z.object({
   unitCode: z.enum(UNIT_CODES),
   cn8Code: z.string().regex(/^\d{8}$/).nullable(),
   defaultUnitPrice: unitPriceSchema.nullable(),
+  priceCurrency: z.enum(CURRENCIES),
   isActive: z.boolean(),
   version: versionSchema,
 });
@@ -99,7 +105,8 @@ function refuseServiceCn8Code(
 }
 
 // The body of POST /products. Its output is the product to create: the code trimmed, the unit by the kind when none is
-// given, "00000000" for a service, null for an empty code or price, `isActive` true when not given.
+// given, "00000000" for a service, null for an empty code or price, the euro
+// for a price without a currency, `isActive` true when not given.
 export const createProductSchema = z
   .object({
     code: productCodeSchema,
@@ -108,6 +115,7 @@ export const createProductSchema = z
     unitCode: unitCodeSchema.optional(),
     cn8Code: cn8CodeInputSchema.optional(),
     defaultUnitPrice: unitPriceInputSchema.optional(),
+    priceCurrency: priceCurrencySchema.default(EURO),
     isActive: z.boolean().default(true),
   })
   .superRefine(refuseServiceCn8Code)
@@ -118,6 +126,7 @@ export const createProductSchema = z
     unitCode: p.unitCode ?? DEFAULT_UNIT_CODE[p.kind],
     cn8Code: p.kind === 'service' ? SERVICE_CN8_CODE : p.cn8Code === undefined || p.cn8Code === '' ? null : p.cn8Code,
     defaultUnitPrice: p.defaultUnitPrice === undefined || p.defaultUnitPrice === '' ? null : p.defaultUnitPrice,
+    priceCurrency: p.priceCurrency,
     isActive: p.isActive,
   }));
 export type CreateProductInput = z.input<typeof createProductSchema>;
@@ -138,6 +147,7 @@ export const updateProductSchema = z
     unitCode: unitCodeSchema.optional(),
     cn8Code: cn8CodeInputSchema.nullable().optional(),
     defaultUnitPrice: unitPriceInputSchema.nullable().optional(),
+    priceCurrency: priceCurrencySchema.optional(),
     isActive: z.boolean().optional(),
   })
   .superRefine((p, ctx) => refuseServiceCn8Code({ kind: p.kind, cn8Code: p.cn8Code ?? undefined }, ctx))
