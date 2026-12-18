@@ -18,7 +18,8 @@
     "lint:folders": "node scripts/check-fragment-folders.mjs",
     "test": "vitest run",
     "seed:staging": "node tools/staging/seed.mjs",
-    "prototype:chernova": "pnpm --filter @invoicely/web exec vite --open /prototype/chernova"
+    "prototype:chernova": "pnpm --filter @invoicely/web exec vite --open /prototype/chernova",
+    "prototype:chernova-dds": "pnpm --filter @invoicely/web exec vite --open /prototype/chernova-dds"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.0",
