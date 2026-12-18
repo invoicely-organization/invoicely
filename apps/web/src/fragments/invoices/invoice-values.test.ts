@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { VatTreatment } from '../../services/vat-treatments';
 import type { SalesDocument } from '../../services/sales-documents';
 import {
+  casesMatching,
   changeOf,
   editOf,
   emptyLine,
@@ -14,6 +15,9 @@ import {
   lineWithProduct,
   lineWithProductPrice,
   lineWithText,
+  linesVatOf,
+  linesWithBasis,
+  linesWithVat,
   needsConvertedPrice,
   productPriceNoteText,
   rateChoicesOf,
@@ -24,8 +28,8 @@ import {
   treatmentsFor,
   valuesOf,
   vatNoticesAfter,
+  vatChoicesOf,
   vatNoticesShown,
-  withCarried,
   type TotalsRow,
 } from './invoice-values';
 
@@ -42,6 +46,7 @@ const DRAFT = {
   paymentMethod: 'bank_transfer',
   orderReference: null,
   bankAccountId: 'account-1',
+  freeLegalBasis: null,
   note: null,
   reason: null,
   rateBasis: 'tax_event_date',
@@ -70,6 +75,7 @@ describe('a draft in its form', () => {
       paymentMethod: 'bank_transfer',
       orderReference: null,
       bankAccountId: 'account-1',
+      freeLegalBasis: null,
       note: null,
       reason: null,
       rateBasis: 'tax_event_date',
@@ -219,17 +225,38 @@ describe('the VAT of the lines by the client', () => {
   // The treatments as the api gives them to a company registered for VAT (the table of the spec „Фактура за продажба“):
   // for which kinds of counterparty each is (`counterpartyTypes`) and whose new line starts with it (`startsFor`).
   const ALL = ['bg_company', 'eu_company', 'non_eu_company', 'person'] as const;
-  function treatment(code: string, title: string, counterpartyTypes: VatTreatment['counterpartyTypes'], startsFor: VatTreatment['startsFor'] = []): VatTreatment {
-    return { id: code, code, title, vatRateBp: null, legalBasis: null, requiresVatNumber: false, viesKind: null, vatCategory: null, exemptionReasonCode: null, counterpartyTypes, startsFor };
+  function treatment(
+    code: string,
+    title: string,
+    counterpartyTypes: VatTreatment['counterpartyTypes'],
+    startsFor: VatTreatment['startsFor'] = [],
+    vat: Partial<Pick<VatTreatment, 'vatRateBp' | 'legalBasis' | 'basisKind' | 'freeBasis'>> = {},
+  ): VatTreatment {
+    return {
+      id: code,
+      code,
+      title,
+      vatRateBp: null,
+      legalBasis: null,
+      basisKind: null,
+      freeBasis: false,
+      requiresVatNumber: false,
+      viesKind: null,
+      vatCategory: null,
+      exemptionReasonCode: null,
+      counterpartyTypes,
+      startsFor,
+      ...vat,
+    };
   }
 
   const TREATMENTS: readonly VatTreatment[] = [
-    treatment('sale_standard_20', '20%', [...ALL], ['bg_company', 'person']),
-    treatment('sale_reduced_9', '9%', [...ALL]),
-    treatment('sale_icd_goods', '0%: вътреобщностна доставка на стоки', ['eu_company']),
-    treatment('sale_export_goods', '0%: износ на стоки извън ЕС', ['non_eu_company']),
-    treatment('sale_eu_services', 'Без ДДС: услуга за фирма от ЕС', ['eu_company'], ['eu_company']),
-    treatment('sale_non_eu_services', 'Без ДДС: услуга за клиент извън ЕС', ['non_eu_company'], ['non_eu_company']),
+    treatment('sale_standard_20', '20%', [...ALL], ['bg_company', 'person'], { vatRateBp: 2000 }),
+    treatment('sale_reduced_9', '9%', [...ALL], [], { vatRateBp: 900 }),
+    treatment('sale_icd_goods', '0%: вътреобщностна доставка на стоки', ['eu_company'], [], { vatRateBp: 0, legalBasis: 'чл. 53, ал. 1 във връзка с чл. 7 ЗДДС', basisKind: 'zero' }),
+    treatment('sale_export_goods', '0%: износ на стоки извън ЕС', ['non_eu_company'], [], { vatRateBp: 0, legalBasis: 'чл. 28 ЗДДС', basisKind: 'zero' }),
+    treatment('sale_eu_services', 'Без ДДС: услуга за фирма от ЕС', ['eu_company'], ['eu_company'], { legalBasis: 'чл. 21, ал. 2 ЗДДС, обратно начисляване', basisKind: 'abroad' }),
+    treatment('sale_non_eu_services', 'Без ДДС: услуга за клиент извън ЕС', ['non_eu_company'], ['non_eu_company'], { legalBasis: 'чл. 21, ал. 2 ЗДДС', basisKind: 'abroad' }),
   ];
   const titles = (treatments: readonly VatTreatment[]): string[] => treatments.map((t) => t.title);
 
@@ -244,10 +271,56 @@ describe('the VAT of the lines by the client', () => {
     expect(treatmentsFor(TREATMENTS, null)).toEqual(treatmentsFor(TREATMENTS, 'bg_company'));
   });
 
-  test('The VAT a line already carries stays in its choice when it is not offered for the counterparty, after the offered ones', () => {
-    const offered = treatmentsFor(TREATMENTS, 'bg_company');
-    expect(titles(withCarried(offered, TREATMENTS, 'sale_icd_goods'))).toEqual(['20%', '9%', '0%: вътреобщностна доставка на стоки']);
-    expect(withCarried(offered, TREATMENTS, 'sale_standard_20')).toEqual(offered);
+});
+
+describe('the VAT of the document under „Данъчна основа“', () => {
+  const ALL = ['bg_company', 'eu_company', 'non_eu_company', 'person'] as const;
+  const base: Pick<VatTreatment, 'requiresVatNumber' | 'viesKind' | 'vatCategory' | 'exemptionReasonCode' | 'counterpartyTypes' | 'startsFor' | 'freeBasis'> = {
+    requiresVatNumber: false,
+    viesKind: null,
+    vatCategory: null,
+    exemptionReasonCode: null,
+    counterpartyTypes: [...ALL],
+    startsFor: [],
+    freeBasis: false,
+  };
+  const RATE_20: VatTreatment = { ...base, id: 's20', code: 'sale_standard_20', title: '20%', vatRateBp: 2000, legalBasis: null, basisKind: null };
+  const RATE_9: VatTreatment = { ...base, id: 's9', code: 'sale_reduced_9', title: '9%', vatRateBp: 900, legalBasis: null, basisKind: null };
+  const HEALTH: VatTreatment = { ...base, id: 'health', code: 'sale_exempt_health', title: 'Освободена: здравни услуги', vatRateBp: null, legalBasis: 'чл. 39 ЗДДС', basisKind: 'exempt' };
+  const OTHER: VatTreatment = { ...base, id: 'other', code: 'sale_other_exempt', title: 'Освободена: друго основание', vatRateBp: null, legalBasis: null, basisKind: 'exempt', freeBasis: true };
+  const NOT_REGISTERED: VatTreatment = { ...base, id: 'nr', code: 'sale_not_registered', title: 'Без ДДС: фирмата не е регистрирана по ДДС', vatRateBp: null, legalBasis: 'чл. 113, ал. 9 ЗДДС', basisKind: null };
+  const OFFERED = [RATE_9, RATE_20, HEALTH, OTHER];
+  const line = (key: string, vatTreatmentId: string) => ({ ...emptyLine(vatTreatmentId), key });
+
+  test('a registered company charges 20 % or 9 %, has the cases of the law and the free bases; one not registered has no rate', () => {
+    const choices = vatChoicesOf(OFFERED);
+    expect([choices.registered, choices.rates.map((one) => one.id), choices.cases.map((one) => one.id), choices.free.map((one) => one.id)]).toEqual([true, ['s20', 's9'], ['health'], ['other']]);
+    expect(vatChoicesOf([NOT_REGISTERED]).registered).toBe(false);
+  });
+
+  test('the ticks are read from the lines: VAT is charged when a line has a rate, per line when the lines differ', () => {
+    expect(linesVatOf([line('a', 's20'), line('b', 's20')], OFFERED)).toEqual({ charge: true, perLine: false, rateId: 's20', basisId: null });
+    expect(linesVatOf([line('a', 's20'), line('b', 'health')], OFFERED)).toEqual({ charge: true, perLine: true, rateId: 's20', basisId: 'health' });
+    expect(linesVatOf([line('a', 'health')], OFFERED)).toEqual({ charge: false, perLine: false, rateId: null, basisId: 'health' });
+  });
+
+  test('one basis for every line without VAT and for the lines marked 0 % before it; the lines with a rate keep it', () => {
+    const lines = [line('a', 's20'), line('b', 'health'), line('c', 's9')];
+    expect(linesWithBasis(lines, OFFERED, 'other', new Set(['c'])).map((one) => one.vatTreatmentId)).toEqual(['s20', 'other', 'other']);
+    expect(linesWithVat(lines, 's9').map((one) => one.vatTreatmentId)).toEqual(['s9', 's9', 's9']);
+  });
+
+  test('the search finds a case by its title, its article or the name of its kind', () => {
+    expect(casesMatching([HEALTH], 'здрав')).toEqual([HEALTH]);
+    expect(casesMatching([HEALTH], 'чл. 39')).toEqual([HEALTH]);
+    expect(casesMatching([HEALTH], 'освободени доставки')).toEqual([HEALTH]);
+    expect(casesMatching([HEALTH], 'наем')).toEqual([]);
+  });
+
+  test('the free basis and the account go with the change; an empty basis goes as none', () => {
+    const values = { ...valuesOf(DRAFT), freeLegalBasis: '  чл. 41, т. 2 ЗДДС ', bankAccountId: 'account-2' };
+    expect(changeOf(values, DRAFT, null)).toMatchObject({ freeLegalBasis: 'чл. 41, т. 2 ЗДДС', bankAccountId: 'account-2' });
+    expect(changeOf({ ...values, freeLegalBasis: ' ' }, DRAFT, null).freeLegalBasis).toBeNull();
   });
 });
 

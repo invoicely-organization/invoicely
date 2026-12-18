@@ -23,6 +23,7 @@ export type UpdateSalesDocumentBody = {
   bankAccountId: string | null;
   note: string | null;
   reason?: string | null;
+  freeLegalBasis?: string | null;
   rateBasis?: UpdateSalesDocumentBodyRateBasis;
   /** @maxItems 200 */
   lines: UpdateSalesDocumentBodyLinesItem[];

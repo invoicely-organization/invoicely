@@ -67,6 +67,8 @@ export type IssueSalesDocument200 = {
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
+  /** @nullable */
+  freeLegalBasis: string | null;
   /** @maxItems 200 */
   lines: IssueSalesDocument200LinesItem[];
   totals: IssueSalesDocument200Totals;

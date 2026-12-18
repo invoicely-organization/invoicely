@@ -127,6 +127,7 @@ describe('a document in an answer', () => {
     orderReference: null,
     bankAccountId: null,
     note: null,
+    freeLegalBasis: null,
     lines: [],
     totals: { netCents: 0, vatCents: 0, grossCents: 0 },
     euro: null,
@@ -236,6 +237,7 @@ describe('what a document is tied to', () => {
     orderReference: null,
     bankAccountId: null,
     note: null,
+    freeLegalBasis: null,
     lines: [],
     totals: { netCents: 5000, vatCents: 1000, grossCents: 6000 },
     euro: null,
@@ -297,6 +299,7 @@ const DRAFT = {
   orderReference: null,
   bankAccountId: null,
   note: null,
+  freeLegalBasis: null,
   lines: [LINE],
   version: 3,
 };

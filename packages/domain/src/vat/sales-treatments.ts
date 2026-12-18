@@ -1,17 +1,42 @@
-import type { DocumentKind } from '@invoicely/shared';
+import type { BasisKind, DocumentKind } from '@invoicely/shared';
 
 // The VAT treatments of a sale: the codes of the rows of the reference table vat_treatments, in the
-// order a form offers them. The row carries the rate, the ground and the cells; which kind of document may carry which
+// order a form offers them: the two rates, then the supplies without VAT by their kind (docs/research/prodazhba-bez-dds.md),
+// then the four `sale_other_*`, one of each kind, whose basis is the text the person writes on the document. The row carries the rate, the ground and the cells; which kind of document may carry which
 // treatment is a rule, kept here and not in a column.
 export const SALES_TREATMENT_CODES = [
   'sale_standard_20',
   'sale_reduced_9',
   'sale_icd_goods',
   'sale_export_goods',
+  'sale_zero_passengers',
+  'sale_zero_freight',
+  'sale_zero_ships_aircraft',
+  'sale_zero_non_union_goods',
+  'sale_zero_work_on_exported_goods',
+  'sale_zero_intermediary',
+  'sale_zero_import_services',
   'sale_eu_services',
   'sale_non_eu_services',
-  'sale_exempt_housing_rent',
+  'sale_exempt_health',
+  'sale_exempt_social',
+  'sale_exempt_education',
+  'sale_exempt_culture',
+  'sale_exempt_nonprofit',
   'sale_exempt_land_buildings',
+  'sale_exempt_housing_rent',
+  'sale_exempt_credit',
+  'sale_exempt_financial',
+  'sale_exempt_insurance',
+  'sale_exempt_gambling',
+  'sale_exempt_postal',
+  'sale_exempt_without_credit',
+  'sale_reverse_waste',
+  'sale_reverse_grain',
+  'sale_other_zero',
+  'sale_other_abroad',
+  'sale_other_exempt',
+  'sale_other_reverse',
   'sale_not_registered',
   'self_supply_goods',
   'self_supply_services',
@@ -29,10 +54,34 @@ const INVOICE_AND_NOTES: readonly SalesTreatmentCode[] = [
   'sale_reduced_9',
   'sale_icd_goods',
   'sale_export_goods',
+  'sale_zero_passengers',
+  'sale_zero_freight',
+  'sale_zero_ships_aircraft',
+  'sale_zero_non_union_goods',
+  'sale_zero_work_on_exported_goods',
+  'sale_zero_intermediary',
+  'sale_zero_import_services',
   'sale_eu_services',
   'sale_non_eu_services',
-  'sale_exempt_housing_rent',
+  'sale_exempt_health',
+  'sale_exempt_social',
+  'sale_exempt_education',
+  'sale_exempt_culture',
+  'sale_exempt_nonprofit',
   'sale_exempt_land_buildings',
+  'sale_exempt_housing_rent',
+  'sale_exempt_credit',
+  'sale_exempt_financial',
+  'sale_exempt_insurance',
+  'sale_exempt_gambling',
+  'sale_exempt_postal',
+  'sale_exempt_without_credit',
+  'sale_reverse_waste',
+  'sale_reverse_grain',
+  'sale_other_zero',
+  'sale_other_abroad',
+  'sale_other_exempt',
+  'sale_other_reverse',
 ];
 
 // What a registered company may put in each kind of document. The report of ЗДДС чл. 119 gathers the sales without an
@@ -66,4 +115,18 @@ export interface VatRegistration {
 export function isVatRegisteredOn(registration: VatRegistration, date: string): boolean {
   const { vatRegisteredFrom: from, vatDeregisteredAt: to } = registration;
   return from !== null && from <= date && (to === null || to >= date);
+}
+
+// The cell of the VAT return a supply without VAT writes its base in, by kind (ППЗДДС, Приложение № 13): 14 a zero
+// rate of глава трета, 15 an intra-community supply, 16 the other zero rates (чл. 140, 146, 173), 17 a service with
+// its place in another member state (чл. 21, ал. 2), 18 a place of supply outside the country (чл. 69, ал. 2), 19 an
+// exempt supply, 11 a reverse charge in the country (чл. 163а), which writes its base without a tax.
+const KIND_OF_CELL: Readonly<Record<number, BasisKind>> = { 14: 'zero', 15: 'zero', 16: 'zero', 17: 'abroad', 18: 'abroad', 19: 'exempt', 11: 'reverse' };
+
+// The kind of a sale without VAT, by the cell of its base; null for a sale with a rate above zero and for one that
+// writes nothing in the VAT return (a company that is not registered).
+export function basisKindOf(treatment: { readonly rateBp: number | null; readonly cells: { readonly base?: number; readonly vat?: number } }): BasisKind | null {
+  if (treatment.rateBp !== null && treatment.rateBp > 0) return null;
+  const base = treatment.cells.base;
+  return base === undefined ? null : (KIND_OF_CELL[base] ?? null);
 }

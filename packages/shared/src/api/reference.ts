@@ -20,10 +20,22 @@ export type VatCategory = (typeof VAT_CATEGORIES)[number];
 // A code of the reason a supply carries no VAT (BT-121, the code list VATEX of EN 16931): "VATEX-EU-IC".
 export const VATEX_CODE = /^VATEX-[A-Z]{2}-[A-Z0-9/-]+$/;
 
+// The kind of a supply without VAT (docs/research/prodazhba-bez-dds.md): `zero` a zero rate of ЗДДС глава трета and
+// the intra-community supply, `abroad` a place of supply outside the country (чл. 21, ал. 2, чл. 69, ал. 2), `exempt` an
+// exempt supply of глава четвърта, `reverse` a reverse charge in the country (чл. 163а). The kind sets the cell of the
+// VAT return; a basis the person writes is of the kind they pick first.
+export const BASIS_KINDS = ['zero', 'abroad', 'exempt', 'reverse'] as const;
+export type BasisKind = (typeof BASIS_KINDS)[number];
+
+// The longest basis for not charging VAT a person may write on a document.
+export const FREE_LEGAL_BASIS_MAX_LENGTH = 500;
+
 // A VAT treatment in an answer (`vat_treatments`). `vatRateBp` is null when the supply has no rate on the
 // document (without VAT or exempt) and 0 for a zero rate; `legalBasis` is the ground printed on the document (ЗДДС
 // чл. 114, ал. 1, т. 12), null for a taxed supply. `vatCategory` and `exemptionReasonCode` are what an e-invoice carries
-// for it. `counterpartyTypes` are the kinds of counterparty the choice of the VAT of a line shows it for, and
+// for it. `basisKind` is the kind of a supply without VAT, null for one with a rate and for a company that is not
+// registered; `freeBasis` says its basis is not in the row but the text the person writes on the document
+// (`freeLegalBasis` of the document). `counterpartyTypes` are the kinds of counterparty the choice of the VAT of a line shows it for, and
 // `startsFor` those whose new line starts with it.
 export const vatTreatmentSchema = z.object({
   id: uuidSchema,
@@ -31,6 +43,8 @@ export const vatTreatmentSchema = z.object({
   title: z.string().min(1),
   vatRateBp: vatRateBpSchema.nullable(),
   legalBasis: z.string().min(1).nullable(),
+  basisKind: z.enum(BASIS_KINDS).nullable(),
+  freeBasis: z.boolean(),
   requiresVatNumber: z.boolean(),
   viesKind: z.enum(VIES_KINDS).nullable(),
   vatCategory: z.enum(VAT_CATEGORIES).nullable(),

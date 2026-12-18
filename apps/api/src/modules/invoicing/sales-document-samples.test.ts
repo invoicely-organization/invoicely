@@ -183,6 +183,7 @@ function sample(input: SampleInput): Sample {
       fxRateDate,
       reason: null,
       note: null,
+      freeLegalBasis: null,
       ...fields,
       lines: lines.map(([description, unitCode, quantity, unitPrice, code, lineNetCents]) => ({
         description,
@@ -337,23 +338,21 @@ const SAMPLES: readonly Sample[] = [
     printed: ['0%: износ на стоки извън ЕС: 600,00', 'Сума за плащане: 600,00 EUR', 'Основание за неначисляване на ДДС: чл. 28 ЗДДС'],
     ubl: [['G 0', 60000, 0]],
   }),
-  // Two exempt supplies with two grounds, to a person: a month of rent of 400,00 € and an old building of 50 000,00 €.
+  // An exempt supply on two lines, to a person: two months of rent of 400,00 €. One basis for the document, as
+  // Yoan decided (spec „Черновата с „От / До“…“): the lines without VAT have the same one.
   sample({
-    name: 'an invoice with two exempt supplies',
+    name: 'an invoice with an exempt supply on two lines',
     number: '0000000209',
     counterpartySnapshot: IVAN,
     lines: [
-      ['Наем на жилище', 'MON', '1', '400', 'sale_exempt_housing_rent', 40000],
-      ['Стара сграда', 'H87', '1', '50000', 'sale_exempt_land_buildings', 5000000],
+      ['Наем на жилище, януари', 'MON', '1', '400', 'sale_exempt_housing_rent', 40000],
+      ['Наем на жилище, февруари', 'MON', '1', '400', 'sale_exempt_housing_rent', 40000],
     ],
-    vatTotals: [
-      ['sale_exempt_housing_rent', 40000, 0],
-      ['sale_exempt_land_buildings', 5000000, 0],
-    ],
-    sums: [5040000, 0, 5040000],
-    owedEurCents: 5040000,
-    printed: ['Иван Георгиев', 'Освободена: наем на жилище на физическо лице: 400,00', 'Освободена: земя и стари сгради: 50 000,00', 'Сума за плащане: 50 400,00 EUR', 'Основание за неначисляване на ДДС: чл. 45, ал. 4 ЗДДС', 'Основание за неначисляване на ДДС: чл. 45, ал. 1 и 3 ЗДДС'],
-    ubl: [['E 0', 5040000, 0]],
+    vatTotals: [['sale_exempt_housing_rent', 80000, 0]],
+    sums: [80000, 0, 80000],
+    owedEurCents: 80000,
+    printed: ['Иван Георгиев', 'Освободена: наем на жилище на физическо лице: 800,00', 'Сума за плащане: 800,00 EUR', 'Основание за неначисляване на ДДС: чл. 45, ал. 4 ЗДДС'],
+    ubl: [['E 0', 80000, 0]],
   }),
   // One line of invoice 201 given back: 0,99 € and 0,198 €, so 0,20 € of VAT. It takes 1,19 € off what is owed.
   sample({
@@ -536,6 +535,29 @@ const LATER_NOTES: readonly Sample[] = [
     notPrinted: ['1,0733'],
     ubl: [['S 20', 10000, 2000]],
   }),
+  // An hour of advice at 100,00 € with 20 % and an exempt supply the list of cases does not name, with the basis the
+  // person wrote (spec „Черновата с „От / До“…“): the document prints it and the e-invoice carries it as the reason.
+  sample({
+    name: 'an invoice with 20 % and an exempt supply on a basis written by hand',
+    number: '0000000222',
+    ...NEXT_DAY,
+    freeLegalBasis: 'чл. 41, т. 2 ЗДДС',
+    lines: [
+      ['Консултация', 'HUR', '1', '100', 'sale_standard_20', 10000],
+      ['Учебен курс', 'H87', '1', '200', 'sale_other_exempt', 20000],
+    ],
+    vatTotals: [
+      ['sale_standard_20', 10000, 2000],
+      ['sale_other_exempt', 20000, 0],
+    ],
+    sums: [30000, 2000, 32000],
+    owedEurCents: 32000,
+    printed: ['Данъчна основа 20%: 100,00', 'ДДС 20%: 20,00', 'Освободена: друго основание: 200,00', 'Сума за плащане: 320,00 EUR', 'Основание за неначисляване на ДДС: чл. 41, т. 2 ЗДДС'],
+    ubl: [
+      ['S 20', 10000, 2000],
+      ['E 0', 20000, 0],
+    ],
+  }),
 ];
 
 const CASES = [...SAMPLES, ...LATER_NOTES].map((one) => [one.name, one] as const);
@@ -601,7 +623,7 @@ function textsOf(sheet: DocumentSheet): string[] {
 }
 
 function sheetOf({ document, corrects, basedOn }: Sample): DocumentSheet {
-  return documentSheet(sheetDocumentOf(document, vatBreakdownOf(document.vatTotals, BY_ID), { corrects, basedOn }));
+  return documentSheet(sheetDocumentOf(document, vatBreakdownOf(document.vatTotals, BY_ID, document.freeLegalBasis), { corrects, basedOn }));
 }
 
 const INFO = { title: 'Примерен документ', author: 'Фючър Екс ЕООД', createdAt: new Date('2026-12-15T09:00:00Z') };
@@ -917,7 +939,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     // A document as a person makes it: the draft („Фактура“, „Проформа“, „КИ“ or „ДИ“ of an invoice, „Фактура по
     // нея“, „Нов документ на негово място“), its fields as typed, and „Издай“.
     const issue = async (
-      one: { readonly document: Pick<Stored, 'kind' | 'number' | 'issuerSnapshot' | 'counterpartySnapshot' | 'issueDate' | 'taxEventDate' | 'dueDate' | 'currency' | 'paymentMethod' | 'orderReference' | 'note' | 'reason' | 'lines'>; readonly corrects: Link | null; readonly basedOn: Link | null; readonly rateBasis?: RateBasis },
+      one: { readonly document: Pick<Stored, 'kind' | 'number' | 'issuerSnapshot' | 'counterpartySnapshot' | 'issueDate' | 'taxEventDate' | 'dueDate' | 'currency' | 'paymentMethod' | 'orderReference' | 'note' | 'reason' | 'freeLegalBasis' | 'lines'>; readonly corrects: Link | null; readonly basedOn: Link | null; readonly rateBasis?: RateBasis },
       replaces: string | null = null,
     ): Promise<string> => {
       const { document } = one;
@@ -945,6 +967,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
         bankAccountId: idOf(bankAccountIds, companyName),
         note: document.note,
         reason: document.reason,
+        freeLegalBasis: document.freeLegalBasis,
         // A note keeps the rate of its invoice, which it starts with, unless the sample chose the one for its own date.
         ...(one.rateBasis === 'tax_event_date' && one.corrects !== null ? { rateBasis: one.rateBasis } : {}),
         lines: document.lines.map(({ description, unitCode, quantity, unitPrice, vatTreatmentId }) => ({ productId: null, description, unitCode, quantity, unitPrice, vatTreatmentId })),
@@ -1344,17 +1367,18 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
       return Object.fromEntries(items.map((item) => [names.get(item.counterpartyId), item.owedEurCents]));
     };
     expect(await owedIn(FUTURE_X.name)).toEqual({
-      // 201, 203, 206 in euro, 211, 213 in euro, 214, 217 and 219, less the credit notes 210, 212, 220 and 221 in euro:
-      // 3,56 + 1 308,99 + 1 788,88 + 60,00 + 223,61 + 600,00 + 3 001,20 + 1 200,00 − 1,19 − 111,80 − 1 788,88 − 111,10.
+      // 201, 203, 206 in euro, 211, 213 in euro, 214, 217, 219 and 222, less the credit notes 210, 212, 220 and 221 in
+      // euro: 3,56 + 1 308,99 + 1 788,88 + 60,00 + 223,61 + 600,00 + 3 001,20 + 1 200,00 + 320,00 − 1,19 − 111,80
+      // − 1 788,88 − 111,10.
       // 202 is paid, 215 is void, and 218 is a void number. The credit note 220 for the whole of invoice 206 takes the
       // rate of the invoice, so the two leave nothing owed.
-      'Фючър Екс ЕООД:Алфа Софт ООД': 617327,
+      'Фючър Екс ЕООД:Алфа Софт ООД': 649327,
       // 204 and 207.
       'Фючър Екс ЕООД:Nordwind Logistik GmbH': 300000,
       // 205, 208 and 216.
       'Фючър Екс ЕООД:Acme Corp.': 390000,
       // 209.
-      'Фючър Екс ЕООД:Иван Георгиев': 5040000,
+      'Фючър Екс ЕООД:Иван Георгиев': 80000,
     });
     expect(await owedIn(DIMI_CONSULT.name)).toEqual({ 'Дими Консулт ООД:Алфа Софт ООД': 50000 });
   });
@@ -1378,10 +1402,10 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     // and only to a person with an access to it.
     const seen = (user: AuthUser, companyId: string, table: string): Promise<{ companyId: string; rows: number }[]> =>
       world.db.withCompanyTx({ userId: user.id, companyId }, (tx) => tx.query(`select company_id::text as "companyId", count(*)::int as rows from app.${table} group by 1`));
-    // „Фючър Екс“: 18 samples, the invoice and the two notes of 16.12.2026 and the void number, with 26 lines and 24
-    // sums by treatment.
+    // „Фючър Екс“: 18 samples, the two notes and the two invoices of 16.12.2026 and the void number, with 28 lines and
+    // 25 sums by treatment.
     // „Дими Консулт“: one.
-    for (const [table, rowsOfFutureX] of [['documents', 22], ['document_lines', 26], ['document_vat_totals', 24], ['issued_numbers', 22]] as const) {
+    for (const [table, rowsOfFutureX] of [['documents', 23], ['document_lines', 28], ['document_vat_totals', 25], ['issued_numbers', 23]] as const) {
       expect(await seen(YOAN, futureX, table), table).toEqual([{ companyId: futureX, rows: rowsOfFutureX }]);
       expect(await seen(YOAN, dimi, table), table).toEqual([{ companyId: dimi, rows: 1 }]);
       expect(await seen(IVA, futureX, table), table).toEqual([]);

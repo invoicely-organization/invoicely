@@ -67,6 +67,8 @@ export type CreateSalesNote201 = {
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
+  /** @nullable */
+  freeLegalBasis: string | null;
   /** @maxItems 200 */
   lines: CreateSalesNote201LinesItem[];
   totals: CreateSalesNote201Totals;

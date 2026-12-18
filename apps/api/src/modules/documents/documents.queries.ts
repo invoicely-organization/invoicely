@@ -1,5 +1,6 @@
 import { EXPENSE_TREATMENT_CODES, type ExpenseTreatment } from '@invoicely/domain/expense';
-import { salesTreatmentCodes } from '@invoicely/domain/vat';
+import { basisKindOf, salesTreatmentCodes } from '@invoicely/domain/vat';
+import type { BasisKind } from '@invoicely/shared';
 import type { DocumentKind, Product } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
 import {
@@ -86,10 +87,14 @@ export interface SalesTreatmentsFilter {
   readonly vatRegistered: boolean;
 }
 
+// A treatment of a sale with the kind of its supply without VAT (basisKindOf of packages/domain).
+export type SalesTreatment = VatTreatmentVersion & { readonly basisKind: BasisKind | null };
+
 // The treatments a sale document of this kind may carry (salesTreatmentCodes of packages/domain), each in the
 // version in force on the date, in the order of the rule.
-export function listSalesTreatments(tx: CompanyTx | SystemCompanyTx, filter: SalesTreatmentsFilter): Promise<VatTreatmentVersion[]> {
-  return findVatTreatmentsInForce(tx, salesTreatmentCodes(filter.documentKind, filter.vatRegistered), filter.date);
+export async function listSalesTreatments(tx: CompanyTx | SystemCompanyTx, filter: SalesTreatmentsFilter): Promise<SalesTreatment[]> {
+  const versions = await findVatTreatmentsInForce(tx, salesTreatmentCodes(filter.documentKind, filter.vatRegistered), filter.date);
+  return versions.map((version) => ({ ...version, basisKind: basisKindOf(version) }));
 }
 
 // The treatments a line by rate of an expense may carry (EXPENSE_TREATMENT_CODES of packages/domain), each in the

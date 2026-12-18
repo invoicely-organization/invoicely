@@ -67,6 +67,8 @@ export type VoidSalesDocument200 = {
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
+  /** @nullable */
+  freeLegalBasis: string | null;
   /** @maxItems 200 */
   lines: VoidSalesDocument200LinesItem[];
   totals: VoidSalesDocument200Totals;

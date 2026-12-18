@@ -67,6 +67,8 @@ export type SetSalesDocumentPayment200 = {
   bankAccountId: string | null;
   /** @nullable */
   note: string | null;
+  /** @nullable */
+  freeLegalBasis: string | null;
   /** @maxItems 200 */
   lines: SetSalesDocumentPayment200LinesItem[];
   totals: SetSalesDocumentPayment200Totals;

@@ -1,7 +1,7 @@
 // Which VAT treatments a kind of document may carry, and whether the company is registered for VAT on the date.
 // Written from the agreed table of the treatments (column "В кой документ"), not from the code.
 import { describe, expect, test } from 'vitest';
-import { isVatRegisteredOn, SALES_TREATMENT_CODES, salesTreatmentCodes } from './index.js';
+import { basisKindOf, isVatRegisteredOn, SALES_TREATMENT_CODES, salesTreatmentCodes } from './index.js';
 
 // The table of the treatments, column "В кой документ": "фактура, известие" with or without "отчет".
 const FOR_INVOICE = [
@@ -9,19 +9,44 @@ const FOR_INVOICE = [
   'sale_reduced_9',
   'sale_icd_goods',
   'sale_export_goods',
+  // The supplies without VAT of docs/research/prodazhba-bez-dds.md, by kind, and one free basis of each kind.
+  'sale_zero_passengers',
+  'sale_zero_freight',
+  'sale_zero_ships_aircraft',
+  'sale_zero_non_union_goods',
+  'sale_zero_work_on_exported_goods',
+  'sale_zero_intermediary',
+  'sale_zero_import_services',
   'sale_eu_services',
   'sale_non_eu_services',
-  'sale_exempt_housing_rent',
+  'sale_exempt_health',
+  'sale_exempt_social',
+  'sale_exempt_education',
+  'sale_exempt_culture',
+  'sale_exempt_nonprofit',
   'sale_exempt_land_buildings',
+  'sale_exempt_housing_rent',
+  'sale_exempt_credit',
+  'sale_exempt_financial',
+  'sale_exempt_insurance',
+  'sale_exempt_gambling',
+  'sale_exempt_postal',
+  'sale_exempt_without_credit',
+  'sale_reverse_waste',
+  'sale_reverse_grain',
+  'sale_other_zero',
+  'sale_other_abroad',
+  'sale_other_exempt',
+  'sale_other_reverse',
 ];
 
 const FIRMA_A = { vatRegisteredFrom: '2024-03-01', vatDeregisteredAt: null }; // "ДДС регистрация от 01.03.2024"
 const FIRMA_B = { vatRegisteredFrom: null, vatDeregisteredAt: null }; // "без ДДС регистрация"
 
 describe('salesTreatmentCodes', () => {
-  test('a VAT-registered company gets for an invoice the eight treatments of an invoice, without sale_not_registered', () => {
+  test('a VAT-registered company gets for an invoice the treatments of an invoice, without sale_not_registered', () => {
     const codes = salesTreatmentCodes('invoice', true);
-    expect(codes).toEqual(FOR_INVOICE); // "осем третирания"
+    expect(codes).toEqual(FOR_INVOICE);
     expect(codes).not.toContain('sale_not_registered');
   });
 
@@ -56,7 +81,7 @@ describe('salesTreatmentCodes', () => {
     }
   });
 
-  test('the eleven codes of the table of the treatments, each allowed for at least one kind of document', () => {
+  test('the codes of the table of the treatments, each allowed for at least one kind of document', () => {
     expect(SALES_TREATMENT_CODES).toEqual([...FOR_INVOICE, 'sale_not_registered', 'self_supply_goods', 'self_supply_services']);
     const reachable = new Set(
       (['invoice', 'protocol_117', 'sales_report'] as const).flatMap((kind) => [...salesTreatmentCodes(kind, true), ...salesTreatmentCodes(kind, false)]),
@@ -81,5 +106,22 @@ describe('isVatRegisteredOn', () => {
     const company = { vatRegisteredFrom: '2024-03-01', vatDeregisteredAt: '2026-10-15' }; // `vat_deregistered_at`
     expect(isVatRegisteredOn(company, '2026-10-15')).toBe(true);
     expect(isVatRegisteredOn(company, '2026-10-16')).toBe(false);
+  });
+});
+
+describe('basisKindOf', () => {
+  test('the cell of the base gives the kind of a supply without VAT', () => {
+    expect(basisKindOf({ rateBp: 0, cells: { base: 14 } })).toBe('zero'); // износ, глава трета
+    expect(basisKindOf({ rateBp: 0, cells: { base: 15 } })).toBe('zero'); // ВОД
+    expect(basisKindOf({ rateBp: null, cells: { base: 17 } })).toBe('abroad'); // услуга за фирма от ЕС
+    expect(basisKindOf({ rateBp: null, cells: { base: 18 } })).toBe('abroad');
+    expect(basisKindOf({ rateBp: null, cells: { base: 19 } })).toBe('exempt');
+    expect(basisKindOf({ rateBp: null, cells: { base: 11 } })).toBe('reverse'); // чл. 163а: основа в клетка 11 без данък
+  });
+
+  test('a supply with a rate, and one of a company that is not registered, has no kind', () => {
+    expect(basisKindOf({ rateBp: 2000, cells: { base: 11, vat: 21 } })).toBeNull();
+    expect(basisKindOf({ rateBp: 900, cells: { base: 13, vat: 24 } })).toBeNull();
+    expect(basisKindOf({ rateBp: null, cells: {} })).toBeNull();
   });
 });

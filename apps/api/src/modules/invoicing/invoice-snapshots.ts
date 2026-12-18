@@ -126,15 +126,23 @@ export interface VatTotalRecord {
   readonly vatCents: number;
 }
 
+// The ground printed for a treatment: its own, or, for a supply without VAT that has none of its own („Друго
+// основание…“), the text the person wrote on the document (`freeLegalBasis`).
+function groundOf(treatment: TreatmentOfDocument | null, rateBp: number | null, freeLegalBasis: string | null): string | null {
+  if (treatment === null) return null;
+  if (treatment.legalBasis !== null) return treatment.legalBasis;
+  return rateBp === null || rateBp === 0 ? freeLegalBasis : null;
+}
+
 // The base and the VAT of each VAT treatment with its title and its ground, in the order the treatments first appear.
-export function vatBreakdownOf(vatTotals: readonly VatTotalRecord[], treatments: TreatmentsOfDocument): InvoiceVatRow[] {
+export function vatBreakdownOf(vatTotals: readonly VatTotalRecord[], treatments: TreatmentsOfDocument, freeLegalBasis: string | null): InvoiceVatRow[] {
   return vatTotals.map((sums) => {
     const treatment = treatments.get(sums.vatTreatmentId) ?? null;
     return {
       vatTreatmentId: sums.vatTreatmentId,
       title: treatment?.title ?? '',
       vatRateBp: sums.rateBp,
-      legalBasis: treatment?.legalBasis ?? null,
+      legalBasis: groundOf(treatment, sums.rateBp, freeLegalBasis),
       netCents: sums.netCents,
       vatCents: sums.vatCents,
     };
@@ -156,6 +164,7 @@ export interface UblRecord {
   readonly reason: string | null;
   readonly orderReference: string | null;
   readonly paymentMethod: PaymentMethod;
+  readonly freeLegalBasis: string | null;
   readonly issuerSnapshot: unknown;
   readonly counterpartySnapshot: unknown;
   readonly lines: readonly {
@@ -185,7 +194,7 @@ export function ublDocumentOf(document: UblRecord, treatments: TreatmentsOfDocum
   const issuer = issued ? issuerSnapshotSchema.parse(document.issuerSnapshot) : null;
   const vatOf = (treatmentId: string, rateBp: number | null): UblDocument['vatTotals'][number]['vat'] => {
     const treatment = treatments.get(treatmentId) ?? null;
-    return { category: treatment?.vatCategory ?? null, rateBp, legalBasis: treatment?.legalBasis ?? null, exemptionReasonCode: treatment?.exemptionReasonCode ?? null };
+    return { category: treatment?.vatCategory ?? null, rateBp, legalBasis: groundOf(treatment, rateBp, document.freeLegalBasis), exemptionReasonCode: treatment?.exemptionReasonCode ?? null };
   };
   return {
     kind: document.kind,

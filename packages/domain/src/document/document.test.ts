@@ -2,28 +2,31 @@
 // prototype on 16.12.2026: „Фючър Екс ЕООД“ (registered for VAT) with its invoices 101–110 without 108, and its
 // counterparties Алфа Софт ООД (България), Nordwind Logistik GmbH (Германия), Acme Corp. (САЩ) and Иван Георгиев (a
 // person). The treatments are the rows of the table of the spec; the sums are worked out by hand.
-import type { CounterpartyType } from '@invoicely/shared';
+import type { BasisKind, CounterpartyType } from '@invoicely/shared';
 import { describe, expect, test } from 'vitest';
 import { decide, replacementRefusal, type DocumentRate, type DocumentSnapshot, type DocumentTreatment, type DraftLine, type SnapshotDocument, type TakenNumber } from './index.ts';
 
 const TODAY = '2026-12-16';
 
 const ALL: readonly CounterpartyType[] = ['bg_company', 'eu_company', 'non_eu_company', 'person'];
-const treatment = (code: string, title: string, rateBp: number | null, counterpartyTypes: readonly CounterpartyType[], requiresVatNumber = false): DocumentTreatment => ({
-  id: `id-${code}`,
-  code,
-  title,
-  rateBp,
-  counterpartyTypes,
-  requiresVatNumber,
-});
+const treatment = (
+  code: string,
+  title: string,
+  rateBp: number | null,
+  counterpartyTypes: readonly CounterpartyType[],
+  requiresVatNumber = false,
+  basisKind: BasisKind | null = null,
+  legalBasis: string | null = null,
+): DocumentTreatment => ({ id: `id-${code}`, code, title, rateBp, counterpartyTypes, requiresVatNumber, basisKind, legalBasis });
 const S20 = treatment('sale_standard_20', '20%', 2000, ALL);
 const S9 = treatment('sale_reduced_9', '9%', 900, ALL);
-const ICD = treatment('sale_icd_goods', 'Вътреобщностна доставка на стоки', 0, ['eu_company'], true);
-const EXPORT = treatment('sale_export_goods', 'Износ на стоки извън ЕС', 0, ['non_eu_company']);
-const EU_SERVICES = treatment('sale_eu_services', 'Услуга за фирма от ЕС', null, ['eu_company'], true);
-const NON_EU_SERVICES = treatment('sale_non_eu_services', 'Услуга извън ЕС', null, ['non_eu_company']);
-const REGISTERED = [S20, S9, ICD, EXPORT, EU_SERVICES, NON_EU_SERVICES];
+const ICD = treatment('sale_icd_goods', 'Вътреобщностна доставка на стоки', 0, ['eu_company'], true, 'zero', 'чл. 53, ал. 1 във вр. с чл. 7 ЗДДС');
+const EXPORT = treatment('sale_export_goods', 'Износ на стоки', 0, ALL, false, 'zero', 'чл. 28 ЗДДС');
+const EU_SERVICES = treatment('sale_eu_services', 'Услуга за фирма от ЕС', null, ['eu_company'], true, 'abroad', 'чл. 21, ал. 2 ЗДДС, обратно начисляване');
+const NON_EU_SERVICES = treatment('sale_non_eu_services', 'Услуга извън ЕС', null, ['non_eu_company'], false, 'abroad', 'чл. 21, ал. 2 ЗДДС');
+const HEALTH = treatment('sale_exempt_health', 'Освободена: здравни услуги', null, ALL, false, 'exempt', 'чл. 39 ЗДДС');
+const OTHER_EXEMPT = treatment('sale_other_exempt', 'Освободена: друго основание', null, ALL, false, 'exempt');
+const REGISTERED = [S20, S9, ICD, EXPORT, EU_SERVICES, NON_EU_SERVICES, HEALTH, OTHER_EXEMPT];
 
 interface Party {
   readonly id: string;
@@ -89,8 +92,9 @@ const draft = (changes: Partial<SnapshotDocument> = {}): SnapshotDocument => ({
   currency: 'EUR',
   paymentMethod: 'bank_transfer',
   orderReference: null,
-  bankAccountId: null,
+  bankAccountId: 'account-eur',
   note: null,
+  freeLegalBasis: null,
   reason: null,
   rateBasis: 'tax_event_date',
   correctsDocumentId: null,
@@ -134,6 +138,7 @@ describe('a new draft', () => {
         orderReference: null,
         bankAccountId: 'account',
         note: null,
+        freeLegalBasis: null,
         reason: null,
         rateBasis: 'tax_event_date',
         correctsDocumentId: null,
@@ -164,6 +169,11 @@ describe('a new draft', () => {
     expect(answer.ok && answer.draft.number).toBe('0000000001');
   });
 
+  test('of a company without a bank account is paid in cash', () => {
+    const answer = decide(snapshot({ document: null }), { type: 'newDraft', kind: 'invoice', bankAccountId: null });
+    expect(answer.draft).toMatchObject({ paymentMethod: 'cash', bankAccountId: null });
+  });
+
   test('a due date over the end of the month and of the year: 14 days after 20.12.2026 is 3.1.2027', () => {
     const answer = decide(snapshot({ document: null, today: '2026-12-20' }), { type: 'newDraft', kind: 'invoice', bankAccountId: null });
     expect(answer.ok && answer.draft.dueDate).toBe('2027-01-03');
@@ -172,8 +182,8 @@ describe('a new draft', () => {
 
 // The draft of the snapshot as a change sends it, with some fields typed anew.
 const fieldsOf = (document: SnapshotDocument, changes: Partial<Omit<SnapshotDocument, 'number'>> & { readonly number?: string | null } = {}) => {
-  const { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, rateBasis, lines } = { ...document, ...changes };
-  return { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, reason, rateBasis, lines };
+  const { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, freeLegalBasis, reason, rateBasis, lines } = { ...document, ...changes };
+  return { number, counterpartyId, issueDate, taxEventDate, dueDate, currency, paymentMethod, orderReference, bankAccountId, note, freeLegalBasis, reason, rateBasis, lines };
 };
 
 describe('a new proforma', () => {
@@ -188,6 +198,16 @@ describe('a new proforma', () => {
   test('is the first number in an empty sequence of proformas, whatever the invoices', () => {
     const answer = decide(snapshot({ document: null, counterparty: null, sequence: [] }), { type: 'newDraft', kind: 'proforma', bankAccountId: null });
     expect(answer.draft.number).toBe('0000000001');
+  });
+});
+
+describe('the basis the person writes', () => {
+  test('is kept while a line is „Друго основание…“ and dropped when no line is', () => {
+    const before = snapshot();
+    const free = decide(before, { type: 'change', fields: fieldsOf(draft({ lines: [line({ vatTreatmentId: OTHER_EXEMPT.id })], freeLegalBasis: 'чл. 43 ЗДДС' })), counterparty: ALFA });
+    expect(free.ok && free.draft.freeLegalBasis).toBe('чл. 43 ЗДДС');
+    const listed = decide(before, { type: 'change', fields: fieldsOf(draft({ lines: [line({ vatTreatmentId: HEALTH.id })], freeLegalBasis: 'чл. 43 ЗДДС' })), counterparty: ALFA });
+    expect(listed.ok && listed.draft.freeLegalBasis).toBeNull();
   });
 });
 
@@ -393,8 +413,43 @@ describe('what remains before „Издай“', () => {
   });
 
   test('a treatment that is not for the kind of the counterparty', () => {
-    const lines = [line({ vatTreatmentId: EXPORT.id })];
-    expect(remaining({ document: draft({ lines }) })).toEqual([{ field: 'line-0', text: 'Ред 1: „Износ на стоки извън ЕС“ не е за този вид контрагент.' }]);
+    const lines = [line({ vatTreatmentId: ICD.id })];
+    expect(remaining({ document: draft({ lines }) })).toEqual([{ field: 'line-0', text: 'Ред 1: „Вътреобщностна доставка на стоки“ не е за този вид контрагент.' }]);
+  });
+
+  test('an export of goods is for every counterparty: the goods leave the EU, wherever the client is (ЗДДС чл. 28, т. 1)', () => {
+    for (const counterparty of [ALFA, NORDWIND, ACME]) {
+      expect(remaining({ document: draft({ counterpartyId: counterparty.id, lines: [line({ vatTreatmentId: EXPORT.id })] }), counterparty }), counterparty.name).toEqual([]);
+    }
+  });
+
+  test('lines without VAT with two bases: the document has one basis for all of them', () => {
+    const lines = [line({ vatTreatmentId: HEALTH.id }), line({ vatTreatmentId: EXPORT.id }), line()];
+    expect(remaining({ document: draft({ lines }) })).toEqual([
+      {
+        field: 'basis',
+        text: 'Редовете без ДДС са с различни основания: „Освободена: здравни услуги“, „Износ на стоки“. Документът има едно основание за неначисляване на ДДС за всички тях: избери едно.',
+      },
+    ]);
+  });
+
+  test('lines at 20% and lines without VAT with one basis: nothing remains', () => {
+    expect(remaining({ document: draft({ lines: [line(), line({ vatTreatmentId: HEALTH.id }), line({ vatTreatmentId: HEALTH.id })] }) })).toEqual([]);
+  });
+
+  test('„Друго основание…“ without a text: the basis is printed on the document', () => {
+    const lines = [line({ vatTreatmentId: OTHER_EXEMPT.id })];
+    expect(remaining({ document: draft({ lines, freeLegalBasis: '  ' }) })).toEqual([
+      { field: 'basis', text: 'Напиши основанието за неначисляване на ДДС: законът иска то да е на документа (ЗДДС чл. 114, ал. 1, т. 12).' },
+    ]);
+    expect(remaining({ document: draft({ lines, freeLegalBasis: 'чл. 43 ЗДДС' }) })).toEqual([]);
+  });
+
+  test('„По банка“ without a bank account: the client does not know where to pay; in cash nothing remains', () => {
+    expect(remaining({ document: draft({ bankAccountId: null }) })).toEqual([
+      { field: 'bankAccountId', text: 'Плащане „По банка“ без банкова сметка: добави сметка в „Фирмата → Банкови сметки“ или избери „В брой“.' },
+    ]);
+    expect(remaining({ document: draft({ bankAccountId: null, paymentMethod: 'cash' }) })).toEqual([]);
   });
 
   test('a treatment the document may not carry on its date', () => {
@@ -511,9 +566,12 @@ describe('„Издай“', () => {
   });
 
   test('a line sold as a service abroad is a service whatever its unit, and an exported one goods', () => {
-    const lines = [line({ description: 'Design', unitCode: 'H87', vatTreatmentId: NON_EU_SERVICES.id }), line({ description: 'Crate', unitCode: 'DAY', vatTreatmentId: EXPORT.id })];
-    const answer = decide(snapshot({ document: draft({ counterpartyId: ACME.id, lines }), counterparty: ACME }), { type: 'issue' });
-    expect(answer.ok && answer.products.map((p) => p.kind)).toEqual(['service', 'goods']);
+    const kindOf = (sold: DraftLine) => {
+      const answer = decide(snapshot({ document: draft({ counterpartyId: ACME.id, lines: [sold] }), counterparty: ACME }), { type: 'issue' });
+      return answer.ok && answer.products.map((p) => p.kind);
+    };
+    expect(kindOf(line({ description: 'Design', unitCode: 'H87', vatTreatmentId: NON_EU_SERVICES.id }))).toEqual(['service']);
+    expect(kindOf(line({ description: 'Crate', unitCode: 'DAY', vatTreatmentId: EXPORT.id }))).toEqual(['goods']);
   });
 
   test('more than 5 days after the tax event warns and does not stop; the VAT month is the one of the tax event', () => {
@@ -625,6 +683,7 @@ describe('„КИ“ and „ДИ“: a note to an invoice', () => {
         orderReference: null,
         bankAccountId: 'account',
         note: null,
+        freeLegalBasis: null,
         reason: null,
         rateBasis: 'invoice',
         correctsDocumentId: 'invoice-101',

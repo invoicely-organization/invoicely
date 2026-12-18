@@ -419,6 +419,7 @@ export * from './listSalesDocumentsParams.ts';
 export * from './listSalesDocumentsState.ts';
 export * from './listVatTreatments200.ts';
 export * from './listVatTreatments200ItemsItem.ts';
+export * from './listVatTreatments200ItemsItemBasisKind.ts';
 export * from './listVatTreatments200ItemsItemCounterpartyTypesItem.ts';
 export * from './listVatTreatments200ItemsItemStartsForItem.ts';
 export * from './listVatTreatments200ItemsItemVatCategory.ts';

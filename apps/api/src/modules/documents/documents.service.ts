@@ -216,7 +216,7 @@ export class DocumentsService {
       if (registration === null) throw new Error('documents: the company of the transaction is not there');
       const ofExpense = query.direction === 'expense';
       const versions = ofExpense
-        ? await listExpenseTreatments(tx, query.date)
+        ? (await listExpenseTreatments(tx, query.date)).map((v) => ({ ...v, basisKind: null }))
         : await listSalesTreatments(tx, { documentKind: query.documentKind, date: query.date, vatRegistered: isVatRegisteredOn(registration, query.date) });
       return {
         items: versions.map((v) => ({
@@ -225,6 +225,8 @@ export class DocumentsService {
           title: v.title,
           vatRateBp: v.rateBp,
           legalBasis: v.legalBasis,
+          basisKind: v.basisKind,
+          freeBasis: v.basisKind !== null && v.legalBasis === null,
           requiresVatNumber: v.requiresVatNumber,
           viesKind: v.viesKind,
           vatCategory: v.vatCategory,

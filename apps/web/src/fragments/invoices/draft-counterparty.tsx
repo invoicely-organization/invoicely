@@ -5,6 +5,7 @@ import { Button } from '../../components/button';
 import { Combobox } from '../../components/combobox';
 import { FormField } from '../../components/form-field';
 import { Input } from '../../components/input';
+import { SectionLabel } from '../../components/section-label';
 import { ApiError } from '../../helpers/api-error';
 import { NON_EU_COUNTRIES, countryName } from '../../helpers/countries';
 import { useDebounced } from '../../helpers/use-debounced';
@@ -125,6 +126,7 @@ export function DraftCounterparty({ companyId, counterpartyId, party, onChoose, 
     if (fixed) {
       return (
         <div className="rounded-xl bg-secondary p-3 text-sm">
+          <SectionLabel>{t('invoices.party.to')}</SectionLabel>
           <p className="font-semibold wrap-break-word">{name}</p>
           {party?.address != null && <p className="text-muted-foreground wrap-break-word">{party.address}</p>}
           {numbers.length > 0 && <p className="text-muted-foreground wrap-break-word">{numbers.join(t('sales.panel.separator'))}</p>}
@@ -140,6 +142,9 @@ export function DraftCounterparty({ companyId, counterpartyId, party, onChoose, 
         onClick={() => setPicking(true)}
       >
         <span className="min-w-0">
+          <SectionLabel asChild>
+            <span className="block">{t('invoices.party.to')}</span>
+          </SectionLabel>
           <span className="block font-semibold wrap-break-word">{name}</span>
           {party?.address != null && <span className="block text-muted-foreground wrap-break-word">{party.address}</span>}
           {numbers.length > 0 && <span className="block text-muted-foreground wrap-break-word">{numbers.join(t('sales.panel.separator'))}</span>}
@@ -148,7 +153,12 @@ export function DraftCounterparty({ companyId, counterpartyId, party, onChoose, 
       </button>
     );
   }
-  return <Picker companyId={companyId} autoFocus={picking} onChoose={choose} onCancel={counterpartyId === null ? null : () => setPicking(false)} />;
+  return (
+    <div className="flex flex-col gap-1">
+      <SectionLabel>{t('invoices.party.to')}</SectionLabel>
+      <Picker companyId={companyId} autoFocus={picking} onChoose={choose} onCancel={counterpartyId === null ? null : () => setPicking(false)} />
+    </div>
+  );
 }
 
 interface PickerProps {

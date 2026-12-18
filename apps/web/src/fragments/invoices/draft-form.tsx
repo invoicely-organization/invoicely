@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { InfoIcon, Plus, Trash2, TriangleAlertIcon } from 'lucide-react';
-import { DOCUMENT_REASON_MAX_LENGTH, ORDER_REFERENCE_MAX_LENGTH, PAYMENT_METHODS } from '@invoicely/shared';
+import { CheckIcon, InfoIcon, PencilLine, Plus, SearchIcon, Trash2, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { DOCUMENT_REASON_MAX_LENGTH, FREE_LEGAL_BASIS_MAX_LENGTH, ORDER_REFERENCE_MAX_LENGTH } from '@invoicely/shared';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { Checkbox } from '../../components/checkbox';
@@ -10,12 +10,17 @@ import { DecimalInput } from '../../components/decimal-input';
 import { FormField } from '../../components/form-field';
 import { IconButton } from '../../components/icon-button';
 import { Input } from '../../components/input';
+import { SectionLabel } from '../../components/section-label';
+import { Segmented } from '../../components/segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/select';
+import { Textarea } from '../../components/textarea';
 import { toast } from '../../components/toast';
+import { cn } from '../../components/utils';
 import { ApiError } from '../../helpers/api-error';
 import { formatDate, todaySofia } from '../../helpers/date';
 import { formatMoney } from '../../helpers/money';
 import { t } from '../../i18n/t';
+import { useBankAccounts, type BankAccount } from '../../services/bank-accounts';
 import { productPriceIn, refreshProducts } from '../../services/products';
 import { queryClient } from '../../services/query-client';
 import { deleteDraft, issueDraft, salesDocumentKeys, type PaymentMethod, type SalesDocument } from '../../services/sales-documents';
@@ -23,9 +28,15 @@ import { useVatTreatments, type VatTreatment } from '../../services/vat-treatmen
 import { ProductPicker } from '../products/product-picker';
 import { UnitSelect } from '../products/unit-select';
 import { DraftCounterparty } from './draft-counterparty';
-import { Totals, VatTreatmentSelect } from './invoice-fields';
+import { Totals } from './invoice-fields';
 import {
+  BASIS_KINDS,
+  casesMatching,
   issuedToast,
+  lineVatOf,
+  linesVatOf,
+  linesWithBasis,
+  linesWithVat,
   lineWithPrice,
   lineWithProduct,
   lineWithProductPrice,
@@ -34,9 +45,11 @@ import {
   productPriceNoteText,
   rateChoicesOf,
   treatmentsFor,
-  withCarried,
+  vatChoicesOf,
+  type BasisKind,
   type DraftLineValues,
   type RateChoice,
+  type VatChoices,
 } from './invoice-values';
 import { useDraft, type Draft } from './use-draft';
 
@@ -48,8 +61,10 @@ interface DraftFormProps {
   readonly onDeleted: () => void;
 }
 
-// The form of a draft, in the place of the register and the panel: who it is for, its lines, the dates and the
-// payment in one row that opens, the sums, what remains before „Издай“, „Издай“ and „Изтрий“. It keeps itself as it is
+// The form of a draft, in the place of the register and the panel, top to bottom (spec „Черновата с „От / До“…“,
+// INV-297): the dates and the currency in one row that opens, „От“ (the company) and „До“ (the counterparty), the
+// lines, the sums with the VAT under „Данъчна основа“, the payment last, what remains before „Издай“, „Издай“ and
+// „Изтрий“; the number and the kind are in the head of the panel above it. It keeps itself as it is
 // typed (use-draft.ts); the sums, the value of a line, the warnings and what remains are the answer of the api to the
 // last change. „Издай“ is off while something remains; after it the document is not a draft, and the panel shows it.
 export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
@@ -66,6 +81,8 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
   const offered = treatmentsFor(all, saved.counterpartyType);
   const startsWith = offered.find((treatment) => saved.counterpartyType !== null && treatment.startsFor.includes(saved.counterpartyType)) ?? offered[0];
   const newLineVat = values.lines[values.lines.length - 1]?.vatTreatmentId ?? startsWith?.id;
+  const vat = useDraftVat(draft, all, offered, startsWith);
+  const accounts = useBankAccounts(companyId);
   // A note to an invoice in another currency: the rate of its invoice, or the one for the date of the note.
   const rateChoices = rateChoicesOf(saved);
 
@@ -108,10 +125,12 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
 
   const summary = [
     t('invoices.summary.date', { date: values.issueDate === null ? t('invoices.details.noDate') : formatDate(values.issueDate) }),
-    t(`invoices.payment.${values.paymentMethod}`),
+    t('invoices.summary.taxEvent', { date: values.taxEventDate === null ? t('invoices.details.noDate') : formatDate(values.taxEventDate) }),
     values.dueDate === null ? t('invoices.details.noDue') : t('invoices.summary.due', { date: formatDate(values.dueDate) }),
     values.currency,
   ].join(t('sales.panel.separator'));
+  // What remains: the api's, and a basis not chosen yet for a line or a document without VAT, which the lines cannot say.
+  const remains = [...saved.problems.map((problem) => problem.text), ...(vat.pending ? [t('invoices.basis.pending')] : [])];
 
   return (
     <div className="flex flex-col gap-4">
@@ -121,7 +140,35 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
           <AlertDescription>{t('invoices.changedMeanwhile')}</AlertDescription>
         </Alert>
       )}
-      <DraftCounterparty companyId={companyId} counterpartyId={values.counterpartyId} party={saved.counterpartyId === values.counterpartyId ? saved.counterparty : null} onChoose={draft.setCounterparty} fixed={isNote} />
+      <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3">
+        <button
+          type="button"
+          aria-expanded={detailsOpen}
+          className="flex w-full items-baseline justify-between gap-3 rounded-xs text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => setDetailsOpen(!detailsOpen)}
+        >
+          <span className="min-w-0 text-muted-foreground wrap-break-word">{summary}</span>
+          <span className="shrink-0 font-medium underline decoration-border decoration-2 underline-offset-4">{t(detailsOpen ? 'invoices.hide' : 'invoices.change')}</span>
+        </button>
+        {detailsOpen && <Details draft={draft} />}
+      </div>
+
+      {/* „От“ and „До“ side by side where the panel is wide, one under the other on a phone. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-2 *:min-w-0 @lg:grid-cols-2">
+          <Issuer issuer={saved.issuer} />
+          <DraftCounterparty
+            companyId={companyId}
+            counterpartyId={values.counterpartyId}
+            party={saved.counterpartyId === values.counterpartyId ? saved.counterparty : null}
+            onChoose={(id) => {
+              vat.reset();
+              draft.setCounterparty(id);
+            }}
+            fixed={isNote}
+          />
+        </div>
+      </div>
       {/* The VAT of written lines moved with the counterparty, and the sums with it: it stays until the person has seen it. */}
       {draft.vatNotices.length > 0 && (
         <Alert variant="warning">
@@ -151,7 +198,7 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
             companyId={companyId}
             index={index}
             line={line}
-            treatments={withCarried(offered, all, line.vatTreatmentId)}
+            vat={vat}
             netCents={saved.lines[index]?.netCents}
             vatMoved={draft.vatNotices.find((notice) => notice.key === line.key)?.mark}
             currency={saved.currency}
@@ -166,19 +213,6 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
           <Plus aria-hidden="true" />
           {t('invoices.line.add')}
         </Button>
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3">
-        <button
-          type="button"
-          aria-expanded={detailsOpen}
-          className="flex w-full items-baseline justify-between gap-3 rounded-xs text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => setDetailsOpen(!detailsOpen)}
-        >
-          <span className="min-w-0 text-muted-foreground wrap-break-word">{summary}</span>
-          <span className="shrink-0 font-medium underline decoration-border decoration-2 underline-offset-4">{t(detailsOpen ? 'invoices.hide' : 'invoices.change')}</span>
-        </button>
-        {detailsOpen && <Details draft={draft} />}
       </div>
 
       {/* The warning of a gap is beside the number, where the person takes the gap or leaves it. */}
@@ -196,15 +230,34 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
           <RateSelect choices={rateChoices} value={values.rateBasis} onChange={(rateBasis) => draft.change({ rateBasis })} />
         </FormField>
       )}
-      <Totals document={saved} />
+      <Totals
+        document={saved}
+        vat={
+          <VatBlock
+            vat={vat}
+            freeLegalBasis={values.freeLegalBasis}
+            onFreeLegalBasis={(freeLegalBasis) => draft.change({ freeLegalBasis })}
+            problem={saved.problems.find((problem) => problem.field === 'basis')?.text}
+          />
+        }
+      />
 
-      {saved.problems.length > 0 && (
+      <PaymentBlock
+        accounts={accounts.data?.items}
+        failed={accounts.isError}
+        method={values.paymentMethod}
+        accountId={values.bankAccountId}
+        currency={values.currency}
+        onChange={(paymentMethod, bankAccountId) => draft.change({ paymentMethod, bankAccountId })}
+      />
+
+      {remains.length > 0 && (
         <div className="text-sm text-warning">
           <p className="font-semibold">{t('invoices.remains')}</p>
           <ul aria-label={t('invoices.remains')} className="list-disc pl-5">
-            {saved.problems.map((problem, index) => (
+            {remains.map((text, index) => (
               <li key={index} className="wrap-break-word">
-                {problem.text}
+                {text}
               </li>
             ))}
           </ul>
@@ -217,7 +270,7 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
       )}
 
       <div className="flex items-center gap-2">
-        <Button type="button" className="flex-1" disabled={saved.problems.length > 0 || busy !== null} aria-busy={busy === 'issue'} onClick={() => void issue()}>
+        <Button type="button" className="flex-1" disabled={remains.length > 0 || busy !== null} aria-busy={busy === 'issue'} onClick={() => void issue()}>
           {t('invoices.issue')}
         </Button>
         <Button type="button" variant="ghost" disabled={busy !== null} aria-busy={busy === 'delete'} onClick={() => void remove()}>
@@ -235,7 +288,8 @@ interface LineProps {
   readonly companyId: string;
   readonly index: number;
   readonly line: DraftLineValues;
-  readonly treatments: readonly VatTreatment[];
+  /** The VAT of the document: with „ДДС на всеки ред“ the line shows its own. */
+  readonly vat: DraftVat;
   /** The value of the line as the api worked it out at the last change. */
   readonly netCents: number | undefined;
   /** The api moved the VAT of the line after a new counterparty and the person has not seen it yet: „Сменено от „…““. */
@@ -254,8 +308,9 @@ interface LineProps {
 
 // A line: what is sold (a product of the company fills the name, the unit and the price in the currency of the
 // document; a text typed becomes a product at „Издай“ unless the box is cleared), the quantity, the unit and the
-// price, the VAT and the value.
-function Line({ companyId, index, line, treatments, netCents, vatMoved, currency, draftCurrency, rateDate, onChange, onUpdate, onRemove }: LineProps) {
+// price, the value, and with „ДДС на всеки ред“ its 20 %, 9 % or 0 %. On a wide panel all of it is one row; on a phone
+// the VAT and the value go under the price.
+function Line({ companyId, index, line, vat, netCents, vatMoved, currency, draftCurrency, rateDate, onChange, onUpdate, onRemove }: LineProps) {
   const n = index + 1;
   const priceNote = productPriceNoteText(line.productPriceNote, draftCurrency);
   function pick(product: Parameters<typeof lineWithProduct>[1]): void {
@@ -269,7 +324,7 @@ function Line({ companyId, index, line, treatments, netCents, vatMoved, currency
   }
   const path = (field: string): string => `lines.${String(index)}.${field}`;
   return (
-    <div role="group" aria-label={t('invoices.line.label', { n })} className="flex flex-col gap-2 border-t pt-4 first:border-0 first:pt-0">
+    <div role="group" aria-label={t('invoices.line.label', { n })} className="@container flex flex-col gap-2 border-t pt-4 first:border-0 first:pt-0">
       <div className="flex items-end gap-1">
         <div className="min-w-0 flex-1">
           <ProductPicker
@@ -284,21 +339,28 @@ function Line({ companyId, index, line, treatments, netCents, vatMoved, currency
         <IconButton label={t('invoices.line.removeLabel', { n })} icon={Trash2} onClick={onRemove} />
       </div>
       {/* Twelfths, so the three fit a phone: the quantity 3, the unit 4 („кВтч“ with its arrow), the price 5. */}
-      <div className="grid grid-cols-12 gap-2 *:min-w-0">
-        <div className="col-span-3">
+      <div className="grid grid-cols-12 items-end gap-2 *:min-w-0">
+        <div className="col-span-3 @xl:col-span-2">
           <FormField name={path('quantity')} label={t('invoices.line.quantityShort')}>
             <DecimalInput value={line.quantity} onChange={(quantity) => onChange({ ...line, quantity })} />
           </FormField>
         </div>
-        <div className="col-span-4">
+        <div className="col-span-4 @xl:col-span-2">
           <FormField name={path('unitCode')} label={t('invoices.line.unit')}>
             <UnitSelect value={line.unitCode} onChange={(unitCode) => onChange({ ...line, unitCode })} />
           </FormField>
         </div>
-        <div className="col-span-5">
+        <div className="col-span-5 @xl:col-span-3">
           <FormField name={path('unitPrice')} label={t('invoices.line.unitPrice')}>
             <DecimalInput value={line.unitPrice} onChange={(unitPrice) => onChange(lineWithPrice(line, unitPrice))} placeholder={t('invoices.line.unitPricePlaceholder')} />
           </FormField>
+        </div>
+        <div className="col-span-12 flex items-end justify-between gap-3 @xl:col-span-5">
+          {vat.perLine ? <LineVatChoice vat={vat} line={line} n={n} /> : <span />}
+          <p className="flex h-10 shrink-0 items-center font-semibold whitespace-nowrap tabular-nums">
+            <span className="sr-only">{t('invoices.line.value')} </span>
+            {netCents === undefined ? t('invoices.noValue') : formatMoney(netCents, currency)}
+          </p>
         </div>
       </div>
       {priceNote !== null && (
@@ -307,17 +369,6 @@ function Line({ companyId, index, line, treatments, netCents, vatMoved, currency
           <span className="min-w-0 wrap-break-word">{priceNote}</span>
         </p>
       )}
-      <div className="flex items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <FormField name={path('vatTreatmentId')} label={t('invoices.line.vat')}>
-            <VatTreatmentSelect treatments={treatments} value={line.vatTreatmentId} onChange={(vatTreatmentId) => onChange({ ...line, vatTreatmentId })} />
-          </FormField>
-        </div>
-        <p className="flex h-10 shrink-0 items-center font-semibold whitespace-nowrap tabular-nums">
-          <span className="sr-only">{t('invoices.line.value')} </span>
-          {netCents === undefined ? t('invoices.noValue') : formatMoney(netCents, currency)}
-        </p>
-      </div>
       {vatMoved !== undefined && (
         <p className="flex items-start gap-1.5 text-sm text-warning">
           <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -336,7 +387,7 @@ function Line({ companyId, index, line, treatments, netCents, vatMoved, currency
   );
 }
 
-// What the row „Дата … · По банка · падеж … · EUR“ opens: the two dates, how it is paid and by when, the currency
+// What the row „Дата … · данъчно събитие … · падеж … · EUR“ opens: the two dates, by when it is paid, the currency
 // (the euro or one the ECB publishes a rate for), the number and the number of the order of the customer.
 function Details({ draft }: { readonly draft: Draft }) {
   const { values, saved } = draft;
@@ -352,9 +403,6 @@ function Details({ draft }: { readonly draft: Draft }) {
         </FormField>
         <FormField name="taxEventDate" label={t('invoices.field.taxEventDateShort')} error={problem('taxEventDate')}>
           <DateInput value={values.taxEventDate} onChange={(taxEventDate) => draft.change({ taxEventDate })} />
-        </FormField>
-        <FormField name="paymentMethod" label={t('invoices.field.paymentMethod')}>
-          <PaymentMethodSelect value={values.paymentMethod} onChange={(paymentMethod) => draft.change({ paymentMethod })} />
         </FormField>
         <FormField name="dueDate" label={t('invoices.field.dueDate')} error={problem('dueDate')}>
           <DateInput value={values.dueDate} onChange={(dueDate) => draft.change({ dueDate })} />
@@ -441,34 +489,414 @@ function RateSelect({ choices, value, onChange, ...field }: RateSelectProps) {
   );
 }
 
-interface PaymentMethodSelectProps {
-  readonly value: PaymentMethod;
-  readonly onChange: (value: PaymentMethod) => void;
-  /** Given by FormField: the label points to the trigger, the error is tied to it. */
-  readonly id?: string | undefined;
-  readonly 'aria-invalid'?: boolean | undefined;
-  readonly 'aria-describedby'?: string | undefined;
+// „От“: the company, in short, as the document will name it.
+function Issuer({ issuer }: { readonly issuer: SalesDocument['issuer'] }) {
+  const numbers = [issuer.eik === null ? null : t('invoices.party.eik', { eik: issuer.eik }), issuer.vatNumber === null ? t('invoices.party.notRegistered') : t('invoices.party.vat', { vatNumber: issuer.vatNumber })].filter(
+    (part) => part !== null,
+  );
+  return (
+    <div className="rounded-xl border p-3 text-sm">
+      <SectionLabel>{t('invoices.party.from')}</SectionLabel>
+      <p className="font-semibold wrap-break-word">{issuer.name}</p>
+      {issuer.address !== null && <p className="text-muted-foreground wrap-break-word">{issuer.address}</p>}
+      <p className="text-muted-foreground wrap-break-word">{numbers.join(t('sales.panel.separator'))}</p>
+    </div>
+  );
 }
 
-function PaymentMethodSelect({ value, onChange, ...field }: PaymentMethodSelectProps) {
+/** The account a document paid by bank starts with: the default one in its currency, else one in its currency, else the default. */
+function accountFor(accounts: readonly BankAccount[], currency: string): BankAccount | undefined {
+  const rank = (account: BankAccount): number => (account.currency === currency ? 2 : 0) + (account.isDefault ? 1 : 0);
+  return [...accounts].sort((a, b) => rank(b) - rank(a))[0];
+}
+
+/** „00000000“ in groups of four, as a bank prints an IBAN. */
+function groupedIban(iban: string): string {
+  return iban.replace(/(.{4})/g, '$1 ').trim();
+}
+
+interface PaymentBlockProps {
+  /** The accounts of the company; undefined while they load. */
+  readonly accounts: readonly BankAccount[] | undefined;
+  readonly failed: boolean;
+  readonly method: PaymentMethod;
+  readonly accountId: string | null;
+  readonly currency: string;
+  readonly onChange: (method: PaymentMethod, accountId: string | null) => void;
+}
+
+// The last block: „По банка“ or „В брой“, and by bank the account, chosen here among the accounts of the company. A
+// draft starts by bank with the account when the company has one, in cash when it has none (packages/domain).
+function PaymentBlock({ accounts, failed, method, accountId, currency, onChange }: PaymentBlockProps) {
+  // „С карта“ only for a draft that has it already: it is not offered.
+  const methods: readonly PaymentMethod[] = method === 'card' ? ['bank_transfer', 'cash', 'card'] : ['bank_transfer', 'cash'];
+  const account = accounts?.find((one) => one.id === accountId);
+  function choose(next: PaymentMethod): void {
+    if (next === method) return;
+    onChange(next, next === 'bank_transfer' ? (account ?? accountFor(accounts ?? [], currency))?.id ?? null : null);
+  }
   return (
-    <Select
-      value={value}
-      onValueChange={(next) => {
-        const method = PAYMENT_METHODS.find((m) => m === next);
-        if (method !== undefined) onChange(method);
-      }}
-    >
-      <SelectTrigger {...field}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {PAYMENT_METHODS.map((method) => (
-          <SelectItem key={method} value={method}>
-            {t(`invoices.payment.${method}`)}
-          </SelectItem>
+    <section aria-label={t('invoices.paymentBlock.heading')} className="flex flex-col gap-3 rounded-xl border p-3 text-sm">
+      <SectionLabel>{t('invoices.paymentBlock.heading')}</SectionLabel>
+      <div role="radiogroup" aria-label={t('invoices.field.paymentMethod')} className="flex flex-wrap gap-x-6 gap-y-2">
+        {methods.map((one) => (
+          <label key={one} className="flex cursor-pointer items-center gap-2.5 text-base">
+            <input
+              type="radio"
+              name="paymentMethod"
+              className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              checked={method === one}
+              onChange={() => choose(one)}
+            />
+            {t(`invoices.payment.${one}`)}
+          </label>
         ))}
-      </SelectContent>
-    </Select>
+      </div>
+      {method === 'bank_transfer' && failed && <p className="text-destructive">{t('invoices.paymentBlock.accountsFailed')}</p>}
+      {method === 'bank_transfer' && accounts !== undefined && accounts.length === 0 && (
+        <p className="flex items-start gap-1.5 text-warning">
+          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 wrap-break-word">{t('invoices.paymentBlock.noAccount')}</span>
+        </p>
+      )}
+      {method === 'bank_transfer' && accounts !== undefined && accounts.length > 0 && (
+        <div role="radiogroup" aria-label={t('invoices.paymentBlock.account')} className="flex flex-col gap-2">
+          {accounts.map((one) => {
+            const chosen = one.id === accountId;
+            return (
+              <button
+                key={one.id}
+                type="button"
+                role="radio"
+                aria-checked={chosen}
+                onClick={() => onChange('bank_transfer', one.id)}
+                className={cn(
+                  'flex w-full items-start gap-3 rounded-xl border p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  chosen ? 'border-foreground bg-secondary' : 'hover:bg-secondary',
+                )}
+              >
+                <span aria-hidden="true" className={cn('mt-1 size-3.5 shrink-0 rounded-full border-2', chosen ? 'border-foreground bg-foreground' : 'border-input')} />
+                <span className="min-w-0">
+                  <span className="block font-semibold wrap-break-word">{t('invoices.paymentBlock.accountName', { bank: one.bankName, currency: one.currency })}</span>
+                  <span className="block text-muted-foreground wrap-break-word tabular-nums">{groupedIban(one.iban)}</span>
+                </span>
+              </button>
+            );
+          })}
+          {account !== undefined && account.currency !== currency && (
+            <p className="text-muted-foreground wrap-break-word">{t('invoices.paymentBlock.otherCurrency', { account: account.currency, document: currency })}</p>
+          )}
+        </div>
+      )}
+      {method === 'cash' && <p className="text-muted-foreground">{t('invoices.paymentBlock.cash')}</p>}
+      {method === 'card' && <p className="text-muted-foreground">{t('invoices.paymentBlock.card')}</p>}
+    </section>
+  );
+}
+
+// The VAT of a draft, under „Данъчна основа“ (spec „Черновата с „От / До“…“, INV-297, by the approved prototype
+// prototype/chernova-dds): „Начислява се ДДС“ with 20 % or 9 % for all the lines; „ДДС на всеки ред“ with 20 %, 9 % or
+// 0 % on each line; and „Основание за неначисляване на ДДС“, one for every line without VAT, chosen from the list of
+// the law grouped by kind, with a search, or written freely after its kind is chosen. The lines carry the treatments;
+// the api says what remains.
+
+/** What the line shows in „ДДС на всеки ред“: the id of its rate, „0“ for a line without VAT, empty for neither. */
+const ZERO = '0';
+
+interface DraftVat {
+  readonly choices: VatChoices;
+  /** „Начислява се ДДС“. */
+  readonly charge: boolean;
+  /** „ДДС на всеки ред“. */
+  readonly perLine: boolean;
+  /** The rate of every line, when one rate is for all of them. */
+  readonly rateId: string | null;
+  /** The basis of the lines without VAT: the one they carry, or the one chosen last. */
+  readonly basis: VatTreatment | null;
+  /** The list of the bases is open. */
+  readonly picking: boolean;
+  /** The basis is shown: a line is without VAT, or is about to be. */
+  readonly needsBasis: boolean;
+  /** No VAT is wanted for the document or a line, and no basis is chosen yet: „Остава“ says so. */
+  readonly pending: boolean;
+  readonly lineChoice: (line: DraftLineValues) => string;
+  readonly setCharge: (on: boolean) => void;
+  readonly setRate: (id: string) => void;
+  readonly setPerLine: (on: boolean) => void;
+  readonly setLineVat: (key: string, value: string) => void;
+  readonly pickBasis: (id: string) => void;
+  readonly setPicking: (open: boolean) => void;
+  /** A new counterparty: the api moves the lines, what waited for a basis is over. */
+  readonly reset: () => void;
+}
+
+/** The VAT of the draft: read from its lines, and what the person has chosen that the lines cannot say yet. */
+function useDraftVat(draft: Draft, all: readonly VatTreatment[], offered: readonly VatTreatment[], startsWith: VatTreatment | undefined): DraftVat {
+  const { lines } = draft.values;
+  const choices = vatChoicesOf(offered);
+  const now = linesVatOf(lines, all);
+  // „Начислява се ДДС“ cleared before a basis is chosen; the lines marked 0 % before it.
+  const [noVat, setNoVat] = useState(false);
+  const [pendingZero, setPendingZero] = useState<ReadonlySet<string>>(new Set());
+  // „ДДС на всеки ред“ as ticked; null: as the lines are.
+  const [perLineWanted, setPerLineWanted] = useState<boolean | null>(null);
+  const [lastBasisId, setLastBasisId] = useState<string | null>(null);
+  const [lastRateId, setLastRateId] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+
+  const charge = !noVat && (lines.length === 0 ? lineVatOf(startsWith) === 'rate' : now.charge);
+  const perLine = charge && (perLineWanted ?? now.perLine);
+  const offeredBasis = (id: string | null): VatTreatment | undefined => (id === null ? undefined : offered.find((one) => one.id === id && one.basisKind !== null));
+  const basis = all.find((one) => one.id === now.basisId) ?? offeredBasis(lastBasisId) ?? null;
+  const zeroLines = lines.filter((line) => pendingZero.has(line.key) || lineVatOf(all.find((one) => one.id === line.vatTreatmentId)) === 'basis');
+  const pending = noVat || lines.some((line) => pendingZero.has(line.key));
+  const rateOf = (): string | undefined => now.rateId ?? offered.find((one) => one.id === lastRateId)?.id ?? choices.rates[0]?.id;
+
+  return {
+    choices,
+    charge,
+    perLine,
+    rateId: perLine ? null : now.rateId,
+    basis,
+    picking: picking || (pending && basis === null),
+    needsBasis: choices.registered && (!charge || zeroLines.length > 0),
+    pending,
+    lineChoice: (line) => {
+      if (pendingZero.has(line.key)) return ZERO;
+      const kind = lineVatOf(all.find((one) => one.id === line.vatTreatmentId));
+      return kind === 'rate' ? line.vatTreatmentId : kind === 'basis' ? ZERO : '';
+    },
+    setCharge: (on) => {
+      setPendingZero(new Set());
+      if (on) {
+        setNoVat(false);
+        setPerLineWanted(false);
+        const rate = rateOf();
+        if (rate !== undefined) draft.setLines(linesWithVat(lines, rate));
+        return;
+      }
+      setPerLineWanted(false);
+      const known = basis === null ? undefined : offeredBasis(basis.id);
+      if (known === undefined) {
+        setNoVat(true);
+        setPicking(true);
+      } else draft.setLines(linesWithVat(lines, known.id));
+    },
+    setRate: (id) => {
+      setLastRateId(id);
+      draft.setLines(linesWithVat(lines, id));
+    },
+    setPerLine: (on) => {
+      setPerLineWanted(on);
+      if (on) return;
+      setPendingZero(new Set());
+      const rate = rateOf();
+      if (rate !== undefined) draft.setLines(linesWithVat(lines, rate));
+    },
+    setLineVat: (key, value) => {
+      const others = new Set([...pendingZero].filter((one) => one !== key));
+      if (value !== ZERO) {
+        setLastRateId(value);
+        setPendingZero(others);
+        draft.setLines(lines.map((line) => (line.key === key ? { ...line, vatTreatmentId: value } : line)));
+        return;
+      }
+      const known = basis === null ? undefined : offeredBasis(basis.id);
+      if (known !== undefined) {
+        setPendingZero(others);
+        draft.setLines(lines.map((line) => (line.key === key ? { ...line, vatTreatmentId: known.id } : line)));
+      } else {
+        setPendingZero(new Set([...others, key]));
+        setPicking(true);
+      }
+    },
+    pickBasis: (id) => {
+      const also = noVat ? new Set(lines.map((line) => line.key)) : pendingZero;
+      setLastBasisId(id);
+      setNoVat(false);
+      setPendingZero(new Set());
+      setPicking(false);
+      draft.setLines(linesWithBasis(lines, all, id, also));
+    },
+    setPicking,
+    reset: () => {
+      setNoVat(false);
+      setPendingZero(new Set());
+      setPerLineWanted(null);
+      setPicking(false);
+    },
+  };
+}
+
+/** „20 %“ of a rate of 2000 basis points. */
+function rateLabel(rateBp: number | null): string {
+  return `${String((rateBp ?? 0) / 100)} %`;
+}
+
+/** „ДДС на всеки ред“ beside the value of a line: its 20 %, 9 % or 0 %. */
+function LineVatChoice({ vat, line, n }: { readonly vat: DraftVat; readonly line: DraftLineValues; readonly n: number }) {
+  const options = [...vat.choices.rates.map((rate) => ({ value: rate.id, label: rateLabel(rate.vatRateBp) })), { value: ZERO, label: t('invoices.line.zero') }];
+  return <Segmented label={t('invoices.line.vatOf', { n })} options={options} value={vat.lineChoice(line)} onValueChange={(value) => vat.setLineVat(line.key, value)} />;
+}
+
+interface VatBlockProps {
+  readonly vat: DraftVat;
+  readonly freeLegalBasis: string;
+  readonly onFreeLegalBasis: (text: string) => void;
+  /** What the api says of the basis: two bases on one document, a free basis without its text. */
+  readonly problem: string | undefined;
+}
+
+/** The ticks, the rate of all the lines and the basis, between „Данъчна основа“ and the rows of the sums. */
+function VatBlock({ vat, freeLegalBasis, onFreeLegalBasis, problem }: VatBlockProps) {
+  const { choices } = vat;
+  let hint: string;
+  if (!vat.charge) hint = t('invoices.vat.hintNone');
+  else if (vat.perLine) hint = t('invoices.vat.hintPerLine');
+  else hint = t('invoices.vat.hintAll', { rate: rateLabel(choices.rates.find((rate) => rate.id === vat.rateId)?.vatRateBp ?? choices.rates[0]?.vatRateBp ?? null) });
+  return (
+    <div className="flex flex-col gap-2 border-y py-3 text-sm">
+      <SectionLabel>{t('invoices.vat.heading')}</SectionLabel>
+      {choices.registered ? (
+        <>
+          <Checkbox className="text-sm" label={t('invoices.vat.charge')} checked={vat.charge} onChange={(event) => vat.setCharge(event.target.checked)} />
+          {vat.charge && !vat.perLine && choices.rates.length > 1 && (
+            <Segmented
+              label={t('invoices.vat.rate')}
+              options={choices.rates.map((rate) => ({ value: rate.id, label: rateLabel(rate.vatRateBp) }))}
+              value={vat.rateId ?? ''}
+              onValueChange={vat.setRate}
+            />
+          )}
+          <Checkbox className="text-sm" label={t('invoices.vat.perLine')} checked={vat.perLine} disabled={!vat.charge} onChange={(event) => vat.setPerLine(event.target.checked)} />
+          <p className="text-xs text-muted-foreground wrap-break-word">{hint}</p>
+          {vat.needsBasis && <BasisPicker vat={vat} freeLegalBasis={freeLegalBasis} onFreeLegalBasis={onFreeLegalBasis} />}
+          {problem !== undefined && <p className="text-xs text-warning wrap-break-word">{problem}</p>}
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground wrap-break-word">{t('invoices.vat.notRegistered')}</p>
+      )}
+    </div>
+  );
+}
+
+function CaseRow({ treatment, chosen, onPick }: { readonly treatment: VatTreatment; readonly chosen: boolean; readonly onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={chosen}
+      onClick={onPick}
+      className={cn('flex w-full items-start gap-2 rounded-xl px-2 py-2 text-left outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring', chosen && 'bg-secondary')}
+    >
+      <CheckIcon aria-hidden="true" className={cn('mt-0.5 size-4 shrink-0', !chosen && 'invisible')} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium wrap-break-word">{treatment.title}</span>
+        <span className="block text-xs text-muted-foreground wrap-break-word">{treatment.legalBasis}</span>
+      </span>
+    </button>
+  );
+}
+
+// „Основание за неначисляване на ДДС“: what is chosen, with „Смени“; it opens the list, grouped by kind, with a search,
+// and „Друго основание…“ at its end. Only the cases this counterparty may carry: the api offers them.
+function BasisPicker({ vat, freeLegalBasis, onFreeLegalBasis }: Omit<VatBlockProps, 'problem'>) {
+  const [query, setQuery] = useState('');
+  const { basis, choices } = vat;
+  const found = casesMatching(choices.cases, query);
+  const groups = BASIS_KINDS.map((kind) => ({ kind, items: found.filter((one) => one.basisKind === kind) })).filter((group) => group.items.length > 0);
+  const typed = query.trim();
+  const free = choices.free.find((one) => one.basisKind === 'exempt') ?? choices.free[0];
+  function pick(id: string, text?: string): void {
+    vat.pickBasis(id);
+    if (text !== undefined && text !== '') onFreeLegalBasis(text);
+    setQuery('');
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-medium">{t('invoices.basis.label')}</p>
+      {basis !== null && !vat.picking && (
+        <div className="flex items-start justify-between gap-2 rounded-xl border bg-card p-2.5">
+          <div className="min-w-0">
+            <p className="text-sm font-medium wrap-break-word">
+              {basis.freeBasis && basis.basisKind !== null ? t('invoices.basis.free', { kind: t(`invoices.basis.kindShort.${basis.basisKind}`) }) : basis.title}
+            </p>
+            <p className="text-xs text-muted-foreground wrap-break-word">{basis.freeBasis ? freeLegalBasis.trim() || t('invoices.basis.write') : basis.legalBasis}</p>
+          </div>
+          <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => vat.setPicking(true)}>
+            {t('invoices.basis.change')}
+          </Button>
+        </div>
+      )}
+      {vat.picking && (
+        <div className="flex flex-col gap-1 rounded-2xl border bg-popover p-2 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <SearchIcon aria-hidden="true" className="absolute top-3 left-3 size-4 text-muted-foreground" />
+              <Input type="search" aria-label={t('invoices.basis.search')} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('invoices.basis.search')} className="pl-9" />
+            </div>
+            {basis !== null && (
+              <button type="button" aria-label={t('invoices.basis.close')} className="rounded-full p-2 outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring" onClick={() => vat.setPicking(false)}>
+                <XIcon aria-hidden="true" className="size-4" />
+              </button>
+            )}
+          </div>
+          <div className="max-h-96 min-h-0 overflow-y-auto">
+            {groups.map((group) => (
+              <div key={group.kind} className="pt-2">
+                <SectionLabel className="px-2 pb-1">{t(`invoices.basis.kind.${group.kind}`)}</SectionLabel>
+                {group.items.map((one) => (
+                  <CaseRow key={one.id} treatment={one} chosen={basis?.id === one.id} onPick={() => pick(one.id)} />
+                ))}
+              </div>
+            ))}
+            {found.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground wrap-break-word">{t('invoices.basis.nothing', { query: typed })}</p>}
+            {free !== undefined && (
+              <button
+                type="button"
+                onClick={() => pick(basis?.freeBasis === true ? basis.id : free.id, typed)}
+                className="mt-2 flex w-full items-center gap-2 rounded-xl border-t px-2 py-3 text-left text-sm font-medium outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <PencilLine aria-hidden="true" className="size-4 shrink-0" />
+                <span className="min-w-0 wrap-break-word">{typed === '' ? t('invoices.basis.other') : t('invoices.basis.otherWith', { query: typed })}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {basis?.freeBasis === true && !vat.picking && <FreeBasis vat={vat} kind={basis.basisKind} freeLegalBasis={freeLegalBasis} onFreeLegalBasis={onFreeLegalBasis} />}
+    </div>
+  );
+}
+
+// The free basis: first its kind (it decides the cell of the declaration), then the text that goes on the document.
+function FreeBasis({ vat, kind, freeLegalBasis, onFreeLegalBasis }: Omit<VatBlockProps, 'problem'> & { readonly kind: BasisKind | null }) {
+  const kinds = vat.choices.free.flatMap((one) => (one.basisKind === null ? [] : [{ value: one.id, kind: one.basisKind }]));
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border bg-card p-3">
+      <div className="flex flex-col gap-1">
+        <p className="text-sm font-medium">{t('invoices.basis.kindQuestion')}</p>
+        <p className="text-xs text-muted-foreground">{t('invoices.basis.kindHint')}</p>
+        <div role="group" aria-label={t('invoices.basis.kindQuestion')} className="flex flex-wrap gap-1.5">
+          {kinds.map((one) => (
+            <button
+              key={one.value}
+              type="button"
+              aria-pressed={one.kind === kind}
+              onClick={() => vat.pickBasis(one.value)}
+              className={cn(
+                'rounded-full border px-3 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                one.kind === kind ? 'border-foreground bg-foreground text-background' : 'hover:bg-secondary',
+              )}
+            >
+              {t(`invoices.basis.kindShort.${one.kind}`)}
+            </button>
+          ))}
+        </div>
+        {kind !== null && <p className="text-xs text-muted-foreground wrap-break-word">{t(`invoices.basis.kindNote.${kind}`)}</p>}
+      </div>
+      <FormField name="freeLegalBasis" label={t('invoices.basis.text')} hint={t('invoices.basis.textHint')}>
+        <Textarea rows={2} maxLength={FREE_LEGAL_BASIS_MAX_LENGTH} value={freeLegalBasis} onChange={(event) => onFreeLegalBasis(event.target.value)} placeholder={t('invoices.basis.placeholder')} />
+      </FormField>
+    </div>
   );
 }
