@@ -203,7 +203,7 @@ describe.runIf(HAS_DATABASE)('the drawer of an expense', () => {
     const id = await uploaded(futureX, 'Хотел Рила');
     const empty = await expenses.get(YOAN, futureX, id, ORIGIN);
     expect([empty.status, empty.version, empty.pages.length, empty.receivedDate]).toEqual(['awaiting_confirmation', 2, 1, '2026-12-17']);
-    expect(flagged(empty).map(([severity, field]) => [severity, field])).toEqual([['error', 'supplierName'], ['error', 'kind'], ['error', 'number'], ['error', 'issueDate'], ['error', 'currency'], ['error', 'lines'], ['error', 'gross']]);
+    expect(flagged(empty).map(([severity, field]) => [severity, field])).toEqual([['error', 'supplierName'], ['error', 'supplierCountry'], ['error', 'kind'], ['error', 'number'], ['error', 'issueDate'], ['error', 'currency'], ['error', 'lines'], ['error', 'gross']]);
 
     const saved = await expenses.update(YOAN, futureX, id, hotel(empty.version), ORIGIN);
     expect(saved.version).toBe(empty.version + 1);

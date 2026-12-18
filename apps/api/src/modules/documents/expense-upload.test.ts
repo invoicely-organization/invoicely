@@ -213,10 +213,10 @@ describe.runIf(HAS_DATABASE)('an uploaded file becomes an expense', () => {
       expect(storage.kept.has(page.storage_path)).toBe(true);
     }
 
-    // The block now: the image of the first page, „Чака потвърждение“, and what is flagged: the five required fields
+    // The block now: the image of the first page, „Чака потвърждение“, and what is flagged: the required fields
     // are missing (errors), and the scan is not on (a warning).
     const [block] = (await pending(futureX)).items;
-    expect(block).toMatchObject({ id: uploaded.expenseId, status: 'awaiting_confirmation', errorCount: 7, warningCount: 1, grossCents: null });
+    expect(block).toMatchObject({ id: uploaded.expenseId, status: 'awaiting_confirmation', errorCount: 8, warningCount: 1, grossCents: null });
     expect(block?.firstPage).toEqual({ url: `https://storage.test/${pages.rows[0].storage_path}?signed`, expiresAt: '2026-12-17T21:35:00.000Z', width: 1624, height: 2296 });
     const notes = await owner.query('select scan_notes, version from app.documents where id = $1', [uploaded.expenseId]);
     expect(notes.rows).toEqual([{ scan_notes: [{ field: null, severity: 'warning', text: 'Сканирането не е включено. Попълни разхода на ръка.' }], version: 2 }]);
@@ -300,7 +300,7 @@ describe.runIf(HAS_DATABASE)('an uploaded file becomes an expense', () => {
     expect(after.rows).toEqual([
       { status: 'awaiting_confirmation', scan_notes: [{ field: null, severity: 'warning', text: 'Сканирането не успя. Сканирай наново или попълни на ръка.' }], original_name: 'smachkan.pdf' },
     ]);
-    expect((await pending(futureX)).items.find((item) => item.id === uploaded.expenseId)).toMatchObject({ firstPage: null, errorCount: 7, warningCount: 1 });
+    expect((await pending(futureX)).items.find((item) => item.id === uploaded.expenseId)).toMatchObject({ firstPage: null, errorCount: 8, warningCount: 1 });
   });
 
   test('another company sees neither the expense nor its file; a person without an access sees nothing', async () => {

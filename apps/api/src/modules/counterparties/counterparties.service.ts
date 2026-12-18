@@ -6,7 +6,6 @@ import {
   type CounterpartyChanges,
   type NewCounterparty,
   type ViesCheck,
-  HOME_COUNTRY,
   counterpartyAfterChanges,
   counterpartyIdTypeOf,
   counterpartyTypeOf,
@@ -81,7 +80,8 @@ export interface ExpenseSupplier {
   readonly name: string;
   readonly eik: string | null;
   readonly vatNumber: string | null;
-  readonly country: string | null;
+  // Always there: the rule of the expense confirms none without it.
+  readonly country: string;
   readonly iban: string | null;
   // The address as the person saw it in the form of the expense, in the parts a counterparty keeps it in.
   readonly street: string | null;
@@ -97,11 +97,11 @@ const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 
 // The supplier of an expense as a counterparty. A document prints what it prints, so a number is taken only where a
 // counterparty of that kind keeps it and in the form its column takes: the ЕИК of a Bulgarian company, the VAT number
-// of a company of the EU, and the number of a company outside the EU as its registration number. A supplier without a
-// country is taken for a Bulgarian one, as a new counterparty is. What does not fit stays only in the expense. The
+// of a company of the EU, and the number of a company outside the EU as its registration number. The country is the
+// one the person chose: it is never taken for Bulgaria. What does not fit stays only in the expense. The
 // address is the one of the form of the expense, part by part.
 function fieldsOfSupplier(s: ExpenseSupplier): repository.CounterpartyFields {
-  const country = s.country ?? HOME_COUNTRY;
+  const { country } = s;
   const type = counterpartyTypeOf({ isPerson: false, country });
   const eik = type === 'bg_company' && s.eik !== null && EIK.test(s.eik) ? s.eik : null;
   const vatNumber = type !== 'non_eu_company' && s.vatNumber !== null && VAT_NUMBER.test(s.vatNumber) ? s.vatNumber : null;

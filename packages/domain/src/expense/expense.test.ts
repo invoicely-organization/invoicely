@@ -103,6 +103,7 @@ describe('what is flagged on an expense', () => {
     }, { scanNotes: [SCAN_OFF_NOTE] });
     expect(brief(empty)).toEqual([
       ['error', 'supplierName', 'Липсва доставчикът'],
+      ['error', 'supplierCountry', 'Липсва държавата на доставчика. Избери я по адреса му в документа.'],
       ['error', 'kind', 'Видът на документа не е прочетен. Избери го по снимката.'],
       ['error', 'number', 'Липсва номерът на документа'],
       ['error', 'issueDate', 'Липсва датата на издаване'],
@@ -265,6 +266,20 @@ describe('the supplier', () => {
     expect(supplierLine(snapshotOf({}, { supplierCheck: { status: 'unavailable', ...asked } }))?.tone).toBe('warning');
     // Not checked yet for the numbers of the form: nothing to say.
     expect(supplierLine(snapshotOf({ supplierEik: '131071587' }, { supplierCheck: { status: 'found', ...asked } }))).toBeNull();
+  });
+
+  test('a supplier without a country: an error at the country, the confirmation is refused and no Bulgarian counterparty is made; chosen, the country goes to the counterparty', () => {
+    const MESSAGE = 'Липсва държавата на доставчика. Избери я по адреса му в документа.';
+    const none = snapshotOf({ supplierCountry: null });
+    expect(brief(none)).toEqual([['error', 'supplierCountry', MESSAGE]]);
+    expect(decideExpense(none, { type: 'confirm' })).toEqual({ ok: false, code: 'EXPENSE_HAS_ERRORS', message: `Разходът не се потвърждава, докато има грешка: ${MESSAGE}` });
+    // A country of spaces is no country.
+    expect(brief(snapshotOf({ supplierCountry: ' ' }))).toEqual([['error', 'supplierCountry', MESSAGE]]);
+    // Also a supplier the company has as a counterparty: the country of the document is chosen, not taken from it.
+    expect(brief(snapshotOf({ supplierCountry: null }, { counterparty: RILA }))).toEqual([['error', 'supplierCountry', MESSAGE]]);
+    const chosen = decideExpense(none, { type: 'change', fields: { ...none.fields, supplierCountry: 'RO', supplierEik: null, supplierVatNumber: 'RO14399840' } });
+    if (!chosen.ok) throw new Error(chosen.message);
+    expect(decideExpense({ ...none, fields: chosen.fields }, { type: 'confirm' })).toMatchObject({ ok: true, supplier: { country: 'RO' } });
   });
 
   test('what VIES is asked: the ЕИК of a Bulgarian supplier, the VAT number of one from the EU, nothing outside the EU', () => {
@@ -434,6 +449,29 @@ describe('an expense in leva', () => {
     });
     expect(problemsOf(leva)).toEqual([]);
     expect(decideExpense(leva, { type: 'confirm' })).toMatchObject({ ok: true, euro: { grossEurCents: 129766, rate: '1.95583', rateSource: 'fixed' } });
+  });
+});
+
+describe('an expense of 2025 in another currency', () => {
+  // Cloudbase of 15.12.2025: 100,05 USD by reverse charge. The ECB published 1,1753 dollars for a euro that day.
+  const DEC_2025: Partial<ExpenseFields> = {
+    supplierName: 'Cloudbase Inc.', supplierEik: null, supplierVatNumber: null, supplierCountry: 'US', number: 'INV-2025-0977', currency: 'USD',
+    issueDate: '2025-12-15', taxEventDate: '2025-12-15', lines: [{ treatmentId: 't-rc', netCents: 10005, vatCents: 0 }], grossCents: 10005,
+  };
+  const RATE_2025 = { currency: 'USD', date: '2025-12-15', rate: '1.175300', source: 'ecb' } as const;
+
+  test('the base was in leva by the rate of the ECB, to the stotinka, and the leva become euro by the fixed rate: 100,05 USD are 166,49 лв. and 85,12 €', () => {
+    // 100,05 × 1,95583 / 1,1753 = 166,4943… лв. → 166,49; 166,49 / 1,95583 = 85,1250… € → 85,12. Straight to euro it would be
+    // 100,05 / 1,1753 = 85,1272… → 85,13: a cent the law of 2025 does not give.
+    const old = snapshotOf(DEC_2025, { rate: RATE_2025, today: '2026-12-18' });
+    expect(expenseEuro(old)).toMatchObject({ netEurCents: 8512, vatEurCents: 0, grossEurCents: 8512, rate: '1.175300', rateDate: '2025-12-15', rateSource: 'ecb' });
+    expect(brief(old).filter(([severity]) => severity === 'error')).toEqual([]);
+    expect(decideExpense(old, { type: 'confirm' })).toMatchObject({ ok: true, euro: { grossEurCents: 8512 } });
+  });
+
+  test('from 1.1.2026 the currency goes to euro at once, also by a rate of 31.12.2025 for a tax event on a holiday', () => {
+    const newYear = snapshotOf({ ...DEC_2025, issueDate: '2026-01-01', taxEventDate: '2026-01-01' }, { rate: { ...RATE_2025, date: '2025-12-31' } });
+    expect(expenseEuro(newYear)).toMatchObject({ netEurCents: 8513, rateDate: '2025-12-31' });
   });
 });
 
