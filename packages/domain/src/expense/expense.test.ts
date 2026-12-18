@@ -452,6 +452,29 @@ describe('an expense in leva', () => {
   });
 });
 
+describe('an expense of 2025 in another currency', () => {
+  // Cloudbase of 15.12.2025: 100,05 USD by reverse charge. The ECB published 1,1753 dollars for a euro that day.
+  const DEC_2025: Partial<ExpenseFields> = {
+    supplierName: 'Cloudbase Inc.', supplierEik: null, supplierVatNumber: null, supplierCountry: 'US', number: 'INV-2025-0977', currency: 'USD',
+    issueDate: '2025-12-15', taxEventDate: '2025-12-15', lines: [{ treatmentId: 't-rc', netCents: 10005, vatCents: 0 }], grossCents: 10005,
+  };
+  const RATE_2025 = { currency: 'USD', date: '2025-12-15', rate: '1.175300', source: 'ecb' } as const;
+
+  test('the base was in leva by the rate of the ECB, to the stotinka, and the leva become euro by the fixed rate: 100,05 USD are 166,49 лв. and 85,12 €', () => {
+    // 100,05 × 1,95583 / 1,1753 = 166,4943… лв. → 166,49; 166,49 / 1,95583 = 85,1250… € → 85,12. Straight to euro it would be
+    // 100,05 / 1,1753 = 85,1272… → 85,13: a cent the law of 2025 does not give.
+    const old = snapshotOf(DEC_2025, { rate: RATE_2025, today: '2026-12-18' });
+    expect(expenseEuro(old)).toMatchObject({ netEurCents: 8512, vatEurCents: 0, grossEurCents: 8512, rate: '1.175300', rateDate: '2025-12-15', rateSource: 'ecb' });
+    expect(brief(old).filter(([severity]) => severity === 'error')).toEqual([]);
+    expect(decideExpense(old, { type: 'confirm' })).toMatchObject({ ok: true, euro: { grossEurCents: 8512 } });
+  });
+
+  test('from 1.1.2026 the currency goes to euro at once, also by a rate of 31.12.2025 for a tax event on a holiday', () => {
+    const newYear = snapshotOf({ ...DEC_2025, issueDate: '2026-01-01', taxEventDate: '2026-01-01' }, { rate: { ...RATE_2025, date: '2025-12-31' } });
+    expect(expenseEuro(newYear)).toMatchObject({ netEurCents: 8513, rateDate: '2025-12-31' });
+  });
+});
+
 describe('a currency or a kind nobody chose', () => {
   test('no currency: an error at the currency, the confirmation is refused, the sums carry no sign and none is turned into euro; chosen, the expense is confirmed', () => {
     // The VAT of the second line is 1,00 where the rate gives 7,00: the sums of the warning are said without a currency.
