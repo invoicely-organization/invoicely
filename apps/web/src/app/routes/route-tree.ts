@@ -12,10 +12,12 @@ import { salesRoute } from './sales';
 import { registerRoute } from './register';
 import { rootRoute } from './root';
 import { companyNewRoute, workspaceHomeRoute, workspacePeopleRoute, workspaceSettingsRoute } from './workspace';
+import { vatBasisPrototypeRoute } from './vat-basis-prototype';
 
 export const routeTree = rootRoute.addChildren([
   guestRoute.addChildren([loginRoute, registerRoute]),
   invitationRoute,
+  vatBasisPrototypeRoute,
   appRoute.addChildren([
     indexRoute,
     workspaceHomeRoute,
