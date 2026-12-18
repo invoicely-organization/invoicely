@@ -335,7 +335,7 @@ const NO_CURRENCY_MESSAGE = 'Валутата не е прочетена от д
 // The country of the supplier is never taken for Bulgaria: it decides what VIES is asked, the counterparty that is made
 // and the checks of the numbers. The invoice prints the address of the supplier (ЗДДС чл. 114, ал. 1), so a
 // person can always choose it.
-const NO_SUPPLIER_COUNTRY_MESSAGE = 'Държавата на доставчика не е прочетена. Избери я по адреса му в документа.';
+const NO_SUPPLIER_COUNTRY_MESSAGE = 'Липсва държавата на доставчика. Избери я по адреса му в документа.';
 export const EXPENSE_NOT_SCANNED_MESSAGE = 'Разходът не се сканира в момента: резултатът от сканирането не се записва.';
 export const EXPENSE_RESCAN_NOT_AWAITING_MESSAGE = 'Наново се сканира само разход, който чака потвърждение или е потвърден.';
 export const EXPENSE_REJECT_NOT_AWAITING_MESSAGE = 'Отхвърля се само разход, който чака потвърждение. Потвърден разход първо се поправя.';

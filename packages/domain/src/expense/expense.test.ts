@@ -103,7 +103,7 @@ describe('what is flagged on an expense', () => {
     }, { scanNotes: [SCAN_OFF_NOTE] });
     expect(brief(empty)).toEqual([
       ['error', 'supplierName', 'Липсва доставчикът'],
-      ['error', 'supplierCountry', 'Държавата на доставчика не е прочетена. Избери я по адреса му в документа.'],
+      ['error', 'supplierCountry', 'Липсва държавата на доставчика. Избери я по адреса му в документа.'],
       ['error', 'kind', 'Видът на документа не е прочетен. Избери го по снимката.'],
       ['error', 'number', 'Липсва номерът на документа'],
       ['error', 'issueDate', 'Липсва датата на издаване'],
@@ -269,7 +269,7 @@ describe('the supplier', () => {
   });
 
   test('a supplier without a country: an error at the country, the confirmation is refused and no Bulgarian counterparty is made; chosen, the country goes to the counterparty', () => {
-    const MESSAGE = 'Държавата на доставчика не е прочетена. Избери я по адреса му в документа.';
+    const MESSAGE = 'Липсва държавата на доставчика. Избери я по адреса му в документа.';
     const none = snapshotOf({ supplierCountry: null });
     expect(brief(none)).toEqual([['error', 'supplierCountry', MESSAGE]]);
     expect(decideExpense(none, { type: 'confirm' })).toEqual({ ok: false, code: 'EXPENSE_HAS_ERRORS', message: `Разходът не се потвърждава, докато има грешка: ${MESSAGE}` });
