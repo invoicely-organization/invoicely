@@ -504,9 +504,8 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
 
   // What an expense is not confirmed without.
   if (isBlank(fields.supplierName)) flag('required', 'supplierName', 'error', 'Липсва доставчикът');
-  // A kind and a currency nobody read or chose are not taken as the usual ones. A document that is not an invoice or a
-  // note has no kind to choose: it is only rejected.
-  if (fields.kind === null && !snapshot.scanNotes.some((note) => note.rejectOnly === true)) flag('required', 'kind', 'error', NO_KIND_MESSAGE);
+  // A kind and a currency nobody read or chose are not taken as the usual ones.
+  if (fields.kind === null) flag('required', 'kind', 'error', NO_KIND_MESSAGE);
   if (isBlank(fields.number)) flag('required', 'number', 'error', 'Липсва номерът на документа');
   if (isBlank(fields.issueDate)) flag('required', 'issueDate', 'error', 'Липсва датата на издаване');
   if (fields.currency === null) flag('required', 'currency', 'error', NO_CURRENCY_MESSAGE);
@@ -686,7 +685,16 @@ function notes(snapshot: ExpenseSnapshot): ExpenseProblem[] {
 export function expenseProblems(snapshot: ExpenseSnapshot): ExpenseProblem[] {
   // While the scan runs nothing is read yet, so nothing is flagged yet.
   if (snapshot.status === 'scanning') return [];
-  const all = [...checks(snapshot), ...notes(snapshot)].filter((p) => p.severity === 'error' || !snapshot.dismissed.includes(p.id));
+  const said = notes(snapshot);
+  // A document that is not an invoice or a note is only rejected: what an invoice is checked for says nothing of it.
+  const notInvoice = said.filter((p) => p.rejectOnly === true);
+  if (notInvoice.length > 0) return notInvoice;
+  const checked = checks(snapshot);
+  // A recipient that is another company is said by the code; a note of the scan on its fields would say it again.
+  const recipientFlagged = checked.some((p) => p.id.startsWith('recipient:'));
+  const all = [...checked, ...said.filter((p) => !(recipientFlagged && p.field !== null && (RECIPIENT as readonly string[]).includes(p.field)))].filter(
+    (p) => p.severity === 'error' || !snapshot.dismissed.includes(p.id),
+  );
   return [...all.filter((p) => p.severity === 'error'), ...all.filter((p) => p.severity === 'warning')];
 }
 
@@ -1105,7 +1113,8 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, given: 
     lines.push({ treatmentId: treatment.id, netCents: cents(`line-${at}-net`, line.netCents), vatCents: cents(`line-${at}-vat`, line.vatCents) });
   }
 
-  const kind = document.kind.value;
+  // A document that is not an invoice or a note has no kind: it is only rejected.
+  const kind = document.notInvoice === null ? document.kind.value : null;
   take('kind', document.kind, kind, kind);
   take('currency', document.currency, currency, currencyRead, null, choicesOf(document.currency, compact, (option) => /^[A-Z]{3}$/.test(option)));
   const isNote = kind === 'credit_note' || kind === 'debit_note';

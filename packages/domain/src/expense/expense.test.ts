@@ -517,12 +517,12 @@ describe('the confirmation', () => {
 describe('the rows of the table „Потвърдени“', () => {
   test('each row is under the month of its date of issue; the sum of a credit note is with a minus, however it is printed', () => {
     const rows = expenseTableRows([
-      { id: 'hotel', kind: 'invoice', tableDate: '2026-12-10', grossCents: 23820 },
-      { id: 'credit', kind: 'credit_note', tableDate: '2026-12-03', grossCents: 5000 },
-      { id: 'credit-printed-with-minus', kind: 'credit_note', tableDate: '2026-12-02', grossCents: -1200 },
-      { id: 'debit', kind: 'debit_note', tableDate: '2026-11-28', grossCents: 1200 },
+      { id: 'hotel', kind: 'invoice', tableDate: '2026-12-10', grossCents: 23820, grossEurCents: 23820 },
+      { id: 'credit', kind: 'credit_note', tableDate: '2026-12-03', grossCents: 5000, grossEurCents: 5000 },
+      { id: 'credit-printed-with-minus', kind: 'credit_note', tableDate: '2026-12-02', grossCents: -1200, grossEurCents: -1200 },
+      { id: 'debit', kind: 'debit_note', tableDate: '2026-11-28', grossCents: 1200, grossEurCents: 1200 },
       // A rejected receipt nothing was read of: it stands by the day it was received, with no sum (not 0,00).
-      { id: 'receipt', kind: 'invoice', tableDate: '2026-11-20', grossCents: null },
+      { id: 'receipt', kind: 'invoice', tableDate: '2026-11-20', grossCents: null, grossEurCents: null },
     ]);
     expect(rows.map((row) => [row.document.id, row.month, row.grossCents])).toEqual([
       ['hotel', '2026-12', 23820],
@@ -530,6 +530,17 @@ describe('the rows of the table „Потвърдени“', () => {
       ['credit-printed-with-minus', '2026-12', -1200],
       ['debit', '2026-11', 1200],
       ['receipt', '2026-11', null],
+    ]);
+  });
+
+  test('a row in another currency has its sum in euro too, the one the sum of its month counts: Cloudbase 240,00 USD is 221,36 €; a credit note in dollars takes it away', () => {
+    const rows = expenseTableRows([
+      { id: 'cloudbase', kind: 'invoice', tableDate: '2026-12-10', grossCents: 24000, grossEurCents: 22136 },
+      { id: 'cloudbase-credit', kind: 'credit_note', tableDate: '2026-12-11', grossCents: 2400, grossEurCents: 2214 },
+    ]);
+    expect(rows.map((row) => [row.document.id, row.grossCents, row.grossEurCents])).toEqual([
+      ['cloudbase', 24000, 22136],
+      ['cloudbase-credit', -2400, -2214],
     ]);
   });
 
@@ -737,6 +748,34 @@ describe('the result of a scan', () => {
       id: 'note::Документът е касова бележка, а не фактура или известие. Разходът може само да се отхвърли.',
       field: null, severity: 'error', text: 'Документът е касова бележка, а не фактура или известие. Разходът може само да се отхвърли.', fields: [], rejectOnly: true,
     });
+  });
+
+  test('a cash receipt has no kind, and its error is the only thing flagged: the checks of an invoice and the notes of its fields say nothing of it', () => {
+    // A receipt with a number of four digits, a VAT that is not 20% of its base, another recipient and a doubtful total.
+    const [receipt] = scan([{
+      ...HOTEL_SCAN, notInvoice: 'касов бон', number: read('4512'),
+      rateLines: [{ treatment: read('expense_standard_20'), netCents: read(3500), vatCents: read(100) }],
+      recipient: { name: read('Дими Консулт ООД'), eik: read('131071587'), vatNumber: NONE },
+      grossCents: { value: 3600, box: null, note: 'Размазано', options: [3600, 3800] },
+    }]);
+    expect(receipt?.fields.kind).toBeNull();
+    expect(receipt === undefined ? [] : brief(awaiting(receipt))).toEqual([
+      ['error', null, 'Документът е касов бон, а не фактура или известие. Разходът може само да се отхвърли.'],
+    ]);
+    expect(receipt === undefined ? null : suggestedRejectReason(awaiting(receipt))).toBe('not_invoice');
+  });
+
+  test('a recipient that is another company is said once: by the error of the code, not again by a note of the scan on its fields', () => {
+    const [office] = scan([{
+      ...HOTEL_SCAN,
+      recipient: { name: read('Примерна Фирма ЕООД'), eik: { value: '999000113', box: null, note: 'Получателят в документа е Примерна Фирма ЕООД (ЕИК 999000113), а не Фючър Екс ЕООД' }, vatNumber: NONE },
+    }]);
+    expect(office === undefined ? [] : brief(awaiting(office))).toEqual([
+      ['error', 'recipientEik', 'Получателят в документа е „Примерна Фирма ЕООД“, ЕИК 999000113, а не тази фирма. Ако сканирането го е прочело грешно, поправи го по снимката. Ако документът е за друга фирма, отхвърли разхода.'],
+    ]);
+    // A note on the recipient of the own company is a note as any other.
+    const [own] = scan([{ ...HOTEL_SCAN, recipient: { ...HOTEL_SCAN.recipient, name: { value: 'Фючър Екс ЕООД', box: null, note: 'Името е отрязано' } } }]);
+    expect(own === undefined ? [] : brief(awaiting(own))).toEqual([['warning', 'recipientName', 'Името е отрязано']]);
   });
 
   test('a file with two documents gives two expenses, each with its pages', () => {
