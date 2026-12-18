@@ -325,6 +325,8 @@ function ConfirmedRow({ row, active, onOpen }: { readonly row: ConfirmedExpense;
       </td>
       <td className={cn('py-2.5 pr-3 text-right font-semibold whitespace-nowrap tabular-nums @2xl:pr-4', rejected && 'font-normal text-muted-foreground line-through')}>
         {row.grossCents === null ? none : formatMoney(row.grossCents, row.currency)}
+        {/* In another currency, the euro the sum of the month counts, under it. */}
+        {row.currency !== 'EUR' && row.grossEurCents !== null && <span className="block text-xs font-normal text-muted-foreground">{formatMoney(row.grossEurCents, 'EUR')}</span>}
       </td>
     </tr>
   );

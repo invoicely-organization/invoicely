@@ -404,10 +404,11 @@ export const CONFIRMED_EXPENSES_PAGE_SIZE = 100;
 
 // A row of the table: a confirmed expense, or a rejected one, which stays in sight with its reason. `month` is the
 // month the row stands under: of its date of issue, and of a rejected expense without one, of the day it was received.
-// `grossCents` is the sum in the currency of the document as the row shows it: of a credit note with a minus. The
-// supplier is the one of the snapshot of the expense, as printed in the document. A confirmed expense has its number,
-// its kind, its currency, its date and its sum; a rejected one may have none of them (a document that is not an
-// invoice).
+// `grossCents` is the sum in the currency of the document as the row shows it: of a credit note with a minus.
+// `grossEurCents` is the same sum in euro, the one the sum of its month counts; null for a rejected expense, which is in
+// no sum. The supplier is the one of the snapshot of the expense, as printed in the document. A confirmed expense has
+// its number, its kind, its currency, its date and its sum; a rejected one may have none of them (a document that is
+// not an invoice).
 export const confirmedExpenseSchema = z.object({
   id: uuidSchema,
   kind: z.enum(EXPENSE_KINDS).nullable(),
@@ -419,6 +420,7 @@ export const confirmedExpenseSchema = z.object({
   fileName: z.string(),
   currency: currencySchema.nullable(),
   grossCents: centsSchema.nullable(),
+  grossEurCents: centsSchema.nullable(),
   rejection: expenseRejectionSchema.nullable(),
 });
 export type ConfirmedExpense = z.infer<typeof confirmedExpenseSchema>;

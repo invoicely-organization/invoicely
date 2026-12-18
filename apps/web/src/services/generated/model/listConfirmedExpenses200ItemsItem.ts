@@ -23,5 +23,6 @@ export type ListConfirmedExpenses200ItemsItem = {
   fileName: string;
   currency: string | null;
   grossCents: number | null;
+  grossEurCents: number | null;
   rejection: ListConfirmedExpenses200ItemsItemRejection;
 };

@@ -355,7 +355,7 @@ export class ExpensesService {
       const sums = await repository.sumConfirmedByMonth(tx, months);
       const names = new Map((await filesQueries.list(tx, [...new Set(rows.map((row) => row.document.fileId))])).map((file) => [file.id, file.originalName]));
       return {
-        items: rows.map(({ document, month, grossCents }) => ({
+        items: rows.map(({ document, month, grossCents, grossEurCents }) => ({
           id: document.id,
           kind: document.kind,
           status: document.status,
@@ -366,6 +366,8 @@ export class ExpensesService {
           fileName: names.get(document.fileId) ?? '',
           currency: document.currency,
           grossCents,
+          // A rejected expense is in no sum, so it has none in euro to show.
+          grossEurCents: document.status === 'confirmed' ? grossEurCents : null,
           rejection: document.rejectReason === null ? null : { reason: document.rejectReason, text: document.rejectReasonText },
         })),
         nextCursor: read.length > pageSize && last !== undefined ? `${last.tableDate}_${last.id}` : null,

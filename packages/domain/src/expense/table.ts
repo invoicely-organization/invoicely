@@ -17,6 +17,8 @@ export interface ExpenseTableDocument {
   readonly tableDate: string;
   /** The total printed in the document, in cents of its currency; null: a rejected expense no sum was read of. */
   readonly grossCents: number | null;
+  /** The same total in euro, by the rate the expense was confirmed with; null: no sum, or not confirmed in euro. */
+  readonly grossEurCents: number | null;
 }
 
 export interface ExpenseTableRow<Document extends ExpenseTableDocument> {
@@ -24,6 +26,8 @@ export interface ExpenseTableRow<Document extends ExpenseTableDocument> {
   readonly month: string;
   /** The sum as the row shows it: of a credit note with a minus. */
   readonly grossCents: number | null;
+  /** The same in euro, with the same sign: what the sum of the month counts. */
+  readonly grossEurCents: number | null;
   readonly document: Document;
 }
 
@@ -32,6 +36,7 @@ export function expenseTableRows<Document extends ExpenseTableDocument>(document
   return documents.map((document) => ({
     month: document.tableDate.slice(0, 7),
     grossCents: document.grossCents === null ? null : signed(document.kind, document.grossCents),
+    grossEurCents: document.grossEurCents === null ? null : signed(document.kind, document.grossEurCents),
     document,
   }));
 }

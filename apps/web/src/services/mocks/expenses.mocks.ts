@@ -237,7 +237,7 @@ export const expensesHandlers = [
     const rows = [...(madeOf.get(String(params['companyId'])) ?? []), ...CONFIRMED].sort((a, b) => b.month.localeCompare(a.month));
     const months = [...new Set(rows.map((one) => one.month))];
     const answer: ConfirmedExpenses = {
-      items: rows.map((one) => ({ ...one, grossEurCents: undefined })),
+      items: rows.map((one) => ({ ...one, grossEurCents: one.status === 'confirmed' ? one.grossEurCents : null })),
       nextCursor: null,
       months: months.map((month) => ({ month, confirmedEurCents: rows.filter((one) => one.month === month && one.status === 'confirmed').reduce((sum, one) => sum + one.grossEurCents, 0) })),
     };

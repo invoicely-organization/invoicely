@@ -427,6 +427,7 @@ export interface ConfirmedExpenseRow {
   readonly fileId: string;
   readonly currency: string | null;
   readonly grossCents: number | null;
+  readonly grossEurCents: number | null;
   readonly rejectReason: ExpenseRejectReason | null;
   readonly rejectReasonText: string | null;
 }
@@ -445,7 +446,8 @@ export async function listConfirmedExpenses(tx: CompanyTx, page: { readonly afte
   return tx.query<ConfirmedExpenseRow>(
     `select d.id::text as id, d.kind, d.status, d.number, d.issue_date::text as "issueDate", ${TABLE_DATE}::text as "tableDate",
             coalesce(d.counterparty_snapshot ->> 'name', '') as "supplierName", d.file_id::text as "fileId",
-            d.currency, d.gross_cents::float8 as "grossCents", d.reject_reason as "rejectReason", d.reject_reason_text as "rejectReasonText"
+            d.currency, d.gross_cents::float8 as "grossCents",
+            d.gross_eur_cents::float8 as "grossEurCents", d.reject_reason as "rejectReason", d.reject_reason_text as "rejectReasonText"
        from app.documents d
       where d.company_id = $1 and d.direction = 'expense' and d.status in ('confirmed', 'rejected') and d.file_id is not null
         and ($2::date is null or (${TABLE_DATE}, d.id) < ($2::date, $3::uuid))
