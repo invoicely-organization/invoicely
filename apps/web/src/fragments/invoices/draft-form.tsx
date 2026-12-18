@@ -17,7 +17,7 @@ import { Textarea } from '../../components/textarea';
 import { toast } from '../../components/toast';
 import { cn } from '../../components/utils';
 import { ApiError } from '../../helpers/api-error';
-import { formatDate, todaySofia } from '../../helpers/date';
+import { todaySofia } from '../../helpers/date';
 import { formatMoney } from '../../helpers/money';
 import { t } from '../../i18n/t';
 import { useBankAccounts, type BankAccount } from '../../services/bank-accounts';
@@ -70,7 +70,6 @@ interface DraftFormProps {
 export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
   const draft = useDraft(companyId, document);
   const { values, saved } = draft;
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState<'issue' | 'delete' | null>(null);
   // One Idempotency-Key for „Издай“ of one version of the draft: a second click issues nothing twice.
   const issueKeys = useRef(new Map<number, string>());
@@ -123,12 +122,6 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
     }
   }
 
-  const summary = [
-    t('invoices.summary.date', { date: values.issueDate === null ? t('invoices.details.noDate') : formatDate(values.issueDate) }),
-    t('invoices.summary.taxEvent', { date: values.taxEventDate === null ? t('invoices.details.noDate') : formatDate(values.taxEventDate) }),
-    values.dueDate === null ? t('invoices.details.noDue') : t('invoices.summary.due', { date: formatDate(values.dueDate) }),
-    values.currency,
-  ].join(t('sales.panel.separator'));
   // What remains: the api's, and a basis not chosen yet for a line or a document without VAT, which the lines cannot say.
   const remains = [...saved.problems.map((problem) => problem.text), ...(vat.pending ? [t('invoices.basis.pending')] : [])];
 
@@ -140,18 +133,8 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
           <AlertDescription>{t('invoices.changedMeanwhile')}</AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3">
-        <button
-          type="button"
-          aria-expanded={detailsOpen}
-          className="flex w-full items-baseline justify-between gap-3 rounded-xs text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => setDetailsOpen(!detailsOpen)}
-        >
-          <span className="min-w-0 text-muted-foreground wrap-break-word">{summary}</span>
-          <span className="shrink-0 font-medium underline decoration-border decoration-2 underline-offset-4">{t(detailsOpen ? 'invoices.hide' : 'invoices.change')}</span>
-        </button>
-        {detailsOpen && <Details draft={draft} />}
-      </div>
+      <NumberBlock draft={draft} />
+      <Dates draft={draft} />
 
       {/* „От“ and „До“ side by side where the panel is wide, one under the other on a phone. */}
       <div className="@container">
@@ -387,29 +370,13 @@ function Line({ companyId, index, line, vat, netCents, vatMoved, currency, draft
   );
 }
 
-// What the row „Дата … · данъчно събитие … · падеж … · EUR“ opens: the two dates, by when it is paid, the currency
-// (the euro or one the ECB publishes a rate for), the number and the number of the order of the customer.
-function Details({ draft }: { readonly draft: Draft }) {
+// The number, under the kind and „Чернова“ of the head of the panel, and the number of the order of the client
+// (spec „Черновата с „От / До“…“: the number first, then the dates).
+function NumberBlock({ draft }: { readonly draft: Draft }) {
   const { values, saved } = draft;
-  const problem = (field: string): string | undefined => saved.problems.find((p) => p.field === field)?.text;
-  // A note is in the currency of its invoice: the api refuses another one.
-  const isNote = saved.kind === 'credit_note' || saved.kind === 'debit_note';
   return (
-    // Two columns where the form is wide enough for two dates side by side, one on a phone.
     <div className="@container">
       <div className="grid grid-cols-1 gap-3 *:min-w-0 @sm:grid-cols-2">
-        <FormField name="issueDate" label={t('invoices.field.issueDate')} error={problem('issueDate')}>
-          <DateInput value={values.issueDate} onChange={(issueDate) => draft.change({ issueDate })} />
-        </FormField>
-        <FormField name="taxEventDate" label={t('invoices.field.taxEventDateShort')} error={problem('taxEventDate')}>
-          <DateInput value={values.taxEventDate} onChange={(taxEventDate) => draft.change({ taxEventDate })} />
-        </FormField>
-        <FormField name="dueDate" label={t('invoices.field.dueDate')} error={problem('dueDate')}>
-          <DateInput value={values.dueDate} onChange={(dueDate) => draft.change({ dueDate })} />
-        </FormField>
-        <FormField name="currency" label={t('invoices.field.currency')} error={problem('currency')}>
-          <CurrencySelect value={values.currency} onChange={(currency) => draft.change({ currency })} disabled={isNote} />
-        </FormField>
         <FormField name="number" label={t('invoices.field.numberShort')} error={draft.numberError ?? undefined}>
           <Input
             type="text"
@@ -438,7 +405,7 @@ function Details({ draft }: { readonly draft: Draft }) {
           </Alert>
         )}
         {saved.startsSequence && <p className="text-sm text-muted-foreground @sm:col-span-2">{t('invoices.number.first')}</p>}
-        <div className="@sm:col-span-2">
+        <div>
           <FormField name="orderReference" label={t('invoices.field.orderReference')}>
             <Input
               type="text"
@@ -451,6 +418,34 @@ function Details({ draft }: { readonly draft: Draft }) {
         </div>
       </div>
     </div>
+  );
+}
+
+// The dates and the currency, always open: the date of issue, the date of the tax event, by when it is paid, and the
+// currency (the euro or one the ECB publishes a rate for). How it is paid is the last block of the form.
+function Dates({ draft }: { readonly draft: Draft }) {
+  const { values, saved } = draft;
+  const problem = (field: string): string | undefined => saved.problems.find((p) => p.field === field)?.text;
+  // A note is in the currency of its invoice: the api refuses another one.
+  const isNote = saved.kind === 'credit_note' || saved.kind === 'debit_note';
+  return (
+    // Four columns where the panel is wide, two where two dates fit side by side, one on a phone.
+    <section aria-label={t('invoices.dates.heading')} className="@container rounded-xl bg-secondary p-3">
+      <div className="grid grid-cols-1 gap-3 *:min-w-0 @sm:grid-cols-2 @xl:grid-cols-4">
+        <FormField name="issueDate" label={t('invoices.field.issueDate')} error={problem('issueDate')}>
+          <DateInput value={values.issueDate} onChange={(issueDate) => draft.change({ issueDate })} />
+        </FormField>
+        <FormField name="taxEventDate" label={t('invoices.field.taxEventDateShort')} error={problem('taxEventDate')}>
+          <DateInput value={values.taxEventDate} onChange={(taxEventDate) => draft.change({ taxEventDate })} />
+        </FormField>
+        <FormField name="dueDate" label={t('invoices.field.dueDate')} error={problem('dueDate')}>
+          <DateInput value={values.dueDate} onChange={(dueDate) => draft.change({ dueDate })} />
+        </FormField>
+        <FormField name="currency" label={t('invoices.field.currency')} error={problem('currency')}>
+          <CurrencySelect value={values.currency} onChange={(currency) => draft.change({ currency })} disabled={isNote} />
+        </FormField>
+      </div>
+    </section>
   );
 }
 
