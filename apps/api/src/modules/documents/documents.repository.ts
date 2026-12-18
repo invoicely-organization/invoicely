@@ -189,6 +189,22 @@ export async function findVatTreatment(tx: CompanyTx | SystemCompanyTx, id: stri
   return rows[0] ?? null;
 }
 
+// Every version of the treatments of `codes` that is not corrected by another, with its days, in the order of `codes`
+// and then of the days.
+export async function findVatTreatmentVersions(
+  tx: CompanyTx | SystemCompanyTx,
+  codes: readonly string[],
+): Promise<(VatTreatmentVersion & { readonly validFrom: string; readonly validTo: string | null })[]> {
+  if (codes.length === 0) return [];
+  return tx.query<VatTreatmentVersion & { readonly validFrom: string; readonly validTo: string | null }>(
+    `select ${VAT_TREATMENT_COLUMNS}, valid_from::text as "validFrom", valid_to::text as "validTo"
+       from app.vat_treatments
+      where code = any($1::text[]) and superseded_by_id is null
+      order by array_position($1::text[], code), valid_from`,
+    [codes],
+  );
+}
+
 // The treatments of `codes`, each in the version in force on `date`, in the order of `codes`.
 export async function findVatTreatmentsInForce(
   tx: CompanyTx | SystemCompanyTx,

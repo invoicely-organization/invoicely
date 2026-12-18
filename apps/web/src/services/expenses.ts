@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
+import { todaySofia } from '../helpers/date';
 import { cursorPagesOptions } from './cursor-pages';
 import {
   confirmExpense as postConfirmation,
@@ -166,9 +167,12 @@ export function dismissProblem(companyId: string, expenseId: string, version: nu
   return dismissExpenseProblem(companyId, expenseId, { version, problemId });
 }
 
-// The treatments of a line by rate of an expense: the same five for every kind of document, in force on the date. A
-// reference list: fresh for an hour.
-export function useExpenseTreatments(companyId: string, date: string) {
+// The treatments of a line by rate of an expense: the same five for every kind of document, in force on the date the
+// rate is decided by, as the rule takes it (treatmentDateOf of packages/domain): the date of the tax event, else the
+// date of issue, else today. The expense as it is kept, before and after its confirmation. A reference list: fresh for
+// an hour.
+export function useExpenseTreatments(companyId: string, expense: Pick<Expense, 'taxEventDate' | 'issueDate'>) {
+  const date = expense.taxEventDate ?? expense.issueDate ?? todaySofia();
   const params = { documentKind: 'invoice', date, direction: 'expense' } as const;
   return useQuery({
     queryKey: getListVatTreatmentsQueryKey(companyId, params),

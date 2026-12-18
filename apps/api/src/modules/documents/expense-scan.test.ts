@@ -215,6 +215,33 @@ describe.runIf(HAS_DATABASE)('the scan fills the expense', () => {
     await owner?.end();
   });
 
+  test('the answer of VIES comes with the scan: nobody sees the expense waiting without it, and its block in „За проверка“ counts what its drawer lists', async () => {
+    const id = await upload('Хотел Рила без VIES');
+    scanner.reads = (input) => ({ documents: [hotelOf(input.pages.map((page) => page.pageNumber), { number: read('0000004601') })] });
+    const pendingOf = async () => (await expenses.pending(YOAN, futureX, ORIGIN)).items.find((item) => item.id === id);
+    // VIES does not answer; while it is asked, the list shows the expense still being scanned.
+    const seen: (string | undefined)[] = [];
+    const ask = vies.lookupBg.bind(vies);
+    vies.lookupBg = async (eik) => {
+      seen.push((await pendingOf())?.status);
+      return ask(eik);
+    };
+    vies.answer = { status: 'unavailable' };
+    try {
+      await scan(id);
+    } finally {
+      vies.lookupBg = ask;
+      vies.answer = { status: 'found', name: 'ХОТЕЛ РИЛА АД', address: null };
+      vies.asked = [];
+    }
+    expect(seen).toEqual(['scanning']);
+
+    const drawer = await get(id);
+    expect(flagged(drawer)).toEqual([['warning', 'supplierEik', 'VIES не отговаря: доставчикът не е проверен. Провери го по снимката.']]);
+    const block = await pendingOf();
+    expect([block?.status, block?.errorCount, block?.warningCount]).toEqual(['awaiting_confirmation', 0, 1]);
+  });
+
   test('the hotel fills itself and nothing is flagged; the supplier is checked; the trail says the AI scanned and the person fixed', async () => {
     const id = await upload('Хотел Рила');
     scanner.reads = (input) => ({ documents: [hotelOf(input.pages.map((page) => page.pageNumber))] });
@@ -231,7 +258,7 @@ describe.runIf(HAS_DATABASE)('the scan fills the expense', () => {
     expect(hotel.pages.map((page) => page.pageNumber)).toEqual([1]);
     // The place the scan gave of the number, as the drawer marks it on the page; nothing is flagged, so it has no label.
     expect(hotel.places).toEqual([{ field: 'number', page: 1, x: 900, y: 120, width: 240, height: 36, read: '0000004512', severity: null }]);
-    // VIES was asked for the supplier the scan read, after the scan.
+    // VIES was asked for the supplier the scan read, before the scan was written.
     expect(vies.asked).toEqual(['BG175074752']);
     expect(hotel.supplierCheck).toMatchObject({ tone: 'ok' });
 
@@ -256,8 +283,6 @@ describe.runIf(HAS_DATABASE)('the scan fills the expense', () => {
     expect(await trail(id)).toEqual([
       { action: 'insert', actor_kind: 'user', actor: YOAN.id },
       { action: 'update', actor_kind: 'ai', actor: null },
-      // The answer of VIES is kept by the system.
-      { action: 'update', actor_kind: 'system', actor: null },
       { action: 'update', actor_kind: 'user', actor: YOAN.id },
     ]);
     const lines = await owner.query("select actor_kind, count(*)::int as n from app.audit_log where table_name = 'document_vat_totals' and changes::text like '%' || $1 || '%' group by 1 order by 1", [id]);

@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { type ExpenseSnapshot, type FieldSource, expensePlaces } from './index.ts';
 
-const T20 = { id: 't-20', code: 'expense_standard_20', title: '20%', rateBp: 2000, requiresProtocol117: false };
+const T20 = { id: 't-20', code: 'expense_standard_20', title: '20%', rateBp: 2000, requiresProtocol117: false, validFrom: '2025-01-01', validTo: null };
 
 // „Под липите“: the number has a smudged digit, so the scan left it empty with a note; the rest was read.
 function snapshotOf(fieldSources: Record<string, FieldSource>, rest: Partial<ExpenseSnapshot> = {}): ExpenseSnapshot {

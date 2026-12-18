@@ -1,4 +1,4 @@
-import { EXPENSE_TREATMENT_CODES } from '@invoicely/domain/expense';
+import { EXPENSE_TREATMENT_CODES, type ExpenseTreatment } from '@invoicely/domain/expense';
 import { salesTreatmentCodes } from '@invoicely/domain/vat';
 import type { DocumentKind, Product } from '@invoicely/shared';
 import type { CompanyTx, SystemCompanyTx } from '../../common/db/index.js';
@@ -9,6 +9,7 @@ import {
   findProduct,
   findProductsByIds,
   findVatTreatment,
+  findVatTreatmentVersions,
   findVatTreatmentsInForce,
 } from './documents.repository.js';
 import {
@@ -95,6 +96,15 @@ export function listSalesTreatments(tx: CompanyTx | SystemCompanyTx, filter: Sal
 // version in force on the date, in the order of the choice. The same for every kind and every supplier.
 export function listExpenseTreatments(tx: CompanyTx | SystemCompanyTx, date: string): Promise<VatTreatmentVersion[]> {
   return findVatTreatmentsInForce(tx, EXPENSE_TREATMENT_CODES, date);
+}
+
+// Every version of the treatments of an expense, each with its days: the rule takes the one in force on the date of
+// the expense (treatmentsOn of packages/domain).
+export async function listExpenseTreatmentVersions(tx: CompanyTx | SystemCompanyTx): Promise<ExpenseTreatment[]> {
+  const versions = await findVatTreatmentVersions(tx, EXPENSE_TREATMENT_CODES);
+  return versions.map((version) => ({
+    id: version.id, code: version.code, title: version.title, rateBp: version.rateBp, requiresProtocol117: version.requiresProtocol117, validFrom: version.validFrom, validTo: version.validTo,
+  }));
 }
 
 // A document the company issues with its lines in their order; `status` is the one of the database (draft,
