@@ -253,7 +253,7 @@ export function CompanyEditForm({ company }: CompanyEditFormProps) {
       <FormField
         name="vatRegisteredFrom"
         label={t('companyEdit.vatRegisteredFrom')}
-        hint={values.vatNumber.trim() !== '' ? t('company.vatRegisteredFromHint') : undefined}
+        hint={values.vatNumber.trim() !== '' && errors['vatRegisteredFrom'] === undefined ? t('company.vatRegisteredFromHint') : undefined}
         error={errors['vatRegisteredFrom']}
       >
         <DateInput

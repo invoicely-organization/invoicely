@@ -208,7 +208,7 @@ export function CompanyDataStep({ workspaceId, found, onOtherEik }: CompanyDataS
             hint={
               field === 'registeredOn'
                 ? t('companyCreate.registeredOnHint')
-                : field === 'vatRegisteredFrom' && values.vatNumber.trim() !== ''
+                : field === 'vatRegisteredFrom' && values.vatNumber.trim() !== '' && fieldState.error === undefined
                   ? t('company.vatRegisteredFromHint')
                   : undefined
             }
