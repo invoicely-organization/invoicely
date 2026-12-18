@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Plus, Trash2, TriangleAlertIcon } from 'lucide-react';
+import { InfoIcon, Plus, Trash2, TriangleAlertIcon } from 'lucide-react';
 import { DOCUMENT_REASON_MAX_LENGTH, ORDER_REFERENCE_MAX_LENGTH, PAYMENT_METHODS } from '@invoicely/shared';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
@@ -13,10 +13,10 @@ import { Input } from '../../components/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/select';
 import { toast } from '../../components/toast';
 import { ApiError } from '../../helpers/api-error';
-import { formatDate } from '../../helpers/date';
-import { formatMoney, formatUnitPrice } from '../../helpers/money';
+import { formatDate, todaySofia } from '../../helpers/date';
+import { formatMoney } from '../../helpers/money';
 import { t } from '../../i18n/t';
-import { refreshProducts } from '../../services/products';
+import { productPriceIn, refreshProducts } from '../../services/products';
 import { queryClient } from '../../services/query-client';
 import { deleteDraft, issueDraft, salesDocumentKeys, type PaymentMethod, type SalesDocument } from '../../services/sales-documents';
 import { useVatTreatments, type VatTreatment } from '../../services/vat-treatments';
@@ -24,7 +24,20 @@ import { ProductPicker } from '../products/product-picker';
 import { UnitSelect } from '../products/unit-select';
 import { DraftCounterparty } from './draft-counterparty';
 import { Totals, VatTreatmentSelect } from './invoice-fields';
-import { issuedToast, lineWithPrice, lineWithProduct, lineWithText, rateChoicesOf, treatmentsFor, withCarried, type DraftLineValues, type RateChoice } from './invoice-values';
+import {
+  issuedToast,
+  lineWithPrice,
+  lineWithProduct,
+  lineWithProductPrice,
+  lineWithText,
+  needsConvertedPrice,
+  productPriceNoteText,
+  rateChoicesOf,
+  treatmentsFor,
+  withCarried,
+  type DraftLineValues,
+  type RateChoice,
+} from './invoice-values';
 import { useDraft, type Draft } from './use-draft';
 
 interface DraftFormProps {
@@ -143,7 +156,9 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
             vatMoved={draft.vatNotices.find((notice) => notice.key === line.key)?.mark}
             currency={saved.currency}
             draftCurrency={values.currency}
+            rateDate={values.taxEventDate ?? values.issueDate ?? todaySofia()}
             onChange={(next) => draft.changeLine(index, next)}
+            onUpdate={(update) => draft.updateLine(line.key, update)}
             onRemove={() => draft.removeLine(index)}
           />
         ))}
@@ -227,17 +242,31 @@ interface LineProps {
   readonly vatMoved: string | undefined;
   /** The currency of the document as the api keeps it: the one the value is in. */
   readonly currency: string;
-  /** The currency of the document as the form holds it: a product's price is taken only in it. */
+  /** The currency of the document as the form holds it: a product's price is taken in it, turned when it is in another. */
   readonly draftCurrency: string;
+  /** The day whose rates of the ECB turn the price of a product in another currency: the date of the tax event. */
+  readonly rateDate: string;
   readonly onChange: (line: DraftLineValues) => void;
+  /** Changes the line as it is when an answer comes (the price of a product turned by the api). */
+  readonly onUpdate: (update: (line: DraftLineValues) => DraftLineValues) => void;
   readonly onRemove: () => void;
 }
 
 // A line: what is sold (a product of the company fills the name, the unit and the price in the currency of the
 // document; a text typed becomes a product at „Издай“ unless the box is cleared), the quantity, the unit and the
 // price, the VAT and the value.
-function Line({ companyId, index, line, treatments, netCents, vatMoved, currency, draftCurrency, onChange, onRemove }: LineProps) {
+function Line({ companyId, index, line, treatments, netCents, vatMoved, currency, draftCurrency, rateDate, onChange, onUpdate, onRemove }: LineProps) {
   const n = index + 1;
+  const priceNote = productPriceNoteText(line.productPriceNote, draftCurrency);
+  function pick(product: Parameters<typeof lineWithProduct>[1]): void {
+    onChange(lineWithProduct(line, product, draftCurrency));
+    if (!needsConvertedPrice(product, draftCurrency)) return;
+    const asked = { currency: draftCurrency, date: rateDate };
+    productPriceIn(companyId, product.id, asked.currency, asked.date).then(
+      (answer) => onUpdate((now) => lineWithProductPrice(now, product, answer, asked)),
+      () => onUpdate((now) => lineWithProductPrice(now, product, null, asked)),
+    );
+  }
   const path = (field: string): string => `lines.${String(index)}.${field}`;
   return (
     <div role="group" aria-label={t('invoices.line.label', { n })} className="flex flex-col gap-2 border-t pt-4 first:border-0 first:pt-0">
@@ -249,7 +278,7 @@ function Line({ companyId, index, line, treatments, netCents, vatMoved, currency
             name={path('description')}
             text={line.description}
             onTextChange={(description) => onChange(lineWithText(line, description))}
-            onPick={(product) => onChange(lineWithProduct(line, product, draftCurrency))}
+            onPick={pick}
           />
         </div>
         <IconButton label={t('invoices.line.removeLabel', { n })} icon={Trash2} onClick={onRemove} />
@@ -272,15 +301,10 @@ function Line({ companyId, index, line, treatments, netCents, vatMoved, currency
           </FormField>
         </div>
       </div>
-      {line.productPriceElsewhere !== undefined && (
-        <p className="flex items-start gap-1.5 text-sm text-warning">
-          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0 wrap-break-word">
-            {t('invoices.line.productPriceElsewhere', {
-              price: formatUnitPrice(line.productPriceElsewhere.price, line.productPriceElsewhere.currency),
-              currency: draftCurrency,
-            })}
-          </span>
+      {priceNote !== null && (
+        <p className={`flex items-start gap-1.5 text-sm ${line.productPriceNote?.kind === 'converted' ? 'text-muted-foreground' : 'text-warning'}`}>
+          {line.productPriceNote?.kind === 'converted' ? <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
+          <span className="min-w-0 wrap-break-word">{priceNote}</span>
         </p>
       )}
       <div className="flex items-end gap-3">

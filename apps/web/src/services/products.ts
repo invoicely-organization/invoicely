@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
-import { getGetNextProductCodeQueryKey, getGetProductQueryKey, getListProductsQueryKey, getNextProductCode, getProduct, listProducts } from './generated';
-import type { GetProduct200, UpdateProductBody } from './generated/model';
+import { getGetNextProductCodeQueryKey, getGetProductQueryKey, getListProductsQueryKey, getNextProductCode, getProduct, getProductPrice, listProducts } from './generated';
+import type { GetProduct200, GetProductPrice200, UpdateProductBody } from './generated/model';
 import { cursorPagesOptions } from './cursor-pages';
 import { prefetch, queryClient } from './query-client';
 
@@ -10,6 +10,7 @@ import { prefetch, queryClient } from './query-client';
 export type Product = GetProduct200;
 export type ProductKind = Product['kind'];
 export type ProductChanges = Omit<UpdateProductBody, 'version'>;
+export type ProductPrice = GetProductPrice200;
 
 // The keys start with the company; a write refreshes every list under `lists`.
 export const productKeys = {
@@ -39,6 +40,12 @@ export function prefetchProducts(companyId: string, q: string): void {
 export async function searchActiveProducts(companyId: string, q: string, signal?: AbortSignal): Promise<readonly Product[]> {
   const page = await listProducts(companyId, { q, active: 'true' }, signal === undefined ? {} : { signal });
   return page.items;
+}
+
+/** The price of a product in the currency of a document, turned by the rates of the ECB for `date` (the date of its tax
+ * event); the api does the arithmetic and says when a rate is not published yet. */
+export function productPriceIn(companyId: string, productId: string, currency: string, date: string): Promise<ProductPrice> {
+  return getProductPrice(companyId, productId, { currency: currency as ProductPrice['currency'], date });
 }
 
 /** The product of the company with exactly this name, stopped or not, whatever the capitals; every

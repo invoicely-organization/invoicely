@@ -63,6 +63,8 @@ export interface Draft {
   readonly seeVatNotices: () => void;
   readonly change: (changes: DraftChanges) => void;
   readonly changeLine: (index: number, line: DraftLineValues) => void;
+  /** Changes the line with this key as it is now, after an answer that came later; none when it was removed. */
+  readonly updateLine: (key: string, update: (line: DraftLineValues) => DraftLineValues) => void;
   /** „Ред“: a line with nothing written, with this VAT. */
   readonly addLine: (vatTreatmentId: string) => void;
   readonly removeLine: (index: number) => void;
@@ -270,6 +272,12 @@ export function useDraft(companyId: string, document: SalesDocument): Draft {
       edit({ ...s.values, ...changes }, 'soon');
     },
     changeLine: (index, line) => edit({ ...s.values, lines: s.values.lines.map((old, i) => (i === index ? line : old)) }, 'soon'),
+    updateLine: (key, update) => {
+      const line = s.values.lines.find((old) => old.key === key);
+      if (line === undefined) return;
+      const next = update(line);
+      if (next !== line) edit({ ...s.values, lines: s.values.lines.map((old) => (old.key === key ? next : old)) }, 'soon');
+    },
     addLine: (vatTreatmentId) => edit({ ...s.values, lines: [...s.values.lines, emptyLine(vatTreatmentId)] }, 'soon'),
     removeLine: (index) => edit({ ...s.values, lines: s.values.lines.filter((_line, i) => i !== index) }, 'now'),
     setCounterparty: (counterpartyId) => edit({ ...s.values, counterpartyId }, 'now'),

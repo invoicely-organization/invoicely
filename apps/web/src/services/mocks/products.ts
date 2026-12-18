@@ -126,6 +126,25 @@ export const productsHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
+  // The price in another currency, by made-up rates of the ECB for one euro (1.0968 USD, 0.8452 GBP); a day after
+  // 2026-12-18 has no rate yet.
+  http.get('*/api/v1/companies/:companyId/products/:productId/price', ({ params, request }) => {
+    const found = PRODUCTS.find((p) => p.id === String(params['productId']));
+    if (found === undefined) return notFound();
+    const url = new URL(request.url);
+    const currency = url.searchParams.get('currency') ?? 'EUR';
+    const date = url.searchParams.get('date') ?? '2026-12-18';
+    const rates: Record<string, string> = { USD: '1.096800', GBP: '0.845200' };
+    const base = { currency, productPrice: found.defaultUnitPrice, productCurrency: found.priceCurrency };
+    if (found.defaultUnitPrice === null || found.priceCurrency === currency) return HttpResponse.json({ ...base, unitPrice: found.defaultUnitPrice, rates: [], missingRate: null });
+    const needed = [found.priceCurrency, currency].filter((c) => c !== 'EUR');
+    const missing = date > '2026-12-18' ? needed[0] : needed.find((c) => rates[c] === undefined);
+    if (missing !== undefined) return HttpResponse.json({ ...base, unitPrice: null, rates: [], missingRate: missing });
+    const rateOf = (c: string): number => (c === 'EUR' ? 1 : Number(rates[c]));
+    const unitPrice = ((Number(found.defaultUnitPrice) * rateOf(currency)) / rateOf(found.priceCurrency)).toFixed(2);
+    return HttpResponse.json({ ...base, unitPrice, rates: needed.map((c) => ({ currency: c, rate: rates[c], rateDate: date })), missingRate: null });
+  }),
+
   http.get('*/api/v1/companies/:companyId/products/:productId', ({ params }) => {
     const found = PRODUCTS.find((p) => p.id === String(params['productId']));
     return found === undefined ? notFound() : HttpResponse.json(found);

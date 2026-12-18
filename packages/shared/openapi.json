@@ -12273,6 +12273,372 @@
         }
       }
     },
+    "/api/v1/companies/{companyId}/products/{productId}/price": {
+      "get": {
+        "operationId": "getProductPrice",
+        "tags": [
+          "documents"
+        ],
+        "x-access": "read",
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EUR",
+                "USD",
+                "GBP",
+                "CHF",
+                "JPY",
+                "CZK",
+                "DKK",
+                "HUF",
+                "PLN",
+                "RON",
+                "SEK",
+                "NOK",
+                "ISK",
+                "TRY",
+                "AUD",
+                "CAD",
+                "CNY",
+                "HKD",
+                "NZD",
+                "SGD",
+                "KRW",
+                "ZAR",
+                "INR",
+                "BRL",
+                "MXN",
+                "ILS",
+                "IDR",
+                "MYR",
+                "PHP",
+                "THB"
+              ]
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unitPrice": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{1,14}(\\.\\d{1,4})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "currency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
+                    },
+                    "productPrice": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{1,14}(\\.\\d{1,4})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "productCurrency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "JPY",
+                        "CZK",
+                        "DKK",
+                        "HUF",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "NOK",
+                        "ISK",
+                        "TRY",
+                        "AUD",
+                        "CAD",
+                        "CNY",
+                        "HKD",
+                        "NZD",
+                        "SGD",
+                        "KRW",
+                        "ZAR",
+                        "INR",
+                        "BRL",
+                        "MXN",
+                        "ILS",
+                        "IDR",
+                        "MYR",
+                        "PHP",
+                        "THB"
+                      ]
+                    },
+                    "rates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "currency": {
+                            "type": "string",
+                            "enum": [
+                              "EUR",
+                              "USD",
+                              "GBP",
+                              "CHF",
+                              "JPY",
+                              "CZK",
+                              "DKK",
+                              "HUF",
+                              "PLN",
+                              "RON",
+                              "SEK",
+                              "NOK",
+                              "ISK",
+                              "TRY",
+                              "AUD",
+                              "CAD",
+                              "CNY",
+                              "HKD",
+                              "NZD",
+                              "SGD",
+                              "KRW",
+                              "ZAR",
+                              "INR",
+                              "BRL",
+                              "MXN",
+                              "ILS",
+                              "IDR",
+                              "MYR",
+                              "PHP",
+                              "THB"
+                            ]
+                          },
+                          "rate": {
+                            "type": "string",
+                            "pattern": "^\\d+\\.\\d{6}$"
+                          },
+                          "rateDate": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "rate",
+                          "rateDate"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "missingRate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "JPY",
+                            "CZK",
+                            "DKK",
+                            "HUF",
+                            "PLN",
+                            "RON",
+                            "SEK",
+                            "NOK",
+                            "ISK",
+                            "TRY",
+                            "AUD",
+                            "CAD",
+                            "CNY",
+                            "HKD",
+                            "NZD",
+                            "SGD",
+                            "KRW",
+                            "ZAR",
+                            "INR",
+                            "BRL",
+                            "MXN",
+                            "ILS",
+                            "IDR",
+                            "MYR",
+                            "PHP",
+                            "THB"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "unitPrice",
+                    "currency",
+                    "productPrice",
+                    "productCurrency",
+                    "rates",
+                    "missingRate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AUTH_UNAVAILABLE, DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "REQUEST_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/companies/{companyId}/products/next-code": {
       "get": {
         "operationId": "getNextProductCode",

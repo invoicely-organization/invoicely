@@ -171,7 +171,7 @@ describe.runIf(HAS_DATABASE)('the drawer of an expense', () => {
     const files = new FilesService(db, clock, new MemoryStorage());
     vies = new FakeVies();
     expenses = new ExpensesService(db, clock, jobs, files, new OffScanner(), vies, new CounterpartiesService(db, clock, vies), new FxService(db, clock));
-    documents = new DocumentsService(db, clock);
+    documents = new DocumentsService(db, clock, new FxService(db, clock));
 
     const workspaces = new WorkspacesService(db, clock, 'http://localhost:5173');
     const companies = new CompaniesService(db, clock, workspaces, new ViesClient('http://127.0.0.1:9'), { exist: () => Promise.resolve(false) });

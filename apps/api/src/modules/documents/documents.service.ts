@@ -7,11 +7,15 @@ import {
   PRODUCTS_PAGE_SIZE,
   type Product,
   type ProductChanges,
+  type Currency,
+  type ProductPrice,
   type VatTreatment,
   createProductSchema,
   productCodeExistsMessage,
+  EURO,
   searchTermsOf,
 } from '@invoicely/shared';
+import { convertedUnitPrice } from '@invoicely/domain/money';
 import { defaultTreatment, isVatRegisteredOn } from '@invoicely/domain/vat';
 import type { AuthUser } from '../../common/auth/index.js';
 import { Clock } from '../../common/clock/index.js';
@@ -20,6 +24,7 @@ import { AppError } from '../../common/errors/index.js';
 import { withIdempotency } from '../../common/idempotency/index.js';
 import { afterIdOfCursor, validationFailedOf } from '../../common/validation/index.js';
 import { companiesQueries } from '../companies/index.js';
+import { FxService } from '../fx/index.js';
 import { listExpenseTreatments, listSalesTreatments, type SalesTreatmentsFilter } from './documents.queries.js';
 import * as repository from './documents.repository.js';
 
@@ -66,6 +71,7 @@ export class DocumentsService {
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
+    private readonly rates: FxService,
   ) {}
 
   // The products „Издай“ keeps of the lines typed with no product (ProductToSave of packages/domain), in the transaction
@@ -118,6 +124,36 @@ export class DocumentsService {
       const product = await repository.findProduct(tx, id);
       if (product === null) throw notFound();
       return product;
+    });
+  }
+
+  // GET /companies/{companyId}/products/{productId}/price?currency=&date=: the price of the product in the currency of a
+  // document, turned through the euro by the rates of the ECB for the date of its tax event (module fx, ADR-0006), with
+  // the rounding of convertedUnitPrice. The rates are loaded first, outside the transaction, as for the sums of a
+  // document; without a published rate the price is not given and the answer names the currency without it.
+  async getProductPrice(user: AuthUser, companyId: string, id: string, query: { currency: Currency; date: string }): Promise<ProductPrice> {
+    const product = await this.getProduct(user, companyId, id);
+    const answer = (unitPrice: string | null, rates: ProductPrice['rates'], missingRate: Currency | null): ProductPrice => ({
+      unitPrice,
+      currency: query.currency,
+      productPrice: product.defaultUnitPrice,
+      productCurrency: product.priceCurrency,
+      rates,
+      missingRate,
+    });
+    const price = product.defaultUnitPrice;
+    if (price === null || product.priceCurrency === query.currency) return answer(price, [], null);
+    const currencies = [product.priceCurrency, query.currency].filter((c) => c !== EURO);
+    for (const currency of currencies) await this.rates.refresh(currency, query.date);
+    return this.db.withCompanyTx({ userId: user.id, companyId }, async (tx) => {
+      const rates: ProductPrice['rates'][number][] = [];
+      for (const currency of currencies) {
+        const rate = await this.rates.rateOn(tx, currency, query.date);
+        if (rate === null) return answer(null, rates, currency);
+        rates.push({ currency, rate: rate.rate, rateDate: rate.date });
+      }
+      const rateOf = (currency: Currency): string | null => rates.find((r) => r.currency === currency)?.rate ?? null;
+      return answer(convertedUnitPrice(price, rateOf(product.priceCurrency), rateOf(query.currency)), rates, null);
     });
   }
 

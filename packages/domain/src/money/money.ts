@@ -54,12 +54,33 @@ const RATE_SCALE = 1_000_000n;
 // USD for a euro are 2 608,7767… €, so 260878. A rate that is not such a decimal, or is zero, is a mistake of the
 // caller.
 export function eurCentsOf(amountCents: number, rate: string): number {
+  const millionths = rateMillionths(rate);
+  if (!Number.isSafeInteger(amountCents)) throw new Error(`Not a whole number of cents: ${amountCents}`);
+  return cents(divideRounded(BigInt(amountCents) * RATE_SCALE, millionths));
+}
+
+// The millionths of a rate of exchange (`RATE`); a rate that is not such a decimal, or is zero, is a mistake of the
+// caller.
+function rateMillionths(rate: string): bigint {
   const match = RATE.exec(rate);
   const [, whole = '0', fraction = ''] = match ?? [];
   const millionths = BigInt(whole) * RATE_SCALE + BigInt(fraction.padEnd(6, '0'));
   if (match === null || millionths === 0n) throw new Error(`Not a rate of exchange: "${rate}"`);
-  if (!Number.isSafeInteger(amountCents)) throw new Error(`Not a whole number of cents: ${amountCents}`);
-  return cents(divideRounded(BigInt(amountCents) * RATE_SCALE, millionths));
+  return millionths;
+}
+
+// A price of a unit in one currency in another, by the rates of the ECB of both (units of the currency for one euro;
+// null for the euro, whose rate is 1): through the euro, as the ECB publishes no other pair. It keeps the decimals of
+// the price, at least two and at most four (numeric(18,4)), with the half away from zero: 50 GBP at 0.8452 GBP for a
+// euro are 59,1576… €, so "59.16"; 0.0125 GBP are "0.0148" €.
+export function convertedUnitPrice(price: string, fromRate: string | null, toRate: string | null): string {
+  const decimals = Math.max(2, (price.split('.')[1] ?? '').length);
+  const from = fromRate === null ? RATE_SCALE : rateMillionths(fromRate);
+  const to = toRate === null ? RATE_SCALE : rateMillionths(toRate);
+  const units = 10n ** BigInt(decimals);
+  const value = divideRounded(scaled(price) * to * units, SCALE * from);
+  const digits = value.toString().padStart(decimals + 1, '0');
+  return `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`;
 }
 
 // The sum of whole cents.
