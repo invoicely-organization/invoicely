@@ -296,9 +296,9 @@ describe.runIf(HAS_DATABASE)('the confirmation of an expense and the table „П
 
     // In dollars: 240,00 / 1,0842 = 221,3613…
     const dollars = await expenses.update(YOAN, futureX, francs.id, hotel(francs.version, { ...cloudbase, currency: 'USD' }), ORIGIN);
-    expect([errorsOf(dollars), dollars.euro]).toEqual([[], { grossEurCents: 22136, rate: '1.084200', rateDate: '2026-12-10' }]);
+    expect([errorsOf(dollars), dollars.euro]).toEqual([[], { grossEurCents: 22136, rate: '1.084200', rateDate: '2026-12-10', fixed: false }]);
     const confirmed = await expenses.confirm(YOAN, futureX, francs.id, { version: dollars.version }, ORIGIN);
-    expect(confirmed.euro).toEqual({ grossEurCents: 22136, rate: '1.084200', rateDate: '2026-12-10' });
+    expect(confirmed.euro).toEqual({ grossEurCents: 22136, rate: '1.084200', rateDate: '2026-12-10', fixed: false });
     expect(await kept(francs.id)).toMatchObject({ status: 'confirmed', currency: 'USD', gross: 24000, netEur: 22136, vatEur: 0, grossEur: 22136, rate: '1.084200', rateDate: '2026-12-10', rateSource: 'ecb' });
     expect(await keptLines(francs.id)).toEqual([{ t: reverse, net: 24000, vat: 0, netEur: 22136, vatEur: 0 }]);
     // A company outside the EU keeps its number as a registration number.
@@ -342,6 +342,33 @@ describe.runIf(HAS_DATABASE)('the confirmation of an expense and the table „П
     }
     expect(rest).toEqual(['0000004512', '0000771204', '0000004488']);
     expect(await refusalOf(expenses.confirmed(YOAN, futureX, { cursor: 'x' }))).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  test('a document in leva from 17.12.2025: 2 538,00 лв. are 1 297,66 € by the fixed rate 1,95583, with no rate of the ECB in the table; a sale is kept only with its kind and currency', async () => {
+    // app.fx_rates has no BGN: the lev is never looked up there.
+    expect((await owner.query("select count(*)::int as n from app.fx_rates where currency = 'BGN'")).rows).toEqual([{ n: 0 }]);
+    const leva = await typed('Електро Сервиз', {
+      supplierName: 'Електро Сервиз ЕООД', supplierEik: null, supplierVatNumber: null, supplierIban: null, number: '0000000917',
+      issueDate: '2025-12-17', taxEventDate: '2025-12-17', description: 'Ремонт', currency: 'BGN',
+      lines: [{ vatTreatmentId: t20, netCents: 211500, vatCents: 42300 }], grossCents: 253800,
+    });
+    ids['leva'] = leva.id;
+    // 2 115,00 / 1,95583 = 1 081,38 and 423,00 / 1,95583 = 216,28: by the line, then summed.
+    expect([errorsOf(leva), leva.euro]).toEqual([[], { grossEurCents: 129766, rate: '1.95583', rateDate: '2025-12-17', fixed: true }]);
+    const confirmed = await expenses.confirm(YOAN, futureX, leva.id, { version: leva.version }, ORIGIN);
+    expect(confirmed.euro).toMatchObject({ grossEurCents: 129766, rateDate: '2025-12-17', fixed: true });
+    expect(await kept(leva.id)).toMatchObject({ status: 'confirmed', currency: 'BGN', gross: 253800, netEur: 108138, vatEur: 21628, grossEur: 129766, rate: '1.955830', rateDate: '2025-12-17', rateSource: 'fixed' });
+    expect(await keptLines(leva.id)).toEqual([{ t: t20, net: 211500, vat: 42300, netEur: 108138, vatEur: 21628 }]);
+
+    // A sale is never without a kind or a currency, whatever its status: the database refuses it.
+    const sale = (kind: string | null, currency: string | null) =>
+      owner.query(
+        `insert into app.documents (id, company_id, created_by, direction, kind, status, currency, source, totals_source)
+         values (gen_random_uuid(), $1, $2, 'sale', $3, 'draft', $4, 'import', 'lines')`,
+        [futureX, YOAN.id, kind, currency],
+      );
+    await expect(sale(null, 'EUR')).rejects.toThrow(/documents_kind_currency_check/);
+    await expect(sale('invoice', null)).rejects.toThrow(/documents_kind_currency_check/);
   });
 
   test('another company sees nothing: no row of the table, no expense to read or to confirm, no counterparty; a person without an access finds nothing', async () => {
