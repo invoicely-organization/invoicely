@@ -152,6 +152,20 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
           />
         </div>
       </div>
+      {/* The number of the order of the client, under „От“ and „До“ (Yoan, 18.12.2026). */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-3 *:min-w-0 @sm:grid-cols-2">
+          <FormField name="orderReference" label={t('invoices.field.orderReference')}>
+            <Input
+              type="text"
+              autoComplete="off"
+              maxLength={ORDER_REFERENCE_MAX_LENGTH}
+              value={values.orderReference}
+              onChange={(event) => draft.change({ orderReference: event.target.value })}
+            />
+          </FormField>
+        </div>
+      </div>
       {/* The VAT of written lines moved with the counterparty, and the sums with it: it stays until the person has seen it. */}
       {draft.vatNotices.length > 0 && (
         <Alert variant="warning">
@@ -370,10 +384,10 @@ function Line({ companyId, index, line, vat, netCents, vatMoved, currency, draft
   );
 }
 
-// The number, under the kind and „Чернова“ of the head of the panel, and the number of the order of the client
-// (spec „Черновата с „От / До“…“: the number first, then the dates).
+// The number, under the kind and „Чернова“ of the head of the panel (spec „Черновата с „От / До“…“: the number first,
+// then the dates).
 function NumberBlock({ draft }: { readonly draft: Draft }) {
-  const { values, saved } = draft;
+  const { saved } = draft;
   return (
     <div className="@container">
       <div className="grid grid-cols-1 gap-3 *:min-w-0 @sm:grid-cols-2">
@@ -405,17 +419,6 @@ function NumberBlock({ draft }: { readonly draft: Draft }) {
           </Alert>
         )}
         {saved.startsSequence && <p className="text-sm text-muted-foreground @sm:col-span-2">{t('invoices.number.first')}</p>}
-        <div>
-          <FormField name="orderReference" label={t('invoices.field.orderReference')}>
-            <Input
-              type="text"
-              autoComplete="off"
-              maxLength={ORDER_REFERENCE_MAX_LENGTH}
-              value={values.orderReference}
-              onChange={(event) => draft.change({ orderReference: event.target.value })}
-            />
-          </FormField>
-        </div>
       </div>
     </div>
   );
