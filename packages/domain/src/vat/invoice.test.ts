@@ -1,7 +1,7 @@
 // The rules of an issued invoice that need no database. The expected numbers come from a worked example (1 200,00 €,
 // 240,00 €, 1 440,00 €) and from the law (ЗДДС чл. 113, ал. 4: five days from the tax event), written by hand.
 import { describe, expect, test } from 'vitest';
-import { invoiceAccountingPeriod, invoiceEuroTotals, invoiceTotals, invoiceVatPeriod, lateInvoiceDays, missingIssuerInvoiceData, missingRecipientInvoiceData } from './index.ts';
+import { invoiceAccountingPeriod, invoiceEuroTotals, invoiceTotals, invoiceVatPeriod, lateInvoiceDays, missingIssuerInvoiceData, missingRecipientInvoiceData, vatNumberWithoutRegistrationDate } from './index.ts';
 
 const STANDARD = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c51';
 const REDUCED = '0193e8d4-6f70-7b92-8c9d-0e1f2a3b4c52';
@@ -179,6 +179,11 @@ describe('ISSUER_DATA_MISSING: the data of the company an invoice carries (ЗД�
 
   test('blank is missing', () => {
     expect(missingIssuerInvoiceData({ ...FULL, name: ' ', street: '' })).toEqual(['name', 'street']);
+  });
+  test('a VAT number without the date of the registration is told apart: the number alone does not say from when', () => {
+    expect(vatNumberWithoutRegistrationDate({ vatNumber: 'BG208324668', vatRegisteredFrom: null })).toBe(true);
+    expect(vatNumberWithoutRegistrationDate({ vatNumber: 'BG208324668', vatRegisteredFrom: '2025-06-05' })).toBe(false);
+    expect(vatNumberWithoutRegistrationDate({ vatNumber: ' ', vatRegisteredFrom: null })).toBe(false);
   });
 });
 

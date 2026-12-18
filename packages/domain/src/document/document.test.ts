@@ -341,7 +341,7 @@ describe('a change of the lines', () => {
 
   test('a VAT the document may not carry on its date is refused on the field of its line', () => {
     const answer = decide(snapshot(), { type: 'change', fields: fieldsOf(draft(), { lines: [line(), line({ vatTreatmentId: 'id-self_supply_goods' })] }), counterparty: ALFA });
-    expect(!answer.ok && answer.fields).toEqual([{ path: 'lines.1.vatTreatmentId', code: 'NOT_ALLOWED', message: 'Това ДДС третиране не е за документ на тази дата' }]);
+    expect(!answer.ok && answer.fields).toEqual([{ path: 'lines.1.vatTreatmentId', code: 'NOT_ALLOWED', message: 'Това ДДС не важи за фирмата на тази дата (по датата и по регистрацията ѝ по ДДС). Избери друго' }]);
   });
 
   test('an issued document is not changed', () => {
@@ -399,7 +399,7 @@ describe('what remains before „Издай“', () => {
 
   test('a treatment the document may not carry on its date', () => {
     const lines = [line({ vatTreatmentId: 'id-of-last-year' })];
-    expect(remaining({ document: draft({ lines }) })).toEqual([{ field: 'line-0', text: 'Ред 1: това ДДС не е за документ на тази дата.' }]);
+    expect(remaining({ document: draft({ lines }) })).toEqual([{ field: 'line-0', text: 'Ред 1: това ДДС не важи за фирмата на тази дата (по датата и по регистрацията ѝ по ДДС). Избери друго.' }]);
   });
 
   test('a counterparty without an address', () => {
@@ -411,6 +411,15 @@ describe('what remains before „Издай“', () => {
   test('the company lacks data the document carries', () => {
     expect(remaining({ issuer: { ...FUTUREX, postalCode: null, vatNumber: null } })).toEqual([
       { field: 'issuer', text: 'На фирмата липсват данни за документа: пощенски код, ДДС номер.' },
+    ]);
+  });
+
+  test('the company has a VAT number and no date of its registration: it is told, not taken as registered', () => {
+    expect(remaining({ issuer: { ...FUTUREX, vatRegisteredFrom: null } })).toEqual([
+      {
+        field: 'issuer',
+        text: 'Фирмата има ДДС номер, но няма дата „ДДС регистрация от“, затова документът е без ДДС. Попълни датата от акта за регистрация във „Фирмата → Данни“.',
+      },
     ]);
   });
 

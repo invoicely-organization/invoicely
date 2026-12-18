@@ -80,6 +80,7 @@
   "companyCreate.vatNumber": "ДДС номер",
   "companyCreate.vatRegistered": "регистрирана по ЗДДС",
   "companyCreate.vatRegisteredFrom": "ДДС регистрация от",
+  "company.vatRegisteredFromHint": "Датата е в акта за регистрация по ДДС; VIES дава само номера. От нея документите са с ДДС.",
   "companyCreate.viesDown": "VIES не отговаря, въведи данните на ръка",
   "companyCreate.viesNoData": "Няма данни във VIES, въведи ги на ръка",
   "companyEdit.city": "Град",

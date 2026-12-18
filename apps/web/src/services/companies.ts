@@ -25,6 +25,8 @@ export const companyKeys = {
   company: (companyId: string) => getGetCompanyQueryKey(companyId),
   list: (workspaceId: string, q: string) => ['workspace', workspaceId, 'companies', q] as const,
   listAll: (workspaceId: string) => ['workspace', workspaceId, 'companies'] as const,
+  // Every key of the data of a company (query-key.ts): the card, its documents, its lists of VAT and the rest.
+  everything: (companyId: string) => ['company', companyId] as const,
 };
 
 // A failed load is shown at once; the user repeats it, not the cache. The company is read once: a save of its card writes the answer into the cache, and a write that changes it marks it stale.

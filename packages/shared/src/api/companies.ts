@@ -66,6 +66,25 @@ const startDate = z
   .min(1, { error: REQUIRED_FIELD_MESSAGE })
   .refine((v) => isLocalDate(v), { error: INVALID_DATE_MESSAGE });
 
+// The VAT number and „ДДС регистрация от“ go together: the act of registration gives both and the register keeps both
+// (ЗДДС чл. 94, ал. 2). The number alone does not say from when the company charges VAT, so the date is asked, never
+// assumed; VIES says only that the number is valid today. Of the company as it will be stored (a PATCH with the stored
+// fields under it): the field that is missing, with its text.
+export const VAT_REGISTERED_FROM_REQUIRED_MESSAGE =
+  'Фирма с ДДС номер е регистрирана по ДДС: напиши датата от акта за регистрация. От нея документите са с ДДС';
+export const VAT_NUMBER_REQUIRED_MESSAGE = 'Дата на регистрация по ДДС има само фирма с ДДС номер: напиши номера или махни датата';
+
+export function vatRegistrationIssue(fields: {
+  readonly vatNumber: string | null;
+  readonly vatRegisteredFrom: string | null;
+}): { readonly path: 'vatNumber' | 'vatRegisteredFrom'; readonly message: string } | null {
+  const hasNumber = (fields.vatNumber ?? '').trim() !== '';
+  const hasDate = (fields.vatRegisteredFrom ?? '').trim() !== '';
+  if (hasNumber && !hasDate) return { path: 'vatRegisteredFrom', message: VAT_REGISTERED_FROM_REQUIRED_MESSAGE };
+  if (hasDate && !hasNumber) return { path: 'vatNumber', message: VAT_NUMBER_REQUIRED_MESSAGE };
+  return null;
+}
+
 // The fields of the card a person may leave empty.
 const editableFields = {
   vatNumber: optionalVatNumber,

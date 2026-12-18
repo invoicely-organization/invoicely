@@ -146,6 +146,13 @@ function isBlank(value: string | null): boolean {
   return (value ?? '').trim() === '';
 }
 
+// Whether the company has a VAT number and no date of its registration. The act of registration gives both, and the
+// register keeps both (ЗДДС чл. 94, ал. 2): the number alone does not say from when the company charges VAT, so the
+// date is asked, never assumed.
+export function vatNumberWithoutRegistrationDate(issuer: Pick<IssuerInvoiceData, 'vatNumber' | 'vatRegisteredFrom'>): boolean {
+  return !isBlank(issuer.vatNumber) && isBlank(issuer.vatRegisteredFrom);
+}
+
 // The fields of the issuer that are missing or blank.
 export function missingIssuerInvoiceData(issuer: IssuerInvoiceData): IssuerInvoiceField[] {
   return ISSUER_FIELDS.filter((field) =>

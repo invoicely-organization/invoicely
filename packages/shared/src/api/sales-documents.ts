@@ -72,7 +72,8 @@ export const SALES_DOCUMENT_VERSION_CONFLICT_MESSAGE = 'Документът е 
 export const NO_SUCH_COUNTERPARTY_MESSAGE = 'Няма такъв контрагент';
 export const NO_SUCH_BANK_ACCOUNT_MESSAGE = 'Няма такава банкова сметка';
 export const NO_SUCH_PRODUCT_MESSAGE = 'Няма такъв активен продукт';
-export const VAT_TREATMENT_NOT_ALLOWED_MESSAGE = 'Това ДДС третиране не е за документ на тази дата';
+// Which VAT a document may carry goes by its date and by the VAT registration of the company on it (ЗДДС чл. 113, ал. 9).
+export const VAT_TREATMENT_NOT_ALLOWED_MESSAGE = 'Това ДДС не важи за фирмата на тази дата (по датата и по регистрацията ѝ по ДДС). Избери друго';
 
 /** "2026-11-30" as a message and a printed document show it: "30.11.2026". */
 export function bgDate(date: string): string {
@@ -118,6 +119,11 @@ export function counterpartyDataMissingMessage(fields: readonly InvoicePartyFiel
 export function issuerDataMissingMessage(fields: readonly InvoicePartyField[]): string {
   return `На фирмата липсват данни за документа: ${wordsOf(fields)}`;
 }
+
+// What remains before „Издай“ of a company with a VAT number and without the date of its registration (ЗДДС чл. 94,
+// ал. 2): until the date is there, it is not registered for Invoicely and its documents are without VAT.
+export const ISSUER_VAT_DATE_MISSING_MESSAGE =
+  'Фирмата има ДДС номер, но няма дата „ДДС регистрация от“, затова документът е без ДДС. Попълни датата от акта за регистрация във „Фирмата → Данни“';
 
 /** The address of a side on one line: "ул. Тестова 5, 1000 София"; null when it has neither a street nor a city. */
 export function invoiceAddressOf(parts: {

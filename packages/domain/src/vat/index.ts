@@ -32,6 +32,7 @@ export {
   invoiceVatPeriod,
   lateInvoiceDays,
   missingIssuerInvoiceData,
+  vatNumberWithoutRegistrationDate,
   missingRecipientInvoiceData,
   type EuroTotals,
   type InvoiceLineInput,

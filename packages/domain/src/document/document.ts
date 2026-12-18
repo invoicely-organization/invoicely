@@ -20,6 +20,7 @@ import {
   alreadyIssuedMessage,
   bgDate,
   issuerDataMissingMessage,
+  ISSUER_VAT_DATE_MISSING_MESSAGE,
   lateInvoiceMessage,
 } from '@invoicely/shared';
 import { type NumberWarning, type SequenceNumber, changeNumber, issueDateRefusal, nextNumber, sequenceOf } from '../numbering/index.ts';
@@ -37,6 +38,7 @@ import {
   lateInvoiceDays,
   lineTreatmentsFor,
   missingIssuerInvoiceData,
+  vatNumberWithoutRegistrationDate,
   missingRecipientInvoiceData,
   treatmentProblems,
 } from '../vat/index.ts';
@@ -489,6 +491,7 @@ function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Pro
 
   const missingOfIssuer = missingIssuerInvoiceData(snapshot.issuer);
   if (missingOfIssuer.length > 0) problems.push({ field: 'issuer', text: `${issuerDataMissingMessage(missingOfIssuer)}.` });
+  if (vatNumberWithoutRegistrationDate(snapshot.issuer)) problems.push({ field: 'issuer', text: `${ISSUER_VAT_DATE_MISSING_MESSAGE}.` });
 
   if (document.issueDate > snapshot.today) problems.push({ field: 'issueDate', text: 'Датата на издаване не може да е в бъдещето.' });
   if (document.taxEventDate > document.issueDate) problems.push({ field: 'taxEventDate', text: TAX_EVENT_AFTER_ISSUE_MESSAGE });
@@ -531,7 +534,7 @@ function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Pro
     if (isBlank(line.description)) say('какво се продава?');
     if (line.unitPrice === null) say('липсва цена.');
     if (!/[1-9]/.test(line.quantity)) say('количеството е над нула.');
-    if (!byId.has(line.vatTreatmentId)) say('това ДДС не е за документ на тази дата.');
+    if (!byId.has(line.vatTreatmentId)) say('това ДДС не важи за фирмата на тази дата (по датата и по регистрацията ѝ по ДДС). Избери друго.');
     for (const problem of ofTreatments.filter((found) => found.line === index)) {
       say(problem.code === 'VAT_NUMBER_REQUIRED' ? `„${problem.treatment.title}“ иска ДДС номер на контрагента.` : `„${problem.treatment.title}“ не е за този вид контрагент.`);
     }
