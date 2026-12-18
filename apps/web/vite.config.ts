@@ -19,7 +19,7 @@ function versionJson(): Plugin {
 
 export default defineConfig(({ mode }) => ({
   // `pnpm dev:mock` runs Vite in the mode "mock": only then the MSW plugin serves /mockServiceWorker.js.
-  plugins: [react(), tailwindcss(), versionJson(), ...(mode === 'mock' ? [msw({ mode: 'worker-only' })] : [])],
+  plugins: [react(), tailwindcss(), versionJson(), ...(mode === 'mock' || mode === 'prototype' ? [msw({ mode: 'worker-only' })] : [])],
   // "@/..." is apps/web/src: the alias that components.json gives the shadcn CLI (`shadcn add`).
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // packages/shared is one entry (index.ts) that re-exports the whole contract, and its files only define constants and

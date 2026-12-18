@@ -32,6 +32,8 @@ export async function signUp(fullName: string, email: string, password: string, 
 
 // The session survives a reload: supabase-js keeps it in localStorage and refreshes the token.
 export async function hasSession(): Promise<boolean> {
+  // PROTOTYPE, throwaway: the mode "prototype" has no login.
+  if (import.meta.env.MODE === 'prototype') return true;
   const sb = supabase();
   if (sb === null) return false;
   const { data, error } = await sb.auth.getSession();

@@ -1,3 +1,4 @@
+import { accountsPrototypeRoute, journalPrototypeRoute, postingPrototypeRoute, trialBalancePrototypeRoute } from './accounting-prototype';
 import { appRoute } from './app';
 import { bankAccountsRoute, companyRoute } from './company';
 import { counterpartiesRoute, counterpartyCardRoute, counterpartyNewRoute } from './counterparties';
@@ -30,6 +31,10 @@ export const routeTree = rootRoute.addChildren([
     productsRoute,
     salesRoute,
     expensesRoute,
+    postingPrototypeRoute,
+    journalPrototypeRoute,
+    trialBalancePrototypeRoute,
+    accountsPrototypeRoute,
     notFoundRoute,
   ]),
 ]);

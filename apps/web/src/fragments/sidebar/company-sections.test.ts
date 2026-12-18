@@ -6,6 +6,7 @@ describe('the groups of the sections of a company', () => {
     expect(COMPANY_SECTION_GROUPS.map((group) => [group.id, group.sections.map((section) => section.id)])).toEqual([
       ['sales', ['sales', 'counterparties', 'products']],
       ['expenses', ['expenses']],
+      ['accounting', ['posting', 'journal', 'trial-balance', 'accounts']],
       ['company', ['data', 'bank-accounts']],
     ]);
   });

@@ -21,6 +21,17 @@ export const COMPANY_SECTION_GROUPS = [
     sections: [{ id: 'expenses', label: 'companySections.expenses', to: '/c/$companyId/expenses', exact: false }],
   },
   {
+    // PROTOTYPE, throwaway: „Счетоводство“ of the sector „Контиране и сметкоплан“.
+    id: 'accounting',
+    label: 'companySections.group.accounting',
+    sections: [
+      { id: 'posting', label: 'companySections.posting', to: '/c/$companyId/posting', exact: false },
+      { id: 'journal', label: 'companySections.journal', to: '/c/$companyId/journal', exact: false },
+      { id: 'trial-balance', label: 'companySections.trialBalance', to: '/c/$companyId/trial-balance', exact: false },
+      { id: 'accounts', label: 'companySections.accounts', to: '/c/$companyId/accounts', exact: false },
+    ],
+  },
+  {
     id: 'company',
     label: 'companySections.group.company',
     sections: [
