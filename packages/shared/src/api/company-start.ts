@@ -5,14 +5,12 @@ import { isLocalDate } from './primitives.ts';
 // One implementation for the check of the api (`checkStartDate`) and the form of the web (`companyStartSchema`), so
 // the two never differ. Dates are text 'YYYY-MM-DD'; `today` is the day in Bulgaria.
 
-// Before 01.01.2026 the books are in leva: they come in as history and opening balances, not as months.
-export const EARLIEST_START_DATE = '2026-01-01';
+// A start date has no lower limit: a company kept since 2012 starts in 2012 (Йоан, 18.12.2026).
 
 // What stops a start date from being saved, with the field it is shown under and its text on the screen.
 export const START_DATE_ISSUES = {
   INVALID_DATE: { field: 'startDate', message: 'Невалидна дата' },
   REGISTERED_ON_INVALID: { field: 'registeredOn', message: 'Невалидна дата' },
-  START_DATE_TOO_EARLY: { field: 'startDate', message: 'Датата на старт може да е най-рано 01.01.2026' },
   START_DATE_TOO_LATE: { field: 'startDate', message: 'Датата на старт може да е най-късно до края на следващия месец' },
   REGISTERED_AFTER_START: { field: 'registeredOn', message: 'Не може да е след датата на старт' },
   START_DATE_LOCKED: { field: 'startDate', message: 'Фирмата има записи. Датата на старт е заключена.' },
@@ -44,7 +42,6 @@ export function checkStartDate(input: StartDateInput): StartDateIssue[] {
   if (registeredOn !== null && !isLocalDate(registeredOn)) invalid.push('REGISTERED_ON_INVALID');
   if (invalid.length > 0) return invalid;
   const issues: StartDateIssue[] = [];
-  if (input.startDate < EARLIEST_START_DATE) issues.push('START_DATE_TOO_EARLY');
   if (input.startDate >= dayAfterLatestStart(input.today)) issues.push('START_DATE_TOO_LATE');
   if (registeredOn !== null && registeredOn > input.startDate) issues.push('REGISTERED_AFTER_START');
   return issues;
