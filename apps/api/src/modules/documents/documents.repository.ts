@@ -190,6 +190,18 @@ export async function findVatTreatment(tx: CompanyTx | SystemCompanyTx, id: stri
   return rows[0] ?? null;
 }
 
+// The versions `ids` with their days, as a line that carries one is checked against the date of its document.
+export async function findVatTreatmentDays(
+  tx: CompanyTx | SystemCompanyTx,
+  ids: readonly string[],
+): Promise<{ readonly id: string; readonly code: string; readonly title: string; readonly validFrom: string; readonly validTo: string | null }[]> {
+  if (ids.length === 0) return [];
+  return tx.query(
+    `select id::text as id, code, title, valid_from::text as "validFrom", valid_to::text as "validTo" from app.vat_treatments where id = any($1::uuid[])`,
+    [ids],
+  );
+}
+
 // Every version of the treatments of `codes` that is not corrected by another, with its days, in the order of `codes`
 // and then of the days.
 export async function findVatTreatmentVersions(

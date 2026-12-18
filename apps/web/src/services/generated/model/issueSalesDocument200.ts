@@ -5,6 +5,7 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { IssueSalesDocument200Balance } from './issueSalesDocument200Balance.ts';
 import type { IssueSalesDocument200BasedOn } from './issueSalesDocument200BasedOn.ts';
 import type { IssueSalesDocument200Corrects } from './issueSalesDocument200Corrects.ts';
 import type { IssueSalesDocument200Counterparty } from './issueSalesDocument200Counterparty.ts';
@@ -60,6 +61,9 @@ export type IssueSalesDocument200 = {
   replaces: IssueSalesDocument200Replaces;
   related: IssueSalesDocument200RelatedItem[];
   replaceable: boolean;
+  balance: IssueSalesDocument200Balance;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  treatmentDate: string;
   currency: IssueSalesDocument200Currency;
   paymentMethod: IssueSalesDocument200PaymentMethod;
   /** @nullable */

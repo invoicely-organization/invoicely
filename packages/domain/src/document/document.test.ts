@@ -116,6 +116,9 @@ const snapshot = (changes: Partial<Snapshot> = {}): Snapshot => ({
   corrected: null,
   notes: [],
   replacements: [],
+  invoices: [],
+  correctedNotes: [],
+  outdatedTreatments: [],
   today: TODAY,
   ...changes,
 });
@@ -982,5 +985,128 @@ describe('a document made from one in another currency', () => {
     const proforma = draft({ ...INVOICE_104, id: 'proforma', kind: 'proforma', number: '0000000022' });
     expect(decide(from(proforma), { type: 'invoiceByProforma' })).toMatchObject({ ok: true, draft: { kind: 'invoice', currency: 'USD' } });
     expect(decide(from({ ...INVOICE_104, status: 'void' }), { type: 'replacement' })).toMatchObject({ ok: true, draft: { kind: 'invoice', currency: 'USD' } });
+  });
+});
+
+describe('what is left of an invoice for its credit notes (ЗДДС чл. 115)', () => {
+  // Invoice 101 is 450 € of support at 20 %. Credit note 111 took 300 € of it, debit note 112 added 100 €.
+  const sums = (netCents: number, vatTreatmentId = S20.id) => ({ currency: 'EUR', grossCents: Math.round(netCents * 1.2), byTreatment: [{ vatTreatmentId, netCents }] }) as const;
+  const CREDIT = { kind: 'credit_note', status: 'issued', number: '0000000111', sums: sums(30_000) } as const;
+  const DEBIT = { kind: 'debit_note', status: 'issued', number: '0000000112', sums: sums(10_000) } as const;
+
+  test('a second credit note starts with what is left of each treatment, not with the lines of the invoice', () => {
+    const answer = decide(snapshot({ document: INVOICE_101, notes: [CREDIT] }), { type: 'note', kind: 'credit_note' });
+    expect(answer).toMatchObject({ ok: true, draft: { kind: 'credit_note', lines: [{ description: 'Остатък по фактура № 0000000101', quantity: '1', unitPrice: '150.00', vatTreatmentId: S20.id, saveAsProduct: false }] }, sums: { netCents: 15_000 } });
+  });
+
+  test('a debit note raises what is left; a void or a draft note does not count', () => {
+    const notes = [CREDIT, DEBIT, { ...CREDIT, status: 'void', number: '0000000113' }, { ...CREDIT, status: 'draft', number: '0000000114' }] as const;
+    expect(decide(snapshot({ document: INVOICE_101, notes }), { type: 'note', kind: 'credit_note' })).toMatchObject({ ok: true, sums: { netCents: 25_000 } });
+  });
+
+  test('no credit note is made to an invoice credited in full, and the text says which notes took it', () => {
+    const full = { ...CREDIT, sums: sums(45_000) };
+    expect(decide(snapshot({ document: INVOICE_101, notes: [full] }), { type: 'note', kind: 'credit_note' })).toEqual({
+      ok: false,
+      code: 'FULLY_CREDITED',
+      message: 'Фактура № 0000000101 е кредитирана изцяло с кредитни известия № 0000000111: по нея не остава какво да се намали. Ако някое известие е грешно, анулирай го.',
+    });
+    expect(decide(snapshot({ document: INVOICE_101, notes: [full] }), { type: 'note', kind: 'debit_note' })).toMatchObject({ ok: true });
+  });
+
+  test('a credit note for more than is left is not issued, and says by how much, what is left and which note took the rest', () => {
+    const corrected = { ...TO_101, sums: sums(45_000) };
+    const over = snapshot({ document: { ...CREDIT_111, lines: [line({ quantity: '1', unitPrice: '200' })] }, corrected, correctedNotes: [CREDIT] });
+    const text = 'Кредитното известие намалява данъчната основа с 200,00 EUR, а по фактура № 0000000101 остават 150,00 EUR: вече има КИ № 0000000111 за 300,00 EUR. Намали сумата или анулирай предишното известие.';
+    expect(decide(over, { type: 'remaining' })).toMatchObject({ ok: true, problems: [{ field: 'corrected', text }] });
+    expect(decide(over, { type: 'issue' })).toMatchObject({ ok: false, code: 'NOT_READY_TO_ISSUE', problems: [{ field: 'corrected', text }] });
+    const fits = snapshot({ document: { ...CREDIT_111, lines: [line({ quantity: '1', unitPrice: '150' })] }, corrected, correctedNotes: [CREDIT] });
+    expect(decide(fits, { type: 'issue' })).toMatchObject({ ok: true });
+  });
+
+  test('the base of each treatment is checked by itself: 9 % left does not cover more than is left of 20 %', () => {
+    const corrected = { ...TO_101, sums: { currency: 'EUR', grossCents: 0, byTreatment: [{ vatTreatmentId: S20.id, netCents: 10_000 }, { vatTreatmentId: S9.id, netCents: 50_000 }] } } as const;
+    const note = { ...CREDIT_111, lines: [line({ quantity: '1', unitPrice: '120' })] };
+    expect(decide(snapshot({ document: note, corrected }), { type: 'remaining' })).toMatchObject({
+      ok: true,
+      problems: [{ field: 'corrected', text: '„20%“: кредитното известие намалява данъчната основа с 120,00 EUR, а по фактура № 0000000101 остават 100,00 EUR. Намали сумата.' }],
+    });
+  });
+
+  test('a debit note is not made void while the credit notes would then take more than the invoice', () => {
+    const corrected = { ...TO_101, sums: sums(45_000) };
+    const debit = { ...CREDIT_111, kind: 'debit_note', status: 'issued', number: '0000000112' } as const;
+    const credits = [{ ...CREDIT, sums: sums(50_000) }];
+    expect(decide(snapshot({ document: debit, corrected, correctedNotes: credits }), { type: 'void', reason: 'Грешка' })).toEqual({
+      ok: false,
+      code: 'HAS_ISSUED_NOTE',
+      message: 'Без дебитно известие № 0000000112 кредитните известия към фактура № 0000000101 ще я намалят под нула. Анулирай първо кредитно известие № 0000000111.',
+    });
+    expect(decide(snapshot({ document: debit, corrected, correctedNotes: [CREDIT] }), { type: 'void', reason: 'Грешка' })).toEqual({ ok: true, voidReason: 'Грешка' });
+  });
+});
+
+describe('what is left of a proforma for the invoices by it (ЗДДС чл. 25, ал. 7)', () => {
+  // Proforma 20 is 450 € of support at 20 %: an advance invoice 105 carried 200 € of it.
+  const invoice = (netCents: number, status: 'issued' | 'draft' | 'void' = 'issued', currency: 'EUR' | 'USD' = 'EUR') =>
+    ({ kind: 'invoice', status, number: '0000000105', sums: { currency, grossCents: netCents * 1.2, byTreatment: [{ vatTreatmentId: S20.id, netCents }] } }) as const;
+
+  test('after an advance the next invoice starts with the rest', () => {
+    expect(decide(snapshot({ document: PROFORMA_20, invoices: [invoice(20_000)] }), { type: 'invoiceByProforma' })).toMatchObject({
+      ok: true,
+      draft: { basedOnDocumentId: 'proforma-20', lines: [{ description: 'Остатък по проформа № 0000000020', unitPrice: '250.00', vatTreatmentId: S20.id }] },
+      sums: { netCents: 25_000 },
+    });
+  });
+
+  test('a proforma invoiced in full gets no other invoice, and the text says by which one', () => {
+    expect(decide(snapshot({ document: PROFORMA_20, invoices: [invoice(45_000)] }), { type: 'invoiceByProforma' })).toEqual({
+      ok: false,
+      code: 'FULLY_INVOICED',
+      message: 'Проформа № 0000000020 е фактурирана изцяло с фактура № 0000000105.',
+    });
+  });
+
+  test('while an invoice by it is a draft, no other one is made: the draft is finished or deleted first', () => {
+    expect(decide(snapshot({ document: PROFORMA_20, invoices: [invoice(45_000, 'draft')] }), { type: 'invoiceByProforma' })).toEqual({
+      ok: false,
+      code: 'HAS_DRAFT',
+      message: 'По проформата вече има чернова на фактура № 0000000105: довърши я или я изтрий.',
+    });
+  });
+
+  test('a void invoice and an invoice in another currency do not count: the next one starts with all the lines', () => {
+    const answer = decide(snapshot({ document: PROFORMA_20, invoices: [invoice(45_000, 'void'), invoice(45_000, 'issued', 'USD')] }), { type: 'invoiceByProforma' });
+    expect(answer).toMatchObject({ ok: true, draft: { lines: [SUPPORT] } });
+  });
+});
+
+describe('a line with a VAT that no longer holds on the date of the document', () => {
+  // Until 31.12.2026 the support was at 20 % (version „id-old“); a document of 2027 takes the version in force then.
+  const OLD = { id: 'id-old', code: S20.code, title: '20% (до 2026)', validFrom: '2007-01-01', validTo: '2026-12-15' };
+  const old = draft({ lines: [line({ vatTreatmentId: OLD.id })] });
+
+  test('says until when it held and which one to choose, and is not issued', () => {
+    const answer = snapshot({ document: old, outdatedTreatments: [OLD] });
+    const text = 'Ред 1: ДДС „20% (до 2026)“ важеше до 15.12.2026. За документ от 16.12.2026 избери „20%“.';
+    expect(decide(answer, { type: 'remaining' })).toMatchObject({ ok: true, problems: [{ field: 'line-0', text }] });
+    expect(decide(answer, { type: 'issue' })).toMatchObject({ ok: false, code: 'NOT_READY_TO_ISSUE' });
+  });
+
+  test('an invoice by a proforma and a new document in the place of a void one start with it, to be changed: the VAT of the new date is the one that applies', () => {
+    const proforma = { ...PROFORMA_20, lines: [line({ vatTreatmentId: OLD.id })] };
+    const answer = decide(snapshot({ document: proforma, outdatedTreatments: [OLD] }), { type: 'invoiceByProforma' });
+    expect(answer).toMatchObject({ ok: true, draft: { lines: [{ vatTreatmentId: OLD.id }] } });
+  });
+
+  test('a change that keeps it is refused on the VAT of the line, with the same text', () => {
+    const answer = decide(snapshot({ document: old, outdatedTreatments: [OLD] }), { type: 'change', fields: fieldsOf(old, { note: 'Нещо' }), counterparty: ALFA });
+    expect(answer).toMatchObject({
+      ok: false,
+      code: 'VALIDATION_FAILED',
+      fields: [{ path: 'lines.0.vatTreatmentId', code: 'NOT_ALLOWED', message: 'ДДС „20% (до 2026)“ важеше до 15.12.2026. За документ от 16.12.2026 избери „20%“.' }],
+    });
+    const changed = decide(snapshot({ document: old, outdatedTreatments: [OLD] }), { type: 'change', fields: fieldsOf(old, { lines: [line()] }), counterparty: ALFA });
+    expect(changed).toMatchObject({ ok: true, draft: { lines: [{ vatTreatmentId: S20.id }] } });
   });
 });

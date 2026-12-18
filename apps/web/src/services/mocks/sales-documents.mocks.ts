@@ -134,7 +134,20 @@ function withRelated(documents: Map<string, SalesDocument>, document: SalesDocum
   );
   // „Нов документ на негово място“ is offered while no document made in its place stands.
   const replaceable = document.status === 'void' && !document.fillsGap && !related.some((other) => other.relation === 'replaces' && other.state !== 'voided');
-  return { ...document, related, replaceable };
+  // What the credit notes took of an issued invoice and the invoices carry of an issued proforma (ЗДДС чл. 115).
+  const issued = [...documents.values()].filter((other) => other.status === 'issued');
+  const sum = (relation: 'corrects' | 'basedOn', kind: SalesDocument['kind']) =>
+    issued.filter((other) => other[relation]?.id === document.id && other.kind === kind).reduce((total, other) => total + other.totals.grossCents, 0);
+  const gross = document.totals.grossCents;
+  const balance =
+    document.status !== 'issued'
+      ? null
+      : document.kind === 'invoice'
+        ? { doneCents: sum('corrects', 'credit_note'), remainingCents: gross + sum('corrects', 'debit_note') - sum('corrects', 'credit_note') }
+        : document.kind === 'proforma'
+          ? { doneCents: sum('basedOn', 'invoice'), remainingCents: gross - sum('basedOn', 'invoice') }
+          : null;
+  return { ...document, related, replaceable, balance };
 }
 
 function draftOf(id: string, version: number, fields: Fields, number: string, startsSequence: boolean, made: Made = INVOICE): SalesDocument {
@@ -173,6 +186,8 @@ function draftOf(id: string, version: number, fields: Fields, number: string, st
     reason: isNote(made.kind) ? fields.reason : null,
     related: [],
     replaceable: false,
+    balance: null,
+    treatmentDate: fields.taxEventDate,
     currency: fields.currency,
     paymentMethod: fields.paymentMethod,
     orderReference: fields.orderReference,

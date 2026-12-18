@@ -74,7 +74,7 @@ export function DraftForm({ companyId, document, onDeleted }: DraftFormProps) {
   // One Idempotency-Key for „Издай“ of one version of the draft: a second click issues nothing twice.
   const issueKeys = useRef(new Map<number, string>());
   // The VAT of a line is chosen among the treatments of the day of the tax event, for the kind of the counterparty.
-  const treatments = useVatTreatments(companyId, saved.kind, saved.taxEventDate);
+  const treatments = useVatTreatments(companyId, saved.kind, saved.treatmentDate);
   const isNote = saved.kind === 'credit_note' || saved.kind === 'debit_note';
   const all = treatments.data?.items ?? [];
   const offered = treatmentsFor(all, saved.counterpartyType);

@@ -26,7 +26,7 @@ import { DocumentDownloads } from './document-downloads';
 import { ShowDocument } from './document-sheet';
 import { DraftForm } from './draft-form';
 import { Totals } from './invoice-fields';
-import { editOf, salesKindName, salesStateBadge } from './invoice-values';
+import { balanceTextOf, editOf, salesKindName, salesStateBadge, somethingLeft } from './invoice-values';
 import { pendingSaveOf } from './use-draft';
 
 interface SalesDocumentPanelProps {
@@ -265,15 +265,17 @@ function Summary({ companyId, document, onClose, onOpen, onEdit }: SummaryProps)
           <DocumentDownloads companyId={companyId} document={document} />
           {document.kind === 'invoice' && (
             <>
-              <Button size="sm" variant="outline" aria-label={t('sales.action.creditNoteLabel')} disabled={making} onClick={() => void make('credit_note')}>
-                {t('sales.action.creditNote')}
-              </Button>
+              {somethingLeft(document) && (
+                <Button size="sm" variant="outline" aria-label={t('sales.action.creditNoteLabel')} disabled={making} onClick={() => void make('credit_note')}>
+                  {t('sales.action.creditNote')}
+                </Button>
+              )}
               <Button size="sm" variant="outline" aria-label={t('sales.action.debitNoteLabel')} disabled={making} onClick={() => void make('debit_note')}>
                 {t('sales.action.debitNote')}
               </Button>
             </>
           )}
-          {document.kind === 'proforma' && (
+          {document.kind === 'proforma' && somethingLeft(document) && (
             <Button size="sm" variant="outline" disabled={making} onClick={() => void make('invoice')}>
               {t('sales.action.invoiceByProforma')}
             </Button>
@@ -291,6 +293,7 @@ function Summary({ companyId, document, onClose, onOpen, onEdit }: SummaryProps)
           <DocumentDownloads companyId={companyId} document={document} />
         </div>
       )}
+      {balanceTextOf(document) !== null && <p className="text-sm wrap-break-word">{balanceTextOf(document)}</p>}
       {(issued || draft) && (
         <p className="text-sm text-muted-foreground wrap-break-word">
           {[

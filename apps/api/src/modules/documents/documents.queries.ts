@@ -11,6 +11,7 @@ import {
   findProductsByIds,
   findVatTreatment,
   findVatTreatmentVersions,
+  findVatTreatmentDays,
   findVatTreatmentsInForce,
 } from './documents.repository.js';
 import {
@@ -77,6 +78,17 @@ export function getDocumentKind(tx: CompanyTx | SystemCompanyTx, code: DocumentK
 // when there is no such version.
 export function getVatTreatment(tx: CompanyTx | SystemCompanyTx, id: string): Promise<VatTreatmentVersion | null> {
   return findVatTreatment(tx, id);
+}
+
+// The versions `ids` whose days do not hold `date`: a line copied from an older document may carry one that no longer
+// holds on the date of the new one.
+export async function listTreatmentsOutOfDate(
+  tx: CompanyTx | SystemCompanyTx,
+  ids: readonly string[],
+  date: string,
+): Promise<{ readonly id: string; readonly code: string; readonly title: string; readonly validFrom: string; readonly validTo: string | null }[]> {
+  const versions = await findVatTreatmentDays(tx, [...new Set(ids)]);
+  return versions.filter((version) => version.validFrom > date || (version.validTo !== null && version.validTo < date));
 }
 
 export interface SalesTreatmentsFilter {

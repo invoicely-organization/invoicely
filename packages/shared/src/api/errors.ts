@@ -78,6 +78,11 @@ export const ERROR_CODES = [
   'NOT_VOID',
   'FILLS_GAP',
   'ALREADY_REPLACED',
+  // „КИ“ to an invoice its credit notes took in full (ЗДДС чл. 115); „Фактура по нея“ of a proforma its invoices carry
+  // in full, or while an invoice by it is still a draft.
+  'FULLY_CREDITED',
+  'FULLY_INVOICED',
+  'HAS_DRAFT',
   // The document has no UBL file: a proforma, or a document EN 16931 cannot hold (the message says why).
   'NO_UBL',
   // The expense is being scanned, confirmed or rejected: only one that awaits a confirmation is changed.
@@ -145,6 +150,9 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   NOT_VOID: 422,
   FILLS_GAP: 422,
   ALREADY_REPLACED: 422,
+  FULLY_CREDITED: 422,
+  FULLY_INVOICED: 422,
+  HAS_DRAFT: 422,
   NO_UBL: 422,
   INTERNAL_ERROR: 500,
   AUTH_UNAVAILABLE: 503,

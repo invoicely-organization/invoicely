@@ -5,6 +5,7 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { VoidSalesNumber201Balance } from './voidSalesNumber201Balance.ts';
 import type { VoidSalesNumber201BasedOn } from './voidSalesNumber201BasedOn.ts';
 import type { VoidSalesNumber201Corrects } from './voidSalesNumber201Corrects.ts';
 import type { VoidSalesNumber201Counterparty } from './voidSalesNumber201Counterparty.ts';
@@ -60,6 +61,9 @@ export type VoidSalesNumber201 = {
   replaces: VoidSalesNumber201Replaces;
   related: VoidSalesNumber201RelatedItem[];
   replaceable: boolean;
+  balance: VoidSalesNumber201Balance;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  treatmentDate: string;
   currency: VoidSalesNumber201Currency;
   paymentMethod: VoidSalesNumber201PaymentMethod;
   /** @nullable */

@@ -411,11 +411,20 @@ export interface LinkedDocumentRow {
   readonly fxRate: string | null;
   readonly fxRateDate: string | null;
   readonly fxRateSource: FxRateSource | null;
+  // The date of its tax event: the VAT of a note to it is the one in force then.
+  readonly taxEventDate: string;
+  // Its sums, in its currency: what the credit notes to an invoice may take and what the invoices by a proforma carry.
+  readonly currency: Currency;
+  readonly grossCents: number;
+  readonly byTreatment: readonly { readonly vatTreatmentId: string; readonly netCents: number }[];
 }
 
 const LINK_COLUMNS = `d.id::text as id, d.kind, d.status, d.number, d.issue_date::text as "issueDate",
     d.due_date::text as "dueDate", d.paid_on::text as "paidOn",
-    d.fx_rate::text as "fxRate", d.fx_rate_date::text as "fxRateDate", d.fx_rate_source as "fxRateSource"`;
+    d.fx_rate::text as "fxRate", d.fx_rate_date::text as "fxRateDate", d.fx_rate_source as "fxRateSource",
+    d.tax_event_date::text as "taxEventDate", d.currency, coalesce(d.gross_cents, 0)::float8 as "grossCents",
+    coalesce((select json_agg(json_build_object('vatTreatmentId', t.vat_treatment_id::text, 'netCents', coalesce(t.net_cents, 0)::float8))
+                from app.document_vat_totals t where t.company_id = d.company_id and t.document_id = d.id), '[]'::json) as "byTreatment"`;
 
 // The documents `ids` of the company.
 export async function findLinkedDocuments(tx: ReadTx, ids: readonly string[]): Promise<LinkedDocumentRow[]> {

@@ -43,6 +43,7 @@ import {
   missingRecipientInvoiceData,
   treatmentProblems,
 } from '../vat/index.ts';
+import { type LinkedSums, creditableByTreatment, invoiceableByTreatment, netsOf, outOfDateText, overCreditTexts, remainderLines } from './balance.ts';
 
 // The one rule of a sales document. Every decision about a document is made here, from a snapshot of what the decision
 // looks at and the action asked for: the answer is a refusal (a code and a text in Bulgarian) or the changes to write.
@@ -114,6 +115,17 @@ export interface LinkedDocument {
   readonly kind: DocumentKind;
   readonly status: IssuedDocumentStatus;
   readonly number: string;
+  /** Its sums, where the rule of the balance reads them (balance.ts): the notes to an invoice, the invoices by a proforma. */
+  readonly sums?: LinkedSums;
+}
+
+/** A version of a treatment a line carries that is not in force on the date of the tax event of the document. */
+export interface OutdatedTreatment {
+  readonly id: string;
+  readonly code: string;
+  readonly title: string;
+  readonly validFrom: string;
+  readonly validTo: string | null;
 }
 
 /** A VAT treatment the document may carry on the date of its tax event. */
@@ -180,6 +192,15 @@ export interface DocumentSnapshot<C extends SnapshotCounterparty = SnapshotCount
   readonly notes: readonly LinkedDocument[];
   /** The documents made in the place of the document („Нов документ на негово място“), the drafts and the void ones too. */
   readonly replacements: readonly LinkedDocument[];
+  /** The invoices made by the document, a proforma („Фактура по нея“), the drafts and the void ones too. */
+  readonly invoices: readonly LinkedDocument[];
+  /** Of a note: the other notes to its invoice, the drafts and the void ones too. */
+  readonly correctedNotes: readonly LinkedDocument[];
+  /**
+   * The versions of the treatments the lines carry whose days do not hold the date of the tax event: a line copied
+   * from an older document may carry one that no longer holds on the date of the new one.
+   */
+  readonly outdatedTreatments: readonly OutdatedTreatment[];
   readonly today: string;
 }
 
@@ -227,7 +248,10 @@ export type RefusalCode = 'NOT_FOUND' | 'ALREADY_ISSUED' | 'VALIDATION_FAILED' |
   | 'HAS_ISSUED_NOTE'
   | 'NOT_VOID'
   | 'FILLS_GAP'
-  | 'ALREADY_REPLACED';
+  | 'ALREADY_REPLACED'
+  | 'FULLY_CREDITED'
+  | 'FULLY_INVOICED'
+  | 'HAS_DRAFT';
 export interface Refusal {
   readonly ok: false;
   readonly code: RefusalCode;
@@ -478,7 +502,12 @@ function change<C extends SnapshotCounterparty>(snapshot: DocumentSnapshot<C>, a
 
   const allowed = new Set(snapshot.treatments.map((treatment) => treatment.id));
   lines.forEach((line, index) => {
-    if (!allowed.has(line.vatTreatmentId)) fields.push({ path: `lines.${index}.vatTreatmentId`, code: 'NOT_ALLOWED', message: VAT_TREATMENT_NOT_ALLOWED_MESSAGE });
+    if (allowed.has(line.vatTreatmentId)) return;
+    // A version that no longer holds on the date says until when it held and which one holds now.
+    const outdated = snapshot.outdatedTreatments.find((one) => one.id === line.vatTreatmentId);
+    const instead = outdated === undefined ? undefined : (snapshot.treatments.find((one) => one.code === outdated.code) ?? defaultTreatment(snapshot.treatments, counterparty?.type ?? null));
+    const message = outdated === undefined ? VAT_TREATMENT_NOT_ALLOWED_MESSAGE : outOfDateText(outdated, next.taxEventDate, instead?.title ?? null);
+    fields.push({ path: `lines.${index}.vatTreatmentId`, code: 'NOT_ALLOWED', message });
   });
   if (fields.length > 0) return refusal('VALIDATION_FAILED', 'Има грешки във формата', { fields });
 
@@ -549,6 +578,20 @@ function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Pro
     if (corrected !== null && corrected.status === 'void') {
       problems.push({ field: 'corrected', text: `Фактура № ${corrected.number} е анулирана: към нея не се издава известие.` });
     }
+    // The credit notes to an invoice take at most its base and the bases of its debit notes (ЗДДС чл. 115).
+    if (document.kind === 'credit_note' && corrected?.sums !== undefined) {
+      const titles = new Map([...treatments, ...snapshot.outdatedTreatments].map((one) => [one.id, one.title]));
+      for (const text of overCreditTexts({
+        note: netsOf(document.lines),
+        invoiceNumber: corrected.number,
+        invoice: corrected.sums.byTreatment,
+        otherNotes: snapshot.correctedNotes,
+        currency: document.currency,
+        titleOf: (id) => titles.get(id) ?? '',
+      })) {
+        problems.push({ field: 'corrected', text });
+      }
+    }
   }
 
   if (document.lines.length === 0) problems.push({ field: 'lines', text: `${ADD_A_LINE_MESSAGE}.` });
@@ -560,7 +603,15 @@ function problemsOf(snapshot: DocumentSnapshot, document: SnapshotDocument): Pro
     if (isBlank(line.description)) say('какво се продава?');
     if (line.unitPrice === null) say('липсва цена.');
     if (!/[1-9]/.test(line.quantity)) say('количеството е над нула.');
-    if (!byId.has(line.vatTreatmentId)) say('това ДДС не важи за фирмата на тази дата (по датата и по регистрацията ѝ по ДДС). Избери друго.');
+    if (!byId.has(line.vatTreatmentId)) {
+      // A version that no longer holds (or does not hold yet) on the date says until when it held and which one holds
+      // now; else the company is not registered on that date, or the treatment is not for this kind of document.
+      const outdated = snapshot.outdatedTreatments.find((one) => one.id === line.vatTreatmentId);
+      if (outdated !== undefined) {
+        const instead = treatments.find((one) => one.code === outdated.code) ?? defaultTreatment(treatments, counterparty?.type ?? null);
+        say(outOfDateText(outdated, document.taxEventDate, instead?.title ?? null));
+      } else say('това ДДС не важи за фирмата на тази дата (по датата и по регистрацията ѝ по ДДС). Избери друго.');
+    }
     for (const problem of ofTreatments.filter((found) => found.line === index)) {
       say(problem.code === 'VAT_NUMBER_REQUIRED' ? `„${problem.treatment.title}“ иска ДДС номер на контрагента.` : `„${problem.treatment.title}“ не е за този вид контрагент.`);
     }
@@ -694,8 +745,18 @@ function note(snapshot: DocumentSnapshot, action: Extract<DocumentAction, { type
   if (invoice.kind !== 'invoice') return refusal('NOT_AN_INVOICE', NOTE_TO_ISSUED_INVOICE);
   if (invoice.status === 'draft') return refusal('NOT_ISSUED', NOTE_TO_ISSUED_INVOICE);
   if (invoice.status === 'void') return refusal('DOCUMENT_VOID', NOTE_TO_ISSUED_INVOICE);
-  // A credit note starts with the lines of the invoice, to be changed; a debit note with one empty line.
+  // A credit note starts with the lines of the invoice, to be changed; after other notes, with what is left of each
+  // treatment, and none is made when nothing is left (ЗДДС чл. 115: the base does not go below zero). A debit note
+  // starts with one empty line.
   let lines = invoice.lines;
+  if (action.kind === 'credit_note' && snapshot.notes.some((other) => other.status === 'issued' && other.sums !== undefined)) {
+    const left = creditableByTreatment(netsOf(invoice.lines), snapshot.notes);
+    lines = remainderLines(left, `Остатък по фактура № ${invoice.number}`);
+    if (lines.length === 0) {
+      const credits = snapshot.notes.filter((other) => other.status === 'issued' && other.kind === 'credit_note').map((other) => `№ ${other.number}`);
+      return refusal('FULLY_CREDITED', `Фактура № ${invoice.number} е кредитирана изцяло с кредитни известия ${credits.join(', ')}: по нея не остава какво да се намали. Ако някое известие е грешно, анулирай го.`);
+    }
+  }
   if (action.kind === 'debit_note') {
     const ofInvoice = snapshot.treatments.find((treatment) => treatment.id === invoice.lines[0]?.vatTreatmentId);
     const start = ofInvoice ?? defaultTreatment(snapshot.treatments, snapshot.counterparty?.type ?? null);
@@ -712,7 +773,18 @@ function invoiceByProforma(snapshot: DocumentSnapshot): NewDraft | Refusal {
   if (proforma.kind !== 'proforma') return refusal('NOT_A_PROFORMA', INVOICE_BY_ISSUED_PROFORMA);
   if (proforma.status === 'draft') return refusal('NOT_ISSUED', INVOICE_BY_ISSUED_PROFORMA);
   if (proforma.status === 'void') return refusal('DOCUMENT_VOID', INVOICE_BY_ISSUED_PROFORMA);
-  return draftFrom(snapshot, proforma, { kind: 'invoice', basedOnDocumentId: proforma.id, lines: proforma.lines });
+  // One invoice at a time: a draft by it is finished or deleted first.
+  const draft = snapshot.invoices.find((other) => other.status === 'draft');
+  if (draft !== undefined) return refusal('HAS_DRAFT', `По проформата вече има чернова на фактура № ${draft.number}: довърши я или я изтрий.`);
+  // A proforma may be invoiced in parts, an advance and then the rest (ЗДДС чл. 25, ал. 7): after an invoice the next
+  // one starts with what is left of each treatment, and none is made when nothing is left.
+  const issued = snapshot.invoices.filter((other) => other.status === 'issued' && other.sums?.currency === proforma.currency);
+  if (issued.length === 0) return draftFrom(snapshot, proforma, { kind: 'invoice', basedOnDocumentId: proforma.id, lines: proforma.lines });
+  const lines = remainderLines(invoiceableByTreatment(netsOf(proforma.lines), proforma.currency, issued), `Остатък по проформа № ${proforma.number}`);
+  if (lines.length === 0) {
+    return refusal('FULLY_INVOICED', `Проформа № ${proforma.number} е фактурирана изцяло с ${issued.length === 1 ? 'фактура' : 'фактури'} ${issued.map((other) => `№ ${other.number}`).join(', ')}.`);
+  }
+  return draftFrom(snapshot, proforma, { kind: 'invoice', basedOnDocumentId: proforma.id, lines });
 }
 
 const NOTE_KIND_WORDS: Readonly<Record<NoteKind, string>> = { credit_note: 'кредитно известие', debit_note: 'дебитно известие' };
@@ -727,6 +799,17 @@ function makeVoid(snapshot: DocumentSnapshot, action: Extract<DocumentAction, { 
   const issuedNote = snapshot.notes.find((other) => other.status === 'issued' && isNote(other.kind));
   if (issuedNote !== undefined && isNote(issuedNote.kind)) {
     return refusal('HAS_ISSUED_NOTE', `Към фактурата има издадено ${NOTE_KIND_WORDS[issuedNote.kind]} № ${issuedNote.number}. Анулирай първо него.`);
+  }
+  // Without a debit note the credit notes to its invoice may take more than its base (ЗДДС чл. 115): they go first.
+  if (document.kind === 'debit_note' && snapshot.corrected?.sums !== undefined) {
+    const left = creditableByTreatment(snapshot.corrected.sums.byTreatment, snapshot.correctedNotes);
+    const credit = snapshot.correctedNotes.find((other) => other.status === 'issued' && other.kind === 'credit_note');
+    if ([...left.values()].some((netCents) => netCents < 0) && credit !== undefined) {
+      return refusal(
+        'HAS_ISSUED_NOTE',
+        `Без дебитно известие № ${document.number} кредитните известия към фактура № ${snapshot.corrected.number} ще я намалят под нула. Анулирай първо кредитно известие № ${credit.number}.`,
+      );
+    }
   }
   const voidReason = action.reason.trim();
   if (voidReason === '') {

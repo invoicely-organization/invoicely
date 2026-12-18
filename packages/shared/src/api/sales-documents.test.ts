@@ -490,4 +490,11 @@ describe('the refusals of „Анулирай“ and of the drafts made from ano
     expect(errorsOf('createReplacementDocument')).toEqual(expect.arrayContaining(['NOT_FOUND', 'NOT_VOID', 'FILLS_GAP', 'ALREADY_REPLACED']));
     expect(ERROR_STATUS.ALREADY_REPLACED).toBe(422);
   });
+
+  test('a credit note to an invoice credited in full, and an invoice by a proforma invoiced in full or with a draft by it, are refused with their codes', () => {
+    const errorsOf = (name: string) => routes.find((r) => r.name === name)?.errors ?? [];
+    expect(errorsOf('createSalesNote')).toContain('FULLY_CREDITED');
+    expect(errorsOf('createInvoiceByProforma')).toEqual(expect.arrayContaining(['FULLY_INVOICED', 'HAS_DRAFT']));
+    for (const code of ['FULLY_CREDITED', 'FULLY_INVOICED', 'HAS_DRAFT'] as const) expect(ERROR_STATUS[code]).toBe(422);
+  });
 });

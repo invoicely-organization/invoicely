@@ -126,9 +126,11 @@ describe('a supply without VAT, a payment in cash and a document in another curr
     expect(sheet.grounds).toEqual(['Основание за неначисляване на ДДС: чл. 21, ал. 2 ЗДДС']);
   });
 
-  test('a document paid in cash, with no term, no order, no note and nobody named prints none of them and no bank account', () => {
+  test('a document paid in cash, with no term, no order, no note and nobody named prints none of them and no bank account, and says it has no term', () => {
     const sheet = documentSheet({ ...INVOICE, paymentMethod: 'cash', dueDate: null, orderReference: null, note: '  ', issuedByName: null });
-    expect(sheet.facts.map((fact) => fact.label)).toEqual(['Номер', 'Дата на издаване', 'Дата на данъчното събитие', 'Начин на плащане']);
+    expect(sheet.facts.map((fact) => fact.label)).toEqual(['Номер', 'Дата на издаване', 'Дата на данъчното събитие', 'Срок за плащане', 'Начин на плащане']);
+    // ЗДДС чл. 114 asks for no term; its UBL file says the same in the terms of payment (BT-20, BR-CO-25).
+    expect(sheet.facts).toContainEqual({ label: 'Срок за плащане', value: 'без срок' });
     expect(sheet.facts.at(-1)).toEqual({ label: 'Начин на плащане', value: 'В брой' });
     expect(sheet.remarks).toEqual(['Всички суми са в евро (EUR).']);
     expect(sheet.note).toBeNull();

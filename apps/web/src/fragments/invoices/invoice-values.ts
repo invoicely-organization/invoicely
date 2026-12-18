@@ -1,7 +1,7 @@
 import type { Currency, RateBasis, UnitCode } from '@invoicely/shared';
 import type { StatusTone } from '../../components/status-badge';
 import { formatDate } from '../../helpers/date';
-import { formatUnitPrice, unitPriceWithCents } from '../../helpers/money';
+import { formatMoney, formatUnitPrice, unitPriceWithCents } from '../../helpers/money';
 import { t, type TextKey } from '../../i18n/t';
 import type { CounterpartyType } from '../../services/counterparties';
 import type { PaymentMethod, SalesDocument, SalesDocumentChange, SalesDocumentState } from '../../services/sales-documents';
@@ -454,6 +454,26 @@ export function shortNumber(number: string): string {
  * (ЗДДС чл. 116): it is made void and a new one is made in its place, unless the api would refuse to make it void (an
  * invoice with an issued note). A void one gets a new document in its place while the api offers that. Null: no button.
  */
+/**
+ * What the panel of an issued invoice or proforma says of what was done of it and what is left, with the VAT: the
+ * credit notes took and the debit notes added (ЗДДС чл. 115), or its invoices carry (чл. 25, ал. 7). Null for every
+ * other document, and while nothing was done of it.
+ */
+export function balanceTextOf(document: Pick<SalesDocument, 'kind' | 'balance' | 'currency'>): string | null {
+  const { balance } = document;
+  if (balance === null || balance.doneCents === 0) return null;
+  const sums = { done: formatMoney(balance.doneCents, document.currency), left: formatMoney(Math.max(balance.remainingCents, 0), document.currency) };
+  return t(document.kind === 'proforma' ? 'sales.panel.invoiced' : 'sales.panel.credited', sums);
+}
+
+/**
+ * „КИ“ of an issued invoice and „Фактура по нея“ of an issued proforma, while something is left of it: the api refuses
+ * a credit note to an invoice credited in full and an invoice by a proforma invoiced in full.
+ */
+export function somethingLeft(document: Pick<SalesDocument, 'balance'>): boolean {
+  return document.balance === null || document.balance.remainingCents > 0;
+}
+
 export function editOf(document: Pick<SalesDocument, 'status' | 'related' | 'replaceable'>): 'form' | 'voidAndReplace' | 'replace' | null {
   if (document.status === 'draft') return 'form';
   if (document.status === 'void') return document.replaceable ? 'replace' : null;
