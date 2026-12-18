@@ -704,7 +704,8 @@ export function problemCounts(problems: readonly ExpenseProblem[]): { readonly e
   return { errors, warnings: problems.length - errors };
 }
 
-// The fields two forms differ in. When the lines are other in number, every sum of a line counts as changed.
+// The fields two forms differ in. When the lines are other in number, every sum of a line counts as changed; a change
+// of any line is a change of the lines as a whole too (what a new scan says of the lines goes with it).
 function changedFields(before: ExpenseFields, after: ExpenseFields): Set<string> {
   const changed = new Set<string>();
   for (const field of EXPENSE_TEXT_FIELDS) if (clean(before[field]) !== clean(after[field])) changed.add(field);
@@ -721,6 +722,7 @@ function changedFields(before: ExpenseFields, after: ExpenseFields): Set<string>
     if (reshaped || a?.netCents !== b?.netCents) changed.add(lineField(place, 'net'));
     if (reshaped || a?.vatCents !== b?.vatCents) changed.add(lineField(place, 'vat'));
   }
+  if ([...changed].some((field) => field.startsWith('line-'))) changed.add('lines');
   return changed;
 }
 

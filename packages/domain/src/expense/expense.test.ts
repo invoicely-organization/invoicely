@@ -287,6 +287,15 @@ describe('a change of a field and „Вярно е“', () => {
     expect(change(RESTAURANT, { description: 'Обяд' }).scanNotes).toHaveLength(1);
   });
 
+  test('a note of a new scan on the lines by rate goes once a person changes any line: its rate, its base or its VAT', () => {
+    const OTHER_LINES = { field: 'lines', severity: 'warning', text: 'Новото сканиране прочете други редове по ставка (20%: основа 198,50 €, ДДС 39,70 €). Редовете на разхода не са сменени: сравни ги със снимката.' } as const;
+    const hotel = snapshotOf({}, { scanNotes: [OTHER_LINES] });
+    expect(change(hotel, { lines: [{ treatmentId: 't-9', netCents: 18000, vatCents: 1620 }, { treatmentId: 't-20', netCents: 3600, vatCents: 720 }] }).scanNotes).toEqual([]);
+    expect(change(hotel, { lines: [{ treatmentId: 't-0', netCents: 18000, vatCents: 1620 }, { treatmentId: 't-20', netCents: 3500, vatCents: 700 }] }).scanNotes).toEqual([]);
+    // A change of the total is not a change of the lines.
+    expect(change(hotel, { grossCents: 23900 }).scanNotes).toEqual([OTHER_LINES]);
+  });
+
   test('„Вярно е“ takes a note of the scan off; a general note too', () => {
     const [warning] = problemsOf(RESTAURANT);
     const answer = decideExpense(RESTAURANT, { type: 'dismiss', problemId: warning?.id ?? '' });
