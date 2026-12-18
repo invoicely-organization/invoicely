@@ -2,10 +2,11 @@
 // PROTOTYPE, throwaway („Продажба без ДДС с основание: пълният списък по ЗДДС и свободен текст“).
 // The line of a sales invoice draft with fake data and no api: three ways to choose the VAT of a line among every case
 // of ЗДДС (docs/research/prodazhba-bez-dds.md), with a free-text basis, and how the basis shows on the line and in the
-// totals. ?v=A|B|C picks the variant, ?cp=bg|eu|nonEu|person the counterparty.
+// totals. ?v=D|A|B|C picks the variant (D, the mix of A and C Yoan chose, by default), ?cp=bg|eu|nonEu|person the
+// counterparty.
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { CheckIcon, ChevronDown, PencilLine, SearchIcon } from 'lucide-react';
+import { CheckIcon, ChevronDown, PencilLine, SearchIcon, XIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '../../components/alert';
 import { Button } from '../../components/button';
 import { DecimalInput } from '../../components/decimal-input';
@@ -81,6 +82,7 @@ const TREATMENTS: readonly Treatment[] = [
 ];
 
 const VARIANTS = [
+  { key: 'D', name: 'A + C: ставка с едно докосване, основание от списъка' },
   { key: 'A', name: 'търсене в списъка' },
   { key: 'B', name: 'чести отгоре, всички в лист' },
   { key: 'C', name: 'първо ставка, после основание' },
@@ -413,6 +415,111 @@ function PickerC({ cp, choice, onChange }: { readonly cp: Counterparty; readonly
   );
 }
 
+// D, Yoan's mix of A and C: the rate as three buttons, one tap each way. „Без ДДС“ opens A's list of the cases without
+// VAT (grouped, searchable, the basis under each, „Друго основание…“ at the end) right under the buttons; the chosen
+// case stays as a card with „Смени“. Back to 20 % is one tap, and „Без ДДС“ again brings back the case chosen before.
+function PickerD({ cp, choice, onChange }: { readonly cp: Counterparty; readonly choice: Choice; readonly onChange: (c: Choice) => void }) {
+  const rate = choice.type === 'case' && choice.id === 's20' ? '20' : choice.type === 'case' && choice.id === 's9' ? '9' : '0';
+  const [last, setLast] = useState<Choice | null>(rate === '0' ? choice : null);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const list = allowed(cp).filter((t) => t.kind !== 'vat' && matches(t, q));
+  const pick = (c: Choice): void => {
+    onChange(c);
+    setLast(c);
+    setOpen(false);
+    setQ('');
+  };
+  const rateButton = (value: '20' | '9' | '0', label: string, onClick: () => void) => (
+    <button
+      key={value}
+      type="button"
+      aria-pressed={rate === value}
+      onClick={onClick}
+      className={`h-10 flex-1 rounded-xl border px-2 text-sm font-medium ${rate === value ? 'border-foreground bg-foreground text-background' : 'bg-background hover:bg-secondary'}`}
+    >
+      {label}
+    </button>
+  );
+  const chosen = choice.type === 'case' ? treatmentOf(choice.id) : undefined;
+  return (
+    <div className="flex flex-col gap-2">
+      <div role="group" aria-label="ДДС" className="flex flex-col gap-1.5">
+        <p className="text-sm font-medium">ДДС</p>
+        <div className="flex gap-1.5">
+          {rateButton('20', '20 %', () => {
+            onChange({ type: 'case', id: 's20' });
+            setOpen(false);
+          })}
+          {rateButton('9', '9 %', () => {
+            onChange({ type: 'case', id: 's9' });
+            setOpen(false);
+          })}
+          {rateButton('0', 'Без ДДС', () => {
+            if (rate !== '0' && last !== null) onChange(last);
+            else setOpen(true);
+          })}
+        </div>
+      </div>
+      {rate === '0' && !open && (
+        <div className="flex items-start justify-between gap-2 rounded-xl border bg-secondary/50 p-2.5">
+          <div className="min-w-0">
+            <p className="text-sm font-medium wrap-break-word">
+              {choice.type === 'free' ? `Друго основание · ${KIND_SHORT[choice.kind].name}` : (chosen?.label ?? '')}
+            </p>
+            <p className="text-xs text-muted-foreground wrap-break-word">{basisOf(choice) ?? 'Напиши основанието.'}</p>
+          </div>
+          <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => setOpen(true)}>
+            Смени
+          </Button>
+        </div>
+      )}
+      {open && (
+        <div className="flex flex-col gap-1 rounded-2xl border bg-popover p-2 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <SearchIcon aria-hidden="true" className="absolute top-3 left-3 size-4 text-muted-foreground" />
+              <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Търси: застраховка, наем, чл. 46…" className="pl-9" />
+            </div>
+            <button type="button" aria-label="Затвори списъка" className="rounded-full p-2 hover:bg-secondary" onClick={() => setOpen(false)}>
+              <XIcon aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+          <div className="max-h-[55dvh] min-h-0 overflow-y-auto">
+            {grouped(list).map((g) => (
+              <div key={g.kind} className="pt-2">
+                <p className="px-2 pb-1 text-xs font-semibold tracking-label text-muted-foreground uppercase">{KIND_NAMES[g.kind]}</p>
+                {g.items.map((t) => (
+                  <CaseRow key={t.id} t={t} chosen={choice.type === 'case' && choice.id === t.id} onPick={() => pick({ type: 'case', id: t.id })} />
+                ))}
+              </div>
+            ))}
+            {list.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{`Няма случай „${q}“. Напиши основанието свободно отдолу.`}</p>}
+            <button
+              type="button"
+              onClick={() => pick({ type: 'free', kind: 'exempt', text: q.trim() })}
+              className="mt-2 flex w-full items-center gap-2 rounded-xl border-t px-2 py-3 text-left text-sm font-medium hover:bg-secondary"
+            >
+              <PencilLine aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 wrap-break-word">{q.trim() === '' ? 'Друго основание…' : `Друго основание: „${q.trim()}“`}</span>
+            </button>
+          </div>
+        </div>
+      )}
+      {choice.type === 'free' && !open && (
+        <FreeBasis
+          value={choice}
+          onChange={(c) => {
+            onChange(c);
+            setLast(c);
+          }}
+        />
+      )}
+      <p className="text-xs text-muted-foreground">Смяната между 20 % и „Без ДДС“ е с едно докосване. Основанието, избрано веднъж, се помни.</p>
+    </div>
+  );
+}
+
 // The totals: a row per VAT of the lines, and under them every basis, as the invoice prints it (чл. 114, ал. 1, т. 12).
 function Totals({ lines }: { readonly lines: readonly { readonly choice: Choice; readonly net: number }[] }) {
   const vat = lines.reduce((s, l) => s + (l.net * rateOf(l.choice)) / 100, 0);
@@ -453,7 +560,7 @@ function Totals({ lines }: { readonly lines: readonly { readonly choice: Choice;
 export function VatBasisPrototypeScreen() {
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
-  const variant = VARIANTS.some((v) => v.key === search.v) ? (search.v as string) : 'A';
+  const variant = VARIANTS.some((v) => v.key === search.v) ? (search.v as string) : 'D';
   const cp = COUNTERPARTIES.find((c) => c.key === search.cp)?.key ?? 'bg';
   const [choice, setChoice] = useState<Choice>({ type: 'case', id: 's20' });
   const [quantity, setQuantity] = useState<string | null>('23');
@@ -463,14 +570,14 @@ export function VatBasisPrototypeScreen() {
   const left: string[] = [];
   if (choice.type === 'free' && choice.text.trim() === '') left.push('Ред 1: напиши основанието за неначисляване на ДДС.');
   const go = (next: { v?: string; cp?: string }): void => void navigate({ to: '/prototype/bez-dds', search: { v: variant, cp, ...next } as never });
-  const Picker = variant === 'A' ? PickerA : variant === 'B' ? PickerB : PickerC;
+  const Picker = variant === 'D' ? PickerD : variant === 'A' ? PickerA : variant === 'B' ? PickerB : PickerC;
   const basis = basisOf(choice);
 
   return (
     <div className="min-h-dvh bg-canvas px-3 py-6 pb-28 md:px-8">
       <div className="mx-auto flex max-w-[40rem] flex-col gap-4">
         <Alert>
-          <AlertDescription>Прототип: данните са измислени, нищо не се записва. Стрелките долу сменят варианта, бутоните — контрагента.</AlertDescription>
+          <AlertDescription>Прототип: данните са измислени, нищо не се записва. Стрелките долу сменят варианта, бутоните — контрагента. D е смесицата от A и C.</AlertDescription>
         </Alert>
         <section aria-label="Документ" className="flex flex-col gap-4 rounded-3xl bg-card p-card">
           <div className="flex flex-col gap-1">
