@@ -1,6 +1,7 @@
 import { appRoute } from './app';
 import { bankAccountsRoute, companyRoute } from './company';
 import { counterpartiesRoute, counterpartyCardRoute, counterpartyNewRoute } from './counterparties';
+import { draftPrototypeRoute } from './draft-prototype';
 import { expensesRoute } from './expenses';
 import { guestRoute } from './guest';
 import { indexRoute } from './index';
@@ -16,6 +17,7 @@ import { companyNewRoute, workspaceHomeRoute, workspacePeopleRoute, workspaceSet
 export const routeTree = rootRoute.addChildren([
   guestRoute.addChildren([loginRoute, registerRoute]),
   invitationRoute,
+  draftPrototypeRoute,
   appRoute.addChildren([
     indexRoute,
     workspaceHomeRoute,

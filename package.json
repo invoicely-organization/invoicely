@@ -17,7 +17,8 @@
     "lint:deps": "depcruise apps packages --config .dependency-cruiser.mjs --output-type err",
     "lint:folders": "node scripts/check-fragment-folders.mjs",
     "test": "vitest run",
-    "seed:staging": "node tools/staging/seed.mjs"
+    "seed:staging": "node tools/staging/seed.mjs",
+    "prototype:chernova": "pnpm --filter @invoicely/web exec vite --open /prototype/chernova"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.0",
