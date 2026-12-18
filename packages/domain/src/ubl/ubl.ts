@@ -13,6 +13,7 @@ import {
   type VatCategory,
 } from '@invoicely/shared';
 import { decimalCents, sumCents } from '../money/index.ts';
+import { NO_DUE_DATE } from '../sheet/index.ts';
 
 // The UBL file of an issued sales document: UBL 2.1 by EN 16931 (`urn:cen.eu:en16931:2017`), the semantic model of the
 // European e-invoice. An invoice and a debit note are an `Invoice` (codes 380 and 383 of UNTDID 1001), a credit note a
@@ -210,6 +211,10 @@ export function ublOf(document: UblDocument): UblAnswer {
           byBank ? group('PayeeFinancialAccount', el('ID', document.iban)) : '',
         );
 
+  // EN 16931 asks for the due date (BT-9) or the terms of payment (BT-20) when there is something to pay (BR-CO-25);
+  // ЗДДС чл. 114 asks for neither. A document without a due date says so in the terms, as its sheet does.
+  const terms = document.dueDate === null && document.grossCents > 0 ? group('PaymentTerms', el('Note', `Срок за плащане: ${NO_DUE_DATE}`)) : '';
+
   // An intra-community supply has the day and the country of the delivery (BR-IC-11, BR-IC-12): the day of the tax
   // event and the country of the recipient.
   const delivery = categories.has(INTRA_COMMUNITY)
@@ -261,6 +266,7 @@ export function ublOf(document: UblDocument): UblAnswer {
     group('AccountingCustomerParty', party(document.buyer, withVatNumbers)),
     delivery,
     payment,
+    terms,
     taxTotals,
     group(
       'LegalMonetaryTotal',

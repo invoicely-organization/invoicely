@@ -153,6 +153,9 @@ function partyOf(label: string, side: InvoiceParty): SheetParty {
   };
 }
 
+/** What a document with something to pay and no due date says in the place of the date. */
+export const NO_DUE_DATE = 'без срок';
+
 /** The sheet of the document. */
 export function documentSheet(document: SheetDocument): DocumentSheet {
   const { currency, euro, vatBreakdown } = document;
@@ -162,9 +165,14 @@ export function documentSheet(document: SheetDocument): DocumentSheet {
     { label: 'Номер', value: document.number },
     { label: 'Дата на издаване', value: bgDate(document.issueDate) },
     ...(kind.taxDocument ? [{ label: 'Дата на данъчното събитие', value: bgDate(document.taxEventDate) }] : []),
-    // Of every kind, a credit note too: its UBL file carries the term (BT-9, rule BR-CO-25 of EN 16931), and the sheet
-    // and the file say the same.
-    ...(document.dueDate === null ? [] : [{ label: 'Срок за плащане', value: bgDate(document.dueDate) }]),
+    // Of every kind, a credit note too: its UBL file carries the term (BT-9), and the sheet and the file say the same.
+    // ЗДДС чл. 114 does not ask for one; a document with something to pay and none says so, as its UBL file does in
+    // the terms of payment (BT-20, rule BR-CO-25 of EN 16931).
+    ...(document.dueDate !== null
+      ? [{ label: 'Срок за плащане', value: bgDate(document.dueDate) }]
+      : document.totals.grossCents > 0
+        ? [{ label: 'Срок за плащане', value: NO_DUE_DATE }]
+        : []),
     { label: 'Начин на плащане', value: PAYMENT_METHOD_TEXT[document.paymentMethod] },
     ...(document.orderReference === null ? [] : [{ label: 'Поръчка №', value: document.orderReference }]),
   ];

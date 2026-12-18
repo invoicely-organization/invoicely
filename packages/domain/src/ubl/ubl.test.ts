@@ -309,6 +309,11 @@ describe('the file of a credit note', () => {
     expect(doc.DueDate).toBeUndefined();
   });
 
+  test('without a due date says so in the terms of payment, as its sheet does: EN 16931 asks for one of the two when there is something to pay (BR-CO-25)', () => {
+    expect(doc.PaymentMeans?.PaymentDueDate).toBeUndefined();
+    expect(doc.PaymentTerms.Note).toEqual(['Срок за плащане: без срок']);
+  });
+
   test('points to its invoice with the number and the date of it', () => {
     expect(doc.BillingReference.InvoiceDocumentReference.ID).toBe('0000000107');
     expect(doc.BillingReference.InvoiceDocumentReference.IssueDate).toBe('2026-12-02');

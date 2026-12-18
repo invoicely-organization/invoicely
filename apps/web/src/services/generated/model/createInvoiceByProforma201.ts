@@ -5,6 +5,7 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { CreateInvoiceByProforma201Balance } from './createInvoiceByProforma201Balance.ts';
 import type { CreateInvoiceByProforma201BasedOn } from './createInvoiceByProforma201BasedOn.ts';
 import type { CreateInvoiceByProforma201Corrects } from './createInvoiceByProforma201Corrects.ts';
 import type { CreateInvoiceByProforma201Counterparty } from './createInvoiceByProforma201Counterparty.ts';
@@ -60,6 +61,9 @@ export type CreateInvoiceByProforma201 = {
   replaces: CreateInvoiceByProforma201Replaces;
   related: CreateInvoiceByProforma201RelatedItem[];
   replaceable: boolean;
+  balance: CreateInvoiceByProforma201Balance;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  treatmentDate: string;
   currency: CreateInvoiceByProforma201Currency;
   paymentMethod: CreateInvoiceByProforma201PaymentMethod;
   /** @nullable */

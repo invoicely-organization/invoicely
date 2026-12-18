@@ -40,6 +40,8 @@ const DRAFT = {
   basedOn: null,
   replaces: null,
   related: [],
+  balance: null,
+  treatmentDate: '2026-11-30',
   replaceable: false,
   number: '0000000001',
   startsSequence: true,

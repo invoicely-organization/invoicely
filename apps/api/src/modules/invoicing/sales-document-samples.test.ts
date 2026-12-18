@@ -558,6 +558,21 @@ const LATER_NOTES: readonly Sample[] = [
       ['E 0', 20000, 0],
     ],
   }),
+  // A bottle of wine sold for cash, with no term of payment: ЗДДС чл. 114 asks for none. 12,00 € and 2,40 € of VAT.
+  // The sheet prints „без срок“ and the e-invoice says the same in its terms of payment (BT-20), so it meets BR-CO-25.
+  sample({
+    name: 'an invoice paid in cash without a term of payment',
+    number: '0000000223',
+    ...NEXT_DAY,
+    dueDate: null,
+    paymentMethod: 'cash',
+    lines: [['Бутилка вино', 'H87', '1', '12', 'sale_standard_20', 1200]],
+    vatTotals: [['sale_standard_20', 1200, 240]],
+    sums: [1200, 240, 1440],
+    owedEurCents: 1440,
+    printed: ['Срок за плащане: без срок', 'Начин на плащане: В брой', 'Сума за плащане: 14,40 EUR'],
+    ubl: [['S 20', 1200, 240]],
+  }),
 ];
 
 const CASES = [...SAMPLES, ...LATER_NOTES].map((one) => [one.name, one] as const);
@@ -732,8 +747,10 @@ async function expectUbl(xml: string, one: Sample): Promise<void> {
   expect(file.ID).toBe(document.number);
   expect(file.DocumentCurrencyCode).toBe(document.currency);
   // BR-CO-25 of EN 16931, which the release of the rules no longer runs: a file with a sum to pay above zero carries
-  // the term of payment (BT-9), the one its sheet prints. A credit note has it with the payment.
-  expect(file.DueDate ?? file.PaymentMeans?.PaymentDueDate).toBe(document.dueDate);
+  // the term of payment (BT-9), the one its sheet prints, or the terms of payment (BT-20). A credit note has the term
+  // with the payment. A document without a term (ЗДДС чл. 114 asks for none) says so in the terms, as its sheet does.
+  expect(file.DueDate ?? file.PaymentMeans?.PaymentDueDate ?? null).toBe(document.dueDate);
+  expect(file.PaymentTerms?.Note ?? null).toBe(document.dueDate === null ? 'Срок за плащане: без срок' : null);
   expect((file.InvoiceLine ?? file.CreditNoteLine).map((line: Tree) => cents(line.LineExtensionAmount))).toEqual(document.lines.map((line) => money(line.netCents)));
   expect(cents(file.LegalMonetaryTotal.LineExtensionAmount)).toBe(money(document.netCents));
   expect(cents(file.LegalMonetaryTotal.TaxExclusiveAmount)).toBe(money(document.netCents));
@@ -1237,6 +1254,87 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     }
   });
 
+  test('what the credit notes took of an invoice and what is left: a new one starts with the rest, takes no more, and none is made to an invoice credited in full (ЗДДС чл. 115)', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const id = (number: string) => idOf(world.documentIds, `${futureX}:${number}`);
+    // Invoice 206: 1 920,00 $; credit notes 212, 220 and 221 for 120,00 $, 1 920,00 $ and 120,00 $, debit note 213 for
+    // 240,00 $: 2 160,00 $ credited and nothing left.
+    expect(await world.sales.get(YOAN, futureX, id('0000000206'))).toMatchObject({ balance: { doneCents: 216_000, remainingCents: 0 } });
+    await expect(world.sales.draftFrom(YOAN, futureX, id('0000000206'), { type: 'note', kind: 'credit_note' }, randomUUID())).rejects.toMatchObject({ code: 'FULLY_CREDITED' });
+    // Invoice 201: 3,56 € (a base of 2,97 €), credit note 210 for 1,19 € (0,99 €), debit note 211 for 60,00 € (50,00 €):
+    // 1,19 € credited, 62,37 € left, a base of 51,98 €.
+    const invoice = await world.sales.get(YOAN, futureX, id('0000000201'));
+    expect(invoice.balance).toEqual({ doneCents: 119, remainingCents: 6237 });
+    const draft = (await world.sales.draftFrom(YOAN, futureX, id('0000000201'), { type: 'note', kind: 'credit_note' }, randomUUID())) as SalesDocument;
+    try {
+      expect(draft).toMatchObject({ kind: 'credit_note', treatmentDate: '2026-12-15', totals: { netCents: 5198 }, lines: [{ description: 'Остатък по фактура № 0000000201', unitPrice: '51.98' }] });
+      const over = await world.sales.update(
+        YOAN,
+        futureX,
+        draft.id,
+        updateSalesDocumentSchema.parse({
+          counterpartyId: draft.counterpartyId,
+          issueDate: draft.issueDate,
+          taxEventDate: draft.taxEventDate,
+          dueDate: draft.dueDate,
+          currency: 'EUR',
+          paymentMethod: draft.paymentMethod,
+          orderReference: null,
+          bankAccountId: draft.bankAccountId,
+          note: null,
+          reason: 'Върната стока',
+          lines: [{ productId: null, description: 'Всичко', unitCode: 'H87', quantity: '1', unitPrice: '1000', vatTreatmentId: treatment('sale_standard_20').id }],
+          version: draft.version,
+        }),
+      );
+      expect(over.problems).toEqual([
+        { field: 'corrected', text: 'Кредитното известие намалява данъчната основа с 1 000,00 EUR, а по фактура № 0000000201 остават 51,98 EUR: вече има КИ № 0000000210 за 0,99 EUR. Намали сумата или анулирай предишното известие.' },
+      ]);
+      await expect(world.sales.issue(YOAN, futureX, draft.id, issueSalesDocumentSchema.parse({ version: over.version }), randomUUID())).rejects.toMatchObject({ code: 'NOT_READY_TO_ISSUE' });
+    } finally {
+      await world.sales.remove(YOAN, futureX, draft.id);
+    }
+  });
+
+  test('a proforma invoiced in full by its invoice shows it and gets no other invoice', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const proforma = idOf(world.documentIds, `${futureX}:0000000030`);
+    expect(await world.sales.get(YOAN, futureX, proforma)).toMatchObject({ balance: { doneCents: 60_000, remainingCents: 0 } });
+    await expect(world.sales.draftFrom(YOAN, futureX, proforma, { type: 'invoiceByProforma' }, randomUUID())).rejects.toMatchObject({
+      code: 'FULLY_INVOICED',
+      message: 'Проформа № 0000000030 е фактурирана изцяло с фактура № 0000000214.',
+    });
+  });
+
+  test('a line with a VAT whose version does not hold on the date of the document says until when or from when it holds', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const draft = (await world.sales.create(YOAN, futureX, createSalesDocumentSchema.parse({ kind: 'invoice' }), randomUUID())) as SalesDocument;
+    try {
+      const typed = (taxEventDate: string, version: number) =>
+        updateSalesDocumentSchema.parse({
+          counterpartyId: draft.counterpartyId,
+          issueDate: draft.issueDate,
+          taxEventDate,
+          dueDate: null,
+          currency: 'EUR',
+          paymentMethod: 'bank_transfer',
+          orderReference: null,
+          bankAccountId: null,
+          note: null,
+          lines: [{ productId: null, description: 'Консултация', unitCode: 'HUR', quantity: '1', unitPrice: '100', vatTreatmentId: treatment('sale_standard_20').id }],
+          version,
+        });
+      const saved = await world.sales.update(YOAN, futureX, draft.id, typed(draft.issueDate, draft.version));
+      // The versions of the reference table hold from 1.1.2026: a date before it has none of them.
+      await expect(world.sales.update(YOAN, futureX, draft.id, typed('2025-12-20', saved.version))).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ path: 'lines.0.vatTreatmentId', code: 'NOT_ALLOWED', message: 'ДДС „20%“ важи от 01.01.2026. За документ от 20.12.2025 избери друго.' }] },
+      });
+    } finally {
+      await world.sales.remove(YOAN, futureX, draft.id);
+    }
+  });
+
   test('the price of a product in dollars in a document in euro is turned by the rate of the ECB for the day, and not guessed for a day without one', async () => {
     const futureX = idOf(world.companyIds, FUTURE_X.name);
     const product = (await world.documents.createProduct(
@@ -1367,12 +1465,12 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
       return Object.fromEntries(items.map((item) => [names.get(item.counterpartyId), item.owedEurCents]));
     };
     expect(await owedIn(FUTURE_X.name)).toEqual({
-      // 201, 203, 206 in euro, 211, 213 in euro, 214, 217, 219 and 222, less the credit notes 210, 212, 220 and 221 in
-      // euro: 3,56 + 1 308,99 + 1 788,88 + 60,00 + 223,61 + 600,00 + 3 001,20 + 1 200,00 + 320,00 − 1,19 − 111,80
-      // − 1 788,88 − 111,10.
+      // 201, 203, 206 in euro, 211, 213 in euro, 214, 217, 219, 222 and 223, less the credit notes 210, 212, 220 and 221
+      // in euro: 3,56 + 1 308,99 + 1 788,88 + 60,00 + 223,61 + 600,00 + 3 001,20 + 1 200,00 + 320,00 + 14,40 − 1,19
+      // − 111,80 − 1 788,88 − 111,10.
       // 202 is paid, 215 is void, and 218 is a void number. The credit note 220 for the whole of invoice 206 takes the
       // rate of the invoice, so the two leave nothing owed.
-      'Фючър Екс ЕООД:Алфа Софт ООД': 649327,
+      'Фючър Екс ЕООД:Алфа Софт ООД': 650767,
       // 204 and 207.
       'Фючър Екс ЕООД:Nordwind Logistik GmbH': 300000,
       // 205, 208 and 216.
@@ -1402,10 +1500,10 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     // and only to a person with an access to it.
     const seen = (user: AuthUser, companyId: string, table: string): Promise<{ companyId: string; rows: number }[]> =>
       world.db.withCompanyTx({ userId: user.id, companyId }, (tx) => tx.query(`select company_id::text as "companyId", count(*)::int as rows from app.${table} group by 1`));
-    // „Фючър Екс“: 18 samples, the two notes and the two invoices of 16.12.2026 and the void number, with 28 lines and
-    // 25 sums by treatment.
+    // „Фючър Екс“: 18 samples, the two notes and the three invoices of 16.12.2026 and the void number, with 29 lines and
+    // 26 sums by treatment.
     // „Дими Консулт“: one.
-    for (const [table, rowsOfFutureX] of [['documents', 23], ['document_lines', 28], ['document_vat_totals', 25], ['issued_numbers', 23]] as const) {
+    for (const [table, rowsOfFutureX] of [['documents', 24], ['document_lines', 29], ['document_vat_totals', 26], ['issued_numbers', 24]] as const) {
       expect(await seen(YOAN, futureX, table), table).toEqual([{ companyId: futureX, rows: rowsOfFutureX }]);
       expect(await seen(YOAN, dimi, table), table).toEqual([{ companyId: dimi, rows: 1 }]);
       expect(await seen(IVA, futureX, table), table).toEqual([]);

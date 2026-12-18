@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type DocumentAction, type DocumentRate, type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, decide, replacementRefusal } from '@invoicely/domain/document';
+import { type DocumentAction, type DocumentRate, type DocumentSnapshot, type DocumentSums, type Refusal, type SnapshotDocument, balanceOf, decide, replacementRefusal } from '@invoicely/domain/document';
 import { SEQUENCE_DOCUMENT_KINDS, fillsGap, sequenceOf, startsSequence, voidNumber } from '@invoicely/domain/numbering';
 import { type SheetLink, documentSheet, protocolRefusal, voidedNumberSheet, voidingProtocol } from '@invoicely/domain/sheet';
 import { issuedEurCents, owedEurCents, paymentOf, registerRows, rowStateOf, showsGaps } from '@invoicely/domain/register';
@@ -743,16 +743,33 @@ export class SalesDocumentsService {
     const taxEventDate = at?.taxEventDate ?? document?.taxEventDate ?? sofiaDate(this.clock.now());
     const currency = at?.currency ?? document?.currency ?? EURO;
     const around = at === undefined ? (document?.number ?? null) : at.around;
+    const corrected = document === null || document.correctsDocumentId === null ? [] : await documentsQueries.linkedDocuments(tx, [document.correctsDocumentId]);
+    // A note changes the base of the supply of its invoice (ЗДДС чл. 115): its VAT is the one in force on the date of
+    // the tax event of the invoice, with the registration of the company on that date.
+    const note = kind === 'credit_note' || kind === 'debit_note';
+    const invoiceDate = document?.kind === 'invoice' ? document.taxEventDate : corrected[0]?.taxEventDate;
+    const treatmentDate = note && invoiceDate !== undefined ? invoiceDate : taxEventDate;
     const registration = await companiesQueries.vatRegistration(tx);
     const treatments = await documentsQueries.listSalesTreatments(tx, {
       documentKind: kind,
-      date: taxEventDate,
-      vatRegistered: registration !== null && isVatRegisteredOn(registration, taxEventDate),
+      date: treatmentDate,
+      vatRegistered: registration !== null && isVatRegisteredOn(registration, treatmentDate),
     });
     const numbers = { kinds: SEQUENCE_DOCUMENT_KINDS[sequenceOf(kind)], exceptId: at?.newDraft === true ? null : (document?.id ?? null), around };
-    const corrected = document === null || document.correctsDocumentId === null ? [] : await documentsQueries.linkedDocuments(tx, [document.correctsDocumentId]);
     const pointing = document === null ? [] : await documentsQueries.documentsPointingTo(tx, document.id);
-    const linked = (other: documentsQueries.LinkedDocumentRow) => ({ kind: other.kind, status: statusOf(other.status), number: other.number });
+    const linked = (other: documentsQueries.LinkedDocumentRow) => ({
+      kind: other.kind,
+      status: statusOf(other.status),
+      number: other.number,
+      sums: { currency: other.currency, grossCents: other.grossCents, byTreatment: other.byTreatment },
+    });
+    // Of a note: the other notes to its invoice, by which it may not take more than is left of it.
+    const correctedNotes =
+      document === null || document.correctsDocumentId === null
+        ? []
+        : (await documentsQueries.documentsPointingTo(tx, document.correctsDocumentId)).filter((other) => other.relation === 'corrects' && other.id !== document.id);
+    // A line copied from an older document may carry a version of its VAT that no longer holds on the new date.
+    const outdatedTreatments = document === null || note ? [] : await documentsQueries.listTreatmentsOutOfDate(tx, document.lines.map((line) => line.vatTreatmentId), treatmentDate);
     const all = await documentsQueries.sequenceNumbers(tx, { ...numbers, issuedOnly: false });
     const issued = await documentsQueries.sequenceNumbers(tx, { ...numbers, issuedOnly: true });
     return {
@@ -766,6 +783,9 @@ export class SalesDocumentsService {
       corrected: corrected[0] === undefined ? null : linked(corrected[0]),
       notes: pointing.filter((other) => other.relation === 'corrects').map(linked),
       replacements: pointing.filter((other) => other.relation === 'replaces').map(linked),
+      invoices: pointing.filter((other) => other.relation === 'basedOn').map(linked),
+      correctedNotes: correctedNotes.map(linked),
+      outdatedTreatments,
       today: sofiaDate(this.clock.now()),
     };
   }
@@ -883,6 +903,11 @@ export class SalesDocumentsService {
           { status, fillsGap: fillsGapOf(document) },
           related.filter((other) => other.relation === 'replaces').map((other) => ({ kind: other.kind, status: statusOf(other.status), number: other.number })),
         ) === null,
+      balance: balanceOf(
+        { kind: document.kind, status, number: document.number, sums: { currency: document.currency, grossCents: document.grossCents, byTreatment: document.vatTotals } },
+        related.map((other) => ({ kind: other.kind, status: statusOf(other.status), number: other.number, sums: { currency: other.currency, grossCents: other.grossCents, byTreatment: other.byTreatment } })),
+      ),
+      treatmentDate: invoice !== undefined && (document.kind === 'credit_note' || document.kind === 'debit_note') ? invoice.taxEventDate : document.taxEventDate,
       currency: document.currency,
       paymentMethod: document.paymentMethod,
       orderReference: document.orderReference,

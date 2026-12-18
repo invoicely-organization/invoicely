@@ -352,6 +352,13 @@ export const salesDocumentSchema = z.object({
   // „Нов документ на негово място“ is offered: a void document that fills no gap and has no document made in its
   // place that stands (a draft or an issued one; it is among `related`).
   replaceable: z.boolean(),
+  // Of an issued invoice: what its issued credit notes took and what is left of it with its debit notes (ЗДДС чл. 115).
+  // Of an issued proforma: what its issued invoices in its currency carry and what is left of it. With the VAT, in the
+  // currency of the document. Null for every other document.
+  balance: z.object({ doneCents: z.number().int(), remainingCents: z.number().int() }).nullable(),
+  // The date the VAT a line may carry is for: the tax event of the document, and of a note the one of its invoice (a
+  // note changes the base of the supply of its invoice, ЗДДС чл. 115).
+  treatmentDate: localDateSchema,
   currency: z.enum(CURRENCIES),
   paymentMethod: z.enum(PAYMENT_METHODS),
   orderReference: z.string().nullable(),
@@ -602,7 +609,8 @@ export const getSalesDocumentUbl = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', 'NOT_ISSUED', 'DOCUMENT_VOID', 'NO_UBL'],
 } as const satisfies ApiRoute;
 
-// „Анулирай“: only an issued document, with a reason; an invoice with an issued note waits for the note. The reason,
+// „Анулирай“: only an issued document, with a reason; an invoice with an issued note waits for the note, and a debit
+// note waits for the credit notes that would take more than its invoice without it (HAS_ISSUED_NOTE). The reason,
 // who and when are kept on the document and on its number.
 export const voidSalesDocument = {
   name: 'voidSalesDocument',
@@ -618,7 +626,8 @@ export const voidSalesDocument = {
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_ISSUED', 'DOCUMENT_VOID', 'HAS_ISSUED_NOTE'],
 } as const satisfies ApiRoute;
 
-// „КИ“ and „ДИ“: a draft of a note to an issued invoice, in the sequence of the invoices.
+// „КИ“ and „ДИ“: a draft of a note to an issued invoice, in the sequence of the invoices. No credit note to an invoice
+// its credit notes took in full (FULLY_CREDITED).
 export const createSalesNote = {
   name: 'createSalesNote',
   method: 'POST',
@@ -629,10 +638,11 @@ export const createSalesNote = {
   params: salesDocumentParamsSchema,
   body: createSalesNoteSchema,
   response: salesDocumentSchema,
-  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_AN_INVOICE'],
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_AN_INVOICE', 'FULLY_CREDITED'],
 } as const satisfies ApiRoute;
 
-// „Фактура по нея“: a draft of an invoice by an issued proforma.
+// „Фактура по нея“: a draft of an invoice by an issued proforma. Not of one its invoices carry in full (FULLY_INVOICED),
+// and not while an invoice by it is a draft (HAS_DRAFT).
 export const createInvoiceByProforma = {
   name: 'createInvoiceByProforma',
   method: 'POST',
@@ -642,7 +652,7 @@ export const createInvoiceByProforma = {
   idempotencyKey: true,
   params: salesDocumentParamsSchema,
   response: salesDocumentSchema,
-  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_A_PROFORMA'],
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND', ...IDEMPOTENCY_ERRORS, 'NOT_ISSUED', 'DOCUMENT_VOID', 'NOT_A_PROFORMA', 'FULLY_INVOICED', 'HAS_DRAFT'],
 } as const satisfies ApiRoute;
 
 // „Нов документ на негово място“: a draft with what a void document says, tied to it. Not for a void invoice that

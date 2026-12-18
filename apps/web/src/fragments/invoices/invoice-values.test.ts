@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { VatTreatment } from '../../services/vat-treatments';
 import type { SalesDocument } from '../../services/sales-documents';
 import {
+  balanceTextOf,
   casesMatching,
   changeOf,
   editOf,
@@ -24,6 +25,7 @@ import {
   salesKindMark,
   salesStateBadge,
   shortNumber,
+  somethingLeft,
   totalsRowsOf,
   treatmentsFor,
   valuesOf,
@@ -474,5 +476,26 @@ describe('„Редактирай“', () => {
   test('a void document gets a new one in its place, while the api offers that', () => {
     expect(of({ status: 'void', replaceable: true })).toBe('replace');
     expect(of({ status: 'void', replaceable: false })).toBeNull();
+  });
+});
+
+describe('what was credited of an invoice and invoiced of a proforma (ЗДДС чл. 115, чл. 25, ал. 7)', () => {
+  test('an invoice with credit notes says how much they took and how much is left, with the VAT', () => {
+    expect(balanceTextOf({ kind: 'invoice', currency: 'EUR', balance: { doneCents: 12_000, remainingCents: 108_000 } })).toBe('Кредитирано 120,00\u00a0€, остават 1\u00a0080,00\u00a0€');
+  });
+
+  test('a proforma with invoices says how much they carry and how much is left', () => {
+    expect(balanceTextOf({ kind: 'proforma', currency: 'EUR', balance: { doneCents: 60_000, remainingCents: 0 } })).toBe('Фактурирано 600,00\u00a0€, остават 0,00\u00a0€');
+  });
+
+  test('nothing is said while nothing was done of it, nor of another document', () => {
+    expect(balanceTextOf({ kind: 'invoice', currency: 'EUR', balance: { doneCents: 0, remainingCents: 120_000 } })).toBeNull();
+    expect(balanceTextOf({ kind: 'credit_note', currency: 'EUR', balance: null })).toBeNull();
+  });
+
+  test('„КИ“ and „Фактура по нея“ are offered while something is left', () => {
+    expect(somethingLeft({ balance: { doneCents: 1, remainingCents: 1 } })).toBe(true);
+    expect(somethingLeft({ balance: { doneCents: 120_000, remainingCents: 0 } })).toBe(false);
+    expect(somethingLeft({ balance: null })).toBe(true);
   });
 });
