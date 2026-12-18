@@ -1,5 +1,5 @@
-import { EU_COUNTRIES, EURO, EXPENSE_REJECT_REASONS, EXPENSE_REJECT_TEXT_MAX, EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE, EXPENSE_TEXT_MAX, type ExpenseKind, type ExpenseRejectReason, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isLocalDate, isValidEik, vatPrefixOf } from '@invoicely/shared';
-import type { PublishedRate } from '../fx/index.ts';
+import { BG_POSTAL_CODE, EU_COUNTRIES, EURO, LEV, EXPENSE_REJECT_REASONS, EXPENSE_REJECT_TEXT_MAX, EXPENSE_REJECT_TEXT_REQUIRED_MESSAGE, EXPENSE_TEXT_MAX, type ExpenseKind, type FxRateSource, type ExpenseRejectReason, type ExpenseStatus, HOME_COUNTRY, bgDate, isEuCountry, isLocalDate, isValidEik, vatPrefixOf } from '@invoicely/shared';
+import { type PublishedRate, rateOn } from '../fx/index.ts';
 import { eurCentsOf, formatCents, formatRateBp, sumCents, vatCentsOf } from '../money/index.ts';
 
 // The one rule of an expense (GLOSSARY „Разход“, „Бележка“). Every decision about an expense is made here, from a
@@ -20,6 +20,14 @@ export const EXPENSE_TEXT_FIELDS = [
   'supplierVatNumber',
   'supplierCountry',
   'supplierIban',
+  'supplierStreet',
+  'supplierStreetNumber',
+  'supplierCity',
+  'supplierPostalCode',
+  'supplierRegion',
+  'recipientName',
+  'recipientEik',
+  'recipientVatNumber',
   'number',
   'issueDate',
   'taxEventDate',
@@ -74,10 +82,13 @@ export interface RateLine {
   readonly vatCents: number | null;
 }
 
-// What the form of an expense holds. The country is ISO 3166-1 alpha-2; the dates are 'YYYY-MM-DD'.
+// What the form of an expense holds. The country is ISO 3166-1 alpha-2; the dates are 'YYYY-MM-DD'. The address of the
+// supplier is in the parts a counterparty keeps it in. The recipient is the one the document prints (all three null:
+// nothing was read of it). The kind and the currency are null until the scan reads them or a person chooses them:
+// neither is guessed.
 export interface ExpenseFields extends Readonly<Record<ExpenseTextField, string | null>> {
-  readonly kind: ExpenseKind;
-  readonly currency: string;
+  readonly kind: ExpenseKind | null;
+  readonly currency: string | null;
   readonly lines: readonly RateLine[];
   // The total printed in the document, in cents of its currency.
   readonly grossCents: number | null;
@@ -92,7 +103,7 @@ export interface ExpenseTreatment {
   readonly requiresProtocol117: boolean;
 }
 
-// A side of the document as it is printed: the own company, or the recipient the scan read.
+// A side of the document as it is printed: the own company, or the recipient the form holds.
 export interface ExpenseParty {
   readonly name: string | null;
   readonly eik: string | null;
@@ -110,11 +121,13 @@ export interface SupplierCheck {
   readonly name?: string | null;
 }
 
-// What the scan read of a field, kept next to its value: the value read, and whether a person changed it since.
+// Where the value of a field came from, kept next to it: what the scan read of it, and whether a person changed it
+// since. `fromVatNumber`: an ЕИК that neither the scan read nor a person typed, the digits of the VAT number.
 export interface FieldSource {
   readonly scanned?: string | null;
   readonly box?: { readonly page: number; readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
   readonly changed?: boolean;
+  readonly fromVatNumber?: boolean;
 }
 
 // What a decision about an expense looks at.
@@ -135,8 +148,6 @@ export interface ExpenseSnapshot {
   readonly company: ExpenseParty;
   // The other companies the person has an access to: an expense whose document names one of them is moved there.
   readonly otherCompanies: readonly (ExpenseParty & { readonly id: string })[];
-  // The recipient printed in the document, as the scan read it; null when nothing was read.
-  readonly recipient: ExpenseParty | null;
   readonly supplierCheck: SupplierCheck | null;
   // The counterparty of the company with the ЕИК or the VAT number of the supplier, as the company has it. One outside
   // the EU keeps its number as a registration number and has no VAT number.
@@ -144,7 +155,8 @@ export interface ExpenseSnapshot {
   // The other expenses of the company with the same supplier and number, not rejected.
   readonly duplicates: readonly { readonly id: string }[];
   // The rate of the ECB of the currency of the expense for the date of its tax event, and without one for its date of
-  // issue (rateDateOf); the rate a confirmed expense keeps. Null: the expense is in euro, or there is no rate.
+  // issue (rateDateOf); the rate a confirmed expense keeps. Null: the expense is in euro, or there is no rate. The lev
+  // does not need it: its rate is the fixed one (rateOf).
   readonly rate: PublishedRate | null;
   // The day in Sofia.
   readonly today: string;
@@ -221,9 +233,11 @@ export interface ExpenseEuro {
   readonly vatEurCents: number;
   readonly grossEurCents: number;
   readonly lines: readonly { readonly treatmentId: string; readonly netEurCents: number; readonly vatEurCents: number }[];
-  // The rate as the ECB published it (units of the currency for one euro) and the day it is of; null for the euro.
+  // The rate (units of the currency for one euro) as the ECB published it, or the fixed one of the lev; the day it is
+  // for, and where it comes from. All null for the euro.
   readonly rate: string | null;
   readonly rateDate: string | null;
+  readonly rateSource: FxRateSource | null;
 }
 
 // The supplier as the form has it at the confirmation: the side of the document as printed, and what a new
@@ -234,6 +248,12 @@ export interface ConfirmedSupplier {
   readonly vatNumber: string | null;
   readonly country: string | null;
   readonly iban: string | null;
+  // The address in the parts a counterparty keeps it in: a new counterparty takes them; one the company has keeps its own.
+  readonly street: string | null;
+  readonly streetNumber: string | null;
+  readonly city: string | null;
+  readonly postalCode: string | null;
+  readonly region: string | null;
 }
 
 // What „Потвърди“ writes: the expense is confirmed and remembers it was, with the snapshot of its two sides as the
@@ -305,6 +325,8 @@ export interface ExpenseNotScanned {
   readonly scanNotes: readonly ScanNote[];
 }
 
+const NO_KIND_MESSAGE = 'Видът на документа не е прочетен. Избери го по снимката.';
+const NO_CURRENCY_MESSAGE = 'Валутата не е прочетена от документа. Избери я по снимката.';
 export const EXPENSE_NOT_SCANNED_MESSAGE = 'Разходът не се сканира в момента: резултатът от сканирането не се записва.';
 export const EXPENSE_RESCAN_NOT_AWAITING_MESSAGE = 'Наново се сканира само разход, който чака потвърждение или е потвърден.';
 export const EXPENSE_REJECT_NOT_AWAITING_MESSAGE = 'Отхвърля се само разход, който чака потвърждение. Потвърден разход първо се поправя.';
@@ -341,8 +363,8 @@ const clean = (value: string | null): string | null => (isBlank(value) ? null : 
 // A VAT number as it is compared: without spaces, in capitals.
 const vatOf = (value: string | null): string | null => (isBlank(value) ? null : (value ?? '').replace(/\s/g, '').toUpperCase());
 
-const sign = (currency: string): string => (currency === 'EUR' ? '€' : currency);
-const money = (cents: number, currency: string): string => `${formatCents(cents)} ${sign(currency)}`;
+// A sum as a person reads it. Without a currency it carries no sign: none is assumed.
+const money = (cents: number, currency: string | null): string => (currency === null ? formatCents(cents) : `${formatCents(cents)} ${currency === EURO ? '€' : currency}`);
 
 // Whether the supplier is a Bulgarian one: its country says so.
 const isBulgarian = (fields: ExpenseFields): boolean => fields.supplierCountry === HOME_COUNTRY;
@@ -359,19 +381,30 @@ export function rateDateOf(fields: Pick<ExpenseFields, 'taxEventDate' | 'issueDa
   return clean(fields.taxEventDate) ?? clean(fields.issueDate);
 }
 
+// The rate the sums of the expense become euro by: the lev has its fixed rate on any date and is never looked up among
+// the rates of the ECB; another currency has the rate of the snapshot.
+function rateOf(snapshot: Pick<ExpenseSnapshot, 'fields' | 'rate'>): PublishedRate | null {
+  const date = rateDateOf(snapshot.fields);
+  return snapshot.fields.currency === LEV && date !== null ? rateOn([], { currency: LEV, date, today: date }) : snapshot.rate;
+}
+
 /**
- * The sums of the expense in euro, by the rate of the snapshot. Null while a line has no base or there is no line, and
+ * The sums of the expense in euro, by the rate of the snapshot (of the lev, by its fixed rate): each line by the rate,
+ * then summed (ADR-0006). Null while a line has no base or there is no line, and
  * for another currency without a rate: no sum is not a sum of 0,00.
  */
 export function expenseEuro(snapshot: Pick<ExpenseSnapshot, 'fields' | 'rate'>): ExpenseEuro | null {
-  const { fields, rate } = snapshot;
+  const { fields } = snapshot;
+  const rate = rateOf(snapshot);
+  // Without a currency nothing is turned into euro.
+  if (fields.currency === null) return null;
   const foreign = fields.currency !== EURO;
   if (fields.lines.length === 0 || fields.lines.some((line) => line.netCents === null) || (foreign && rate === null)) return null;
   const inEuro = (cents: number): number => (foreign && rate !== null ? eurCentsOf(cents, rate.rate) : cents);
   const lines = fields.lines.map((line) => ({ treatmentId: line.treatmentId, netEurCents: inEuro(line.netCents ?? 0), vatEurCents: inEuro(line.vatCents ?? 0) }));
   const netEurCents = sumCents(lines.map((line) => line.netEurCents));
   const vatEurCents = sumCents(lines.map((line) => line.vatEurCents));
-  return { netEurCents, vatEurCents, grossEurCents: sumCents([netEurCents, vatEurCents]), lines, rate: foreign ? (rate?.rate ?? null) : null, rateDate: foreign ? (rate?.date ?? null) : null };
+  return { netEurCents, vatEurCents, grossEurCents: sumCents([netEurCents, vatEurCents]), lines, rate: foreign ? (rate?.rate ?? null) : null, rateDate: foreign ? (rate?.date ?? null) : null, rateSource: foreign ? (rate?.source ?? null) : null };
 }
 
 /** Whether the answer of VIES in the snapshot is for the supplier as the form has it now. */
@@ -381,15 +414,56 @@ function checkIsCurrent(check: SupplierCheck, fields: ExpenseFields): boolean {
 
 const SUPPLIER_IDENTITY: readonly ExpenseTextField[] = ['supplierEik', 'supplierVatNumber', 'supplierCountry'];
 
+const ADDRESS: readonly ExpenseTextField[] = ['supplierStreet', 'supplierStreetNumber', 'supplierCity', 'supplierPostalCode', 'supplierRegion'];
+// The two sides of a document, each with its ЕИК and its VAT number.
+const SIDES = [
+  { eik: 'supplierEik', vatNumber: 'supplierVatNumber' },
+  { eik: 'recipientEik', vatNumber: 'recipientVatNumber' },
+] as const satisfies readonly { readonly eik: ExpenseTextField; readonly vatNumber: ExpenseTextField }[];
+
+/**
+ * The ЕИК a VAT number says: the VAT number of a Bulgarian company is BG and its ЕИК, nine digits. Ten digits are a
+ * person (ЕГН, ЛНЧ), and a number of another country says no ЕИК: null.
+ */
+export function eikOfVatNumber(vatNumber: string | null): string | null {
+  const match = /^BG(\d{9})$/.exec(vatOf(vatNumber) ?? '');
+  return match?.[1] ?? null;
+}
+
+// A document that prints a Bulgarian company with its VAT number and no ЕИК: the ЕИК is the digits of the VAT number,
+// and its source says so. An ЕИК that is there (read or typed) is never replaced. `follows`: the ЕИК of that field is
+// one that came from the VAT number before and no person touched it, so it follows the VAT number as it is now.
+function withEikOfVatNumber(fields: ExpenseFields, sources: Record<string, FieldSource>, follows: (field: ExpenseTextField) => boolean = () => false): ExpenseFields {
+  const filled: Partial<Record<ExpenseTextField, string | null>> = {};
+  for (const side of SIDES) {
+    if (clean(fields[side.eik]) !== null && !follows(side.eik)) continue;
+    const eik = eikOfVatNumber(fields[side.vatNumber]);
+    filled[side.eik] = eik;
+    if (eik === null) delete sources[side.eik];
+    else sources[side.eik] = { fromVatNumber: true };
+  }
+  return { ...fields, ...filled };
+}
+
+const RECIPIENT: readonly ExpenseTextField[] = ['recipientName', 'recipientEik', 'recipientVatNumber'];
+
+/** The recipient the form holds, as the document prints it; null when nothing of it is there. */
+export function recipientOf(fields: Pick<ExpenseFields, 'recipientName' | 'recipientEik' | 'recipientVatNumber'>): ExpenseParty | null {
+  const recipient = { name: clean(fields.recipientName), eik: clean(fields.recipientEik), vatNumber: vatOf(fields.recipientVatNumber) };
+  return recipient.name === null && recipient.eik === null && recipient.vatNumber === null ? null : recipient;
+}
+
 // The recipient printed in the document when it is not the own company (by the ЕИК, else by the VAT number), with its
-// numbers as they are compared; null when it is the own company, or nothing says it is another.
-function otherRecipient(snapshot: Pick<ExpenseSnapshot, 'recipient' | 'company'>): ExpenseParty | null {
-  const { recipient, company } = snapshot;
+// numbers as they are compared and the field it differs at; null when it is the own company, or nothing says it is
+// another. A name alone is not compared: it is printed in too many ways.
+function otherRecipient(snapshot: Pick<ExpenseSnapshot, 'fields' | 'company'>): (ExpenseParty & { readonly field: ExpenseTextField }) | null {
+  const recipient = recipientOf(snapshot.fields);
+  const { company } = snapshot;
   if (recipient === null) return null;
-  const eik = clean(recipient.eik);
-  const vat = vatOf(recipient.vatNumber);
-  const other = eik !== null && company.eik !== null ? eik !== company.eik : vat !== null && company.vatNumber !== null ? vat !== vatOf(company.vatNumber) : false;
-  return other ? { name: recipient.name, eik, vatNumber: vat } : null;
+  const { eik, vatNumber: vat } = recipient;
+  const byEik = eik !== null && company.eik !== null;
+  const other = byEik ? eik !== company.eik : vat !== null && company.vatNumber !== null ? vat !== vatOf(company.vatNumber) : false;
+  return other ? { ...recipient, field: byEik ? 'recipientEik' : 'recipientVatNumber' } : null;
 }
 
 /**
@@ -397,7 +471,7 @@ function otherRecipient(snapshot: Pick<ExpenseSnapshot, 'recipient' | 'company'>
  * person has an access to. Null: there is none, or the expense is not one that is moved (it does not await a
  * confirmation, or it was confirmed at some time).
  */
-export function moveTargetOf(snapshot: Pick<ExpenseSnapshot, 'status' | 'everConfirmed' | 'recipient' | 'company' | 'otherCompanies'>): { readonly id: string; readonly name: string } | null {
+export function moveTargetOf(snapshot: Pick<ExpenseSnapshot, 'status' | 'everConfirmed' | 'fields' | 'company' | 'otherCompanies'>): { readonly id: string; readonly name: string } | null {
   if (snapshot.status !== 'awaiting_confirmation' || snapshot.everConfirmed) return null;
   const other = otherRecipient(snapshot);
   if (other === null) return null;
@@ -430,8 +504,11 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
 
   // What an expense is not confirmed without.
   if (isBlank(fields.supplierName)) flag('required', 'supplierName', 'error', 'Липсва доставчикът');
+  // A kind and a currency nobody read or chose are not taken as the usual ones.
+  if (fields.kind === null) flag('required', 'kind', 'error', NO_KIND_MESSAGE);
   if (isBlank(fields.number)) flag('required', 'number', 'error', 'Липсва номерът на документа');
   if (isBlank(fields.issueDate)) flag('required', 'issueDate', 'error', 'Липсва датата на издаване');
+  if (fields.currency === null) flag('required', 'currency', 'error', NO_CURRENCY_MESSAGE);
   if (fields.lines.length === 0) flag('required', 'lines', 'error', 'Липсва основата');
   fields.lines.forEach((line, place) => {
     if (line.netCents === null) flag('required', lineField(place, 'net'), 'error', 'Липсва основата');
@@ -457,11 +534,10 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
     flag('future', 'issueDate', 'error', `Датата на издаване ${bgDate(fields.issueDate)} е в бъдещето. Провери годината.`);
   }
 
-  // The recipient printed in the document against the own company: by the ЕИК, else by the VAT number. A name alone
-  // is not compared: it is printed in too many ways.
-  // Another currency without a rate of the ECB for its date: its sums in euro cannot be made.
+  // Another currency without a rate of the ECB for its date: its sums in euro cannot be made. The lev always has its
+  // fixed rate.
   const rateDate = rateDateOf(fields);
-  if (fields.currency !== EURO && rateDate !== null && snapshot.rate === null) {
+  if (fields.currency !== null && fields.currency !== EURO && rateDate !== null && rateOf(snapshot) === null) {
     flag('no-rate', 'currency', 'error', `Няма курс на ЕЦБ за ${fields.currency} за ${bgDate(rateDate)}: сумите в евро не могат да се сметнат. Провери валутата и датата на данъчното събитие.`, {
       fields: ['currency', 'taxEventDate', 'issueDate'],
     });
@@ -471,8 +547,19 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
   if (other !== null) {
     const who = [clean(other.name) === null ? null : `„${clean(other.name) ?? ''}“`, other.eik === null ? (other.vatNumber === null ? null : `ДДС № ${other.vatNumber}`) : `ЕИК ${other.eik}`].filter((part) => part !== null).join(', ');
     const target = moveTargetOf(snapshot);
-    const way = target === null ? 'Разходът може само да се отхвърли.' : `Отхвърли разхода или го премести във „${target.name}“.`;
-    flag('recipient', null, 'error', `Получателят в документа е ${who}, а не тази фирма. ${way}`, { rejectOnly: true });
+    const way = target === null ? 'отхвърли разхода' : `отхвърли разхода или го премести във „${target.name}“`;
+    // The recipient is a field of the form: the scan may have misread it, and then a person corrects it. While it is
+    // another company the expense is not confirmed.
+    flag('recipient', other.field, 'error', `Получателят в документа е ${who}, а не тази фирма. Ако сканирането го е прочело грешно, поправи го по снимката. Ако документът е за друга фирма, ${way}.`, {
+      fields: RECIPIENT,
+    });
+  }
+
+  // The address goes to the new counterparty the confirmation makes, and a Bulgarian counterparty is kept only with a
+  // postal code of four digits. A supplier the company has as a counterparty keeps its own address.
+  const postalCode = clean(fields.supplierPostalCode);
+  if (snapshot.counterparty === null && postalCode !== null && (isBulgarian(fields) || fields.supplierCountry === null) && !BG_POSTAL_CODE.test(postalCode)) {
+    flag('postal-code', 'supplierPostalCode', 'error', `Пощенският код в България е четири цифри, а тук е „${postalCode}“. Поправи го по снимката или го изтрий: с него се записва новият контрагент.`);
   }
 
   const [duplicate] = snapshot.duplicates;
@@ -492,6 +579,14 @@ function checks(snapshot: ExpenseSnapshot): ExpenseProblem[] {
   const eik = clean(fields.supplierEik);
   if (eik !== null && (isBulgarian(fields) || fields.supplierCountry === null) && !isValidEik(eik)) {
     flag('eik-digit', 'supplierEik', 'warning', 'ЕИК не минава проверката на контролната цифра. Провери го по снимката.');
+  }
+  // The VAT number of a Bulgarian company is BG and its ЕИК (of a branch: the first nine of its thirteen digits).
+  for (const side of SIDES) {
+    const printed = clean(fields[side.eik]);
+    const said = eikOfVatNumber(fields[side.vatNumber]);
+    if (printed !== null && said !== null && /^(\d{9}|\d{13})$/.test(printed) && printed.slice(0, 9) !== said) {
+      flag('eik-vat', side.eik, 'warning', `ЕИК ${printed} не е цифрите на ДДС номера ${vatOf(fields[side.vatNumber]) ?? ''}, а на българска фирма двете са еднакви. Провери ги по снимката.`, { fields: [side.eik, side.vatNumber] });
+    }
   }
   const vat = vatOf(fields.supplierVatNumber);
   if (vat !== null && fields.supplierCountry !== null) {
@@ -590,7 +685,16 @@ function notes(snapshot: ExpenseSnapshot): ExpenseProblem[] {
 export function expenseProblems(snapshot: ExpenseSnapshot): ExpenseProblem[] {
   // While the scan runs nothing is read yet, so nothing is flagged yet.
   if (snapshot.status === 'scanning') return [];
-  const all = [...checks(snapshot), ...notes(snapshot)].filter((p) => p.severity === 'error' || !snapshot.dismissed.includes(p.id));
+  const said = notes(snapshot);
+  // A document that is not an invoice or a note is only rejected: what an invoice is checked for says nothing of it.
+  const notInvoice = said.filter((p) => p.rejectOnly === true);
+  if (notInvoice.length > 0) return notInvoice;
+  const checked = checks(snapshot);
+  // A recipient that is another company is said by the code; a note of the scan on its fields would say it again.
+  const recipientFlagged = checked.some((p) => p.id.startsWith('recipient:'));
+  const all = [...checked, ...said.filter((p) => !(recipientFlagged && p.field !== null && (RECIPIENT as readonly string[]).includes(p.field)))].filter(
+    (p) => p.severity === 'error' || !snapshot.dismissed.includes(p.id),
+  );
   return [...all.filter((p) => p.severity === 'error'), ...all.filter((p) => p.severity === 'warning')];
 }
 
@@ -600,7 +704,8 @@ export function problemCounts(problems: readonly ExpenseProblem[]): { readonly e
   return { errors, warnings: problems.length - errors };
 }
 
-// The fields two forms differ in. When the lines are other in number, every sum of a line counts as changed.
+// The fields two forms differ in. When the lines are other in number, every sum of a line counts as changed; a change
+// of any line is a change of the lines as a whole too (what a new scan says of the lines goes with it).
 function changedFields(before: ExpenseFields, after: ExpenseFields): Set<string> {
   const changed = new Set<string>();
   for (const field of EXPENSE_TEXT_FIELDS) if (clean(before[field]) !== clean(after[field])) changed.add(field);
@@ -617,6 +722,7 @@ function changedFields(before: ExpenseFields, after: ExpenseFields): Set<string>
     if (reshaped || a?.netCents !== b?.netCents) changed.add(lineField(place, 'net'));
     if (reshaped || a?.vatCents !== b?.vatCents) changed.add(lineField(place, 'vat'));
   }
+  if ([...changed].some((field) => field.startsWith('line-'))) changed.add('lines');
   return changed;
 }
 
@@ -630,15 +736,21 @@ function change(snapshot: ExpenseSnapshot, typed: ExpenseFields): ExpenseRefusal
     seen.add(line.treatmentId);
   }
 
-  // The values as they are kept: no empty texts, the VAT number without spaces; only a note names an invoice.
-  const isNote = typed.kind !== 'invoice';
-  const fields: ExpenseFields = {
+  // The values as they are kept: no empty texts, the VAT numbers without spaces; only a note names an invoice.
+  const isNote = typed.kind === 'credit_note' || typed.kind === 'debit_note';
+  const asTyped: ExpenseFields = {
     ...typed,
     ...Object.fromEntries(EXPENSE_TEXT_FIELDS.map((field) => [field, clean(typed[field])])),
     supplierVatNumber: vatOf(typed.supplierVatNumber),
+    recipientVatNumber: vatOf(typed.recipientVatNumber),
     correctedNumber: isNote ? clean(typed.correctedNumber) : null,
     correctedIssueDate: isNote ? clean(typed.correctedIssueDate) : null,
   };
+  // What the person changed, before anything is filled for him: an ЕИК that is empty, or came from the VAT number and
+  // was left as it was, is the digits of the VAT number as it is now.
+  const typedOver = changedFields(snapshot.fields, asTyped);
+  const fieldSources = { ...snapshot.fieldSources };
+  const fields = withEikOfVatNumber(asTyped, fieldSources, (field) => snapshot.fieldSources[field]?.fromVatNumber === true && !typedOver.has(field));
   const changed = changedFields(snapshot.fields, fields);
   const touches = (problem: { readonly fields: readonly string[] }): boolean => problem.fields.some((field) => changed.has(field));
 
@@ -646,8 +758,13 @@ function change(snapshot: ExpenseSnapshot, typed: ExpenseFields): ExpenseRefusal
   const scanNotes = snapshot.scanNotes.filter((note) => note.field === null || !changed.has(note.field));
   const before = [...checks(snapshot), ...notes(snapshot)];
   const dismissed = snapshot.dismissed.filter((id) => before.some((p) => p.id === id && !touches(p)));
-  const fieldSources = { ...snapshot.fieldSources };
-  for (const field of changed) fieldSources[field] = { ...fieldSources[field], changed: true };
+  // A field a person changed says so; one that was filled for him (the ЕИК from the VAT number) is not his change.
+  for (const field of typedOver) {
+    if (fieldSources[field]?.fromVatNumber === true && fields[field as ExpenseTextField] !== asTyped[field as ExpenseTextField]) continue;
+    const kept: { -readonly [K in keyof FieldSource]: FieldSource[K] } = { ...fieldSources[field] };
+    delete kept.fromVatNumber;
+    fieldSources[field] = { ...kept, changed: true };
+  }
 
   return { ok: true, fields, scanNotes, fieldSources, dismissed, ...lineSums(fields.lines), supplierChanged: SUPPLIER_IDENTITY.some((field) => changed.has(field)) };
 }
@@ -681,9 +798,12 @@ function confirm(snapshot: ExpenseSnapshot): ExpenseRefusal | ExpenseConfirmed {
   const { fields } = snapshot;
   return {
     ok: true,
-    supplier: { name: fields.supplierName, eik: fields.supplierEik, vatNumber: fields.supplierVatNumber, country: fields.supplierCountry, iban: fields.supplierIban },
-    // What the scan read of the recipient; a form typed by hand has nothing read: the company itself.
-    recipient: snapshot.recipient ?? snapshot.company,
+    supplier: {
+      name: fields.supplierName, eik: fields.supplierEik, vatNumber: fields.supplierVatNumber, country: fields.supplierCountry, iban: fields.supplierIban,
+      street: clean(fields.supplierStreet), streetNumber: clean(fields.supplierStreetNumber), city: clean(fields.supplierCity), postalCode: clean(fields.supplierPostalCode), region: clean(fields.supplierRegion),
+    },
+    // The recipient the form holds, as the document prints it; a form with none of it: the company itself.
+    recipient: recipientOf(fields) ?? snapshot.company,
     euro,
     counterpartyId: snapshot.counterparty?.id ?? null,
   };
@@ -847,7 +967,14 @@ export interface ScannedDocument {
     readonly eik: Scanned<string>;
     readonly vatNumber: Scanned<string>;
     readonly country: Scanned<string>;
+    // The address as printed, on one line.
     readonly address: Scanned<string>;
+    // The same address in the parts a counterparty keeps it in; a part the scan cannot tell is empty.
+    readonly street: Scanned<string>;
+    readonly streetNumber: Scanned<string>;
+    readonly city: Scanned<string>;
+    readonly postalCode: Scanned<string>;
+    readonly region: Scanned<string>;
     readonly iban: Scanned<string>;
   };
   readonly recipient: { readonly name: Scanned<string>; readonly eik: Scanned<string>; readonly vatNumber: Scanned<string> };
@@ -869,11 +996,8 @@ export interface ScannedExpense {
   readonly fields: ExpenseFields;
   readonly scanNotes: readonly ScanNote[];
   readonly fieldSources: Readonly<Record<string, FieldSource>>;
-  // The recipient printed in the document; null when nothing of it was read.
-  readonly recipient: ExpenseParty | null;
-  // The address of the supplier as printed, on one line: kept in the snapshot of the supplier. The form has no field
-  // for it, and a counterparty keeps its address in parts (street, number, city), so a new counterparty gets none:
-  // one line is not split by guesswork.
+  // The address of the supplier as printed, on one line: kept in the snapshot of the supplier as it is. The form holds
+  // the parts the scan gave of it; the line itself is never split by the code.
   readonly supplierAddress: string | null;
 }
 
@@ -906,8 +1030,6 @@ function notInvoiceNote(what: string): ScanNote {
 const TOO_LONG_NOTE = 'Прочетеното не се побира в полето. Попълни го по снимката.';
 const NOT_A_DATE_NOTE = 'Датата не се чете като дата. Попълни я по снимката.';
 const NOT_A_COUNTRY_NOTE = 'Държавата не е разпозната. Избери я по снимката.';
-const NO_CURRENCY_NOTE = 'Валутата не е прочетена от документа и е приета за евро. Провери я по снимката.';
-const NO_KIND_NOTE = 'Видът на документа не е прочетен и е приет за фактура. Провери го по снимката.';
 const SAME_RATE_NOTE = 'В документа има два реда с тази ставка: събрани са в един. Провери сумите по снимката.';
 
 // One expense of one document of the scan.
@@ -959,7 +1081,7 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, given: 
   };
   const cents = (field: string, scanned: Scanned<number>): number | null => {
     const kept = scanned.value !== null && Number.isSafeInteger(scanned.value) ? scanned.value : null;
-    const choices = (scanned.options ?? []).filter((option) => Number.isSafeInteger(option)).map((option) => ({ show: money(option, currency ?? EURO), value: String(option) }));
+    const choices = (scanned.options ?? []).filter((option) => Number.isSafeInteger(option)).map((option) => ({ show: money(option, currency), value: String(option) }));
     take(field, scanned, kept, kept === null ? null : formatCents(kept), null, choices);
     return kept;
   };
@@ -993,18 +1115,29 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, given: 
     lines.push({ treatmentId: treatment.id, netCents: cents(`line-${at}-net`, line.netCents), vatCents: cents(`line-${at}-vat`, line.vatCents) });
   }
 
-  const kind = document.kind.value;
+  // A document that is not an invoice or a note has no kind: it is only rejected.
+  const kind = document.notInvoice === null ? document.kind.value : null;
   take('kind', document.kind, kind, kind);
   take('currency', document.currency, currency, currencyRead, null, choicesOf(document.currency, compact, (option) => /^[A-Z]{3}$/.test(option)));
   const isNote = kind === 'credit_note' || kind === 'debit_note';
 
-  const fields: ExpenseFields = {
-    kind: kind ?? 'invoice',
+  const read: ExpenseFields = {
+    // A kind and a currency the scan did not read stay empty: the rule flags them until a person chooses.
+    kind,
     supplierName: text('supplierName', supplier.name),
     supplierEik: text('supplierEik', supplier.eik, compact),
     supplierVatNumber: text('supplierVatNumber', supplier.vatNumber, compact),
     supplierCountry,
     supplierIban: text('supplierIban', supplier.iban, compact),
+    supplierStreet: text('supplierStreet', supplier.street),
+    supplierStreetNumber: text('supplierStreetNumber', supplier.streetNumber),
+    supplierCity: text('supplierCity', supplier.city),
+    supplierPostalCode: text('supplierPostalCode', supplier.postalCode),
+    supplierRegion: text('supplierRegion', supplier.region),
+    // The recipient as printed, also when it is not the company: the rule compares it, and a person corrects it.
+    recipientName: text('recipientName', document.recipient.name),
+    recipientEik: text('recipientEik', document.recipient.eik, compact),
+    recipientVatNumber: text('recipientVatNumber', document.recipient.vatNumber, compact),
     number: text('number', document.number),
     issueDate: date('issueDate', document.issueDate),
     taxEventDate: date('taxEventDate', document.taxEventDate),
@@ -1014,32 +1147,23 @@ function expenseOf(snapshot: ExpenseSnapshot, document: ScannedDocument, given: 
     description: text('description', document.description),
     correctedNumber: isNote ? text('correctedNumber', document.correctedInvoice.number) : null,
     correctedIssueDate: isNote ? date('correctedIssueDate', document.correctedInvoice.issueDate) : null,
-    currency: currency ?? EURO,
+    currency,
     lines,
     grossCents: cents('gross', document.grossCents),
   };
-
-  // A kind or a currency the scan did not read is taken as the usual one, and that is said: only of a document
-  // something was read of, and that is an invoice or a note.
-  const somethingRead = fields.supplierName !== null || fields.number !== null || fields.grossCents !== null || lines.length > 0;
-  const flagged = (field: string): boolean => scanNotes.some((note) => note.field === field);
-  if (somethingRead && document.notInvoice === null) {
-    if (kind === null && !flagged('kind')) scanNotes.push({ field: 'kind', severity: 'warning', text: NO_KIND_NOTE });
-    if (currency === null && !flagged('currency')) scanNotes.push({ field: 'currency', severity: 'warning', text: NO_CURRENCY_NOTE });
-  }
+  // The scan is told to leave an ЕИК that is not printed empty; of a Bulgarian company it is in its VAT number.
+  const fields = withEikOfVatNumber(read, fieldSources);
 
   if (document.notInvoice !== null) general.unshift(notInvoiceNote(document.notInvoice));
   const whole = blank(document.note);
   if (whole !== null) general.push({ field: null, severity: 'warning', text: whole });
 
-  const recipient: ExpenseParty = { name: blank(document.recipient.name.value), eik: compact(document.recipient.eik.value), vatNumber: compact(document.recipient.vatNumber.value) };
   const pages = [...new Set(document.pages.filter((page) => given.includes(page)))].sort((a, b) => a - b);
   return {
     pages: pages.length === 0 ? [...given] : pages,
     fields,
     scanNotes: [...general, ...scanNotes],
     fieldSources,
-    recipient: recipient.name === null && recipient.eik === null && recipient.vatNumber === null ? null : recipient,
     supplierAddress: blank(supplier.address.value),
   };
 }
@@ -1101,7 +1225,9 @@ function differencesOf(snapshot: ExpenseSnapshot, read: ScannedExpense): Pick<Ex
   const cents = (value: number | null): string | null => (value === null ? null : String(value));
 
   for (const field of EXPENSE_TEXT_FIELDS) {
-    if (field === 'receivedDate') continue;
+    // The day it was received is not read by a scan. The address goes only to a new counterparty, and an expense that
+    // was confirmed has its counterparty: its address is the counterparty's, and a scan says nothing of it.
+    if (field === 'receivedDate' || ADDRESS.includes(field)) continue;
     differ(field, clean(now[field]), read.fields[field], DATE_FIELDS.includes(field) ? bgDate : asIs);
   }
   differ('kind', now.kind, read.fields.kind, (value) => KIND_NAMES[value as ExpenseKind]);

@@ -22,6 +22,14 @@ const supplierSchema = z.strictObject({
   eik,
   vatNumber: z.string(),
   country: z.string().regex(/^[A-Z]{2}$/),
+  // The address as the document prints it, on one line; and in the parts a counterparty keeps it in. A part the
+  // document does not print is empty.
+  address: z.string().min(1),
+  street: z.string(),
+  streetNumber: z.string(),
+  city: z.string(),
+  postalCode: z.string(),
+  region: z.string(),
 });
 
 const lineSchema = z.strictObject({

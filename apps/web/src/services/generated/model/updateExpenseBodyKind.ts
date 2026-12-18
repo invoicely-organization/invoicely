@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1
  */
 
-export type UpdateExpenseBodyKind = typeof UpdateExpenseBodyKind[keyof typeof UpdateExpenseBodyKind];
+export type UpdateExpenseBodyKind = typeof UpdateExpenseBodyKind[keyof typeof UpdateExpenseBodyKind] | null;
 
 
 export const UpdateExpenseBodyKind = {

@@ -5,7 +5,11 @@ import type { ReadableSample, SampleLine, SampleParty, SampleSupplier } from './
 
 // A party as the document prints it: the values of samples.json plus the address.
 type PrintedParty = SampleParty & { address: string };
-type PrintedSupplier = SampleSupplier & { address: string };
+// A supplier prints all samples.json keeps of it: its address is there too, on one line and in parts.
+type PrintedSupplier = SampleSupplier;
+
+/** An address in a Bulgarian town as the samples print it, „гр. София, ул. „Тестова“ 1“, with the parts it is made of. */
+export const bgAddress = (city: string, street: string, streetNumber: string) => ({ address: `гр. ${city}, ${street} ${streetNumber}`, street, streetNumber, city, postalCode: '', region: '' });
 
 // A line as the document prints it: the values of samples.json plus the unit.
 type PrintedLine = SampleLine & { unit: string };
@@ -57,7 +61,7 @@ const PRIMERNA: PrintedSupplier = {
   eik: '999000113',
   vatNumber: 'BG999000113',
   country: 'BG',
-  address: 'гр. София, ул. „Тестова“ 1',
+  ...bgAddress('София', 'ул. „Тестова“', '1'),
 };
 
 function asBuyer(p: PrintedSupplier): PrintedParty {
@@ -69,7 +73,7 @@ const TELEKOM: PrintedSupplier = {
   eik: '999000214',
   vatNumber: 'BG999000214',
   country: 'BG',
-  address: 'гр. София, ул. „Тестова“ 14',
+  ...bgAddress('София', 'ул. „Тестова“', '14'),
 };
 
 const GORIVO: PrintedSupplier = {
@@ -77,7 +81,7 @@ const GORIVO: PrintedSupplier = {
   eik: '999000227',
   vatNumber: 'BG999000227',
   country: 'BG',
-  address: 'гр. Пловдив, ул. „Тестова“ 27',
+  ...bgAddress('Пловдив', 'ул. „Тестова“', '27'),
 };
 
 const OFIS: PrintedSupplier = {
@@ -85,7 +89,7 @@ const OFIS: PrintedSupplier = {
   eik: '999000234',
   vatNumber: 'BG999000234',
   country: 'BG',
-  address: 'гр. Варна, ул. „Тестова“ 34',
+  ...bgAddress('Варна', 'ул. „Тестова“', '34'),
 };
 
 const USLUGI: PrintedSupplier = {
@@ -93,7 +97,7 @@ const USLUGI: PrintedSupplier = {
   eik: '999000316',
   vatNumber: '',
   country: 'BG',
-  address: 'гр. Бургас, ул. „Тестова“ 16',
+  ...bgAddress('Бургас', 'ул. „Тестова“', '16'),
 };
 
 const MAGAZIN: PrintedSupplier = {
@@ -101,7 +105,7 @@ const MAGAZIN: PrintedSupplier = {
   eik: '999000241',
   vatNumber: 'BG999000241',
   country: 'BG',
-  address: 'гр. София, ул. „Тестова“ 41',
+  ...bgAddress('София', 'ул. „Тестова“', '41'),
 };
 
 const SOFTWARE: PrintedSupplier = {
@@ -110,6 +114,11 @@ const SOFTWARE: PrintedSupplier = {
   vatNumber: 'DE999000111',
   country: 'DE',
   address: 'Teststrasse 11, 10115 Berlin, Germany',
+  street: 'Teststrasse',
+  streetNumber: '11',
+  city: 'Berlin',
+  postalCode: '10115',
+  region: '',
 };
 
 const HOTEL: PrintedSupplier = {
@@ -117,7 +126,7 @@ const HOTEL: PrintedSupplier = {
   eik: '999000412',
   vatNumber: 'BG999000412',
   country: 'BG',
-  address: 'гр. Банско, ул. „Тестова“ 12',
+  ...bgAddress('Банско', 'ул. „Тестова“', '12'),
 };
 
 const RESTORANT: PrintedSupplier = {
@@ -125,7 +134,7 @@ const RESTORANT: PrintedSupplier = {
   eik: '999000420',
   vatNumber: 'BG999000420',
   country: 'BG',
-  address: 'гр. София, ул. „Тестова“ 20',
+  ...bgAddress('София', 'ул. „Тестова“', '20'),
 };
 
 const KURIER: PrintedSupplier = {
@@ -133,7 +142,7 @@ const KURIER: PrintedSupplier = {
   eik: '999000437',
   vatNumber: 'BG999000437',
   country: 'BG',
-  address: 'гр. Пловдив, ул. „Тестова“ 37',
+  ...bgAddress('Пловдив', 'ул. „Тестова“', '37'),
 };
 
 // A supplier from the USA: no ЕИК and no VAT number.
@@ -143,6 +152,11 @@ const CLOUD: PrintedSupplier = {
   vatNumber: '',
   country: 'US',
   address: '100 Test Street, Austin, TX 78701, USA',
+  street: 'Test Street',
+  streetNumber: '100',
+  city: 'Austin',
+  postalCode: '78701',
+  region: 'TX',
 };
 
 // The buyer of faktura-drug-kupuvach.pdf: the second company of the seed, not VAT registered.

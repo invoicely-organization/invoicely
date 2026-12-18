@@ -46,8 +46,14 @@ describe('no rate', () => {
     expect(rateOn(PUBLISHED, { currency: 'USD', date: '2026-12-09', today: TODAY })).toBeNull();
   });
 
-  test('a currency the ECB does not publish has none: the lev', () => {
-    expect(rateOn(PUBLISHED, { currency: 'BGN', date: '2026-12-14', today: TODAY })).toBeNull();
+  test('a currency the ECB does not publish has none', () => {
+    expect(rateOn(PUBLISHED, { currency: 'XAF', date: '2026-12-14', today: TODAY })).toBeNull();
+  });
+
+  test('the lev is never looked up: 1,95583 leva for a euro on any date, before the ECB stopped publishing it, after it and in the future', () => {
+    for (const date of ['2025-12-17', '2026-12-14', '2027-03-01']) {
+      expect(rateOn(PUBLISHED, { currency: 'BGN', date, today: TODAY })).toEqual({ currency: 'BGN', date, rate: '1.95583', source: 'fixed' });
+    }
   });
 
   test('the euro has no rate: it is not turned into itself', () => {

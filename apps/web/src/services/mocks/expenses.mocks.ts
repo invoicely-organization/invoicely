@@ -122,6 +122,14 @@ function formOf(companyId: string, id: string, now: number): Expense {
     supplierVatNumber: read ? 'BG175074752' : null,
     supplierCountry: read ? 'BG' : null,
     supplierIban: null,
+    supplierStreet: null,
+    supplierStreetNumber: null,
+    supplierCity: null,
+    supplierPostalCode: null,
+    supplierRegion: null,
+    recipientName: null,
+    recipientEik: null,
+    recipientVatNumber: null,
     kind: 'invoice',
     number: read ? '0000004512' : null,
     issueDate: read ? '2026-12-14' : null,
@@ -138,6 +146,7 @@ function formOf(companyId: string, id: string, now: number): Expense {
     rejection: null,
     suggestedRejectReason: null,
     moveTo: null,
+    eikFromVatNumber: [],
     pages: [{ pageNumber: 1, image: { url: PAGE_URL, expiresAt: new Date(now + VALID_FOR_MS).toISOString(), ...PAGE } }],
     // The picture of the mock is a made-up one: no field has a place on it.
     places: [],
@@ -228,7 +237,7 @@ export const expensesHandlers = [
     const rows = [...(madeOf.get(String(params['companyId'])) ?? []), ...CONFIRMED].sort((a, b) => b.month.localeCompare(a.month));
     const months = [...new Set(rows.map((one) => one.month))];
     const answer: ConfirmedExpenses = {
-      items: rows.map((one) => ({ ...one, grossEurCents: undefined })),
+      items: rows.map((one) => ({ ...one, grossEurCents: one.status === 'confirmed' ? one.grossEurCents : null })),
       nextCursor: null,
       months: months.map((month) => ({ month, confirmedEurCents: rows.filter((one) => one.month === month && one.status === 'confirmed').reduce((sum, one) => sum + one.grossEurCents, 0) })),
     };

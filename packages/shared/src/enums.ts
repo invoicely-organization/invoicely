@@ -113,6 +113,14 @@ export type Currency = (typeof CURRENCIES)[number];
 // The currency every sum is also kept in (ADR-0006): a document in it needs no rate.
 export const EURO = 'EUR' satisfies Currency;
 
+// The lev: no sale is in it, but a supplier's document from before the euro (or one that prints leva only) is an
+// expense in leva. Its sums become euro by the fixed rate of the lev (LEV_PER_EURO of packages/domain), never by a rate
+// of the ECB (ADR-0006).
+export const LEV = 'BGN';
+
+// The currencies of an expense: the euro, the lev, then the other currencies of a document.
+export const EXPENSE_CURRENCIES = [EURO, LEV, ...CURRENCIES.filter((currency) => currency !== EURO)] as const;
+
 // The units of a line (`unit_code`): codes of UN/ECE Recommendation 20, with the name and the short name
 // shown on the screen and on the document.
 export const UNITS = [

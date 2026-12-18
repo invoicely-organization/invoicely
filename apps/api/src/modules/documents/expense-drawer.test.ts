@@ -129,6 +129,14 @@ describe.runIf(HAS_DATABASE)('the drawer of an expense', () => {
     supplierVatNumber: 'BG175074752',
     supplierCountry: 'BG',
     supplierIban: null,
+    supplierStreet: null,
+    supplierStreetNumber: null,
+    supplierCity: null,
+    supplierPostalCode: null,
+    supplierRegion: null,
+    recipientName: null,
+    recipientEik: null,
+    recipientVatNumber: null,
     number: '0000004512',
     issueDate: '2026-12-10',
     taxEventDate: '2026-12-10',
@@ -195,7 +203,7 @@ describe.runIf(HAS_DATABASE)('the drawer of an expense', () => {
     const id = await uploaded(futureX, 'Хотел Рила');
     const empty = await expenses.get(YOAN, futureX, id, ORIGIN);
     expect([empty.status, empty.version, empty.pages.length, empty.receivedDate]).toEqual(['awaiting_confirmation', 2, 1, '2026-12-17']);
-    expect(flagged(empty).map(([severity, field]) => [severity, field])).toEqual([['error', 'supplierName'], ['error', 'number'], ['error', 'issueDate'], ['error', 'lines'], ['error', 'gross']]);
+    expect(flagged(empty).map(([severity, field]) => [severity, field])).toEqual([['error', 'supplierName'], ['error', 'kind'], ['error', 'number'], ['error', 'issueDate'], ['error', 'currency'], ['error', 'lines'], ['error', 'gross']]);
 
     const saved = await expenses.update(YOAN, futureX, id, hotel(empty.version), ORIGIN);
     expect(saved.version).toBe(empty.version + 1);
@@ -204,7 +212,7 @@ describe.runIf(HAS_DATABASE)('the drawer of an expense', () => {
 
     // 180,00 + 35,00 = 215,00 and 16,20 + 7,00 = 23,20: the base and the VAT of the document are the sums of its lines.
     expect((await owner.query('select net_cents::int as net, vat_cents::int as vat, gross_cents::int as gross, description, counterparty_snapshot from app.documents where id = $1', [id])).rows).toEqual([
-      { net: 21500, vat: 2320, gross: 23820, description: 'Хотел', counterparty_snapshot: { name: 'Хотел Рила АД', eik: '175074752', vatNumber: 'BG175074752', country: 'BG' } },
+      { net: 21500, vat: 2320, gross: 23820, description: 'Хотел', counterparty_snapshot: { name: 'Хотел Рила АД', eik: '175074752', vatNumber: 'BG175074752', country: 'BG', street: null, streetNumber: null, city: null, postalCode: null, region: null } },
     ]);
     // The lines by rate are rows of document_vat_totals, in the order of the form, with no sums in euro yet.
     expect((await owner.query('select vat_treatment_id::text as t, rate_bp, net_cents::int as net, vat_cents::int as vat, net_eur_cents as eur from app.document_vat_totals where document_id = $1 order by id', [id])).rows).toEqual([
@@ -274,7 +282,7 @@ describe.runIf(HAS_DATABASE)('the drawer of an expense', () => {
     expect((await owner.query('select count(*)::int as n from app.counterparties where company_id = $1', [futureX])).rows).toEqual([{ n: 0 }]);
   });
 
-  test('a second expense of the same supplier and number, and a recipient that is another company, are errors only a rejection fixes', async () => {
+  test('a second expense of the same supplier and number is an error only a rejection fixes; a recipient that is another company is an error a person may correct', async () => {
     vies.answer = { status: 'found', name: null, address: null };
     const firstId = await uploaded(futureX, 'Офис Маркет 1');
     const first = await expenses.get(YOAN, futureX, firstId, ORIGIN);
@@ -291,11 +299,16 @@ describe.runIf(HAS_DATABASE)('the drawer of an expense', () => {
     // The first one is not the duplicate.
     expect(flagged(await expenses.get(YOAN, futureX, firstId, ORIGIN))).toEqual([]);
 
-    // The scan read another recipient (the side of the own company, as printed).
-    await owner.query("update app.documents set issuer_snapshot = $2::jsonb where id = $1", [firstId, JSON.stringify({ name: 'Дими Консулт ООД', eik: '131071587', vatNumber: null })]);
-    expect((await expenses.get(YOAN, futureX, firstId, ORIGIN)).problems.filter((p) => p.rejectOnly === true).map((p) => p.text)).toEqual([
-      'Получателят в документа е „Дими Консулт ООД“, ЕИК 131071587, а не тази фирма. Отхвърли разхода или го премести във „Дими Консулт ООД“.',
+    // The document prints another recipient (the side of the own company): an error at its ЕИК that a person may
+    // correct, not one only a rejection fixes.
+    const named = await expenses.update(YOAN, futureX, firstId, hotel((await expenses.get(YOAN, futureX, firstId, ORIGIN)).version, { ...office, recipientName: 'Дими Консулт ООД', recipientEik: '131071587' }), ORIGIN);
+    expect(named.problems.filter((p) => p.severity === 'error')).toEqual([
+      {
+        id: 'recipient:recipientEik', field: 'recipientEik', severity: 'error', fields: ['recipientName', 'recipientEik', 'recipientVatNumber'],
+        text: 'Получателят в документа е „Дими Консулт ООД“, ЕИК 131071587, а не тази фирма. Ако сканирането го е прочело грешно, поправи го по снимката. Ако документът е за друга фирма, отхвърли разхода или го премести във „Дими Консулт ООД“.',
+      },
     ]);
+    expect((await owner.query('select issuer_snapshot as recipient from app.documents where id = $1', [firstId])).rows).toEqual([{ recipient: { name: 'Дими Консулт ООД', eik: '131071587', vatNumber: null } }]);
   });
 
   test('an expense of another company is the same refusal as one that does not exist, to read and to change; a person without an access finds nothing', async () => {

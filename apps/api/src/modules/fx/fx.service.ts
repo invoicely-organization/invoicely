@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type PublishedRate, rateOn } from '@invoicely/domain/fx';
-import { EURO } from '@invoicely/shared';
+import { EURO, LEV } from '@invoicely/shared';
 import { Clock, sofiaDate } from '../../common/clock/index.js';
 import { type CompanyTx, Database, type SystemCompanyTx } from '../../common/db/index.js';
 import { jobLog, safeErrorText } from '../../common/jobs/index.js';
@@ -43,7 +43,7 @@ export class FxService {
   // published when the table is not known to reach that day. It never fails and never waits long: without a load the
   // rate is missing (`rateOn` gives null) and the document says so.
   async refresh(currency: string, date: string): Promise<void> {
-    if (currency === EURO || date > sofiaDate(this.clock.now())) return;
+    if (currency === EURO || currency === LEV || date > sofiaDate(this.clock.now())) return;
     const latest = await this.db.withSystemTx((tx) => repository.findLatestDate(tx));
     if (!shouldLoad(date, latest, this.memory, this.clock.now().getTime())) return;
     let timer: NodeJS.Timeout | undefined;
@@ -58,9 +58,11 @@ export class FxService {
   // The rate of `currency` for the day `date`: the last one the ECB published on that day or before it (rateOn of
   // packages/domain). Null for the euro, for a day after today in Sofia, for a currency the ECB does not publish, and
   // while the table is not known to hold everything published up to that day (nobody called `refresh`, or the ECB
-  // does not answer): the document then says the rate is missing rather than take a wrong one. It only reads.
+  // does not answer): the document then says the rate is missing rather than take a wrong one. It only reads. The lev
+  // is never looked up: its rate is the fixed one on any date.
   async rateOn(tx: CompanyTx | SystemCompanyTx, currency: string, date: string): Promise<PublishedRate | null> {
     const today = sofiaDate(this.clock.now());
+    if (currency === LEV) return rateOn([], { currency, date, today });
     if (currency === EURO || date > today) return null;
     const latest = await repository.findLatestDate(tx);
     if (!knowsRatesUpTo(date, latest, this.memory, this.clock.now().getTime())) return null;

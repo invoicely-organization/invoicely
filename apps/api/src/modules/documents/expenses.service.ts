@@ -19,12 +19,14 @@ import {
   problemCounts,
   rateDateOf,
   supplierIdentity,
+  recipientOf,
   suggestedRejectReason,
   supplierLine,
   viesQuestion,
 } from '@invoicely/domain/expense';
 import {
   CONFIRMED_EXPENSES_PAGE_SIZE,
+  EIK_FIELDS,
   type ConfirmExpense,
   type ConfirmedExpenses,
   type DismissExpenseProblem,
@@ -91,6 +93,14 @@ function fieldsOf(row: repository.ExpenseRow, lines: readonly RateLine[]): Expen
     supplierVatNumber: row.supplier?.vatNumber ?? null,
     supplierCountry: row.supplier?.country ?? null,
     supplierIban: row.supplierIban,
+    supplierStreet: row.supplier?.street ?? null,
+    supplierStreetNumber: row.supplier?.streetNumber ?? null,
+    supplierCity: row.supplier?.city ?? null,
+    supplierPostalCode: row.supplier?.postalCode ?? null,
+    supplierRegion: row.supplier?.region ?? null,
+    recipientName: row.recipient?.name ?? null,
+    recipientEik: row.recipient?.eik ?? null,
+    recipientVatNumber: row.recipient?.vatNumber ?? null,
     number: row.number,
     issueDate: row.issueDate,
     taxEventDate: row.taxEventDate,
@@ -140,16 +150,17 @@ function scanSnapshot(
     comparing: false,
     otherCompanies: [],
     fields: {
-      kind: 'invoice', supplierName: null, supplierEik: null, supplierVatNumber: null, supplierCountry: null, supplierIban: null, number: null,
+      kind: null, supplierName: null, supplierEik: null, supplierVatNumber: null, supplierCountry: null, supplierIban: null,
+      supplierStreet: null, supplierStreetNumber: null, supplierCity: null, supplierPostalCode: null, supplierRegion: null,
+      recipientName: null, recipientEik: null, recipientVatNumber: null, number: null,
       issueDate: null, taxEventDate: null, receivedDate: held.receivedDate, dueDate: null, description: null, correctedNumber: null,
-      correctedIssueDate: null, currency: 'EUR', lines: [], grossCents: null,
+      correctedIssueDate: null, currency: null, lines: [], grossCents: null,
     },
     scanNotes: held.scanNotes,
     fieldSources: {},
     dismissed: [],
     treatments,
     company,
-    recipient: null,
     supplierCheck: null,
     counterparty: null,
     duplicates: [],
@@ -285,7 +296,7 @@ export class ExpensesService {
     if (await this.loadRates([expense.snapshot])) expense = await read();
     const { snapshot, workspaceId } = expense;
     const awaitsUnconfirmed = snapshot.status === 'awaiting_confirmation' && !snapshot.everConfirmed;
-    if (!awaitsUnconfirmed || snapshot.recipient === null || workspaceId === null) return expense;
+    if (!awaitsUnconfirmed || recipientOf(snapshot.fields) === null || workspaceId === null) return expense;
     // The one read across the companies of the workspace (ADR-0005): RLS gives the ones the person has an access to.
     const companies = await this.db.withWorkspaceReadTx({ userId: user.id, workspaceId }, (tx) => companiesQueries.partiesInWorkspace(tx, workspaceId));
     return { ...expense, snapshot: { ...snapshot, otherCompanies: companies.filter((company) => company.id !== companyId) } };
@@ -298,7 +309,7 @@ export class ExpensesService {
     let asked = false;
     for (const { status, fields, rate } of snapshots) {
       const date = rateDateOf(fields);
-      if (status !== 'awaiting_confirmation' || fields.currency === EURO || rate !== null || date === null) continue;
+      if (status !== 'awaiting_confirmation' || fields.currency === null || fields.currency === EURO || rate !== null || date === null) continue;
       await this.rates.refresh(fields.currency, date);
       asked = true;
     }
@@ -344,7 +355,7 @@ export class ExpensesService {
       const sums = await repository.sumConfirmedByMonth(tx, months);
       const names = new Map((await filesQueries.list(tx, [...new Set(rows.map((row) => row.document.fileId))])).map((file) => [file.id, file.originalName]));
       return {
-        items: rows.map(({ document, month, grossCents }) => ({
+        items: rows.map(({ document, month, grossCents, grossEurCents }) => ({
           id: document.id,
           kind: document.kind,
           status: document.status,
@@ -355,6 +366,8 @@ export class ExpensesService {
           fileName: names.get(document.fileId) ?? '',
           currency: document.currency,
           grossCents,
+          // A rejected expense is in no sum, so it has none in euro to show.
+          grossEurCents: document.status === 'confirmed' ? grossEurCents : null,
           rejection: document.rejectReason === null ? null : { reason: document.rejectReason, text: document.rejectReasonText },
         })),
         nextCursor: read.length > pageSize && last !== undefined ? `${last.tableDate}_${last.id}` : null,
@@ -583,12 +596,12 @@ export class ExpensesService {
       const rateDate = rateDateOf(fields);
       // A confirmed expense keeps its rate; one that waits takes the rate the ECB has for its date now.
       const rate =
-        fields.currency === EURO
+        fields.currency === null || fields.currency === EURO
           ? null
           : row.status === 'confirmed'
             ? row.fxRate === null || row.fxRateDate === null
               ? null
-              : { currency: fields.currency, date: row.fxRateDate, rate: row.fxRate, source: 'ecb' as const }
+              : { currency: fields.currency, date: row.fxRateDate, rate: row.fxRate, source: row.fxRateSource ?? 'ecb' }
             : rateDate === null
               ? null
               : await this.rates.rateOn(tx, fields.currency, rateDate);
@@ -604,7 +617,6 @@ export class ExpensesService {
         dismissed: row.dismissed,
         treatments: treatments.map((treatment) => ({ id: treatment.id, code: treatment.code, title: treatment.title, rateBp: treatment.rateBp, requiresProtocol117: treatment.requiresProtocol117 })),
         company: { name: company.name, eik: company.eik, vatNumber: company.vatNumber },
-        recipient: row.recipient === null ? null : { name: row.recipient.name ?? null, eik: row.recipient.eik ?? null, vatNumber: row.recipient.vatNumber ?? null },
         supplierCheck: row.supplierCheck,
         counterparty,
         duplicates: duplicates.filter((duplicate) => duplicate.id === row.id).map((duplicate) => ({ id: duplicate.otherId })),
@@ -638,6 +650,7 @@ export class ExpensesService {
       rejection: row.status !== 'rejected' || row.rejectReason === null ? null : { reason: row.rejectReason, text: row.rejectReasonText },
       suggestedRejectReason: suggestedRejectReason(snapshot),
       moveTo: target === null ? null : { companyId: target.id, name: target.name },
+      eikFromVatNumber: EIK_FIELDS.filter((field) => snapshot.fieldSources[field]?.fromVatNumber === true),
       fileName,
       uploadedAt: row.uploadedAt.toISOString(),
       ...fields,
@@ -654,7 +667,7 @@ export class ExpensesService {
         ...(values === undefined ? {} : { values: [...values] }),
       })),
       supplierCheck: row.status === 'scanning' || line === null ? null : { ...line, counterpartyId: snapshot.counterparty?.id ?? null },
-      euro: euro === null || euro.rate === null || euro.rateDate === null ? null : { grossEurCents: euro.grossEurCents, rate: euro.rate, rateDate: euro.rateDate },
+      euro: euro === null || euro.rate === null || euro.rateDate === null ? null : { grossEurCents: euro.grossEurCents, rate: euro.rate, rateDate: euro.rateDate, fixed: euro.rateSource === 'fixed' },
     };
   }
 

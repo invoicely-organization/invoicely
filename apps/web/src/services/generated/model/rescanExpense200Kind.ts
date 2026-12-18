@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1
  */
 
-export type RescanExpense200Kind = typeof RescanExpense200Kind[keyof typeof RescanExpense200Kind];
+export type RescanExpense200Kind = typeof RescanExpense200Kind[keyof typeof RescanExpense200Kind] | null;
 
 
 export const RescanExpense200Kind = {

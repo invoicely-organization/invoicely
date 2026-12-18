@@ -28,7 +28,7 @@ function valuesOf(v: InvoiceSample['values']) {
     direction: v.direction,
     number: v.number,
     issueDate: v.issueDate,
-    supplier: { name: v.supplier.name, eik: v.supplier.eik, vatNumber: v.supplier.vatNumber, country: v.supplier.country },
+    supplier: v.supplier,
     buyer: { name: v.buyer.name, eik: v.buyer.eik, vatNumber: v.buyer.vatNumber },
     currency: v.currency,
     lines: v.lines.map((l) => ({

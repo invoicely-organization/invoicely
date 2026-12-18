@@ -93,11 +93,12 @@ class ScriptedScanner implements ExpenseScanner {
 
 // The form of an expense as the drawer sends it back: what a person may change, with the version read.
 function formOf(expense: Expense) {
-  const { supplierName, supplierEik, supplierVatNumber, supplierCountry, supplierIban, kind, number, issueDate, taxEventDate, receivedDate, dueDate, description, correctedNumber, correctedIssueDate, currency, lines, grossCents, version } = expense;
-  return { supplierName, supplierEik, supplierVatNumber, supplierCountry, supplierIban, kind, number, issueDate, taxEventDate, receivedDate, dueDate, description, correctedNumber, correctedIssueDate, currency, lines, grossCents, version };
+  const { supplierName, supplierEik, supplierVatNumber, supplierCountry, supplierIban, supplierStreet, supplierStreetNumber, supplierCity, supplierPostalCode, supplierRegion, recipientName, recipientEik, recipientVatNumber, kind, number, issueDate, taxEventDate, receivedDate, dueDate, description, correctedNumber, correctedIssueDate, currency, lines, grossCents, version } = expense;
+  return { supplierName, supplierEik, supplierVatNumber, supplierCountry, supplierIban, supplierStreet, supplierStreetNumber, supplierCity, supplierPostalCode, supplierRegion, recipientName, recipientEik, recipientVatNumber, kind, number, issueDate, taxEventDate, receivedDate, dueDate, description, correctedNumber, correctedIssueDate, currency, lines, grossCents, version };
 }
 
 const read = <Value>(value: Value) => ({ value, box: null, note: null });
+const NONE = { value: null, box: null, note: null };
 // „Хотел Рила“ as a scan reads it: the night at 9% and the dinner at 20%, 238,20 in all; the number with its place.
 function hotelOf(pages: number[], more: Partial<ScannedDocument> = {}): ScannedDocument {
   return {
@@ -106,7 +107,7 @@ function hotelOf(pages: number[], more: Partial<ScannedDocument> = {}): ScannedD
     number: { value: '0000004512', box: { page: pages[0] ?? 1, x: 900, y: 120, width: 240, height: 36 }, note: null },
     issueDate: read('2026-12-10'),
     taxEventDate: read('2026-12-10'),
-    supplier: { name: read('Хотел Рила АД'), eik: read('175074752'), vatNumber: read('BG175074752'), country: read('BG'), address: read('гр. Рила, ул. „Спортна“ 2'), iban: { value: null, box: null, note: null } },
+    supplier: { name: read('Хотел Рила АД'), eik: read('175074752'), vatNumber: read('BG175074752'), country: read('BG'), address: read('гр. Рила, ул. „Спортна“ 2'), street: read('ул. „Спортна“'), streetNumber: read('2'), city: read('Рила'), postalCode: NONE, region: NONE, iban: NONE },
     recipient: { name: read('Фючър Екс ЕООД'), eik: read('206450255'), vatNumber: read('BG206450255') },
     currency: read('EUR'),
     rateLines: [
@@ -484,7 +485,7 @@ describe.runIf(HAS_DATABASE)('what a person does with an expense besides confirm
     const there = { rows: await filesOf(dimiConsult), paths: stored(dimiConsult) };
     const own = await hotel({ recipient: DIMI });
     expect(own.moveTo).toEqual({ companyId: dimiConsult, name: 'Дими Консулт ООД' });
-    expect(flagged(own)).toEqual([['error', null, 'Получателят в документа е „Дими Консулт ООД“, ЕИК 131071587, а не тази фирма. Отхвърли разхода или го премести във „Дими Консулт ООД“.']]);
+    expect(flagged(own)).toEqual([['error', 'recipientEik', 'Получателят в документа е „Дими Консулт ООД“, ЕИК 131071587, а не тази фирма. Ако сканирането го е прочело грешно, поправи го по снимката. Ако документът е за друга фирма, отхвърли разхода или го премести във „Дими Консулт ООД“.']]);
     const lines = await linesOf(own.id);
 
     // With a version read earlier nothing moves.
@@ -586,7 +587,7 @@ describe.runIf(HAS_DATABASE)('what a person does with an expense besides confirm
     // The recipient is the company of another person: there is nowhere to move it, and asking for it is refused.
     const hers = await hotel({ recipient: { name: read('Николова Одит ЕООД'), eik: read('175074752'), vatNumber: NONE } });
     expect(hers.moveTo).toBeNull();
-    expect(flagged(hers)).toEqual([['error', null, 'Получателят в документа е „Николова Одит ЕООД“, ЕИК 175074752, а не тази фирма. Разходът може само да се отхвърли.']]);
+    expect(flagged(hers)).toEqual([['error', 'recipientEik', 'Получателят в документа е „Николова Одит ЕООД“, ЕИК 175074752, а не тази фирма. Ако сканирането го е прочело грешно, поправи го по снимката. Ако документът е за друга фирма, отхвърли разхода.']]);
     const refusal = await refusalOf(expenses.move(YOAN, futureX, hers.id, { version: hers.version, companyId: ivaCompany }, ORIGIN));
     expect(refusal).toEqual({ code: 'EXPENSE_NOT_MOVED', status: 409, message: 'Разходът се мести само във фирмата, която документът сочи за получател, и само ако имаш достъп до нея.' });
     // The same answer for a company that does not exist: it does not say which companies there are.

@@ -5,6 +5,7 @@
  * Генерирано от регистъра в packages/shared/src/api с pnpm contract:build. Не се редактира на ръка.
  * OpenAPI spec version: 1
  */
+import type { RescanExpense200EikFromVatNumberItem } from './rescanExpense200EikFromVatNumberItem.ts';
 import type { RescanExpense200Euro } from './rescanExpense200Euro.ts';
 import type { RescanExpense200Kind } from './rescanExpense200Kind.ts';
 import type { RescanExpense200LinesItem } from './rescanExpense200LinesItem.ts';
@@ -23,6 +24,14 @@ export type RescanExpense200 = {
   supplierVatNumber: string | null;
   supplierCountry: string | null;
   supplierIban: string | null;
+  supplierStreet: string | null;
+  supplierStreetNumber: string | null;
+  supplierCity: string | null;
+  supplierPostalCode: string | null;
+  supplierRegion: string | null;
+  recipientName: string | null;
+  recipientEik: string | null;
+  recipientVatNumber: string | null;
   kind: RescanExpense200Kind;
   number: string | null;
   issueDate: string | null;
@@ -32,8 +41,7 @@ export type RescanExpense200 = {
   description: string | null;
   correctedNumber: string | null;
   correctedIssueDate: string | null;
-  /** @pattern ^[A-Z]{3}$ */
-  currency: string;
+  currency: string | null;
   /** @maxItems 5 */
   lines: RescanExpense200LinesItem[];
   grossCents: number | null;
@@ -49,6 +57,7 @@ export type RescanExpense200 = {
   rejection: RescanExpense200Rejection;
   suggestedRejectReason: RescanExpense200SuggestedRejectReason;
   moveTo: RescanExpense200MoveTo;
+  eikFromVatNumber: RescanExpense200EikFromVatNumberItem[];
   fileName: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
   uploadedAt: string;

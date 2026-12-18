@@ -22,7 +22,8 @@ function answerOf(sample: SampleFile, pageCount: number) {
   const all = Array.from({ length: pageCount }, (_, at) => at + 1);
   const unread = {
     pages: all, document_type: 'invoice', document_type_name: '', number: blank, issue_date: blank, tax_event_date: blank, due_date: blank, supplier_name: blank,
-    supplier_eik: blank, supplier_vat_number: blank, supplier_country: blank, supplier_address: blank, supplier_iban: blank, recipient_name: blank, recipient_eik: blank,
+    supplier_eik: blank, supplier_vat_number: blank, supplier_country: blank, supplier_address: blank, supplier_street: blank, supplier_street_number: blank, supplier_city: blank, supplier_postal_code: blank,
+    supplier_region: blank, supplier_iban: blank, recipient_name: blank, recipient_eik: blank,
     recipient_vat_number: blank, currency: blank, total: blank, corrected_invoice_number: blank, corrected_invoice_date: blank, description: blank, vat_lines: [] as unknown[], note: '',
   };
   if (sample.documents.length === 0) return { documents: [{ ...unread, document_type: 'other', document_type_name: 'празна страница' }] };
@@ -40,6 +41,13 @@ function answerOf(sample: SampleFile, pageCount: number) {
       supplier_eik: said(document.supplier.eik),
       supplier_vat_number: said(document.supplier.vatNumber),
       supplier_country: said(document.supplier.country),
+      supplier_address: said(document.supplier.address),
+      // The street without the quotes around its name, as another document prints it: the same street.
+      supplier_street: said(document.supplier.street.replace(/[„“]/g, '')),
+      supplier_street_number: said(document.supplier.streetNumber),
+      supplier_city: said(document.supplier.city),
+      supplier_postal_code: said(document.supplier.postalCode),
+      supplier_region: said(document.supplier.region),
       recipient_name: said(document.buyer.name),
       recipient_eik: said(document.buyer.eik),
       recipient_vat_number: said(document.buyer.vatNumber),
@@ -112,6 +120,11 @@ describe('the accuracy of the scan on the sample files', () => {
       return [document?.supplier.name.value, document?.recipient.eik.value, document?.currency.value, document?.grossCents.value, document?.rateLines.map((line) => line.treatment.value)];
     };
     expect(await of('Hotel-Rila-2291.pdf')).toEqual(['Хотел Рила АД', '206123451', 'EUR', 23820, ['expense_reduced_9', 'expense_standard_20']]);
+    // The address of the supplier as printed, and in the parts a counterparty keeps it in; a part that is not printed is empty.
+    const sha256 = createHash('sha256').update(readFileSync(join(FUTUREX_SAMPLES_DIR, 'Hotel-Rila-2291.pdf'))).digest('hex');
+    const [hotel] = (await new SamplesScanner().scan({ pages: [], pageCount: 1, company: SAMPLE_COMPANY, file: { sha256 } })).documents;
+    const { address, street, streetNumber, city, postalCode, region } = hotel?.supplier ?? {};
+    expect([address?.value, street?.value, streetNumber?.value, city?.value, postalCode?.value, region?.value]).toEqual(['гр. Банско, ул. „Пирин“ 96', 'ул. „Пирин“', '96', 'Банско', null, null]);
     expect(await of('Cloudbase-INV-2026-1187.pdf')).toEqual(['Cloudbase Inc.', '206123451', 'USD', 24000, ['expense_reverse_charge']]);
     expect(await of('Office-Market-0000910034.pdf')).toEqual(['Офис Маркет ООД', '205987658', 'EUR', 4800, ['expense_standard_20']]);
   });

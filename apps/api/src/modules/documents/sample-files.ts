@@ -22,7 +22,9 @@ const documentFields = {
   kind: z.enum(['invoice', 'credit_note', 'debit_note', 'receipt']),
   number: z.string(),
   issueDate: z.string(),
-  supplier: party.extend({ country: z.string() }),
+  // The address as the document prints it, on one line, and in the parts a counterparty keeps it in (empty: the
+  // document does not print that part).
+  supplier: party.extend({ country: z.string(), address: z.string(), street: z.string(), streetNumber: z.string(), city: z.string(), postalCode: z.string(), region: z.string() }),
   buyer: party,
   currency: z.string(),
   lines: z.array(z.object({ description: z.string(), netCents: z.int(), vatRateBp: z.int(), vatCents: z.int() })).min(1),
