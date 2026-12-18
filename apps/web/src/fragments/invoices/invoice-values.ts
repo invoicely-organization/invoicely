@@ -1,7 +1,7 @@
 import type { Currency, RateBasis, UnitCode } from '@invoicely/shared';
 import type { StatusTone } from '../../components/status-badge';
 import { formatDate } from '../../helpers/date';
-import { unitPriceWithCents } from '../../helpers/money';
+import { formatUnitPrice, unitPriceWithCents } from '../../helpers/money';
 import { t, type TextKey } from '../../i18n/t';
 import type { CounterpartyType } from '../../services/counterparties';
 import type { PaymentMethod, SalesDocument, SalesDocumentChange, SalesDocumentState } from '../../services/sales-documents';
@@ -25,11 +25,21 @@ export interface DraftLineValues {
   /** „Запази като продукт при издаване“. */
   readonly saveAsProduct: boolean;
   /**
-   * The price of the chosen product when it is in another currency than the document: the line did not take it, and the
-   * form says so under the price until a price is typed or another product or text is chosen. Never sent.
+   * What the form says under the price of the line about the price of its product in another currency: turned by the
+   * rates of the ECB, or not taken because a rate is missing or could not be asked. Never sent; over when a price is
+   * typed or another product or text is chosen.
    */
-  readonly productPriceElsewhere?: { readonly price: string; readonly currency: string } | undefined;
+  readonly productPriceNote?: ProductPriceNote | undefined;
 }
+
+/** The price of a product in another currency than the document (`lineWithProductPrice`). */
+export type ProductPriceNote =
+  /** Turned: from the price of the product, by these rates (units of a currency for one euro). */
+  | { readonly kind: 'converted'; readonly from: string; readonly fromCurrency: string; readonly currency: string; readonly rates: readonly { readonly currency: string; readonly rate: string; readonly rateDate: string }[] }
+  /** Not taken: the ECB has not published a rate of `missing` for `date` yet. */
+  | { readonly kind: 'noRate'; readonly from: string; readonly fromCurrency: string; readonly currency: string; readonly missing: string; readonly date: string }
+  /** Not taken: the price could not be asked. */
+  | { readonly kind: 'failed'; readonly from: string; readonly fromCurrency: string; readonly currency: string };
 
 /** A draft as its form holds it. */
 export interface DraftValues {
@@ -124,20 +134,41 @@ export function changeOf(values: DraftValues, saved: SalesDocument, refusedNumbe
   };
 }
 
+type PickedProduct = { readonly id: string; readonly name: string; readonly unitCode: UnitCode; readonly defaultUnitPrice: string | null; readonly priceCurrency: string };
+
 /**
  * A line takes the name, the unit and the price of the product chosen for it (GLOSSARY „Ред на фактурата“): the price
  * of the product replaces the one typed, a product without a price leaves it. A price in another currency than the
- * document is not taken, nor converted: the line keeps its price and says why.
+ * document is turned by the api (`needsConvertedPrice`, then `lineWithProductPrice`); until then the line keeps its
+ * price.
  */
-export function lineWithProduct(
-  line: DraftLineValues,
-  product: { readonly id: string; readonly name: string; readonly unitCode: UnitCode; readonly defaultUnitPrice: string | null; readonly priceCurrency: string },
-  documentCurrency: string,
-): DraftLineValues {
+export function lineWithProduct(line: DraftLineValues, product: PickedProduct, documentCurrency: string): DraftLineValues {
   const chosen = { ...withoutPriceNote(line), productId: product.id, description: product.name, unitCode: product.unitCode };
-  if (product.defaultUnitPrice === null) return chosen;
-  if (product.priceCurrency === documentCurrency) return { ...chosen, unitPrice: unitPriceWithCents(product.defaultUnitPrice) };
-  return { ...chosen, productPriceElsewhere: { price: product.defaultUnitPrice, currency: product.priceCurrency } };
+  if (product.defaultUnitPrice === null || product.priceCurrency !== documentCurrency) return chosen;
+  return { ...chosen, unitPrice: unitPriceWithCents(product.defaultUnitPrice) };
+}
+
+/** The product has a price in another currency than the document: its price in the line is asked of the api. */
+export function needsConvertedPrice(product: PickedProduct, documentCurrency: string): boolean {
+  return product.defaultUnitPrice !== null && product.priceCurrency !== documentCurrency;
+}
+
+/**
+ * The line after the api turned the price of its product into the currency of the document by the rates of the ECB:
+ * it takes the price and says how it was turned; without a rate it keeps its price and says why. Null (the ask failed)
+ * keeps the price too. A line that has meanwhile another product, or no product, is left as it is.
+ */
+export function lineWithProductPrice(
+  line: DraftLineValues,
+  product: PickedProduct,
+  answer: { readonly unitPrice: string | null; readonly currency: string; readonly rates: readonly { readonly currency: string; readonly rate: string; readonly rateDate: string }[]; readonly missingRate: string | null } | null,
+  asked: { readonly currency: string; readonly date: string },
+): DraftLineValues {
+  if (line.productId !== product.id || product.defaultUnitPrice === null) return line;
+  const from = { from: product.defaultUnitPrice, fromCurrency: product.priceCurrency, currency: asked.currency };
+  if (answer === null) return { ...line, productPriceNote: { kind: 'failed', ...from } };
+  if (answer.unitPrice === null) return { ...line, productPriceNote: { kind: 'noRate', ...from, missing: answer.missingRate ?? product.priceCurrency, date: asked.date } };
+  return { ...line, unitPrice: unitPriceWithCents(answer.unitPrice), productPriceNote: { kind: 'converted', ...from, rates: answer.rates } };
 }
 
 /** The text of a line typed: it is no longer the product chosen before, and becomes a product at „Издай“ again. */
@@ -151,7 +182,19 @@ export function lineWithPrice(line: DraftLineValues, unitPrice: string | null): 
 }
 
 function withoutPriceNote(line: DraftLineValues): DraftLineValues {
-  return { ...line, productPriceElsewhere: undefined };
+  return { ...line, productPriceNote: undefined };
+}
+
+/** What the form says of a note on the price of a product, in the currency the document has now: none when the person
+ * changed the currency of the document since. */
+export function productPriceNoteText(note: ProductPriceNote | undefined, documentCurrency: string): string | null {
+  if (note === undefined || note.currency !== documentCurrency) return null;
+  const price = formatUnitPrice(note.from, note.fromCurrency);
+  if (note.kind === 'failed') return t('invoices.line.productPriceFailed', { price, currency: note.currency });
+  if (note.kind === 'noRate') return t('invoices.line.productPriceNoRate', { price, currency: note.missing, date: formatDate(note.date) });
+  const date = note.rates.map((r) => r.rateDate).sort().at(-1) ?? '';
+  const rates = note.rates.map((r) => `${formatFxRate(r.rate)} ${r.currency}`).join(' = ');
+  return t('invoices.line.productPriceConverted', { price, date: formatDate(date), rates });
 }
 
 // The VAT of the lines by the client. The rules are of the api (packages/domain): it says for which kinds of

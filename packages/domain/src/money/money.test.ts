@@ -1,7 +1,7 @@
 // The sums of an invoice. The value of a line is the quantity times the price of a unit, rounded to the cent with the
 // half away from zero; the VAT of a line is its value times the rate. The numbers are worked out by hand here, never with the functions under test.
 import { describe, expect, test } from 'vitest';
-import { decimalCents, eurCentsOf, formatCents, formatRateBp, lineNetCents, sumCents, vatCentsOf } from './index.ts';
+import { convertedUnitPrice, decimalCents, eurCentsOf, formatCents, formatRateBp, lineNetCents, sumCents, vatCentsOf } from './index.ts';
 
 describe('the value of a line is quantity times unit price, to the cent', () => {
   test('10 × 100 is 1 000,00 € and 1 × 200 is 200,00 € (the lines of the criterion)', () => {
@@ -136,5 +136,28 @@ describe('eurCentsOf: a sum in another currency in euro, by a rate of units of t
 describe('decimalCents: a sum as a file carries it', () => {
   test('two digits after the point, no spaces: 2,97 € is "2.97", 1 440,00 € is "1440.00", 5 cents "0.05", minus 9,05 € "-9.05"', () => {
     expect([297, 144000, 5, -905].map(decimalCents)).toEqual(['2.97', '1440.00', '0.05', '-9.05']);
+  });
+});
+
+describe('convertedUnitPrice: a price of a unit in another currency, through the euro', () => {
+  test('50 GBP at 0.8452 GBP for a euro are 59,1576… €, so 59,16 €', () => {
+    expect(convertedUnitPrice('50', '0.8452', null)).toBe('59.16');
+  });
+
+  test('290 € at 1.0968 USD for a euro are 318,072 USD, so 318,07 USD', () => {
+    expect(convertedUnitPrice('290.00', null, '1.0968')).toBe('318.07');
+  });
+
+  test('GBP to USD goes through the euro: 100 GBP at 0.8452 and 1.0968 are 129,7681… USD, so 129,77 USD', () => {
+    expect(convertedUnitPrice('100', '0.8452', '1.0968')).toBe('129.77');
+  });
+
+  test('a price with four decimals keeps four: 0.0125 GBP at 0.8452 are 0,014789… €, so 0,0148 €', () => {
+    expect(convertedUnitPrice('0.0125', '0.8452', null)).toBe('0.0148');
+  });
+
+  test('the half goes up: 1 at 2 for a euro into the euro is 0,50; 0.01 at 2 is 0,005, so 0,01', () => {
+    expect(convertedUnitPrice('1', '2', null)).toBe('0.50');
+    expect(convertedUnitPrice('0.01', '2', null)).toBe('0.01');
   });
 });

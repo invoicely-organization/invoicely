@@ -23,7 +23,7 @@ import {
 } from './expenses.ts';
 import { getJob } from './jobs.ts';
 import { listOwed } from './owed.ts';
-import { createProduct, getNextProductCode, getProduct, listProducts, updateProduct } from './products.ts';
+import { createProduct, getNextProductCode, getProduct, getProductPrice, listProducts, updateProduct } from './products.ts';
 import { getFileDownloadUrl, listVatTreatments } from './reference.ts';
 import { lookupEik, lookupVatNumber } from './registry.ts';
 import type { ApiRoute } from './route.ts';
@@ -87,6 +87,7 @@ export const routes: readonly ApiRoute[] = [
   createProduct,
   getNextProductCode,
   getProduct,
+  getProductPrice,
   updateProduct,
   // The bank accounts of a company.
   listBankAccounts,

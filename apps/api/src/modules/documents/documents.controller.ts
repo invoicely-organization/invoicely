@@ -4,10 +4,12 @@ import {
   type NextProductCode,
   type Product,
   type ProductChanges,
+  type ProductPrice,
   type VatTreatment,
   companyParamsSchema,
   createProductSchema,
   productParamsSchema,
+  productPriceQuerySchema,
   productsQuerySchema,
   updateProductSchema,
   vatTreatmentsQuerySchema,
@@ -19,7 +21,7 @@ import { ZodValidationPipe } from '../../common/validation/index.js';
 import { CompanyAccessGuard } from '../workspaces/index.js';
 import { DocumentsService } from './documents.service.js';
 
-// The addresses of the routes listProducts, createProduct, getNextProductCode, getProduct and updateProduct of the
+// The addresses of the routes listProducts, createProduct, getNextProductCode, getProduct, getProductPrice and updateProduct of the
 // registry (packages/shared/src/api/products.ts), and of listVatTreatments (reference.ts).
 const PRODUCTS = 'companies/:companyId/products';
 const PRODUCT = `${PRODUCTS}/:productId`;
@@ -76,6 +78,15 @@ export class DocumentsController {
     @Param(new ZodValidationPipe(productParamsSchema)) params: z.infer<typeof productParamsSchema>,
   ): Promise<Product> {
     return this.documents.getProduct(user, params.companyId, params.productId);
+  }
+
+  @Get(`${PRODUCT}/price`)
+  getProductPrice(
+    @CurrentUser() user: AuthUser,
+    @Param(new ZodValidationPipe(productParamsSchema)) params: z.infer<typeof productParamsSchema>,
+    @Query(new ZodValidationPipe(productPriceQuerySchema)) query: z.infer<typeof productPriceQuerySchema>,
+  ): Promise<ProductPrice> {
+    return this.documents.getProductPrice(user, params.companyId, params.productId, query);
   }
 
   @Patch(PRODUCT)

@@ -8,6 +8,8 @@ import {
   requiredOr,
   uuidSchema,
   versionSchema,
+  fxRateSchema,
+  localDateSchema,
 } from './primitives.ts';
 import type { ApiRoute } from './route.ts';
 import { latinLowerOf, matchesSearch } from './transliteration.ts';
@@ -232,6 +234,41 @@ export const getProduct = {
   idempotencyKey: false,
   params: productParamsSchema,
   response: productSchema,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND'],
+} as const satisfies ApiRoute;
+
+// The query of the price of a product in the currency of a document: the currency and the day whose rates of the ECB
+// turn it (the date of the tax event of the document).
+export const productPriceQuerySchema = z.object({ currency: z.enum(CURRENCIES), date: localDateSchema });
+
+// A rate of the ECB the price was turned by: units of `currency` for one euro, published on `rateDate`.
+export const productPriceRateSchema = z.object({ currency: z.enum(CURRENCIES), rate: fxRateSchema, rateDate: localDateSchema });
+
+// The price of a product in the currency asked. `unitPrice` is the price of the product turned through the euro by the
+// rates of the ECB for the day (the last ones published on it or before it), with the decimals of the price; the same
+// price when the currency is the one of the product; null when the product has no price, or while a rate for the day
+// is not published yet (`missingRate` is then the currency without it: the price is not guessed). `rates` are the
+// rates it was turned by, none for a price in the euro or in its own currency.
+export const productPriceSchema = z.object({
+  unitPrice: unitPriceSchema.nullable(),
+  currency: z.enum(CURRENCIES),
+  productPrice: unitPriceSchema.nullable(),
+  productCurrency: z.enum(CURRENCIES),
+  rates: z.array(productPriceRateSchema),
+  missingRate: z.enum(CURRENCIES).nullable(),
+});
+export type ProductPrice = z.infer<typeof productPriceSchema>;
+
+export const getProductPrice = {
+  name: 'getProductPrice',
+  method: 'GET',
+  path: '/companies/{companyId}/products/{productId}/price',
+  module: 'documents',
+  access: 'read',
+  idempotencyKey: false,
+  params: productParamsSchema,
+  query: productPriceQuerySchema,
+  response: productPriceSchema,
   errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'NOT_FOUND'],
 } as const satisfies ApiRoute;
 

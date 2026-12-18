@@ -29,6 +29,7 @@ import {
   createBankAccountSchema,
   createCompanySchema,
   createCounterpartySchema,
+  createProductSchema,
   createSalesDocumentSchema,
   issueSalesDocumentSchema,
   updateSalesDocumentSchema,
@@ -813,6 +814,7 @@ interface World {
   readonly owner: Client;
   readonly db: Database;
   readonly sales: SalesDocumentsService;
+  readonly documents: DocumentsService;
   readonly companies: CompaniesService;
   /** The id of each company by its name, and of each counterparty by the name of its company and its own. */
   readonly companyIds: Map<string, string>;
@@ -886,7 +888,8 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     // An api without Storage: no archive copy of the PDF is made, the PDF is drawn at each download.
     const refuse = () => Promise.reject(new Error('No Storage'));
     const noStorage = { configured: false, put: refuse, signedUrl: refuse, signedUrls: refuse, get: refuse, remove: refuse };
-    const sales = new SalesDocumentsService(db, clock, jobs, new IssuedDocumentsService(clock), new DocumentsService(db, clock), new FilesService(db, clock, noStorage), new FxService(db, clock));
+    const documents = new DocumentsService(db, clock, new FxService(db, clock));
+    const sales = new SalesDocumentsService(db, clock, jobs, new IssuedDocumentsService(clock), documents, new FilesService(db, clock, noStorage), new FxService(db, clock));
 
     const [workspace] = (await workspaces.me(YOAN)).workspaces;
     if (workspace === undefined) throw new Error('The first login made no workspace');
@@ -977,7 +980,7 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     const filled = (await sales.voidNumber(YOAN, futureX, voidNumberSchema.parse({ number: GAP }), randomUUID())) as SalesDocument;
     documentIds.set(`${futureX}:${GAP}`, filled.id);
 
-    world = { owner, db, sales, companies, companyIds, counterpartyIds, documentIds };
+    world = { owner, db, sales, documents, companies, companyIds, counterpartyIds, documentIds };
   }, 60_000);
 
   afterAll(async () => {
@@ -1209,6 +1212,28 @@ describe.runIf(HAS_DATABASE)('„Издай“ writes each sample into the datab
     } finally {
       await world.sales.remove(YOAN, futureX, draft.id);
     }
+  });
+
+  test('the price of a product in dollars in a document in euro is turned by the rate of the ECB for the day, and not guessed for a day without one', async () => {
+    const futureX = idOf(world.companyIds, FUTURE_X.name);
+    const product = (await world.documents.createProduct(
+      YOAN,
+      futureX,
+      createProductSchema.parse({ code: 'USD-1', name: 'Лиценз в долари', kind: 'service', defaultUnitPrice: '214.66', priceCurrency: 'USD' }),
+      randomUUID(),
+    )) as { id: string };
+    // 214,66 USD at 1,0733 USD for a euro on 15.12.2026 are 200,00 €; in dollars it is the same price.
+    expect(await world.documents.getProductPrice(YOAN, futureX, product.id, { currency: 'EUR', date: '2026-12-15' })).toEqual({
+      unitPrice: '200.00',
+      currency: 'EUR',
+      productPrice: '214.66',
+      productCurrency: 'USD',
+      rates: [{ currency: 'USD', rate: '1.073300', rateDate: '2026-12-15' }],
+      missingRate: null,
+    });
+    expect((await world.documents.getProductPrice(YOAN, futureX, product.id, { currency: 'USD', date: '2026-12-15' })).unitPrice).toBe('214.66');
+    // A day after today has no rate yet: no price, and the currency without it.
+    expect(await world.documents.getProductPrice(YOAN, futureX, product.id, { currency: 'EUR', date: '2026-12-31' })).toMatchObject({ unitPrice: null, missingRate: 'USD', rates: [] });
   });
 
   test('the protocol of the voiding names the invoice issued in the place of the void one', async () => {

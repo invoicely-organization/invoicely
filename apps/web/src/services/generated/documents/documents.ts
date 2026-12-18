@@ -36,6 +36,8 @@ import type {
   GetExpense200,
   GetNextProductCode200,
   GetProduct200,
+  GetProductPrice200,
+  GetProductPriceParams,
   ListConfirmedExpenses200,
   ListConfirmedExpensesParams,
   ListPendingExpenses200,
@@ -1369,7 +1371,120 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getUpdateProductMutationOptions(options), queryClient);
     }
-    export const getGetNextProductCodeUrl = (companyId: string,) => {
+    export const getGetProductPriceUrl = (companyId: string,
+    productId: string,
+    params: GetProductPriceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/companies/${companyId}/products/${productId}/price?${stringifiedParams}` : `/api/v1/companies/${companyId}/products/${productId}/price`
+}
+
+export const getProductPrice = async (companyId: string,
+    productId: string,
+    params: GetProductPriceParams, options?: Parameters<typeof apiFetch>[1]): Promise<GetProductPrice200> => {
+
+  return apiFetch<GetProductPrice200>(getGetProductPriceUrl(companyId,productId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProductPriceQueryKey = (companyId: string,
+    productId: string,
+    params?: GetProductPriceParams,) =>
+    buildQueryKey({ companyId,productId,params }, { url: `/api/v1/companies/${companyId}/products/${productId}/price` });
+
+
+export const useGetProductPriceQueryOptions = <TData = Awaited<ReturnType<typeof getProductPrice>>, TError = ErrorType<ApiError>>(companyId: string,
+    productId: string,
+    params: GetProductPriceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductPrice>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  buildQueryKey({ companyId,productId,params }, { url: `/api/v1/companies/${companyId}/products/${productId}/price`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProductPrice>>> = ({ signal }) => getProductPrice(companyId,productId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined && productId !== null && productId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProductPrice>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProductPriceQueryResult = NonNullable<Awaited<ReturnType<typeof getProductPrice>>>
+export type GetProductPriceQueryError = ErrorType<ApiError>
+
+
+export function useGetProductPrice<TData = Awaited<ReturnType<typeof getProductPrice>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    productId: string,
+    params: GetProductPriceParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductPrice>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProductPrice>>,
+          TError,
+          Awaited<ReturnType<typeof getProductPrice>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProductPrice<TData = Awaited<ReturnType<typeof getProductPrice>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    productId: string,
+    params: GetProductPriceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductPrice>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProductPrice>>,
+          TError,
+          Awaited<ReturnType<typeof getProductPrice>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProductPrice<TData = Awaited<ReturnType<typeof getProductPrice>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    productId: string,
+    params: GetProductPriceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductPrice>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProductPrice<TData = Awaited<ReturnType<typeof getProductPrice>>, TError = ErrorType<ApiError>>(
+ companyId: string,
+    productId: string,
+    params: GetProductPriceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductPrice>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetProductPriceQueryOptions(companyId,productId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetNextProductCodeUrl = (companyId: string,) => {
 
 
 

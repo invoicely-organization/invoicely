@@ -12,7 +12,10 @@ import {
   issuedToast,
   lineWithPrice,
   lineWithProduct,
+  lineWithProductPrice,
   lineWithText,
+  needsConvertedPrice,
+  productPriceNoteText,
   rateChoicesOf,
   salesKindMark,
   salesStateBadge,
@@ -152,21 +155,57 @@ describe('a product in a line', () => {
 
   test('a chosen product fills the name, the unit and its price, over a price typed', () => {
     expect(lineWithProduct({ ...line, unitPrice: '12.50' }, hosting, 'EUR')).toMatchObject({ productId: 'product-1', description: 'Хостинг', unitCode: 'MON', unitPrice: '40.00' });
-    expect(lineWithProduct(line, hosting, 'EUR').productPriceElsewhere).toBeUndefined();
+    expect(lineWithProduct(line, hosting, 'EUR').productPriceNote).toBeUndefined();
+    expect(needsConvertedPrice(hosting, 'EUR')).toBe(false);
   });
 
   test('a product without a price leaves the price of the line', () => {
     expect(lineWithProduct({ ...line, unitPrice: '12.50' }, { ...hosting, defaultUnitPrice: null }, 'EUR').unitPrice).toBe('12.50');
-    expect(lineWithProduct(line, { ...hosting, defaultUnitPrice: null }, 'USD').productPriceElsewhere).toBeUndefined();
+    expect(needsConvertedPrice({ ...hosting, defaultUnitPrice: null }, 'USD')).toBe(false);
   });
 
-  test('a price in another currency than the document is not taken nor converted, and the line says so until a price is typed', () => {
-    const chosen = lineWithProduct({ ...line, unitPrice: '12.50' }, { ...hosting, defaultUnitPrice: '290', priceCurrency: 'USD' }, 'EUR');
-    expect(chosen).toMatchObject({ productId: 'product-1', unitCode: 'MON', unitPrice: '12.50', productPriceElsewhere: { price: '290', currency: 'USD' } });
-    expect(lineWithPrice(chosen, '270.00')).toMatchObject({ unitPrice: '270.00' });
-    expect(lineWithPrice(chosen, '270.00').productPriceElsewhere).toBeUndefined();
-    expect(lineWithProduct(chosen, hosting, 'EUR').productPriceElsewhere).toBeUndefined();
-    expect(lineWithText(chosen, 'Друго').productPriceElsewhere).toBeUndefined();
+  test('a price in another currency is turned by the rates the api gives, says how, and stays the person\'s to change', () => {
+    const pounds = { ...hosting, defaultUnitPrice: '50', priceCurrency: 'GBP' } as const;
+    expect(needsConvertedPrice(pounds, 'EUR')).toBe(true);
+    const chosen = lineWithProduct({ ...line, unitPrice: '12.50' }, pounds, 'EUR');
+    expect(chosen).toMatchObject({ productId: 'product-1', unitCode: 'MON', unitPrice: '12.50' });
+    const asked = { currency: 'EUR', date: '2026-12-18' };
+    const answer = { unitPrice: '59.16', currency: 'EUR', rates: [{ currency: 'GBP', rate: '0.845200', rateDate: '2026-12-18' }], missingRate: null };
+    const turned = lineWithProductPrice(chosen, pounds, answer, asked);
+    expect(turned.unitPrice).toBe('59.16');
+    expect(productPriceNoteText(turned.productPriceNote, 'EUR')).toBe('Превърнато от 50,00\u00a0GBP по курса на ЕЦБ от 18.12.2026: 1 € = 0,8452 GBP. Можеш да смениш цената.');
+    expect(lineWithPrice(turned, '60.00')).toMatchObject({ unitPrice: '60.00', productPriceNote: undefined });
+    expect(lineWithText(turned, 'Друго').productPriceNote).toBeUndefined();
+    expect(productPriceNoteText(turned.productPriceNote, 'USD')).toBeNull();
+  });
+
+  test('GBP into USD names both rates of the euro', () => {
+    const pounds = { ...hosting, defaultUnitPrice: '100', priceCurrency: 'GBP' } as const;
+    const rates = [
+      { currency: 'GBP', rate: '0.845200', rateDate: '2026-12-17' },
+      { currency: 'USD', rate: '1.096800', rateDate: '2026-12-18' },
+    ];
+    const turned = lineWithProductPrice(lineWithProduct(line, pounds, 'USD'), pounds, { unitPrice: '129.77', currency: 'USD', rates, missingRate: null }, { currency: 'USD', date: '2026-12-18' });
+    expect(turned.unitPrice).toBe('129.77');
+    expect(productPriceNoteText(turned.productPriceNote, 'USD')).toBe('Превърнато от 100,00\u00a0GBP по курса на ЕЦБ от 18.12.2026: 1 € = 0,8452 GBP = 1,0968 USD. Можеш да смениш цената.');
+  });
+
+  test('without a published rate the price stays and the line says why; a failed ask too', () => {
+    const pounds = { ...hosting, defaultUnitPrice: '50', priceCurrency: 'GBP' } as const;
+    const chosen = lineWithProduct({ ...line, unitPrice: '12.50' }, pounds, 'EUR');
+    const asked = { currency: 'EUR', date: '2026-12-19' };
+    const noRate = lineWithProductPrice(chosen, pounds, { unitPrice: null, currency: 'EUR', rates: [], missingRate: 'GBP' }, asked);
+    expect(noRate.unitPrice).toBe('12.50');
+    expect(productPriceNoteText(noRate.productPriceNote, 'EUR')).toBe('Цената на продукта е 50,00\u00a0GBP, но ЕЦБ още няма курс на GBP за 19.12.2026: напиши цената или избери продукта отново, когато курсът излезе.');
+    const failed = lineWithProductPrice(chosen, pounds, null, asked);
+    expect(failed.unitPrice).toBe('12.50');
+    expect(productPriceNoteText(failed.productPriceNote, 'EUR')).toContain('превръщането в EUR не стана');
+  });
+
+  test('an answer for a product the line no longer has is left aside', () => {
+    const pounds = { ...hosting, defaultUnitPrice: '50', priceCurrency: 'GBP' } as const;
+    const other = lineWithText(lineWithProduct(line, pounds, 'EUR'), 'Друго');
+    expect(lineWithProductPrice(other, pounds, { unitPrice: '59.16', currency: 'EUR', rates: [], missingRate: null }, { currency: 'EUR', date: '2026-12-18' })).toBe(other);
   });
 
   test('a text typed over it is a line by hand again, kept as a product at „Издай“ unless the box is cleared', () => {

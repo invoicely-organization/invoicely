@@ -211,7 +211,7 @@ describe.runIf(HAS_DATABASE)('the confirmation of an expense and the table „П
     futureX = await make(FUTURE_X);
     dimiConsult = await make(DIMI_CONSULT);
 
-    const treatments = (await new DocumentsService(db, clock).listVatTreatments(YOAN, futureX, { documentKind: 'invoice', date: '2026-12-17', direction: 'expense' })).items;
+    const treatments = (await new DocumentsService(db, clock, new FxService(db, clock)).listVatTreatments(YOAN, futureX, { documentKind: 'invoice', date: '2026-12-17', direction: 'expense' })).items;
     t20 = treatments[0]?.id ?? '';
     t9 = treatments[1]?.id ?? '';
     reverse = treatments[3]?.id ?? '';
@@ -385,10 +385,10 @@ describe.runIf(HAS_DATABASE)('the confirmation of an expense and the table „П
   });
 
   test('an invoice of 17.12.2025 received now: the five rates of an expense are in force on its date, and it is confirmed with its 9% and 20%', async () => {
-    const of2025 = (await new DocumentsService(db, clock).listVatTreatments(YOAN, futureX, { documentKind: 'invoice', date: '2025-12-17', direction: 'expense' })).items;
+    const of2025 = (await new DocumentsService(db, clock, new FxService(db, clock)).listVatTreatments(YOAN, futureX, { documentKind: 'invoice', date: '2025-12-17', direction: 'expense' })).items;
     expect(of2025.map((treatment) => treatment.title)).toEqual(['20%', '9%', '0%', 'Обратно начисляване', 'Без ДДС']);
     // Before 01.01.2025 there is none: no rate is guessed for a date the reference does not cover.
-    expect((await new DocumentsService(db, clock).listVatTreatments(YOAN, futureX, { documentKind: 'invoice', date: '2024-12-31', direction: 'expense' })).items).toEqual([]);
+    expect((await new DocumentsService(db, clock, new FxService(db, clock)).listVatTreatments(YOAN, futureX, { documentKind: 'invoice', date: '2024-12-31', direction: 'expense' })).items).toEqual([]);
 
     const old = await typed('Хотел Рила 2025', {
       number: '0000003990', issueDate: '2025-12-17', taxEventDate: '2025-12-17',
