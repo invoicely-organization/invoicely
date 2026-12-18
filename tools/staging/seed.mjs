@@ -175,8 +175,9 @@ const EXPENSES = [
 const EXPENSE_VAT = { 2000: 'expense_standard_20', 900: 'expense_reduced_9' };
 // The fields of the form of an expense (PATCH takes the whole form).
 const EXPENSE_FORM = [
-  'supplierName', 'supplierEik', 'supplierVatNumber', 'supplierCountry', 'supplierIban', 'kind', 'number', 'issueDate', 'taxEventDate', 'receivedDate', 'dueDate',
-  'description', 'correctedNumber', 'correctedIssueDate', 'currency', 'lines', 'grossCents',
+  'supplierName', 'supplierEik', 'supplierVatNumber', 'supplierCountry', 'supplierIban', 'supplierStreet', 'supplierStreetNumber', 'supplierCity',
+  'supplierPostalCode', 'supplierRegion', 'recipientName', 'recipientEik', 'recipientVatNumber', 'kind', 'number', 'issueDate', 'taxEventDate',
+  'receivedDate', 'dueDate', 'description', 'correctedNumber', 'correctedIssueDate', 'currency', 'lines', 'grossCents',
 ];
 // How long the scans of the uploaded files are waited for: the real model reads them one after another, and a scan that
 // fails is tried three times.
