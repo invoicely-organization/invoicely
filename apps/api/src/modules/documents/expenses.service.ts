@@ -8,6 +8,7 @@ import {
   type RateLine,
   type ExpenseRefusal,
   type ExpenseSnapshot,
+  type ScannedExpense,
   type SupplierCheck,
   confirmedEurCents,
   decideExpense,
@@ -408,11 +409,32 @@ export class ExpensesService {
       return row === null || row.status !== 'awaiting_confirmation' ? null : fieldsOf(row, []);
     });
     if (fields === null) return;
+    const check = await this.supplierCheckOf(fields);
+    await run((tx) => repository.saveSupplierCheck(tx, id, check));
+  }
+
+  // What VIES says of the supplier of `fields`, asked outside a transaction.
+  private async supplierCheckOf(fields: ExpenseFields): Promise<SupplierCheck> {
     const question = viesQuestion(fields);
     const answer = question === null ? null : question.kind === 'bg-eik' ? await this.vies.lookupBg(question.eik) : await this.vies.lookup(question.vatNumber);
-    const check: SupplierCheck =
-      answer === null ? { status: 'skipped', ...supplierIdentity(fields) } : { status: answer.status, ...supplierIdentity(fields), ...(answer.status === 'found' ? { name: answer.name } : {}) };
-    await run((tx) => repository.saveSupplierCheck(tx, id, check));
+    return answer === null ? { status: 'skipped', ...supplierIdentity(fields) } : { status: answer.status, ...supplierIdentity(fields), ...(answer.status === 'found' ? { name: answer.name } : {}) };
+  }
+
+  // What VIES says of each supplier a scan read, by the numbers it was asked for: asked before the scan is written, so
+  // the expense never awaits a confirmation without the answer, and the block of „За проверка“ counts what its drawer
+  // lists. A supplier VIES failed for is left out: it is checked after the scan is written.
+  private async supplierChecksOf(expenses: readonly ScannedExpense[]): Promise<Map<string, SupplierCheck>> {
+    const checks = new Map<string, SupplierCheck>();
+    for (const scanned of expenses) {
+      const key = JSON.stringify(supplierIdentity(scanned.fields));
+      if (checks.has(key)) continue;
+      try {
+        checks.set(key, await this.supplierCheckOf(scanned.fields));
+      } catch (error) {
+        jobLog.warn({ event: 'expense.supplier-check-failed', error: safeErrorText(error) });
+      }
+    }
+    return checks;
   }
 
   // POST /companies/{companyId}/expenses/{expenseId}/rescan: „Сканирай наново“. The expense is being scanned again and
@@ -684,8 +706,8 @@ export class ExpensesService {
       await this.finishUnscanned(data, 'failed');
       return;
     }
-    // The check of the supplier of each expense the scan filled. The scan is written already: a VIES that fails here
-    // does not run it again, and the check comes at the next change of the supplier.
+    // The check of the supplier of an expense VIES failed for before the scan was written. The scan is written already:
+    // a VIES that fails here does not run it again, and the check comes at the next change of the supplier.
     for (const id of written) {
       try {
         await this.checkSupplierIn((work) => this.db.withSystemCompanyTx(data.companyId, work), id);
@@ -698,7 +720,7 @@ export class ExpensesService {
   // One attempt: the images of the pages of the file (made once, kept as files, the same ones for the scan and for the
   // screen), then the scanner, then the result on the expense, written by the AI. An expense that is no longer being
   // scanned is left as it is, so a job that runs again does nothing. The storage and the scanner are asked outside a
-  // transaction. Answers with the expenses the scan filled.
+  // transaction. Answers with the expenses the scan filled whose supplier VIES has not answered for yet.
   private async scanOnce({ companyId, documentId }: ExpenseScanData): Promise<string[]> {
     const today = sofiaDate(this.clock.now());
     const found = await this.db.withSystemCompanyTx(companyId, async (tx) => {
@@ -740,9 +762,15 @@ export class ExpensesService {
     }
 
     const result = scanResultSchema.parse(await this.scanner.scan({ pages, pageCount, company, file: { sha256: file.sha256 } }));
+    // VIES is asked for the suppliers of what the scan read, as an expense being scanned takes it: before the scan is
+    // written, outside a transaction.
+    const read = decideExpense(scanSnapshot(expense, today, company, treatments), {
+      type: 'scanResult', documents: result.documents, pageCount, scannedPages: pages.length, pageNumbers: pages.map((page) => page.pageNumber), ownPages: expense.pageNumbers, takenPages: [],
+    });
+    const checks = await this.supplierChecksOf(read.ok && !('compared' in read) ? read.expenses : []);
 
     const at = this.clock.now();
-    return this.db.withAiCompanyTx(companyId, async (tx) => {
+    const written = await this.db.withAiCompanyTx(companyId, async (tx) => {
       await repository.lockFile(tx, file.id);
       const held = await repository.findExpenseToScan(tx, documentId, true);
       if (held === null || held.status !== 'scanning') return [];
@@ -761,24 +789,26 @@ export class ExpensesService {
       // Of an expense that was confirmed nothing is replaced: only what the scan read otherwise is written, as warnings.
       const compared = 'compared' in answer;
       if (compared) await repository.writeComparison(tx, documentId, answer, at);
-      const ids: string[] = [];
+      const ids: { readonly id: string; readonly checked: boolean }[] = [];
       for (const [at0, scanned] of (compared ? answer.others : answer.expenses).entries()) {
         // The first is the expense that was scanned (written above when it is only compared); each other document of
         // the file is a new expense, of the upload of the file: its day and its person.
         const place = compared ? at0 + 1 : at0;
         const id = place === 0 ? documentId : uuidV7(at.getTime() + place);
         if (place > 0) await repository.insertExpenseOfScan(tx, { id, at, fileId: file.id, receivedDate: held.receivedDate, createdBy: held.createdBy });
-        await repository.writeScan(tx, id, scanned, at);
+        const check = checks.get(JSON.stringify(supplierIdentity(scanned.fields))) ?? null;
+        await repository.writeScan(tx, id, scanned, check, at);
         const lines = scanned.fields.lines.map((line, lineAt) => ({
           ...line,
           id: uuidV7(at.getTime() + lineAt),
           rateBp: snapshot.treatments.find((treatment) => treatment.id === line.treatmentId)?.rateBp ?? null,
         }));
         await repository.replaceRateLines(tx, id, lines, at, held.createdBy);
-        ids.push(id);
+        ids.push({ id, checked: check !== null });
       }
       return ids;
     });
+    return written.filter((one) => !one.checked).map((one) => one.id);
   }
 
   // What the rule looks at of an expense scanned again after it was confirmed: also the values it was confirmed with,

@@ -322,9 +322,15 @@ export async function insertExpenseOfScan(
 }
 
 // The result of a scan on an expense that is being scanned: it awaits a confirmation with what the scan read, the
-// values before it replaced. The day it was received stays. What a person marked „Вярно е“ and the answer of VIES were
-// of the values before: they go.
-export async function writeScan(tx: AiCompanyTx, id: string, scanned: ScannedExpense & { readonly netCents: number | null; readonly vatCents: number | null }, at: Date): Promise<void> {
+// values before it replaced. The day it was received stays. What a person marked „Вярно е“ was of the values before:
+// it goes. The answer of VIES is the one for the supplier the scan read (null: none yet).
+export async function writeScan(
+  tx: AiCompanyTx,
+  id: string,
+  scanned: ScannedExpense & { readonly netCents: number | null; readonly vatCents: number | null },
+  check: SupplierCheck | null,
+  at: Date,
+): Promise<void> {
   const f = scanned.fields;
   const sides = printedSides(f);
   const supplier = { ...sides.supplier, address: scanned.supplierAddress };
@@ -334,12 +340,13 @@ export async function writeScan(tx: AiCompanyTx, id: string, scanned: ScannedExp
             supplier_iban = $6, number = $7, issue_date = $8, tax_event_date = $9, due_date = $10, description = $11,
             corrected_number = $12, corrected_issue_date = $13, currency = $14, gross_cents = $15, net_cents = $16,
             vat_cents = $17, scan_notes = $18::jsonb, field_sources = $19::jsonb, page_numbers = $20::integer[],
-            dismissed_problems = '[]'::jsonb, supplier_check = null, compare_scan = false, updated_at = $21, version = version + 1
+            dismissed_problems = '[]'::jsonb, supplier_check = $22::jsonb, compare_scan = false, updated_at = $21, version = version + 1
       where company_id = $1 and id = $2 and direction = 'expense' and status = 'scanning'`,
     [
       tx.companyId, id, f.kind, JSON.stringify(supplier), sides.recipient === null ? null : JSON.stringify(sides.recipient), f.supplierIban,
       f.number, f.issueDate, f.taxEventDate, f.dueDate, f.description, f.correctedNumber, f.correctedIssueDate, f.currency, f.grossCents,
       scanned.netCents, scanned.vatCents, JSON.stringify(scanned.scanNotes), JSON.stringify(scanned.fieldSources), [...scanned.pages], at,
+      check === null ? null : JSON.stringify(check),
     ],
   );
 }
